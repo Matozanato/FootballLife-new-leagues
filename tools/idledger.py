@@ -699,6 +699,10 @@ def store_files(world):
     # the version shared last in ..."; a copy keeps its own name, _FL26Megapack-beta3.fl26ids): a file
     # without the history's name is told by what it says of itself (world, lineage, number)
     for p in glob.glob(os.path.join(glob.escape(d), "*" + EXT)):
+        # 21.11.2026 (xandemelo6345): a folder named like a ledger matched too, and find() fell over
+        # it (AttributeError: load() gives None for what is not a file): only files count
+        if not os.path.isfile(p):
+            continue
         base = os.path.basename(p)
         m = _STORE_NAME.match(base)
         if m:
@@ -769,6 +773,34 @@ def store_save(led):
         raise LedgerError("version %s is a test zip: its ledger is not kept as a version shared" % led.get("version"))
     note_issued(led)
     return save(led, store_file(led))
+
+
+def keep_found(path, led, livecpk, notes=None):
+    """21.11.2026 (maxim_goldun6715, xandemelo6345, GigaPack made editable, a club renamed or leagues
+    taken out: "the recipe's id_lineage is 808dab14..., but this PC has no id ledger of it"): a
+    ledger find() took from livecpk -- the one the world's zip brought -- goes into this PC's history
+    as well, as Make it editable does (modstudio.worlds.keep_ledger). The world folder it sits in is
+    replaced by the Build (leaguebuilder.keep_added leaves it out, review 10), so when the history
+    did not get it (the world edited without Make it editable, or that step's store failed) only
+    the first Build found it and every Build after it stopped. The path kept, else None; a store
+    that cannot be written is said in notes and does not stop the Build"""
+    if not path or led is None or not livecpk or led.get("test"):
+        return None
+    if os.path.normcase(os.path.dirname(os.path.dirname(os.path.abspath(path)))) != \
+            os.path.normcase(os.path.abspath(livecpk)):
+        return None                        # the recipe's id_ledger or the history itself
+    if os.path.isfile(store_file(led)):
+        return None
+    try:
+        kept = store_save(led)
+    except (OSError, LedgerError) as e:
+        if notes is not None:
+            notes.append("ids: the ledger of %s is not kept on this PC: %s" % (led.get("version"), e))
+        return None
+    if notes is not None:
+        notes.append("ids: the ledger of %s the world's zip brought is kept on this PC for the next Build (%s)"
+                     % (led.get("version"), kept))
+    return kept
 
 
 def issued_file(world, lineage):
@@ -1017,6 +1049,9 @@ def find(recipe, recipe_path=None, livecpk=None, notes=None):
                 raise LedgerError("%s cannot be used: %s. It is the newest version this PC keeps of %s (number %d): "
                                   "put a good copy of it back, or move it out of %s if that version was never "
                                   "shared, and Build or export again" % (p, e, world, n, store_dir()))
+            if led is None:               # gone since store_files listed it
+                notes.append("ids: %s is left out: it is not there any more" % p)
+                continue
             if led.get("test"):
                 notes.append("ids: %s is left out: version %s is a test zip" % (p, led.get("version")))
                 continue

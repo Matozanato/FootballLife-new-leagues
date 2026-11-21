@@ -288,6 +288,7 @@ def plan_of(r, base, game, src=None, warn=False):
         raise LineageAsk(str(e), e)
     except idledger.LedgerError as e:
         raise B.BuildError(str(e))
+    idledger.keep_found(path, led, game.livecpk_dir if game.ok() else None, notes)   # 21.11.: the zip's, for the next Build
     if led is None:
         pl = B.plan(r, base, built_plan(game, r["world"]))
     else:

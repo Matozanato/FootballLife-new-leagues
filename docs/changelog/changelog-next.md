@@ -10,6 +10,8 @@ released; until then this page only collects what is done and tested.
   names `FL_2027.exe` and the build Mod Studio is tested on, Football Life 2027 with update 1.1
   (`checks.exe_problems`, and the CLI check). Unit test `tools/test_hook_conflicts.py`; not
   checked in the game.
+- A world from a zip (GigaPack) made editable: the second Build no longer stops with "the recipe's id_lineage is ..., but this PC has no id ledger of it". The first Build now keeps the world's id file on your PC, as Make it editable does, so every Build after it finds it too (maxim_goldun6715, xandemelo6345).
+- Build no longer crashes with "AttributeError: 'NoneType' object has no attribute 'get'" when the folder of id files (`%APPDATA%\FL26ModStudio\recipes\ledgers`) holds a folder named like an id file: only files count (xandemelo6345).
 
 ## New
 
