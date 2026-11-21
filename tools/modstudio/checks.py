@@ -18,6 +18,9 @@ PAGE_OF = {"stadiums": "Stadiums", "balls": "Balls", "kits": "Kits", "commentary
            "goalsongs": "Music"}
 ERR_WORDS = re.compile(r"(error|failed|attempt to|not found|cannot|can't|unable|stack traceback)", re.I)
 REFUSED = re.compile(r"^\[([\w.-]+\.lua)\] [\w ]+: ABORTED")   # a module that found another exe
+CAPS_SITES = re.compile(r"^\[fl26caps\.lua\] fl26caps: ABORTED, (\d+) of (\d+) sites did not match")
+FEW_SITES = 3                     # fl26caps refusing this few of its thousands of sites: the exe is the
+                                  # build the modules know, changed at those spots alone (21.11.: 1 of 7981)
 _refused = {}
 
 # Another mod's module that wraps the same game code as ours (t2_ecom 21.11., ticket
@@ -270,7 +273,7 @@ def exe_problems(game):
     key = (game.log_path, st.st_mtime, st.st_size)
     if key not in _refused:
         import leaguebuilder as B
-        mods, caps, lines = [], False, []
+        mods, caps, lines, sites = [], False, [], None
         try:
             with open(game.log_path, encoding="utf-8", errors="replace") as f:
                 for l in f:
@@ -278,14 +281,17 @@ def exe_problems(game):
                     if m and m.group(1) not in mods:
                         mods.append(m.group(1))
                     caps = caps or l.startswith("[fl26caps.lua]")
+                    m = CAPS_SITES.match(l)
+                    if m and sites is None:
+                        sites = (int(m.group(1)), int(m.group(2)))
                     lines.append(l)
         except OSError:
             pass
         in_exe = B.refused_in_exe(lines, mods)
         _refused.clear()
         _refused[key] = (mods, caps and "fl26caps.lua" not in mods, in_exe, hook_conflicts(lines),
-                         _fl27_log(lines, game))
-    mods, caps_took, in_exe, conflicts, fl27 = _refused[key]
+                         _fl27_log(lines, game), sites)
+    mods, caps_took, in_exe, conflicts, fl27, sites = _refused[key]
     # what another mod's module explains is said once, with its name (not "the exe is changed")
     clash = conflict_problems(conflicts)
     took = set(x for _m, ours in conflicts for x in ours)
@@ -293,6 +299,20 @@ def exe_problems(game):
     in_exe = [mod for mod in in_exe if mod not in took]
     if not mods:
         return clash
+    exe = os.path.basename(getattr(game, "exe", None) or "") or "FL_2026.exe"
+    if not caps_took and sites and sites[0] <= FEW_SITES and sites[1] >= 100 * FEW_SITES:
+        # 21.11. (three FL27 tickets): the exe was the right one -- 7980 of 7981 sites matched --
+        # but one spot already held a jump when fl26caps looked: another mod's DLL hooked the game
+        # before sider (or a patched exe file). The Steam-build advice was wrong for that.
+        return clash + [("err", "Game", _("%s refused the game in the last game (ABORTED in sider.log), though %s is "
+                                  "the right one (%d of its %d spots matched): another mod had already changed "
+                                  "the game at the other %d -- most likely a DLL in the game folder that is "
+                                  "not the game's or Sider's (an .asi or proxy DLL such as dinput8.dll, "
+                                  "version.dll, winmm.dll, d3d11.dll), or an exe patched by another mod. Move "
+                                  "that DLL out of the game folder (or put the original %s back) and start "
+                                  "the game again. Until then new leagues hide the game's leagues and the "
+                                  "game can crash on the loading screen.")
+                 % (", ".join(mods), exe, sites[1] - sites[0], sites[1], sites[0], exe), "Settings")]
     if caps_took:
         out = []
         if in_exe and fl27:

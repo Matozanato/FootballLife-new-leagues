@@ -32,3 +32,4 @@ released; until then this page only collects what is done and tested.
   tells, on the next test in the game, whether the time is spent in our module or in the game's
   load of the picture. Unit test `tools/test_regen_lua.py` (LuaJIT through lupa).
 - Ready check: a boots or gloves pack listed below a world of ours is named, with how to wear its boots (t2_ecom 21.11.).
+- Ready check: fl26caps refusing only a spot or two of its thousands (ABORTED, 1 of 7981) now says the exe is right and another mod hooked it (a DLL in the game folder), naming the game's own exe, instead of "use the Steam FL_2026.exe" (three FL27 tickets 21.11.).
