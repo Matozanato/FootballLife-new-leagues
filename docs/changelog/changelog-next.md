@@ -4,6 +4,7 @@ The fixes of what you reported since 0.4.0. The version number and the date come
 released; until then this page only collects what is done and tested.
 
 ## Fixed
+- League Info of a league of the game played in phases with a league of yours under it (the Scottish Premiership, Championship under it): Promotion/Relegation no longer says Off, it shows the league below as the other phases do (scottc1987).
 - A league added under a league of the game: when the two leagues together are not a field the cup bracket draws (Scottish Premiership 12 + Championship 10, Eredivisie 18 + Eerste Divisie 20), the national cup no longer keeps the top league alone -- it takes the top league and the first clubs of yours, the largest field it draws (#157). A recipe's `cup_field` still picks it by hand.
 - An id file put in `%APPDATA%\FL26ModStudio\recipes\ledgers` with one more extension (Windows hides it, so `_FL26Megapack.fl26ids` saved from the browser became `_FL26Megapack.fl26ids.json`) is now found too (mcattom8115).
 
