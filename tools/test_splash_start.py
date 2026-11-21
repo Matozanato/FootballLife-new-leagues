@@ -127,7 +127,7 @@ def numbers_apart(qa):
             gaps.append(now - last)
             last = now
         ok("the plans' numbers as read here", got["_FL26Big"] == apart.plan_numbers(plans["_FL26Big"])
-           and got["_FL26Small"] == {"leagues": 2, "clubs": 20, "regions": 2} and got["_FL26None"] is None)
+           and got["_FL26Small"] == {"leagues": 2, "clubs": 20, "regions": 2, "pack": ""} and got["_FL26None"] is None)
         ok("the window's thread never held while a %.0f MB plan is read (json.load here %.2f s, longest wait %.3f s)"
            % (size, here, max(gaps)), max(gaps) < max(0.15, here / 3))
         t = time.monotonic()
