@@ -851,6 +851,91 @@ def _adopt(sider, lib, rel, what, log=None):
     return False
 
 
+# modstudio.worlds.worlds_home(sider): <SiderAddons>\ModStudio\backups\worlds\<world>\<backup>\files\...
+WORLD_BACKUPS = os.path.join("ModStudio", "backups", "worlds")
+
+
+def _backups_newest(sider, world):
+    """the world backups of `world` (Make it editable's, a Build's ...), newest first"""
+    import json
+    base = os.path.join(sider, WORLD_BACKUPS, world)
+    out = []
+    try:
+        names = os.listdir(base)
+    except OSError:
+        return out
+    for n in names:
+        try:
+            with open(os.path.join(base, n, "world.json"), encoding="utf-8") as f:
+                i = json.load(f)
+        except (OSError, ValueError):
+            continue
+        out.append(((str(i.get("time", "")), float(i.get("t") or 0)), os.path.join(base, n, "files")))
+    return [d for _k, d in sorted(out, reverse=True)]
+
+
+def _lost_kit(sider, lib, world, rel, cname, taken, memo, log=None):
+    r"""21.11.2026 (GigaPack 1.0 made editable, a league added, Build and install: the clubs with
+    real Kit Server kits wore the kits Build lends, the drawn ones were fine; a reinstall made it
+    right). A package kit whose source is on the PC that built the world has its copy under
+    <world> in the library, and only there: when that copy is not at rel, write() skipped the
+    club ("no folder, skipped") and the Build's prune then took out the copy that was left under
+    another name -- the kit was gone till the zip went in again. The copy is looked for, in this
+    order: a kit folder of the club's name under <world> in either library that no club of the
+    plan has (its league renamed or the club moved, with the map's lines gone), then the world's
+    backups (Make it editable keeps one of all its folders), newest first. It goes to rel: moved
+    out of a library, copied out of a backup. taken: the library folders (lower case) that clubs
+    of the plan have; memo: {} kept for one write(). -> True when the kit is at rel now"""
+    dst = os.path.join(sider, lib, rel)
+    club = safe(cname).lower() if cname else ""
+    if "clubs" not in memo:               # club name -> its kit folders under <world>, walked once
+        memo["clubs"] = {}
+        for o in dict.fromkeys((lib,) + OTHER_LIBS["kits"]):
+            base = os.path.join(sider, o, world)
+            try:
+                leagues = sorted(os.listdir(base))
+            except OSError:
+                continue
+            for lg in leagues:
+                try:
+                    clubs = os.listdir(os.path.join(base, lg))
+                except OSError:
+                    continue
+                for c in clubs:
+                    memo["clubs"].setdefault(c.lower(), []).append((o, "%s\\%s\\%s" % (world, lg, c)))
+    found = [os.path.join(sider, o, r) for o, r in memo["clubs"].get(club, [])
+             if club and r.lower() not in taken and is_kit_folder(os.path.join(sider, o, r))]
+    how = None
+    if len(found) == 1:                   # two of that name: which one was this club's is not known
+        src, how = found[0], "moved"
+    else:
+        src = None
+        if "backups" not in memo:
+            memo["backups"] = _backups_newest(sider, world)
+        for b in memo["backups"]:
+            for o in dict.fromkeys((lib,) + OTHER_LIBS["kits"]):
+                if is_kit_folder(os.path.join(b, o, rel)):
+                    src, how = os.path.join(b, o, rel), "copied"
+                    break
+            if src:
+                break
+    if not src:
+        return False
+    try:
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        if how == "moved":
+            shutil.move(src, dst)
+        else:
+            shutil.copytree(src, dst)
+    except OSError as e:
+        if log:
+            log("  kit folder %s: could not be put back from %s (%s)" % (dst, src, e))
+        return False
+    if log:
+        log("  kit folder %s was not there: %s from %s" % (rel, how, src))
+    return True
+
+
 def made_rel(pl, world, league, k):
     """the kit library folder (world\\league\\club) of the kit made for place k of league; for
     GAME, k is the club's team id"""
@@ -1080,6 +1165,15 @@ def write(pl, sider, log=print, root=None, redraw=False):
     if kept:
         log("kits: %d club(s) keep a kit line of your own (%s)" % (len(kept), ", ".join(map(str, kept))))
     done = []
+    # the library folders the plan's clubs have (_lost_kit takes none of them for another club)
+    taken = {made_rel(pl, world, x[1], x[2]).lower() for x in make}
+    for p in (pl.get("leagues") or []) + (pl.get("others") or []):
+        cn = p.get("club_names") or []
+        for k, f in enumerate(p.get("kit_folders") or []):
+            if f:
+                taken.add(("%s\\%s\\%s" % (world, safe(p["name"]), safe(cn[k] if k < len(cn) and cn[k]
+                                                                         else "club %s" % k))).lower())
+    lost = {}                            # _lost_kit's walk of the libraries and backups, once
     for lib, file, items, what in ((klib, "map.txt", kits, "kits"),
                                    (blib, "map_competitions.txt", boards, "scoreboards")):
         root = os.path.join(sider, lib)
@@ -1119,7 +1213,8 @@ def write(pl, sider, log=print, root=None, redraw=False):
             elif not os.path.isdir(os.path.join(root, rel)) and before.get(key) \
                     and before[key].lower() != rel.lower():
                 _copy(os.path.join(root, before[key]), os.path.join(root, rel), log)   # renamed: B259
-            elif not os.path.isdir(os.path.join(root, rel)):
+            elif not os.path.isdir(os.path.join(root, rel)) and not (
+                    what == "kits" and _lost_kit(sider, lib, world, rel, cname, taken, lost, log)):
                 log("  %s of %s: no folder %s, skipped" % (what, name, src))
                 continue
             # else: the source is on the PC the world was built on, and the world's zip brought
