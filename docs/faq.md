@@ -517,9 +517,12 @@ page shows that formation; when you change the club's order there, the club keep
 ### How do I give my new club a home stadium?
 
 Since 0.1.7: **Edit club** > **Home stadium**, pick a stadium of Stadium Server. Mod Studio writes the
-line in Stadium Server's `map_teams.txt` with the club's id when you switch the world on, so you never
-have to look the id up. Before 0.1.7: the *Stadiums* page, **Home stadiums**, add a line; the club
-list there has the new clubs of a built world.
+line in Stadium Server's `map_teams.txt` with the club's id, so you never have to look the id up. The
+pick goes into the recipe, so it reaches the game with the next **Build**; after that every switch-on
+writes the line again. On a world you imported (a world zip, like GigaPack) use **Stadiums** >
+**Your world's clubs** instead: **Save** writes the lines at once, no Build needed.
+Before 0.1.7: the *Stadiums* page, **Home stadiums**, add a line; the club list there has the new
+clubs of a built world.
 
 Without a line of Stadium Server the club plays at a stadium of the game: Build gives every new
 club one of the game's stadiums by its league's tier and country; **Edit club** > **Game stadium** picks another one. For a world
