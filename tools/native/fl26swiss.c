@@ -2611,11 +2611,17 @@ static int q1_kept(int c);
 /* B313: take club c out of the list of a competition or round that comes after position o of
    order (lower: the Conference League below the Europa League, a round below the league phase),
    where it went by its position in league reg (not a first-season pick, a cup winner or a round
-   already played), so the top-up at o can give it the higher place */
-static int lift_from_below(const int* order, int n_order, int o, uint16_t reg, uint32_t c)
+   already played), so the top-up at o can give it the higher place. played: the qualifying
+   rounds are over (access_build's q 2, the league phases' draw) -- a club of a round goes into
+   the league phase as its winner or not at all, never up by its position. #152 (FL27, first
+   season): Torino, in the Conference League play-off as Italy's 9th by squad strength, came 10th
+   at the draw; the top-up lifted it into the Conference League's direct places and it won the
+   play-off too, so the league phase had 36 places and 35 clubs */
+static int lift_from_below(const int* order, int n_order, int o, uint16_t reg, uint32_t c, int played)
 {
   for (int o2 = o + 1; o2 < n_order; o2++) {
     int k = order[o2] < 0 ? -1 - order[o2] : -1, qi = order[o2] >= 0 ? order[o2] : -1;
+    if (played && qi >= 0) continue;
     uint32_t* L = qi < 0 ? g_acc[k] : g_q[qi];
     how_t* H = qi < 0 ? g_how[k] : g_qhow[qi];
     unsigned* N = qi < 0 ? &g_nacc[k] : &g_nq[qi];
@@ -3027,7 +3033,7 @@ static int access_build(int q, int mask)
            by its position goes up first, as at UEDA's rebalancing, and its place there is topped
            up in turn -- Brighton (8th) took the Europa League place while Villa (7th) stayed in
            the Conference League */
-        if ((c >> 14) && lift_from_below(ORDER, NQ + NQR, o, RESERVE[j], c)) { up = 1; break; }
+        if ((c >> 14) && lift_from_below(ORDER, NQ + NQR, o, RESERVE[j], c, q == 2)) { up = 1; break; }
         c = 0;
       }
       if (!c) { done[j] = 1; continue; }

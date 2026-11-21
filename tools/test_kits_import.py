@@ -11,6 +11,9 @@ import ast, os, shutil, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 KITS = os.path.join(HERE, "modstudio", "pages", "kits.py")
 WANT = ("is_kit_folder", "kit_folders", "library_path", "same_files", "place")
+# what the five call in kits.py and is loaded with them: is_kit_folder and place ask pictures()
+# (0.2.0, a folder of kit pictures), which imports tools/kitpics.py
+NEEDS = ("pictures",)
 
 
 def load_helpers():
@@ -24,8 +27,8 @@ def load_helpers():
               % (type(e).__name__, e))
         src = open(KITS, encoding="utf-8").read()
         body = [n for n in ast.parse(src).body
-                if isinstance(n, ast.FunctionDef) and n.name in WANT]
-        if len(body) != len(WANT):
+                if isinstance(n, ast.FunctionDef) and n.name in WANT + NEEDS]
+        if len(body) != len(WANT + NEEDS):
             raise RuntimeError("only found %d of the five helpers in %s" % (len(body), KITS))
         ns = {"os": os, "shutil": shutil, "__name__": "kits_helpers"}
         exec(compile(ast.Module(body=body, type_ignores=[]), KITS, "exec"), ns)
