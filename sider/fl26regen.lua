@@ -43,7 +43,8 @@ FLAGS: 1 = new names, 2 = new potential; 3 = both.
 
 Log: the DLL keeps a small text log; this loader drains it into sider.log every so often.
 The counts show in the sider overlay (pick fl26regen there); F10 while it is shown also
-writes them into sider.log.
+writes them into sider.log. A call of this module that takes 20 ms or more (the faces pass, a
+new player's portrait) is logged as "fl26regen: slow: ..." (Game Plan lag, 21.11.).
 
 Requires sider.ini: luajit.ext.enabled = 1 (global ffi).
 --]]
@@ -59,6 +60,26 @@ local nfaces = 0
 local ncopies = 0
 local ticks = 0
 local hidden = 0
+local portraits = 0       -- new players' portrait requests sent to a pack portrait
+
+-- Game Plan lag (21.11., ticket 1573478092771434706): with this module on, the cursor on a new
+-- player with a pack portrait costs one frame of 160-240 ms, every time; off, none. Every
+-- portrait number of the shipped pack has its regen\<k>.dds (100 files, mszip checks it), so a
+-- missing file is not it. To tell whether the time is spent here (the faces pass make_key starts,
+-- or the rewrite) or in the game's load of the picture, a call of ours that takes SLOW_MS or more
+-- is written into sider.log (the first 20, then every 100th).
+local SLOW_MS = 20
+local qpc, qpf, now_ms
+local slow = 0
+local function timed(what, t0)
+  if not t0 then return end
+  local ms = now_ms() - t0
+  if ms < SLOW_MS then return end
+  slow = slow + 1
+  if slow <= 20 or slow % 100 == 0 then
+    log(string.format("fl26regen: slow: %s took %.1f ms (%d slow call(s) so far)", what, ms, slow))
+  end
+end
 
 local function drain(reason)
   if not dll_log then return end
@@ -71,7 +92,8 @@ local function drain(reason)
     log(string.format("fl26regen: %s -- regens %d (named %d, new potential %d, past the side table %d); loads %d, named again %d, %d year(s) played; %d names in the pools",
                       reason, tonumber(statbuf[0]), tonumber(statbuf[1]), tonumber(statbuf[6]), tonumber(statbuf[7]),
                       tonumber(statbuf[2]), tonumber(statbuf[3]), tonumber(statbuf[4]), tonumber(statbuf[5])))
-    log(string.format("fl26regen: %d face/portrait requests of regens hidden", hidden))
+    log(string.format("fl26regen: %d face/portrait requests of regens hidden; %d portrait requests of new players "
+                      .. "sent to a pack portrait; %d call(s) of %d ms or more", hidden, portraits, slow, SLOW_MS))
   end
 end
 
@@ -79,7 +101,11 @@ function m.make_key(ctx, filename)
   ticks = ticks + 1
   if ticks % 32 == 0 then
     drain(nil)
-    if nfaces > 0 or ncopies > 0 then dll_faces() end
+    if nfaces > 0 or ncopies > 0 then
+      local t0 = now_ms and now_ms()
+      local n = tonumber(dll_faces())
+      if n >= 0 then timed("faces pass (" .. n .. " records)", t0) end
+    end
   end
   return nil
 end
@@ -108,8 +134,11 @@ function m.rewrite(ctx, filename)
   if dll_is(tonumber(id)) == 0 then
     -- a new player of the world: only his portrait, the pack face is in his appearance data
     if what == "face" or nfaces == 0 then return nil end
+    local t0 = now_ms and now_ms()
     local k = tonumber(dll_face(tonumber(id)))
+    timed("portrait of new player " .. id, t0)
     if k < 0 then return nil end
+    portraits = portraits + 1
     return (filename:gsub(PORTRAIT, "symbol" .. sep .. "player" .. sep .. "regen" .. sep .. k .. ".dds", 1))
   end
   hidden = hidden + 1
@@ -133,10 +162,11 @@ function m.overlay_on(ctx)
   return string.format("fl26regen  (F10 = write this into sider.log)\n"
                        .. "regens %d: named %d, new potential %d, past the side table %d\n"
                        .. "loads %d, named again %d, %d year(s) played; %d names in the pools\n"
-                       .. "faces in the pack %d; face/portrait requests of regens hidden %d",
+                       .. "faces in the pack %d; face/portrait requests of regens hidden %d\n"
+                       .. "new players' portraits sent to a pack portrait %d; calls of %d ms or more %d",
                        tonumber(statbuf[0]), tonumber(statbuf[1]), tonumber(statbuf[6]), tonumber(statbuf[7]),
                        tonumber(statbuf[2]), tonumber(statbuf[3]), tonumber(statbuf[4]), tonumber(statbuf[5]),
-                       nfaces, hidden)
+                       nfaces, hidden, portraits, SLOW_MS, slow)
 end
 
 function m.key_down(ctx, vkey)
@@ -227,7 +257,14 @@ function m.init(ctx)
     typedef int  (*fl26_regen_new_t)(uint32_t, uint32_t, int);
     typedef int  (*fl26_regen_copy_t)(uint32_t, uint32_t);
     typedef int  (*fl26_regen_capture_watch_t)(const char*, const char*);
+    int      fl26regen_QueryPerformanceCounter(int64_t*) __asm__("QueryPerformanceCounter");
+    int      fl26regen_QueryPerformanceFrequency(int64_t*) __asm__("QueryPerformanceFrequency");
   ]])
+  qpc, qpf = ffi.new("int64_t[1]"), ffi.new("int64_t[1]")
+  if ffi.C.fl26regen_QueryPerformanceFrequency(qpf) ~= 0 and tonumber(qpf[0]) > 0 then
+    local per_ms = tonumber(qpf[0]) / 1000
+    now_ms = function() ffi.C.fl26regen_QueryPerformanceCounter(qpc); return tonumber(qpc[0]) / per_ms end
+  end
   local sep = string.char(92)
   local dllpath = ctx.sider_dir:gsub("[/" .. sep .. "]+$", "") .. sep .. "modules" .. sep .. "fl26regen.dll"
   local h = load_dll(dllpath)

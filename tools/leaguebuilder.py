@@ -10870,8 +10870,9 @@ def check(game, log=print):
         m = re.match(r"^\[([\w.-]+)\.lua\] .*\bABORTED\b", l)
         if m and m.group(1) + ".lua" in in_exe:
             # the rest is in; only that fix is off where the exe has another mod's change (B145)
-            log("  %-14s found FL_2026.exe already changed at its spot by another mod, that fix is off: %s"
-                % (m.group(1), l.split("] ", 1)[-1].strip()))
+            # (the game's own exe name: FL27's is FL_2027.exe, 21.11.)
+            log("  %-14s found %s already changed at its spot by another mod, that fix is off: %s"
+                % (m.group(1), "FL_2027.exe" if is_fl27(game) else "FL_2026.exe", l.split("] ", 1)[-1].strip()))
         elif m:
             log("  %-14s %s: %s" % (m.group(1), "refused bytes another module had changed" if caps_took
                                     else "refused the game's exe", l.split("] ", 1)[-1].strip()))

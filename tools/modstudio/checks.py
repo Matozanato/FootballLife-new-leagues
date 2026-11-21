@@ -20,6 +20,69 @@ ERR_WORDS = re.compile(r"(error|failed|attempt to|not found|cannot|can't|unable|
 REFUSED = re.compile(r"^\[([\w.-]+\.lua)\] [\w ]+: ABORTED")   # a module that found another exe
 _refused = {}
 
+# Another mod's module that wraps the same game code as ours (t2_ecom 21.11., ticket
+# 1573479646249484471: newblood.lua, loaded first, hooked the regen, save-load and appearance
+# functions; fl26appcap then ABORTED and fl26regen "install FAILED (status 2)", and nothing said
+# why). A foreign module's line naming a game address -- "0x1414bd220", or "0000000141534CC0" as
+# newblood prints it, with "15 prologue byte(s)" the bytes it took -- is a spot it changed; one of
+# our failures at that spot is that module's doing. fl26regen logs only a status: 2 and 3 are the
+# signatures it checks at the regen function and the save loader (tools/native/fl26regen.c,
+# REGEN_RVA, UNPACK_RVA, at the exe's fixed base).
+_LOG_MOD = re.compile(r"^\[([^\]]+?\.lua)\] ")
+_MISS_AT = re.compile(r"^\[([\w.-]+\.lua)\] [\w ]+: MISMATCH at 0x([0-9a-fA-F]+)")
+_REGEN_FAIL = re.compile(r"^\[(fl26regen\.lua)\] fl26regen: install FAILED \(status (\d+)\)")
+_GAME_ADDR = re.compile(r"\b0x([0-9a-fA-F]{9,16})\b|\b([0-9a-fA-F]{16})\b")
+_TOOK = re.compile(r"\b(\d+) prologue byte")
+REGEN_SITES = {2: 0x141534cc0, 3: 0x1412e5eb0}
+_EXE_CODE = (0x140001000, 0x150000000)     # the game's code (its base is 0x140000000)
+
+
+def hook_conflicts(lines):
+    """[(another mod's module, [our modules that failed at a spot it changed])], in the order the
+    log names them"""
+    spans, fails = [], []
+    for l in lines:
+        m = _LOG_MOD.match(l)
+        if not m:
+            continue
+        mod = m.group(1)
+        if os.path.basename(mod.replace("\\", "/")).lower().startswith("fl26"):
+            f = _MISS_AT.match(l)
+            if f:
+                fails.append((f.group(1), int(f.group(2), 16)))
+            f = _REGEN_FAIL.match(l)
+            if f and int(f.group(2)) in REGEN_SITES:
+                fails.append((f.group(1), REGEN_SITES[int(f.group(2))]))
+            continue
+        took = _TOOK.search(l)
+        size = max(int(took.group(1)), 1) if took else 16
+        for a, b in _GAME_ADDR.findall(l):
+            at = int(a or b, 16)
+            if _EXE_CODE[0] <= at < _EXE_CODE[1]:
+                spans.append((mod, at, at + size))
+    out = []
+    for ours, at in fails:
+        for mod, lo, hi in spans:
+            if lo <= at < hi:
+                hit = next((x for x in out if x[0] == mod), None)
+                if hit is None:
+                    out.append((mod, [ours]))
+                elif ours not in hit[1]:
+                    hit[1].append(ours)
+                break
+    return out
+
+
+def conflict_problems(conflicts):
+    """the rows for hook_conflicts' answer"""
+    return [("err", "Lua modules",
+             _("%s (a module of another mod, loaded before Mod Studio's) changes the same game code as %s, "
+               "so %s did not start in the last game (sider.log). Only one of them can work. To use Mod "
+               "Studio's, untick %s in Tools > Lua modules, Apply, and start the game again; if you keep "
+               "%s on, those parts of Mod Studio stay off.")
+             % (mod, ", ".join(ours), ", ".join(ours), mod, mod), "Modules")
+            for mod, ours in conflicts]
+
 
 def quick(game, ini, recipe=None):
     out = []
@@ -146,10 +209,25 @@ def dll_problems(game, ini):
     return out
 
 
+def _fl27_log(lines, game):
+    """the last game was FL27's: sider.log's "Filename match: \\FL_2027.exe", else the game folder"""
+    for l in lines[:40]:
+        if l.startswith("Filename match:"):
+            return l.strip().lower().endswith("fl_2027.exe")
+    folder = getattr(game, "folder", None)
+    if not folder:
+        return False
+    from .game import is_fl27
+    return is_fl27(folder)
+
+
 def exe_problems(game):
     """our modules that refused the game's exe in the last game (ABORTED at the start of
     sider.log, which log_problems' tail does not reach). With fl26caps refused, new leagues push
-    the game's own out of Select Team and the game crashes there (issue #62: a cracked exe)."""
+    the game's own out of Select Team and the game crashes there (issue #62: a cracked exe).
+    FL27 (21.11.: a player on FL_2027.exe was told to use "the Steam FL_2026.exe"): the texts
+    name FL_2027.exe and the build Mod Studio is tested on, FL27 with update 1.1 (FL27 is not a
+    Steam game)."""
     try:
         st = os.stat(game.log_path)
     except OSError:
@@ -170,13 +248,26 @@ def exe_problems(game):
             pass
         in_exe = B.refused_in_exe(lines, mods)
         _refused.clear()
-        _refused[key] = (mods, caps and "fl26caps.lua" not in mods, in_exe)
-    mods, caps_took, in_exe = _refused[key]
+        _refused[key] = (mods, caps and "fl26caps.lua" not in mods, in_exe, hook_conflicts(lines),
+                         _fl27_log(lines, game))
+    mods, caps_took, in_exe, conflicts, fl27 = _refused[key]
+    # what another mod's module explains is said once, with its name (not "the exe is changed")
+    clash = conflict_problems(conflicts)
+    took = set(x for _m, ours in conflicts for x in ours)
+    mods = [mod for mod in mods if mod not in took]
+    in_exe = [mod for mod in in_exe if mod not in took]
     if not mods:
-        return []
+        return clash
     if caps_took:
         out = []
-        if in_exe:
+        if in_exe and fl27:
+            out.append(("warn", "Game", _("%s found the game's FL_2027.exe already changed at its spot by "
+                                          "another mod (ABORTED in sider.log), so that one fix of ours is off; "
+                                          "the rest of Mod Studio's modules are in. Nothing to do unless the "
+                                          "game crashes; then use Football Life 2027 with update 1.1 (the build "
+                                          "Mod Studio is tested on) and an FL_2027.exe no other mod has "
+                                          "changed.") % ", ".join(in_exe), "Settings"))
+        elif in_exe:
             out.append(("warn", "Game", _("%s found the game's FL_2026.exe already changed at its spot by "
                                           "another mod (ABORTED in sider.log), so that one fix of ours is off; "
                                           "the rest of Mod Studio's modules are in. Nothing to do unless the "
@@ -184,18 +275,31 @@ def exe_problems(game):
                                           "(docs/developers/by-hand.md, step A6).") % ", ".join(in_exe), "Settings"))
         mods = [mod for mod in mods if mod not in in_exe]
         if not mods:
-            return out
+            return clash + out
         # fl26caps checks thousands of the exe's bytes: when it took them, the exe is the one the
         # modules know, and the others refused bytes another line of ours had patched first -- an
         # old module still on, one twice, or ours out of order (B80, Yanis 16.10.)
-        return [("err", "Game", _("%s refused bytes another module had already changed in the last game "
-                                  "(ABORTED in sider.log), while fl26caps took the game's FL_2026.exe: "
-                                  "sider.ini loads an old module of ours, one twice, or ours out of order. "
-                                  "Home > Install now puts the lines right.") % ", ".join(mods), "Build")] + out
-    return [("err", "Game", _("%s refused the game's FL_2026.exe in the last game (ABORTED in sider.log): it is "
-                              "not the Steam build the modules know, or another mod changed it. New leagues then "
-                              "hide the game's leagues in Select Team and the game crashes there. Use the Steam "
-                              "FL_2026.exe (docs/developers/by-hand.md, step A6).") % ", ".join(mods), "Settings")]
+        if fl27:
+            why = _("%s refused bytes another module had already changed in the last game "
+                    "(ABORTED in sider.log), while fl26caps took the game's FL_2027.exe: "
+                    "sider.ini loads an old module of ours, one twice, or ours out of order. "
+                    "Home > Install now puts the lines right.")
+        else:
+            why = _("%s refused bytes another module had already changed in the last game "
+                    "(ABORTED in sider.log), while fl26caps took the game's FL_2026.exe: "
+                    "sider.ini loads an old module of ours, one twice, or ours out of order. "
+                    "Home > Install now puts the lines right.")
+        return clash + [("err", "Game", why % ", ".join(mods), "Build")] + out
+    if fl27:
+        return clash + [("err", "Game", _("%s refused the game's FL_2027.exe in the last game (ABORTED in sider.log), so "
+                                          "it changed nothing in the game: it is not the build Mod Studio is tested on "
+                                          "(Football Life 2027 with update 1.1), or another mod changed it. Use FL27 "
+                                          "with update 1.1 and an FL_2027.exe no other mod has changed.")
+                        % ", ".join(mods), "Settings")]
+    return clash + [("err", "Game", _("%s refused the game's FL_2026.exe in the last game (ABORTED in sider.log): it is "
+                                      "not the Steam build the modules know, or another mod changed it. New leagues then "
+                                      "hide the game's leagues in Select Team and the game crashes there. Use the Steam "
+                                      "FL_2026.exe (docs/developers/by-hand.md, step A6).") % ", ".join(mods), "Settings")]
 
 
 UECL_REGS = (186, 187, 189, 1210) # the Conference League's league phase, knockout, play-off (mkeuropo) and its group
