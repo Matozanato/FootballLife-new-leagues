@@ -44,6 +44,11 @@ def rename_in(recipe, old, new):
     for L in recipe["leagues"]:
         if L.get("above") == old:
             L["above"] = new
+        # 21.11. (Dolokhov's friend, GigaPack made editable): a group renamed, the other groups'
+        # zone_border lines still sent clubs "to" its old name -- 28 Check plan problems
+        for e in L.get("zone_border") or []:
+            if isinstance(e, dict) and str(e.get("to", "")).strip() == old:
+                e["to"] = new
     recipe.setdefault("players", {})
     # D17 (20.11.2026): every section keyed by a club of the league, "<league>/<n>" -- not only the
     # squads: club_money (FL 2027 budget, fame, fans) kept the old name, so after a Build the ten
