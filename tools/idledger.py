@@ -698,7 +698,10 @@ def store_files(world):
     # review 3, 18.11.2026: any *.fl26ids put in the folder counts (the stop text says "put the file of
     # the version shared last in ..."; a copy keeps its own name, _FL26Megapack-beta3.fl26ids): a file
     # without the history's name is told by what it says of itself (world, lineage, number)
-    for p in glob.glob(os.path.join(glob.escape(d), "*" + EXT)):
+    # 21.11.2026 (mcattom8115): Windows hides the extension, and a file saved from the browser came in
+    # as _FL26Megapack.fl26ids.json -- a ledger under one more extension counts too (told by its head)
+    for p in sorted(set(glob.glob(os.path.join(glob.escape(d), "*" + EXT)) +
+                        glob.glob(os.path.join(glob.escape(d), "*" + EXT + ".*")))):
         # 21.11.2026 (xandemelo6345): a folder named like a ledger matched too, and find() fell over
         # it (AttributeError: load() gives None for what is not a file): only files count
         if not os.path.isfile(p):
