@@ -111,7 +111,7 @@ ok("fl26regen failing with no other module to blame: nothing guessed", run(HEAD2
 
 # ---- FL27: the exe's own name and FL27's build, never "the Steam FL_2026.exe" ----
 REFUSE = ("[fl26caps.lua] fl26caps: MISMATCH at 0x140001000: found 00, expected 01  [x]\n"
-          "[fl26caps.lua] fl26caps: ABORTED, 1 of 900 sites did not match.\n"
+          "[fl26caps.lua] fl26caps: ABORTED, 412 of 900 sites did not match.\n"
           "[fl26regs600.lua] fl26caps: ABORTED, 1 of 9 sites did not match.\n")
 got = run(HEAD27 + REFUSE)
 ok("FL27, fl26caps refused: FL_2027.exe and update 1.1, no Steam / FL_2026.exe",
