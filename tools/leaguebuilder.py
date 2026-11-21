@@ -4271,6 +4271,9 @@ def others_plan(groups, base, cty, pins=None):
              "club_kits": list(L.get("club_kits") or []),
              "club_away_kits": list(L.get("club_away_kits") or []),
              "club_third_kits": list(L.get("club_third_kits") or []),
+             # 21.11.2026: Kit Server folders of the group's clubs, as a league's (lbservers.wanted);
+             # without them Honduras Others and the like got only kits drawn from colours
+             "kit_folders": list(L.get("kit_folders") or []),
              "newlife": newlife_of(L),
              "game_clubs": {}}
         q = (pins or {}).get(name.lower()) or {}
