@@ -3751,6 +3751,18 @@ def plan(recipe, base, prev=None):
                         if p["cup"] and not L.get("cup_top_only"):
                             top = entries_of(base, M.reg_cid(pr))
                             p["cup_all"] = top + n if cup_takes_both(p["cup"], top + n) else 0
+                            # not for groups of one division under it (Primera Nacional Zona A and B):
+                            # which group's first clubs would it take
+                            groups = sum(1 for o in recipe["leagues"] if str(o.get("above", "")).strip() == str(up).strip())
+                            if not p["cup_all"] and groups == 1:
+                                # 21.11. (#157 Scottish Cup 12 + 10, the KNVB Beker 18 + 20): a field of
+                                # both that the bracket screen does not draw left the cup to the top
+                                # division alone. It takes the league above and the first clubs of this
+                                # one, the largest field it draws -- what a recipe's cup_field does (B445)
+                                auto = max((k for k in BRACKET_SIZES if top < k < top + n
+                                            and cup_takes_both(p["cup"], k)), default=0)
+                                if auto:
+                                    p["cup_all"], p["cup_n"] = auto, auto
                             f = L.get("cup_field")
                             if f:
                                 # B445 (b2y6421, 12.11.: the Saudi King's Cup is 32 clubs, the Pro League's
@@ -3762,6 +3774,7 @@ def plan(recipe, base, prev=None):
                                                      "takes a field of %d to %d clubs that the bracket screen "
                                                      "draws" % (name, f, top, top + 1, top + n))
                                 p["cup_all"], p["cup_field"] = f, f
+                                p.pop("cup_n", None)
                         if p["cup"] and L.get("cup_top_only"):
                             p["cup_top_only"] = True       # for recipe_from_plan
                 if p["tier"] > 7:
@@ -7437,8 +7450,8 @@ def build(pl, base, game, replace=False, log=print):
             L["cup"] = p["cup"]
             if p.get("cup_all"):
                 L["cupall"] = 1                        # fl26chain: the cup takes both leagues (#32)
-            if p.get("cup_field"):
-                L["cupn"] = p["cup_field"]             # ... and of ours the first clubs, this many in all
+            if p.get("cup_field") or p.get("cup_n"):  # ... and of ours the first clubs, this many in all
+                L["cupn"] = p.get("cup_field") or p["cup_n"]
         if p.get("scup") and linked:
             L["scup"] = p["scup"]
         f = p.get("cupfield")
