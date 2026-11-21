@@ -483,7 +483,11 @@ local function install_links(world)
       end
     end
   end
-  if n == 0 and next(down) == nil then return end
+  -- sider's sandbox has no next(): "attempt to call global 'next'" stopped the module's init in a
+  -- world with no league above another (redin5ide, ticket 1570443669616730192, 21.11.)
+  local any_down = false
+  for _ in pairs(down) do any_down = true; break end
+  if n == 0 and not any_down then return end
   for _, s in ipairs(LINKS) do
     local got = bin2hex(memory.read(s[1], #s[2] / 2))
     if got ~= s[2] then
