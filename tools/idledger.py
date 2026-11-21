@@ -255,7 +255,16 @@ def make(plan, playerids, world, version, number=None, prev=None, retire=None, m
         chain.append(dict(led["after"], digest=prev.get("digest") or digest(of_ledger(prev))))
     led["chain"] = chain
     gone = retire_of(prev.get("retire") if prev else {}, retire or {})
-    led["retire"] = {kind: {k: why for k, why in gone[kind].items() if not _present(now, kind, k)}
+    # a cup still there with part of its ids gone (SHRUNK) stays retired: a career of the version
+    # before does not go on with it (update_verdict), and none after it gets them back
+    was = ids_of({"cup_ids": (prev.get("plan") or {}).get("cup_ids")}, {}) if prev else None
+    held = retire_of(prev.get("retire") if prev else {})["cups"]
+
+    def still(kind, k):
+        if not _present(now, kind, k):
+            return True
+        return kind == "cups" and (k in held or (was is not None and retired_now(was, now, kind, k)))
+    led["retire"] = {kind: {k: why for k, why in gone[kind].items() if still(kind, k)}
                      for kind in KINDS}
     sp = spent_of(prev) if prev else {"rids": set(), "cids": set()}
     mine = spent_of(led["plan"])
@@ -345,6 +354,36 @@ def _cup_league(key):
     return kind, name
 
 
+# why compare gives a cup that kept its competition id and part of its regulation ids, and lost the
+# rest: a continental cup whose group stage went with the leagues taken out (its knockout is on its
+# first regulation now). Like a cup that is gone it can be retired (retirable); a cup whose ids moved
+# cannot
+SHRUNK = "fewer rounds, part of its ids gone: "
+
+
+def shrunk(o, n):
+    """cup ids (cup_ids rows) n are o's with only some regulation ids left out: the same competition
+    id, no regulation id o did not have"""
+    a, b = set(_cup_regs(o)), set(_cup_regs(n))
+    return n.get("cid") == o.get("cid") and bool(b) and b < a
+
+
+def retirable(kind, why):
+    """compare's problem (kind, why) goes when the recipe retires the id: gone, or a cup that lost
+    part of its ids (SHRUNK). An id given again ("reused") or one that moved must be put back"""
+    return kind != "reused" and (why == "gone" or (kind == "cups" and str(why).startswith(SHRUNK)))
+
+
+def retired_now(old, new, kind, key):
+    """the id `key` of version old (ids_of), retired, is not in new as it was: gone, or a cup with
+    other ids (shrunk). A career of old that has it does not go on in new"""
+    if not _present(old, kind, key):
+        return False
+    if not _present(new, kind, key):
+        return True
+    return kind == "cups" and new["cups"][key] != old["cups"][key]
+
+
 def compare(old, new, retire=None):
     """what of world `old` (ids_of, of_ledger) world `new` does not keep: {kind: [(id, what it was,
     why)]}, why "gone" or what changed; nothing listed in retire (retire_of) counts. A league under
@@ -390,7 +429,15 @@ def compare(old, new, retire=None):
             continue
         n = got[1]
         if n.get("cid") != o.get("cid") or _cup_regs(n) != _cup_regs(o):
-            bad("cups", key, key, "ids %s/%s -> %s/%s" % (o.get("cid"), _cup_regs(o), n.get("cid"), _cup_regs(n)))
+            what = "ids %s/%s -> %s/%s" % (o.get("cid"), _cup_regs(o), n.get("cid"), _cup_regs(n))
+            if shrunk(o, n):
+                # 21.11.2026 (GigaPack 1.0 with leagues taken out): a continental cup left with too few
+                # clubs for its group stage plays a knockout on its own first regulation; the group
+                # regulation went with the leagues. Retired, it goes like a cup that is gone
+                if key not in retire["cups"]:
+                    bad("cups", key, key, SHRUNK + what)
+                continue
+            bad("cups", key, key, what)
     for pid, club in sorted(old["players"].items()):
         if pid not in new["players"] and str(pid) not in retire["players"]:
             bad("players", pid, club, "gone")
@@ -503,12 +550,12 @@ def summary(probs):
 
 def retire_entries(probs, reason):
     """the recipe's "id_retire" entries that let the ids compare found gone go, with `reason`.
-    Only an id that is gone can go: one whose number changed, or that another league has now, is
-    not listed (it has to be put back)"""
+    Only an id that is gone (or a cup that lost part of its ids: retirable) can go: one whose number
+    changed, or that another league has now, is not listed (it has to be put back)"""
     out = {}
     for kind in KINDS:
         for key, _what, why in probs.get(kind) or []:
-            if why == "gone":
+            if retirable(kind, why):
                 out.setdefault(kind, {})[str(key)] = reason
     return out
 
@@ -695,6 +742,24 @@ def _head(path, size=8192):
     except (OSError, ValueError):
         return None
     return {k: led.get(k) for k in ("world", "lineage", "number")} if isinstance(led, dict) else None
+
+
+_VERSION_HEAD = re.compile(r'"version"\s*:\s*"((?:[^"\\]|\\.)*)"')
+
+
+def version_of(path, size=8192):
+    """the version name a ledger file says at its start ("GigaPack 1.0"), without reading the rest
+    (a GigaPack ledger is 26 MB): My world's card names a world from a zip by it. None when the file
+    is not there, not a ledger or says none at its start"""
+    try:
+        with open(path, "rb") as f:
+            text = f.read(size).decode("utf-8", "replace")
+    except OSError:
+        return None
+    if '"fl26ids-ledger"' not in text:
+        return None
+    m = _VERSION_HEAD.search(text)      # save() writes the top keys first: before "after"'s version
+    return (json.loads('"%s"' % m.group(1)).strip() or None) if m else None
 
 
 def store_save(led):
@@ -1154,7 +1219,7 @@ def update_verdict(old, old_led, new_led):
     out["gone"] = counts(probs)
     reasons = []
     for kind in KINDS:
-        ids = [k for k in retire[kind] if _present(old, kind, k) and not _present(new, kind, k)]
+        ids = [k for k in retire[kind] if retired_now(old, new, kind, k)]
         if ids:
             out["retired"][kind] = len(ids)
             for k in ids:

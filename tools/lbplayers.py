@@ -1633,6 +1633,8 @@ class FreeIds:
         self.hole = 1
         self.log = log or (lambda *_a: None)
         self.reused = []
+        self._left, self._size = None, -1  # the retired ids, sorted once (take: a sort per id was
+                                          # seconds for every thousand ids with a GigaPack's retired)
 
     def _hole(self):
         """the lowest free id in a gap below the game's own top, or None"""
@@ -1655,12 +1657,16 @@ class FreeIds:
         elif hole is not None:
             pid = hole
         else:
-            left = sorted(self.retired - self.busy)
-            if not left:
+            if self._left is None or self._size != len(self.retired):    # ids retired since: again
+                self._left = sorted(self.retired, reverse=True)
+            while self._left and (self._left[-1] in self.busy or self._left[-1] not in self.retired):
+                self._left.pop()
+            if not self._left:
                 raise Error("no free player id left below %d (the game packs a player id into 18 bits)"
                             % (PID_MAX + 1) + FULL)
-            pid = left[0]
+            pid = self._left.pop()
             self.retired.discard(pid)
+            self._size = len(self.retired)
             self.reused.append(pid)
             self.log("  NOTE: no free player id left below %d: id %d, of a player no longer in the world, "
                      "is given to another player -- a career started before this Build shows him as "

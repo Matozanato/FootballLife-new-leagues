@@ -6008,7 +6008,10 @@ class Build(BuilderPage):
         lines = tr("\n".join(idledger.problem_lines(gone, 12)))
         version = e.version or _("the version you shared last")
         entries = idledger.retire_entries(gone, _("retired at the Build of %s") % datetime_today())
-        fixed = {k: v for k, v in gone.items() if k == "reused" or any(why != "gone" for _k, _w, why in v)}
+        # only the ids that cannot be retired: listed alone, not among the hundreds that are just gone
+        # (21.11.2026: GigaPack 1.0 with leagues taken out listed 181 cups, 178 of them gone)
+        fixed = {k: [x for x in v if not idledger.retirable(k, x[2])] for k, v in gone.items()}
+        fixed = {k: v for k, v in fixed.items() if v}
         if not entries or fixed:
             error(self, "Build", _("This Build would change ids the careers of %s hold, and that cannot be "
                                    "retired:\n\n%s\n\nPut them back as they were, then Build again.")

@@ -63,8 +63,9 @@ def world_rows(app):
         built = w in disk
         d = os.path.join(g.livecpk_dir, w) if ok else ""
         zipped = built and I.ready_world(g, w)
-        recs = I.installed_as(g.sider_dir, w) if zipped else []
-        pack = str(recs[-1].get("name") or "") if recs else ""
+        # 21.11.2026: the pack's name ("GigaPack 1.0") also once it is made editable or built here,
+        # not only while it is the zip's ready world (worlds.pack_name); the folder name stays
+        pack = WL.pack_name(g, w, P.recipe) if ok else ""
         try:
             when = time.strftime("%d.%m. %H:%M", time.localtime(os.path.getmtime(d))) if built else ""
         except OSError:
@@ -439,7 +440,12 @@ class WorldCard(QFrame):
         self.name.setText(self.name.fontMetrics().elidedText(self.r["title"], Qt.ElideRight, max(80, room)))
 
     def set_info(self, summ):
-        """the leagues and new clubs of its plan, once they are read"""
+        """the leagues and new clubs of its plan, once they are read; the pack's name its plan keeps
+        (pack_version) when nothing else named it"""
+        if summ and summ.get("pack") and self.r["title"] == self.r["world"]:
+            self.r["title"] = summ["pack"]
+            self.set_title()
+            self.set_note()
         if summ and self.r.get("leagues") is None:
             self.r.update(leagues=summ["leagues"], clubs=summ["clubs"])
             self.set_note()

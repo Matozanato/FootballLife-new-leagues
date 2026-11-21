@@ -94,7 +94,8 @@ def plan_numbers(pl):
                 for p in leagues + (pl.get("others") or []))
     regions = {p.get("region") for p in leagues
                if isinstance(p.get("region"), int) and p["region"] >= B.REGION_FIRST}
-    return {"leagues": len(leagues), "clubs": clubs, "regions": len(regions)}
+    pack = str((pl.get("settings") or {}).get("pack_version") or "").strip()
+    return {"leagues": len(leagues), "clubs": clubs, "regions": len(regions), "pack": pack}
 
 
 def _numbers_of(path):

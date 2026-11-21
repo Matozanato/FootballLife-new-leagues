@@ -86,6 +86,30 @@ def _root_lines(game, lines, world):
     return out
 
 
+def pack_name(game, world, recipe=None):
+    """the name of the pack a world is ("GigaPack 1.0"), shown in its place wherever the world is
+    shown (the folder's name, _FL26Megapack, stays what it is): the open recipe's pack_version
+    when `recipe` is the world's (a world made editable keeps it, recipe_from_plan), else the version
+    of the id ledger its zip brought (fl26worldpack.json's pack_version is that version), else the
+    name its install record has; "" when none says one (a world built here, with no pack name)"""
+    import idledger
+    if recipe and str(recipe.get("world") or "").strip().lower() == str(world).lower():
+        v = str(recipe.get(idledger.VERSION_KEY) or "").strip()
+        if v:
+            return v
+    try:
+        v = idledger.version_of(os.path.join(game.livecpk_dir, world, idledger.LEDGER))
+    except (AttributeError, TypeError):
+        v = None
+    if v:
+        return v
+    try:
+        recs = I.installed_as(game.sider_dir, world) if I.ready_world(game, world) else []
+    except (AttributeError, TypeError, OSError):
+        recs = []
+    return str(recs[-1].get("name") or "").strip() if recs else ""
+
+
 def live(game):
     """the world folders whose cpk.root line is switched on in sider.ini: the world in the game
     (Home's live world; more than one is a mistake Home points out)"""
