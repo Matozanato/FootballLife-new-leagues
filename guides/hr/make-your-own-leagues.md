@@ -234,13 +234,18 @@ Značenje svakog formata, kupa i europskog mjesta u detalje (datumi, pretkola, v
 [poglavlje 8 punih uputa](mod-studio-guide.md#8-league-builder-nove-lige-klubovi-i-igrači)
 i [8.2](mod-studio-guide.md#82-izgradi-uključi-igraj).
 
-**Više ▾** (na vrhu kartice Lige) ima alate za cijeli svijet: **Predsezonski turniri**, **Kupovi
-naših država** (kupovi svih tvojih liga u jednoj tablici), **Kupovi država iz igre**, **Europska
-mjesta liga iz igre**, **Europski klubovi prve sezone**, **UEFA poredak**, **Južnoamerička
-mjesta** (s kućicom **Moderna natjecanja CONMEBOL-a**, 0.2.5), **Zemlje CONMEBOL-a bez lige**, **Imena natjecanja** (nova imena i logotipi za kupove i kontinentalna natjecanja),
+**Više ▾** (na vrhu kartice Lige) čuva alate za cijeli svijet koji nisu kupovi: **Predsezonski
+turniri**, **Imena natjecanja** (nova imena i logotipi za kupove i kontinentalna natjecanja),
 **ID-evi natjecanja**, **Poredak liga**, **Sezone liga iz igre** i **Ime svijeta i datoteka...**
-(ime mape svijeta; mora počinjati s `_FL26`). Za prvi svijet ne trebaš nijedan od njih. Prozori
-kupova su i pod **Kupovi ▾**, pored kartica.
+(ime mape svijeta; mora počinjati s `_FL26`). Kupovi i kontinentalna mjesta su na kartici
+**Kupovi** (0.4.0): **Game Countries** i **Our Countries** za domaće kupove, **Continental** za
+kontinentalna natjecanja. U **Continental** odaberi **Konfederaciju**: na **Natjecanja** UEFA ima
+Konferencijsku ligu, a CONMEBOL moderna natjecanja (**Enable Libertadores new format, Sudamericana
+and Recopa Sudamericana**); **Kvalifikacije** određuju tko ide kamo. Pod UEFA-om su tu i **UEFA
+poredak...** i **Klubovi prve sezone...**. Pod CONMEBOL-om, s uključenim modernim natjecanjima,
+južnoameričke zemlje bez lige u tvom svijetu su na popisu kao *Savez bez igrive lige*: odaberi
+jednu i označi **Vlastita mjesta za ovu asocijaciju** (prije 0.4.0: **Zemlje CONMEBOL-a bez
+lige**). Za prvi svijet ne trebaš nijedan od njih.
 
 **Liga bez NewLife klubova.** **Dodaj ligu** na vrhu kartice Lige otvara isti prozor **Liga** za
 ligu napravljenu od nule: daj joj **Ime**, **Država** i broj **Klubovi**, a Build napravi klubove

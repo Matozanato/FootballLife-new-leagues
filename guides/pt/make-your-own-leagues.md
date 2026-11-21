@@ -251,15 +251,19 @@ tamanho das copas):
 [seção 8 do guia completo](mod-studio-guide.md#8-league-builder-novas-ligas-clubes-e-jogadores)
 e [8.2](mod-studio-guide.md#82-construir-ativar-jogar).
 
-**Mais ▾** (no topo da aba Campeonatos) tem as ferramentas para o mundo todo: **Torneios de
-pré-temporada**, **Taças dos nossos países** (as copas de todas as suas ligas numa tabela),
-**Copas dos países do jogo**, **Vagas continentais dos campeonatos do jogo**, **Clubes europeus
-da primeira temporada**, **Ranking da UEFA**, **Vagas sul-americanas** (com a caixa **Competições modernas da CONMEBOL**, 0.2.5), **Países da CONMEBOL sem liga**, **Nomes das
-competições** (nomes e logos novos para copas e competições continentais), **IDs das
-competições**, **Ordem dos campeonatos**, **Temporadas dos campeonatos do jogo** e **Nome do
-mundo e arquivo...** (o nome da pasta do mundo; tem que começar com `_FL26`). Você não precisa de
-nenhuma delas para um primeiro mundo. As janelas das copas também estão em **Copas ▾**, ao lado
-das abas.
+**Mais ▾** (no topo da aba Campeonatos) guarda as ferramentas para o mundo todo que não são copas:
+**Torneios de pré-temporada**, **Nomes das competições** (nomes e logos novos para copas e
+competições continentais), **IDs das competições**, **Ordem dos campeonatos**, **Temporadas dos
+campeonatos do jogo** e **Nome do mundo e arquivo...** (o nome da pasta do mundo; tem que começar
+com `_FL26`). As copas e as vagas continentais estão na aba **Copas** (0.4.0): **Game Countries** e
+**Our Countries** para as copas nacionais, **Continental** para as competições continentais. Em
+**Continental** escolha a **Confederação**: em **Competições**, a UEFA tem a Conference League e a
+CONMEBOL as competições modernas (**Enable Libertadores new format, Sudamericana and Recopa
+Sudamericana**); **Classificação** diz quem vai para onde. Na UEFA há também **Ranking da UEFA...**
+e **Clubes da primeira temporada...**. Na CONMEBOL, com as competições modernas ligadas, os países
+sul-americanos sem campeonato no seu mundo estão na lista como *Associação sem campeonato
+jogável*: escolha um e marque **Vagas próprias desta associação** (antes da 0.4.0: **Países da
+CONMEBOL sem liga**). Você não precisa de nenhuma delas para um primeiro mundo.
 
 **Uma liga sem clubes do NewLife.** **Adicionar campeonato** no topo da aba Campeonatos abre a
 mesma janela **Campeonato** para uma liga feita do zero: dê a ela um **Nome**, um **País** e um
