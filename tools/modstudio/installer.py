@@ -1121,12 +1121,16 @@ def _save(sider_dir, rows):
 class Installer:
     """install the chosen parts of one mod; `rec` is what removal needs"""
 
-    def __init__(self, game, ini, name, log=lambda t: None, replace_lines=True, comps=None, progress=None):
+    def __init__(self, game, ini, name, log=lambda t: None, replace_lines=True, comps=None, progress=None,
+                 keep_lines=None):
         """comps: {tournament id: name} of the world in the game. With it a competition line of a
         scoreboard / menu pack goes to the competition its comment names: a pack made for another
         world keys the same league by another id (quicksite, League Two on 182 = Guatemala here).
-        progress(files done, files in all, bytes done): now and then while the files go in (B84)"""
+        progress(files done, files in all, bytes done): now and then while the files go in (B84).
+        keep_lines {map file (relative to SiderAddons): ids}: the lines the player made himself for
+        these ids stay, and the mod's line for them does not go in (B497: replace_world's relinked)"""
         self.game, self.ini, self.name, self.log = game, ini, name, log
+        self.keep_lines = keep_lines or {}
         self.progress = progress
         self.n_files = self.n_bytes = self.total = 0
         self._told = 0.0
@@ -1378,6 +1382,15 @@ class Installer:
                 have.setdefault(r.fields[0], []).append(r)
         same = {mine.render_row(r).strip() for r in mine.rows()}
         new = [r for r in theirs.rows() if r.enabled and mine.render_row(r).strip() not in same]
+        # B497 (b2y6421): an Update of a world took out the kits the player had linked himself to
+        # its clubs. A club he linked after the older version went in keeps his line
+        held = {str(k) for k in self.keep_lines.get(self.rel(dst), ())}
+        if held:
+            kept = {r.fields[0].strip() for r in new if r.fields and r.fields[0].strip() in held}
+            new = [r for r in new if not (r.fields and r.fields[0].strip() in held)]
+            if kept:
+                self.log("  %s: your own line kept for %d club(s) you linked after the older version went in"
+                         % (m.file, len(kept)))
         if not new:
             return
         added, removed = [], []
@@ -1693,15 +1706,19 @@ def keep_yours(game, world, olds, log=lambda t: None):
     return dest, added, changed
 
 
-def replace_world(game, ini, world, log=lambda t: None, kept=None):
+def replace_world(game, ini, world, log=lambda t: None, kept=None, relinked=None):
     """take out an older install of the same ready world before a new one goes in: every record
     that brought it in is removed as Remove the mod does (newest first), and what is left of
     livecpk\\<world> goes too -- copying a new version over the old one kept the old one's
     files (a club the new version no longer has kept its kit folder, a stale id file stayed).
     What the person added to the world or changed in it is kept first (keep_yours; `kept`, a
     list, gets (world, folder, added, changed) when there was any).
+    relinked, a dict, gets {map file: ids} of the lines the player made himself for ids the older
+    version had a line for (relinked_lines): Installer(keep_lines=) keeps them (B497).
     Only a world Install mods put there is touched; returns notes as uninstall does"""
     olds = installed_as(game.sider_dir, world)
+    if relinked is not None:
+        relinked.update(relinked_lines(game.sider_dir, olds))
     d = os.path.join(game.livecpk_dir, world)
     marked = os.path.exists(os.path.join(d, ".modstudio"))
     notes = []
@@ -1716,6 +1733,32 @@ def replace_world(game, ini, world, log=lambda t: None, kept=None):
         shutil.rmtree(long_path(d))
         log("livecpk\\%s: what was left of the older one deleted" % world)
     return notes
+
+
+MAP_KEY = re.compile(r"^\s*(\d+)\s*,")
+
+
+def relinked_lines(sd, olds):
+    """{map file (relative to sd): ids}: the switched-on lines of a map file that the player made
+    himself (no FL26 Mod Studio mark) for an id the install records `olds` put a line in for,
+    except the lines those records took out and Remove puts back (there before the world, B176).
+    Such a line was made after that version went in, for a club of the world: the kit the player
+    chose for it (B497, the Kits page or by hand)"""
+    out = {}
+    for rec in olds:
+        for rel, added in (rec.get("map_added") or {}).items():
+            ids = {int(m.group(1)) for m in map(MAP_KEY.match, added) if m}
+            back = {l.strip() for l in (rec.get("map_removed") or {}).get(rel, [])}
+            try:
+                with open(os.path.join(sd, rel), encoding="utf-8-sig", errors="replace") as f:
+                    have = f.read().splitlines()
+            except OSError:
+                continue
+            for l in have:
+                m = MAP_KEY.match(l)
+                if m and OUR_LINE not in l and l.strip() not in back and int(m.group(1)) in ids:
+                    out.setdefault(rel, set()).add(int(m.group(1)))
+    return out
 
 
 def keep_edited(game, worlds_in, log=lambda t: None):

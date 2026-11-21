@@ -19,6 +19,8 @@ released; until then this page only collects what is done and tested.
 - **The Conference League league phase gets its 36 clubs in a career's first season** (#152, FL 2027). At the late-August draw a club of the Conference League play-off could also be given one of the direct places by its league position: in the first season that order is the squads' strength, worked out again at the draw, so the club came back under another position. When it won the play-off it was in the list twice, and the league phase had 35 clubs (102 matches, some clubs with 5 opponents). A club of a play-off or a qualifying round now gets into a league phase only by winning its tie. Install the modules again; a career that already had its draw keeps its 35 clubs that season.
 - A world with no league placed under another: `fl26catlist.lua` stopped at start ("attempt to call global 'next'", sider has no `next`), so League Info did not get its promotion and relegation lines.
 
+- A new version of a world (GigaPack) installed over the older one no longer takes out the kits you linked yourself to its clubs (`content\kits\map.txt`, the Kits page or by hand): a club you linked after the older version went in keeps your kit. A line of another kit pack that was there before the world is still replaced, and comes back with Remove the mod (b2y6421).
+
 ## New
 
 - **Another mod's module that stops ours is named.** A module of another mod, loaded before ours,
