@@ -3341,6 +3341,14 @@
    "ID-evi: karijere verzije \\1 se kvare u \\2 (\\3)"
   ],
   [
+   "(?m)^ids: the ledger of (.+) the world's zip brought is kept on this PC for the next Build \\((.+)\\)$",
+   "ID-evi: evidencija verzije \\1 iz zipa svijeta sačuvana je na ovom PC-u za sljedeći Build (\\2)"
+  ],
+  [
+   "(?m)^ids: the ledger of (.+) is not kept on this PC: (.+)$",
+   "ID-evi: evidencija verzije \\1 nije sačuvana na ovom PC-u: \\2"
+  ],
+  [
    "(?m)^(.+): its id ledger is not kept: (.+)$",
    "\\1: njegova evidencija ID-eva nije sačuvana: \\2"
   ],

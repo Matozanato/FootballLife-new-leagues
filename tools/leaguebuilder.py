@@ -10938,6 +10938,7 @@ def main():
         try:
             notes = []
             lpath, led = idledger.find(recipe, a[1], os.path.join(sd, "livecpk") if sd else None, notes)
+            idledger.keep_found(lpath, led, os.path.join(sd, "livecpk") if sd else None, notes)
             for t in notes:
                 print(t)
         except idledger.LedgerError as e:

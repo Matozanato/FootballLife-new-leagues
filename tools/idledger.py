@@ -706,6 +706,34 @@ def store_save(led):
     return save(led, store_file(led))
 
 
+def keep_found(path, led, livecpk, notes=None):
+    """21.11.2026 (maxim_goldun6715, xandemelo6345, GigaPack made editable, a club renamed or leagues
+    taken out: "the recipe's id_lineage is 808dab14..., but this PC has no id ledger of it"): a
+    ledger find() took from livecpk -- the one the world's zip brought -- goes into this PC's history
+    as well, as Make it editable does (modstudio.worlds.keep_ledger). The world folder it sits in is
+    replaced by the Build (leaguebuilder.keep_added leaves it out, review 10), so when the history
+    did not get it (the world edited without Make it editable, or that step's store failed) only
+    the first Build found it and every Build after it stopped. The path kept, else None; a store
+    that cannot be written is said in notes and does not stop the Build"""
+    if not path or led is None or not livecpk or led.get("test"):
+        return None
+    if os.path.normcase(os.path.dirname(os.path.dirname(os.path.abspath(path)))) != \
+            os.path.normcase(os.path.abspath(livecpk)):
+        return None                        # the recipe's id_ledger or the history itself
+    if os.path.isfile(store_file(led)):
+        return None
+    try:
+        kept = store_save(led)
+    except (OSError, LedgerError) as e:
+        if notes is not None:
+            notes.append("ids: the ledger of %s is not kept on this PC: %s" % (led.get("version"), e))
+        return None
+    if notes is not None:
+        notes.append("ids: the ledger of %s the world's zip brought is kept on this PC for the next Build (%s)"
+                     % (led.get("version"), kept))
+    return kept
+
+
 def issued_file(world, lineage):
     """<world>.<lineage, 12 letters>.issued: the numbers exports of the lineage gave"""
     return os.path.join(store_dir(), "%s.%s%s" % (world, str(lineage or "none")[:12], ISSUED))

@@ -3349,6 +3349,14 @@
    "ids : les carrières de \\1 cassent dans \\2 (\\3)"
   ],
   [
+   "(?m)^ids: the ledger of (.+) the world's zip brought is kept on this PC for the next Build \\((.+)\\)$",
+   "ids : le registre de \\1 apporté par le zip du monde est gardé sur ce PC pour le prochain Build (\\2)"
+  ],
+  [
+   "(?m)^ids: the ledger of (.+) is not kept on this PC: (.+)$",
+   "ids : le registre de \\1 n'est pas gardé sur ce PC : \\2"
+  ],
+  [
    "(?m)^(.+): its id ledger is not kept: (.+)$",
    "\\1 : son registre des ids n'est pas gardé : \\2"
   ],
