@@ -407,7 +407,7 @@ FL 2027 only says so.
   A-Z, and *A-Z* puts the game's order back. Build again and start a new career.
 - **Leagues of 8 and 9 clubs** (FL 2027 only; FL26 stays at 10), like Turkmenistan's Ýokary Liga,
   eight clubs meeting four times. Not yet played through a whole season in the game.
-- **Trophies in FL 2027** (Leagues > More > Trophies). FL 2027 has no Entrance.lua: Switch on now
+- **Trophies in FL 2027** (Game content > Trophies, or Cups > More > Trophies). FL 2027 has no Entrance.lua: Switch on now
   writes the world's trophies in SmokePatch's `modules\common\cinematics.lua` the same way (one
   marked block, the rest of the file untouched). Competitions without a trophy of yours keep
   SmokePatch's. Not yet checked in the game.
