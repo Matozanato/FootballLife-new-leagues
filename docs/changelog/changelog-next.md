@@ -4,6 +4,7 @@ The fixes of what you reported since 0.4.0. The version number and the date come
 released; until then this page only collects what is done and tested.
 
 ## Fixed
+- A league added under a league of the game: when the two leagues together are not a field the cup bracket draws (Scottish Premiership 12 + Championship 10, Eredivisie 18 + Eerste Divisie 20), the national cup no longer keeps the top league alone -- it takes the top league and the first clubs of yours, the largest field it draws (#157). A recipe's `cup_field` still picks it by hand.
 
 - **FL27: the exe text named FL26's exe.** When one of our modules refused the game's exe, Mod
   Studio said "the game's FL_2026.exe ... use the Steam FL_2026.exe" on FL27 too. On FL27 it now

@@ -262,8 +262,26 @@ def built(base):
             L = {"name": "Saudi Two", "country": "Saudi Arabia", "clubs": 18, "legs": 2, "above": 162, "exchange": 3}
             L.update(kw)
             return {"world": "_X", "leagues": [L]}
-        p = B.plan(saudi(), base)["leagues"][0]
-        ok("18 under the Saudi league: 36 is no field, the cup stays the top league's", p["cup"] == 164 and not p.get("cup_all"))
+        # 21.11. (#157, the KNVB Beker): with no cup_field the Build picks that field itself, the
+        # largest the bracket draws past the league above -- 32 here, as the recipe's cup_field 32
+        pl, leagues, _cc, teams, _said, recipe = build(saudi(), base)
+        p = pl["leagues"][0]
+        line = next(L for L in leagues if L["id"] == p["rid"])
+        ok("18 under the Saudi league, no cup_field: 36 is no field, the cup takes 32 (%r)" % (p.get("cup_all"),),
+           p["cup"] == 164 and p.get("cup_all") == 32 and not p.get("cup_field"))
+        ok("  its line: cup=164 cupall=1 cupn=32 (%r)" % ((line.get("cup"), line.get("cupall"), line.get("cupn")),),
+           (line.get("cup"), line.get("cupall"), line.get("cupn")) == (164, 1, 32))
+        ok("  the cup's bracket in the world's tables is 32 (%s)" % teams.get(164), teams.get(164) == 32)
+        ok("  the recipe does not pin it (a league resized later gets its own field)",
+           "cup_field" not in recipe["leagues"][0] and not recipe["leagues"][0].get("cup_top_only"))
+        p = B.plan(saudi(clubs=12), base)["leagues"][0]
+        ok("12 under it: 30 is a field, the cup takes both (%r)" % (p.get("cup_all"),), p.get("cup_all") == 30 and not p.get("cup_n"))
+        two = saudi()
+        two["leagues"].append(dict(two["leagues"][0], name="Saudi Two B"))
+        ok("two groups under it: the cup stays the top league's (whose first clubs?)",
+           not any(q.get("cup_all") for q in B.plan(two, base)["leagues"]))
+        p = B.plan(saudi(cup_top_only=True), base)["leagues"][0]
+        ok("cup_top_only: the top league's alone, as before", p["cup"] == 164 and not p.get("cup_all"))
         pl, leagues, _cc, teams, _said, recipe = build(saudi(cup_field=32), base)
         p = pl["leagues"][0]
         line = next(L for L in leagues if L["id"] == p["rid"])
