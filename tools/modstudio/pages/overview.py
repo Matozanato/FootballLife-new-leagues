@@ -7,7 +7,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea,
                                QSizePolicy, QVBoxLayout, QWidget)
 
-from .. import backups, checks, installer, modfix, theme
+from .. import backups, checks, installer, modfix, theme, worlds as WL
 from ..i18n import _
 from .restore import reason_text
 from ..ui import Page, Stat
@@ -371,8 +371,7 @@ class Overview(Page):
             mine = r.get("world") == w
             names = [L["name"] for L in r["leagues"]] if mine else []
             zipped = installer.ready_world(g, w)
-            recs = installer.installed_as(g.sider_dir, w) if zipped else []
-            pack = recs[-1].get("name", "") if recs else ""
+            pack = WL.pack_name(g, w, r)          # "GigaPack 1.0" also once made editable (worlds.pack_name)
             self.l_eyebrow.setText("● " + _("IN THE GAME NOW"))
             self.l_world.setText(pack or w)
             self.l_source.setText(_("From zip") if zipped else _("Built here"))

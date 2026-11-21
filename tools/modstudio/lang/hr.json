@@ -3145,6 +3145,10 @@
    " -- povučeni ID ponovno dodijeljen"
   ],
   [
+   "(?m) -- fewer rounds, part of its ids gone: ",
+   " -- manje kola, dio njegovih ID-eva više ne postoji: "
+  ],
+  [
    "(?m) -- a regulation id an earlier version gave$",
    " -- ID pravilnika koji je dala ranija verzija"
   ],

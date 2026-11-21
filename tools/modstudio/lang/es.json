@@ -3197,6 +3197,10 @@
    " -- un id retirado dado de nuevo"
   ],
   [
+   "(?m) -- fewer rounds, part of its ids gone: ",
+   " -- menos rondas, parte de sus ids ya no está: "
+  ],
+  [
    "(?m) -- a regulation id an earlier version gave$",
    " -- un id de reglamento que dio una versión anterior"
   ],

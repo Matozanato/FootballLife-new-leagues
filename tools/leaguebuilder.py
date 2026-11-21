@@ -7560,8 +7560,7 @@ def build(pl, base, game, replace=False, log=print):
         gone = idledger.compare(old, new, retire)
         if gone:
             raise ledger_problems(gone, ledger.get("version"), idledger.mass_losses(gone, ledger, new))
-        went = sum(1 for kind in idledger.KINDS for k in retire[kind] if idledger._present(old, kind, k)
-                   and not idledger._present(new, kind, k))
+        went = sum(1 for kind in idledger.KINDS for k in retire[kind] if idledger.retired_now(old, new, kind, k))
         ren = idledger.renamed(old, new)
         log("  ids: every club, league, cup and player of %s keeps its id (%d retired by the recipe, %d "
             "clubs with another name)" % (ledger.get("version"), went, len(ren)))
