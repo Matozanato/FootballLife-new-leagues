@@ -6,3 +6,4 @@ released; until then this page only collects what is done and tested.
 ## Fixed
 
 ## New
+- Ready check: fl26caps refusing only a spot or two of its thousands (ABORTED, 1 of 7981) now says the exe is right and another mod hooked it (a DLL in the game folder), naming the game's own exe, instead of "use the Steam FL_2026.exe" (three FL27 tickets 21.11.).

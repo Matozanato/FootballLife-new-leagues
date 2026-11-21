@@ -59,7 +59,7 @@ ok("both at once: the error for ours, the warning for the exe's",
    and "fl26nullguard9.lua" in got[1][2] and "fl26nullguard9.lua" not in got[0][2])
 
 got = run("[fl26caps.lua] fl26caps: MISMATCH at 0x140001000: found 00, expected 01  [x]\n"
-          "[fl26caps.lua] fl26caps: ABORTED, 1 of 900 sites did not match.\n" + NG9)
+          "[fl26caps.lua] fl26caps: ABORTED, 412 of 900 sites did not match.\n" + NG9)
 ok("fl26caps refused: still the 'not the Steam exe' error",
    len(got) == 1 and got[0][0] == "err" and "Steam" in got[0][2])
 
@@ -82,4 +82,24 @@ except Exception:
 said = "\n".join(said)
 ok("check: the exe's own change is said as such, not 'Install now'",
    "already changed at its spot by another mod" in said and "Install now" not in said)
+
+# 21.11. (three FL27 tickets): fl26caps refused 1 of its 7981 sites -- the exe is the right one, a
+# DLL of another mod had hooked that spot before sider. Not "use the Steam FL_2026.exe".
+HOOKED = ("[fl26caps.lua] fl26caps: MISMATCH at 0x140ea4c58: found ff2500000000, expected 8b87f4cb6e01  [x]\n"
+          "[fl26caps.lua] fl26caps: ABORTED, 1 of 7981 sites did not match. Nothing was written; the game is "
+          "unmodified. This usually means the exe is a different build\n"
+          "[fl26regs600.lua] fl26regs: ABORTED, 0x1414b87dd is 41be2c010000, expected 41bed0070000\n")
+d27 = tempfile.mkdtemp()
+p27 = os.path.join(d27, "sider.log")
+open(p27, "w", encoding="utf-8").write(HOOKED)
+C._refused.clear()
+got = C.exe_problems(types.SimpleNamespace(log_path=p27, exe=os.path.join(d27, "FL_2027.exe")))
+ok("1 of 7981: another mod's hook, named with the game's own exe and the DLL advice",
+   len(got) == 1 and got[0][0] == "err" and "FL_2027.exe" in got[0][2] and "7980 of its 7981" in got[0][2]
+   and "dinput8.dll" in got[0][2] and "Steam" not in got[0][2] and "FL_2026" not in got[0][2]
+   and "fl26caps.lua, fl26regs600.lua" in got[0][2])
+open(p27, "w", encoding="utf-8").write(HOOKED.replace("1 of 7981", "4000 of 7981"))
+C._refused.clear()
+got = C.exe_problems(types.SimpleNamespace(log_path=p27, exe=os.path.join(d27, "FL_2027.exe")))
+ok("4000 of 7981: another build of the exe, the old error", len(got) == 1 and "not the Steam build" in got[0][2])
 print("test_refused_in_exe: ok (%d)" % N)
