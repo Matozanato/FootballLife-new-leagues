@@ -652,6 +652,10 @@ def store_files(world):
     # the version shared last in ..."; a copy keeps its own name, _FL26Megapack-beta3.fl26ids): a file
     # without the history's name is told by what it says of itself (world, lineage, number)
     for p in glob.glob(os.path.join(glob.escape(d), "*" + EXT)):
+        # 21.11.2026 (xandemelo6345): a folder named like a ledger matched too, and find() fell over
+        # it (AttributeError: load() gives None for what is not a file): only files count
+        if not os.path.isfile(p):
+            continue
         base = os.path.basename(p)
         m = _STORE_NAME.match(base)
         if m:
@@ -980,6 +984,9 @@ def find(recipe, recipe_path=None, livecpk=None, notes=None):
                 raise LedgerError("%s cannot be used: %s. It is the newest version this PC keeps of %s (number %d): "
                                   "put a good copy of it back, or move it out of %s if that version was never "
                                   "shared, and Build or export again" % (p, e, world, n, store_dir()))
+            if led is None:               # gone since store_files listed it
+                notes.append("ids: %s is left out: it is not there any more" % p)
+                continue
             if led.get("test"):
                 notes.append("ids: %s is left out: version %s is a test zip" % (p, led.get("version")))
                 continue

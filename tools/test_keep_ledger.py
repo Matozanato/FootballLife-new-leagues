@@ -117,6 +117,24 @@ try:
     finally:
         idledger.store_save = real
     ok("a store that cannot be written: said, not raised", r is None and any("not kept" in n for n in notes))
+
+    # 21.11. (xandemelo6345): a FOLDER "<world>.fl26ids" (the ledger put inside it) in the store made
+    # find() fall over (AttributeError 'NoneType' ... 'get'): only files count
+    os.makedirs(store, exist_ok=True)
+    for name in ("_FL26Megapack_Redux.fl26ids", "_FL26Megapack_Redux.808dab1461fb.7.fl26ids"):
+        d = os.path.join(store, name)
+        os.makedirs(d)
+        idledger.save(ledger(), os.path.join(d, LEDGER))
+        try:
+            idledger.find({"world": "_FL26Megapack_Redux", "id_lineage": LINEAGE}, None, None, [])
+            res = "found"
+        except idledger.LedgerError as e:
+            res = "stop" if "has no id ledger of it" in str(e) else str(e)
+        except AttributeError as e:
+            res = "AttributeError %s" % e
+        ok("a folder named %s in the store: no crash, the stop that says what to do" % name, res == "stop")
+        ok("and store_files lists no folder", not idledger.store_files("_FL26Megapack_Redux"))
+        shutil.rmtree(d)
 finally:
     shutil.rmtree(base, ignore_errors=True)
 print("all %d passed" % N)
