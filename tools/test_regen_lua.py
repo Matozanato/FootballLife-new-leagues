@@ -1,0 +1,149 @@
+r"""python tools/test_regen_lua.py
+
+sider/fl26regen.lua run in LuaJIT (lupa), with ffi and the DLL's exports as Lua stand-ins: what
+its file rewrite answers for a new player of the world, a regen and anyone else, and the timing
+added for the Game Plan lag (21.11., ticket 1573478092771434706): a faces pass or a portrait
+lookup of 20 ms or more is written into sider.log as "fl26regen: slow: ...", a quick one is not,
+and a pass the DLL skipped (-1, too soon after the last) is not timed. The overlay and the F10
+report count the new players' portraits sent to a pack portrait.
+
+Skipped (exit 0, says so) when lupa is not installed.
+"""
+import os, sys, tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SRC = os.path.join(os.path.dirname(HERE), "sider", "fl26regen.lua")
+N = 0
+
+
+def ok(name, cond):
+    global N
+    assert cond, name
+    N += 1
+    print("ok %d - %s" % (N, name))
+
+
+try:
+    import lupa.luajit21 as engine          # Sider runs LuaJIT
+except ImportError:
+    print("test_regen_lua: SKIPPED (no lupa with LuaJIT 2.1: pip install lupa)")
+    sys.exit(0)
+
+FAKE = r"""
+FAKE = { now = 0, pass_ms = 0, pass_ret = 100, faces_called = 0, is = {}, face = {}, nnew = 0 }
+LOG, REG = {}, {}
+function log(s) LOG[#LOG + 1] = s end
+local procs = {
+  fl26_regen_install = function(base, flags) return FAKE.status or 0 end,
+  fl26_regen_log = function(buf, n) return 0 end,
+  fl26_regen_stats = function(t) for i = 0, 7 do t[i] = 0 end end,
+  fl26_regen_is = function(id) return FAKE.is[id] or 0 end,
+  fl26_regen_faces_load = function(p) return 32760 end,
+  fl26_regen_face = function(id) return FAKE.face[id] or -1 end,
+  fl26_regen_faces = function()
+    FAKE.faces_called = FAKE.faces_called + 1
+    FAKE.now = FAKE.now + FAKE.pass_ms
+    return FAKE.pass_ret
+  end,
+  fl26_regen_new = function(lo, hi, keep) FAKE.nnew = FAKE.nnew + 1; return FAKE.nnew end,
+  fl26_regen_copy = function(a, b) return 0 end,
+}
+ffi = {
+  cdef = function() end,
+  C = {
+    fl26regen_MultiByteToWideChar = function() return 0 end,
+    fl26regen_WideCharToMultiByte = function() return 0 end,
+    LoadLibraryA = function(p) FAKE.dll = p; return "h" end,
+    GetProcAddress = function(h, name) return procs[name] end,
+    GetModuleHandleA = function() return 0 end,
+    GetLastError = function() return 0 end,
+    fl26regen_QueryPerformanceFrequency = function(p) p[0] = 1000000; return 1 end,
+    fl26regen_QueryPerformanceCounter = function(p) p[0] = FAKE.now * 1000; return 1 end,
+  },
+  cast = function(t, p) return p end,
+  new = function(t) return { [0] = 0 } end,
+  string = function(buf, n) return "" end,
+}
+"""
+
+sider = tempfile.mkdtemp()
+os.makedirs(os.path.join(sider, "modules"))
+with open(os.path.join(sider, "modules", "fl26world.txt"), "w", encoding="utf-8") as f:
+    f.write("newfaces 100-200\n")
+
+lua = engine.LuaRuntime()
+lua.execute(FAKE)
+src = open(SRC, encoding="utf-8").read()
+m = lua.eval("function(src) local f, e = loadstring(src, 'fl26regen.lua'); if not f then error(e) end; return f() end")(src)
+G = lua.globals()
+ctx = lua.eval("function(dir) return { sider_dir = dir, register = function(ev, fn) REG[ev] = fn end } end")(sider + "\\")
+m.init(ctx)
+logs = lambda: [G.LOG[i] for i in range(1, len(G.LOG) + 1)]
+ok("init: the DLL from modules, the pack, live", G.FAKE.dll.endswith("modules\\fl26regen.dll")
+   and any("face pack loaded, 32760 faces" in l for l in logs()) and any("live" in l for l in logs()))
+ok("init: rewrite and make_key registered", G.REG["livecpk_rewrite"] is not None and G.REG["livecpk_make_key"] is not None)
+ok("init: the world file's newfaces read", G.FAKE.nnew == 1 and any("101 new players" in l for l in logs()))
+
+PORT = "common\\render\\symbol\\player\\%d.dds"
+FACE = "Asset\\model\\character\\face\\real\\%d\\face_high.fmdl"
+G.FAKE.face[150] = 78
+ok("a new player with a pack face: his portrait is regen\\<k>.dds",
+   m.rewrite(None, PORT % 150) == "common\\render\\symbol\\player\\regen\\78.dds")
+ok("a new player's 3D face request is left alone", m.rewrite(None, FACE % 150) is None)
+ok("a new player without a pack portrait (-1): left alone", m.rewrite(None, PORT % 151) is None)
+ok("other files: left alone", m.rewrite(None, "common\\etc\\x.bin") is None)
+G.FAKE["is"][7] = 1
+G.FAKE.face[7] = 12
+ok("a regen's face: hidden (face\\real\\regen\\)",
+   m.rewrite(None, FACE % 7) == "Asset\\model\\character\\face\\real\\regen\\face_high.fmdl")
+ok("a regen's portrait: his pack face's", m.rewrite(None, PORT % 7) == "common\\render\\symbol\\player\\regen\\12.dds")
+G.FAKE["is"][8] = 1
+ok("a regen without a pack portrait: regen.dds", m.rewrite(None, PORT % 8) == "common\\render\\symbol\\player\\regen.dds")
+
+def ticks(n):
+    for _ in range(n):
+        m.make_key(None, "x")
+
+before = len(logs())
+G.FAKE.pass_ms = 150
+ticks(32)
+new = logs()[before:]
+ok("every 32 file requests a faces pass", G.FAKE.faces_called == 1)
+ok("a pass of 150 ms is logged as slow, with its records",
+   any(l.startswith("fl26regen: slow: faces pass (100 records) took 150.0 ms") for l in new))
+before = len(logs())
+G.FAKE.pass_ms = 5
+ticks(32)
+ok("a pass of 5 ms is not logged", G.FAKE.faces_called == 2 and not any("slow" in l for l in logs()[before:]))
+G.FAKE.pass_ms = 300
+G.FAKE.pass_ret = -1
+ticks(32)
+ok("a pass the DLL skipped (-1) is not timed", G.FAKE.faces_called == 3 and not any("slow" in l for l in logs()[before:]))
+G.FAKE.pass_ret = 100
+G.FAKE.pass_ms = 50
+before = len(logs())
+ticks(32 * 30)
+slow = [l for l in logs()[before:] if "slow:" in l]
+ok("slow calls: the first 20 in all, then every 100th (30 more passes -> 19 more lines)", len(slow) == 19)
+
+text = m.overlay_on(None)
+ok("overlay: new players' portraits sent to a pack portrait", "new players' portraits sent to a pack portrait 1;" in text
+   and "calls of 20 ms or more 31" in text)
+before = len(logs())
+m.key_down(None, 0x79)
+ok("F10 report: the same counts in sider.log",
+   any("1 portrait requests of new players sent to a pack portrait; 31 call(s) of 20 ms or more" in l
+       for l in logs()[before:]))
+
+# install failed: nothing registered, the reason logged
+lua2 = engine.LuaRuntime()
+lua2.execute(FAKE)
+lua2.globals().FAKE.status = 2
+m2 = lua2.eval("function(src) return loadstring(src, 'fl26regen.lua')() end")(src)
+ctx2 = lua2.eval("function(dir) return { sider_dir = dir, register = function(ev, fn) REG[ev] = fn end } end")(sider + "\\")
+m2.init(ctx2)
+G2 = lua2.globals()
+ok("install FAILED (status 2): logged, nothing registered",
+   any("install FAILED (status 2)" in G2.LOG[i] for i in range(1, len(G2.LOG) + 1))
+   and G2.REG["livecpk_rewrite"] is None)
+print("test_regen_lua: ok (%d)" % N)

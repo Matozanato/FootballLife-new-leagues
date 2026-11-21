@@ -5,4 +5,23 @@ released; until then this page only collects what is done and tested.
 
 ## Fixed
 
+- **FL27: the exe text named FL26's exe.** When one of our modules refused the game's exe, Mod
+  Studio said "the game's FL_2026.exe ... use the Steam FL_2026.exe" on FL27 too. On FL27 it now
+  names `FL_2027.exe` and the build Mod Studio is tested on, Football Life 2027 with update 1.1
+  (`checks.exe_problems`, and the CLI check). Unit test `tools/test_hook_conflicts.py`; not
+  checked in the game.
+
 ## New
+
+- **Another mod's module that stops ours is named.** A module of another mod, loaded before ours,
+  that changes the same game code (a player's `newblood.lua` wraps the regen, save-load and
+  appearance functions: `fl26appcap` then logged ABORTED and `fl26regen` "install FAILED (status
+  2)") now shows in Home and Diagnostics as one error: which module, which of ours it stopped, and
+  that only one can work (untick it in Tools > Lua modules, or keep it and those parts of Mod
+  Studio stay off). It is found from `sider.log`: the game addresses that module logs and the spot
+  where ours failed. Unit test `tools/test_hook_conflicts.py`; not checked in the game.
+- **fl26regen times itself (Game Plan lag).** A faces pass or a new player's portrait lookup of
+  20 ms or more is written into `sider.log` as `fl26regen: slow: ...`, and the overlay / F10
+  report count the new players' portraits sent to a pack portrait. This does not fix the lag: it
+  tells, on the next test in the game, whether the time is spent in our module or in the game's
+  load of the picture. Unit test `tools/test_regen_lua.py` (LuaJIT through lupa).
