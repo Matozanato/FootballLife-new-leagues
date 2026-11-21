@@ -114,7 +114,42 @@ def quick(game, ini, recipe=None):
             out.append(("err", s.title, _("%s is on but there is no content\\%s folder") % (module, folder), None))
     out += dll_problems(game, ini)
     out += world_problems(game, ini, recipe)
+    out += boots_problems(game, ini)
     out += exe_problems(game)
+    return out
+
+
+BOOT_LISTS = (("common/character0/model/character/boots/BootsList.bin", "boots"),
+              ("common/character0/model/character/glove/GloveList.bin", "gloves"))
+
+
+def boots_problems(game, ini):
+    """another mod's boots / glove list a world of ours hides (t2_ecom 21.11.: a boots add-on did
+    nothing with GigaPack). A world carries the game's BootsList.bin / GloveList.bin with a line for
+    each of its new players (lbboots); sider serves the content folder listed first, so a boots
+    pack listed below the world never has its list read. Listed above the world, its boots are
+    worn and the world's new players wear the plain black ones."""
+    out, world = [], None
+    for e in ini.entries("cpk.root"):
+        if not e.enabled:
+            continue
+        d = root_path(game.sider_dir, e.value)
+        name = os.path.basename(os.path.normpath(d))
+        ours = name.startswith("_FL26") and os.path.exists(os.path.join(d, "fl26world.txt"))
+        have = [what for rel, what in BOOT_LISTS if os.path.isfile(os.path.join(d, rel.replace("/", os.sep)))]
+        if ours:
+            if world is None and have:
+                world = (name, set(have))
+            continue
+        hidden = [w for w in have if world and w in world[1]]
+        if hidden:
+            out.append(("warn", "Content folders",
+                        _("%s brings its own %s list, but %s is above it in the content folders and has "
+                          "one too, so the game never reads it: that mod's %s are not worn. To wear them, "
+                          "move %s above %s (Tools > Content folders, Up); the new players of your world "
+                          "then wear the plain black boots.")
+                        % (e.value, " / ".join(_(w) for w in hidden), world[0], " / ".join(_(w) for w in hidden), e.value, world[0]),
+                        "Roots"))
     return out
 
 

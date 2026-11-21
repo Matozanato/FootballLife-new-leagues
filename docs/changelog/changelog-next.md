@@ -28,3 +28,4 @@ released; until then this page only collects what is done and tested.
   report count the new players' portraits sent to a pack portrait. This does not fix the lag: it
   tells, on the next test in the game, whether the time is spent in our module or in the game's
   load of the picture. Unit test `tools/test_regen_lua.py` (LuaJIT through lupa).
+- Ready check: a boots or gloves pack listed below a world of ours is named, with how to wear its boots (t2_ecom 21.11.).
