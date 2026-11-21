@@ -9810,14 +9810,26 @@ def pictures(pl, root, base, log=print, game=None, gone=None, old=None, known=No
     t = unipar[:len(unipar) - len(UNIPAR)].rstrip(os.sep)   # the unpack folder the kits file is in
     if os.path.exists(os.path.join(t, KIT_TEXTURES)):
         args += ["--textures", os.path.join(t, KIT_TEXTURES)]
+    # B506: the clubs with Kit Server kits wear them in the menus too, not only from the first match
+    real = {t_: d for t_, d in real_kit_folders(pl, game).items() if t_ in set(ours)}
+    rj = None
+    if real:
+        rj = os.path.join(root, "kit-real.json.tmp")
+        json.dump(real, open(rj, "w", encoding="utf-8"))
+        args += ["--real", rj]
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
         rc = mkkits.build(args)
     if colours:
         os.remove(cj)
+    if rj:
+        os.remove(rj)
     if rc:
         raise BuildError("kits: %s" % buf.getvalue())
     log("  kits: " + next((l.strip() for l in buf.getvalue().splitlines() if l.startswith("wrote") and "kit" in l), "written"))
+    said = next((l.strip() for l in buf.getvalue().splitlines() if "in the menus too" in l), None)
+    if said:
+        log("  kits: " + said)
 
 
 def served_kits(game):
@@ -9843,6 +9855,25 @@ def served_kits(game):
         return off
     except (OSError, ValueError, TypeError):
         return {}
+
+
+def real_kit_folders(pl, game=None):
+    """{team id: Kit Server folder} of the clubs with a kit folder in the recipe: the folder named,
+    or, not on this PC (a world from a zip, B482), the copy Kit Server serves for the club"""
+    out, served = {}, None
+    for p in pl["leagues"] + (pl.get("others") or []):
+        folders = p.get("kit_folders") or []
+        for k, tid in enumerate(p["teams"]):
+            if tid is None or k >= len(folders) or not folders[k]:
+                continue
+            d = folders[k]
+            if not os.path.isdir(d):
+                if served is None:
+                    served = served_kits(game)
+                d = served.get(int(tid))
+            if d and os.path.isdir(d):
+                out[int(tid)] = d
+    return out
 
 
 def kit_colours(pl, game=None):

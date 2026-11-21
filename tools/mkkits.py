@@ -375,7 +375,93 @@ def build(argv):
     return write(argv, root, do_list, raw, es, hdr, pairs, items)
 
 
+# B506 (Discord 20.11., GigaPack 1.0): a club with real Kit Server kits wore the lent kit in every
+# menu (ML Team info, Player info) until the first match of the session: Kit Server puts its kit
+# on a team only at set_kits, the menus read the definition here.  --real <json> {team id: Kit
+# Server folder}: such a club's definitions point at its own kit's textures instead, copied under
+# TEXTURE_DIR as u<id><var>... (where the game keeps its own, Asset/.../#windx11/u0001p1.ftex in
+# dt34_g4.cpk), and carry its shirt colours.  A definition is five 16-byte texture names at 40:
+# the kit, then _back, _chest, _leg, _name (1_DEF_1st_realUni.bin: u0001p1, u0001p1_back ...).
+TEXTURE_DIR = "Asset/model/character/uniform/texture/#windx11"
+REAL_VAR = {"1st_realUni": "p1", "2nd_realUni": "p2", THIRD: "p3", "GK1st_realUni": "g1"}
+REAL_SLOTS = (("KitFile", ""), ("BackNumbersFile", "_back"), ("ChestNumbersFile", "_chest"),
+              ("LegNumbersFile", "_leg"), ("NameFontFile", "_name"))
+NAMES_AT = 40
+
+
+def kit_config(vdir):
+    """{key: value} of the Kit Server config.txt in vdir ({} without one)"""
+    import kitpics
+    try:
+        txt = open(os.path.join(vdir, "config.txt"), encoding="utf-8-sig", errors="replace").read()
+    except OSError:
+        return {}
+    val = {}
+    for line in txt.splitlines():
+        m = re.match(kitpics.CONFIG_LINE, line)
+        if m:
+            val[m.group(2)] = m.group(4).strip().strip('"')
+    return val
+
+
+def rgb(c):
+    return tuple(int(c[k:k + 2], 16) for k in (1, 3, 5)) if re.fullmatch(r"#[0-9A-Fa-f]{6}", c or "") else None
+
+
+def real_blob(blob, tid, kind, folder):
+    """(blob, [(source ftex, texture name)]): kind's definition pointing at the textures of the
+    Kit Server kit folder\\<p1|p2|p3|g1>, with its shirt colours; the blob as it was when that kit
+    or its KitFile texture is not there.  A number or name texture the kit has no file for stays
+    the lent one (it exists)."""
+    var = REAL_VAR.get(kind)
+    if not var or len(blob) < NAMES_AT + 16 * len(REAL_SLOTS):
+        return blob, []
+    vdir = os.path.join(folder, var)
+    cfg = kit_config(vdir)
+    src = [os.path.join(vdir, cfg.get(key, "") + ".ftex") if cfg.get(key) else None for key, _s in REAL_SLOTS]
+    if not src[0] or not os.path.isfile(src[0]):
+        return blob, []
+    b, files = bytearray(blob), []
+    for k, (_key, suf) in enumerate(REAL_SLOTS):
+        if src[k] and os.path.isfile(src[k]):
+            name = "u%d%s%s" % (tid, var, suf)
+            b[NAMES_AT + 16 * k:NAMES_AT + 16 * (k + 1)] = name.encode().ljust(16, b"\0")
+            files.append((src[k], name))
+    c1 = rgb(cfg.get("ShirtColor1") or cfg.get("UniColor_Color1"))
+    c2 = rgb(cfg.get("ShirtColor2") or cfg.get("UniColor_Color2")) or c1
+    if c1:
+        b = bytearray(painted(bytes(b), (c1, c2)))
+    return bytes(b), files
+
+
+def dressed_real(pairs, real, texroot=None):
+    """(pairs, clubs dressed, textures copied): the clubs of `real` {id: Kit Server folder} given
+    definitions of their own kits (real_blob); with texroot their textures are copied there"""
+    out, clubs, copied = [], 0, 0
+    for (tid, nm), (dtid, dblobs) in pairs:
+        folder = real.get(tid)
+        if folder and os.path.isdir(folder):
+            nb, any_ = {}, False
+            for kind, blob in dblobs.items():
+                nb[kind], files = real_blob(blob, tid, kind, folder)
+                any_ = any_ or bool(files)
+                for s, name in files:
+                    if texroot:
+                        d = os.path.join(texroot, TEXTURE_DIR.replace("/", os.sep))
+                        os.makedirs(d, exist_ok=True)
+                        with open(s, "rb") as fi, open(os.path.join(d, name + ".ftex"), "wb") as fo:
+                            fo.write(fi.read())
+                    copied += 1
+            clubs += any_
+            dblobs = nb
+        out.append(((tid, nm), (dtid, dblobs)))
+    return out, clubs, copied
+
+
 def write(argv, root, do_list, raw, es, hdr, pairs, items=None):
+    real = argv[argv.index("--real") + 1] if "--real" in argv else None
+    if real and not do_list:
+        real = {int(k): v for k, v in json.load(open(real, encoding="utf-8")).items()}
     if do_list:
         for (tid, name), (dtid, _) in pairs:
             print("  %6d  %-30s <- shipped club %d" % (tid, name, dtid))
@@ -390,6 +476,10 @@ def write(argv, root, do_list, raw, es, hdr, pairs, items=None):
     # a kit another mod already gave the club stays: ours would only hide it
     pairs = [((tid, nm), (d, {k: b for k, b in dblobs.items() if "%s%s.bin" % (kit_key(tid)[1], k) not in have}))
              for (tid, nm), (d, dblobs) in pairs]
+    if real:
+        pairs, n, copied = dressed_real(pairs, real, root)
+        print("%d clubs wear their Kit Server kits in the menus too (%d textures under %s)" % (
+            n, copied, os.path.join(root, TEXTURE_DIR)))
     written = 0
     for (tid, _), (_, dblobs) in pairs:
         num, stem = kit_key(tid)
