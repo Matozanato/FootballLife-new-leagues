@@ -6598,11 +6598,13 @@ def money_refs(filled, clubs):
     return out, bad
 
 
-def club_money(new_of, pl, db, log=print, game_of=None, money=None):
+def club_money(new_of, pl, db, log=print, game_of=None, money=None, base=None):
     """sets the money of the new clubs (new_of: {id: league or group}) in db's Team.bin by their
     squads and divisions, and of the game's clubs in game_of ({id: league}) that have none of
     their own (B298); money ({id: fields}, money_refs) gives a club, new or of the game, the
-    figures the recipe has for it instead. Returns the world's "fans" lines for fl26clubs"""
+    figures the recipe has for it instead. Returns the world's "fans" lines for fl26clubs.
+    The squads are db's; a world with no Player.bin of its own (only clubs of the game, no player
+    changes: it keeps the game's players) is read from base, the game's tables (#159)"""
     import lbplayers
     lbplayers.SQUAD = SQUAD                # a new club's places: the squads Build makes
     game_of = {t: p for t, p in (game_of or {}).items() if t not in new_of}
@@ -6612,7 +6614,10 @@ def club_money(new_of, pl, db, log=print, game_of=None, money=None):
     path = os.path.join(db, "Team.bin")
     raw = bytearray(pesdb.wesys_unpack(open(path, "rb").read()))
     mine = {p["rid"]: p for p in pl.get("leagues") or [] if "rid" in p}
-    squads = lbplayers.Squads(db)
+    # #159 (0.3.0): a world of the game's clubs only has no Player.bin of its own, and Build
+    # stopped here with "no Player.bin in ...building\common\etc\pesdb"
+    own = os.path.exists(os.path.join(db, "Player.bin"))
+    squads = lbplayers.Squads(db if own or not base else base)
     groups, fine, n, ng, nr = {}, {}, 0, 0, 0
     for o in range(0, len(raw) - W.T_REC + 1, W.T_REC):
         tid = int.from_bytes(raw[o + W.T_ID:o + W.T_ID + 4], "little")
@@ -7276,7 +7281,7 @@ def build(pl, base, game, replace=False, log=print):
         log("  club_money: the recipe's money for its clubs is for FL 2027, left out")
     for b in bad:
         log("  " + b)
-    fans = club_money(new_of, pl, db, log, game_of, money)
+    fans = club_money(new_of, pl, db, log, game_of, money, base)
     if os.path.exists(os.path.join(db, "Player.bin")):   # a world of cups only keeps the game's players
         lbplayers.sign_keepers(db, log)
         lbplayers.line_up(db, base, recipe_ordered(filled, clubs), log)
