@@ -239,15 +239,19 @@ sizes):
 [section 8 of the full guide](mod-studio-guide.md#8-league-builder-new-leagues-clubs-and-players)
 and [8.2](mod-studio-guide.md#82-build-switch-on-play).
 
-**More ▾** (top of the Leagues tab) has the tools for the whole world: **Pre-season cups**,
-**Cups of our countries** (the cups of all your leagues in one table), **Cups of the game's
-countries**, **European places of the game's leagues**, **First-season European clubs**, **UEFA
-ranking**, **South American places** (with the **Modern CONMEBOL competitions** switch), **CONMEBOL
-countries without a league**, **Competition names** (new names and logos for cups and
-continental competitions), **Competition IDs**, **League order**, **Seasons of the game's
-leagues** and **World name and file...** (the world's folder name; it must start with `_FL26`).
-You do not need any of them for a first world. The cup windows are also under **Cups ▾**, next
-to the tabs.
+**More ▾** (top of the Leagues tab) keeps the tools for the whole world that are not cups:
+**Pre-season cups**, **Competition names** (new names and logos for cups and continental
+competitions), **Competition IDs**, **League order**, **Seasons of the game's leagues** and
+**World name and file...** (the world's folder name; it must start with `_FL26`). The cups and the
+continental places are on the **Cups** tab (0.4.0): **Game Countries** and **Our Countries** for the
+domestic cups, **Continental** for the continental competitions. In **Continental** pick the
+**Confederation**: on **Competitions**, UEFA has the Conference League and CONMEBOL the modern
+competitions (**Enable Libertadores new format, Sudamericana and Recopa Sudamericana**);
+**Qualification** says who goes where. Under UEFA it also has **UEFA ranking...** and
+**First-season clubs...**. Under CONMEBOL, with the modern competitions on, the South American
+countries with no league in your world are in its list as *Association without playable league*:
+pick one and tick **Own places for this association** (before 0.4.0: **CONMEBOL countries without
+a league**). You do not need any of them for a first world.
 
 **A league with no NewLife clubs.** **Add league** at the top of the Leagues tab opens the same
 **League** window for a league made from scratch: give it a **Name**, a **Country** and a number
