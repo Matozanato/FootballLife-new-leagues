@@ -13,6 +13,7 @@ released; until then this page only collects what is done and tested.
 - A world from a zip (GigaPack) made editable: the second Build no longer stops with "the recipe's id_lineage is ..., but this PC has no id ledger of it". The first Build now keeps the world's id file on your PC, as Make it editable does, so every Build after it finds it too (maxim_goldun6715, xandemelo6345).
 - Build no longer crashes with "AttributeError: 'NoneType' object has no attribute 'get'" when the folder of id files (`%APPDATA%\FL26ModStudio\recipes\ledgers`) holds a folder named like an id file: only files count (xandemelo6345).
 
+- **FL27/FL26: the game could crash when you quit it.** `fl26match.dll` wrote its stats every 5 s from a thread of its own that read the user's club from the game's memory; at exit the game had already freed it (Windows error report: `fl26match.dll` offset `0x4c0d`, `c0000005`). The thread now prints the club the game's own thread saw last and reads nothing of the game. Checked in the disassembly; not yet checked in the game.
 ## New
 
 - **Another mod's module that stops ours is named.** A module of another mod, loaded before ours,

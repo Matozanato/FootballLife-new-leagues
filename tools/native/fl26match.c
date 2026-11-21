@@ -313,9 +313,14 @@ static volatile LONG g_twins, g_turn, g_both, g_user_hi, g_user_amb, g_user_none
 static uint32_t g_user_off;               /* block offset of the user's club, 0 = unknown */
 /* the user's club; the schedule's own club only when that offset is unknown (it is 0x3fff until
  * the day loop files the schedule: a new career's hub, 06.11.) */
+/* 21.11.2026: the last club user_club() read on the game's own thread. The writer thread prints this
+ * one instead of reading the block itself: at the game's exit the block was already freed and the
+ * writer's read crashed FL_2027.exe (WER APPCRASH fl26match.dll +0x4c0d c0000005, mato's game) */
+static volatile uint32_t g_user_seen = 0x3fff;
 static uint32_t user_club(uint8_t* blk)
 {
   uint32_t c = g_user_off ? *(uint32_t*)(blk + g_user_off) : g_sched ? *(uint32_t*)(blk + g_sched + 4) : 0x3fff;
+  g_user_seen = c & 0x3fff;
   return c & 0x3fff;
 }
 static int has_club(const uint8_t* r, uint32_t c)
@@ -1291,7 +1296,7 @@ static DWORD WINAPI writer(LPVOID p)
                               (unsigned)g_slot_stale);
     if (g_mask == 0xffffffffu)
       n += wsprintfA(b + n, "twins %s, schedules +0x%x club %u: both live %u, user picked high %u, both user's %u, neither %u\r\n",
-                     g_twins ? "on" : "off", g_sched, g_blk ? user_club(g_blk) : 0, (unsigned)g_both,
+                     g_twins ? "on" : "off", g_sched, g_blk ? (unsigned)g_user_seen : 0, (unsigned)g_both,
                      (unsigned)g_user_hi, (unsigned)g_user_amb, (unsigned)g_user_none);
     if (g_mask == 0xffffffffu)
       n += wsprintfA(b + n, "current match %u (%s): its low word looked up from the context %u, after-match sites %u, the low twin itself %u; strip list %s\r\n",
