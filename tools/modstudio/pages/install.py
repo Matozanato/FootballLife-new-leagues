@@ -655,12 +655,14 @@ class Install(Page):
         def job(progress):
             import lbstadiums
             picked = {}                           # Stadiums > Your world's clubs: the picks stay with a new version
+            relinked = {}                         # B497: kits the player linked himself stay linked
             for w in older:                       # the older version out first, not copied over
                 old = os.path.join(self.app.game.livecpk_dir, w)
                 picked[w] = (lbstadiums.load_edits(old), lbstadiums.load_game(old))
                 progress(_("Taking out the %s you had") % w)
-                I.replace_world(self.app.game, ini, w, log=log.append, kept=kept)
+                I.replace_world(self.app.game, ini, w, log=log.append, kept=kept, relinked=relinked)
             inst = I.Installer(self.app.game, ini, name, log=log.append, replace_lines=repl, comps=comps,
+                               keep_lines=relinked,
                                progress=lambda d, n, b: progress("%d / %d %s · %s" % (d, n, _("files"), gb(b))))
             rec = inst.run(self.parts, where)
             for w, (edits, game) in picked.items():
