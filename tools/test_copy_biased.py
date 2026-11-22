@@ -71,8 +71,9 @@ def main():
     why = next(w for va, (_, _, w) in p.items() if KNOWN["B regulations"] <= va < KNOWN["B regulations"] + 7)
     ok("the copy B regulation lea is the League save's", "copy B (League save) regulations biased" in why)
     _, new, _ = p[KNOWN["B regulations"] + 3]
-    ok("and lands on the moved regulation table less B's offset 0x1a1800",
-       int.from_bytes(bytes.fromhex(new), "little") + 0x1A1800
+    b_regs = int(re.search(r"copy B grown: B's regulations at \+(0x[0-9a-f]+)", why).group(1), 16)
+    ok("and lands on the moved regulation table less B's own (grown) regulation offset 0x%x" % b_regs,
+       int.from_bytes(bytes.fromhex(new), "little") + b_regs
        == int(re.search(r"regulations edit: 0xc12e9c -> (0x[0-9a-f]+)", lua).group(1), 16))
 
     import flpaths
