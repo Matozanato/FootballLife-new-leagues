@@ -1041,6 +1041,50 @@ def helper_boards(pl, path, taken=()):
     return out
 
 
+def split_phases(root):
+    """{league regulation id: [regulation ids of its phases]} of the split leagues the world file in
+    root names ("split <total> regular=<r> groups=<g1>,<g2>"), {} without one"""
+    out = {}
+    try:
+        with open(os.path.join(root, "fl26world.txt"), encoding="utf-8", errors="replace") as f:
+            for line in f:
+                w = line.split()
+                if len(w) < 2 or w[0] != "split" or not w[1].isdigit():
+                    continue
+                for t in w[2:]:
+                    k, _s, v = t.partition("=")
+                    if k in ("regular", "groups"):
+                        out.setdefault(int(w[1]), []).extend(int(x) for x in v.split(",") if x.isdigit())
+    except (OSError, TypeError):
+        pass
+    return out
+
+
+def split_boards(mine, root):
+    """[(regulation id, map line)] giving a split league's phases the board of the league (anto_n1o
+    22.11.2026: in a Master League the SuperLiga Srbije, Parva Liga and SuperLiga Romaniei matches
+    wore the default board while Kategoria Superiore and the HNL, leagues of one phase, wore theirs:
+    a split league's matches are played under the regulation of its regular season or of its
+    groups, and the map had a line for the league's own regulation only -- as SleeveBadge's map
+    did, sleeve_ids). mine: the scoreboard lines written for the world's leagues"""
+    phases = split_phases(root) if root else {}
+    if not phases:
+        return []
+    taken = {k for k, _t in mine}
+    out = []
+    for key, text in list(mine):
+        m = LINE.match(text)
+        if key not in phases or not m:
+            continue
+        rel = m.group(3).strip()
+        name = text.partition(TAG)[2].strip() or rel
+        for reg in phases[key]:
+            if reg not in taken:
+                taken.add(reg)
+                out.append((reg, "%d, %s   %s %s (split, as %d)" % (reg, rel, TAG, name, key)))
+    return out
+
+
 def libq_keys(pl):
     """the Pre-Libertadores' regulation ids: each phase's and its ties' (reg + 1024 * k)"""
     ids = (pl.get("cup_ids") or {}).get(LIBQ_KEY) or {}
@@ -1290,6 +1334,7 @@ def write(pl, sider, log=print, root=None, redraw=False):
                                                     if os.path.normcase(o) != os.path.normcase(lib)), lib))
         if what == "scoreboards":
             mine += helper_boards(pl, os.path.join(root, file), {k for k, _t in mine})
+            mine += split_boards(mine, wroot)
         done.append(_map(os.path.join(root, file), mine, log, what, world, sider,
                          teams if what == "kits" else comps))
         if what == "kits" and redraw:              # a Build's, not a Switch on's (which stays quick)
