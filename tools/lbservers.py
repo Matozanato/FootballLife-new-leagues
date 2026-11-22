@@ -371,6 +371,11 @@ def _made(tid, words, away, crest, dst, numbers, log, lib=None, ready=False, red
     # kits) and the crest is read only when its file changed (its 4345 crests are 683 MB)
     if had and (ready or (not redraw and not had_given)):
         return False
+    if not had and _hand_kit(dst):
+        # bjama82 (21.11.): a kit put in the club's folder by hand, in place of the drawn one
+        log("  kit of %s: a kit of your own is in its folder, kept (delete the folder to have one "
+            "drawn)" % dst)
+        return False
     crest_md5, crest_line = _crest_md5(crest, had_crest)
     given = _given(words, away, crest, third, crest_md5)
     if had and not redraw and had_given == given:
@@ -390,14 +395,10 @@ def _made(tid, words, away, crest, dst, numbers, log, lib=None, ready=False, red
         return False
     # B166: a made kit whose files were changed after it was drawn (a kit put in its folder by
     # hand) is the player's: never drawn over
-    try:
-        made = int(os.path.getmtime(stamp))
-        if had and any(t > made + SLACK for _s, t in _files(dst).values()):
-            log("  kit of %s: its files were changed by you, kept (delete the folder to have it drawn "
-                "again)" % dst)
-            return False
-    except OSError:
-        pass
+    if had and _drawn_changed(dst):
+        log("  kit of %s: its files were changed by you, kept (delete the folder to have it drawn "
+            "again)" % dst)
+        return False
     tmp = tempfile.mkdtemp(prefix="fl26kit")
     try:
         pics = kitmaker.pictures(tmp, words, away, crest, seed=seed, **({"third": third} if third else {}))
@@ -544,6 +545,29 @@ def _changed(have, was):
         have[r][0] != was[r][0] or abs(have[r][1] - was[r][1]) > SLACK for r in have)
 
 
+def _drawn_changed(d, have=None):
+    """True when a kit Mod Studio drew in d (kitmaker.txt) had a file put in or changed after it
+    was drawn: the drawing writes the stamp after the kit's files, so a file newer than the stamp
+    came later -- the player's kit (B166; bjama82 21.11.2026: real kits copied by hand into the
+    GigaPack's folders went back to the drawn ones at the next Build)"""
+    try:
+        made = int(os.path.getmtime(os.path.join(d, "kitmaker.txt")))
+    except OSError:
+        return False
+    have = _files(d) if have is None else have
+    return any(t > made + SLACK for _s, t in have.values())
+
+
+def _hand_kit(d):
+    """True when the club folder d holds a kit Mod Studio did not put there: kit files and neither
+    of our notes (no kitmaker.txt, no modstudio-copy.txt). The same rule as prune's: a folder with
+    neither note stays (bjama82 21.11.2026: a club's folder emptied and filled with the real kit
+    by hand was drawn over at the next Build, the stamp being gone with the old files)"""
+    if not os.path.isdir(d) or any(os.path.isfile(os.path.join(d, n)) for n in ("kitmaker.txt", COPIED)):
+        return False
+    return bool(_files(d))
+
+
 def _unpacked(d, have, was):
     """True when the files have of d are what Mod Studio copied there (was, COPIED), only with
     other times: a world zip brings COPIED along with the times of the PC that built it, and
@@ -591,9 +615,11 @@ def _copy(src, dst, log=None):
             mine = _changed(have, was) and not _unpacked(dst, have, was)
         elif os.path.isfile(os.path.join(dst, "kitmaker.txt")):
             # B367 (09.11.): a kit Mod Studio drew there, the club's stand-in until a package
-            # brings its kit, was kept as the player's (its files newer than the package's)
-            mine = False
-            if log:
+            # brings its kit, was kept as the player's (its files newer than the package's).
+            # bjama82 (21.11.): but a kit put in that folder by hand after it was drawn is the
+            # player's (B166's rule for a drawn kit: a file newer than its stamp), not the package's
+            mine = _drawn_changed(dst, have)
+            if log and not mine:
                 log("  kit folder %s: the kit drawn from colours gives way to the package's" % dst)
         else:
             mine = any(r not in want or have[r][1] > want[r][1] + SLACK for r in have)

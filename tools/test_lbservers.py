@@ -493,12 +493,37 @@ def main():
         put(os.path.join(dst, "p1", "u1p1.ftex"), "drawn from colours")
         put(os.path.join(dst, "kitmaker.txt"), "stamp")
         os.utime(os.path.join(dst, "p1", "u1p1.ftex"), (t + 3600, t + 3600))
+        # the drawing writes the stamp right after the kit's files
+        os.utime(os.path.join(dst, "kitmaker.txt"), (t + 3600, t + 3600))
         said = []
         ok("B367: a drawn kit gives way to the package's", S._copy(src, dst, said.append) == "copied"
            and open(os.path.join(dst, "p1", "u1p1.ftex")).read() == "a newer kit of the package"
            and not os.path.exists(os.path.join(dst, "kitmaker.txt")) and said)
         put(os.path.join(dst, "p1", "u1p1.ftex"), "put in by hand over the package's kit")
         ok("B367: that copy changed by hand stays", S._copy(src, dst) == "kept")
+        # bjama82 21.11.: a real kit put by hand into a drawn kit's folder (its stamp left there)
+        # is the player's: the package's drawn kit is not copied back over it
+        shutil.rmtree(dst)
+        put(os.path.join(dst, "p1", "u1p1.ftex"), "drawn from colours")
+        put(os.path.join(dst, "kitmaker.txt"), "stamp")
+        os.utime(os.path.join(dst, "kitmaker.txt"), (t - 3600, t - 3600))
+        os.utime(os.path.join(dst, "p1", "u1p1.ftex"), (t - 3600, t - 3600))
+        put(os.path.join(dst, "p1", "u1p1.ftex"), "the real kit, by hand")
+        said = []
+        ok("bjama82: a drawn kit's folder changed by hand stays at a Build",
+           S._copy(src, dst, said.append) == "kept"
+           and open(os.path.join(dst, "p1", "u1p1.ftex")).read() == "the real kit, by hand"
+           and any("changed by you" in l for l in said))
+        ok("bjama82: _drawn_changed sees the hand's file", S._drawn_changed(dst))
+        hand = os.path.join(tmp, "hand-kit")
+        put(os.path.join(hand, "p1", "u1p1.ftex"), "a kit of the player's")
+        ok("bjama82: a folder of kit files with neither note is the player's", S._hand_kit(hand))
+        put(os.path.join(hand, "kitmaker.txt"), "stamp")
+        ok("bjama82: with a stamp it is Mod Studio's", not S._hand_kit(hand))
+        os.remove(os.path.join(hand, "kitmaker.txt"))
+        put(os.path.join(hand, S.COPIED), "")
+        ok("bjama82: with a copy record it is Mod Studio's", not S._hand_kit(hand))
+        ok("bjama82: no folder, nothing of the player's", not S._hand_kit(os.path.join(tmp, "no-such")))
         # a made kit (kitmaker) changed by hand: not drawn over when its colours change
         red = os.path.join(b, S.KITS, "My world", "Liga", "Red")
         st = os.path.getmtime(os.path.join(red, "kitmaker.txt"))
@@ -509,6 +534,17 @@ def main():
         S.write(pm, b, log=said.append, root=w)
         ok("B166: a made kit changed by hand is not drawn again", any("changed by you" in l for l in said)
            and open(os.path.join(red, "p1", "u911p1.ftex")).read() == "by hand")
+        # bjama82 21.11.: the made kit's folder emptied and filled with the real kit by hand
+        # (no kitmaker.txt any more): not drawn over at the next Build either
+        shutil.rmtree(red)
+        put(os.path.join(red, "p1", "u911p1.ftex"), "the real kit")
+        Image.new("RGBA", (64, 64), (250, 0, 250, 255)).save(os.path.join(flag, "e_000911_r_ll.png"))
+        said = []
+        S.write(pm, b, log=said.append, root=w)
+        ok("bjama82: a made kit's folder refilled by hand is not drawn again",
+           any("a kit of your own" in l for l in said)
+           and open(os.path.join(red, "p1", "u911p1.ftex")).read() == "the real kit"
+           and not os.path.exists(os.path.join(red, "kitmaker.txt")))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     print("%d cases passed" % N)
