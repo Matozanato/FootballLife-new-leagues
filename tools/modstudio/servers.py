@@ -293,6 +293,10 @@ SERVERS = [
                    about="The high-visibility ball used when it snows."),
            ],
            config="config.ini", library="folder",
+           # FL27's own ball server is common\omb.lua (SP Football Life Ball server, a BallServer
+           # fork: same maps, same Region\Ball library, same config.ini) and it reads content\omb;
+           # rappelz96 22.11.2026: balls given in Mod Studio 0.4.0 went into ball-server, never used
+           alias=("omb", "omb.lua"),
            settings={"favorite_ball": ("Favourite ball id", "int", "0 = none")}),
     Server("kits", "Kits", "kit-server", "kserv.lua",
            about="Which kit folder a club uses. A kit folder is League\\Club and holds the kits "
