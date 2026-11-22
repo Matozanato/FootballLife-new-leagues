@@ -56,6 +56,39 @@ PHASE_NAME = {F_REGULAR: "Regular Season", F_TOP: "Championship Round",
               F_SECOND: "Relegation Round", F_LOWER: "Lower Round"}
 
 
+# the longest name the game draws (leaguebuilder.LONGEST_NAME, #101: 38 shown, 39 blank)
+LONGEST_NAME = 38
+PHASE_SHORT = {"Regular Season": "Reg. Season", "Championship Round": "Champ. Round",
+               "Relegation Round": "Releg. Round"}
+
+
+def phase_name(league, phase):
+    """a phase's name: "<league> <phase>", kept to LONGEST_NAME as the play-offs' are
+    (leaguebuilder.promo_default_name, B489). xlgyo 22.11.2026 (GigaPack 1.0): 21 phases loaded with
+    no name in Competition Info -- "Österreichische Bundesliga Championship Round" (45), "Cambodian
+    Premier League Championship Round" (43), "Primera División de El Salvador Apertura" (40)...,
+    every one over 38, every phase of 38 or less named. Too long: the phase's short words ("Champ.
+    Round"); then the words after the league's last small word ("de", "of": the country), as
+    split_playoff_name does; then the league's leading words one by one, never to start on a small
+    word, with the phase's whole name and then its short one; one word longer than all is cut."""
+    words = league.split() or [league]
+    phases = [phase] + ([PHASE_SHORT[phase]] if phase in PHASE_SHORT else [])
+    for ph in phases:
+        name = "%s %s" % (" ".join(words), ph)
+        if len(name) <= LONGEST_NAME:
+            return name
+    small = [k for k in range(1, len(words) - 1) if words[k][:1].islower()]
+    heads = ([small[-1] + 1] if small else []) + [k for k in range(1, len(words))
+                                                   if words[k][:1].isupper() or words[k][:1].isdigit()]
+    for ph in phases:
+        for k in heads:
+            name = "%s %s" % (" ".join(words[k:]), ph)
+            if len(name) <= LONGEST_NAME:
+                return name
+    ph = phases[-1]
+    return "%s %s" % (words[-1][:max(1, LONGEST_NAME - len(ph) - 1)], ph)
+
+
 def rid(row):
     return int.from_bytes(row[M.R_ID:M.R_ID + 2], "little")
 
@@ -141,7 +174,7 @@ def main():
             g[R_PROMO:R_PROMO + 2] = bytes(2)          # promotes into nothing
             g[R_PARENT:R_PARENT + 2] = bytes(2)
             set_shape(g, LEAGUE_TYPE, fmt, clubs, rounds)
-            M.put_names(g, 0, "%s %s" % (name, phase))
+            M.put_names(g, 0, phase_name(name, phase))
             new.append(g)
             print("  reg %3d  %-20s %2d clubs x %d = %2d rounds" % (
                 ids[k], phase, clubs, rounds, (clubs - 1 if clubs % 2 == 0 else clubs) * rounds))
