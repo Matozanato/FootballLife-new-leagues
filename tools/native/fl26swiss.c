@@ -11591,6 +11591,75 @@ static int rk_install(uint64_t exe_base)
   return skipped;
 }
 
+/* ---- the continental player awards by the clubs' confederation (Europe's Best Player) ----
+ *
+ * Europe's Best Player went to players of Qatar (evgeniy_73aj28, 22.11.2026), Egypt (Wadi Degla,
+ * #general 22.11.) and before that a player who had come from Andorra's league. The award-day
+ * collector 0x140fd32b0 takes every competition whose runtime confederation (record +0x300 bits
+ * 25..28, read by 0x141541650: 1 UEFA, 2 AFC, 5 CONMEBOL; its only call is 0x140fd32fb) is the
+ * award's, and the candidates are every player of their clubs. Our leagues of the regions of our
+ * own (29 and up) that play August to May stay coded UEFA in Competition.bin on purpose
+ * (leaguebuilder.py: the season-end filter wants UEFA, a league coded otherwise was never closed),
+ * so 115 Asian, African, North American and Oceanian leagues of GigaPack 1.0 -- and their cups --
+ * were all "Europe". Here, on that one call, a competition the game calls UEFA whose clubs mostly
+ * come from countries of another confederation (the world file's confed line) is answered with
+ * that confederation instead: AFC and CONMEBOL ones join those awards, the others none. The
+ * season end, the cups and every other reader of the code are untouched. */
+#define AWCONF_SITE_RVA 0xfd32fb
+#define AWCONF_RVA      0x1541650
+typedef int (*awconf_fn)(uint64_t comp);
+static int aw_runtime(int f)     /* the file's code (Competition.bin +6) -> the runtime one */
+{
+  return f == 2 ? 1 : f == 3 ? 2 : f == 4 ? 5 : f == 5 ? 6 : f == 6 ? 3 : f == 7 ? 0 : -1;
+}
+/* cnt[f]: the competition's clubs by their country's confederation (file codes 2..7). 0 = it stays
+ * as the game has it (no club known, or UEFA's at least half); else the commonest other one (the
+ * lowest code on a tie) */
+static int aw_pick(const unsigned cnt[8])
+{
+  unsigned known = 0;
+  for (int f = 2; f <= 7; f++) known += cnt[f];
+  if (!known || 2 * cnt[2] >= known) return 0;
+  int best = 3;
+  for (int f = 4; f <= 7; f++) if (cnt[f] > cnt[best]) best = f;
+  return best;
+}
+static int aw_conf(uint64_t comp)
+{
+  int c = ((awconf_fn)(uintptr_t)(g_base + AWCONF_RVA))(comp);
+  if (c != 1 || !g_confed_n) return c;
+  uint16_t id = (uint16_t)comp;
+  unsigned char* rec = get_rec(id);
+  unsigned char* o = (unsigned char*)((owner_fn)(uintptr_t)(g_base + OWNER_RVA))();
+  void* blk = o ? *(void**)(o + 0x48) : 0;
+  if (!rec || !blk) return c;
+  unsigned n = *(uint16_t*)(rec + 0x30a) & 0x7f, cnt[8] = {0};
+  for (unsigned i = 0; i < n; i++) {
+    int f = confed_of(team_country(blk, rec_clubs(rec)[i]));
+    if (f >= 2 && f <= 7) cnt[f]++;
+  }
+  int best = aw_pick(cnt);
+  if (!best) return c;
+  int r = aw_runtime(best);
+  static int said = 0;
+  if (said < 40) {
+    said++;
+    logf("fl26swiss: awards -- competition %u (%u clubs, %u of UEFA) counts as confederation %d, not Europe",
+         (unsigned)id, n, cnt[2], best);
+  }
+  return r >= 0 ? r : c;
+}
+/* 0 ok; 2 the call is not the one expected (left as it was); 3 no page in reach; 4 VirtualProtect */
+static int aw_install(uint64_t exe_base)
+{
+  if (!rk_call_to(exe_base, AWCONF_SITE_RVA, AWCONF_RVA)) return 2;
+  unsigned char* t = near_alloc(exe_base);
+  if (!t) return 3;
+  t[0] = 0xFF; t[1] = 0x25; *(uint32_t*)(t + 2) = 0; *(uint64_t*)(t + 6) = (uint64_t)(uintptr_t)aw_conf;
+  FlushInstructionCache(GetCurrentProcess(), t, 16);
+  return rk_point(exe_base, AWCONF_SITE_RVA, t);
+}
+
 /* ---- our play-offs on the Match Results screen (n1ne, CUSTOM_PLAYOFF_MATCH_RESULTS_FIX) ----
  *
  * The Champions League play-off's replicas (0x402, 0x802 ...), the Europa and Conference League
@@ -15694,6 +15763,12 @@ __declspec(dllexport) int fl26_swiss_install(uint64_t exe_base, const uint16_t* 
     else logf("fl26swiss: board objective by continent NOT installed (%d)", cr);
     if (!cr && !meet) logf("fl26swiss: board objective -- the meeting names the same cup (2 calls)");
     else if (!cr) logf("fl26swiss: board objective -- the meeting's text NOT patched (%d): it may name the Champions League", meet);
+  }
+  {
+    int cr = aw_install(exe_base);
+    if (!cr) logf("fl26swiss: continental awards by the clubs' confederation live (@%llx)",
+                  (unsigned long long)(exe_base + AWCONF_SITE_RVA));
+    else logf("fl26swiss: continental awards by confederation NOT installed (%d)", cr);
   }
   if (!hook((unsigned char*)(uintptr_t)(exe_base + CURPH_RVA), SIG_CURPH, 15, (void*)curph_handler, &g_tramp_curph))
     logf("fl26swiss: phase order live (current phase@%llx: league, play-off, knockout)",
