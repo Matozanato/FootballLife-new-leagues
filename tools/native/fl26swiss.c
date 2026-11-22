@@ -1519,6 +1519,7 @@ static const cup_t CUPS[3] = {
   { 5,        1029,     UEL_PO,  6,       { 49, 56 }, "Europa League" },       /* 19/26 Feb */
   { UECL_REG, UECL_ROW, UECL_PO, UECL_KO, { 49, 56 }, "Conference League" },
 };
+static int cup_index(const cup_t* c) { return (int)(c - CUPS); }
 /* B193: a league phase starts with empty goal and assist lists. Its table is a pool table used
    before, and the game does not clear the lists it held: on 6/10/2029 the Conference League's
    league phase listed the Champions League's last round of 16 scorers. Only when the phase's
@@ -1668,14 +1669,30 @@ static int lb_has(const unsigned char* dst, const unsigned char* src)
    the league phase's ten best gets back what came before it: the play-off's lists for the
    knockout, then the league phase's. The play-off's own lists also hold August's qualifying
    play-off under the same regulation. */
+/* micarodvzla22 21.11. (FL27, GigaPack): the Champions League's scorers start again from nothing
+   after the league phase. In FL27 the UCL and UEL league phase (3, 5) and knockout (4, 6) are the
+   game's (g_native_uefa): there is no play-off of ours, and the knockout of 24 holds the eight
+   seeded clubs and the sixteen of the play-off round in one regulation, so the 16-club test below
+   never held and only the Conference League (ours) kept its scorers. lb_native says the cup is
+   one of those two; its knockout then counts with 16 to 24 clubs (all from the league phase),
+   its window is the year's first half and nothing comes between it and the league phase. Pure,
+   for the native test. */
+static int lb_native(int native, int ci) { return native && ci < 2; }
+static int lb_count_ok(int native_cup, unsigned n) { return native_cup ? n >= 16 && n <= 24 : n == 16; }
+static int lb_ko_window(int native_cup, int d, int first_leg)
+{
+  return native_cup ? d >= 0 && d <= 180 : d >= first_leg && d <= 180;
+}
+static int cup_index(const cup_t* c);
 static int from_league(const cup_t* c, uint16_t stage)
 {
   unsigned char* r = get_rec(stage);
   unsigned char* lg = get_rec(c->league);
-  if (!r || !lg || rec_count(r) != 16) return 0;
+  unsigned n = r ? rec_count(r) : 0;
+  if (!r || !lg || !lb_count_ok(lb_native(g_native_uefa, cup_index(c)), n)) return 0;
   const uint32_t* rc = rec_clubs(r); const uint32_t* lc = rec_clubs(lg);
   unsigned nl = rec_count(lg);
-  for (unsigned i = 0; i < 16; i++) {
+  for (unsigned i = 0; i < n; i++) {
     unsigned j = 0;
     while (j < nl && !same_club(rc[i], lc[j])) j++;
     if (j == nl) return 0;
@@ -1686,19 +1703,29 @@ static int from_league(const cup_t* c, uint16_t stage)
    play-off's first leg to the end of June; both only with all their clubs from the league phase */
 static int po_running(const cup_t* c, int d)
 {
+  if (lb_native(g_native_uefa, cup_index(c))) return 0;   /* FL27: the play-off round is in the knockout */
   return d >= 0 && (d >= 335 || d <= (int)c->days[1] + 14) && from_league(c, c->po);
 }
 static int ko_running(const cup_t* c, int d)
 {
-  return d >= (int)c->days[0] && d <= 180 && from_league(c, c->ko);
+  return lb_ko_window(lb_native(g_native_uefa, cup_index(c)), d, (int)c->days[0]) && from_league(c, c->ko);
 }
 static void lb_fix(const cup_t* c, uint16_t stage, int d, const char* why)
 {
   unsigned yt = 0, yl = 0, yp = 0;
   unsigned char* t = stage_table(stage, 0, &yt);
   unsigned char* l = stage_table(c->league, 0, &yl);
+  if (t && l && yt != yl && lb_native(g_native_uefa, cup_index(c))) {
+    static unsigned said[2];
+    int ci = cup_index(c);
+    if (said[ci] != yt) {
+      said[ci] = yt;
+      logf("fl26swiss: %s scorers -- FL27 knockout reg %u is of season %u, the league phase reg %u of %u: not joined (%s, day %d)",
+           c->name, (unsigned)stage, yt, (unsigned)c->league, yl, why, d);
+    }
+  }
   if (!t || !l || yt != yl) return;
-  unsigned char* p = stage == c->ko ? stage_table(c->po, yt, &yp) : 0;
+  unsigned char* p = stage == c->ko && !lb_native(g_native_uefa, cup_index(c)) ? stage_table(c->po, yt, &yp) : 0;
   if (p && yp != yt) p = 0;
   unsigned n[2] = { 0, 0 }; int fixed = 0;
   for (int k = 0; k < 2; k++) {
@@ -1729,7 +1756,7 @@ uint64_t lbbuild_handler(void* self, uint64_t reg, void* players, uint64_t a4)
   int d = today();
   for (int i = 0; i < 3; i++) {
     const cup_t* c = &CUPS[i];
-    if (!cup_on(i)) continue;
+    if (!cup_on(i) && !lb_native(g_native_uefa, i)) continue;
     if ((uint16_t)reg == c->po && po_running(c, d)) lb_fix(c, c->po, d, "after the game's build");
     else if ((uint16_t)reg == c->ko && ko_running(c, d)) lb_fix(c, c->ko, d, "after the game's build");
   }
@@ -8262,7 +8289,7 @@ __declspec(dllexport) void fl26_swiss_ko_tick(void)
       rows_heal("day loop");
       ko_sync_all("day loop");
       nt_keep_user();
-      for (int i = 0; i < 3; i++) if (cup_on(i)) lb_keep(&CUPS[i], d);
+      for (int i = 0; i < 3; i++) if (cup_on(i) || lb_native(g_native_uefa, i)) lb_keep(&CUPS[i], d);
     }
   }
   if (d < 60 || d > 150) return;
