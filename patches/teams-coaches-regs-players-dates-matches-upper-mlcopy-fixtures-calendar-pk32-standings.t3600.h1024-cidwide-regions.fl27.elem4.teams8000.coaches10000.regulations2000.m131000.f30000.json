@@ -55458,6 +55458,13 @@
    "asm": "lea rcx, [r14 + 0xb12d6c]"
   },
   {
+   "va": "0x1413feaf4",
+   "old": "9c16a700",
+   "new": "f0aaa205",
+   "why": "copy B (League save) regulations biased: 0xa7169c -> 0x5a2aaf0, B -> block writes the league's regulations at the moved table [block 0x5bcc2f0 - save 0x1a1800] (lea rcx, [r15 + 0xa7169c])",
+   "asm": "lea rcx, [r15 + 0xa7169c]"
+  },
+  {
    "va": "0x140afd72b",
    "old": "cc509e00",
    "new": "c053ee00",

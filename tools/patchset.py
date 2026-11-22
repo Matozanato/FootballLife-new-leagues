@@ -1815,11 +1815,26 @@ COPYS_BIASED = [  # (instruction, table, the save's table offset)
 ]
 
 
+# B -> block (0x1413fea10, the League Mode load) has the same three pre-biased loops.  The
+# attribution files the team and coach ones as `biased` and moves them, but not the
+# regulation one: its displacement is exactly the regulation base less B's own regulation
+# offset (0xa7169c = 0xc12e9c - 0x1a1800), which is the very shape the regulation verdict
+# rules out as an edit-block reference.  So a League save's 180 regulations went back to
+# the shipped base on load while every reader looked at the moved table, and the load
+# died (_kcvxdl 22.11., FL27 + GigaPack, crash halfway through loading a League save).
+# Copy B is not grown (see copy_base_new), so the save-side offset is the shipped one.
+COPYB_BIASED = [  # (instruction, table, B's table offset)
+    (0x1413FEAF1, "regulations", 0x1A1800),  # lea rcx, [r15 + 0xa7169c]  (180 records)
+]
+
+
 def copys_table_patches(patches):
-    """move S -> block's pre-biased team/coach/regulation destinations with the tables"""
+    """move S -> block's and B -> block's pre-biased destinations with the tables"""
     by_va = {H(p["va"]): p for p in patches}
     out = []
-    for va, name, copy_off in COPYS_BIASED:
+    for va, name, copy_off, copy in [s + ("S",) for s in COPYS_BIASED] + [
+        s + ("B",) for s in COPYB_BIASED
+    ]:
         base_old = H(LAYOUT["arrays"][name]["base_old"])
         tag = "%s edit: 0x%x -> " % (name, base_old)
         news = set(
@@ -1831,7 +1846,7 @@ def copys_table_patches(patches):
             if not news:
                 continue  # the table did not move in this set
             raise SystemExit(
-                "copy S: %s moves to %d different bases" % (name, len(news))
+                "copy %s: %s moves to %d different bases" % (copy, name, len(news))
             )
         base_new = news.pop()
         old, new = base_old - copy_off, base_new - copy_off
@@ -1841,19 +1856,32 @@ def copys_table_patches(patches):
         k = raw.find(want)
         if ins.address != va or k < 0 or raw.find(want, k + 1) >= 0:
             raise SystemExit(
-                "copy S: 0x%x does not carry 0x%x exactly once (%s %s)"
-                % (va, old, ins.mnemonic, ins.op_str)
+                "copy %s: 0x%x does not carry 0x%x exactly once (%s %s)"
+                % (copy, va, old, ins.mnemonic, ins.op_str)
             )
         if va + k in by_va:
-            raise SystemExit("copy S: 0x%x is already patched" % (va + k))
+            raise SystemExit("copy %s: 0x%x is already patched" % (copy, va + k))
         out.append(
             {
                 "va": "0x%x" % (va + k),
                 "old": want.hex(),
                 "new": struct.pack("<I", new).hex(),
-                "why": "copy S (Cup save) %s biased: 0x%x -> 0x%x, S -> block writes the "
-                "cup's %s at the moved table [block 0x%x - save 0x%x] (%s %s)"
-                % (name, old, new, name, base_new, copy_off, ins.mnemonic, ins.op_str),
+                "why": "copy %s (%s save) %s biased: 0x%x -> 0x%x, %s -> block writes the "
+                "%s's %s at the moved table [block 0x%x - save 0x%x] (%s %s)"
+                % (
+                    copy,
+                    "Cup" if copy == "S" else "League",
+                    name,
+                    old,
+                    new,
+                    copy,
+                    "cup" if copy == "S" else "league",
+                    name,
+                    base_new,
+                    copy_off,
+                    ins.mnemonic,
+                    ins.op_str,
+                ),
                 "asm": "%s %s" % (ins.mnemonic, ins.op_str),
             }
         )
@@ -2620,8 +2648,14 @@ def main():
     patches += ct
     if ct:
         print(
-            "copy S (Cup save): %d biased table destinations moved (%s)"
-            % (len(ct), ", ".join(name for _, name, _ in COPYS_BIASED))
+            "copy S (Cup save) / copy B (League save): %d biased table destinations moved (%s)"
+            % (
+                len(ct),
+                ", ".join(
+                    ["S " + name for _, name, _ in COPYS_BIASED]
+                    + ["B " + name for _, name, _ in COPYB_BIASED]
+                ),
+            )
         )
 
     if calendar:

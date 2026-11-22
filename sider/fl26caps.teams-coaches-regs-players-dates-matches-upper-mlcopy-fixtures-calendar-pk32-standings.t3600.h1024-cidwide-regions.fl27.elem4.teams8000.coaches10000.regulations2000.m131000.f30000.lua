@@ -6,7 +6,7 @@ and sider/fl26caps.template.lua. Editing it by hand loses the guarantee that eve
 below came from disassembling the instruction at that address.
 
 Set:     teams-coaches-regs-players-dates-matches-upper-mlcopy-fixtures-calendar-pk32-standings.t3600.h1024-cidwide-regions.fl27.elem4.teams8000.coaches10000.regulations2000.m131000.f30000
-Summary: block 0x1877068 -> 0xb877f68, 7981 patches
+Summary: block 0x1877068 -> 0xb877f68, 7982 patches
 Caps:    teams=8000 coaches=10000 regulations=2000 players=180017 pk32=1
 
 What it does, and the one rule it follows: read every target address first and compare it
@@ -7841,6 +7841,7 @@ local patches = {
   {va=0x1413fc524, old="ec09a000", new="a0368604", why="copy S (Cup save) teams biased: 0xa009ec -> 0x48636a0, S -> block writes the cup's teams at the moved table [block 0x4942170 - save 0xdead0] (lea rcx, [r14 + 0xa009ec])"},
   {va=0x1413fc564, old="7c55b500", new="e0c05105", why="copy S (Cup save) coaches biased: 0xb5557c -> 0x551c0e0, S -> block writes the cup's coaches at the moved table [block 0x5613570 - save 0xf7490] (lea rcx, [r14 + 0xb5557c])"},
   {va=0x1413fc5a4, old="6c2db100", new="c0c1ac05", why="copy S (Cup save) regulations biased: 0xb12d6c -> 0x5acc1c0, S -> block writes the cup's regulations at the moved table [block 0x5bcc2f0 - save 0x100130] (lea rcx, [r14 + 0xb12d6c])"},
+  {va=0x1413feaf4, old="9c16a700", new="f0aaa205", why="copy B (League save) regulations biased: 0xa7169c -> 0x5a2aaf0, B -> block writes the league's regulations at the moved table [block 0x5bcc2f0 - save 0x1a1800] (lea rcx, [r15 + 0xa7169c])"},
   {va=0x140afd72b, old="cc509e00", new="c053ee00", why="copy B calendar unit: +0x9e50cc -> +0xee53c0, where the player part began, inside what a Cup save stores (lea ecx, [rsi + 0x9e50cc])"},
   {va=0x1413febbd, old="cc509e00", new="c053ee00", why="copy B calendar unit: +0x9e50cc -> +0xee53c0, where the player part began, inside what a Cup save stores (lea edx, [rsi + 0x9e50cc])"},
   {va=0x1413fef5e, old="cc509e00", new="c053ee00", why="copy B calendar unit: +0x9e50cc -> +0xee53c0, where the player part began, inside what a Cup save stores (lea ecx, [rsi + 0x9e50cc])"},
@@ -8125,7 +8126,7 @@ function m.init(ctx)
   -- in doubt; the check was.
 
   if failed == 0 then
-    log(string.format("fl26caps: applied all %d patches -- %s", written, "block 0x1877068 -> 0xb877f68, 7981 patches"))
+    log(string.format("fl26caps: applied all %d patches -- %s", written, "block 0x1877068 -> 0xb877f68, 7982 patches"))
   else
     log(string.format("fl26caps: PARTIAL: %d written, %d failed. The game is now in an "
                       .. "inconsistent state -- quit and report the addresses above.",
