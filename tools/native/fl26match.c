@@ -502,6 +502,43 @@ static void __attribute__((noinline)) tw_note(uint8_t* blk, const uint8_t* r, co
   }
   for (int j = 0; j < 7; j++) e->ret[j] = ret[j];
 }
+
+/* Repro 1 (22.11.2026, micarodvzla22): with GigaPack's ~84k live matches the low half wraps and
+ * every lookup of a cut id whose twins both live answers the low one by default (R12: 44.6 M times).
+ * The page of a matchday's other results showed "-" for every other club. Which lookups those are
+ * is not known; this counts, per caller (three return addresses), every such default answer while
+ * armed: a file modules\fl26match.twarm (made by the tester just before opening a page) arms it for
+ * 120 s and clears the counts; the callers go to the twinlog with the two twins' competitions. */
+#define DL_KEYS 256
+static volatile LONG g_dl_on, g_dl_n, g_dl_lost;
+static DWORD g_dl_until;
+static uint64_t g_dl_ret[DL_KEYS][3];
+static volatile LONG g_dl_cnt[DL_KEYS], g_dl_diff[DL_KEYS];
+static uint16_t g_dl_comp[DL_KEYS][2];
+static void __attribute__((noinline)) dl_note(const uint8_t* r, const uint8_t* h)
+{
+  void* fr[3] = {0};
+  USHORT k = RtlCaptureStackBackTrace(2, 3, fr, 0);   /* past dl_note and m_lookup */
+  uint64_t ret[3];
+  for (int j = 0; j < 3; j++) {
+    uint64_t v = j < k ? (uint64_t)(uintptr_t)fr[j] : 0;
+    ret[j] = (v >= g_exe && v < g_exe + 0x8000000) ? v - g_exe + EXE_VA : v;
+  }
+  uint16_t a = *(const uint16_t*)(r + 4), b = *(const uint16_t*)(h + 4);
+  LONG n = g_dl_n < DL_KEYS ? g_dl_n : DL_KEYS;
+  for (LONG i = 0; i < n; i++)
+    if (g_dl_ret[i][0] == ret[0] && g_dl_ret[i][1] == ret[1] && g_dl_ret[i][2] == ret[2]) {
+      InterlockedIncrement(&g_dl_cnt[i]);
+      if ((a & 0xfff) != (b & 0xfff)) InterlockedIncrement(&g_dl_diff[i]);
+      return;
+    }
+  LONG i = InterlockedIncrement(&g_dl_n) - 1;
+  if (i >= DL_KEYS) { InterlockedIncrement(&g_dl_lost); return; }
+  g_dl_ret[i][0] = ret[0]; g_dl_ret[i][1] = ret[1]; g_dl_ret[i][2] = ret[2];
+  g_dl_comp[i][0] = a; g_dl_comp[i][1] = b;
+  InterlockedIncrement(&g_dl_cnt[i]);
+  if ((a & 0xfff) != (b & 0xfff)) InterlockedIncrement(&g_dl_diff[i]);
+}
 #endif
 
 /* 0x1414bc560: rcx = block, edx = id -> its record, NULL when nobody has it */
@@ -557,6 +594,7 @@ static uint8_t* __attribute__((ms_abi, noinline)) m_lookup(uint8_t* blk, uint32_
         else if (g_sched) { uint32_t c = user_club(blk); if (c != 0x3fff && has_club(h, c) && !has_club(r, c)) amb_note(); }
 #ifdef FL26MATCH_DIAG
         tw_note(blk, r, h, id, us0);
+        if (g_dl_on) dl_note(r, h);
 #endif
       }
       InterlockedIncrement(&g_hit); return r;
@@ -1235,6 +1273,16 @@ static void tw_write(void)
   lstrcpynA(path, g_path, 600);
   for (char* q = path; *q; q++) if (*q == 92 || *q == '/') slash = q;
   if (!slash) return;
+  lstrcpyA(slash + 1, "fl26match.twarm");               /* repro 1: arm the default-low counts */
+  if (GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES) {
+    DeleteFileA(path);
+    g_dl_on = 0;
+    for (int i = 0; i < DL_KEYS; i++) { g_dl_cnt[i] = 0; g_dl_diff[i] = 0; g_dl_ret[i][0] = g_dl_ret[i][1] = g_dl_ret[i][2] = 0; }
+    g_dl_n = 0; g_dl_lost = 0;
+    g_dl_until = GetTickCount() + 120000;
+    g_dl_on = 1;
+  }
+  if (g_dl_on && (LONG)(GetTickCount() - g_dl_until) > 0) g_dl_on = 0;
   lstrcpyA(slash + 1, "fl26match.twinlog");
   HANDLE f = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ, 0, CREATE_ALWAYS, 0, 0);
   if (f == INVALID_HANDLE_VALUE) return;
@@ -1250,6 +1298,17 @@ static void tw_write(void)
                   e->id, e->us, e->cur, e->club, e->comp[0], e->date[0], e->c0[0], e->c1[0],
                   e->comp[1], e->date[1], e->c0[1], e->c1[1]);
     for (int j = 0; j < 7; j++) k += wsprintfA(b + k, " %08x%08x", (unsigned)(e->ret[j] >> 32), (unsigned)e->ret[j]);
+    k += wsprintfA(b + k, "\r\n");
+    WriteFile(f, b, k, &w, 0);
+  }
+  LONG d = g_dl_n < DL_KEYS ? g_dl_n : DL_KEYS;
+  k = wsprintfA(b, "default low (repro 1): %s, callers %d, lost %u; count, of them other competition, first low comp / high comp, from\r\n",
+                g_dl_on ? "armed" : "off", (int)d, (unsigned)g_dl_lost);
+  WriteFile(f, b, k, &w, 0);
+  for (LONG i = 0; i < d; i++) {
+    if (!g_dl_ret[i][0]) continue;
+    k = wsprintfA(b, "dl %u %u %u/%u", (unsigned)g_dl_cnt[i], (unsigned)g_dl_diff[i], g_dl_comp[i][0] & 0xfff, g_dl_comp[i][1] & 0xfff);
+    for (int j = 0; j < 3; j++) k += wsprintfA(b + k, " %08x%08x", (unsigned)(g_dl_ret[i][j] >> 32), (unsigned)g_dl_ret[i][j]);
     k += wsprintfA(b + k, "\r\n");
     WriteFile(f, b, k, &w, 0);
   }
