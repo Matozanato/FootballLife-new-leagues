@@ -1371,10 +1371,11 @@ class Installer:
 
     def merge_map(self, m, src, dst):
         theirs = MapFile(src, width=m.width, sep=m.sep, quote=m.quote)
-        moved = self.match_comps(m, theirs)
-        if not os.path.exists(dst) and not moved and os.path.basename(src).lower() == m.file.lower():
-            self.copy_file(src, dst)
-            return
+        self.match_comps(m, theirs)
+        # coutinholovecatss 22.11.: with no map there yet, the zip's map was copied whole and
+        # filed under "created", so Remove the mod / an Update deleted the whole file later --
+        # the lines the player wrote into it since went with it. The lines go in as into any
+        # map now (under our marker, in map_added), and only they come out again.
         mine = MapFile(dst, width=m.width, sep=m.sep, quote=m.quote)
         have = {}
         for r in mine.rows():
@@ -1791,6 +1792,42 @@ def header_pack(recs, live):
     return None
 
 
+def shared_map(rel):
+    r"""a map of a server shared by every world (content\kits\map.txt, the scoreboards'
+    map_competitions.txt...), not a file inside a world's own folder"""
+    parts = os.path.normpath(rel).lower().split(os.sep)
+    return "livecpk" not in parts and re.fullmatch(r"map[a-z_]*\.txt", parts[-1]) is not None
+
+
+def _drop_created_map(sd, rel, p, stamp, rec, log):
+    """a shared map an install before 22.11. copied whole (the map was not there yet) and filed
+    under "created": deleted only when it is still byte for byte what the install put there.
+    Otherwise the player has written into it since: it stays, less the lines that point into
+    the record's worlds. A copy goes to the restore points either way. True: handled, keep it"""
+    snapshot(p, "removing %s" % rec["name"], sd)
+    try:
+        st = os.stat(p)
+    except OSError:
+        return False
+    if stamp is not None and not changed_since(p, st, stamp, None, None):
+        return False
+    raw = open(p, "rb").read()
+    text = raw.decode("utf-8-sig", "replace")
+    nl = "\r\n" if "\r\n" in text else "\n"
+    worlds = [w.lower() for w in worlds_of(rec)]
+    lines = text.splitlines()
+    keep = [l for l in lines
+            if not any(w + "\\" in l.lower() or w + "/" in l.lower() for w in worlds)]
+    if len(keep) != len(lines):
+        bom = b"\xef\xbb\xbf" if raw.startswith(b"\xef\xbb\xbf") else b""
+        with open(p + ".tmp", "wb") as f:
+            f.write(bom + ((nl.join(keep) + nl) if keep else "").encode("utf-8"))
+        os.replace(p + ".tmp", p)
+    log("%s: changed since it went in, kept; %d line(s) of %s taken out"
+        % (rel, len(lines) - len(keep), ", ".join(worlds_of(rec)) or "the mod"))
+    return True
+
+
 def uninstall(game, ini, rec, log=lambda t: None, kept=False):
     """undo one record; returns notes about what could not be undone. kept: keep_edited ran
     already (replace_world)"""
@@ -1820,8 +1857,12 @@ def uninstall(game, ini, rec, log=lambda t: None, kept=False):
                 ini.remove(e)
                 log("sider.ini: %s = %s removed" % (key, value))
                 break
+    stamps = stamps_of(sd, rec)
     for rel in rec.get("created", []):
         p = long_path(os.path.join(sd, rel))          # a deep file of a world (B400)
+        if shared_map(rel) and os.path.exists(p):
+            if _drop_created_map(sd, rel, os.path.join(sd, rel), stamps.get(rel), rec, log):
+                continue
         try:
             os.remove(p)
         except OSError:
