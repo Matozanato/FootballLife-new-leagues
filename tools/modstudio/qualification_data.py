@@ -211,7 +211,9 @@ def sources(recipe, base, fallback_confeds=None):
 def destinations(conf, recipe):
     ids = TARGETS[conf]
     if conf == 4 and not modern(recipe):
-        ids = (3, 4)
+        # classic: the Libertadores, its qualifying round and the classic Copa Sudamericana
+        # (mato 08.11.: a classic world keeps its Sudamericana)
+        ids = (3, 4, 9)
     if conf == 2 and not recipe.get("uecl", True):
         ids = tuple(c for c in ids if c not in (2, 12))
     names = dict(W.COMPETITIONS)
@@ -275,19 +277,13 @@ def inherited_text(source, recipe):
 def row_errors(source, rows, recipe):
     errors = B.europe_problems(source.clubs, rows, source.cup)
     allowed = dict(destinations(source.confederation, recipe))
-    legacy_sudamericana = False
     for row in rows:
         try:
             target = int(row[1])
         except (ValueError, TypeError, IndexError):
             continue
         if target not in allowed:
-            if target == B.SUDAM and not modern(recipe):
-                legacy_sudamericana = True
-                continue
             errors.append(_("Destination %d is inactive, legacy or incompatible with the selected confederation/mode; its stored value is preserved.") % target)
-    if legacy_sudamericana:
-        errors.append(tr(B.legacy_sudamericana_problem(recipe) or B.LEGACY_SUDAMERICANA))
     if source.kind == "association" and any(int(p[0]) == 0 for p in rows if len(p) == 2):
         errors.append(_("An association rank must start at 1; no domestic cup-winner slot exists."))
     return errors
@@ -341,10 +337,7 @@ def overview(all_sources, recipe, conf):
                 sizes = [n for n in B.CCUP_SIZES if c not in W.CCUP_KNOCKOUT or n <= B.CCUP_KNOCKOUT_MAX]
                 lines.append(_("%s: supported fields %s; inherited fill and the current plan determine the generated field.") % (_(names[c]), "/".join(map(str, sizes))))
         if conf == 4:
-            lines.append(_("With modern CONMEBOL off, only original Libertadores is available."))
-            issue = B.legacy_sudamericana_problem(recipe)
-            if issue:
-                notes.append(tr(issue))
+            lines.append(_("Original Libertadores access remains native. The classic Copa Sudamericana is built from the Sudamericana places."))
         if conf == 3:
             lines.append(_("Native AFC Champions League access and format are retained; this UI does not invent an Elite access list."))
     known = {s.draft_key for s in all_sources}

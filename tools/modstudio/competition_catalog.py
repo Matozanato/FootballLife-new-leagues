@@ -10,14 +10,15 @@ import fl26world as W
 import mkleague as M
 import continental_emblems as E
 
-from .i18n import _, tr
+from .i18n import _
 from . import qualification_data as Q
 
 CONFEDERATIONS = ((2, "UEFA"), (4, "CONMEBOL"), (6, "CONCACAF"),
                  (3, "AFC"), (5, "CAF"), (7, "OFC"))
 MODERN_WARNING = (
-    "Disable modern CONMEBOL and remove %d qualification places? This removes modern "
-    "Libertadores phase places, all Copa Sudamericana places and CONMEBOL association allocations."
+    "Switching the modern CONMEBOL competitions off takes out the %d places only they have "
+    "(Libertadores phase 1 and 2, Sudamericana first stage, countries without a league). "
+    "Libertadores, qualifying and Copa Sudamericana places stay: the world builds the classic competitions, the classic Copa Sudamericana included. Go on?"
 )
 
 
@@ -123,8 +124,8 @@ def catalog(base):
     for number, name, _code, conf, _fill in W.CCUPS:
         info = "sudamericana" if number == B.SUDAM else "generated"
         targets = (number, W.SUD_FIRST) if number == B.SUDAM else (number,)
-        entries.append(Competition("generated:%d" % number, conf, name, "generated", number, info, targets,
-                                   visibility_setting="conmebol" if number == B.SUDAM else None))
+        # the Copa Sudamericana is listed in classic worlds too: they build the classic one (mato 08.11.)
+        entries.append(Competition("generated:%d" % number, conf, name, "generated", number, info, targets))
     for factory, info in ((B.samerica_super_cup, "recopa"), (B.caf_super_cup, "caf-super")):
         definition = factory({})
         entries.append(Competition("generated:%d" % definition["number"], definition["conf"],
@@ -207,6 +208,7 @@ def set_modern_mode(recipe, on, confirm, *, was_modern=False):
     """The legacy South American editor's operation, shared without UI or snapshots.
 
     was_modern keeps switch-off effective after pending edits remove the inferred mode.
+
     None means the destructive change was cancelled; False is an unchanged recipe.
     """
     if on and recipe.get("conmebol") != B.CONMEBOL_MODERN:
@@ -280,7 +282,9 @@ def libertadores_information(c, recipe):
 
 
 def sudamericana_information(c, recipe):
-    return _("Modern mode: 32-club first stage, 32-club group stage, post-group play-off and knockout rounds. See the system guide below for transfers and required places.")
+    if modern(recipe):
+        return _("Modern mode: 32-club first stage, 32-club group stage, post-group play-off and knockout rounds. See the system guide below for transfers and required places.")
+    return _("Classic mode: the classic Copa Sudamericana, groups of four then a knockout, for the leagues with Sudamericana places. The sudamericana_calendar setting dates it February to December; off, August to May.")
 
 
 INFORMATION = {
@@ -363,5 +367,4 @@ def plan_summary(recipe, base):
                          for c in plan.get("ccups") or []},
                 "uefa_rounds": sorted(B.qual_rounds(plan))}
     except (B.BuildError, OSError, ValueError, SystemExit) as exc:
-        message = str(exc)
-        return {"error": tr(message) if message.startswith(B.LEGACY_SUDAMERICANA) else _(message)}
+        return {"error": str(exc)}

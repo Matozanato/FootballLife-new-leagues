@@ -45,3 +45,15 @@ released; until then this page only collects what is done and tested.
   load of the picture. Unit test `tools/test_regen_lua.py` (LuaJIT through lupa).
 - Ready check: a boots or gloves pack listed below a world of ours is named, with how to wear its boots (t2_ecom 21.11.).
 - Ready check: fl26caps refusing only a spot or two of its thousands (ABORTED, 1 of 7981) now says the exe is right and another mod hooked it (a DLL in the game folder), naming the game's own exe, instead of "use the Steam FL_2026.exe" (three FL27 tickets 21.11.).
+- **Leagues page: search by country, continents fold** (PR #165, vmardonesdev). The search box also
+  finds leagues by country (accents and aliases such as USA ignored), each continent opens and
+  closes on its own and keeps that when the list is filled again. Unit test
+  `tools/test_b410_league_search.py`.
+- **CONMEBOL qualification** (PR #164, vmardonesdev, without its removal of the classic Copa
+  Sudamericana: a classic world keeps it, mato 21.11.). **Auto set continental places** is now
+  **Auto-assign qualification places** and takes Colombia's places from the whole season (the
+  annual table of Liga BetPlay DIMAYOR), replacing old CONMEBOL rows on its Apertura and Clausura in
+  the same draft. **Check current competition plan** is in Competitions only. A game league's key
+  written with leading zeros ("0119") is read as the same league. Switching modern CONMEBOL off
+  while a pending edit already took a stage place out counts and removes only what is still modern.
+  Unit tests `tools/test_conmebol_auto_allocation.py`, `tools/test_continental_competitions.py`.

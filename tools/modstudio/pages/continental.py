@@ -77,7 +77,7 @@ class ContinentalEditor(QWidget):
         keys = ("uecl", "uecl_name", "uecl_logo", "ccup_names", "ccup_logos", C.E.ROOT,
                 "conmebol", "game_europe", "conmebol_associations", "caf_super_cup",
                 "caf_super_cup_logo", "samerica_super_cup", "samerica_super_cup_logo",
-                "samerica_super_cup_first", "uefa_rank", "uefa_off", "uefa_seed", "europe_first")
+                "samerica_super_cup_first", "sudamericana_calendar", "uefa_rank", "uefa_off", "uefa_seed", "europe_first")
         fields = ("name", "country", "clubs", "above", "season", "exhibition", "others", "europe", "cup", "club_names")
         return ({k: recipe[k] for k in keys if k in recipe},
                 (recipe.get("edits") or {}).get("competitions"),
