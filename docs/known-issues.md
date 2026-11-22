@@ -10,6 +10,9 @@ Viewer can be matched against them: the offset is the address minus `0x140000000
   League mode save now has room for a world the GigaPack's size (see the changelog), so its layout
   changed and an older League mode save cannot be read; start the League again. Master League
   careers are not affected.
+- **FL27: a Cup mode save made with 0.4.0 or earlier does not load.** It was saved without the cup's
+  matches (see the changelog), and loading it stops the game on the first day. Start the Cup again
+  after updating.
 - **A running career does not get the new leagues, cups and clubs of a world's update.** A career
   keeps its own copy of the clubs, squads and competitions; what an update adds comes only in a
   new Master League. The career goes on with the leagues it has (Install offers Update only when

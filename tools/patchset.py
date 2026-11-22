@@ -1888,6 +1888,59 @@ def copys_table_patches(patches):
     return out
 
 
+# Copy S holds 500 match records (+0x114770) and S <-> block copies them as block records
+# 0..499 (0x1413fc610 / 0x1413fc9d0 loops, the block side `add reg, <rec596 base>` with the
+# record index walking from 0).  With u32 match ids (--match-cap, the FL27 sets) fl26match
+# hands ids out from 65536 (sider/fl26match.fl27.lua FIRST) and a match lives in the record
+# of its id, so a cup's matches are block records 65536.. and records 0..499 stay empty: a
+# Cup save stored 500 empty records, the load brought none back, the calendar's ids found
+# no match and 0x140adcc40 aborted on the user's empty day (c0000409, t2_ecom 22.11., dump
+# FL_2027.exe.7428 of 22.11.: fixtures 0..17 and calendar ids 65536..65571 restored, all
+# 131000 match records empty).  The window moves with the ids: both loops address block
+# record FIRST + i.  The S object, the file and the dummy guard (index < cap) stay as they are.
+COPYS_MATCHES = 500
+COPYS_MATCH_FIRST = 65536
+COPYS_MATCH_SITES = [
+    (0x1413FC621, "S -> block"),  # add rcx, <rec596 base>  (destination: block record)
+    (0x1413FC9E2, "block -> S"),  # add rdx, <rec596 base>  (source: block record)
+]
+
+
+def copys_match_window(patches, first):
+    """move copy S's match window to the block records the match ids live in"""
+    rec = LAYOUT["arrays"]["rec596"]
+    stride, cap = H(rec["stride"]), int(rec["cap_new"])
+    if first + COPYS_MATCHES > cap:
+        raise SystemExit(
+            "copy S: match records %d..%d do not fit a table of %d"
+            % (first, first + COPYS_MATCHES - 1, cap)
+        )
+    done = 0
+    for va, side in COPYS_MATCH_SITES:
+        ins = insn_at(va)
+        hits = [p for p in patches if va <= H(p["va"]) < va + ins.size]
+        if ins.address != va or len(hits) != 1 or "rec596" not in hits[0]["why"]:
+            raise SystemExit(
+                "copy S: %s at 0x%x is not one rec596 base patch (%s %s, %d patches)"
+                % (side, va, ins.mnemonic, ins.op_str, len(hits))
+            )
+        p = hits[0]
+        old, new = bytes.fromhex(p["old"]), bytes.fromhex(p["new"])
+        # the whole `add reg, imm32` is patched; its immediate is the last four bytes
+        if len(old) != len(new) or old[-4:] != struct.pack("<I", H(rec["base_old"])) or old[:-4] != new[:-4]:
+            raise SystemExit("copy S: %s at 0x%x does not carry the match table's base" % (side, va))
+        base = struct.unpack("<I", new[-4:])[0]
+        p["new"] = (new[:-4] + struct.pack("<I", base + first * stride)).hex()
+        p["why"] += "; copy S (Cup save) %s: block records %d..%d, where the u32 match ids live (+0x%x)" % (
+            side,
+            first,
+            first + COPYS_MATCHES - 1,
+            first * stride,
+        )
+        done += 1
+    return done
+
+
 def copys_calendar_patches(patches, unit_bytes):
     by_va = {H(p["va"]): p for p in patches}
     grow = align(unit_bytes, 0x10)
@@ -2971,6 +3024,13 @@ def main():
             "copy S (Cup save): calendar unit at +0x%x, object 0x%x -> 0x%x, file payload "
             "0x%x (%d patches)"
             % (cal_s, COPYS_SIZE_OLD, size_s, size_s - COPYS_HEADER, len(cs))
+        )
+
+    if calwiden.MATCH32:
+        n = copys_match_window(patches, COPYS_MATCH_FIRST)
+        print(
+            "copy S (Cup save): its %d match records are block records %d.. (%d sites)"
+            % (COPYS_MATCHES, COPYS_MATCH_FIRST, n)
         )
 
     if PK32:

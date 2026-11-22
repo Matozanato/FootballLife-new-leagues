@@ -45359,15 +45359,15 @@
   {
    "va": "0x1413fc621",
    "old": "4881c108ffe900",
-   "new": "4881c130cfd405",
-   "why": "rec596 imm: 0xe9ff08 -> 0x5d4cf30 (add rcx, 0xe9ff08)",
+   "new": "4881c130cf2808",
+   "why": "rec596 imm: 0xe9ff08 -> 0x5d4cf30 (add rcx, 0xe9ff08); copy S (Cup save) S -> block: block records 65536..66035, where the u32 match ids live (+0x2540000)",
    "asm": "add rcx, 0xe9ff08"
   },
   {
    "va": "0x1413fc9e2",
    "old": "4881c208ffe900",
-   "new": "4881c230cfd405",
-   "why": "rec596 imm: 0xe9ff08 -> 0x5d4cf30 (add rdx, 0xe9ff08)",
+   "new": "4881c230cf2808",
+   "why": "rec596 imm: 0xe9ff08 -> 0x5d4cf30 (add rdx, 0xe9ff08); copy S (Cup save) block -> S: block records 65536..66035, where the u32 match ids live (+0x2540000)",
    "asm": "add rdx, 0xe9ff08"
   },
   {
