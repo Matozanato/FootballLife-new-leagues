@@ -623,6 +623,9 @@ calendar.
 
 ## Things that are by design and will bite you
 
+- **Touchline (third-party mod): the Master League dashboard said MLLAYOUT DISABLED next to our
+  modules** (FL 2027, November 2026). Fixed by Touchline's own update on its author's GitHub;
+  confirmed by players with the new version (beny609o). Update Touchline, nothing to change here.
 - **A game under Program Files needs Mod Studio run as administrator.** Windows lets only an
   administrator change files there. Since 0.2.4 Mod Studio says so (with a *Restart as
   administrator* button) instead of stopping with a `PermissionError`; moving the game out of
