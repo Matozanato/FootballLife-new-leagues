@@ -287,6 +287,7 @@ QFrame#dropzone { background: transparent; border: 2px dashed %(BLUE)s; }
 QFrame#dropzone[hot="true"] { border-color: %(ORANGE)s; background: %(WARN_BG)s; }
 QLabel#found { font-weight: 600; color: %(GOOD)s; }
 QLabel#found[state="err"] { color: %(DANGER)s; }
+QLabel#hint[state="err"] { color: %(DANGER)s; font-weight: 600; }
 """
 
 

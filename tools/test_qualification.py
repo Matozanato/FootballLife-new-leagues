@@ -413,6 +413,10 @@ def first_season():
         f.pool.item(i).setSelected(True)
     f.add_selected()
     ok("capacity overflow is refused without partial insertion", len(f.selected()[1]) == Q.B.FIRST_MAX)
+    ok("a refused Add says so in red above the lists, with the free places (FL Testovi 23.11.)",
+       "0 places left" in f.warning.text() and "at most 0" in f.warning.text()
+       and f.warning.property("state") == "err" and not f.warning.isHidden()
+       and f.layout().indexOf(f.warning) < f.layout().indexOf(f.tabs.parentWidget().parentWidget()))
     discard(page)
     e, q = editor(page), editor(page).qualification
     q.show_first()

@@ -151,6 +151,7 @@
   "Loading eligible clubs...": "Cargando clubes elegibles...",
   "Manually selected: %d / %d\nAutomatic fill: up to %d": "Selección manual: %d / %d\nRelleno automático: hasta %d",
   "Selection exceeds the competition's capacity; nothing was added.": "La selección supera la capacidad de la competición; no se añadió ningún club.",
+  "%d clubs selected, but %s has only %d places left. Nothing was added: select at most %d.": "%d clubes seleccionados, pero %s solo tiene %d plazas libres. No se añadió nada: selecciona como máximo %d.",
   "Unresolved reference — %s (preserved)": "Referencia sin resolver — %s (conservada)",
   "Unresolved saved references are preserved until explicitly removed: %s": "Las referencias guardadas sin resolver se conservan hasta que las elimines explícitamente: %s",
   "Duplicate saved club references require review: %s": "Revisa las referencias guardadas de clubes duplicados: %s",

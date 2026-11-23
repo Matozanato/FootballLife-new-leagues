@@ -2372,6 +2372,7 @@
   "Review validation warnings in Show technical details.": "Revise os avisos de validação em Mostrar detalhes técnicos.",
   "Selected fields specify explicit allocations. Existing fill and the current plan may change the final field; review before Build.": "Os tamanhos selecionados definem distribuições explícitas. O preenchimento existente e o plano atual podem mudar o tamanho final; revise antes do Build.",
   "Selection exceeds the competition's capacity; nothing was added.": "A seleção excede a capacidade da competição; nada foi adicionado.",
+  "%d clubs selected, but %s has only %d places left. Nothing was added: select at most %d.": "%d clubes selecionados, mas %s só tem %d vagas livres. Nada foi adicionado: selecione no máximo %d.",
   "Set custom qualification places": "Definir vagas de classificação personalizadas",
   "Short names take up to three letters or digits only.": "Nomes curtos aceitam no máximo três letras ou dígitos.",
   "Show associations without qualification changes": "Mostrar associações sem mudanças de classificação",

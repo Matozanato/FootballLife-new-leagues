@@ -2371,6 +2371,7 @@
   "Review validation warnings in Show technical details.": "Pregledaj upozorenja provjere u Prikaži tehničke detalje.",
   "Selected fields specify explicit allocations. Existing fill and the current plan may change the final field; review before Build.": "Odabrani brojevi sudionika zadaju izričite raspodjele. Postojeće popunjavanje i trenutni plan mogu promijeniti konačan broj; pregledaj prije Builda.",
   "Selection exceeds the competition's capacity; nothing was added.": "Odabir premašuje kapacitet natjecanja; ništa nije dodano.",
+  "%d clubs selected, but %s has only %d places left. Nothing was added: select at most %d.": "Odabrano je %d klubova, a %s ima još samo %d slobodnih mjesta. Ništa nije dodano: odaberi najviše %d.",
   "Set custom qualification places": "Postavi vlastita kvalifikacijska mjesta",
   "Short names take up to three letters or digits only.": "Kratka imena mogu imati najviše tri slova ili znamenke.",
   "Show associations without qualification changes": "Prikaži saveze bez promjena kvalifikacija",

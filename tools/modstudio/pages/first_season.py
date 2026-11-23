@@ -66,16 +66,20 @@ class FirstSeasonEditor(QWidget):
         splitter.addWidget(right)
         splitter.setStretchFactor(0, 1)
         splitter.setStretchFactor(1, 1)
-        layout.addWidget(splitter, 1)
+        # above the lists, where the click was: a refused Add down under them went unseen (FL Testovi 23.11.)
         self.warning = hint("")
         layout.addWidget(self.warning)
+        layout.addWidget(splitter, 1)
         self.tabs.currentChanged.connect(self.update_controls)
 
     def recipe(self):
         return self.owner.preview()
 
-    def show_warning(self, text):
+    def show_warning(self, text, err=False):
         self.warning.setText(text)
+        self.warning.setProperty("state", "err" if err else "")
+        self.warning.style().unpolish(self.warning)
+        self.warning.style().polish(self.warning)
         self.warning.setVisible(bool(text))
 
     def selected(self):
@@ -189,7 +193,10 @@ class FirstSeasonEditor(QWidget):
                 used.add(canonical)
                 incoming.append(ref)
         if len(picked[index]) + len(incoming) > B.FIRST_MAX:
-            self.show_warning(_("Selection exceeds the competition's capacity; nothing was added."))
+            free = max(0, B.FIRST_MAX - len(picked[index]))
+            self.show_warning(_("%d clubs selected, but %s has only %d places left. Nothing was added: "
+                                "select at most %d.") % (len(incoming), _(B.EUROPE_FIRST[index][1]), free, free),
+                              err=True)
             return
         if incoming:
             key = B.EUROPE_FIRST[index][0]
