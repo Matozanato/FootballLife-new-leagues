@@ -513,7 +513,8 @@ def write(argv, root, do_list, raw, es, hdr, pairs, items=None):
         print("wrote %s (%d bytes, shipped entries plus ours)" % (p, len(out)))
     uc = argv[argv.index("--unicolor") + 1] if "--unicolor" in argv else None
     if uc:
-        out, added = unicolor(uc, pairs)
+        over = [x for x in (opt_of(argv, "--unicolor-over") or "").split(";") if x]
+        out, added = unicolor(uc, pairs, over)
         p = os.path.join(root, TEAM_DIR.replace("/", os.sep), "UniColor.bin")
         os.makedirs(os.path.dirname(p), exist_ok=True)
         open(p, "wb").write(out)
@@ -551,13 +552,27 @@ def unicolor_record(tid, dblobs):
     return bytes(out)
 
 
-def unicolor(path, pairs):
+def unicolor(path, pairs, over=()):
     """the game's UniColor.bin with a record for every club of ours that has kits, sorted by
-    team id; the game's records stay byte for byte, a club the game has keeps its own"""
+    team id; the game's records stay byte for byte, a club the game has keeps its own.  over:
+    other mods' UniColor.bin, lowest priority first, their records laid over the game's as
+    overlay lays their kits (alessandroo 23.11.2026: Slotkits_V3's kit counts were hidden)"""
     data, hdr = open(path, "rb").read(), None
     if data[3:8] == b"WESYS":
         hdr, data = data[:3], pesdb.wesys_unpack(data)
     recs = unicolor_records(data)
+    for o in over:
+        try:
+            od = open(o, "rb").read()
+            if od[3:8] == b"WESYS":
+                od = pesdb.wesys_unpack(od)
+            theirs = unicolor_records(od)
+        except (OSError, ValueError, struct.error) as x:
+            print("warning: %s not read (%s)" % (o, x))
+            continue
+        print("UniColor.bin of %s laid over the game's: %d records, %d changed" % (
+            o, len(theirs), sum(1 for t, r in theirs.items() if recs.get(t) != r)))
+        recs.update(theirs)
     added = 0
     for (tid, _), (_, dblobs) in pairs:
         if tid not in recs and kinds_of(dblobs):

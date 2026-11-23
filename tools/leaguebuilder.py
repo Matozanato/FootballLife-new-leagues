@@ -7919,7 +7919,7 @@ def input_key(pl, base, game):
     if k:
         feed_file(k)
     feed_file(flpaths.EXE, whole=False)
-    for u in other_uniforms(game):
+    for u in other_uniforms(game) + other_unicolors(game):
         h.update(u.encode())
         feed_file(u)
     return h.hexdigest()
@@ -9875,6 +9875,9 @@ def pictures(pl, root, base, log=print, game=None, gone=None, old=None, known=No
         # the kit menus offer as many kits as UniColor.bin says, home and away for a club without a
         # record: every new club had only two to pick, its third kit made but never offered (08.11.)
         args += ["--unicolor", uc]
+        uco = other_unicolors(game)
+        if uco:                     # another mod's kit counts for the game's clubs (Slotkits_V3)
+            args += ["--unicolor-over", ";".join(uco)]
     else:
         log("  WARNING: no UniColor.bin in the game: the kit menus offer the new clubs home and away only")
     if plain:
@@ -9923,6 +9926,9 @@ def pictures(pl, root, base, log=print, game=None, gone=None, old=None, known=No
     if rc:
         raise BuildError("kits: %s" % buf.getvalue())
     log("  kits: " + next((l.strip() for l in buf.getvalue().splitlines() if l.startswith("wrote") and "kit" in l), "written"))
+    for l in buf.getvalue().splitlines():      # other mods' kits laid in, said (alessandroo 23.11.)
+        if "laid over the game's" in l or "entries, " in l and "not in the game's" in l:
+            log("  kits: " + l.strip())
     said = next((l.strip() for l in buf.getvalue().splitlines() if "in the menus too" in l), None)
     if said:
         log("  kits: " + said)
@@ -10135,10 +10141,19 @@ def plain_but_dressed(pl, ours, game):
     return sorted(t for t in set(ours) if t in have)
 
 
-def other_uniforms(game):
-    """the UniformParameter.bin files of the other mods sider.ini serves, lowest priority first
-    (sider gives the root listed first the priority).  The worlds of ours are left out: the one
-    being built is replaced, and an old one is not served."""
+def other_unicolors(game):
+    """the UniColor.bin files of the other mods sider.ini serves, lowest priority first, as
+    other_uniforms. alessandroo 23.11.2026 (GigaPack, Slotkits_V3 under it): Slotkits brings a
+    UniColor.bin that gives the game's clubs their extra kits; the world's, built from the game's
+    alone and served first, hid it, and the kit menus offered the game's count only, though a
+    Build had laid Slotkits' kit entries into the world's UniformParameter.bin"""
+    return other_uniforms(game, UNICOLOR)
+
+
+def other_uniforms(game, rel=UNIPAR):
+    """the UniformParameter.bin files (rel: another file beside it) of the other mods sider.ini
+    serves, lowest priority first (sider gives the root listed first the priority).  The worlds
+    of ours are left out: the one being built is replaced, and an old one is not served."""
     try:
         import siderdir
         sider = siderdir.find(game) if game else None
@@ -10154,7 +10169,7 @@ def other_uniforms(game):
             continue
         d = m.group(1)
         d = os.path.normpath(d if os.path.isabs(d) else os.path.join(sider, d))
-        f = os.path.join(d, UNIPAR.replace("/", os.sep))
+        f = os.path.join(d, rel.replace("/", os.sep))
         if os.path.exists(f) and not os.path.exists(os.path.join(d, "leaguebuilder-plan.json")):
             out.append(f)
     return out[::-1]
