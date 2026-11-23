@@ -423,6 +423,32 @@ static int join_why(const join_facts_t* f, uint16_t id, int (*saved)(uint16_t))
   if (saved && saved(id)) return JOIN_SAVED_SEASON;
   return JOIN_IN;
 }
+/* SPLIT-TABLE-YEAR (FL Testovi 23.11.2026, GigaPack 1.0, a Master League with Vojvodina loaded on
+ * 15 September): the season-end pass the game runs at New Year for the January-December groups
+ * came through mover_pre -> ensure_tables, which finalised the season of EVERY August-May league
+ * of ours ("table finalised: 245 season 2026" on 1 January). A split parent (SuperLiga Srbije 245,
+ * Albania 199, 217, 398 ...) has no rounds and no table of its own, so after a load (the door's
+ * memory gone) the next register_all of the winter -- 15 January, a league cup's pre-round
+ * entering -- asked season_live, found the 2026 sub-record final and appended the parent again:
+ * a 2027 season opened under its header with empty tables, and the game reads a competition's
+ * table from its latest season, so the regular phase 903 showed no table on the hub, the
+ * results' table screen waited for it for ever (the hang), and the groups started from no points
+ * (847 / 890 "its phase over: 0 table row(s)"). Dump of 15.01: header 0xf2 slot 2026 with
+ * 245/903 at 14 rows, slot 2027 with 245/903 at 0.
+ * An August-May league of ours ends with the European group at the end of June (fl26augseason),
+ * never at New Year:
+ *   - ensure_tables finalises it only from May to August (an unread month: as before);
+ *   - a final sub-record of such a league before July is that New Year close of older modules (a
+ *     save made with them), not a season over: still its season. */
+static int aug_may_finalise_now(int cal, int month)
+{
+  return cal || month < 1 || (month >= 5 && month <= 8);
+}
+static int saved_season_live(int fin, int cal, int month)
+{
+  if (fin == 0) return 1;
+  return fin == 1 && !cal && month >= 1 && month <= 6;
+}
 static int game_month(void);
 static int game_date(void);
 static int season_live(uint16_t id);
@@ -1565,10 +1591,14 @@ static void ensure_tables(const vec16_t* in)
   if (!ctx) return;
   const unsigned char* std = *(const unsigned char* const*)(uintptr_t)(ctx + 0x78);
   if (!std) return;
+  int month = game_month(), held = 0;
   for (int i = 0; i < g_nids; i++) {
     uint16_t id = g_ids[i];
     unsigned char* rec = (unsigned char*)find_record(id);
     if (!rec) continue;
+    /* ... and an August-May league is half way through its season at New Year
+       (SPLIT-TABLE-YEAR, see aug_may_finalise_now) */
+    if (!aug_may_finalise_now(calyr(id), month)) { held++; continue; }
     /* A calendar-year league of ours is half way through its season at the July split: only the
        split of its own region group (New Year) may finalise it. */
     if (calyr(id)) {
@@ -1636,6 +1666,7 @@ static void ensure_tables(const vec16_t* in)
     logf("table finalised: %u season %u (+0x2fc %u) -> %s", id, year, was,
          (has(id) & 1) ? "has a table now" : "STILL NONE");
   }
+  if (held) logf("season end (month %d): %d August-May league(s) of ours mid-season, not finalised", month, held);
 }
 
 /* ---- a new season that enters without its table ----
@@ -1771,7 +1802,12 @@ static int season_live(uint16_t id)
   if (cur == 0xffff) return 0;
   unsigned char* std; uint32_t tabbase;
   unsigned char* e = season_entry(id, &std, &tabbase);
-  return e && sub_final(e, std, tabbase, cur, 0) == 0;
+  if (!e) return 0;
+  int fin = sub_final(e, std, tabbase, cur, 0), cal = calyr(id), month = game_month();
+  int live = saved_season_live(fin, cal, month);
+  if (live && fin == 1)
+    logf("register_all: %u -- season %u final before July (New Year close of an older version): still its season", id, cur);
+  return live;
 }
 
 void reg_fix_pre(uint64_t compid, uint64_t ret)
