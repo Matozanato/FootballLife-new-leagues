@@ -39,7 +39,7 @@ released; until then this page only collects what is done and tested.
 - A new version of a world (GigaPack) installed over the older one no longer takes out the kits you linked yourself to its clubs (`content\kits\map.txt`, the Kits page or by hand): a club you linked after the older version went in keeps your kit. A line of another kit pack that was there before the world is still replaced, and comes back with Remove the mod (b2y6421).
 
 ## New
-- **The start screen says who makes it**: under "by Matozanato" it now reads "and the Mod Studio community", for everyone who reports, tests and builds with us.
+- **The start screen says who makes it**: under "by Matozanato" it now reads "and the ModStudio community", for everyone who reports, tests and builds with us.
 
 - **Another mod's module that stops ours is named.** A module of another mod, loaded before ours,
   that changes the same game code (a player's `newblood.lua` wraps the regen, save-load and

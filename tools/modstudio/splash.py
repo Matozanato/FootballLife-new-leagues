@@ -1,4 +1,4 @@
-"""The start of Mod Studio: the name drawn over the lines of a pitch, "by Matozanato and the Mod Studio community" under it,
+"""The start of Mod Studio: the name drawn over the lines of a pitch, "by Matozanato and the ModStudio community" under it,
 then the card grows into the window.
 
 The drawing runs in a process of its own (the exe again, --splash): the window builds itself in
@@ -22,7 +22,7 @@ from modstudio import VERSION, theme
 
 W, H = 620, 340
 BY = "by Matozanato"
-WITH = "and the Mod Studio community"   # mato 23.11.
+WITH = "and the ModStudio community"   # mato 23.11.
 RUN_MS = 3800            # start to end: the drawing, then the name held (mato 06.11.: 3-4 s,
                          # so everyone sees who made it)
 DRAW = 0.62              # the share of RUN_MS the drawing takes; the rest holds it
