@@ -2838,6 +2838,18 @@ static int nat_count(int k, uint16_t reg)
   return n;
 }
 
+/* league reg is one of the big five; club c plays in one of them */
+static int big5_reg(uint16_t reg)
+{
+  return reg == R_ENG || reg == R_ESP || reg == R_ITA || reg == R_GER || reg == R_FRA;
+}
+static int big5_club(uint32_t c)
+{
+  static const uint16_t B5[5] = { R_ENG, R_ESP, R_ITA, R_GER, R_FRA };
+  for (int j = 0; j < 5; j++) if (in_league(B5[j], c)) return 1;
+  return 0;
+}
+
 static int q_matches(int p);
 static int q_summer(void);
 /* build the lists; a slot whose club is missing or already placed takes the next position of the
@@ -2938,7 +2950,7 @@ static int access_build(int q, int mask)
      of the Conference League's). Your list takes the places of the strongest direct entrants:
      those clubs are out of Europe this summer, and only the places a season without the list
      sends to the qualifying too (past the competition's direct entrants) still go there */
-  int fs_list[3] = { 0, 0, 0 }, fs_dropped = 0;
+  int fs_list[3] = { 0, 0, 0 }, fs_dropped = 0, fs_big5 = 0;
   unsigned fs_dir[3] = { 0, 0, 0 };
   if (g_nfirst[0] + g_nfirst[1] + g_nfirst[2] && first_summer)
     for (int k = 0; k < 3; k++) fs_list[k] = g_nfirst[k] > 0;
@@ -3014,6 +3026,17 @@ static int access_build(int q, int mask)
       fs_dropped++;
       continue;
     }
+    /* mato 23.11. (peio310's list, FL Testovi fs2): FL27's Conference League has no direct
+       entrants (28 / 12 / 0), so each of the big five's Conference League places went to its
+       qualifying past the list -- one club of each in its rounds. A competition with a list
+       takes no club of the big five this summer, in its rounds either; its rounds' top-up below
+       comes from the next five associations */
+    int kb = qp >= 0 ? qp : a->comp;
+    if (fs_list[kb] && g_nacc[kb] >= cap[kb] && big5_club(c)) {
+      used[nused++] = c;
+      fs_dropped++; fs_big5++;
+      continue;
+    }
     if (qp < 0 && g_nacc[a->comp] >= cap[a->comp]) {
       /* a place past the direct entrants goes to the competition's own qualifying (UCL to the
          Champions League's, ...); the list has them before the rounds' own places, so they come
@@ -3036,10 +3059,24 @@ static int access_build(int q, int mask)
   #undef QSLOT_FAR
   if (c_spilled) logf("fl26swiss: access -- %d qualifying place(s) into the Conference League's rounds: no July first round this summer", c_spilled);
   if (fs_dropped) logf("fl26swiss: first-season list -- %d direct place(s) taken by the list: their clubs are out of Europe this summer", fs_dropped);
+  if (fs_big5) logf("fl26swiss: first-season list -- %d place(s) of the big five in a competition with a list: out this summer, its rounds topped up from the next five associations", fs_big5);
   /* top-up: the next free positions of the big five, the league with the fewest clubs on the
      list first (ties in this order), so a place a holder left does not go back to its own country
      and no association crowds a league phase past what the draw can keep apart */
   static const uint16_t RESERVE[5] = { R_ENG, R_ESP, R_ITA, R_GER, R_FRA };
+  /* a competition with a first-season list: the next five associations instead (the first
+     leagues of the access list with a Champions League place, past the big five) */
+  uint16_t alt5[5] = { 0, 0, 0, 0, 0 };
+  if (fs_list[0] || fs_list[1] || fs_list[2]) {
+    int na = 0;
+    for (size_t i = 0; i < g_naccess && na < 5; i++) {
+      const access_t* a = &g_access[i];
+      if (!a->rank || (a->comp != UCL && q_of_comp(a->comp) != 0) || big5_reg(a->reg)) continue;
+      int seen = 0;
+      for (int j = 0; j < na; j++) seen |= alt5[j] == a->reg;
+      if (!seen) alt5[na++] = a->reg;
+    }
+  }
   int topped = 0, lifted = 0;
   /* each competition, then its rounds from the play-off down: -1 - k is league phase k */
   static const int ORDER[NQ + NQR] = { -1, 0, 3, 6, 9, -2, 1, 4, 7, 10, -3, 2, 5, 8, 11 };
@@ -3050,10 +3087,13 @@ static int access_build(int q, int mask)
     unsigned* N = qi < 0 ? &g_nacc[k] : &g_nq[qi];
     unsigned C = qi < 0 ? cap[k] : q == 1 && on[qi] ? room[qi] : 0;
     int rank[5] = { 1, 1, 1, 1, 1 }, done[5] = { 0 }, cnt[5] = { 0 }, room5[5] = { 0 };
+    int kr = qi < 0 ? k : qi % NQ;          /* the list's competition, its league phase full */
+    const uint16_t* RES = fs_list[kr] && g_nacc[kr] >= cap[kr] ? alt5 : RESERVE;
+    for (int j = 0; j < 5; j++) done[j] = !RES[j];
     if (*N < C)
       for (unsigned i = 0; i < *N; i++)
         for (int j = 0; j < 5; j++)
-          if (H[i].reg == RESERVE[j] || in_league(RESERVE[j], L[i])) { cnt[j]++; break; }
+          if (RES[j] && (H[i].reg == RES[j] || in_league(RES[j], L[i]))) { cnt[j]++; break; }
     /* B281 (mato: "as in reality"): no association past its own places while another of the five
        has one free -- a Serie A of 4 + 2 + 1 places got a ninth club in Europe from here. A league
        with a place still free (its cup winner gone up, a holder's place left) comes first; only
@@ -3062,7 +3102,7 @@ static int access_build(int q, int mask)
     if (*N < C) {
       int k3 = qi < 0 ? k : qi % NQ;
       for (int j = 0; j < 5; j++) {
-        room5[j] = nat_places(k3, RESERVE[j]) - nat_count(k3, RESERVE[j]);
+        room5[j] = nat_places(k3, RES[j]) - nat_count(k3, RES[j]);
         if (room5[j] > 0) capped = 1;
       }
     }
@@ -3074,24 +3114,24 @@ static int access_build(int q, int mask)
       uint32_t c = 0; int ft = 0;
       int up = 0;
       while (rank[j] <= FINAL_MAX) {
-        c = access_club(RESERVE[j], rank[j]++, &ft);
+        c = access_club(RES[j], rank[j]++, &ft);
         if (!c) break;
         if ((c >> 14) && !has_club(used, nused, c)) break;
         /* B313 (pepponeee 03.11.): a club of this league already in a lower competition or round
            by its position goes up first, as at UEDA's rebalancing, and its place there is topped
            up in turn -- Brighton (8th) took the Europa League place while Villa (7th) stayed in
            the Conference League */
-        if ((c >> 14) && lift_from_below(ORDER, NQ + NQR, o, RESERVE[j], c, q == 2)) { up = 1; break; }
+        if ((c >> 14) && lift_from_below(ORDER, NQ + NQR, o, RES[j], c, q == 2)) { up = 1; break; }
         c = 0;
       }
       if (!c) { done[j] = 1; continue; }
-      H[*N].reg = RESERVE[j]; H[*N].rank = (uint8_t)(rank[j] - 1);
+      H[*N].reg = RES[j]; H[*N].rank = (uint8_t)(rank[j] - 1);
       L[(*N)++] = c; topped++; cnt[j]++; room5[j]--;
       if (up) lifted++; else used[nused++] = c;
     }
   }
   if (held) logf("fl26swiss: access -- %d league place(s) left by a title holder, given to the top-up", held);
-  if (topped) logf("fl26swiss: access -- %d place(s) topped up from the big five (%d by a club going up from a lower competition)", topped, lifted);
+  if (topped) logf("fl26swiss: access -- %d place(s) topped up from the big five, a list's rounds from the next five (%d by a club going up from a lower competition)", topped, lifted);
   char qs[96] = "";
   if (q == 1) {
     int n = snprintf(qs, sizeof qs, ", qualifying");

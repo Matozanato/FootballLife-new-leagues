@@ -148,8 +148,14 @@ int main(void)
   for (int li = 20; li < 56; li++) ucl_po += where(club_at(li, 10)) == 10;
   expect(ucl_po == 8, "the Champions League list's last 8 in its play-off");
   int big = 0;
-  for (int li = 0; li < 5; li++) for (int r = 1; r <= 6; r++) if (where(club_at(li, r)) != -1) { big++; printf("    in: league %d rank %d at %d\n", li, r, where(club_at(li, r))); }
-  expect(!big, "no club of the big five's Champions or Europa League places in a league phase or a round");
+  for (int li = 0; li < 5; li++) for (int r = 1; r <= 7; r++) if (where(club_at(li, r)) != -1) { big++; printf("    in: league %d rank %d at %d\n", li, r, where(club_at(li, r))); }
+  expect(!big, "no club of the big five's Champions, Europa or Conference League places in a league phase or a round");
+  /* mato 23.11.: the Conference League's list too -- none of the big five anywhere, its rounds
+     topped up from the next five associations (leagues 5-9 here) */
+  int big_any = 0;
+  for (int li = 0; li < 5; li++) for (int r = 1; r <= 20; r++) big_any += where(club_at(li, r)) != -1;
+  expect(!big_any, "no club of the big five at all (not by the top-up either)");
+  expect(strstr(g_log, "place(s) of the big five in a competition with a list") != 0, "the log says so (big five)");
   int out = 0;
   for (int li = 5; li < 13; li++) out += where(club_at(li, 1)) == -1;
   expect(out == 8, "the champions' direct places taken by the list: out too");
@@ -159,10 +165,28 @@ int main(void)
   expect(each_once(), "every club once");
   expect(strstr(g_log, "direct place(s) taken by the list") != 0, "the log says so");
 
+  printf("\nA first season with a list for the Champions League only: the big five's other places as before\n");
+  setup(); lists(); g_nfirst[1] = g_nfirst[2] = 0;
+  g_new_career = 1; g_st_read_back = 0; g_first_day = -1; g_built_gdate = state_test_date();
+  g_log_len = 0; memset(g_log, 0, sizeof g_log);
+  ok = access_build(1, m1);
+  printf("  %u / %u / %u direct\n", g_nacc[0], g_nacc[1], g_nacc[2]);
+  int big_uecl = 0, big_uel = 0;
+  for (int li = 0; li < 5; li++) {
+    int w7 = where(club_at(li, 7));
+    big_uecl += w7 == UECL || (w7 >= 10 && (w7 - 10) % NQ == UECL);
+    for (int r = 5; r <= 6; r++) { int w = where(club_at(li, r)); big_uel += w == UEL || (w >= 10 && (w - 10) % NQ == UEL); }
+  }
+  expect(ok && g_nacc[0] == 28, "28 Champions League clubs from the list");
+  expect(big_uecl == 5, "the big five's Conference League places: in the Conference League");
+  expect(big_uel == 10, "the big five's Europa League places: in the Europa League");
+  expect(strstr(g_log, "place(s) of the big five in a competition with a list") == 0, "no big five dropped");
+  expect(each_once(), "every club once");
+
   printf("\nThe second season: no list, as before\n");
   setup(); lists();
   g_new_career = 0; g_st_read_back = 1;
-  g_log_len = 0; g_log[0] = 0;
+  g_log_len = 0; memset(g_log, 0, sizeof g_log);
   int m = 0x7ff & ~(1 << 11);
   ok = access_build(1, m);
   printf("  %u / %u / %u direct\n", g_nacc[0], g_nacc[1], g_nacc[2]);
