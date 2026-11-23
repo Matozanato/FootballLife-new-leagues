@@ -5315,7 +5315,13 @@ static uint32_t conmebol_fallback(void* blk, const uint32_t* taken, unsigned nt)
   uint32_t uc = user_club(blk);
   uc = uc ? canon_club(uc) : 0;
 
+  /* The strongest squad of each pass, not the first team id: antonimus (23.11., his own world)
+     had Cobreloa, a club of his Chilean second division, in the groups -- the lowest id of the
+     world's clubs was the first CONMEBOL club past the pool. A second-division club is the
+     weaker one by squad, so it is the last one taken now. */
   for (int pass = 0; pass < 2; pass++) {
+    uint32_t best = 0;
+    int bs = -1;
     for (uint32_t i = 0; i < na; i++) {
       uint32_t c = team_at(a, i);
       if (c == 0xffffffffu || !(c >> 14) || (c >> 14) == 0x3ffff || (c & 0x3fff) != i) continue;
@@ -5328,8 +5334,10 @@ static uint32_t conmebol_fallback(void* blk, const uint32_t* taken, unsigned nt)
       int in_pool = club_slot(blk, c) == POOL_LATAM;
       if (pass == 0 && !in_pool) continue;
       if (pass == 1 && in_pool) continue;
-      return c;
+      int s = club_strength(blk, c);
+      if (s > bs) { bs = s; best = c; }
     }
+    if (best) return best;
   }
   return 0;
 }
