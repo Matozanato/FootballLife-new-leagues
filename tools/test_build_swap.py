@@ -80,6 +80,23 @@ def main():
         B.swap_in(fresh + ".building", fresh)
         ok("a first Build: the world is in", open(os.path.join(fresh, B.MARK)).read() == "first")
 
+        # B515: a read-only file in the old world (a face copied read-only) -- the .old is gone
+        # after the Build, and an .old left with one (from 0.4.0) does not stop the next Build
+        import stat
+        face = os.path.join(out, "Asset", "model", "character", "face", "real", "104804", "face.ftex")
+        put(face, "ro")
+        os.chmod(face, stat.S_IREAD)
+        put(os.path.join(out + ".building", B.MARK), "ro-new")
+        B.swap_in(out + ".building", out)
+        ok("B515: a read-only file in the old world: the new world is in and no .old is left",
+           open(os.path.join(out, B.MARK)).read() == "ro-new" and not os.path.exists(out + ".old"))
+        put(os.path.join(out + ".old", "Asset", "face.ftex"), "left by 0.4.0")
+        os.chmod(os.path.join(out + ".old", "Asset", "face.ftex"), stat.S_IREAD)
+        put(os.path.join(out + ".building", B.MARK), "after-left")
+        B.swap_in(out + ".building", out)
+        ok("B515: an .old left with a read-only file does not stop the next Build",
+           open(os.path.join(out, B.MARK)).read() == "after-left" and not os.path.exists(out + ".old"))
+
         ok("My world shows no .building or .old folder as a world",
            worlds.is_world("_FL26Swap") and not worlds.is_world("_FL26Swap.building")
            and not worlds.is_world("_FL26Swap.old"))

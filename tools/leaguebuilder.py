@@ -7663,6 +7663,21 @@ def _rename(a, b):
             time.sleep(RENAME_WAIT)
 
 
+def _rmtree_rw(path, ignore=False):
+    """shutil.rmtree that takes a read-only file too (B515, husjo 23.11.2026: a face of his world
+    was read-only, the delete of <world>.old after a Build stopped there and left the folder, and
+    every Build after it stopped on that folder with "Windows refused the write", naming another
+    face each time he deleted a few by hand). worlds.delete_backup does the same."""
+    def unlock(fn, p, _exc):
+        try:
+            os.chmod(p, 0o666)
+            fn(p)
+        except OSError:
+            if not ignore:
+                raise
+    shutil.rmtree(path, onerror=unlock)
+
+
 def swap_in(tmp, out):
     """the world just built (<out>.building) in the place of the old one. The old one is moved
     aside first and deleted only once the new one is in: until 0.2.4 it was deleted first, and a
@@ -7670,7 +7685,7 @@ def swap_in(tmp, out):
     .building folder (B150)"""
     old = out + ".old"
     if os.path.exists(old):
-        shutil.rmtree(old)
+        _rmtree_rw(old)
     if os.path.exists(out):
         try:
             _rename(out, old)
@@ -7683,7 +7698,7 @@ def swap_in(tmp, out):
             _rename(old, out)
         raise _held(out, e)
     if os.path.exists(old):
-        shutil.rmtree(old, ignore_errors=True)
+        _rmtree_rw(old, ignore=True)
 
 
 def _held(out, e):
