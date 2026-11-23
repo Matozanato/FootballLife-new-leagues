@@ -272,7 +272,9 @@ def matched(clubs, pool, colours):
         blobs = dict(by_id[dtid])
         blobs["1st_realUni"] = painted(blobs["1st_realUni"], home)
         if away:
-            atid, ablob = closest([x for x in both if x[0] != dtid], away, u)
+            # rin_10 23.11.: with one shipped club able to lend a kit there was no other donor and
+            # Build stopped (min() of nothing); the away kit then comes from that one club too
+            atid, ablob = closest([x for x in both if x[0] != dtid] or both, away, u)
             u[atid] = u.get(atid, 0) + 1
             blobs["2nd_realUni"] = painted(ablob, away)
         out.append((c, (dtid, blobs)))
