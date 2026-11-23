@@ -460,6 +460,10 @@ def dressed_real(pairs, real, texroot=None):
     return out, clubs, copied
 
 
+def opt_of(argv, flag):
+    return argv[argv.index(flag) + 1] if flag in argv and argv.index(flag) + 1 < len(argv) else None
+
+
 def write(argv, root, do_list, raw, es, hdr, pairs, items=None):
     real = argv[argv.index("--real") + 1] if "--real" in argv else None
     if real and not do_list:
@@ -478,6 +482,13 @@ def write(argv, root, do_list, raw, es, hdr, pairs, items=None):
     # a kit another mod already gave the club stays: ours would only hide it
     pairs = [((tid, nm), (d, {k: b for k, b in dblobs.items() if "%s%s.bin" % (kit_key(tid)[1], k) not in have}))
              for (tid, nm), (d, dblobs) in pairs]
+    # conventinho 23.11.2026 (mato: "nema posudivanja"): a club whose Kit Server kits have no third
+    # kit, here or in the world, is not lent another club's: its kit menu offers its own kits only
+    nothird = {int(x) for x in (opt_of(argv, "--no-third") or "").split(",") if x.strip().isdigit()}
+    if nothird:
+        pairs = [((tid, nm), (d, {k: b for k, b in dblobs.items() if not (tid in nothird and k == THIRD)}))
+                 for (tid, nm), (d, dblobs) in pairs]
+        print("%d clubs without a third kit of their own: none lent" % len({t for (t, _), _p in pairs} & nothird))
     if real:
         pairs, n, copied = dressed_real(pairs, real, root)
         print("%d clubs wear their Kit Server kits in the menus too (%d textures under %s)" % (

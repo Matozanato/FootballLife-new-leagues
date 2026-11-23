@@ -871,6 +871,56 @@ def yours_folders(sider, klib, tids):
     return out
 
 
+def yours_by_tid(sider, klib, tids):
+    """{team id: library folder} of the kit lines of your own for tids, the last line of a club
+    (Kit Server dresses a club from its last line, B203)"""
+    out = {}
+    if not tids:
+        return out
+    for l in lbstadiums.read(os.path.join(sider, klib, "map.txt"))[0]:
+        if TAG in l or l.lstrip().startswith("#"):
+            continue
+        m = LINE.match(l)
+        if m and int(m.group(2)) in tids and m.group(3).strip():
+            out[int(m.group(2))] = m.group(3).strip().replace("/", "\\").rstrip("\\")
+    return out
+
+
+SLOT = re.compile(r"[pg]\d+$", re.I)
+
+
+def fill_kit(dst, src):
+    """the kits (p3, g1 ...) the club's kit folder dst has not, copied from its kit folder src
+    (the world's), each with its order.ini / gk_order.ini line; -> the slots added.
+    conventinho 23.11.2026 (mato: "nema posudivanja"): a club of the world dressed in a kit of the
+    player's own with p1 and p2 only showed, as its third kit, the one Build lent it -- another
+    club's. The world's own third kit (the made p3, GigaPack's p3) is the club's: it goes in."""
+    if not (os.path.isdir(dst) and os.path.isdir(src)) or \
+            os.path.normcase(os.path.abspath(dst)) == os.path.normcase(os.path.abspath(src)):
+        return []
+    have = {n.lower() for n in os.listdir(dst)}
+    added = []
+    for n in sorted(os.listdir(src), key=lambda s: (s[0].lower(), int(s[1:]) if s[1:].isdigit() else 0)):
+        if SLOT.match(n) and n.lower() not in have and os.path.isfile(os.path.join(src, n, "config.txt")):
+            shutil.copytree(os.path.join(src, n), os.path.join(dst, n.lower()))
+            added.append(n.lower())
+    for kind, ini in (("p", "order.ini"), ("g", "gk_order.ini")):
+        new = [a for a in added if a[0] == kind]
+        if not new:
+            continue
+        path = os.path.join(dst, ini)
+        if os.path.isfile(path):
+            with open(path, encoding="utf-8-sig", errors="replace") as f:
+                order = [l.strip() for l in f if l.strip()]
+        else:                                # the kits it had, in number order, as Kit Server took them
+            order = sorted((n.lower() for n in os.listdir(dst) if re.fullmatch(kind + r"\d+", n, re.I)
+                            and n.lower() not in new), key=lambda s: int(s[1:]))
+        order += [a for a in new if a not in {o.lower() for o in order}]
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("\n".join(order) + "\n")
+    return added
+
+
 OTHER_LIBS ={"kits": (KITS, SPFL_KITS), "scoreboards": (BOARDS, SPFL_BOARDS)}
 
 
@@ -1258,6 +1308,21 @@ def write(pl, sider, log=print, root=None, redraw=False):
     yours = _yours(sider, klib, world, {t: v[0] for t, v in replaced_clubs(pl).items()}) \
         if (make or kits) else set()
     kept = sorted({x[0] for x in kits if x[0] in yours} | {x[0] for x in make if x[0] in yours})
+    # the world's own folder of each club whose kit line is yours: the kits yours has not (p3,
+    # g1 ...) come from it, not from the kit Build lent (fill_kit)
+    own = {}
+    for key, name, _src in kits:
+        if key in yours:
+            league, _s, k = name.rpartition("/")
+            club = [p for p in (pl.get("leagues") or []) + (pl.get("others") or []) if p["name"] == league]
+            cn = (club[0].get("club_names") or []) if club else []
+            cname = cn[int(k)] if k.isdigit() and int(k) < len(cn) else ""
+            # the recipe's folder on this PC, else the world's copy of it (a zip's, B482)
+            own[key] = _src if _src and os.path.isdir(_src) else \
+                "%s\\%s\\%s" % (world, safe(league), safe(cname or "club %s" % k))
+    for x in make:
+        if x[0] in yours:
+            own.setdefault(x[0], made_rel(pl, world, x[1], x[2]))
     kits = [x for x in kits if x[0] not in yours]
     make = [x for x in make if x[0] not in yours]
     if kept:
@@ -1368,6 +1433,18 @@ def write(pl, sider, log=print, root=None, redraw=False):
                          teams if what == "kits" else comps))
         if what == "kits" and redraw:              # a Build's, not a Switch on's (which stays quick)
             prune(root, world, file, log)
+    # after the map: a line of yours that a Switch on put on again counts, and the world's folders
+    # the loop above copied or drew are there
+    if own and os.path.isdir(os.path.join(sider, klib)):
+        for tid, rel in sorted(yours_by_tid(sider, klib, set(own)).items()):
+            try:
+                added = fill_kit(os.path.join(sider, klib, rel), os.path.join(sider, klib, own[tid]))
+            except OSError as e:
+                log("kits: %s: the world's kits not added (%s)" % (rel, e))
+                continue
+            if added:
+                log("kits: %s: your kit had no %s -- the world's put in with it (no other club's kit as %s)"
+                    % (rel, "/".join(added), "its" if len(added) == 1 else "their"))
     # B129: the other folder's map too (content\kits or content\kit-server, the one not picked
     # above): Install mods may have merged a world zip's lines there (servers.Server.pick decides
     # its folder its own way), and those lines of ours stayed on for the next world's clubs

@@ -9905,6 +9905,9 @@ def pictures(pl, root, base, log=print, game=None, gone=None, old=None, known=No
         args += ["--textures", os.path.join(t, KIT_TEXTURES)]
     # B506: the clubs with Kit Server kits wear them in the menus too, not only from the first match
     real = {t_: d for t_, d in real_kit_folders(pl, game).items() if t_ in set(ours)}
+    nothird = no_third(pl, ours, real, game)
+    if nothird:
+        args += ["--no-third", ",".join(map(str, sorted(nothird)))]
     rj = None
     if real:
         rj = os.path.join(root, "kit-real.json.tmp")
@@ -9948,6 +9951,38 @@ def served_kits(game):
         return off
     except (OSError, ValueError, TypeError):
         return {}
+
+
+def has_third(d):
+    """a Kit Server kit folder with a third kit (p3 with its config.txt)"""
+    return bool(d) and os.path.isfile(os.path.join(d, "p3", "config.txt"))
+
+
+def no_third(pl, ours, real, game=None):
+    """the clubs of ours dressed by Kit Server (a kit folder in the recipe, real, or a line Kit
+    Server serves) none of whose kits has a third: Build lends them none (mkkits --no-third).
+    conventinho 23.11.2026: p1 and p2 of his own, and the game offered another club's kit as the
+    third. A club whose world kit has a p3 keeps it (lbservers.fill_kit puts it beside yours)"""
+    served = served_kits(game) if game else {}
+    world = {}                       # {team id: the world's own folder in the kit library}
+    try:
+        import lbservers
+        sider = siderdir.find(game) if game else ""
+        if sider and os.path.isdir(sider):
+            klib = os.path.join(sider, lbservers.libs(sider)[0])
+            w = lbservers.safe(pl.get("world") or "FL26 world")
+            for p in pl["leagues"] + (pl.get("others") or []):
+                for k, tid in enumerate(p["teams"]):
+                    if tid is not None:
+                        world[int(tid)] = os.path.join(klib, lbservers.made_rel(pl, w, p.get("name") or "Other clubs", k))
+    except (OSError, ValueError, TypeError, IndexError, KeyError):
+        world = {}
+    out = set()
+    for tid in set(ours):
+        have = [d for d in (real.get(tid), served.get(tid), world.get(tid)) if d and os.path.isdir(d)]
+        if have and not any(has_third(d) for d in have):
+            out.add(tid)
+    return out
 
 
 def real_kit_folders(pl, game=None):
