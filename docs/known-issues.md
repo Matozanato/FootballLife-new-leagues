@@ -6,7 +6,7 @@ Viewer can be matched against them: the offset is the address minus `0x140000000
 
 ## Open in Mod Studio 0.4.0 (2026-11-21)
 
-- **FL27: a League mode save made with 0.4.0 or earlier does not load in the next version.** The
+- **FL27: a League mode save made with 0.4.0 or earlier does not load in 0.4.1.** The
   League mode save now has room for a world the GigaPack's size (see the changelog), so its layout
   changed and an older League mode save cannot be read; start the League again. Master League
   careers are not affected.
