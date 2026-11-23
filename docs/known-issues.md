@@ -623,6 +623,11 @@ calendar.
 
 ## Things that are by design and will bite you
 
+- **sider.log keeps an old date and the world's leagues are missing: `exe.name` was taken out of
+  `sider.ini`.** Without `exe.name = "\FL_2027.exe"` under `[sider]`,
+  Sider runs but hooks into no game, so nothing of ours loads and Mod Studio's checks read the
+  last log (a player's ini edited by an AI assistant, 23.11.2026). Put the line back; leave
+  `sider.ini` to Mod Studio.
 - **Touchline (third-party mod): the Master League dashboard said MLLAYOUT DISABLED next to our
   modules** (FL 2027, November 2026). Fixed by Touchline's own update on its author's GitHub;
   confirmed by players with the new version (beny609o). Update Touchline, nothing to change here.
