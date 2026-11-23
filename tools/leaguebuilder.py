@@ -3456,6 +3456,7 @@ def plan(recipe, base, prev=None):
         if isinstance(c, int) and c in pool and c not in taken_cid and not (split_league(leagues[i]) and ff_cid(c)):
             cid_of[i] = c
             taken_cid.add(c)
+    kept = set(cid_of)                   # the leagues that keep their id of the last Build
     # nor a cup's id of the last Build: build() gives the cup its own back (pinned_ids)
     prev_cups = kept_cups(renamed_cups((prev or {}).get("cup_ids") or {}, renamed), names)
     prev_cups = ticked_cups(prev_cups, leagues, names, pins)
@@ -3470,10 +3471,13 @@ def plan(recipe, base, prev=None):
             if cid_of[i] is None:
                 raise BuildError("no free competition ids left")
     # a split's id past 255 is read by its low byte too (mp39-mp41): a split takes a free id under
-    # 255, else swaps with a league that is no split (one new to this Build first); only with
+    # 255, else swaps with a league new to this Build that is no split; only with
     # neither does it stay past 255, on an id whose low byte no other league or cup has
+    # khienglovefutbol 23.11.: a league that keeps its id of the last Build is never moved or swapped
+    # -- its careers hold that id. Two new split leagues of an editable GigaPack took 235 and 236
+    # from Liga FUTVE and the Segunda Division of Uruguay, and the id ledger stopped the Build
     for i in sorted(cid_of):
-        if not split_league(leagues[i]) or cid_of[i] < 0xff:
+        if not split_league(leagues[i]) or cid_of[i] < 0xff or i in kept:
             continue
         new_c = next((x for x in rest if x < 0xff), None)
         if new_c is not None:
@@ -3481,8 +3485,8 @@ def plan(recipe, base, prev=None):
             rest.append(cid_of[i])
             cid_of[i] = new_c
             continue
-        j = next((j for j in sorted(cid_of, key=lambda j: (names[j].lower() in pins, -cid_of[j]))
-                  if not split_league(leagues[j]) and cid_of[j] < 0xff), None)
+        j = next((j for j in sorted(cid_of, key=lambda j: -cid_of[j])
+                  if j not in kept and not split_league(leagues[j]) and cid_of[j] < 0xff), None)
         if j is not None:
             cid_of[i], cid_of[j] = cid_of[j], cid_of[i]
             continue
@@ -3495,6 +3499,20 @@ def plan(recipe, base, prev=None):
         rest.remove(new_c)
         rest.append(cid_of[i])
         cid_of[i] = new_c
+    # a kept split past 255 stays, so a new league must not take its low byte (it moved before)
+    low_kept = {cid_of[i] & 0xff for i in kept if split_league(leagues[i]) and cid_of[i] > 0xff}
+    for j in sorted(cid_of):
+        if j in kept or cid_of[j] not in low_kept:
+            continue
+        sp = split_league(leagues[j])
+        near = {x for k, x in cid_of.items() if k != j} | cup_cids
+        new_c = next((x for x in rest if x not in low_kept
+                      and not (sp and split_alias(x, near)) and not (ff_cid(x) and (sp or W.CID_MAX > 255))), None)
+        if new_c is None:
+            raise BuildError("%s: no competition id left beside the split leagues built before" % names[j])
+        rest.remove(new_c)
+        rest.append(cid_of[j])
+        cid_of[j] = new_c
     AVOID_CIDS.clear()
     AVOID_CIDS.update(c & 0xff for i, c in cid_of.items() if split_league(leagues[i]) and c > 0xff)
     room = clubs_room(base)
