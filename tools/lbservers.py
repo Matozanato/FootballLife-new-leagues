@@ -228,7 +228,14 @@ def numbers_kit(lib, ours):
 LIGHT, DARK, LOOK = 0.6, 0.05, 40      # B214: numbers this light / this dark; kits looked at at most
 
 
-def numbers_kits(lib, ours, made=False):
+def _inside(rel, folder):
+    """rel (a path inside the kit library) is folder or under it"""
+    a = os.path.normcase(os.path.normpath(rel))
+    b = os.path.normcase(os.path.normpath(folder))
+    return a == b or a.startswith(b + os.sep)
+
+
+def numbers_kits(lib, ours, made=False, skip=()):
     """B214: the kits of the library to lend numbers from, [] when none has them: numbers_kit's
     first, then the first by name whose numbers are light and the first whose are dark (when the
     first's are not already), so every drawn kit finds numbers that stand out from its shirt.
@@ -236,12 +243,17 @@ def numbers_kits(lib, ours, made=False):
     A kit Mod Studio drew (kitmaker.txt) lends none, its numbers are lent ones: another world's
     made kits sort before ours at times, and the lending kits changed with every world built or
     installed after ours (our test 06.11.: _FL26Comb150 built, then the Switch on of _FL26Lim120k
-    drew its 779 made kits again, 597 s). made: those too, as before (the stamps written so)"""
+    drew its 779 made kits again, 597 s). made: those too, as before (the stamps written so).
+    skip: folders (inside lib) of kits the player linked to clubs of this world (yours_folders):
+    they are this world's kits as much as its own folder, and lend none either -- FL Testovi
+    23.11.2026: a kit of the player's own for FK Loznica (_MyKits) became the numbers kit, each
+    of the 3893 made kits of the editable GigaPack had another stamp, and the Build drew them all
+    again (70 minutes instead of 18)"""
     import kitpics
     out, want, seen = [], {"light", "dark"}, 0
     for d, subs, files in sorted(os.walk(lib)):
         rel = os.path.relpath(d, lib)
-        if rel.split(os.sep)[0] == ours:
+        if rel.split(os.sep)[0] == ours or any(_inside(rel, k) for k in skip):
             subs[:] = []
             continue
         if os.path.basename(d).lower() != "p1":
@@ -844,7 +856,22 @@ def _yours(sider, klib, world="", names=None):
     return out
 
 
-OTHER_LIBS = {"kits": (KITS, SPFL_KITS), "scoreboards": (BOARDS, SPFL_BOARDS)}
+def yours_folders(sider, klib, tids):
+    """the library folders of the kit lines of your own for the team ids tids (_yours' clubs):
+    numbers_kits takes no numbers from them"""
+    out = set()
+    if not tids:
+        return out
+    for l in lbstadiums.read(os.path.join(sider, klib, "map.txt"))[0]:
+        if TAG in l:
+            continue
+        m = LINE.match(l[:-len(OFF)] if l.endswith(OFF) else l)
+        if m and int(m.group(2)) in tids and m.group(3).strip():
+            out.add(m.group(3).strip().replace("/", "\\").rstrip("\\"))
+    return out
+
+
+OTHER_LIBS ={"kits": (KITS, SPFL_KITS), "scoreboards": (BOARDS, SPFL_BOARDS)}
 
 
 def _adopt(sider, lib, rel, what, log=None):
@@ -985,7 +1012,8 @@ def restamp(pl, sider, root, log=print):
     if not os.path.isdir(lib):
         return 0
     world = safe(pl.get("world") or "FL26 world")
-    numbers = numbers_kits(lib, world)
+    yours = _yours(sider, klib, world, {t: v[0] for t, v in replaced_clubs(pl).items()})
+    numbers = numbers_kits(lib, world, skip=yours_folders(sider, klib, yours))
     n = 0
     for tid, league, k, words, away, crest, seed, third in to_make(pl, root):
         stamp = os.path.join(lib, made_rel(pl, world, league, k), "kitmaker.txt")
@@ -1234,6 +1262,7 @@ def write(pl, sider, log=print, root=None, redraw=False):
     make = [x for x in make if x[0] not in yours]
     if kept:
         log("kits: %d club(s) keep a kit line of your own (%s)" % (len(kept), ", ".join(map(str, kept))))
+    mine_folders = yours_folders(sider, klib, set(kept))
     done = []
     # the library folders the plan's clubs have (_lost_kit takes none of them for another club)
     taken = {made_rel(pl, world, x[1], x[2]).lower() for x in make}
@@ -1297,7 +1326,7 @@ def write(pl, sider, log=print, root=None, redraw=False):
 
             def numbers(lib=root):
                 if not walked:
-                    walked.append(numbers_kits(lib, world))
+                    walked.append(numbers_kits(lib, world, skip=mine_folders))
                 return walked[0]
             new = later = 0
             index = os.path.join(root, world, INDEX)
