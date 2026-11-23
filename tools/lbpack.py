@@ -95,6 +95,8 @@ DLLS = {"fl26join": "build-join.sh", "fl26chain": "build-chain.sh",
 # 16.11.2026 e7681449: source 9a5a47d + the loading fixes pl_fill, pl_bs and the walk cave, without the B465 work in progress)
 # 21.11.2026: built again from tools/native/fl26match.c with zig 0.16.0 (its .text was byte for byte the shipped c1fdafae's),
 # + the writer thread no longer reads the game's block (exit crash +0x4c0d): 1389cfc6
+# 23.11.2026: + Team of the Month / Season, players past 65534 counted at their own index (0x140fc1b59): e3083599
+# (the source before it rebuilt to 1389cfc6 byte for byte first)
 PREBUILT = ["fl26match"]
 # The face pack: the face pool (tools/facepool.py: 32,760 faces made from numbers, none a real
 # player's, no portraits), built here from the repository, or $FL26_REGEN_FACES when it is set (the
