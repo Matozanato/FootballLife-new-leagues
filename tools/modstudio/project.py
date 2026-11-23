@@ -104,6 +104,11 @@ def _key(path):
     return os.path.normcase(os.path.abspath(path))
 
 
+def place_range(L):
+    """(fewest, most) clubs of league L: 1..OTHERS_MAX for a group of clubs in no league"""
+    return (1, B.OTHERS_MAX) if L.get("others") else (B.CLUBS_MIN, B.CLUBS_MAX)
+
+
 class Project(QObject):
     changed = Signal()          # the recipe changed (any page)
     saved = Signal()            # it was saved by itself (autosave)
@@ -678,8 +683,14 @@ class Project(QObject):
         nA, nD = int(A.get("clubs", 0)), int(D.get("clubs", 0))
         if not 0 <= k < nA:
             return "No such club."
-        if nA - 1 < B.CLUBS_MIN or nD + 1 > B.CLUBS_MAX:       # translated, then filled in (the page's _(bad) finds no key)
-            return _("A league takes %d to %d clubs.") % (B.CLUBS_MIN, B.CLUBS_MAX)
+        # foxsen_n 23.11.2026: a club moved to a group of clubs in no league (1 to OTHERS_MAX) was
+        # refused by the 10..32 of a league -- after it had left its league, so it was gone. Both
+        # ends are checked first, each against its own range
+        for L, n in ((A, nA - 1), (D, nD + 1)):
+            lo, hi = place_range(L)
+            if not lo <= n <= hi:        # translated, then filled in (the page's _(bad) finds no key)
+                return (_("A group of clubs in no league takes %d to %d clubs.") if L.get("others")
+                        else _("A league takes %d to %d clubs.")) % (lo, hi)
         vals = {key: (list(A.get(key) or []) + [empty] * nA)[k] for key, empty in self.PLACE_LISTS}
         nl_a = list((A.get("newlife") or {}).get("clubs") or [])
         nl_id = nl_a.pop(k) if k < len(nl_a) else None
@@ -702,7 +713,7 @@ class Project(QObject):
         for p in (self.recipe.get("packs") or {}).values():
             p["players"] = [MOVING if x == src else x for x in p.get("players") or []]
         if not self.shift_places(name, k, -1) or not self.shift_places(dst, nD, 1):
-            return _("A league takes %d to %d clubs.") % (B.CLUBS_MIN, B.CLUBS_MAX)
+            return _("A league takes %d to %d clubs.") % place_range(A)
         for key, empty in self.PLACE_LISTS:
             if vals[key] != empty:
                 lst = list(D.get(key) or [])
@@ -731,12 +742,13 @@ class Project(QObject):
         the club at place `at`: every list kept per place, the clubs of the game, the player
         changes and the pre-season cups that name its clubs by place move with it. A split
         league's last group takes the difference. Returns False when the league would leave
-        leaguebuilder's CLUBS_MIN..CLUBS_MAX clubs."""
+        leaguebuilder's CLUBS_MIN..CLUBS_MAX clubs (1..OTHERS_MAX for clubs in no league)."""
         L = self.league(name)
         if not L or delta not in (1, -1):
             return False
         n = int(L.get("clubs", 0))
-        if not B.CLUBS_MIN <= n + delta <= B.CLUBS_MAX or not 0 <= at <= n - (delta < 0):
+        lo, hi = place_range(L)
+        if not lo <= n + delta <= hi or not 0 <= at <= n - (delta < 0):
             return False
 
         def moved(k):                  # a place's new number, None for the one removed

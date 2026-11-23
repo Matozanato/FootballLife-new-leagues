@@ -1057,6 +1057,7 @@
   "This is a club of the game: take it out with Club of the game and add it in the other league.": "Este é um clube do jogo: tire-o com Clube do jogo e adicione-o no outro campeonato.",
   "No such club.": "Esse clube não existe.",
   "A league takes %d to %d clubs.": "Um campeonato tem de %d a %d clubes.",
+  "A group of clubs in no league takes %d to %d clubs.": "Um grupo de clubes sem liga tem de %d a %d clubes.",
   "Undo club changes": "Desfazer alterações do clube",
   "Cup winner": "Campeão da copa",
   "The league position, or Cup winner (below 1): the winner of the country's cup. When the winner already has a European place through the league, the place goes to the league's next club.": "A posição no campeonato, ou Campeão da copa (abaixo de 1): o campeão da copa do país. Quando o campeão já tem vaga europeia pelo campeonato, a vaga vai para o próximo clube do campeonato.",
