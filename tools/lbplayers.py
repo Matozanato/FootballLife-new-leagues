@@ -662,8 +662,36 @@ def best_eleven(rows, lineup=None):
         best = max(left, key=score)
         pick.append(best)
         left.remove(best)
-    left.sort(key=lambda r: int(r.get("order", "0") or 0))
-    return {r["player"]: str(n) for n, r in enumerate(pick + left)}
+    return {r["player"]: str(n) for n, r in enumerate(pick + bench_order(left))}
+
+
+BENCH_LINES = ("DEF", "MID", "FWD")
+
+
+def bench_order(rows):
+    """the players past the eleven in the order the game fills the bench with (orders 11 on):
+    the best keeper, then the best of each line (defence, midfield, attack), then the other
+    outfield players by level, the other keepers last; equal levels keep their old order.
+    dylan182007 23.11.: a new club kept its prototype's order (keepers, then the centre backs,
+    the full backs ... the strikers last), so the game's bench was every keeper and defender and
+    no striker"""
+    rows = sorted(rows, key=lambda r: int(r.get("order", "0") or 0))
+    lev = {id(r): level(r) for r in rows}
+
+    def line(r):
+        return LINE_OF.get(r.get("Registered Position"), "MID")
+
+    def best(of):
+        return max(of, key=lambda r: lev[id(r)]) if of else None   # max keeps the first of equals
+    out, left = [], list(rows)
+    for want in ("GK",) + BENCH_LINES:
+        r = best([x for x in left if line(x) == want])
+        if r is not None:
+            out.append(r)
+            left.remove(r)
+    out += sorted((r for r in left if line(r) != "GK"), key=lambda r: -lev[id(r)])
+    out += [r for r in left if line(r) == "GK"]
+    return out
 
 
 # 0.2.4: a new club with no formation of its own got the engine's fixed 4-2-3-1 whatever its
