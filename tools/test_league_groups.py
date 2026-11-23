@@ -237,6 +237,15 @@ def plans(B, base):
     # 1. three groups under Serie B of the game
     r = {"world": "_FL26Groups", "leagues": [lg("Grp A", above=SERIE_B, exchange=1), lg("Grp B", above=SERIE_B, exchange=1),
                                              lg("Grp C", above=SERIE_B, exchange=2)]}
+    # igormarkovic199898 23.11.: European places on a league under another one are a BuildError
+    # (under a league of the recipe and under one of the game's), on the top division they are fine
+    up = [lg("Top", 20, europe=[[1, 12]]), lg("Low", 14, above="Top", europe=[[1, 12], [2, 13]])]
+    ok("Europe on a lower tier of the recipe is a BuildError",
+       "top division only" in problems(B, {"world": "_W", "leagues": up}, base))
+    ok("Europe on a league under one of the game's is a BuildError",
+       "top division only" in problems(B, {"world": "_W", "leagues": [lg("Low2", 18, above=SERIE_B, europe=[[1, 12]])]}, base))
+    ok("Europe on the top division is fine",
+       "top division only" not in problems(B, {"world": "_W", "leagues": up[:1]}, base))
     pl = quiet_plan(B, r, base)
     by = {p["name"]: p for p in pl["leagues"]}
     rids = sorted(p["rid"] for p in pl["leagues"])

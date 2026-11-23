@@ -3818,6 +3818,12 @@ def plan(recipe, base, prev=None):
             if L.get("season") and str(L.get("season")).strip().lower() != SEASONS[0] and p["above"]:
                 raise BuildError("%s: the season belongs to the country's top division; the divisions "
                                  "below it follow it" % name)
+            if p["europe"] and p["above"]:
+                # igormarkovic199898 23.11.: a 4th tier with "1 UCL-Q, 2 UEL-Q, 3 UECL-Q" went into the
+                # world and its first three would have played the UEFA qualifying; the guide says
+                # Europe is the top division's only, and now Build says so too
+                raise BuildError("%s: European places are for the country's top division only -- this league "
+                                 "is under another one; take them off (Edit league, Europe, Clear)" % name)
             if L.get("league_cup") and p["above"]:
                 raise BuildError("%s: a league cup belongs to a country's top division" % name)
             if L.get("league_cup_days") and p.get("league_cup"):

@@ -1406,6 +1406,10 @@ class LeagueDialog(Dialog):
             if not L["game_clubs"]:
                 L.pop("game_clubs")
         places = self.europe.places()
+        if places and self.above.currentData() is not None:
+            error(self, "League", _("European places are for the country's top division only: this league is "
+                                    "under another one. Press Clear at Europe, or set Division to (top division)."))
+            return
         bad = B.europe_problems(L["clubs"], places, bool(L.get("cup")))
         if bad:
             error(self, "League", _("European places: %s") % "; ".join(tr(b) for b in bad))
