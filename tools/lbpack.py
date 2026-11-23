@@ -59,7 +59,8 @@ BUNDLES = {
                    "fl26nullguard7", "fl26nullguard8", "fl26nullguard9", "fl26nullguard10",
                    "fl26nullguard11", "fl26nullguard12", "fl26nullguard13",
                    "fl26nullguard14",   # B475: cup bracket of a size the game has no bye list for
-                   "fl26nullguard15"],  # B491: BAL season end, a player key missing from the map
+                   "fl26nullguard15",   # B491: BAL season end, a player key missing from the map
+                   "fl26nullguard16"],  # B513: BAL, a cup fixture with a side to be decided simulated (Copa Chile)
     "fl26lateguards": ["fl26superguard", "fl26resultsguard", "fl26ctlguard", "fl26kitguard"],
 }
 # FL 2027's own copy of a module, shipped as <module>.fl27.lua beside it: Install modules puts it in
