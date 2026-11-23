@@ -5321,6 +5321,19 @@ static int lib9_has(uint32_t c)
 }
 static int lib_taken(uint32_t c) { return lib_reserved(c) || lib9_has(c); }
 
+/* A national team, not a club: bit 2 of the team record's byte +0x423. Measured on two GigaPack
+   saves (dumps 21936 and 22816): set on all 143 national teams (Master League slots 0-4, the
+   confederations' groups, which GigaPack shares with leagues of its own, Latvia in 0), clear on
+   all 2972 league clubs -- the only bit of the 0x690-byte record that splits the two.
+   Unreadable record: not one (the callers' other tests stand). */
+#define TEAM_NATIONAL_OFF 0x423
+#define TEAM_NATIONAL_BIT 0x04
+static int national_team(void* blk, uint32_t c)
+{
+  unsigned char* t = ((teamget_fn)(uintptr_t)(g_base + TEAMGET_RVA))(blk, c);
+  return t && *(uint32_t*)t >> 14 == c >> 14 && (t[TEAM_NATIONAL_OFF] & TEAM_NATIONAL_BIT);
+}
+
 /* Last-resort replacement for a native Libertadores entry. Stay inside
  * CONMEBOL, prefer the Latin-American pool, and never consume a club already
  * reserved by the Libertadores group stage or qualifying path. Sudamericana
@@ -5339,7 +5352,10 @@ static uint32_t conmebol_fallback(void* blk, const uint32_t* taken, unsigned nt)
   /* The strongest squad of each pass, not the first team id: antonimus (23.11., his own world)
      had Cobreloa, a club of his Chilean second division, in the groups -- the lowest id of the
      world's clubs was the first CONMEBOL club past the pool. A second-division club is the
-     weaker one by squad, so it is the last one taken now. */
+     weaker one by squad, so it is the last one taken now. A national team is never one: the
+     strongest squads of CONMEBOL are Brazil's and Argentina's, and the c90a candidate (FL
+     Testovi 23.11., GigaPack) put Brasil, Argentina, Colombia, Uruguay and Ecuador in as
+     "spare CONMEBOL filler" (keys 000b5439 000c9437 000b143b 000c543f 000cd43c). */
   for (int pass = 0; pass < 2; pass++) {
     uint32_t best = 0;
     int bs = -1;
@@ -5351,6 +5367,7 @@ static uint32_t conmebol_fallback(void* blk, const uint32_t* taken, unsigned nt)
       if (has_club(taken, nt, c)) continue;
       if (confed_of(team_country(blk, c)) != 4) continue;
       if (lib_reserved(c)) continue;
+      if (national_team(blk, c)) continue;
 
       int in_pool = club_slot(blk, c) == POOL_LATAM;
       if (pass == 0 && !in_pool) continue;
