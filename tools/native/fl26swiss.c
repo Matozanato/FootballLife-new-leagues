@@ -13500,9 +13500,25 @@ static int ours_rep(uint16_t id)
   for (int i = 0; i < g_nreg; i++) if ((g_reg[i] & 0x3ff) == (id & 0x3ff)) return 1;
   return 0;
 }
+/* mcattom8115 (21.11., FL27 + GigaPack, Arsenal): the Schedule's September days of the Champions
+   League's league phase read "Group stage Matchday 11" and "12" (_fantozzi: 9 and 10), where the
+   phase has 8. For the log, each regulation's first labels (the index the game asks with), so a
+   run shows where the count starts. Read only; 48 lines at most. */
+static void mdlabel_note(uint16_t reg, uint32_t md, uint32_t leg, int halved)
+{
+  static struct { uint16_t reg; uint32_t md; } seen[48];
+  static int nseen = 0;
+  if (nseen >= 48 || md > 0x40) return;
+  for (int i = 0; i < nseen; i++) if (seen[i].reg == reg && seen[i].md == md) return;
+  seen[nseen].reg = reg; seen[nseen].md = md; nseen++;
+  logf("fl26swiss: matchday label -- reg %u index %u leg %u -> \"Matchday %u\"%s", (unsigned)reg, md, leg,
+       halved ? md / 2 + 1 : md + 1, halved ? " (ours: a round's two halves read the same)" : "");
+}
 void* mdlabel_handler(void* out, uint16_t* reg, uint32_t* md, uint32_t* leg, uint8_t a5, uint8_t a6)
 {
-  if (reg && md && *md < FL26_SWISS36_MATCHDAYS && ours_rep(*reg)) {
+  int halve = reg && md && *md < FL26_SWISS36_MATCHDAYS && ours_rep(*reg);
+  if (reg && md) mdlabel_note(*reg, *md, leg ? *leg : 0, halve);
+  if (halve) {
     uint32_t m = *md / 2;
     return ((mdlabel_fn)g_tramp_mdlabel)(out, reg, &m, leg, a5, a6);
   }
