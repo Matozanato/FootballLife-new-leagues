@@ -7912,6 +7912,40 @@ static int ko_put(unsigned char* m, int side, uint32_t w)
   *f = w;
   return 1;
 }
+static int ko_mdate(const unsigned char* m);
+/* B513 (see ko_heal_played): whether a played tie whose last leg was on day `last` (game_date()
+   days, -1 unknown) is looked at on day `now` -- from the day after, for a week */
+static int ko_missing_due(int now, int last)
+{
+  return now >= 0 && last >= 0 && now > last && now - last <= 7;
+}
+/* and the side of tie t of the next round (its n slots from `slots`, 8 dwords each; t's first leg
+   n1) the winner of `sl` (a tie of round `kind`) goes to: the side whose source (+0x18 home, +0x1c
+   away) is sl's own key (+0xc), still with no club in the slot and in n1, n1 this regulation's, not
+   played and not dated before today -- and only when the game has put another tie of the same
+   round through into that round already: a round it draws afresh once all are played (the
+   Champions League ignores the keys) stands empty until the draw, and is filled whole after it.
+   -1 when not. */
+static int ko_missing_side(uint16_t reg, uint32_t kind, int now, const uint32_t* sl, const uint32_t* slots, int n,
+                           int t, const unsigned char* n1)
+{
+  if (t < 0 || t >= n) return -1;
+  const uint32_t* ns = slots + 8 * t;
+  int side = ns[6] == sl[3] ? 0 : ns[7] == sl[3] ? 1 : -1;
+  if (side < 0 || ns[side] != 0xffffffffu) return -1;
+  if (!n1 || (n1[7] & 0x40) || *(const uint16_t*)(n1 + 4) != reg) return -1;
+  if (*(const uint32_t*)(n1 + 0x14 + 4 * side) != 0xffffffffu) return -1;
+  int nd = ko_mdate(n1);
+  if (nd < 0 || nd < now) return -1;              /* its day is gone: the game will not play it */
+  for (int k = 0; k < n; k++)
+    for (int d = 0; d < 2; d++) {
+      const uint32_t* o = slots + 8 * k;
+      uint32_t src = o[6 + d];
+      if ((k == t && d == side) || src == sl[3] || (src & 0xffff) != reg || ((src >> 16) & 0x3f) != kind) continue;
+      if (o[d] != 0xffffffffu && (o[d] & KO_TBD) != KO_TBD) return side;   /* a sibling went through */
+    }
+  return -1;
+}
 static int ko_heal_played(const char* why)
 {
   unsigned char* o = (unsigned char*)((owner_fn)(uintptr_t)(g_base + OWNER_RVA))();
@@ -7933,7 +7967,45 @@ static int ko_heal_played(const char* why)
       if (*(uint16_t*)(m + 4) != reg || m[6] != kind) continue;
       uint32_t h = *(uint32_t*)(m + 0x14), a = *(uint32_t*)(m + 0x18);
       if (!real_club(h) || !real_club(a)) continue;
-      if ((same_club(sl[0], h) && same_club(sl[1], a)) || (same_club(sl[0], a) && same_club(sl[1], h))) continue;
+      int own = (same_club(sl[0], h) && same_club(sl[1], a)) || (same_club(sl[0], a) && same_club(sl[1], h));
+      if (own) {
+        /* B513: the slot is the legs' own pair and the tie is played, but its winner never reached
+           the next round. FL Testovi 22./23.11., GigaPack 1.0, Become a Legend with Curico Unido:
+           of the 16 first-round ties of Copa Chile (reg 68, 18./25.2.) only the user's club's tie
+           (2192 through after extra time) was left with no winner in round 0x2f (home 0xffffffff);
+           the 15 others, one on penalties, went through. The round-2 tie was left unplayed, and the
+           one after it was simulated in September with an empty side (0x141333485; nullguard16 now
+           stops the crash). So from the day after the tie's last leg (for a week), a winner still missing from
+           a fixed bracket (the next tie names this one as its source) is put through, into a next
+           tie not played yet and not dated in the past. A round drawn afresh (no source) and a
+           place the game has filled are left alone. */
+        uint32_t w;
+        uint16_t* li = (uint16_t*)(sl + 2);
+        unsigned char* last = ko_match(li[1] != 0xffff ? li[1] : li[0], reg);
+        int now = game_date();
+        if (!ko_missing_due(now, last ? ko_mdate(last) : -1)) continue;
+        if (!ko_winner(sl, &w, reg)) continue;
+        uint32_t next = sl[4];
+        if ((next & 0xffff) != reg) continue;
+        unsigned char* rnd2 = ko_round(reg, (next >> 16) & 0x3f);
+        int t = (int)(next >> 22);
+        if (!rnd2 || t >= ko_slots(rnd2)) continue;
+        uint32_t* ns = ko_slot(rnd2, t);
+        uint16_t* nid = (uint16_t*)(ns + 2);
+        unsigned char* n1 = ko_match(nid[0], reg);
+        unsigned char* n2 = ko_match(nid[1], reg);
+        int side = ko_missing_side(reg, kind, now, sl, ko_slot(rnd2, 0), ko_slots(rnd2), t, n1);
+        if (side < 0) continue;
+        if (ko_round(reg, kind) != rnd) break;
+        int put = ko_put(n1, side, w);
+        if (n2 && !(n2[7] & 0x40)) put += ko_put(n2, 1 - side, w);
+        ns[side] = w;
+        logf("fl26swiss:   reg %u round %#x tie %d (played): %08x v %08x, its winner %08x was missing from round "
+             "%#x tie %d (%s); put through (%s, %d leg(s) given it)", (unsigned)reg, (unsigned)kind, s, h, a, w,
+             (unsigned)((next >> 16) & 0x3f), t, side ? "away" : "home", why, put);
+        healed++;
+        continue;
+      }
       if (!here && ko_round(reg, kind) != rnd) break;
       here = 1;
       uint32_t w;
@@ -7963,8 +8035,8 @@ static int ko_heal_played(const char* why)
     }
   }
   if (healed) {
-    logf("fl26swiss: %d played knockout tie(s) had another season's clubs in their slot; winners put "
-         "through (%s, day %d)", healed, why, today());
+    logf("fl26swiss: %d played knockout tie(s) had another season's clubs in their slot or a winner missing "
+         "from the next round; winners put through (%s, day %d)", healed, why, today());
     sched_rebuild("played knockout healed");
   }
   return healed;
