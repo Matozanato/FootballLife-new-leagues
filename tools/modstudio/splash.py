@@ -1,4 +1,4 @@
-"""The start of Mod Studio: the name drawn over the lines of a pitch, "by Matozanato" under it,
+"""The start of Mod Studio: the name drawn over the lines of a pitch, "by Matozanato and the Mod Studio community" under it,
 then the card grows into the window.
 
 The drawing runs in a process of its own (the exe again, --splash): the window builds itself in
@@ -21,6 +21,8 @@ from PySide6.QtWidgets import QApplication, QWidget
 from modstudio import VERSION, theme
 
 W, H = 620, 340
+BY = "by Matozanato"
+WITH = "and the Mod Studio community"   # mato 23.11.
 RUN_MS = 3800            # start to end: the drawing, then the name held (mato 06.11.: 3-4 s,
                          # so everyone sees who made it)
 DRAW = 0.62              # the share of RUN_MS the drawing takes; the rest holds it
@@ -151,7 +153,7 @@ class Splash(QWidget):
         p.setPen(Qt.NoPen)
         p.setBrush(band)
         p.setOpacity(0.92 * _phase(t, 0.15, 0.4))
-        p.drawRect(QRectF(card.left(), cy - 40, card.width(), 112))
+        p.drawRect(QRectF(card.left(), cy - 40, card.width(), 136))
         p.setClipping(False)
 
         # >_  FL // MOD STUDIO, letter by letter, sliding up into place
@@ -197,9 +199,17 @@ class Splash(QWidget):
         fb = self._font(self.sans, 17, QFont.Normal, 3.0)
         p.setFont(fb)
         p.setPen(QColor(theme.SUBTLE))
-        by = "by Matozanato"
+        by = BY
         bwid = QFontMetricsF(fb).horizontalAdvance(by)
         p.drawText(QPointF(cx - bwid / 2, base + 54 + 8 * (1 - kb2)), by)
+        # and the people who build it with him, smaller, a moment later (mato 23.11.)
+        kc = _phase(t, 0.74, 0.97)
+        p.setOpacity(kc)
+        fc = self._font(self.sans, 13, QFont.Normal, 2.0)
+        p.setFont(fc)
+        p.setPen(QColor(theme.DIM))
+        cwid = QFontMetricsF(fc).horizontalAdvance(WITH)
+        p.drawText(QPointF(cx - cwid / 2, base + 80 + 6 * (1 - kc)), WITH)
 
         # the version, small, in the corner
         p.setOpacity(_phase(t, 0.7, 0.95) * 0.9)
