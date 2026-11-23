@@ -288,7 +288,15 @@ def plans(B, base):
     # 3. what is refused
     L3 = copy.deepcopy(L)
     L3[4]["exchange"] = 2                       # 10 up from the D groups: not 3 a C group
+    # B528: 10 up, 4 from C1's groups and 3 from each other: each C group sends down what its own
+    # groups send up (an even share is not needed then)
+    pl = quiet_plan(B, {"world": "_W", "leagues": L3}, base)
+    by = {p["name"]: p for p in pl["leagues"]}
+    ok("3. B528: each league above sends down what its own groups send up (%s)" % pl["gsets"][1]["ups"],
+       dict(pl["gsets"][1]["ups"]) == {by["C1"]["rid"]: 4, by["C2"]["rid"]: 3, by["C3"]["rid"]: 3})
+    L3[1]["relegate"] = 5                       # 5 of the 10 on C1: C2 and C3 cannot share 5
     ok("3. counts that do not share out evenly", "do not share out evenly" in problems(B, {"world": "_W", "leagues": L3}, base))
+    del L3[1]["relegate"]
     L3 = copy.deepcopy(L)
     for x in L3[1:4]:
         x["relegate"] = 4

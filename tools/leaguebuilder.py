@@ -2987,7 +2987,16 @@ def group_sets(out, regrow, base, errs, names):
         given = {r: ours[r]["relegate"] for r in U if r in ours and ours[r].get("relegate") is not None}
         rest = [r for r in U if r not in given]
         left = total - sum(given.values())
-        if not rest:
+        # B528 (Dolokhov 23.11.2026, a Hungarian county pyramid): an upper league with no relegate of
+        # its own sends down what the groups right under it send up. Baranya Megyei II. (three groups
+        # of 1 under it) had 2 relegation places in the game, as Tolna's and Somogy's (one group, two
+        # groups): the even share of the 6 the set's groups send gave each 2, where 3 / 1 / 2 add up.
+        # The even share stays for counts that do not add up that way
+        own = {r: sum(p["exchange"] for p in D if p["above"] == r) for r in rest}
+        if rest and sum(own.values()) == left:
+            down = dict(given)
+            down.update(own)
+        elif not rest:
             down = given
         elif left < 0 or left % len(rest):
             _problem(errs, names, "%s: the groups send %d clubs up, which do not share out evenly between %s "
