@@ -1100,6 +1100,9 @@ static uint32_t full_club(uint32_t c)
 /* a team id (any size: our clubs run past 65536) as the leagues hold it, or 0 */
 static uint32_t club_of_id(uint32_t c)
 {
+#ifdef FL26_RCAL_TEST
+  if (!g_base) return c << 14 | 0x1000;                 /* the native harnesses' club values */
+#endif
   unsigned char* o = (unsigned char*)((owner_fn)(uintptr_t)(g_base + OWNER_RVA))();
   void* blk = o ? *(void**)(o + 0x48) : 0;
   if (!blk) return 0;
@@ -2928,6 +2931,17 @@ static int access_build(int q, int mask)
   }
   int first_summer = g_new_career && !g_st_read_back && (g_first_day < 0 || abs_day() - g_first_day < 120)
                      && !first_summer_over();
+  /* peio310 (22.11.): with the first-season list a competition's direct places past its list went
+     on as before -- Spain's four Champions League places, their clubs not on the list, found the
+     league phase full and went to its qualifying, from the play-off down, won it and put the
+     list's clubs out (a list of 36 for each league phase: 29 of the Champions League's in it, 4
+     of the Conference League's). Your list takes the places of the strongest direct entrants:
+     those clubs are out of Europe this summer, and only the places a season without the list
+     sends to the qualifying too (past the competition's direct entrants) still go there */
+  int fs_list[3] = { 0, 0, 0 }, fs_dropped = 0;
+  unsigned fs_dir[3] = { 0, 0, 0 };
+  if (g_nfirst[0] + g_nfirst[1] + g_nfirst[2] && first_summer)
+    for (int k = 0; k < 3; k++) fs_list[k] = g_nfirst[k] > 0;
   if (g_nfirst[0] + g_nfirst[1] + g_nfirst[2] && first_summer) {
     int missing = 0, twice = 0, over = 0, inq = 0;
     if (g_first_day < 0) g_first_day = abs_day();
@@ -2994,6 +3008,12 @@ static int access_build(int q, int mask)
     if (vacated) { held++; continue; }
     if (!c) { gaps++; logf("fl26swiss: access -- reg %u %s %u: no club", (unsigned)a->reg, a->rank ? "position" : "winner", (unsigned)a->rank); continue; }
     if (nused >= sizeof used / sizeof used[0]) continue;
+    unsigned di = qp < 0 ? fs_dir[a->comp]++ : 0;
+    if (qp < 0 && fs_list[a->comp] && di < cap[a->comp] && g_nacc[a->comp] >= cap[a->comp]) {
+      used[nused++] = c;                            /* out this summer: not the top-up's either */
+      fs_dropped++;
+      continue;
+    }
     if (qp < 0 && g_nacc[a->comp] >= cap[a->comp]) {
       /* a place past the direct entrants goes to the competition's own qualifying (UCL to the
          Champions League's, ...); the list has them before the rounds' own places, so they come
@@ -3015,6 +3035,7 @@ static int access_build(int q, int mask)
   #undef QSLOT
   #undef QSLOT_FAR
   if (c_spilled) logf("fl26swiss: access -- %d qualifying place(s) into the Conference League's rounds: no July first round this summer", c_spilled);
+  if (fs_dropped) logf("fl26swiss: first-season list -- %d direct place(s) taken by the list: their clubs are out of Europe this summer", fs_dropped);
   /* top-up: the next free positions of the big five, the league with the fewest clubs on the
      list first (ties in this order), so a place a holder left does not go back to its own country
      and no association crowds a league phase past what the draw can keep apart */
