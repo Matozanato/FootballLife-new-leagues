@@ -47,6 +47,9 @@ def main():
 
     r1 = {"world": "_W", "leagues": [lg("L%03d" % k) for k in range(200)]}
     p1 = plan(r1)
+    # a world pinned to an id ledger (an editable GigaPack): pinned_recipe gives its recipe the
+    # spent ids. Without one, a world of the player's own moves and swaps as test_split_cid says
+    r1["_id_spent"] = {"rids": [], "cids": sorted(p["cid"] for p in p1["leagues"])}
     c1 = {p["name"]: p["cid"] for p in p1["leagues"]}
     ok("200 leagues: the ids under 255 run out (%d under, %d past)"
        % (sum(c < 0xff for c in c1.values()), sum(c > 0xff for c in c1.values())),

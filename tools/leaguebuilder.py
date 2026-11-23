@@ -3468,7 +3468,11 @@ def plan(recipe, base, prev=None):
         if isinstance(c, int) and c in pool and c not in taken_cid and not (split_league(leagues[i]) and ff_cid(c)):
             cid_of[i] = c
             taken_cid.add(c)
-    kept = set(cid_of)                   # the leagues that keep their id of the last Build
+    # the leagues that keep their id of the last Build, when the world is pinned to an id ledger (a
+    # pack shared before: its careers hold those ids, and the ledger stops a Build that changes one).
+    # A world of the player's own still moves a split past 255 under 255 and swaps as before (mp41:
+    # its groups never start there; a changed world needs a new Master League anyway)
+    kept = set(cid_of) if sp else set()
     # nor a cup's id of the last Build: build() gives the cup its own back (pinned_ids)
     prev_cups = kept_cups(renamed_cups((prev or {}).get("cup_ids") or {}, renamed), names)
     prev_cups = ticked_cups(prev_cups, leagues, names, pins)
