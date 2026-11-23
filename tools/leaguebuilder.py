@@ -1327,6 +1327,9 @@ def season_cpks(download):
     return sorted(found, key=cpk_key)
 
 
+KIT_TEXTURES_FEW = 100     # a whole game has thousands (FL27: 2471)
+
+
 def unpack_tables(game, out, log=print):
     """unpack the game's tables (download/data_s2526*.cpk and the update's data_extra*.cpk, the
     later ones over the earlier, as the game layers them) into <out>; returns the folder with
@@ -1343,8 +1346,11 @@ def unpack_tables(game, out, log=print):
     for c in data + cpks:
         try:
             toc[c] = cpkread.names(c)
-        except (OSError, ValueError, KeyError):
+        except (OSError, ValueError, KeyError) as e:
             toc[c] = []
+            # B527 (rin_10, 23.11.2026): a Data archive the program cannot read was skipped
+            # without a word, and Build then had 7 kit textures of 2471 to lend from
+            log("  %-20s cannot be read (%s) -- skipped" % (os.path.basename(c), e))
     # the kits file of the game as it came (Data\*.cpk) under the download's: FL26 1.0 without
     # the game's updates has none in download\, and Build then drew no kit (B153)
     for c in data:
@@ -1369,6 +1375,12 @@ def unpack_tables(game, out, log=print):
     with open(os.path.join(out, KIT_TEXTURES), "w") as f:
         f.write("".join("%s.ftex\n" % t for t in sorted(tex)))
     log("  %d kit textures" % len(tex))
+    if len(tex) < KIT_TEXTURES_FEW:
+        # FL27's are all in Data\dt34_g4.cpk (2471): a game folder missing it gives Build next
+        # to no kit to lend (B527)
+        log("  WARNING: only %d kit textures -- the game's Data folder looks incomplete (FL 2027: "
+            "Data\\dt34_g4.cpk, about 1.9 GB). Repair or reinstall the game, then unpack again."
+            % len(tex))
     rec = _table_cpks(game)
     rec[UNIPAR_SEEN] = [int(os.path.exists(os.path.join(out, UNIPAR.replace("/", os.sep)))), 0]
     with open(os.path.join(out, UNPACKED), "w", encoding="utf-8") as f:

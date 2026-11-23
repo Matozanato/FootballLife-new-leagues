@@ -597,6 +597,7 @@ static int assoc_source(uint16_t source);
 static int g_confed_n;
 static int confed_of(int f);
 static int team_country(void* blk, uint32_t club);
+#define MAX_LOW_REGS 512
 static uint32_t conmebol_fallback(void* blk, const uint32_t* taken, unsigned nt);
 static int lib_path_has(uint32_t c);
 static int libq_f3_ready(void);
@@ -5379,6 +5380,33 @@ static int national_team(void* blk, uint32_t c)
  * reserved by the Libertadores group stage or qualifying path. Sudamericana
  * places are intentionally not protected: Libertadores has priority and Suda
  * will cascade inside the displaced club's own source. */
+/* The world's leagues below the top division (fl26_swiss_tiers: pairs reg, tier from the world
+   file's `league <reg> ... tier=N` lines). A club of the game the world put in such a league keeps
+   its Master League slot of the pool (Other Latin American, 73): FL Testovi 23.11.2026, d9fd
+   candidate, GigaPack 1.0 -- Fortaleza EC (0505c341), of BRAZIL_D2 (reg 163), was taken as the
+   strongest pool club into the Libertadores qualifying (reg 8). */
+static uint16_t g_lowreg[MAX_LOW_REGS]; static int g_nlow = 0;
+__declspec(dllexport) int fl26_swiss_tiers(const uint16_t* v, int n)
+{
+  if (!v || n < 0) return -1;
+  g_nlow = 0;
+  for (int i = 0; i < n && g_nlow < MAX_LOW_REGS; i++)
+    if (v[2 * i + 1] > 1) g_lowreg[g_nlow++] = v[2 * i];
+  logf("fl26swiss: world file -- %d league(s) below a top division", g_nlow);
+  return g_nlow;
+}
+/* the clubs of the leagues below a top division, gathered once per stand-in search: a game
+   call per league and club of CONMEBOL was too many (some 150 leagues x 800 clubs) */
+static unsigned lower_clubs(uint32_t* out, unsigned cap)
+{
+  unsigned n = 0;
+  for (int i = 0; i < g_nlow; i++) {
+    unsigned char* r = get_rec(g_lowreg[i]);
+    unsigned rc = r ? rec_count(r) : 0;
+    for (unsigned j = 0; j < rc && n < cap; j++) out[n++] = rec_clubs(r)[j];
+  }
+  return n;
+}
 static uint32_t conmebol_fallback(void* blk, const uint32_t* taken, unsigned nt)
 {
   uint32_t na = 0;
@@ -5396,28 +5424,27 @@ static uint32_t conmebol_fallback(void* blk, const uint32_t* taken, unsigned nt)
      strongest squads of CONMEBOL are Brazil's and Argentina's, and the c90a candidate (FL
      Testovi 23.11., GigaPack) put Brasil, Argentina, Colombia, Uruguay and Ecuador in as
      "spare CONMEBOL filler" (keys 000b5439 000c9437 000b143b 000c543f 000cd43c). */
-  for (int pass = 0; pass < 2; pass++) {
-    uint32_t best = 0;
-    int bs = -1;
-    for (uint32_t i = 0; i < na; i++) {
-      uint32_t c = team_at(a, i);
-      if (c == 0xffffffffu || !(c >> 14) || (c >> 14) == 0x3ffff || (c & 0x3fff) != i) continue;
-      c = canon_club(c);
-      if (uc && same_club(c, uc)) continue;
-      if (has_club(taken, nt, c)) continue;
-      if (confed_of(team_country(blk, c)) != 4) continue;
-      if (lib_reserved(c)) continue;
-      if (national_team(blk, c)) continue;
+  /* rank 0: the pool's clubs, 1: the others, 2: a club of a lower division (last; Fortaleza).
+     One walk, the strongest squad of each rank; the first rank with a club is taken. */
+  uint32_t best[3] = { 0, 0, 0 };
+  int bs[3] = { -1, -1, -1 };
+  static uint32_t low[MAX_LOW_REGS * 48];
+  unsigned nlow = lower_clubs(low, sizeof low / sizeof low[0]);
+  for (uint32_t i = 0; i < na; i++) {
+    uint32_t c = team_at(a, i);
+    if (c == 0xffffffffu || !(c >> 14) || (c >> 14) == 0x3ffff || (c & 0x3fff) != i) continue;
+    c = canon_club(c);
+    if (uc && same_club(c, uc)) continue;
+    if (has_club(taken, nt, c)) continue;
+    if (confed_of(team_country(blk, c)) != 4) continue;
+    if (lib_reserved(c)) continue;
+    if (national_team(blk, c)) continue;
 
-      int in_pool = club_slot(blk, c) == POOL_LATAM;
-      if (pass == 0 && !in_pool) continue;
-      if (pass == 1 && in_pool) continue;
-      int s = club_strength(blk, c);
-      if (s > bs) { bs = s; best = c; }
-    }
-    if (best) return best;
+    int rank = has_club(low, nlow, c) ? 2 : club_slot(blk, c) == POOL_LATAM ? 0 : 1;
+    int s = club_strength(blk, c);
+    if (s > bs[rank]) { bs[rank] = s; best[rank] = c; }
   }
-  return 0;
+  return best[0] ? best[0] : best[1] ? best[1] : best[2];
 }
 
 /* Native reg 9 is created before F1/F2 are played. The game's Latin-American
