@@ -1806,7 +1806,7 @@ static int season_live(uint16_t id)
   int fin = sub_final(e, std, tabbase, cur, 0), cal = calyr(id), month = game_month();
   int live = saved_season_live(fin, cal, month);
   if (live && fin == 1)
-    logf("register_all: %u -- season %u final before July (New Year close of an older version): still its season", id, cur);
+    logf("register_all: %u -- season %u final before July (ended in May/June, or closed at New Year by 0.4.0): still its season until July", id, cur);
   return live;
 }
 
