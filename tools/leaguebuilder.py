@@ -7277,6 +7277,17 @@ def build(pl, base, game, replace=False, log=print):
         retired = {int(x) for x in last.get("retired") or [] if lbplayers.PID_MAX >= int(x) > 0}
     except (TypeError, ValueError):
         retired = set()
+    # 24.11.2026: the ids a pinned id ledger gives the world's own players -- a new club's, or one
+    # added to a club of the game ("+n"); a player of a game club keyed by his own id is the game's.
+    # A player a game update put on one of them is left out (lbplayers.apply, took)
+    took = set()
+    if ledger is not None:
+        for club, ks in (last.get("clubs") or {}).items():
+            for key, pid in (ks or {}).items() if isinstance(ks, dict) else ():
+                if str(club).isdigit() and not str(key).startswith("+"):
+                    continue
+                if str(pid).isdigit():
+                    took.add(int(pid))
     have = len(pesdb.wesys_unpack(open(os.path.join(base, "Player.bin"), "rb").read())) // 312
     # 0.2.4: the placeholder squads and the recipe's players go in with room to spare, and only the
     # finished table has to fit PLAYER_CAP: the placeholders a NewLife squad replaced are deleted
@@ -7315,7 +7326,8 @@ def build(pl, base, game, replace=False, log=print):
                             lineups=lineups, ids=ids, portraits=portraits,
                             prev=last.get("clubs"), prev_names=last.get("names"),
                             formations=formations(base), picked=picked,
-                            prev_people=last.get("people"), retired=gone, same_clubs=same_clubs)
+                            prev_people=last.get("people"), retired=gone, same_clubs=same_clubs,
+                            took=took)
         except lbplayers.Error as e:
             raise BuildError(str(e))
         pb = os.path.join(db, "Player.bin")

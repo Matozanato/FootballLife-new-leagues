@@ -1720,7 +1720,7 @@ def _renumber(players, assigns, index, old, pid, where=None):
 
 def apply(pl, base, db, cap, log=print, faces=None, lineups=None, ids=None, portraits=None,
           prev=None, prev_names=None, formations=None, picked=None, prev_people=None, retired=None,
-          same_clubs=None):
+          same_clubs=None, took=None):
     r"""write the recipe's player changes into the world's tables in db (the world's
     common\etc\pesdb; Player.bin and PlayerAssignment.bin come from base when the world has
     none of its own yet).  pl is the plan: its leagues carry the team ids they were given.
@@ -1753,6 +1753,35 @@ def apply(pl, base, db, cap, log=print, faces=None, lineups=None, ids=None, port
     game = shipped_ids(shipped)                        # the game's own ids: a gap between them is free
     game_top = max(game)
     shipped_n = len(shipped)                           # records past these are the world's own
+    # 24.11.2026 (rc5153 step 8, mato): FL27 1.2 added 608 players of its own, 207 of them on ids
+    # GigaPack 1.0 (built on 1.1, in what were gaps then) gives its own players. Its id ledger
+    # pins those ids, valid() refused them as the game's, the 207 got new ids and Build asked to
+    # retire the old ones -- which would show a 1.0 career someone else. took: the ids the pinned
+    # ledger gives the world's own players. A player the game now ships on one of them is left out
+    # of this world, as he is out of the world installed from the 1.0 zip; nobody's id changes
+    # (mato: a game player moved to another id would lose his face in a face pack).
+    took = {int(x) for x in took or () if str(x).isdigit()} & game & set(index)
+    if took:
+        out_tids = collections.Counter()
+        keep = bytearray()
+        for i in range(len(assigns) // A_REC):
+            o = i * A_REC
+            if u32(assigns, o + E.A_PID) in took:
+                out_tids[u32(assigns, o + E.A_TID)] += 1
+            else:
+                keep += assigns[o:o + A_REC]
+        assigns = keep
+        players = bytearray(b"".join(players[o:o + P_REC] for o in range(0, len(players), P_REC)
+                                     if u32(players, o + P_ID) not in took))
+        index = {u32(players, i * P_REC + P_ID): i * P_REC for i in range(len(players) // P_REC)}
+        shipped_n -= len(took) * P_REC                 # they were in the game's part, in id order
+        game -= took
+        log("  NOTE: players: %d players the game added in an update are on ids the id ledger gives "
+            "the world's own players -- they are left out of this world (as they are out of the "
+            "world that version was), so every id stays whose it was (%s%s)"
+            % (len(took), ", ".join(str(p) for p in sorted(took)[:8]), " ..." if len(took) > 8 else ""))
+    else:
+        out_tids = {}
 
     # mato 09.11.: squad_of looked at every assignment for each club -- 4433 clubs of
     # _FL26Megapack times ~160000 records, minutes per pass, and Build makes several passes. The
@@ -1890,7 +1919,7 @@ def apply(pl, base, db, cap, log=print, faces=None, lineups=None, ids=None, port
     drop = set()
     given = set()                                      # assignments whose shirt number the recipe gives
     came = {}                                          # (club, player id) -> n: the n-th to come in (B331)
-    touched = set()                                    # clubs whose squad order may have gaps
+    touched = set(out_tids)                            # clubs whose squad order may have gaps
     later = {}                                         # club -> {ref: changes} of players who join it
     tsrc = next((d for d in (db, base) if os.path.exists(os.path.join(d, "Team.bin"))), None)
     known = set(teams(tsrc)) if tsrc else None         # None: no Team.bin to tell by
