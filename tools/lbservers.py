@@ -651,14 +651,19 @@ def _copy(src, dst, log=None):
     return "copied"
 
 
-def prune(root, world, file="map.txt", log=print):
+def prune(root, world, file="map.txt", log=print, keep=()):
     """B452 (13.11.2026): a club renamed in the recipe got a kit folder under its new name at the
     next Build, and the one under its old name stayed -- 209 renamed clubs of the GigaPack left
     342 MB of kits no map line names, and Export packed them into the zip. A Build now takes out
     the club folders under <world> that no line of the map names (on or off), and only those
     Mod Studio put there itself: a copy whose files are still the ones it copied (COPIED), or a
     kit it drew (kitmaker.txt). A folder changed by hand, or one with neither note, stays.
+    keep: the world's folders (<world>\\<league>\\<club>) of clubs whose kit line is the player's
+    own. No map line names them, so they went too, before fill_kit could take the world's p3 from
+    them, and the world lost them for good (FL Testovi 24.11., rccfa9: FK IMT Novi Beograd and
+    FK Zemun of GigaPack 1.0 with p1+p2 of the player's own got no p3) -- they stay.
     -> the folders taken out"""
+    keep = {k.replace("/", "\\").rstrip("\\").lower() for k in keep}
     base = os.path.join(root, world)
     if not os.path.isdir(base):
         return 0
@@ -677,7 +682,8 @@ def prune(root, world, file="map.txt", log=print):
         for club in sorted(os.listdir(ld)):
             d = os.path.join(ld, club)
             rel = ("%s\\%s\\%s" % (world, league, club)).lower()
-            if not os.path.isdir(d) or rel in named or any(n.startswith(rel + "\\") for n in named):
+            if not os.path.isdir(d) or rel in named or rel in keep or \
+                    any(n.startswith(rel + "\\") for n in named):
                 continue
             ours = os.path.isfile(os.path.join(d, "kitmaker.txt"))
             if not ours:
@@ -1311,6 +1317,7 @@ def write(pl, sider, log=print, root=None, redraw=False):
     # the world's own folder of each club whose kit line is yours: the kits yours has not (p3,
     # g1 ...) come from it, not from the kit Build lent (fill_kit)
     own = {}
+    own_world = set()                    # the world's folders of those clubs: Build's prune keeps them
     for key, name, _src in kits:
         if key in yours:
             league, _s, k = name.rpartition("/")
@@ -1318,11 +1325,13 @@ def write(pl, sider, log=print, root=None, redraw=False):
             cn = (club[0].get("club_names") or []) if club else []
             cname = cn[int(k)] if k.isdigit() and int(k) < len(cn) else ""
             # the recipe's folder on this PC, else the world's copy of it (a zip's, B482)
-            own[key] = _src if _src and os.path.isdir(_src) else \
-                "%s\\%s\\%s" % (world, safe(league), safe(cname or "club %s" % k))
+            at = "%s\\%s\\%s" % (world, safe(league), safe(cname or "club %s" % k))
+            own[key] = _src if _src and os.path.isdir(_src) else at
+            own_world.add(at)
     for x in make:
         if x[0] in yours:
             own.setdefault(x[0], made_rel(pl, world, x[1], x[2]))
+            own_world.add(made_rel(pl, world, x[1], x[2]))
     kits = [x for x in kits if x[0] not in yours]
     make = [x for x in make if x[0] not in yours]
     if kept:
@@ -1432,7 +1441,7 @@ def write(pl, sider, log=print, root=None, redraw=False):
         done.append(_map(os.path.join(root, file), mine, log, what, world, sider,
                          teams if what == "kits" else comps))
         if what == "kits" and redraw:              # a Build's, not a Switch on's (which stays quick)
-            prune(root, world, file, log)
+            prune(root, world, file, log, keep=own_world)
     # after the map: a line of yours that a Switch on put on again counts, and the world's folders
     # the loop above copied or drew are there
     if own and os.path.isdir(os.path.join(sider, klib)):
