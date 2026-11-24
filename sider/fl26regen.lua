@@ -177,7 +177,7 @@ end
 local function new_players(add, dllpath)
   local f = io.open((dllpath:gsub("fl26regen%.dll$", "fl26world.txt")), "r")
   if not f then return end
-  local n, players = 0, 0
+  local n, players, listed = 0, 0, 0
   for line in f:lines() do
     local kind, rest = line:match("^%s*(newfaces3?d?)%s+(.*)$")
     if kind == "newfaces" or kind == "newfaces3d" then
@@ -186,11 +186,18 @@ local function new_players(add, dllpath)
         local hi = b ~= "" and tonumber(b) or lo
         n = tonumber(add(lo, hi, kind == "newfaces3d" and 1 or 0))
         players = players + hi - lo + 1
+        listed = listed + 1
       end
     end
   end
   f:close()
   if players > 0 then log(string.format("fl26regen: %d new players of the world get pack faces (%d ranges)", players, n)) end
+  -- 24.11.2026 (t2_ecom): the DLL held 32,768 of more ranges and said nothing; the players of the
+  -- ranges it did not take keep the game's default head
+  if n < listed then
+    log(string.format("fl26regen: WARNING the module holds %d of the %d ranges of fl26world.txt: "
+                      .. "the new players of the other %d keep the game's default head", n, listed, listed - n))
+  end
 end
 
 -- "faceapp 179700:36912 179701:40510": player 179700 wears the face made for 36912 (#102)
