@@ -1000,6 +1000,13 @@ class MyWorld(QWidget):
         is read again from the plan it carries; a copy of the recipe open before stays next to it
         (<world>.json.before-edit)"""
         title = _("Make it editable")
+        if getattr(self, "_editing", None):
+            # 24.11.2026 (FL Testovi, rc3a66): the button stayed on while the copy ran, a second
+            # click started a second copy of the same world beside the first, and it stopped on the
+            # first one's rename (.modstudio -> .modstudio-edited). One at a time; the status bar says it
+            info(self, title, _("%s is being made editable now: wait until it is done (the status bar "
+                                "shows the copy).") % self._editing)
+            return
         g, project = self.app.game, self.app.project
         w = project.recipe.get("world") or ""
         if not I.ready_world(g, w):
@@ -1086,6 +1093,7 @@ class MyWorld(QWidget):
 
         def done(r):
             self.app.busy(False)
+            self._editing = None
             folder, kept, read, snap = r
             try:
                 project.adopt(read, kept, copy=True, snap=snap)
@@ -1113,8 +1121,10 @@ class MyWorld(QWidget):
 
         def failed(tb):
             self.app.busy(False)
+            self._editing = None
             if not denied(self, tb):
                 error(self, title, _("It stopped, the world was not changed:") + "\n\n" + str(tb).strip().splitlines()[-1])
+        self._editing = w
         self.app.busy(True)
         run_job(job, done, failed,
                 progress=lambda t: self.app.status_busy.setText("● " + t))   # B431
