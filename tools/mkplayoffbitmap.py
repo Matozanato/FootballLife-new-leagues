@@ -14,7 +14,10 @@ STOCK_SHA256 = "92bef6fe9937e618d5ee65be7eebcf61783d50fc27636d26148b1e4d9495ea99
 PICTURE = "cmnIconRankPromotion-updown-playoff"
 CELL = 42
 CONTROL_SHA256 = "69e5d8a83b219466105a9330e35482e0b8b5359f80d3e783dfa1fe3db3253b37"
+# FL27 27.1.1 (update 1.1) and 27.1.2 (update 1.2): 1.2 has the same sections and the same bytes at
+# every address fl27playoff.c uses (25.11.2026); its file is only longer past the last section
 EXE_SHA256 = "64382330cc98f0231dac69d4e977b1113a3b0aa244614a65b99415a36542a2c0"
+EXE_SHA256S = (EXE_SHA256, "ef263e8533d7bf1470c7e67b33a3ccdb5b31114bdf57ea47c3cb75b6a09642d1")
 ROOT = "FL27 Playoff Indicators"
 MODULE = "fl27playoff"
 
@@ -28,7 +31,7 @@ def supported(exe):
             digest = hashlib.sha256()
             for block in iter(lambda: src.read(1024 * 1024), b""):
                 digest.update(block)
-        return digest.hexdigest() == EXE_SHA256
+        return digest.hexdigest() in EXE_SHA256S
     except OSError:
         return False
 

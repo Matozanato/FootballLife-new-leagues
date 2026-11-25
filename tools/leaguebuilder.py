@@ -11444,7 +11444,7 @@ def install_playoff_display(game, log=print, pack=None):
             lines.insert(first_root, root_line)
             lines.append(module_line)
             if lines != old:
-                log("FL27 playoff arrows enabled for FL27 27.1.1")
+                log("FL27 playoff arrows enabled (FL27 update 1.1 or 1.2)")
         except (OSError, ValueError, BuildError) as e:
             log("FL27 playoff arrows left off (%s)" % e)
     if lines != old:
