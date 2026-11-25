@@ -92,6 +92,16 @@ def align(b, n):
     return b + bytes(-len(b) % n)
 
 
+
+def argb_bytes(image):
+    """the pixels of an RGBA image in the texture's byte order (A, R, G, B).  Pillow reads that
+    order ("raw", "ARGB" in Package.image) but has no packer for it: tobytes("raw", "ARGB") raised
+    "No packer found from RGBA to ARGB" and every Build that adds a flag heading stopped
+    (prs172 test 25.11.2026, GigaPack and Liga FUTVE; cbda359b of PR #166)."""
+    from PIL import Image
+    r, g, b, a = image.convert("RGBA").split()
+    return Image.merge("RGBA", (a, r, g, b)).tobytes()
+
 class Package:
     def __init__(self, data):
         self.wesys = data[3:8] == WESYS
@@ -141,7 +151,7 @@ class Package:
         is the side of a cell in pixels -- by default the size of the first picture."""
         cell = self.picture_cell_size() if cell is None else cell
         return self.add_argb_pictures([
-            (name, image.convert('RGBA').resize((cell, cell)).tobytes('raw', 'ARGB'))
+            (name, argb_bytes(image.convert('RGBA').resize((cell, cell))))
             for name, image in items
         ], tex, cell)
 
