@@ -21,10 +21,15 @@ instead: choose_gk_kits asks ctx.kits.get_current_kit_id(side) and right away
 ctx.kits.get(<that side's team>, <that kit id>). The id is remembered when it is asked and used up
 by the next get; get_current_team forgets it, because the licence test in load_configs_for_team is
 always reached after a get_current_team or with no kit id asked at all.
+
+Only a kit id that came back for side 0 (home) or 1 (away) is remembered: an ask that fails (no id)
+or names another side forgets the one before, so the next get cannot use up an earlier ask's id
+(Football4Life, 24.11.2026). An init again wraps nothing twice; it only forgets the id asked.
 ]]
 
 local m = {}
 local GREY = "#808080"
+local guarded = {}   -- ctx.kits tables wrapped here -> their state, so an init again wraps nothing twice
 
 function m.init(ctx)
   local k = ctx.kits
@@ -32,29 +37,37 @@ function m.init(ctx)
     log("fl26kitguard: ctx.kits.get not there -- nothing to guard")
     return
   end
+  local st = guarded[k]
+  if st then
+    st.ctx, st.side, st.kit = ctx, nil, nil
+    log("fl26kitguard: ctx.kits.get already wrapped -- the kit id asked before is forgotten")
+    return
+  end
+  st = { ctx = ctx, side = nil, kit = nil, count = 0 }
+  guarded[k] = st
   local get, cur_kit, cur_team = k.get, k.get_current_kit_id, k.get_current_team
-  local armed_side, armed_kit = nil, nil
-  local count = 0
   k.get_current_kit_id = function(side, ...)
+    st.side, st.kit = nil, nil
     local id, is_gk = cur_kit(side, ...)
-    armed_side, armed_kit = side, id
+    if id ~= nil and (side == 0 or side == 1) then st.side, st.kit = side, id end
     return id, is_gk
   end
   if type(cur_team) == "function" then
     k.get_current_team = function(...)
-      armed_side, armed_kit = nil, nil
+      st.side, st.kit = nil, nil
       return cur_team(...)
     end
   end
   k.get = function(team, kit, ...)
-    local side, akit = armed_side, armed_kit
-    armed_side, armed_kit = nil, nil
+    local side, akit = st.side, st.kit
+    st.side, st.kit = nil, nil
     local r = get(team, kit, ...)
     if r == nil and side ~= nil and kit == akit then
-      local want = (side == 0) and ctx.home_team or ctx.away_team
+      local want
+      if side == 0 then want = st.ctx.home_team else want = st.ctx.away_team end
       if want ~= nil and team == want then
-        count = count + 1
-        if count <= 20 then
+        st.count = st.count + 1
+        if st.count <= 20 then
           log(string.format("fl26kitguard: team %s has no kit of the game (kit %s) -- grey for the goalkeeper pick",
                             tostring(team), tostring(kit)))
         end
