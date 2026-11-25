@@ -898,8 +898,8 @@ class Players(BuilderPage):
             idw.setPlaceholderText("")
             idw.setToolTip(_("The game's own players keep their ids: faces, portraits and saves are keyed on "
                              "them. A new club's player can take an id of your own on his own club's page."))
-        # a new club's player has no name until Build numbers him (FL P00001 ...): say so in the box
-        self.ed["name"].setPlaceholderText(_("numbered at Build (FL P00001 ...) until you type a name")
+        # a new club's player gets a random name that fits his nationality at Build: say so in the box
+        self.ed["name"].setPlaceholderText(_("a random name that fits his nationality is given at Build until you type a name")
                                            if not self.club.isdigit() else "")
         self.rating.setValue(P.rating(m))
         self.b_undo.setEnabled(bool(ch) and not key.startswith(NEW))

@@ -31,11 +31,17 @@ NOTE  the game's player of a pair is at another club: maybe one man at two clubs
 NOTE  the game's players of 75 and more who had a club in the game and have none in the world,
       the best first: who the world let go.
 
+A filler player (a squad place nobody named) is skipped: a world's world root
+(leaguebuilder-plan.json) carries the ids Build named as fillers in fl26playerids.json, and
+those ids are skipped. An older world has no such list, so its fillers are recognised by the
+old "FL P00001" name instead.
+
 Exit code 0: pass. 1: fail, with the pairs (the first 50; --all lists every one).
 """
 import os
 import re
 import sys
+import json
 import collections
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -46,7 +52,24 @@ import playeredit as E
 
 SHOW = 50
 TOP = 75                   # "top players without clubs": the overall from which a lost club is listed
-FILLER = re.compile(r"^FL P\d+$")          # a prototype player nobody named
+FILLER = re.compile(r"^FL P\d+$")          # a prototype player nobody named (old worlds only)
+
+
+def filler_ids(db):
+    """the player ids the last Build of the world at `db` named as fillers, or None when the
+    world has no such list (an old world: its fillers are found by the "FL P" name instead)"""
+    root = C.world_root(db)
+    if not root:
+        return None
+    try:
+        with open(os.path.join(root, "fl26playerids.json"), encoding="utf-8") as f:
+            got = json.load(f)
+    except (OSError, ValueError):
+        return None
+    fill = got.get("fillers") if isinstance(got, dict) else None
+    if not isinstance(fill, list):
+        return None
+    return {int(x) for x in fill if str(x).isdigit()}
 
 
 def special_team(name):
@@ -70,6 +93,7 @@ def find(world, game):
     added id)], lost [the game's ids] who had a club in the game and have none in the world"""
     club = lambda t, pid: t.club.get(pid) if t.club.get(pid) not in t.national else None
     size = lambda v: (_num(v, "Age"), _num(v, "Height (cm)"))
+    fillers = filler_ids(world.db)
     pool = collections.defaultdict(list)
     for pid, (v, name) in game.players.items():
         if pid not in world.players or special_team(game.teams.get(game.club.get(pid))):
@@ -79,7 +103,12 @@ def find(world, game):
     claims = collections.defaultdict(list)
     for pid, (v, name) in world.players.items():
         here = club(world, pid)
-        if pid in game.players or here is None or FILLER.match(name):
+        if pid in game.players or here is None:
+            continue
+        if fillers is not None:
+            if pid in fillers:
+                continue
+        elif FILLER.match(name):
             continue
         age, cm = size(v)
         fit = []

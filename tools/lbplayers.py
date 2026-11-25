@@ -1330,6 +1330,73 @@ def face_app_lines(faces, per=64):
     return ["faceapp " + " ".join(pairs[k:k + per]) for k in range(0, len(pairs), per)]
 
 
+def name_fillers(players, ids, nation_region=None, log=print):
+    """give every filler player in `ids` a real-looking name that fits his nationality, unique
+    in the whole Player.bin.
+
+    A filler is recognised by his player id, not by "FL P00001": the Build collected those ids
+    from the squads mkplayers.py cloned, so a world whose fillers still carry the old numbered
+    name is renamed too, while a player the recipe named is not in `ids` and is never touched.
+    A filler that already has a name (an earlier Build of this code, or a name typed into the
+    database) keeps it unless it collides with somebody else's.
+
+    nation_region is {Country.bin id: region} (fillernames.country_regions); a nationality it
+    does not know gets the world pool. The name is a function of the id and the region
+    (fillernames.candidates), so the same id gets the same name on every Build and an Update
+    renames nothing that was already fine. On a collision -- with the game's players, real
+    players of the world, or another filler -- only the filler moves, first along his region's
+    probe order and then the world pool; a real player is never renamed. Returns the players
+    table (a bytearray) and, for the log, how many names were given and moved.
+    """
+    import fillernames
+    if not isinstance(players, bytearray):
+        players = bytearray(players)
+    nation_region = nation_region or {}
+    index = {u32(players, o + P_ID): o for o in range(0, len(players) - P_REC + 1, P_REC)}
+    want = [pid for pid in sorted({int(i) for i in ids}) if pid in index]
+    filler = set(want)
+    used = set()                                       # folded names of every real player
+    for pid, o in index.items():
+        if pid in filler:
+            continue
+        k = fillernames.key(E.cstr(players[o + E.P_NAME:o + E.P_NAME + E.P_NAME_LEN]))
+        if k:
+            used.add(k)
+    given = moved = 0
+    for pid in want:
+        o = index[pid]
+        old = E.cstr(players[o + E.P_NAME:o + E.P_NAME + E.P_NAME_LEN])
+        if not fillernames.is_placeholder(old):
+            k = fillernames.key(old)
+            if k and k not in used:
+                used.add(k)                            # already fine: leave it alone
+                continue
+            if k:
+                moved += 1                             # it collides: move the filler
+        region = nation_region.get(E.getf(players[o:o + P_REC], "Nationality"), "world")
+        name, first = None, True
+        for cand in fillernames.candidates(pid, region):
+            k = fillernames.key(cand)
+            if k and k not in used:
+                name = cand
+                break
+            if first and fillernames.is_placeholder(old):
+                moved += 1                             # its own first choice is somebody else's
+            first = False
+        if name is None:
+            # the pools are millions, so this cannot happen; a Build never stops over a name
+            tag = int(pid)
+            name = "Player %d" % tag
+            while fillernames.key(name) in used:
+                tag += 1
+                name = "Player %d" % tag
+        used.add(fillernames.key(name))
+        players[o + E.P_NAME:o + E.P_NAME + E.P_NAME_LEN * E.P_NAME_SLOTS] = E.name_slots(name)
+        given += 1
+    log("filler names: %d given, %d moved on a clash, 0 duplicates" % (given, moved))
+    return players
+
+
 IDENT = ("newlife_id", "birth_date")    # who a player of a NewLife squad is (players.csv of the
                                         # release): Build keeps his id by them, not by his place
 
@@ -1720,7 +1787,7 @@ def _renumber(players, assigns, index, old, pid, where=None):
 
 def apply(pl, base, db, cap, log=print, faces=None, lineups=None, ids=None, portraits=None,
           prev=None, prev_names=None, formations=None, picked=None, prev_people=None, retired=None,
-          same_clubs=None, took=None):
+          same_clubs=None, took=None, nation_region=None, fillers=None):
     r"""write the recipe's player changes into the world's tables in db (the world's
     common\etc\pesdb; Player.bin and PlayerAssignment.bin come from base when the world has
     none of its own yet).  pl is the plan: its leagues carry the team ids they were given.
@@ -1734,7 +1801,9 @@ def apply(pl, base, db, cap, log=print, faces=None, lineups=None, ids=None, port
     club as "+0", "+1" ... in the order of its "add" list. prev, prev_names, prev_people: the
     last Build's ids file (_keep_ids); retired, a set: the ids of players no longer in the world,
     in and out -- none is handed out while another id is free, and the ids of the last Build's
-    players who are gone now go in."""
+    players who are gone now go in. nation_region: {Country.bin id: region} for the filler
+    names (fillernames), read from Country.bin when not given; fillers, a set, gets the ids of
+    the players name_fillers named, for the Build's fl26playerids.json."""
     changes = pl.get("players") or {}
     if retired is None:
         retired = set()
@@ -1834,6 +1903,16 @@ def apply(pl, base, db, cap, log=print, faces=None, lineups=None, ids=None, port
     reserved = _keep_ids(prev, prev_names, changes, first, players, assigns, index, game_top,
                          prev_people=prev_people, retired=retired, log=log, shipped=game,
                          same_clubs=same_clubs)
+    # every clone mkplayers made is a filler until the recipe names him; name_fillers runs on
+    # this set at the end, so a filler is known by his id and not by the "FL Pnnnnn" name.
+    # _keep_ids may have moved a clone to keep his id from the last Build, so the set is made
+    # from the ids it left in `first`.
+    filler_ids = {pid for pids in first.values() for pid in pids}
+
+    def named(pid, ch):
+        """a filler the recipe gave a name of its own is a real player now"""
+        if str(ch.get("name", "")).strip():
+            filler_ids.discard(pid)
 
     # the recipe keys a new club by its league's name as Mod Studio wrote it, the plan by the
     # name Build uses (stripped): a stray space or a change of case left a whole NewLife club
@@ -1907,6 +1986,9 @@ def apply(pl, base, db, cap, log=print, faces=None, lineups=None, ids=None, port
             if u32(assigns, i * A_REC + E.A_PID) == old:
                 assigns[i * A_REC + E.A_PID:i * A_REC + E.A_PID + 4] = pid.to_bytes(4, "little")
         renamed[old] = pid
+        if old in filler_ids:
+            filler_ids.discard(old)
+            filler_ids.add(pid)
 
     changed = added = removed = joined = 0
     reserved_ids = set(reserved.values())         # ids kept for later adds, never handed out here
@@ -2006,6 +2088,7 @@ def apply(pl, base, db, cap, log=print, faces=None, lineups=None, ids=None, port
             assigns += e
             placed(ao, tid)
             sq.append((order, pid, ao))
+            named(pid, ch)
             _write(players, assigns, index[pid], ao, ch)
             if given_shirt(ch):
                 given.add(ao)
@@ -2026,6 +2109,7 @@ def apply(pl, base, db, cap, log=print, faces=None, lineups=None, ids=None, port
             if str(ch.get("id", "")).strip() and not club.isdigit() and int(ch["id"]) != pid:
                 renumber(pid, new_id(ch["id"], pid))
                 pid = int(ch["id"])
+            named(pid, ch)
             _write(players, assigns, index[pid], ao, ch)
             if given_shirt(ch):
                 given.add(ao)
@@ -2096,6 +2180,7 @@ def apply(pl, base, db, cap, log=print, faces=None, lineups=None, ids=None, port
             came[(tid, pid)] = len(came)
             ch = (later.get(club) or {}).get(str(ref))
             if ch:
+                named(pid, ch)
                 _write(players, assigns, index[pid], ao, ch)
                 if given_shirt(ch):
                     given.add(ao)
@@ -2291,6 +2376,14 @@ def apply(pl, base, db, cap, log=print, faces=None, lineups=None, ids=None, port
             players = bytearray(b"".join(sorted(recs, key=lambda rec: u32(rec, P_ID))))
         else:
             players = players[:shipped_n] + b"".join(sorted(recs, key=lambda rec: u32(rec, P_ID)))
+    filler_ids -= drop_ids
+    # the last point before Player.bin is written: every import, NewLife squad and keep is in
+    # the table, so a filler can be moved off any name a real player of the world has
+    if filler_ids:
+        if nation_region is None:
+            import fillernames
+            nation_region = fillernames.country_regions(base)
+        players = name_fillers(players, filler_ids, nation_region, log)
     _check_orders(assigns)
     retired -= set(index)                              # an id in use again (the recipe's own) is nobody's old one
     if ids is not None:
@@ -2301,6 +2394,9 @@ def apply(pl, base, db, cap, log=print, faces=None, lineups=None, ids=None, port
         for club, pids in added_ids.items():
             ids.setdefault(club, {}).update({"+%d" % n: pid for n, pid in enumerate(pids)
                                              if pid not in drop_ids})
+    if fillers is not None:
+        fillers.clear()
+        fillers.update(filler_ids)                     # the Build writes these ids for other tools
     for n, b in (("Player.bin", players), ("PlayerAssignment.bin", assigns)):
         open(os.path.join(db, n), "wb").write(pesdb.wesys_pack(bytes(b)))
     if has_players(pl):

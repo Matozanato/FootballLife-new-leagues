@@ -2347,6 +2347,17 @@ def player_ids(game, world):
         return {}
 
 
+def filler_ids(game, world):
+    """[player id] the last Build of `world` named as filler players, or [] -- so a check can
+    spot one without relying on the old "FL P00001" name (checktwins.py)"""
+    import siderdir
+    try:
+        with open(os.path.join(siderdir.find(game), "livecpk", world, PLAYER_IDS), encoding="utf-8") as f:
+            return list(json.load(f).get("fillers") or [])
+    except (OSError, ValueError):
+        return []
+
+
 def last_build_ids(game, world):
     """the whole fl26playerids.json of the last Build of `world` ({"clubs": ..., "names": ...}), or {}:
     Build gives the world's own players those ids again (GitHub #126)"""
@@ -7253,6 +7264,10 @@ def build(pl, base, game, replace=False, log=print, before_full=None):
 
     import lbplayers
     lbplayers.SQUAD = SQUAD                # a new club's places: the squads Build makes
+    import fillernames
+    # a filler's name fits the flag next to him: Country.bin's id (the player's Nationality)
+    # mapped to a region. No Country.bin: every filler gets a name from the world pool.
+    nation_region = fillernames.country_regions(base)
     log("  squads: filling them (a big world takes some minutes)")   # 0.2.4: the window says where Build is
     try:
         filled = dict(clubs, players=lbplayers.fill_newlife(clubs, base, log))   # the plan kept as it was
@@ -7322,7 +7337,7 @@ def build(pl, base, game, replace=False, log=print, before_full=None):
                                  % (cut[1], PLAYER_CAP, per, cut[0], cut[1] - cut[0]))
             log("  squads of %d for %d clubs" % (per, made) + ("" if per == SQUAD else
                 " (%d new clubs: %d players each would pass the %d player records)" % (made, SQUAD, PLAYER_CAP)))
-        faces, ids, portraits, picked = [], {}, [], {}
+        faces, ids, portraits, picked, fillers = [], {}, [], {}, set()
         gone = set(retired)                            # apply adds the ids of the players who left
         log("  players: writing them into the tables")
         try:
@@ -7331,7 +7346,7 @@ def build(pl, base, game, replace=False, log=print, before_full=None):
                             prev=last.get("clubs"), prev_names=last.get("names"),
                             formations=formations(base), picked=picked,
                             prev_people=last.get("people"), retired=gone, same_clubs=same_clubs,
-                            took=took)
+                            took=took, nation_region=nation_region, fillers=fillers)
         except lbplayers.Error as e:
             raise BuildError(str(e))
         pb = os.path.join(db, "Player.bin")
@@ -7396,15 +7411,18 @@ def build(pl, base, game, replace=False, log=print, before_full=None):
                              + "\n  ".join("%s, id %d: %d" % (names.get(t, "club"), t, n)
                                            for t, n in sorted(short.items())[:20])
                              + ("\n  ... and %d more" % (len(short) - 20) if len(short) > 20 else ""))
-    if ids:                                            # for Mod Studio's Players page and its CSV
+    if ids or fillers:                                 # for Mod Studio's Players page and its CSV
         with open(os.path.join(tmp, PLAYER_IDS), "w", encoding="utf-8") as f:
             # "people" and "club_nl" say who each player and club is, "retired" the ids of the
-            # players no longer in the world: the next Build keeps every id with its own player
-            # and gives none of a player who left to somebody else (0.2.4)
+            # players no longer in the world, "fillers" the players Build named from the name
+            # pools (checktwins.py reads them instead of the old "FL P" name): the next Build
+            # keeps every id with its own player and gives none of a player who left to somebody
+            # else (0.2.4)
             now = club_newlife(clubs)
             json.dump({"world": pl["world"], "clubs": ids, "names": id_names(filled, ids),
                        "people": id_people(filled, ids), "club_nl": {k: v for k, v in now.items() if k in ids},
-                       "retired": sorted(gone), "away": away_part(last, ids, now)}, f, indent=1, sort_keys=True)
+                       "retired": sorted(gone), "fillers": sorted(fillers),
+                       "away": away_part(last, ids, now)}, f, indent=1, sort_keys=True)
     lap("players")
     if FL27 and os.path.exists(os.path.join(db, "Player.bin")):
         boots_and_gloves(game, base, db, tmp, log)
