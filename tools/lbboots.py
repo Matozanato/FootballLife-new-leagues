@@ -60,20 +60,36 @@ def pick(pid, pool, salt):
     return pool[int.from_bytes(h[:8], "little") % len(pool)]
 
 
-def merged(game_lines, game_ids, new_ids, known=None, salt="boots"):
+def laid_over(game_lines, others):
+    """(the game's lines with other mods' lists laid over them, lowest priority first -- a line a
+    mod has takes its model, a new one is added; the ids a mod gave a line).  A world's list sits in
+    the first content folder and hides every other mod's (t2_ecom, BARRA NIK: a boots pack did
+    nothing with GigaPack); with theirs inside it, their boots are worn wherever they are listed."""
+    out, theirs = dict(game_lines), set()
+    for lines in others:
+        for p, m in lines:
+            out[p] = m
+            theirs.add(p)
+    return sorted(out.items()), theirs
+
+
+def merged(game_lines, game_ids, new_ids, known=None, salt="boots", keep=()):
     """(the list for the world, how many new players got a line): the game's lines, and a line for
     every id of new_ids. game_ids: the players of the game -- the models they wear are the pool;
     a line the game's list holds for an id that is a new player's now (a player the game dropped)
     is not his. known: the models the game has a table row for; a model outside it is not drawn
-    for anybody (the pool is the whole list's when that leaves nothing)."""
-    new = set(new_ids)
-    worn = [m for p, m in game_lines if p in game_ids and p not in new]
+    for anybody (the pool is the whole list's when that leaves nothing). keep: ids whose line is
+    another mod's (laid_over) -- a new player a boots pack dresses keeps the pack's boots, and
+    the pack's models are not in the pool (a world without the pack would draw boots it lacks)."""
+    new, keep = set(new_ids), set(keep)
+    worn = [m for p, m in game_lines if p in game_ids and p not in new and p not in keep]
     pool = sorted(m for m in worn if not known or m in known) or sorted(worn)
     if not pool:
         return list(game_lines), 0
-    out = {p: m for p, m in game_lines if p not in new}
+    out = {p: m for p, m in game_lines if p not in new or p in keep}
     for p in new:
-        out[p] = pick(p, pool, salt)
+        if p not in out:
+            out[p] = pick(p, pool, salt)
     return sorted(out.items()), len(new)
 
 

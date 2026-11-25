@@ -126,12 +126,24 @@ BOOT_LISTS = (("common/character0/model/character/boots/BootsList.bin", "boots")
               ("common/character0/model/character/glove/GloveList.bin", "gloves"))
 
 
+def _taken_in(mod_list, world_list):
+    """has a Build laid every line of the mod's list into the world's (lbboots.laid_over)?"""
+    try:
+        import lbboots
+        w = dict(lbboots.read(open(world_list, "rb").read()))
+        return all(w.get(p) == m for p, m in lbboots.read(open(mod_list, "rb").read()))
+    except (OSError, ValueError, ImportError):
+        return False
+
+
 def boots_problems(game, ini):
     """another mod's boots / glove list a world of ours hides (t2_ecom 21.11.: a boots add-on did
     nothing with GigaPack). A world carries the game's BootsList.bin / GloveList.bin with a line for
     each of its new players (lbboots); sider serves the content folder listed first, so a boots
     pack listed below the world never has its list read. Listed above the world, its boots are
-    worn and the world's new players wear the plain black ones."""
+    worn and the world's new players wear the plain black ones. Since 25.11. Build lays the other
+    mods' lists into the world's (lbboots.laid_over): a pack whose every line the world's list
+    already holds is worn as it is, and says nothing."""
     out, world = [], None
     for e in ini.entries("cpk.root"):
         if not e.enabled:
@@ -142,9 +154,11 @@ def boots_problems(game, ini):
         have = [what for rel, what in BOOT_LISTS if os.path.isfile(os.path.join(d, rel.replace("/", os.sep)))]
         if ours:
             if world is None and have:
-                world = (name, set(have))
+                world = (name, set(have), d)
             continue
-        hidden = [w for w in have if world and w in world[1]]
+        hidden = [w for rel, w in BOOT_LISTS if w in have and world and w in world[1]
+                  and not _taken_in(os.path.join(d, rel.replace("/", os.sep)),
+                                    os.path.join(world[2], rel.replace("/", os.sep)))]
         if hidden:
             out.append(("warn", "Content folders",
                         _("%s brings its own %s list, but %s is above it in the content folders and has "

@@ -10208,7 +10208,16 @@ def boots_and_gloves(game, base, db, root, log=print):
                 continue
             data = open(src[lst], "rb").read()
             known = lbboots.models(open(src[table], "rb").read(), rec) if table in src else None
-            lines, n = lbboots.merged(lbboots.read(data), game_ids, ids, known, what)
+            # other mods' lists go into the world's: it is read first and would hide theirs
+            others = []
+            for p in other_uniforms(game, lst):
+                try:
+                    others.append(lbboots.read(open(p, "rb").read()))
+                    log("  %s: %d line(s) of %s taken in" % (what, len(others[-1]), p))
+                except (OSError, ValueError) as e:
+                    log("  %s: %s not read (%s)" % (what, p, e))
+            game_lines, theirs = lbboots.laid_over(lbboots.read(data), others)
+            lines, n = lbboots.merged(game_lines, game_ids, ids, known, what, theirs)
             if not n:
                 continue
             out = os.path.join(root, lst.replace("/", os.sep))
