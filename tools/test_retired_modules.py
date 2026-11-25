@@ -62,6 +62,7 @@ def main():
     finally:
         shutil.rmtree(game, ignore_errors=True)
     b80()
+    no_equals()
     print("1..%d" % N)
 
 
@@ -99,6 +100,27 @@ def b80():
         ok("B80: fl26slots128 alone is not stale", B.stale_line("fl26slots128", lbpack.ORDER, {"fl26caps"}) is None)
         ok("B80: fl26probe is not stale", B.stale_line("fl26probe", lbpack.ORDER, set(lbpack.ORDER)) is None)
         ok("B80: fl26regs300 beside fl26regs600", B.stale_line("fl26regs300", lbpack.ORDER, {"fl26regs600"}) == "fl26regs600")
+    finally:
+        shutil.rmtree(game, ignore_errors=True)
+
+
+def no_equals():
+    """ticket 3504 (25.11., 0.4.0): a sider.ini line starting "lua.module" with no "=" -- a note, or
+    "lua.module x.lua" -- was an IndexError in module_of, and Mod Studio died at start (update_header)"""
+    for l in ("lua.module", "lua.module fl26x.lua", ";lua.module list", "# lua.modules below", "lua.module="):
+        ok("no '=': %r names no module" % l, not B.module_of(l)[0])
+    ok("a plain line still reads", B.module_of('lua.module = "fl26caps.lua"') == ("fl26caps", True))
+    ok("a commented one too", B.module_of(';lua.module = "Kitserver.lua" ; old') == ("kitserver", False))
+    game = tempfile.mkdtemp()
+    try:
+        os.makedirs(os.path.join(game, "SiderAddons", "modules"))
+        open(os.path.join(game, "FL_2026.exe"), "wb").close()
+        ini = os.path.join(game, "SiderAddons", "sider.ini")
+        open(ini, "w", encoding="utf-8").write(INI + "lua.module fl26x.lua" + NL + ";lua.module list" + NL)
+        B.ensure_modules(game, lbpack.ORDER, ["fl26guards"], log=lambda s: None)
+        t = open(ini, encoding="utf-8-sig").read().splitlines()
+        ok("Build with such lines: they stay as they were", "lua.module fl26x.lua" in t and ";lua.module list" in t)
+        ok("Build with such lines: fl26guards on", live(game, "fl26guards"))
     finally:
         shutil.rmtree(game, ignore_errors=True)
 

@@ -10422,7 +10422,9 @@ def module_of(line):
     s = line.strip()
     live = not s.startswith((";", "#"))
     s = s.lstrip(";#").strip()
-    if not s.startswith("lua.module"):
+    if not s.startswith("lua.module") or "=" not in s:
+        # 25.11. ticket 3504 (0.4.0): a "lua.module" line with no "=" (a note, "lua.module x.lua") made
+        # split("=")[1] an IndexError and Mod Studio died at start; such a line names no module, it is left as it is
         return None, False
     name = s.split("=", 1)[1].split(";")[0].strip().strip('"').lower()
     return (name[:-4] if name.endswith(".lua") else name), live
