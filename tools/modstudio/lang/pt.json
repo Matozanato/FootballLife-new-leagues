@@ -1,6 +1,5 @@
 {
  "text": {
-  "The world's own copy: %s is not on this PC": "A cópia do próprio mundo: %s não está neste PC",
   "Getting the Build ready": "A preparar o Build",
   "Saving your world": "A guardar o seu mundo",
   "Not enough room for the copy of %s: it takes %s, and the disk of %s has %s free.": "Não há espaço para a cópia de %s: ela ocupa %s e o disco de %s tem %s livres.",
@@ -1145,7 +1144,11 @@
   "%d with %s above": "%d com %s acima",
   "%d with %s below": "%d com %s abaixo",
   "%s now has %d clubs: check its European places on the Leagues page, then Build again and start a new career.": "%s agora tem %d clubes: confira as vagas europeias dele na página Campeonatos, depois construa de novo e comece uma carreira nova.",
-  "(file moved or deleted)": "(arquivo movido ou apagado)",
+  "(not on this PC)": "(não está neste PC)",
+  "Not on this PC": "Não está neste PC",
+  "the world's own": "a do próprio mundo",
+  "The picture's file (%s) is not on this PC. Build keeps the world's own picture if it has one, else it draws one. Pick picture... to use another one.": "O arquivo da imagem (%s) não está neste PC. O Build mantém a imagem do próprio mundo, se ele tiver uma; senão, desenha uma. Use Pick picture... para pôr outra.",
+  "The world's own picture. Its original file (%s) is not on this PC; Build keeps this picture. Pick picture... to use another one.": "A imagem do próprio mundo. O arquivo original (%s) não está neste PC; o Build mantém esta imagem. Use Pick picture... para pôr outra.",
   "(no country)": "(sem país)",
   "A world with just the new Champions League, Europa League and Conference League and the game's own leagues: no new leagues": "Um mundo só com a nova Champions League, Europa League e Conference League e os campeonatos do próprio jogo: sem campeonatos novos",
   "Add a league or change one of the game's on the Leagues page.": "Adicione um campeonato ou altere um do jogo na página Campeonatos.",

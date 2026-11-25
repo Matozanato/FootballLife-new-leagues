@@ -9645,6 +9645,18 @@ def have_picture(path, name, log, what="crest", instead="drawn badge", gone=None
     return None
 
 
+def _have_picture_noting(missing):
+    """have_picture, and with a dict `missing` the files of a picture that is not on this PC noted in it"""
+    if missing is None:
+        return have_picture
+
+    def noting(path, name, log, what="crest", instead="drawn badge", gone=None, rels=()):
+        if path and not os.path.isfile(path) and rels:
+            missing.setdefault(path, []).extend(r for r in rels if r not in missing.get(path, ()))
+        return have_picture(path, name, log, what, instead, gone, rels)
+    return noting
+
+
 def logo_files(cid):
     """the world-folder files (rel, with /) of competition cid's emblem (lbassets.league_logo)"""
     import mkemblems
@@ -9665,10 +9677,13 @@ def flag_files(fid):
     return ["common/render/symbol/flag/flag_%03d%s.png" % (fid, suf) for suf, _px in lbassets.FLAG_SIZES]
 
 
-def picture_jobs(pl, base, log=print, gone=None):
+def picture_jobs(pl, base, log=print, gone=None, missing=None):
     """the pictures of the plan, in the order Build draws them: [(lbassets function, its
     arguments after the world folder, the world-folder files it writes)], and the country flags
-    {country: picture}. A later job may write a file an earlier one wrote: the order stands."""
+    {country: picture}. A later job may write a file an earlier one wrote: the order stands.
+    missing: {picture path: [the world-folder files it makes]} of every picture not on this PC
+    (Mod Studio shows the world's own copy in its place, world_copy; antonimus 26.11.)"""
+    have_picture = _have_picture_noting(missing)
     jobs, flags, done = [], {}, set()
     # 12.11.2026: a world from a zip, made editable and built on another PC, said "picture not on
     # this PC" once for every crest and logo it has -- 5000 lines of a GigaPack Build's log

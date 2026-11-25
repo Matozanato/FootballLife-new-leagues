@@ -101,11 +101,12 @@ def main():
             ok("the field keeps the recipe's path", path == LOGO)
             ok("OK unchanged: the recipe byte for byte as it was", dump(p.recipe) == before)
             ok("the path still relative", p.recipe["leagues"][1]["logo"] == LOGO)
-            # the top league: no emblem in the world folder -> the old words
+            # the top league: no emblem in the world folder -> "(not on this PC)" (26.11., antonimus:
+            # "(file moved or deleted)" read as a broken world; world_copy, test_world_copy.py)
             page.selected = lambda: 0
             page.edit()
             pic, text, tip, path = seen["Kategoria Superiore"]
-            ok("no built copy: still (file moved or deleted)", not pic and text == "(file moved or deleted)")
+            ok("no built copy: (not on this PC)", not pic and text == "(not on this PC)")
             ok("... and OK keeps its path as it was", p.recipe["leagues"][0]["logo"] == TOP_LOGO)
             # (the dialog's OK writes Up / down's 3 into a top league that had none, and the cups'
             # fields after the rest: the same league, as before this change)

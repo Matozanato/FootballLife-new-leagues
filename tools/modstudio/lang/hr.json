@@ -1,6 +1,5 @@
 {
  "text": {
-  "The world's own copy: %s is not on this PC": "Kopija iz samog svijeta: %s nije na ovom PC-u",
   "Getting the Build ready": "Pripremam Build",
   "Saving your world": "Spremam tvoj svijet",
   "Not enough room for the copy of %s: it takes %s, and the disk of %s has %s free.": "Nema dovoljno mjesta za kopiju svijeta %s: treba %s, a disk %s ima %s slobodno.",
@@ -1145,7 +1144,11 @@
   "%d with %s above": "%d s ligom %s iznad",
   "%d with %s below": "%d s ligom %s ispod",
   "%s now has %d clubs: check its European places on the Leagues page, then Build again and start a new career.": "%s sada ima %d klubova: provjeri njezina europska mjesta na stranici Lige, pa ponovno pokreni Build i započni novu karijeru.",
-  "(file moved or deleted)": "(datoteka premještena ili obrisana)",
+  "(not on this PC)": "(nije na ovom PC-u)",
+  "Not on this PC": "Nije na ovom PC-u",
+  "the world's own": "slika svijeta",
+  "The picture's file (%s) is not on this PC. Build keeps the world's own picture if it has one, else it draws one. Pick picture... to use another one.": "Datoteka slike (%s) nije na ovom PC-u. Build zadrži sliku koju svijet već ima, a ako je nema, nacrta je. Pick picture... za drugu sliku.",
+  "The world's own picture. Its original file (%s) is not on this PC; Build keeps this picture. Pick picture... to use another one.": "Slika koju svijet već ima. Njezina izvorna datoteka (%s) nije na ovom PC-u; Build zadrži ovu sliku. Pick picture... za drugu sliku.",
   "(no country)": "(bez države)",
   "A world with just the new Champions League, Europa League and Conference League and the game's own leagues: no new leagues": "Svijet samo s novom Ligom prvaka, Europskom ligom i Konferencijskom ligom te ligama same igre: bez novih liga",
   "Add a league or change one of the game's on the Leagues page.": "Dodaj ligu ili promijeni neku od ligi igre na stranici Lige.",

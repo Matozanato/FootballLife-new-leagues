@@ -371,6 +371,85 @@ def built_logo(project, L):
         return None
 
 
+_COPIES = {}        # plan path: (its stamp, {picture path: [world-folder files]}) (world_copy)
+_COPIES_WAIT = {}   # plan path: [then, ...] waiting for the worker that makes it
+
+
+def world_copies(g, world, base, then=None):
+    """{picture path: [the world-folder files the last Build made of it]} of every picture of the
+    last Build's plan that is not on this PC (leaguebuilder.picture_jobs missing=), or None while
+    the plan is read or this is made: then() runs on the window's thread when it is there"""
+    import threading
+    if not world or not g or not g.ok():
+        return None
+    path = os.path.join(g.livecpk_dir, world, "leaguebuilder-plan.json")
+    st = filecache.stamp(path)
+    have = _COPIES.get(path)
+    if have is not None and have[0] == st:
+        return have[1]
+    if st is None:
+        return None
+    if threading.current_thread() is not threading.main_thread():
+        then = None
+    if then is not None:
+        if path in _COPIES_WAIT:
+            if then not in _COPIES_WAIT[path]:
+                _COPIES_WAIT[path].append(then)
+            return None
+        pl = built_plan(g, world, then=lambda: world_copies(g, world, base, then))
+        if pl is None:
+            return None
+        _COPIES_WAIT[path] = [then]
+
+        def make(_progress):
+            _COPIES[path] = (st, _copies_of(pl, base))
+
+        def over(*_a):
+            for fn in _COPIES_WAIT.pop(path, []):
+                try:
+                    fn()
+                except Exception:
+                    pass
+        run_job(make, over, over)
+        return None
+    pl = built_plan(g, world)
+    if pl is None:
+        return None
+    _COPIES[path] = (st, _copies_of(pl, base))
+    return _COPIES[path][1]
+
+
+def _copies_of(pl, base):
+    missing = {}
+    try:
+        B.picture_jobs(pl, base, lambda *a: None, None, missing)
+    except Exception:                    # an old plan without a key it now reads: nothing shown
+        pass
+    return missing
+
+
+def world_copy(project, path, then=None):
+    """the world folder's own copy of picture `path` when the file is not on this PC (a world from
+    a zip names its maker's files, "source/d004/...", installer.no_local_paths), else None. Build
+    keeps that copy (leaguebuilder.have_picture), so Mod Studio shows it in the picture's place
+    (antonimus 26.11.: AFC Challenge League's logo on Cups said "(file moved or deleted)").
+    then: as world_copies, for a plan not read yet"""
+    if not path or os.path.exists(path) or project is None:
+        return None
+    g = getattr(getattr(project, "app", None), "game", None)
+    world = (getattr(project, "recipe", None) or {}).get("world")
+    try:
+        copies = world_copies(g, world, getattr(project, "base", None), then)
+        wdir = world_dir(g, world)
+    except (OSError, ValueError, AttributeError, TypeError):
+        return None
+    for rel in (copies or {}).get(path) or ():
+        p = os.path.join(wdir, *rel.split("/"))
+        if os.path.isfile(p):
+            return p
+    return None
+
+
 def select_team_text(L, b, plan):
     """where the last Build put a league in Select Team: its own place, one of the game's groups
     it took over (#73), or none (#39, it plays but no career starts in it)"""
@@ -484,9 +563,14 @@ class PictureField(QWidget):
     """a picture file: a preview, Pick and Clear. compact: one line for a table cell -- the buttons
     side by side and an empty preview that says what it means in its tooltip"""
 
-    def __init__(self, value=None, size=72, empty="(made for you)", compact=False, kept=None):
+    def __init__(self, value=None, size=72, empty="(made for you)", compact=False, kept=None, project=None):
         super().__init__()
         self.path, self.size, self.empty, self.compact = value or None, size, empty, compact
+        # project: the world's copy is found by itself (world_copy), on every page with a picture
+        # of a world from a zip, not on Leagues alone (antonimus 26.11., mato: "intuitivnije")
+        self.project = project
+        if kept is None and project is not None:
+            kept = world_copy(project, self.path, then=self._found)
         # the copy the built world has of the picture (world_logo): a world from a zip names its
         # maker's files ("source/d004/...", installer.no_local_paths), which are on no other PC;
         # Build keeps the world's own copy then (leaguebuilder.have_picture), so it is shown in
@@ -503,7 +587,21 @@ class PictureField(QWidget):
         self.view.setObjectName("picview")
         if not QApplication.instance().styleSheet():           # a dialog of a test, no theme
             self.view.setStyleSheet("border: 1px solid %s; background: %s;" % (theme.BORDER, theme.PANEL))
-        h.addWidget(self.view)
+        self.note = None
+        if compact:
+            h.addWidget(self.view)
+        else:                                # under the preview: whose picture it shows
+            pv = QVBoxLayout()
+            pv.setSpacing(2)
+            pv.addWidget(self.view)
+            self.note = QLabel()
+            self.note.setObjectName("hint")
+            self.note.setWordWrap(True)
+            self.note.setFixedWidth(max(size + 8, 96))
+            self.note.hide()
+            pv.addWidget(self.note)
+            pv.addStretch(1)
+            h.addLayout(pv)
         v = QHBoxLayout() if compact else QVBoxLayout()
         b1 = QPushButton(_("Pick picture..."))
         b1.clicked.connect(self.pick)
@@ -536,24 +634,46 @@ class PictureField(QWidget):
         if self.changed:
             self.changed()
 
+    def _found(self):
+        """the plan is read: the world's copy now, if the field still shows the picture it opened with"""
+        try:
+            if self.kept is None and self.path and self.path == self.was:
+                self.kept = world_copy(self.project, self.path)
+                if self.kept:
+                    self.show_it()
+        except RuntimeError:                 # the dialog is closed already
+            pass
+
+    def say(self, text, tip):
+        if self.note is not None:
+            self.note.setText(text)
+            self.note.setVisible(bool(text))
+        self.view.setToolTip(tip)
+
     def show_it(self):
         pm = pixmap(self.path, self.size)
         if not pm and self.kept and self.path and self.path == self.was and not os.path.exists(self.path):
             pm = pixmap(self.kept, self.size)
             if pm:
                 self.view.setPixmap(pm)
-                self.view.setToolTip(_("The world's own copy: %s is not on this PC") % self.path)
+                self.say(_("the world's own"),
+                         _("The world's own picture. Its original file (%s) is not on this PC; Build keeps "
+                           "this picture. Pick picture... to use another one.") % self.path)
                 return
-        if self.kept:                           # Pick or Clear after the world's own copy: not its tooltip
-            self.view.setToolTip("")
+        self.say("", "")
         if pm:
             self.view.setPixmap(pm)
+            self.view.setToolTip(self.path or "")
         else:
             self.view.setPixmap(QPixmap())
+            gone = bool(self.path) and not os.path.exists(self.path)
             say = (_(self.empty) if not self.path else
-                   _("(not readable)") if os.path.exists(self.path) else _("(file moved or deleted)"))
+                   _("(not readable)") if not gone else _("(not on this PC)"))
+            tip = (_("The picture's file (%s) is not on this PC. Build keeps the world's own picture if it "
+                     "has one, else it draws one. Pick picture... to use another one.") % self.path
+                   if gone else self.path or "")
             self.view.setText("" if self.compact else say)
-            self.view.setToolTip(self.path or say if self.compact else self.path or "")
+            self.view.setToolTip((tip or say) if self.compact else tip)
             self.view.setWordWrap(True)
 
 
@@ -569,7 +689,8 @@ class CompetitionLogoVariant(PictureField):
         super().show_it()
         preview = self.view.pixmap()
         if preview is None or preview.isNull():
-            self.view.setText(_("Default") if not self.path else _("Unavailable"))
+            self.view.setText(_("Default") if not self.path else
+                              _("Not on this PC") if not os.path.exists(self.path) else _("Unavailable"))
 
 
 OWN_CUP_KEYS = ("cup", "supercup", "league_cup")
@@ -1094,9 +1215,9 @@ class LeagueDialog(Dialog):
                 w.setEnabled(k == "places")
         self.promo_kind.currentIndexChanged.connect(promo_state)
         promo_state()
-        self.logo = PictureField(L.get("logo"), kept=built_logo(project, league))
+        self.logo = PictureField(L.get("logo"), kept=built_logo(project, league), project=project)
         self.form.addRow(_("Logo"), self.logo)
-        self.flag = PictureField(L.get("flag"), 72, "(the game's own)")
+        self.flag = PictureField(L.get("flag"), 72, "(the game's own)", project=project)
         self.flag.setToolTip(_("Your own picture of the country's flag. It replaces the game's flag of that "
                                "country everywhere (Select Team, players' nationality) while the world is on; "
                                "leave it empty to keep the game's own."))
@@ -1165,11 +1286,11 @@ class LeagueDialog(Dialog):
         self.fl27_note = hint(_("The third cup, the cups' own days and a third division of a new country in its "
                                 "national cup are new in FL 2027; FL26 keeps its cups as they are."))
         self.form.addRow("", self.fl27_note)
-        self.cup_logo = PictureField(L.get("cup_logo"), 48)
-        self.supercup_logo = PictureField(L.get("supercup_logo"), 48)
-        self.lcup_logo = PictureField(L.get("league_cup_logo"), 48)
-        self.trophy_logo = PictureField(L.get("trophy_logo"), 48)
-        self.po_logo = PictureField(L.get("playoff_logo"), 48)
+        self.cup_logo = PictureField(L.get("cup_logo"), 48, project=project)
+        self.supercup_logo = PictureField(L.get("supercup_logo"), 48, project=project)
+        self.lcup_logo = PictureField(L.get("league_cup_logo"), 48, project=project)
+        self.trophy_logo = PictureField(L.get("trophy_logo"), 48, project=project)
+        self.po_logo = PictureField(L.get("playoff_logo"), 48, project=project)
         self.form.addRow(_("Cup logos"), row(QLabel(_("Cup")), self.cup_logo, QLabel(_("Super cup")),
                                              self.supercup_logo, QLabel(_("League cup")), self.lcup_logo,
                                              QLabel(_("Third cup")), self.trophy_logo,
@@ -1816,7 +1937,7 @@ class ClubDialog(Dialog):
         self.form.addRow(_("Short name"), self.short)
         self.form.addRow("", hint(_("three letters or digits; Č, Ž, Đ ... become C, Z, D (the game's short "
                                     "names have no marks); empty = made from the name")))
-        self.crest = PictureField(crest)
+        self.crest = PictureField(crest, project=getattr(parent, "project", None))
         self.form.addRow(_("Crest"), self.crest)
         self.stadium, self.stadium_value = None, stadium
         if stadium is not None:            # its home stadium (Stadium Server)
@@ -2423,13 +2544,16 @@ class CompetitionNamesDialog(Dialog):
         self.name.setText(name)
         if self.logo:
             self.logo.setParent(None)
-        self.logo = PictureField(logo, 64, "(the game's own)" if kind == "game" else "(made for you)")
+        self.logo = PictureField(logo, 64, "(the game's own)" if kind == "game" else "(made for you)",
+                                 project=self._project)
         self.logo_box.addWidget(self.logo)
         c = self._entries[i]
         for mode, picture in self.variant_logos.items():
             self.variant_form.setRowVisible(picture, bool(c.confederation))
             picture.path = self._catalog_module.identity(
                 {self._catalog_module.E.ROOT: self.emblems}, c, mode) if c.confederation else None
+            picture.was, picture.project = picture.path, self._project     # the world's copy, as Logo
+            picture.kept = world_copy(self._project, picture.path, then=picture._found)
             picture.show_it()
 
     def apply_to(self, recipe, commit=True):
@@ -4955,7 +5079,7 @@ class GameLeagues(BuilderPage):
             if e.get("logo") and not os.path.exists(e["logo"]):     # a world from a zip, as LeagueDialog
                 g = getattr(self.app, "game", None)
                 kept = world_logo(world_dir(g, self.project.recipe.get("world")), cid) if g else None
-            self.logo = PictureField(e.get("logo"), 64, "(the game's own)", kept=kept)
+            self.logo = PictureField(e.get("logo"), 64, "(the game's own)", kept=kept, project=self.project)
             self.logo_box.addWidget(self.logo)
         q = self.search.text().strip().lower()
         cl = self.project.game_cl
