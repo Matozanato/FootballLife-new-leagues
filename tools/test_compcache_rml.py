@@ -1,6 +1,6 @@
 """Forward Time speed fixes from the Real Master League team (24.11.2026) in fl26compcache:
-  #1 0x1414bb650 ResolveManagedTeamSlot, mode 1 answered without walking the teams while no team
-     is of type 1;
+  #1 0x1414bb650 ResolveManagedTeamSlot, mode 1 answered without walking the teams, from the teams
+     of type 1 (the national teams) alone;
   #2 0x141508b40 retirement-match check, the "will retire" flag tested before the two lookups.
 
 Two parts:

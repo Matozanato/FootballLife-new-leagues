@@ -4,9 +4,11 @@
  * every answer compared.
  *
  *   #1 0x1414bb650 ResolveManagedTeamSlot: the game's code (the stub past our jump) against the
- *      entry with our jump (slot_of), every mode and flag, team tables with and without a team of
- *      type 1, null keys, more teams than the cap (the overflow record), the layout fl26caps leaves
- *      (the fields moved after the install, as when fl26caps loads later).
+ *      entry with our jump (slot_of), every mode and flag, team tables with no team of type 1, one,
+ *      a few, every type, and more than T1_MAX of type 1, null keys, more teams than the cap (the
+ *      overflow record), the layout fl26caps leaves (the fields moved after the install, as when
+ *      fl26caps loads later), and the GigaPack 1.0 table (5225 teams, the 143 national teams from
+ *      index 5080) with the national teams' pad, key and type changed under a fresh list.
  *   #2 0x141508b40 retirement-match check: the whole function before and after the cave, players
  *      with and without the "will retire" flag (0, 1, 22, 23, 24 ... of them), null players, free
  *      agents, the overflow record, a managed squad with a flagged player.  0x1415773e0 (calendar
@@ -94,6 +96,8 @@ static uint32_t pick_type(int kind)
   static const uint32_t no1[4] = { 0, 2, 3, 5 };
   if (kind == 0) return no1[rnd() % 4];
   if (kind == 1) return rnd() % 200 == 0 ? 1 : no1[rnd() % 4];
+  if (kind == 3) return no1[rnd() % 4];          /* one of type 1: placed by slot_world */
+  if (kind == 4) return 1;                       /* every team */
   return rnd() % 8;
 }
 static uint8_t pick_flag(void) { static const uint8_t f[5] = { 0, 1, 2, 0xff, 7 }; return f[rnd() % 5]; }
@@ -107,7 +111,12 @@ static void slot_world(int kind)
   for (uint32_t i = 0; i < L_CAP; i++)
     put_team(team_at(i), rnd() % 10 == 0 ? tnull() : tkey(i), pick_flag(), pick_type(kind));
   put_team(db + L_OVF, rnd() % 3 == 0 ? tnull() : tkey(0x2ef), pick_flag(), pick_type(kind));
-  *(uint32_t*)(db + L_QUICK) = rnd() % 2 ? tnull() : tkey(rnd() % L_CAP);
+  if (kind == 3) {                               /* exactly one team of type 1, anywhere (the overflow record too) */
+    uint32_t i = rnd() % (L_CAP + 1);
+    uint8_t* r = i < L_CAP ? team_at(i) : db + L_OVF;
+    *(uint32_t*)(r + 0x420) = (*(uint32_t*)(r + 0x420) & ~(7u << 26)) | (1u << 26);
+  }
+  *(uint32_t*)(db + L_QUICK) =rnd() % 2 ? tnull() : tkey(rnd() % L_CAP);
   *(uint32_t*)(db + L_QUICK + 4) = rnd() % 2 ? tnull() : tkey(rnd() % L_CAP);
   g_t1_db = 0;                                   /* a new table: the look is not 250 ms old */
 }
@@ -295,8 +304,15 @@ int main(int argc, char** argv)
   slot_round(60, 0, "no team of type 1");
   uint64_t fast0 = g_slot_fast;
   CHECK(fast0 > 0, "slot: mode 1 never answered without the walk");
+  uint64_t fast1 = g_slot_fast;
   slot_round(60, 1, "a few of type 1");
+  CHECK(g_slot_fast > fast1, "slot: a few of type 1 and mode 1 never answered without the walk");
+  fast1 = g_slot_fast;
+  slot_round(60, 3, "one of type 1");
+  CHECK(g_slot_fast > fast1, "slot: one of type 1 and mode 1 never answered without the walk");
+  fast1 = g_slot_fast;
   slot_round(60, 2, "every type");
+  CHECK(g_slot_fast > fast1, "slot: every type and mode 1 never answered without the walk");
 
   /* a team turns type 1: seen at the next count change at once, or 250 ms after the last look */
   slot_world(0);
@@ -312,7 +328,7 @@ int main(int argc, char** argv)
   put_team(team_at(5), tkey(5), 0, 1);
   Sleep(300);
   slot_ask(1, 0, "type 1, 300 ms later");
-  CHECK(g_t1_seen == 0, "slot: the type 1 team was not noted");
+  CHECK(g_t1_seen == 1, "slot: the type 1 team was not noted (%ld)", (long)g_t1_seen);
   /* past the cap every index reads the overflow record: one of type 1 there counts */
   for (int k = 0; k < 4; k++) {
     slot_world(0);
@@ -329,6 +345,65 @@ int main(int argc, char** argv)
   slot_layout(0x1700000, 0x1710000, 2000, 0x1720000, 0x100);
   slot_round(25, 0, "caps layout, no type 1");
   slot_round(25, 2, "caps layout, every type");
+  slot_round(25, 3, "caps layout, one of type 1");
+  /* more than T1_MAX of type 1: every question to the game's walk */
+  slot_round(10, 4, "caps layout, every team of type 1");
+  for (int w = 0; w < 4; w++) {
+    slot_world(4);
+    *(uint32_t*)(db + L_COUNT) = L_CAP - w;
+    *(uint32_t*)(db + L_QUICK + 4) = tnull();
+    fast1 = g_slot_fast;
+    for (int f = 0; f < 3; f++) slot_ask(1, (uint8_t)f, "caps layout, 2000 of type 1");
+    CHECK(g_slot_fast == fast1 && g_t1_seen == T1_MAX + 1, "slot: more than %d of type 1 answered without the walk (%ld)",
+          T1_MAX, (long)g_t1_seen);
+  }
+
+  /* the GigaPack 1.0 world as fl26compcache.log saw it (25.11.2026): 5225 teams, cap 8000, the 143
+     national teams (type 1) from index 5080, World Selection (type 2), the user's club at the pad,
+     nobody's national team -- then the national teams' fields change under a list less than 250 ms old */
+  slot_layout(0x1700000, 0x1710000, 8000, 0x1720000, 0x100);
+  {
+    const uint32_t GP_COUNT = 5225, GP_NAT = 5080, GP_NATS = 143;
+    *(uint32_t*)(db + L_COUNT) = GP_COUNT;
+    for (uint32_t i = 0; i < L_CAP; i++)
+      put_team(team_at(i), tkey(i), 0xff, i >= GP_NAT && i < GP_NAT + GP_NATS ? 1 : i == 600 ? 2 : 0);
+    put_team(db + L_OVF, tnull(), 0xff, 0);
+    team_at(1056)[0x41d] = 0;
+    *(uint32_t*)(db + L_QUICK) = *(uint32_t*)team_at(1056);
+    *(uint32_t*)(db + L_QUICK + 4) = tnull();
+    g_t1_db = 0;
+    for (int m = 0; m < 4; m++) for (int f = 0; f < 3; f++) slot_ask(m, (uint8_t)f, "GigaPack");
+    CHECK(g_t1_seen == (LONG)GP_NATS, "slot: GigaPack, %ld teams of type 1 noted", (long)g_t1_seen);
+    uint64_t f0 = g_slot_fast, found0 = g_slot_found;
+    team_at(5100)[0x41d] = 0;                   /* a national team at the pad (Become a Legend) */
+    slot_ask(1, 0, "GigaPack, national team 5100 at the pad");
+    slot_ask(1, 1, "GigaPack, national team 5100 at the pad, pad 2");
+    team_at(5090)[0x41d] = 0;
+    slot_ask(1, 0, "GigaPack, 5090 and 5100 at the pad");
+    *(uint32_t*)team_at(5090) = tnull();
+    slot_ask(1, 0, "GigaPack, 5090 with the null key");
+    *(uint32_t*)(team_at(5100) + 0x420) &= ~(7u << 26);
+    slot_ask(1, 0, "GigaPack, 5100 no longer of type 1");
+    *(uint32_t*)team_at(5090) = tkey(5090);
+    slot_ask(1, 0, "GigaPack, 5090 back");
+    team_at(5090)[0x41d] = 1;
+    slot_ask(1, 0, "GigaPack, 5090 at pad 2");
+    slot_ask(1, 1, "GigaPack, 5090 at pad 2, asked for pad 2");
+    CHECK(g_slot_fast - f0 == 8 && g_slot_found - found0 == 5, "slot: GigaPack, %llu of 8 without the walk, %llu of 5 a team",
+          (unsigned long long)(g_slot_fast - f0), (unsigned long long)(g_slot_found - found0));
+    /* the time: the game's walk against the patched entry, mode 1 for pad 0, the null national key */
+    LARGE_INTEGER fq, t0, t1, t2;
+    QueryPerformanceFrequency(&fq);
+    const int N = 20000;
+    uint32_t o; uint8_t fl; int32_t md;
+    QueryPerformanceCounter(&t0);
+    for (int k = 0; k < N; k++) { fl = 0; md = 1; g_slot_game(db, &o, &fl, &md); }
+    QueryPerformanceCounter(&t1);
+    for (int k = 0; k < N; k++) { fl = 0; md = 1; ((slot_fn_t)(uintptr_t)(IMG + SLOT_FN))(db, &o, &fl, &md); }
+    QueryPerformanceCounter(&t2);
+    printf("managed team slot, GigaPack table: %d mode-1 questions, the game's walk %.1f ms, patched %.1f ms\n", N,
+           (t1.QuadPart - t0.QuadPart) * 1000.0 / fq.QuadPart, (t2.QuadPart - t1.QuadPart) * 1000.0 / fq.QuadPart);
+  }
   slot_layout(D_QUICK, D_TCOUNT, T_CAP, D_TOVF, D_TEAMS);
 
   printf("managed team slot: %llu questions compared, mode 1 with the null national team: %llu, %lld answered without the walk, "

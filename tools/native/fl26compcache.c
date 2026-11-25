@@ -80,8 +80,8 @@
  * Forward Time, from the Real Master League team's measurements (24.11.2026, FL 2027 + Mod
  * Studio 0.4, 134,488 players, 5,225 teams; RML_PERFORMANCE_FINDINGS_FOR_MODSTUDIO.md):
  *   - 0x1414bb650 ResolveManagedTeamSlot, mode 1 (team spirit, about 89 times per AI line-up
- *     pick) walks all teams for a team of type 1 that a Mod Studio world does not have: answered
- *     at once while no team is of type 1 (slot_of below); about half of every AI match.
+ *     pick) walks all teams for a team of type 1, a national team (143 in every world): answered
+ *     from the teams of type 1 alone (slot_of below); about half of every AI match.
  *   - 0x141508b40, the daily retirement-match check, looks up the team and calendar class of
  *     every player before testing the "will retire" flag: the flag is tested first (fw_install),
  *     about 9 s on a 20-day Forward Time.
@@ -485,14 +485,21 @@ static uint64_t masked_fnv(uint64_t at, uint32_t n, const uint32_t* masks, int n
    the user's club / national team key (db + QUICK, + 4); when that is the null key, and always in
    modes 2 and 3, every team of the table is walked (index < COUNT; at or past CAP the one record at
    OVF) for the first with a key, +0x41d == *flag and type ((+0x420 >> 26) & 7) == the mode (mode 3:
-   type 0, then the last of type 1 or 2).  Mode 1 is asked about 89 times per AI line-up pick, and a
-   Mod Studio world has no team of type 1: each question walks all 5225 teams for the null key.
-   Here mode 1 with the null national team key gets the null key at once while no team of the table
-   is of type 1 -- looked over again whenever the team count or the layout changes, and at least
-   every 250 ms; one team of type 1 and every question goes to the game's walk.  Modes 0, 2, 3 and
-   every other case: the game's own code.  The RML team's full per-mode cache (cleared at each
-   Forward Time, load and club change) is not done: the answer of mode 3 follows +0x41d, which a club
-   change rewrites. */
+   type 0, then the last of type 1 or 2).  Mode 1 is asked about 89 times per AI line-up pick, and
+   each question with the null national team key walks all 5225 teams.
+   The type is set by the Team DB loader (0x1414f5b65): Team.bin dword +0x50 bit 29 -> 2 (the one
+   "World Selection" team, id 5129), else bit 31 (the top bit of byte 0x53, leaguebuilder.T_NATIONAL)
+   -> 1, else 0.  Type 1 is a national team, and every world has the 143 the game ships (GigaPack
+   1.0: the first at index 5080 of 5225, fl26compcache.log 25.11.2026).
+   Here mode 1 with the null national team key is answered by the game's own rule over the teams of
+   type 1 only: their indices are listed (rising) whenever the team count or the layout changes, and
+   at least every 250 ms; each question reads the key, +0x41d and the type of the listed teams as they
+   are now and takes the first that the walk would take (none: the null key).  The list is rewritten
+   under a sequence count; a question that overlaps a rewrite goes to the game's walk, and so does
+   every question while more than T1_MAX teams are of type 1.  Modes 0, 2, 3 and every other case:
+   the game's own code.  The RML team's full per-mode cache (cleared at each Forward Time, load and
+   club change) is not done: the answer of mode 3 follows +0x41d, which a club change rewrites, and
+   so can mode 1's (a national team keeps the user's pad, fl26ctlguard). */
 #define SLOT_FN     0x14bb650
 #define SLOT_LEN    0x2bd
 #define SLOT_FNV    0x0c19dbe09c03923eULL
@@ -509,53 +516,85 @@ static uint64_t masked_fnv(uint64_t at, uint32_t n, const uint32_t* masks, int n
 
 typedef uint32_t* (*slot_fn_t)(uint8_t*, uint32_t*, uint8_t*, int32_t*);
 static slot_fn_t g_slot_game;           /* the game's 0x1414bb650, past our jump */
-static volatile LONG g_t1_lock;
-static uint8_t* g_t1_db;
-static uint32_t g_t1_count, g_t1_cap;
-static int32_t g_t1_teams, g_t1_ovf;
-static uint64_t g_t1_tick;
-static int g_t1_none;
-static volatile LONG64 g_slot_q, g_slot_fast, g_t1_scans, g_slot_said;
-static volatile LONG g_t1_seen = -1;   /* the last look's answer, for the log: 1 none of type 1, 0 one */
+#define T1_MAX      1024                /* more teams of type 1 than this: mode 1 to the game's walk */
+static volatile LONG g_t1_lock;         /* the one thread rewriting the list */
+static volatile LONG g_t1_seq;          /* odd while the list is being rewritten */
+static uint8_t* volatile g_t1_db;
+static volatile uint32_t g_t1_count, g_t1_cap, g_t1_n;   /* g_t1_n: teams listed, T1_MAX + 1 too many */
+static volatile int32_t g_t1_teams, g_t1_ovf;
+static volatile uint64_t g_t1_tick;
+static volatile uint32_t g_t1_at[T1_MAX];  /* indices of the teams of type 1, rising (past CAP: CAP, once) */
+static volatile LONG64 g_slot_q, g_slot_fast, g_slot_found, g_t1_scans, g_slot_said;
+static volatile LONG g_t1_seen = -1;   /* the last look's number of teams of type 1, for the log */
 static volatile LONG64* g_fw_looked;    /* #2: players flagged "will retire" that took the lookups */
 
-/* 1: no team of the table is of type 1 (a look at most 250 ms old, same count and layout); 0 otherwise */
-static int no_type1(uint8_t* db)
+static const uint8_t* t1_rec(uint8_t* db, uint32_t i, uint32_t cap, int32_t teams, int32_t ovf)
+{
+  return i < cap ? db + teams + (uint64_t)i * TEAM_REC : db + ovf;
+}
+
+/* the walk's answer over the listed teams: the first with a key, +0x41d == flag and type 1 */
+static uint32_t t1_pick(uint8_t* db, uint32_t n, uint8_t flag, uint32_t nul, uint32_t cap, int32_t teams, int32_t ovf)
+{
+  for (uint32_t k = 0; k < n; k++) {
+    const volatile uint8_t* r = t1_rec(db, g_t1_at[k], cap, teams, ovf);
+    uint32_t key = *(const volatile uint32_t*)r;
+    if (key != nul && r[0x41d] == flag && ((*(const volatile uint32_t*)(r + 0x420) >> 26) & 7) == 1) return key;
+  }
+  return nul;
+}
+
+/* 1: *ans is what the game's walk gives for mode 1 and this flag; 0: the game's walk must answer */
+static int t1_answer(uint8_t* db, uint8_t flag, uint32_t nul, uint32_t* ans)
 {
   int32_t dcount = *(int32_t*)(uintptr_t)(g_base + SLOT_COUNT + 3);
   if (dcount != *(int32_t*)(uintptr_t)(g_base + SLOT_COUNT2 + 3)) return 0;
-  uint32_t count = *(uint32_t*)(db + dcount);
+  uint32_t count = *(volatile uint32_t*)(db + dcount);
   uint32_t cap = *(uint32_t*)(uintptr_t)(g_base + SLOT_CAP + 2);
   int32_t teams = *(int32_t*)(uintptr_t)(g_base + SLOT_TEAMS + 3), ovf = *(int32_t*)(uintptr_t)(g_base + SLOT_OVF + 3);
-  if (InterlockedCompareExchange(&g_t1_lock, 1, 0) != 0) return 0;          /* another thread is at it */
   uint64_t now = GetTickCount64();
-  int none, looked = 0;
-  uint32_t at = 0;
-  if (g_t1_db == db && g_t1_count == count && g_t1_cap == cap && g_t1_teams == teams && g_t1_ovf == ovf &&
-      now - g_t1_tick < 250)
-    none = g_t1_none;
-  else {
-    none = 1;
-    for (uint32_t i = 0; i < count; i++) {
-      const uint8_t* r = i < cap ? db + teams + (uint64_t)i * TEAM_REC : db + ovf;
-      if (((*(const uint32_t*)(r + 0x420) >> 26) & 7) == 1) { none = 0; at = i; break; }
-      if (i >= cap) break;                        /* every later index reads the same record */
-    }
-    g_t1_db = db; g_t1_count = count; g_t1_cap = cap; g_t1_teams = teams; g_t1_ovf = ovf;
-    g_t1_tick = now; g_t1_none = none;
-    looked = 1;
+  LONG s = InterlockedCompareExchange(&g_t1_seq, 0, 0);
+  if (!(s & 1) && g_t1_db == db && g_t1_count == count && g_t1_cap == cap && g_t1_teams == teams &&
+      g_t1_ovf == ovf && now - g_t1_tick < 250) {
+    uint32_t n = g_t1_n;
+    if (n > T1_MAX) return 0;
+    uint32_t a = t1_pick(db, n, flag, nul, cap, teams, ovf);
+    if (InterlockedCompareExchange(&g_t1_seq, 0, 0) != s) return 0;      /* rewritten meanwhile */
+    *ans = a;
+    return 1;
   }
+  if (InterlockedCompareExchange(&g_t1_lock, 1, 0) != 0) return 0;          /* another thread is at it */
+  InterlockedIncrement(&g_t1_seq);
+  uint32_t n = 0;
+  for (uint32_t i = 0; i < count; i++) {
+    const volatile uint8_t* r = t1_rec(db, i, cap, teams, ovf);
+    if (((*(const volatile uint32_t*)(r + 0x420) >> 26) & 7) == 1) {
+      if (n < T1_MAX) g_t1_at[n] = i;
+      n++;
+    }
+    if (i >= cap) break;                          /* every later index reads the same record */
+  }
+  if (n > T1_MAX) n = T1_MAX + 1;
+  g_t1_db = db; g_t1_count = count; g_t1_cap = cap; g_t1_teams = teams; g_t1_ovf = ovf;
+  g_t1_tick = now; g_t1_n = n;
+  InterlockedIncrement(&g_t1_seq);
+  uint32_t a = n <= T1_MAX ? t1_pick(db, n, flag, nul, cap, teams, ovf) : nul;
+  uint32_t first = n ? g_t1_at[0] : 0;
+  uint32_t first_key = n ? *(const volatile uint32_t*)t1_rec(db, first, cap, teams, ovf) : 0;
   InterlockedExchange(&g_t1_lock, 0);
-  if (looked) {
-    InterlockedIncrement64(&g_t1_scans);
-    if (InterlockedExchange(&g_t1_seen, none) != none) {
-      char b[200];
-      if (none) snprintf(b, sizeof b, "managed team slot: no team of type 1 among %u teams -- mode 1 answered without the walk", count);
-      else snprintf(b, sizeof b, "managed team slot: team %u of %u is of type 1 -- mode 1 goes to the game's walk", at, count);
-      filelog(b);
-    }
+  InterlockedIncrement64(&g_t1_scans);
+  if (InterlockedExchange(&g_t1_seen, (LONG)n) != (LONG)n) {
+    char b[240];
+    if (!n) snprintf(b, sizeof b, "managed team slot: no team of type 1 among %u teams -- mode 1 answered without the walk", count);
+    else if (n > T1_MAX) snprintf(b, sizeof b, "managed team slot: more than %d of %u teams are of type 1 -- mode 1 goes to the game's walk",
+                                  T1_MAX, count);
+    else snprintf(b, sizeof b, "managed team slot: %u of %u teams are of type 1 (national), the first at index %u (team id %u) -- "
+                  "mode 1 asks only them", n, count, first, first_key >> 14);
+    filelog(b);
   }
-  return none;
+  if (n > T1_MAX) return 0;
+  *ans = a;
+  return 1;
 }
 
 static void slot_stats(void)
@@ -563,10 +602,10 @@ static void slot_stats(void)
   LONG64 n = g_slot_fast, said = g_slot_said;
   if (n < said + (said ? 250000 : 1000) || n > 2000000000) return;
   if (InterlockedCompareExchange64(&g_slot_said, n, said) != said) return;
-  char b[260];
-  snprintf(b, sizeof b, "managed team slot, mode 1: %lld questions, %lld without the walk, the teams looked over %lld times; "
-           "retirement-match check: %lld flagged players looked up", (long long)g_slot_q, (long long)n,
-           (long long)g_t1_scans, g_fw_looked ? (long long)*g_fw_looked : -1LL);
+  char b[300];
+  snprintf(b, sizeof b, "managed team slot, mode 1: %lld questions, %lld without the walk (%lld of them a team), the teams looked "
+           "over %lld times; retirement-match check: %lld flagged players looked up", (long long)g_slot_q, (long long)n,
+           (long long)g_slot_found, (long long)g_t1_scans, g_fw_looked ? (long long)*g_fw_looked : -1LL);
   filelog(b);
 }
 
@@ -576,10 +615,12 @@ static uint32_t* slot_of(uint8_t* db, uint32_t* out, uint8_t* flag, int32_t* mod
     uint64_t at = g_base + SLOT_NULL;
     uint32_t nul = *(uint32_t*)(uintptr_t)(at + 6 + *(int32_t*)(uintptr_t)(at + 2));
     uint32_t quick = *(uint32_t*)(db + *(int32_t*)(uintptr_t)(g_base + SLOT_QUICK + 3) + 4);
+    uint32_t a;
     InterlockedIncrement64(&g_slot_q);
-    if (quick == nul && no_type1(db)) {
-      *out = nul;
+    if (quick == nul && t1_answer(db, *flag, nul, &a)) {
+      *out = a;
       InterlockedIncrement64(&g_slot_fast);
+      if (a != nul) InterlockedIncrement64(&g_slot_found);
       slot_stats();
       return out;
     }
@@ -733,7 +774,7 @@ __declspec(dllexport) int fl26_compcache_install(uint64_t exe_base)
   else logf("fl26compcache: regulation lookups left as the game has them (%s)",
             rr == 2 ? "0x1414bb000 / 0x141543910 are not the code expected" : "the page could not be written");
   int sr = slot_install(exe_base, t + 160);
-  if (sr == 0) logf("fl26compcache: managed team slot (0x1414bb650): mode 1 answered without walking the teams while none is of type 1 (Real Master League team)");
+  if (sr == 0) logf("fl26compcache: managed team slot (0x1414bb650): mode 1 answered without walking the teams, from the teams of type 1 (Real Master League team)");
   else logf("fl26compcache: managed team slot left as the game has it (%s)",
             sr == 2 ? "0x1414bb650 is not the code expected" :
             sr == 5 ? "another mod already changed 0x1414bb671 / 0x1414bb8f1" : "the page could not be written");
