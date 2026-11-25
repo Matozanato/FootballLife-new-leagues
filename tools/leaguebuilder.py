@@ -4410,7 +4410,11 @@ def plan(recipe, base, prev=None):
     room.update({r: entries_of(base, M.reg_cid(regrow[r])) for r, _p, _c, _a in gcc})
     room.update({row["source"]: row["capacity"] for row in arows})
     concacaf_integration = None
-    if "concacaf" in recipe or any(c == concacaf.TARGET for _r, _p, c, _a in continental_places):
+    # A recipe without CONCACAF settings (every world made before #172, GigaPack 1.0) keeps its
+    # CONCACAF Champions Cup as the generic cup it always had: its places are not read as the
+    # 27-club format, which needs its own settings and a new career (25.11.2026, mato: a GigaPack
+    # Build or Update must not lose the cup, and an old career must go on).
+    if "concacaf" in recipe:
         try:
             config, sources, aliases = concacaf_sources(recipe, base, out, regrow, region_of_cid)
             access = concacaf.integration_access(config, sources, aliases)
@@ -6093,7 +6097,7 @@ def ccup_short(own, clubs, notes):
     Champions League and 2 Confederation Cup places, Alikhaled_727 2026-09-29: neither cup was
     built, now the Champions League takes all four), then the next positions of its own leagues
     that no place of any competition claims, a league at a time (`clubs`: {league: its clubs})"""
-    places = {c: sorted((ccup_entry(r, pos, a) for r, pos, comp, a in own if comp == c and c != concacaf.TARGET), key=entry_key)
+    places = {c: sorted((ccup_entry(r, pos, a) for r, pos, comp, a in own if comp == c), key=entry_key)
               for c, _n, _code, _conf, _fill in fl26world.CCUPS}
     claimed = {}
     for r, pos, _comp, _a in own:
@@ -6177,8 +6181,7 @@ def apart(field):
 
 def require_competition_runtime(pl):
     """Reject legacy plans and unavailable feeders before any staging/game writes."""
-    if pl.get("concacaf") or any(c.get("number") == concacaf.TARGET or c.get("code") == concacaf.CODE
-                                  for c in pl.get("ccups") or []):
+    if pl.get("concacaf") or any(c.get("format") == concacaf.FORMAT for c in pl.get("ccups") or []):
         import mkconcacaf
         try:
             mkconcacaf.supported(pl.get("concacaf") or {})
@@ -6372,15 +6375,16 @@ def ccup_plan(own, clubs=None, sums=None, *, modern_conmebol=False, pre=None, co
     sums = sums or {}
     pre = pre or {}
     for c, name, code, conf, fill in fl26world.CCUPS:
-        if c == concacaf.TARGET:
-            if concacaf_plan is not None or any(comp == c for _r, _p, comp, _a in own):
-                cup = {"number": c, "name": name, "code": code, "conf": conf, "groups": 0,
-                       "entry": [], "format": concacaf.FORMAT, "participants": 27, "runtime_ready": False}
-                cup.update({k: v for k, v in ((concacaf_plan or {}).get("previous_ids") or {}).items()
-                            if k in ("cid", "reg", "ko", "pre_reg")})
-                cups.append(cup)
+        if c == concacaf.TARGET and concacaf_plan is not None:
+            cup = {"number": c, "name": name, "code": code, "conf": conf, "groups": 0,
+                   "entry": [], "format": concacaf.FORMAT, "participants": 27, "runtime_ready": False}
+            cup.update({k: v for k, v in (concacaf_plan.get("previous_ids") or {}).items()
+                        if k in ("cid", "reg", "ko", "pre_reg")})
+            cups.append(cup)
             continue
         mine = places[c]
+        if c == concacaf.TARGET:        # the generic cup of a world without CONCACAF settings, as before #172
+            fill = fl26world.LEGACY_CONCACAF_FILL
         fill = [(sums.get(e[0], e[0]),) + tuple(e[1:]) for e in fill]
         if not mine:
             continue
@@ -6841,7 +6845,7 @@ def describe(pl, base=None, game=None):
                     if p.get("calendar") or p.get("follows_calendar")
                     else "its date follows %s" % SUPER_CUP_LIKE))
     for cup in pl.get("ccups") or []:
-        if cup.get("number") == concacaf.TARGET:
+        if cup.get("format") == concacaf.FORMAT:
             lines.append("  %s: 27 places, 22 in Round One (11 two-leg ties), 5 direct to Round of 16; "
                          "single-match final. Runtime contract v1 and new career required."
                          % cup["name"])
@@ -8008,7 +8012,7 @@ def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=
                                                        if own_cup.get(r)]
     prepare_sudamericana_first(pl, tmp, db, log)
     prepare_cup_prelims(pl, tmp, db, log)
-    ccups = continental([c for c in pl.get("ccups") or [] if c["number"] != concacaf.TARGET] + hc, tmp, db, log, alt_from(pl), pl.get("prev_cup_ids"),
+    ccups = continental([c for c in pl.get("ccups") or [] if c.get("format") != concacaf.FORMAT] + hc, tmp, db, log, alt_from(pl), pl.get("prev_cup_ids"),
                         pl.get("low_cids"))
     ccups += sudamericana_first_line(pl)
     ccups += cup_prelim_lines(pl)

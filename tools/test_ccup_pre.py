@@ -113,10 +113,23 @@ with patch.object(fl26world, "CCUPS", [(KNOCKOUT, "Test knockout", "TEST_KO", 6,
        len(c40["pre"]["ties"]) == 16 and (K2[32], 1) not in [tuple(e) for t in c40["pre"]["ties"] for e in t]
        and any("the last 8 get none" in n for n in n40))
 
-# --- target 13 cannot be redirected to the generic one-match preliminary round
-actual = B.ccup_plan([(401, 1, CONCACAF, 0)], {401: 10}, pre={(401, 1, CONCACAF): 1})[0][0]
-ok("CONCACAF is the dedicated 27-place engine", actual["participants"] == 27
+# --- target 13 with CONCACAF settings is the dedicated 27-place engine, not the generic round
+actual = B.ccup_plan([(401, 1, CONCACAF, 0)], {401: 10}, pre={(401, 1, CONCACAF): 1}, concacaf_plan={})[0][0]
+ok("CONCACAF with its settings is the dedicated 27-place engine", actual["participants"] == 27
    and actual["code"] == "FL_CONCACAF" and actual["entry"] == [] and "pre" not in actual)
+
+# --- a world without CONCACAF settings (GigaPack 1.0, made before #172) keeps its cup 13 as in 0.4.1:
+#     a knockout of 16, all of it from the round, the shipped MLS places its strongest (25.11.2026, mato)
+K = list(range(401, 427))                 # 26 champions
+c13 = next(c for c in B.ccup_plan([(r, 1, CONCACAF, 0) for r in K], {r: 10 for r in K},
+                                  pre={(r, 1, CONCACAF): i + 1 for i, r in enumerate(K)})[0] if c["number"] == CONCACAF)
+mls = [tuple(e) for e in fl26world.LEGACY_CONCACAF_FILL[:6]]
+ok("without settings: cup 13 is the 0.4.1 knockout of 16, every place a tie's winner",
+   "format" not in c13 and c13["groups"] == 0 and len(c13["entry"]) == 16 and all(e[0] == "pre" for e in c13["entry"]))
+ok("... the bracket: the first tie's winner v the last's", [e[1] for e in c13["entry"][:4]] == [0, 15, 1, 14])
+ok("... 16 ties: 26 champions and the first 6 shipped places",
+   len(c13["pre"]["ties"]) == 16
+   and sorted(tuple(e) for t in c13["pre"]["ties"] for e in t) == sorted(mls + [(r, 1) for r in K]))
 
 # --- no size fits: built without the round, with a note
 few, nfew = B.ccup_plan([(301, 1, CL, 0), (302, 1, CL, 0), (303, 1, CL, 0), (304, 1, CL, 0), (305, 1, CL, 0)],

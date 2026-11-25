@@ -210,10 +210,21 @@ class IntegrationTests(unittest.TestCase):
                 self.assertEqual(expected, C.integration_draft(recovered))
 
     def test_target_13_only_modern_pending(self):
-        cup = B.ccup_plan([(123, 1, 13, 0)])[0][0]
+        cup = B.ccup_plan([], concacaf_plan={})[0][0]
         self.assertEqual((13, C.CODE, 27, C.FORMAT), (cup["number"], cup["code"], cup["participants"], cup["format"]))
         self.assertEqual([], cup["entry"])
         self.assertFalse(cup["runtime_ready"])
+
+    def test_target_13_without_settings_keeps_generic_cup(self):
+        # 25.11.2026 (mato, PR172-LEGACY-13): a world made before #172 (GigaPack 1.0: places for
+        # cup 13, no CONCACAF settings) keeps the generic cup it had in 0.4.x after Build/Update
+        own = [(123, n, 13, 0) for n in range(1, 5)]
+        cup = next(c for c in B.ccup_plan(own)[0] if c["number"] == 13)
+        self.assertEqual((13, C.CODE), (cup["number"], cup["code"]))
+        self.assertNotIn("format", cup)
+        self.assertTrue(cup["entry"])
+        B.require_competition_runtime({"ccups": [cup]})
+        mkccup.parse("CONCACAF|FL_CONCACAF|180|300|300|0|51:1,51:2,51:3,51:4")
 
     def test_unrelated_cups_unchanged(self):
         own = [(123, n, 14, 0) for n in range(1, 5)]
@@ -224,15 +235,15 @@ class IntegrationTests(unittest.TestCase):
         B.require_competition_runtime({"ccups": before[0]})
 
     def test_build_guard_before_any_game_access(self):
-        for pl in ({"concacaf": {"runtime_ready": False}}, {"ccups": [{"number": 13}]}):
+        for pl in ({"concacaf": {"runtime_ready": False}}, {"ccups": [{"number": 13, "format": C.FORMAT}]}):
             with patch.object(B.flpaths, "use_game") as game:
                 with self.assertRaisesRegex(B.BuildError, "current 27-place plan"):
                     B.build(pl, "unused tables", "unused game")
                 game.assert_not_called()
         with self.assertRaisesRegex(SystemExit, "dedicated 27-team generator"):
-            mkccup.parse("CONCACAF|FL_CONCACAF|180|300|300|0|51:1,51:2,51:3,51:4")
+            mkccup.parse("CONCACAF|FL_CONCACAF|180|300|300|0|")
         with self.assertRaises(B.BuildError):
-            B.continental([{"number": 13}], "unused", "unused")
+            B.continental([{"number": 13, "format": C.FORMAT}], "unused", "unused")
 
     def test_recipe_settings_round_trip(self):
         raw = {"modules": {"leagues_cup": True}, "sources": {"mls": [166]}}

@@ -555,8 +555,9 @@ CCUPS = [
     (15, "AFC Challenge League", "FL_AFCCHL", 3,
      [(r, p) for k in range(4) for r, p in ((_J1, 11 + k), (_CSL, 10 + k), (_SPL, 11 + k))]),
 ]
-CCUP_KNOCKOUT = set()             # CONCACAF is handled separately, not as a generic 16-team cup
-LEGACY_CONCACAF_FILL = [(_MLS, p) for p in range(1, 13)]  # old plan recovery only; never generation
+CCUP_KNOCKOUT = {13}              # cups that play no groups: a knockout of 16 (or 8, 4) from the start
+#                                   (CONCACAF: only its generic cup, a world without CONCACAF settings)
+LEGACY_CONCACAF_FILL = [(_MLS, p) for p in range(1, 13)]  # the generic cup 13 of a world without CONCACAF settings (as in 0.4.x) and old plan recovery
 COMPETITIONS += [(c, n) for c, n, _code, _conf, _fill in CCUPS]
 COMPETITIONS += [(c, v[0]) for c, v in CONMEBOL_STAGE_TARGETS.items()]
 # The shipped leagues that fill the cups above, by regulation (for Check the plan).

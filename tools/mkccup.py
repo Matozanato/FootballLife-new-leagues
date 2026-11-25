@@ -75,7 +75,9 @@ def parse(spec):
     if len(bits) not in (7, 8, 9, 10):
         raise SystemExit("--cup wants NAME|CODE|cid|reg|ko|groups|entry[|conf[|region[|like]]], got %r" % spec)
     name, code, cid, reg, ko, groups, entry = bits[:7]
-    if code == concacaf.CODE:
+    if code == concacaf.CODE and not entry.strip():
+        # the 27-club format has no generic field; a world without CONCACAF settings still
+        # builds its cup here with its own places, as before #172
         raise SystemExit(concacaf.BUILD_BLOCKED)
     conf = int(bits[7]) if len(bits) >= 8 and bits[7] else None
     region = int(bits[8]) if len(bits) >= 9 and bits[8] else None
