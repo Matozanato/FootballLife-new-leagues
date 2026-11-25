@@ -96,11 +96,16 @@ local WIDE_SITE = "8b542440488b4c24488b149190"
 local WIDE_TRAMP = "8b542440488b4c24484885c974098b149190e92e817afee9b1857afe00000000"
 
 function m.init(ctx)
+  -- this game's two sites, chosen for this init only: the list above is not changed, so an init
+  -- again in the same Lua state starts from it again instead of from the last init's choice
+  -- (Football4Life, 24.11.2026: after an init that took the u32 layout and was refused, one on
+  -- the u16 layout refused bytes that were right). The bytes chosen are the same as before.
+  local patches = { patches[1], patches[2] }
   local n = #patches
   if memory.read(patches[2].va, #WIDE_SITE / 2) == unhex(WIDE_SITE) then
-    patches[1].new = WIDE_TRAMP
-    patches[1].why = patches[1].why:gsub("movzx edx,word", "mov edx,dword")
-    patches[2].old = WIDE_SITE
+    local t, s = patches[1], patches[2]
+    patches[1] = { va = t.va, old = t.old, new = WIDE_TRAMP, why = (t.why:gsub("movzx edx,word", "mov edx,dword")) }
+    patches[2] = { va = s.va, old = WIDE_SITE, new = s.new, why = s.why }
     log("fl26caps: nullguard9: the match id read is already u32 (FL 2027 limits), guarding that one")
   end
   log(string.format("fl26caps: set '%s', %d patches, verifying", "nullguard9", n))
