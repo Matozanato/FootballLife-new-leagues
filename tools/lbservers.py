@@ -248,7 +248,79 @@ def numbers_kits(lib, ours, made=False, skip=()):
     they are this world's kits as much as its own folder, and lend none either -- FL Testovi
     23.11.2026: a kit of the player's own for FK Loznica (_MyKits) became the numbers kit, each
     of the 3893 made kits of the editable GigaPack had another stamp, and the Build drew them all
-    again (70 minutes instead of 18)"""
+    again (70 minutes instead of 18).
+    bjama82 (25.11., 0.4.0): kits added to the library through Mod Studio sorted before the ones
+    that lent numbers, the stamp of every made kit changed, and the Build drew them all again (without
+    the added kits it was 10 minutes once more). So the kits a world's made kits took their numbers from are kept in its
+    folder (NUMBERS_KEPT) and lend them again while they are all still in the library as kits
+    that can lend: a kit added to the library changes nothing, a lending kit taken out of it
+    (or changed so it lends no more) has them picked anew. made: the walk alone, as before."""
+    if not made:
+        kept = _kept_numbers(lib, ours, skip)
+        if kept:
+            return kept
+    out = _walk_numbers(lib, ours, made, skip)
+    if not made:
+        _keep_numbers(lib, ours, out)
+    return out
+
+
+# the kits a world's made kits took their numbers from (numbers_kits), in the world's folder of the
+# kit library: one path inside the library a line, "/" between folders
+NUMBERS_KEPT = "numbers-kits.txt"
+
+
+def _lends(lib, ours, k, skip=()):
+    """whether the kit folder k (inside lib) can lend numbers, as numbers_kits' walk takes one:
+    outside our world's folder and the player's linked kits, a p1 with its back, leg and name
+    pictures, not a kit Mod Studio drew"""
+    try:
+        rel = os.path.relpath(k, lib)
+    except ValueError:                        # on another drive
+        return False
+    if rel.startswith("..") or rel.split(os.sep)[0] == ours or any(_inside(rel, x) for x in skip):
+        return False
+    p1 = os.path.join(k, "p1")
+    if not os.path.isdir(p1) or os.path.isfile(os.path.join(k, "kitmaker.txt")):
+        return False
+    try:
+        names = [f.lower() for f in os.listdir(p1)]
+    except OSError:
+        return False
+    return all(any(n.endswith(x + ".ftex") for n in names) for x in ("_back", "_leg", "_name"))
+
+
+def _kept_numbers(lib, ours, skip=()):
+    """the kits NUMBERS_KEPT names, when every one of them can still lend (_lends); else None"""
+    try:
+        with open(os.path.join(lib, ours, NUMBERS_KEPT), encoding="utf-8") as f:
+            rels = [l.strip() for l in f if l.strip() and not l.startswith("#")]
+    except (OSError, UnicodeDecodeError):
+        return None
+    out = [os.path.join(lib, *r.split("/")) for r in rels]
+    if not out or not all(_lends(lib, ours, k, skip) for k in out):
+        return None
+    return out
+
+
+def _keep_numbers(lib, ours, kits):
+    """NUMBERS_KEPT written with kits (numbers_kits' pick), when the world has its folder in lib"""
+    folder = os.path.join(lib, ours)
+    if not kits or not os.path.isdir(folder):
+        return
+    text = "".join(os.path.relpath(k, lib).replace(os.sep, "/") + "\n" for k in kits)
+    path = os.path.join(folder, NUMBERS_KEPT)
+    try:
+        if os.path.isfile(path) and open(path, encoding="utf-8").read() == text:
+            return
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+    except (OSError, UnicodeDecodeError):
+        pass
+
+
+def _walk_numbers(lib, ours, made=False, skip=()):
+    """numbers_kits' walk of the library"""
     import kitpics
     out, want, seen = [], {"light", "dark"}, 0
     for d, subs, files in sorted(os.walk(lib)):

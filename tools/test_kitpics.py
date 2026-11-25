@@ -139,6 +139,25 @@ def main():
         ok("numbers_kits: the first by name, then a light and a dark one (the first is dark already)",
            lbservers.numbers_kits(lib14, "Ours") == [dark, light])
         ok("numbers_kits: an empty library lends none", lbservers.numbers_kits(os.path.join(t, "pics"), "x") == [])
+        # bjama82 (25.11.): kits added to the library must not change the kits a world lends from
+        os.makedirs(os.path.join(lib14, "Ours"))
+        kept = os.path.join(lib14, "Ours", lbservers.NUMBERS_KEPT)
+        ok("numbers_kits: the pick kept in the world's folder",
+           lbservers.numbers_kits(lib14, "Ours") == [dark, light] and
+           open(kept, encoding="utf-8").read() == "League/A Dark\nLeague/C Light\n")
+        first = numbers_kit("0 First", (250, 250, 250))
+        ok("numbers_kits: a kit added before them by name changes nothing",
+           lbservers.numbers_kits(lib14, "Ours") == [dark, light])
+        ok("numbers_kits: made=True walks as before", lbservers.numbers_kits(lib14, "Ours", made=True)[0] == first)
+        ok("numbers_kits: a kept kit linked to a club of the world is picked anew",
+           lbservers.numbers_kits(lib14, "Ours", skip=[os.path.join("League", "A Dark")])[0] == first)
+        shutil.rmtree(dark)
+        ok("numbers_kits: a kept kit taken out of the library: picked anew and kept",
+           lbservers.numbers_kits(lib14, "Ours") == [first] and
+           open(kept, encoding="utf-8").read() == "League/0 First\n")
+        open(os.path.join(first, "kitmaker.txt"), "w").write("x\n")
+        ok("numbers_kits: a kept kit that is a drawn one now: picked anew",
+           lbservers.numbers_kits(lib14, "Ours")[0] == grey)
 
         bare = os.path.join(t, "out", "Bare")
         K.make_kit({"p1": pics["p1"]}, 72002, bare)
