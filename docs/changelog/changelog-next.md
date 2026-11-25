@@ -34,6 +34,21 @@ released; until then this page only collects what is done and tested.
   it is your career's first title (it waited for a second title before, sixty days at most).
 - **A competition of ours in the Palmarés twice ("1" and "1" instead of "2")** is merged into one row.
 
+## Faster
+
+- **Forward Time in big worlds, two fixes found by the Real Master League team.** Thanks to the
+  RML team, who measured where the time goes on a Mod Studio world (134,488 players, 5,225 teams)
+  and shared what they found. `fl26compcache` now does both, on FL 2027 1.2 (and 1.0):
+  every AI line-up pick asked the game about 89 times for a kind of team a Mod Studio world does
+  not have, and each time the game walked all the teams to find none; now the answer comes at once
+  while the world has no such team (about half of every AI match, by their numbers). And the daily
+  check for a retirement (farewell) match looked up the club and calendar of every player before
+  looking whether the player is about to retire; now it looks at that first (about 9 s on a
+  20-day Forward Time, by their numbers). Same answers as before: who retires, the tables and the
+  squads do not change. Where the game's code is not the expected one (another version, FL26, or
+  another mod's change at the same spot), it is left as it is and `sider.log` says so. Install the
+  modules again; no new Build needed. Not checked in the game yet.
+
 ## New
 
 - **Quick Build for logos and kits.** When you change only crests, logos, flags or kits since the

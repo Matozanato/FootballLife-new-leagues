@@ -76,6 +76,17 @@
  * answers are the game's own until the count changes again.
  * The same check and bytes-first rule: entries and the four instructions carrying MODE, REGS,
  * CAP and COUNT must be the ones expected, or the two functions are left alone.
+ *
+ * Forward Time, from the Real Master League team's measurements (24.11.2026, FL 2027 + Mod
+ * Studio 0.4, 134,488 players, 5,225 teams; RML_PERFORMANCE_FINDINGS_FOR_MODSTUDIO.md):
+ *   - 0x1414bb650 ResolveManagedTeamSlot, mode 1 (team spirit, about 89 times per AI line-up
+ *     pick) walks all teams for a team of type 1 that a Mod Studio world does not have: answered
+ *     at once while no team is of type 1 (slot_of below); about half of every AI match.
+ *   - 0x141508b40, the daily retirement-match check, looks up the team and calendar class of
+ *     every player before testing the "will retire" flag: the flag is tested first (fw_install),
+ *     about 9 s on a 20-day Forward Time.
+ *   - their third, "fl26compcache.dll+0x1790 0.6 s per call", is loop_wrap above: the time is the
+ *     game's own player loop inside it, and fl26compcache.log times every such loop.
  */
 #include <windows.h>
 #include <stdint.h>
@@ -452,6 +463,201 @@ static int reg_install(uint64_t exe_base, unsigned char* stub)
   return 0;
 }
 
+/* ---- the Real Master League team's findings (24.11.2026) ----
+ *
+ * Both sites are checked as a whole: the function's bytes, with only the fields fl26caps moves
+ * left out, must hash to what FL 2027 1.2 (and 1.0) carry.  Anything else -- another version, FL26,
+ * or another mod's change inside (the RML DLL patches 0x1414bb671 / 0x1414bb8f1 and 0x141508c9a)
+ * -- and that function is left as the game has it, with a line saying why. */
+static uint64_t masked_fnv(uint64_t at, uint32_t n, const uint32_t* masks, int nm)
+{
+  uint64_t h = 0xcbf29ce484222325ULL;
+  const uint8_t* p = (const uint8_t*)(uintptr_t)at;
+  for (uint32_t i = 0; i < n; i++) {
+    uint8_t c = p[i];
+    for (int k = 0; k < nm; k++) if (i >= masks[k] && i < masks[k] + 4) { c = 0; break; }
+    h ^= c; h *= 0x100000001b3ULL;
+  }
+  return h;
+}
+
+/* #1 ResolveManagedTeamSlot (db, u32* out, u8* flag, int* mode) -> out.  Modes 0 and 1 first take
+   the user's club / national team key (db + QUICK, + 4); when that is the null key, and always in
+   modes 2 and 3, every team of the table is walked (index < COUNT; at or past CAP the one record at
+   OVF) for the first with a key, +0x41d == *flag and type ((+0x420 >> 26) & 7) == the mode (mode 3:
+   type 0, then the last of type 1 or 2).  Mode 1 is asked about 89 times per AI line-up pick, and a
+   Mod Studio world has no team of type 1: each question walks all 5225 teams for the null key.
+   Here mode 1 with the null national team key gets the null key at once while no team of the table
+   is of type 1 -- looked over again whenever the team count or the layout changes, and at least
+   every 250 ms; one team of type 1 and every question goes to the game's walk.  Modes 0, 2, 3 and
+   every other case: the game's own code.  The RML team's full per-mode cache (cleared at each
+   Forward Time, load and club change) is not done: the answer of mode 3 follows +0x41d, which a club
+   change rewrites. */
+#define SLOT_FN     0x14bb650
+#define SLOT_LEN    0x2bd
+#define SLOT_FNV    0x0c19dbe09c03923eULL
+#define SLOT_NULL   0x14bb66b           /* mov edi, [rip + null key]  : 8b 3d rel32 */
+#define SLOT_QUICK  0x14bb6b6           /* lea rcx, [r13 + QUICK]     : 49 8d 8d disp32 (mode 1 reads +4) */
+#define SLOT_COUNT  0x14bb746           /* cmp [r13 + COUNT], r14d    : 45 39 b5 disp32 */
+#define SLOT_CAP    0x14bb753           /* cmp ebp, CAP               : 81 fd imm32 */
+#define SLOT_OVF    0x14bb75b           /* lea rsi, [r13 + OVF]       : 49 8d b5 disp32 */
+#define SLOT_TEAMS  0x14bb766           /* lea rsi, [r13 + TEAMS]     : 49 8d b5 disp32, records of 0x690 */
+#define SLOT_COUNT2 0x14bb7f5           /* cmp ebp, [r13 + COUNT]     : 41 3b ad disp32 */
+#define SLOT_RML1   0x14bb671           /* where the RML DLL puts its entry jump */
+#define SLOT_RML2   0x14bb8f1           /* and its exit jump */
+#define TEAM_REC    0x690
+
+typedef uint32_t* (*slot_fn_t)(uint8_t*, uint32_t*, uint8_t*, int32_t*);
+static slot_fn_t g_slot_game;           /* the game's 0x1414bb650, past our jump */
+static volatile LONG g_t1_lock;
+static uint8_t* g_t1_db;
+static uint32_t g_t1_count, g_t1_cap;
+static int32_t g_t1_teams, g_t1_ovf;
+static uint64_t g_t1_tick;
+static int g_t1_none;
+static volatile LONG64 g_slot_q, g_slot_fast, g_t1_scans, g_slot_said;
+static volatile LONG g_t1_seen = -1;   /* the last look's answer, for the log: 1 none of type 1, 0 one */
+static volatile LONG64* g_fw_looked;    /* #2: players flagged "will retire" that took the lookups */
+
+/* 1: no team of the table is of type 1 (a look at most 250 ms old, same count and layout); 0 otherwise */
+static int no_type1(uint8_t* db)
+{
+  int32_t dcount = *(int32_t*)(uintptr_t)(g_base + SLOT_COUNT + 3);
+  if (dcount != *(int32_t*)(uintptr_t)(g_base + SLOT_COUNT2 + 3)) return 0;
+  uint32_t count = *(uint32_t*)(db + dcount);
+  uint32_t cap = *(uint32_t*)(uintptr_t)(g_base + SLOT_CAP + 2);
+  int32_t teams = *(int32_t*)(uintptr_t)(g_base + SLOT_TEAMS + 3), ovf = *(int32_t*)(uintptr_t)(g_base + SLOT_OVF + 3);
+  if (InterlockedCompareExchange(&g_t1_lock, 1, 0) != 0) return 0;          /* another thread is at it */
+  uint64_t now = GetTickCount64();
+  int none, looked = 0;
+  uint32_t at = 0;
+  if (g_t1_db == db && g_t1_count == count && g_t1_cap == cap && g_t1_teams == teams && g_t1_ovf == ovf &&
+      now - g_t1_tick < 250)
+    none = g_t1_none;
+  else {
+    none = 1;
+    for (uint32_t i = 0; i < count; i++) {
+      const uint8_t* r = i < cap ? db + teams + (uint64_t)i * TEAM_REC : db + ovf;
+      if (((*(const uint32_t*)(r + 0x420) >> 26) & 7) == 1) { none = 0; at = i; break; }
+      if (i >= cap) break;                        /* every later index reads the same record */
+    }
+    g_t1_db = db; g_t1_count = count; g_t1_cap = cap; g_t1_teams = teams; g_t1_ovf = ovf;
+    g_t1_tick = now; g_t1_none = none;
+    looked = 1;
+  }
+  InterlockedExchange(&g_t1_lock, 0);
+  if (looked) {
+    InterlockedIncrement64(&g_t1_scans);
+    if (InterlockedExchange(&g_t1_seen, none) != none) {
+      char b[200];
+      if (none) snprintf(b, sizeof b, "managed team slot: no team of type 1 among %u teams -- mode 1 answered without the walk", count);
+      else snprintf(b, sizeof b, "managed team slot: team %u of %u is of type 1 -- mode 1 goes to the game's walk", at, count);
+      filelog(b);
+    }
+  }
+  return none;
+}
+
+static void slot_stats(void)
+{
+  LONG64 n = g_slot_fast, said = g_slot_said;
+  if (n < said + (said ? 250000 : 1000) || n > 2000000000) return;
+  if (InterlockedCompareExchange64(&g_slot_said, n, said) != said) return;
+  char b[260];
+  snprintf(b, sizeof b, "managed team slot, mode 1: %lld questions, %lld without the walk, the teams looked over %lld times; "
+           "retirement-match check: %lld flagged players looked up", (long long)g_slot_q, (long long)n,
+           (long long)g_t1_scans, g_fw_looked ? (long long)*g_fw_looked : -1LL);
+  filelog(b);
+}
+
+static uint32_t* slot_of(uint8_t* db, uint32_t* out, uint8_t* flag, int32_t* mode)
+{
+  if (*mode == 1 && *flag != 0xff) {
+    uint64_t at = g_base + SLOT_NULL;
+    uint32_t nul = *(uint32_t*)(uintptr_t)(at + 6 + *(int32_t*)(uintptr_t)(at + 2));
+    uint32_t quick = *(uint32_t*)(db + *(int32_t*)(uintptr_t)(g_base + SLOT_QUICK + 3) + 4);
+    InterlockedIncrement64(&g_slot_q);
+    if (quick == nul && no_type1(db)) {
+      *out = nul;
+      InterlockedIncrement64(&g_slot_fast);
+      slot_stats();
+      return out;
+    }
+  }
+  return g_slot_game(db, out, flag, mode);
+}
+
+/* 0 done; 2 not the code expected; 5 another mod's change at the RML sites; 4 VirtualProtect.
+   stub: 48 bytes of the near page */
+static int slot_install(uint64_t exe_base, unsigned char* stub)
+{
+  static const unsigned char ENTRY[6] = { 0x40, 0x53, 0x56, 0x57, 0x41, 0x55 };   /* push rbx, rsi, rdi, r13 */
+  static const unsigned char RML1[6] = { 0x45, 0x33, 0xf6, 0x4c, 0x8b, 0xe9 };
+  static const unsigned char RML2[8] = { 0x48, 0x8b, 0xc6, 0x48, 0x8b, 0x4c, 0x24, 0x50 };
+  static const uint32_t MASKS[7] = { 0x69, 0x7c, 0xf9, 0x105, 0x10e, 0x119, 0x1a8 };    /* fl26caps' fields */
+  unsigned char* e = (unsigned char*)(uintptr_t)exe_base;
+  if (masked_fnv(exe_base + SLOT_FN, SLOT_LEN, MASKS, 7) != SLOT_FNV)
+    return memcmp(e + SLOT_RML1, RML1, 6) || memcmp(e + SLOT_RML2, RML2, 8) ? 5 : 2;
+  memcpy(stub, ENTRY, 6);
+  jmp_abs(stub, 6, exe_base + SLOT_FN + 6);
+  jmp_abs(stub + 32, 0, (uint64_t)(uintptr_t)slot_of);
+  FlushInstructionCache(GetCurrentProcess(), stub, 48);
+  g_slot_game = (slot_fn_t)(uintptr_t)stub;
+  if (!put_jmp5(exe_base + SLOT_FN, stub + 32, 1)) return 4;
+  return 0;
+}
+
+/* #2 the retirement (farewell) match check 0x141508b40: after the managed squad, every player
+   record is asked for its team (0x1414c0430) and that team's calendar class (0x1415773e0, through
+   the league of a team) and only then for the "will retire" flag (bit 26 of +0x13c) -- the only
+   thing that counts.  Outside the announcement days nobody carries it, so each call made two
+   lookups for each of 134,488 players to return 0.  The first instruction of the lookups jumps to
+   a cave: flag clear -> the loop's not-counted tail 0x141508d02 (which reloads ecx, as the skipped
+   path would leave it); flag set -> the original two instructions and back.  The lookups only read
+   (no RNG, no write but their own out slots), so the count, the answer and who retires are the
+   game's. */
+#define FW_FN       0x1508b40
+#define FW_LEN      0x1f0
+#define FW_FNV      0x7aa3d300e0e13d48ULL
+#define FW_SITE     0x1508c9a           /* lea r8, [rsp+58h]; mov [rsp+58h], r15d (10 bytes) */
+#define FW_BACK     0x1508ca4
+#define FW_SKIP     0x1508d02           /* mov ecx, [rip + null]; inc ebx: the not-counted tail */
+
+static int rel32_to(unsigned char* s, int n, uint64_t to)          /* rel32 at s+n, for an instruction ending at s+n+4 */
+{
+  int64_t d = (int64_t)to - (int64_t)(uintptr_t)(s + n + 4);
+  if (d != (int32_t)d) return -1;
+  *(int32_t*)(s + n) = (int32_t)d;
+  return n + 4;
+}
+
+/* 0 done; 2 not the code expected; 5 another mod's change at the site; 3 out of reach; 4 VirtualProtect.
+   cave: 48 bytes of the near page; counter: 8 bytes of it */
+static int fw_install(uint64_t exe_base, unsigned char* cave, volatile LONG64* counter)
+{
+  static const unsigned char SITE[10] = { 0x4c, 0x8d, 0x44, 0x24, 0x58, 0x44, 0x89, 0x7c, 0x24, 0x58 };
+  static const uint32_t MASKS[4] = { 0xf5, 0x107, 0x10e, 0x1cc };                   /* fl26caps' fields */
+  unsigned char* e = (unsigned char*)(uintptr_t)exe_base;
+  if (masked_fnv(exe_base + FW_FN, FW_LEN, MASKS, 4) != FW_FNV)
+    return memcmp(e + FW_SITE, SITE, 10) ? 5 : 2;
+  int n = 0;
+  cave[n++] = 0xf6; cave[n++] = 0x87; *(uint32_t*)(cave + n) = 0x13f; n += 4; cave[n++] = 0x04;  /* test byte [rdi+13Fh], 4 */
+  cave[n++] = 0x0f; cave[n++] = 0x84;                                                           /* jz the tail */
+  if ((n = rel32_to(cave, n, exe_base + FW_SKIP)) < 0) return 3;
+  cave[n++] = 0xf0; cave[n++] = 0x48; cave[n++] = 0xff; cave[n++] = 0x05;                       /* lock inc qword [rip+counter] */
+  if ((n = rel32_to(cave, n, (uint64_t)(uintptr_t)counter)) < 0) return 3;
+  memcpy(cave + n, SITE, 10); n += 10;                                                         /* the original two */
+  cave[n++] = 0xe9;
+  if ((n = rel32_to(cave, n, exe_base + FW_BACK)) < 0) return 3;
+  *counter = 0;
+  g_fw_looked = counter;
+  FlushInstructionCache(GetCurrentProcess(), cave, 48);
+  if ((int64_t)(uintptr_t)cave - (int64_t)(exe_base + FW_SITE + 5) != (int32_t)((int64_t)(uintptr_t)cave - (int64_t)(exe_base + FW_SITE + 5)))
+    return 3;
+  if (!put_jmp5(exe_base + FW_SITE, cave, 5)) return 4;
+  return 0;
+}
+
 static unsigned char* near_alloc(uint64_t exe_base)
 {
   for (uint64_t a = (exe_base & ~0xffffULL) - 0x10000; a > exe_base - 0x70000000ULL; a -= 0x10000) {
@@ -526,6 +732,17 @@ __declspec(dllexport) int fl26_compcache_install(uint64_t exe_base)
   if (rr == 0) logf("fl26compcache: a regulation and its kind are found through an index of the ids");
   else logf("fl26compcache: regulation lookups left as the game has them (%s)",
             rr == 2 ? "0x1414bb000 / 0x141543910 are not the code expected" : "the page could not be written");
+  int sr = slot_install(exe_base, t + 160);
+  if (sr == 0) logf("fl26compcache: managed team slot (0x1414bb650): mode 1 answered without walking the teams while none is of type 1 (Real Master League team)");
+  else logf("fl26compcache: managed team slot left as the game has it (%s)",
+            sr == 2 ? "0x1414bb650 is not the code expected" :
+            sr == 5 ? "another mod already changed 0x1414bb671 / 0x1414bb8f1" : "the page could not be written");
+  int fr = fw_install(exe_base, t + 208, (volatile LONG64*)(t + 0x800));
+  if (fr == 0) logf("fl26compcache: retirement-match check (0x141508b40) tests the will-retire flag before the two lookups (Real Master League team)");
+  else logf("fl26compcache: retirement-match check left as the game has it (%s)",
+            fr == 2 ? "0x141508b40 is not the code expected" :
+            fr == 5 ? "another mod already changed 0x141508c9a" :
+            fr == 3 ? "no page in reach" : "the page could not be written");
   return 0;
 }
 

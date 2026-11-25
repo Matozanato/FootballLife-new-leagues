@@ -58,7 +58,7 @@ Sider's Lua also has no `debug` or `rawget`. Check every value before you index 
 | `fl26slot7` | itself | a club's league slot is 9 bits (0..511: +0x41c low byte, +0x41b high byte), not 7 (0.2.2 a whole byte, 9 bits since B391; needs `fl26slots250`) |
 | `fl26regfast` | itself | speed fix: drops two redundant regulation searches from "which league is team X in" |
 | `fl26walk` | itself + `fl26walk.dll` | speed fix: keeps the user's club and league for one calendar walk (Master League creation, day advance) |
-| `fl26compcache` | itself + `fl26compcache.dll` | speed fix: the game's per-player competition scan (end of January, transfer deadline) asks each competition's lookup once per scan instead of once per player |
+| `fl26compcache` | itself + `fl26compcache.dll` | speed fix: the game's per-player competition scan (end of January, transfer deadline) asks each competition's lookup once per scan instead of once per player; Forward Time: the Real Master League team's two fixes (0x1414bb650 mode 1 without the team walk, 0x141508b40 the will-retire flag first) |
 | `fl26nullguard`, `2`, `4`, `5`, `7`, `8`, `9`, `10` | `fl26guards` | code-cave guards at crash sites in the shipped code: a null or out-of-range value takes the safe path instead of crashing. Each header shows the disassembly of its site |
 | `fl26joindll` | itself + `fl26join.dll` | gets our leagues into a Master League season and closes them at season end, the way shipped leagues are handled |
 | `fl26hdr255` | itself | season competition header from 100 to 255 entries, 595 per-phase tables left (a patch set of the same kind as fl26caps; it replaced `fl26hdr192` and `sider/fl26hdr127.lua` in 0.2.2) |

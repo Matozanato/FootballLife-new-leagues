@@ -214,6 +214,16 @@ def main():
             fn = getattr(d, RUN_DLLS[name])
             fn.restype, fn.argtypes = ctypes.c_int, [ctypes.c_uint64]
             done.append("%s.dll installed: %d" % (name, fn(base)))
+            if name == "fl26compcache":
+                # the Real Master League team's two Forward Time fixes take the exe as fl26caps leaves it
+                buf = ctypes.create_string_buffer(2048)
+                d.fl26_compcache_log(buf, 2048)
+                text = buf.value.decode("utf-8", "replace")
+                for want in ("managed team slot (0x1414bb650): mode 1 answered",
+                             "retirement-match check (0x141508b40) tests the will-retire flag"):
+                    assert want in text, "fl26compcache did not install %r:\n%s" % (want, text)
+                    checks += 1
+                done.append("the RML fixes in")
         elif name in NEED_CFG:
             done.append("%s.dll not run here (it needs the world's configuration)" % NEED_CFG[name])
         note(before, name)
