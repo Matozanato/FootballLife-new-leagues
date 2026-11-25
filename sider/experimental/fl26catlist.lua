@@ -168,11 +168,13 @@ local function read_world(ctx)
       leagues.uefa[#leagues.uefa + 1] = { tonumber(u[1]), tonumber(u[2]), tonumber(u[3]) }
     end
     local id, rest = line:match("^%s*league%s+(%d+)(.*)$")
-    if id then
+    if id and (rest == "" or rest:match("^%s")) then      -- a whole id: "league 12tail" is no league
       local L = { id = tonumber(id) }
       local name = rest:match("%sname=(.-)%s*$")
       if name then L.name = name; rest = rest:gsub("%sname=.*$", "") end
-      for k, v in rest:gmatch("(%a+)=(%-?%d+)") do L[k] = tonumber(v) end
+      for k, v in rest:gmatch("(%a+)=(%S*)") do          -- whole numbers, as fl26world.read_world
+        if v:match("^%-?%d+$") then L[k] = tonumber(v) end
+      end
       leagues[#leagues + 1] = L
     end
   end

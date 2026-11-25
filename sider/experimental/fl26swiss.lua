@@ -387,12 +387,14 @@ local function read_world(ctx)
       if s[2] > 0 and s[3] > 0 then splits[#splits + 1] = s end
     end
     local id, rest = line:match("^%s*league%s+(%d+)(.*)$")
-    if id then
+    if id and (rest == "" or rest:match("^%s")) then      -- a whole id: "league 12tail" is no league
       local L = { id = tonumber(id) }
       local name = rest:match("%sname=(.-)%s*$")
       if name then L.name = name; rest = rest:gsub("%sname=.*$", "") end
-      for k, v in rest:gmatch("(%a+)=(%-?%d+)") do L[k] = tonumber(v) end
-      L.cup1 = tonumber(rest:match("%scup=(%d+)") or "")   -- the country cup: the first cup= of a line
+      for k, v in rest:gmatch("(%a+)=(%S*)") do          -- whole numbers, as fl26world.read_world
+        if v:match("^%-?%d+$") then L[k] = tonumber(v) end
+      end
+      L.cup1 = tonumber((rest:match("%scup=(%S*)") or ""):match("^%d+$") or "")   -- the country cup: the first cup= of a line
       leagues[#leagues + 1] = L
     end
   end

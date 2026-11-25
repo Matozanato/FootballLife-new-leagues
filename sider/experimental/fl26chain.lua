@@ -117,7 +117,8 @@ local function read_world(ctx)
     local st, sparts = line:match("^%s*seasonsum%s+(%d+)%s+parts=([%d,]+)")
     if st then for x in sparts:gmatch("%d+") do halves[tonumber(x)] = tonumber(st) end end
     local head = line:gsub("%sname=.*$", "")             -- a name cannot pass for a key
-    local lid, lslot = head:match("^%s*league%s+(%d+)"), head:match("%sslot=(%d+)")
+    -- whole numbers only, as the league line below (a whole id, slot= a number)
+    local lid, lslot = head:match("^%s*league%s+(%d+)%s"), (head:match("%sslot=(%S*)") or ""):match("^%d+$")
     if lid and lslot then GSLOTS[#GSLOTS + 1] = { tonumber(lid), tonumber(lslot) } end
     local sid = line:match("^%s*split%s+(%d+)")
     if sid then
@@ -134,11 +135,13 @@ local function read_world(ctx)
       end
     end
     local id, rest = line:match("^%s*league%s+(%d+)(.*)$")
-    if id then
+    if id and (rest == "" or rest:match("^%s")) then      -- a whole id: "league 12tail" is no league
       local L = { id = tonumber(id) }
       local name = rest:match("%sname=(.-)%s*$")
       if name then L.name = name; rest = rest:gsub("%sname=.*$", "") end
-      for k, v in rest:gmatch("(%a+)=(%-?%d+)") do L[k] = tonumber(v) end
+      for k, v in rest:gmatch("(%a+)=(%S*)") do          -- whole numbers, as fl26world.read_world
+        if v:match("^%-?%d+$") then L[k] = tonumber(v) end
+      end
       leagues[#leagues + 1] = L
     end
   end

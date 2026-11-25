@@ -73,8 +73,10 @@ local function world_has_leagues(ctx)
   local any = false
   for line in f:lines() do
     local rest = line:match("^%s*league%s+%d+(.*)$")
+    if rest and not (rest == "" or rest:match("^%s")) then rest = nil end   -- "league 12tail" is no league
     if rest then rest = rest:gsub("%sname=.*$", "") end
-    if rest and tonumber(rest:match("%sexhibition=(%d+)") or "0") == 0 then any = true end
+    -- exhibition= a whole number, as the readers of fl26joindll and fl26swiss take it
+    if rest and tonumber((rest:match("%sexhibition=(%S*)") or ""):match("^%d+$") or "0") == 0 then any = true end
   end
   f:close()
   return any

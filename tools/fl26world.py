@@ -895,10 +895,12 @@ def read_world(path):
             continue
         head, _, nm = line.partition(" name=")
         bits = head.split()
+        if len(bits) < 2 or not (bits[1].isascii() and bits[1].isdigit()):
+            continue                      # "league 12tail" is no league, for the Lua readers too
         L = {"id": int(bits[1])}
         for b in bits[2:]:
             k, _, v = b.partition("=")
-            if v.lstrip("-").isdigit():
+            if v.isascii() and v[1 if v[:1] == "-" else 0:].isdigit():   # "-5", not "--5" (the Lua readers)
                 L[k] = int(v)
         if nm:
             L["name"] = nm.strip()
