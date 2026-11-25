@@ -8,7 +8,7 @@ lost their confederations; fl26catlist's lower-league stub had stood down for th
 beta4o. test_confgroups_dll.py compared with the file only, so neither showed up offline.
 
 What it does, without the game:
-  1. FL_2027.exe (FL27_EXE, else E:/FL/FL27/game/FL_2027.exe) is mapped into this process the way the
+  1. FL_2027.exe (FL27_EXE, else the test rig's E:/FL/FL27/clean/Football Life 2027/FL_2027.exe -- never mato's E:/FL/FL27/game) is mapped into this process the way the
      loader would (headers and sections at their RVAs, in a read-write-execute block).
   2. The modules of the pack run over it in lbpack.ORDER (FL 2027's copies, the bundles opened),
      up to fl26confgroups:
@@ -135,7 +135,7 @@ def called_ok(got, want):
 
 
 def main():
-    exe = os.environ.get("FL27_EXE", "E:/FL/FL27/game/FL_2027.exe")
+    exe = os.environ.get("FL27_EXE", "E:/FL/FL27/clean/Football Life 2027/FL_2027.exe")
     zig = find_zig()
     if not os.path.exists(exe) or not zig:
         print("SKIPPED: %s" % ("no FL 2027 exe at %s (set FL27_EXE)" % exe if not os.path.exists(exe) else "no zig (set ZIG)"))
