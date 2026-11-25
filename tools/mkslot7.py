@@ -325,6 +325,7 @@ def main():
     tail = (tail.replace("--[[PAGES]]", "0x%x" % PAGE)
                 .replace("--[[SET]]", "slot7")
                 .replace("--[[SUMMARY]]", summary)
+                .replace("local LOG_EVERY = 256", "local LOG_EVERY = 1")   # every site, as before
                 .replace("fl26caps_VirtualAlloc", "fl26slot7_VirtualAlloc")
                 .replace("fl26caps", "fl26slot7"))
     with open(out, "w", encoding="utf-8", newline="\n") as f:

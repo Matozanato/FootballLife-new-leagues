@@ -41,12 +41,18 @@ local patches = {
 -- could not get shows up there as a mismatch and nothing is written.
 local PAGES = { --[[PAGES]] }
 
-local function unhex(s)
+-- Many sites of a set hold the same bytes (the same cmp or lea grown the same way), so a literal
+-- is turned into bytes once per init and looked up after that (Football4Life, 24.11.2026).
+local function unhex(s, seen)
+  local bytes = seen and seen[s]
+  if bytes then return bytes end
   local out = {}
   for i = 1, #s, 2 do
     out[#out + 1] = string.char(tonumber(string.sub(s, i, i + 1), 16))
   end
-  return table.concat(out)
+  bytes = table.concat(out)
+  if seen then seen[s] = bytes end
+  return bytes
 end
 
 local function tohex(s)
@@ -85,8 +91,31 @@ local function reserve(page)
   return true
 end
 
+-- The write pass logs its first site, every LOG_EVERY-th, its last and every failure: one line
+-- per site was ~8000 lines of sider.log at every start of FL 2027 (Football4Life, 24.11.2026).
+-- 1 = every site, for looking into one. Mod Studio's check takes the sites the caps set wrote
+-- from its patch list (leaguebuilder.caps_writes), not from these lines; the small sets made from
+-- this template (mkslots.py, mkslot7.py) keep LOG_EVERY = 1.
+local LOG_EVERY = 256
+local applied = false   -- every site written and read back by an init of this Lua state
+
 function m.init(ctx)
   local n = #patches
+  local seen = {}       -- unhex's bytes of this init, let go when it returns
+  if applied then
+    -- an init again in the same game: the bytes are ours already, so pass 1 would find every
+    -- site "changed" and refuse. Only check that they still are.
+    local intact = true
+    for i = 1, n do
+      local p = patches[i]
+      local new = unhex(p.new, seen)
+      if memory.read(p.va, #new) ~= new then intact = false; break end
+    end
+    if intact then
+      log(string.format("fl26caps: all %d patches already applied -- verified, nothing written", n))
+      return
+    end
+  end
   for _, page in ipairs(PAGES) do
     if not reserve(page) then
       log("fl26caps: ABORTED before verifying. Nothing was written; the game is unmodified.")
@@ -99,7 +128,7 @@ function m.init(ctx)
   local bad = 0
   for i = 1, n do
     local p = patches[i]
-    local want = unhex(p.old)
+    local want = unhex(p.old, seen)
     local cur = memory.read(p.va, #want)
     if cur ~= want then
       log(string.format("fl26caps: MISMATCH at 0x%x: found %s, expected %s  [%s]",
@@ -116,18 +145,20 @@ function m.init(ctx)
   end
 
   -- pass 2: write, then read back, because writing to the code section can silently fail
-  -- if the page is not made writable for us. Each site is logged as it goes, so that if a
-  -- write throws and Sider stops the module, the log still names the last one that worked.
+  -- if the page is not made writable for us. Progress is logged as it goes (LOG_EVERY), so that
+  -- if a write throws and Sider stops the module, the log still says how far it got.
   local written, failed = 0, 0
   for i = 1, n do
     local p = patches[i]
-    local new = unhex(p.new)
+    local new = unhex(p.new, seen)
     memory.write(p.va, new)
     local back = memory.read(p.va, #new)
     if back == new then
       written = written + 1
-      log(string.format("fl26caps: [%d/%d] 0x%x %s -> %s  %s",
-                        i, n, p.va, p.old, p.new, p.why))
+      if i == 1 or i == n or i % LOG_EVERY == 0 then
+        log(string.format("fl26caps: [%d/%d] 0x%x %s -> %s  %s",
+                          i, n, p.va, p.old, p.new, p.why))
+      end
     else
       failed = failed + 1
       log(string.format("fl26caps: WRITE FAILED at 0x%x (%s) -- read back %s",
@@ -145,6 +176,7 @@ function m.init(ctx)
   -- in doubt; the check was.
 
   if failed == 0 then
+    applied = true
     log(string.format("fl26caps: applied all %d patches -- %s", written, "--[[SUMMARY]]"))
   else
     log(string.format("fl26caps: PARTIAL: %d written, %d failed. The game is now in an "

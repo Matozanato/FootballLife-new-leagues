@@ -301,7 +301,7 @@ def exe_problems(game):
                     lines.append(l)
         except OSError:
             pass
-        in_exe = B.refused_in_exe(lines, mods)
+        in_exe = B.refused_in_exe(lines, mods, os.path.join(os.path.dirname(game.log_path), "modules"))
         _refused.clear()
         _refused[key] = (mods, caps and "fl26caps.lua" not in mods, in_exe, hook_conflicts(lines),
                          _fl27_log(lines, game), sites)

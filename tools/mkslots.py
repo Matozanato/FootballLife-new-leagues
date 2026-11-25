@@ -563,6 +563,7 @@ def main():
     tail = (tail.replace("--[[PAGES]]", ", ".join("0x%x" % pg for pg in pages))
                 .replace("--[[SET]]", "slots%d" % n)
                 .replace("--[[SUMMARY]]", summary)
+                .replace("local LOG_EVERY = 256", "local LOG_EVERY = 1")   # every site, as before
                 .replace("fl26caps_VirtualAlloc", "fl26slots_VirtualAlloc")
                 .replace("fl26caps", "fl26slots"))
     doc = DOC % dict(n=n, summary=summary, page=PAGE, big=BIG[79], per=L["per"], last=n - 1)

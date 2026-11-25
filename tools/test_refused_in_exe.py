@@ -65,6 +65,36 @@ ok("fl26caps refused: still the 'not the Steam exe' error",
 
 ok("no ABORTED: nothing", run(CAPS) == [])
 
+# 25.11.2026 (Football4Life's log cut): fl26caps logs its first site, every 256th and its last, so
+# the site it wrote under nullguard9's spot is in no "[i/n]" line -- its patch list in the game's
+# modules folder says it wrote there: still the B80 error, not the exe's change
+def run_with_caps(text, rows):
+    d = tempfile.mkdtemp()
+    os.makedirs(os.path.join(d, "modules"))
+    with open(os.path.join(d, "modules", "fl26caps.lua"), "w", encoding="utf-8") as f:
+        f.write("local patches = {\n" + "".join(
+            '  {va=0x%x, old="%s", new="%s", why="x"},\n' % (va, "00" * k, "01" * k) for va, k in rows) + "}\n")
+    p = os.path.join(d, "sider.log")
+    with open(p, "w", encoding="utf-8") as f:
+        f.write(text)
+    C._refused.clear()
+    return C.exe_problems(types.SimpleNamespace(log_path=p))
+
+
+ROWS = [(0x140001000 + 16 * i, 1) for i in range(899)] + [(0x140cd6a1c, 4)]
+QUIET = CAPS + "[fl26caps.lua] fl26caps: [1/900] 0x140001000 00 -> 01  x\n" \
+             + "[fl26caps.lua] fl26caps: [900/900] 0x140cd6a1c 00000000 -> 01010101  x\n" \
+             + "[fl26caps.lua] fl26caps: applied all 900 patches -- x\n" + NG9
+got = run_with_caps(QUIET.replace("[900/900] 0x140cd6a1c", "[900/900] 0x140cd6000"), ROWS)
+ok("log cut: a spot fl26caps wrote without a line of its own is still the B80 error (its patch list)",
+   len(got) == 1 and got[0][0] == "err" and "Install now" in got[0][2])
+got = run_with_caps(QUIET.replace("[900/900] 0x140cd6a1c", "[900/900] 0x140cd6000"), ROWS[:-1])
+ok("log cut: a fl26caps.lua of another size than the log's set is not taken for it (the exe's warning)",
+   len(got) == 1 and got[0][0] == "warn" and "fl26nullguard9.lua" in got[0][2])
+got = run_with_caps(CAPS + "[fl26caps.lua] fl26caps: [1/900] 0x140001000 00 -> 01  x\n" + NG9, ROWS[:-1] + [(0x140009000, 4)])
+ok("log cut: fl26caps's list does not cover the spot -- still the exe's warning",
+   len(got) == 1 and got[0][0] == "warn")
+
 
 
 # the same in the CLI check (leaguebuilder.check, what "Check" prints)

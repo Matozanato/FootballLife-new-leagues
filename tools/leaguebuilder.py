@@ -13092,18 +13092,43 @@ _WROTE = re.compile(r"^\[[\w.-]+\.lua\] [\w ]+: \[\d+/\d+\] 0x([0-9a-fA-F]+) [0-
 _MISMATCH = re.compile(r"^\[([\w.-]+\.lua)\] [\w ]+: MISMATCH at 0x([0-9a-fA-F]+): found \S+, expected ([0-9a-fA-F]+)")
 
 
-def refused_in_exe(lines, mods):
+_CAPS_SET = re.compile(r"^\[fl26caps\.lua\] fl26caps: set '[^']*', (\d+) patches, verifying")
+_CAPS_ROW = re.compile(r'^\s*\{va=0x([0-9a-fA-F]+), old="[0-9a-fA-F]*", new="([0-9a-fA-F]+)"', re.M)
+
+
+def caps_writes(mdir, n):
+    """[(address, length)] of the sites the fl26caps.lua in <mdir> writes, when it holds the n patches
+    the log names (else []). Since 25.11.2026 (Football4Life's log cut) it logs its first site,
+    every 256th and its last, not each one, so the sites it wrote come from its own patch list."""
+    try:
+        text = open(os.path.join(mdir, "fl26caps.lua"), encoding="utf-8", errors="replace").read()
+    except OSError:
+        return []
+    rows = [(int(a, 16), len(b) // 2) for a, b in _CAPS_ROW.findall(text)]
+    return rows if len(rows) == n else []
+
+
+def refused_in_exe(lines, mods, mdir=None):
     """of the modules that refused (ABORTED), the ones whose every MISMATCH is at bytes no module of
     ours wrote in that game: FL_2026.exe itself is changed there -- another mod's fix at that spot,
-    which Install now cannot mend (B145, Schmiddi 18.10.: fl26nullguard9 next to a crash fix's jump)"""
+    which Install now cannot mend (B145, Schmiddi 18.10.: fl26nullguard9 next to a crash fix's jump).
+    mdir: the game's modules folder; a fl26caps that took the exe wrote every site of its set there."""
     wrote, missed = [], {}
+    caps_n, caps_refused = None, False
     for l in lines:
+        m = _CAPS_SET.match(l)
+        if m:
+            caps_n = int(m.group(1))
+        if l.startswith("[fl26caps.lua]") and re.search(r"\bABORTED\b", l):
+            caps_refused = True
         m = _WROTE.match(l)
         if m:
             wrote.append((int(m.group(1), 16), len(m.group(2)) // 2))
         m = _MISMATCH.match(l)
         if m:
             missed.setdefault(m.group(1), []).append((int(m.group(2), 16), len(m.group(3)) // 2))
+    if mdir and caps_n and not caps_refused:
+        wrote += caps_writes(mdir, caps_n)
     return [mod for mod in mods if missed.get(mod) and not any(
         a < b + bn and b < a + an for a, an in missed[mod] for b, bn in wrote)]
 
@@ -13127,7 +13152,7 @@ def check(game, log=print):
     caps = [l for l in text if l.startswith("[fl26caps.lua]")]
     caps_took = bool(caps) and not any(re.search(r"\bABORTED\b", l) for l in caps)
     aborted = [m.group(1) + ".lua" for m in (re.match(r"^\[([\w.-]+)\.lua\] .*\bABORTED\b", l) for l in text) if m]
-    in_exe = refused_in_exe(text, aborted) if caps_took else []
+    in_exe = refused_in_exe(text, aborted, os.path.join(siderdir.find(game), "modules")) if caps_took else []
     for l in text:
         m = re.match(r"^\[([\w.-]+)\.lua\] .*\bABORTED\b", l)
         if m and m.group(1) + ".lua" in in_exe:
