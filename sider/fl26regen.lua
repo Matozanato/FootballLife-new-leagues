@@ -173,24 +173,52 @@ function m.key_down(ctx, vkey)
   if vkey == 0x79 then drain("F10 report") end      -- F10
 end
 
--- "newfaces 179673-179900 179950" / "newfaces3d 179901": the world's new players
-local function new_players(add, dllpath)
+-- The world file's face lines, read once for both lists below (Football4Life, 24.11.2026: it was
+-- read twice at every start): { {rest of a newfaces line, 1 for newfaces3d} }, { rest of a faceapp line }
+local function face_lines(dllpath)
+  local ranges, copies = {}, {}
   local f = io.open((dllpath:gsub("fl26regen%.dll$", "fl26world.txt")), "r")
-  if not f then return end
-  local n, players, listed = 0, 0, 0
+  if not f then return ranges, copies end
   for line in f:lines() do
     local kind, rest = line:match("^%s*(newfaces3?d?)%s+(.*)$")
     if kind == "newfaces" or kind == "newfaces3d" then
-      for a, b in rest:gmatch("(%d+)%-?(%d*)") do
-        local lo = tonumber(a)
-        local hi = b ~= "" and tonumber(b) or lo
-        n = tonumber(add(lo, hi, kind == "newfaces3d" and 1 or 0))
-        players = players + hi - lo + 1
-        listed = listed + 1
-      end
+      ranges[#ranges + 1] = { rest, kind == "newfaces3d" and 1 or 0 }
+    else
+      rest = line:match("^%s*faceapp%s+(.*)$")
+      if rest then copies[#copies + 1] = rest end
     end
   end
   f:close()
+  return ranges, copies
+end
+
+-- A token is taken whole or not at all (Football4Life, 24.11.2026): the old digit scan read
+-- "-7" as player 7, "12junk" as 12, "15-" as 15 and "12:9bad" as 12 wearing 9's appearance.
+-- Tokens are split at spaces, commas and semicolons; ids are unsigned 32-bit, as the DLL takes them.
+local U32 = 4294967295
+local skipped, skipped_example = 0, nil
+local function skip(token)
+  skipped = skipped + 1
+  skipped_example = skipped_example or token
+end
+
+-- "newfaces 179673-179900 179950" / "newfaces3d 179901": the world's new players
+local function new_players(add, ranges)
+  local n, players, listed = 0, 0, 0
+  for _, row in ipairs(ranges) do
+    for token in row[1]:gmatch("[^%s,;]+") do
+      local a, b = token:match("^(%d+)%-(%d+)$")
+      local lo = tonumber(a or token:match("^%d+$") or "")
+      local hi = b and tonumber(b) or lo
+      if lo and hi >= lo and hi <= U32 then
+        n = tonumber(add(lo, hi, row[2]))
+        players = players + hi - lo + 1
+        listed = listed + 1
+      else
+        skip(token)
+      end
+    end
+  end
   if players > 0 then log(string.format("fl26regen: %d new players of the world get pack faces (%d ranges)", players, n)) end
   -- 24.11.2026 (t2_ecom): the DLL held 32,768 of more ranges and said nothing; the players of the
   -- ranges it did not take keep the game's default head
@@ -201,17 +229,19 @@ local function new_players(add, dllpath)
 end
 
 -- "faceapp 179700:36912 179701:40510": player 179700 wears the face made for 36912 (#102)
-local function face_copies(copy, dllpath)
-  local f = io.open((dllpath:gsub("fl26regen%.dll$", "fl26world.txt")), "r")
-  if not f then return 0 end
+local function face_copies(copy, copies)
   local n = 0
-  for line in f:lines() do
-    local rest = line:match("^%s*faceapp%s+(.*)$")
-    if rest then
-      for to, from in rest:gmatch("(%d+):(%d+)") do n = tonumber(copy(tonumber(to), tonumber(from))) end
+  for _, rest in ipairs(copies) do
+    for token in rest:gmatch("[^%s,;]+") do
+      local to, from = token:match("^(%d+):(%d+)$")
+      local dst, src = tonumber(to), tonumber(from)
+      if dst and dst <= U32 and src <= U32 then
+        n = tonumber(copy(dst, src))
+      else
+        skip(token)
+      end
     end
   end
-  f:close()
   if n > 0 then log(string.format("fl26regen: %d player(s) take the appearance of the face they were given", n)) end
   return n
 end
@@ -298,6 +328,11 @@ function m.init(ctx)
     ctx.register("livecpk_make_key", m.make_key)
     ctx.register("overlay_on", m.overlay_on)
     ctx.register("key_down", m.key_down)
+    local ranges, copies          -- the world file's face lines, read at the first need
+    local function rules()
+      if not ranges then ranges, copies = face_lines(dllpath) end
+      return ranges, copies
+    end
     if FACES and pfl ~= nil and pf1 ~= nil and pfa ~= nil then
       dll_face  = ffi.cast("fl26_regen_is_t", pf1)
       dll_faces = ffi.cast("fl26_regen_faces_t", pfa)
@@ -306,7 +341,7 @@ function m.init(ctx)
       log(nfaces > 0 and string.format("fl26regen: face pack loaded, %d faces", nfaces)
                      or "fl26regen: no face pack (" .. pack .. "), regens keep the generic face")
       local pnew = ffi.C.GetProcAddress(h, "fl26_regen_new")
-      if nfaces > 0 and pnew ~= nil then new_players(ffi.cast("fl26_regen_new_t", pnew), dllpath) end
+      if nfaces > 0 and pnew ~= nil then new_players(ffi.cast("fl26_regen_new_t", pnew), (rules())) end
       -- capture mode (tools/facemini.py): only with modules\fl26regen_capture.txt there now
       local captxt = dllpath:gsub("fl26regen%.dll$", "fl26regen_capture.txt")
       local cf = nfaces > 0 and io.open(ansi_path(captxt), "r")
@@ -330,7 +365,12 @@ function m.init(ctx)
     local pcopy = ffi.C.GetProcAddress(h, "fl26_regen_copy")
     if pfa ~= nil and pcopy ~= nil then
       dll_faces = dll_faces or ffi.cast("fl26_regen_faces_t", pfa)
-      ncopies = face_copies(ffi.cast("fl26_regen_copy_t", pcopy), dllpath)
+      local _, faceapp = rules()
+      ncopies = face_copies(ffi.cast("fl26_regen_copy_t", pcopy), faceapp)
+    end
+    if skipped > 0 then
+      log(string.format("fl26regen: %d face token(s) of fl26world.txt skipped, not <id>, <id>-<id> or "
+                        .. "<id>:<id> (the first: \"%s\")", skipped, skipped_example))
     end
     if FACES then ctx.register("livecpk_rewrite", m.rewrite) end
     drain(nil)

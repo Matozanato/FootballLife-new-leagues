@@ -146,4 +146,50 @@ G2 = lua2.globals()
 ok("install FAILED (status 2): logged, nothing registered",
    any("install FAILED (status 2)" in G2.LOG[i] for i in range(1, len(G2.LOG) + 1))
    and G2.REG["livecpk_rewrite"] is None)
+
+# the world file's face lines (Football4Life, 24.11.2026): read once for both lists, and a token is
+# taken whole or skipped -- "-7" is not player 7, "12junk" not 12, "15-" not 15, "20-10" no range,
+# "12:9bad" does not dress 12 as 9; commas and semicolons separate like spaces; the order stays
+sider3 = tempfile.mkdtemp()
+os.makedirs(os.path.join(sider3, "modules"))
+with open(os.path.join(sider3, "modules", "fl26world.txt"), "w", encoding="utf-8") as f:
+    f.write("# fl26world 1\nworld X\nleague 17 slot=2 name=A\n"
+            "newfaces 300-310 -7 12junk 15- 20-10 400,401;402 4294967296\n"
+            "newfaces3d 500\n"
+            "faceapp 12:9bad 600:36912 -3:4 700:40510,701:1\n")
+lua3 = engine.LuaRuntime()
+lua3.execute(FAKE)
+lua3.execute("""
+  NEW, COPY, OPENS = {}, {}, 0
+  local open = io.open
+  io.open = function(p, mode)
+    if p:find("fl26world.txt", 1, true) then OPENS = OPENS + 1 end
+    return open(p, mode)
+  end
+""")
+G3 = lua3.globals()
+G3.FAKE.nnew = 0
+lua3.execute("""
+  local procs_new = function(lo, hi, keep) NEW[#NEW + 1] = lo .. "-" .. hi .. "/" .. keep; FAKE.nnew = FAKE.nnew + 1; return FAKE.nnew end
+  local procs_copy = function(a, b) COPY[#COPY + 1] = a .. ":" .. b; return #COPY end
+  local gp = ffi.C.GetProcAddress
+  ffi.C.GetProcAddress = function(h, name)
+    if name == "fl26_regen_new" then return procs_new end
+    if name == "fl26_regen_copy" then return procs_copy end
+    return gp(h, name)
+  end
+""")
+m3 = lua3.eval("function(src) return loadstring(src, 'fl26regen.lua')() end")(src)
+ctx3 = lua3.eval("function(dir) return { sider_dir = dir, register = function(ev, fn) REG[ev] = fn end } end")(sider3 + "\\")
+m3.init(ctx3)
+logs3 = [G3.LOG[i] for i in range(1, len(G3.LOG) + 1)]
+new3 = [G3.NEW[i] for i in range(1, len(G3.NEW) + 1)]
+copy3 = [G3.COPY[i] for i in range(1, len(G3.COPY) + 1)]
+ok("face tokens: only whole ids and ascending ranges, in their order (newfaces, then newfaces3d)",
+   new3 == ["300-310/0", "400-400/0", "401-401/0", "402-402/0", "500-500/1"])
+ok("face tokens: only whole <id>:<id> pairs, in their order", copy3 == ["600:36912", "700:40510", "701:1"])
+ok("face tokens: the count of new players is the valid ranges' (15)", any("15 new players" in l for l in logs3))
+ok("face tokens: the skipped ones said in one line, with the first",
+   any('7 face token(s) of fl26world.txt skipped' in l and '"-7"' in l for l in logs3))
+ok("the world file is opened once for both lists", G3.OPENS == 1)
 print("test_regen_lua: ok (%d)" % N)
