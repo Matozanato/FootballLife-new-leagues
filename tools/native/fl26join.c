@@ -159,6 +159,30 @@ static int builder_runtime_conf(uint16_t id)
 static volatile uint32_t g_stat[8];
 /* Set by the season builder's include list, read by the door (see door_pre). */
 static volatile int g_euro_build = 0;
+/* the builder's include list was empty: League mode (or Cup mode) building the one competition
+   the player picked and its own pyramid -- there is no register_all after it (see door_rule) */
+static volatile int g_solo_build = 0;
+
+/* What the door does with a competition the builder asks about at creation (door_pre), the part
+   that touches no game memory.
+     DOOR_GAME            the game's own answer
+     DOOR_CALYR           refused: a January-December league of ours joins on day 41
+     DOOR_LATER           refused: ours, it enters through register_all instead
+   B530 (25.11.2026, foxsen_n, FL27 + GigaPack 1.0): League mode with the Austrian Bundesliga.
+   The builder came with an empty include list, asked the door about 232, 864, 351, 352, 946-948,
+   and we refused all six ("enters via register_all instead") -- but League mode has no
+   register_all after its build: "season end: 6 leagues ... (no table)", "flag off(232) clubs 0",
+   the game offered the next season at once and then a black screen. A Master League's creation
+   builder always lists the game's own leagues (70 ids on GigaPack, never 0), so an empty list is
+   the one-competition build of League/Cup mode, and there the door keeps the game's answer. */
+enum { DOOR_GAME = 0, DOOR_CALYR = 1, DOOR_LATER = 2 };
+static int door_rule(int ours, int at_builder, int calyr, int euro_build, int solo_build)
+{
+  if (!ours || !at_builder || solo_build) return DOOR_GAME;
+  if (calyr) return DOOR_CALYR;
+  if (euro_build) return DOOR_GAME;
+  return DOOR_LATER;
+}
 
 /* ---- small text log, drained by the Lua loader into sider.log ---- */
 static char g_log[65536]; static volatile int g_log_len = 0;
@@ -610,6 +634,7 @@ vec16_t* bld_pre(uint64_t ctx, uint64_t events, vec16_t* inc)
   /* An August world's builder admits the European leagues, and shipped id 2 (England D1)
      is always among them; a calendar-year world's builder never lists it. */
   g_euro_build = 0;
+  g_solo_build = n == 0;
   int calendar_build = 0;
   for (int j = 0; j < n; j++) {
     uint16_t id = inc->b[j];
@@ -933,21 +958,27 @@ int door_pre(uint64_t id, uint64_t ret)
   for (int i = 0; i < g_nbuilder_extra; i++)
     if (g_builder_extra[i] == cid) cal_cup_give(i);
   if (ours(cid)) { timeline_check("door", 0); canon_listed(cid); count_listed(cid); }
-  if (!ours(cid) || ret != g_base + BLD_RET_RVA) return 0;
+  int at_builder = ret == g_base + BLD_RET_RVA;
   /* A calendar-year league of ours never enters with the July builder: its rounds start in
-   * February, and New Year would close it before the first one. It joins on day 41. */
-  if (calyr(cid)) {
-    g_stat[6]++;
-    logf("door(%u) refused by us: a January-December league, it joins on day 41", cid);
-    return 1;
-  }
-  /* All of the above holds for a calendar-year world only. Since fl26augseason a career in
+   * February, and New Year would close it before the first one. It joins on day 41.
+   * All of that holds for a calendar-year world only. Since fl26augseason a career in
    * one of our leagues builds an August world: the builder admits every European league at
    * creation, ours included, and the first fixtures are the next day -- there is no later
-   * registration day to wait for. Refusing there left 38 leagues out (2026-09-22, 22:27). */
-  if (g_euro_build) return 0;
+   * registration day to wait for. Refusing there left 38 leagues out (2026-09-22, 22:27).
+   * League/Cup mode (an empty include list) has neither: the game's answer (B530). */
+  int rule = door_rule(ours(cid), at_builder, ours(cid) ? calyr(cid) : 0, g_euro_build, g_solo_build);
+  if (rule == DOOR_GAME) {
+    if (ours(cid) && at_builder && g_solo_build) {
+      static int said;
+      if (said++ < 40) logf("door(%u): a one-competition build (League/Cup mode) -- the game's answer (B530)", cid);
+    }
+    return 0;
+  }
   g_stat[6]++;
-  logf("door(%u) refused by us: the builder asked at creation; it enters via register_all instead", cid);
+  if (rule == DOOR_CALYR)
+    logf("door(%u) refused by us: a January-December league, it joins on day 41", cid);
+  else
+    logf("door(%u) refused by us: the builder asked at creation; it enters via register_all instead", cid);
   return 1;
 }
 
