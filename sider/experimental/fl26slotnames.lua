@@ -131,48 +131,77 @@ end
 -- league of the world past 255 gets a list of its own under its full id, with the league's
 -- tournament id (the `league <id>` of the world file: its first regulation). CommonLib fills its
 -- lists again whenever the game reads the file again, so this is done again after every read.
-local KO = { chunks = {}, raw = nil, dirty = false, world = nil }
+local KO = { chunks = {}, raw = nil, dirty = false, world = nil, cache = nil }
 
--- cl: CommonLib's table; bytes: CompetitionEntry.bin unpacked; world: the world file's leagues.
--- Returns clubs taken out of lists they were wrongly in, lists made, and one example for the log.
-local function ko_apply(cl, bytes, world)
-  local wide, real = {}, {}
+-- What CompetitionEntry.bin says, in the form ko_apply needs, built once per distinct file
+-- (Football4Life, 24.11.2026: the game reads the same file again and again, and each read was
+-- unpacked and indexed again). bytes: the file unpacked; world: the world file's leagues.
+--   out[low]  = { [team] = competition id }: clubs of a league past 255 that a one-byte read puts
+--               into CommonLib's list `low`, without the clubs league `low` really has
+--   wide[cid] = { teams in the file's order }, for the world's leagues past 255
+local function ko_index(bytes, world)
+  local wanted = {}
+  for _, L in ipairs(world or {}) do if L.cid and L.cid > 255 then wanted[L.cid] = true end end
+  local wide, real, out = {}, {}, {}
   for o = 1, #bytes - 11, 12 do
     local b0, b1, b2, b3 = bytes:byte(o, o + 3)
     local team = b0 + b1 * 256 + b2 * 65536 + b3 * 16777216
     local lo, hi = bytes:byte(o + 8), bytes:byte(o + 11)
     if hi > 0 then
       local cid = lo + hi * 256
-      local t = wide[cid]
-      if not t then t = { list = {}, has = {} }; wide[cid] = t end
-      if not t.has[team] then t.has[team] = true; t.list[#t.list + 1] = team end
+      local t = out[lo]
+      if not t then t = {}; out[lo] = t end
+      if t[team] == nil then t[team] = cid end
+      if wanted[cid] then
+        local w = wide[cid]
+        if not w then w = { list = {}, has = {} }; wide[cid] = w end
+        if not w.has[team] then w.has[team] = true; w.list[#w.list + 1] = team end
+      end
     else
       local t = real[lo]
       if not t then t = {}; real[lo] = t end
       t[team] = true
     end
   end
+  for low, t in pairs(out) do
+    local keep = real[low]
+    if keep then for team in pairs(keep) do t[team] = nil end end
+  end
+  local lists = {}
+  for cid, w in pairs(wide) do lists[cid] = w.list end
+  return { out = out, wide = lists }
+end
+
+-- cl: CommonLib's table; index: ko_index's; world: the world file's leagues.
+-- Returns clubs taken out of lists they were wrongly in, lists made, and one example for the log.
+local function ko_apply(cl, index, world)
   local out, example = 0, nil
-  for cid, t in pairs(wide) do
-    local low = cid % 256
+  for low, t in pairs(index.out) do
     local list = cl.teams_in_playable_leagues_map[low]
     if type(list) == "table" then
-      local keep = real[low] or {}
-      for i = #list, 1, -1 do
-        if t.has[list[i]] and not keep[list[i]] then
-          table.remove(list, i)
+      -- one pass, the rest in their order (table.remove in a loop moved the tail each time)
+      local n, w = #list, 1
+      for r = 1, n do
+        local team = list[r]
+        local cid = t[team]
+        if cid then
           out = out + 1
           example = example or string.format("competition %d had been read as %d", cid, low)
+        else
+          if w ~= r then list[w] = team end
+          w = w + 1
         end
       end
+      for i = w, n do list[i] = nil end
     end
   end
   local made = 0
   for _, L in ipairs(world or {}) do
-    local t = L.cid and L.cid > 255 and wide[L.cid]
-    if t then
+    local teams = L.cid and L.cid > 255 and index.wide[L.cid]
+    if teams then
+      -- a list of its own for CommonLib each time: the index's stays as it was for the next read
       local list = {}
-      for i, team in ipairs(t.list) do list[i] = team end
+      for i, team in ipairs(teams) do list[i] = team end
       cl.teams_in_playable_leagues_map[L.cid] = list
       cl.compID_to_tournamentID_map[L.cid] = L.id
       if type(cl.tournamentID_to_compID_map) == "table" then cl.tournamentID_to_compID_map[L.id] = L.cid end
@@ -198,16 +227,26 @@ local function ko_fix(ctx)
     log("fl26slotnames: Kick Off -- CompetitionEntry.bin came empty, CommonLib's lists left as they are")
     return
   end
-  local bytes, err = cl.try_unzlib(KO.raw)
-  if type(bytes) ~= "string" or (err and err ~= "ERR_NOT_ZLIBBED") then
-    log("fl26slotnames: Kick Off -- CompetitionEntry.bin not unpacked (" .. tostring(err) .. "), CommonLib's lists left as they are")
-    return
-  end
   if type(cl.teams_in_playable_leagues_map) ~= "table" or type(cl.compID_to_tournamentID_map) ~= "table" then
     log("fl26slotnames: Kick Off -- CommonLib's lists are not tables in this game, left as they are")
     return
   end
-  local out, made, example = ko_apply(cl, bytes, KO.world)
+  -- the same file as the last read: its index again, not unpacked and indexed again. CommonLib
+  -- has filled its lists again all the same, so they are set right again below.
+  local index
+  if KO.cache and KO.cache.raw == KO.raw then
+    index = KO.cache.index
+    KO.hits = (KO.hits or 0) + 1
+  else
+    local bytes, err = cl.try_unzlib(KO.raw)
+    if type(bytes) ~= "string" or (err and err ~= "ERR_NOT_ZLIBBED") then
+      log("fl26slotnames: Kick Off -- CompetitionEntry.bin not unpacked (" .. tostring(err) .. "), CommonLib's lists left as they are")
+      return
+    end
+    index = ko_index(bytes, KO.world)
+    KO.cache = { raw = KO.raw, index = index }      -- one file kept, the last one read
+  end
+  local out, made, example = ko_apply(cl, index, KO.world)
   KO.times = (KO.times or 0) + 1
   if KO.times <= 3 then
     log(string.format("fl26slotnames: Kick Off -- %d league(s) of the world past competition id 255 given to CommonLib "
@@ -239,7 +278,7 @@ local function ko_init(ctx, world)
   local n = 0
   for _, L in ipairs(world or {}) do if L.cid and L.cid > 255 then n = n + 1 end end
   if n == 0 then return end           -- FL 2026, or a world with no competition id past 255: nothing to do
-  KO.world = world
+  KO.world, KO.cache = world, nil   -- another world: nothing of the last one's index is used
   ctx.register("livecpk_read", ko_read)
   ctx.register("livecpk_make_key", ko_make_key)
   ctx.register("set_teams", ko_set_teams)

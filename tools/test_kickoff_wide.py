@@ -231,6 +231,31 @@ def main():
     g.event("set_teams")
     ok("nothing is done when the file was not read again", len(g.log()) == n)
 
+    # Football4Life (24.11.2026): the same file read again is not unpacked and indexed again; its
+    # lists are still set right each time, and what CommonLib does to a list we gave it does not
+    # reach the next read's
+    g = Game(world, [41, 92, 242, 553, 297, 600], {41: 52, 242: 245, 92: 777})
+    g.lua.globals().CL = g.cl
+    g.lua.execute(b"UNZ = 0; local f = CL.try_unzlib; CL.try_unzlib = function(d) UNZ = UNZ + 1; return f(d) end")
+    g.read(data)
+    g.event()
+    g.read(data, pieces=3)
+    g.event("set_teams")
+    ok("the same file twice: unpacked once, the lists right after both reads",
+       g.lua.globals().UNZ == 1 and g.teams(41) == [101, 102, 103, 9003] and g.teams(553) == [9001, 9002, 9003])
+    g.lua.execute(b"table.insert(CL.teams_in_playable_leagues_map[553], 9999)")
+    g.read(data)
+    g.event()
+    ok("a list CommonLib changed is not the index's: the next read gives 553 its own clubs again",
+       g.lua.globals().UNZ == 1 and g.teams(553) == [9001, 9002, 9003])
+    data2 = data + entry(9004, 553)
+    g.read(data2)
+    g.event()
+    ok("another file: unpacked and indexed again", g.lua.globals().UNZ == 2 and g.teams(553) == [9001, 9002, 9003, 9004])
+    g.read(data)
+    g.event()
+    ok("... and the first one again: unpacked again (one file kept)", g.lua.globals().UNZ == 3 and g.teams(553) == [9001, 9002, 9003])
+
     # no CommonLib in the game: nothing breaks, one line
     g = Game(world, [41], {41: 52})
     g.read(data, commonlib=False)
