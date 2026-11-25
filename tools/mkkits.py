@@ -286,12 +286,29 @@ def read_textures(path):
     return set(re.findall(r"(u\d{4,5}[a-z]\d)\.ftex", open(path, encoding="utf-8", errors="replace").read()))
 
 
-def overlay(raw, es, paths):
+TEAM_ENTRY = re.compile(r"(\d+_[A-Z]+_)")    # "6042_ACL_" of 6042_ACL_4th_realUni.bin: a club's entry
+
+
+def team_stems(team_bin):
+    """the name prefixes (kit_key) of every team in the database: the clubs an entry can be for"""
+    raw = pesdb.wesys_unpack(open(team_bin, "rb").read())
+    return {kit_key(struct.unpack_from("<I", raw, i * REC + ID_OFF)[0])[1] for i in range(len(raw) // REC)}
+
+
+def overlay(raw, es, paths, stems=None):
     """[(name, blob)] of the archive the game would read without ours: the shipped entries with
     every other mod's UniformParameter.bin laid over them, lowest priority first (an entry a mod
     changes takes its blob, a new one is added).  Our file goes in the first cpk root and hides
     theirs, so without this a club another tool dressed (Kit Studio) lost its entry and Kit
-    Server found no kit info for it (Discord 12.10., team 9702)."""
+    Server found no kit info for it (Discord 12.10., team 9702).
+
+    B529 (25.11., pepponeee98): a slot-kits pack ("Slotkits Modified for FL26 Mod Studio") has
+    six empty kits, 4th to 9th, for every id of ours, 6042_ACL_ to 16383_ACL_ -- 62,052 entries.
+    Laid over the game's they made a file of 75,256 entries, Sider's dummify grew it to 17 MB, and
+    Kick Off and Edit mode crashed in the engine's reader of that list (0x14a98e5); the same world
+    with the old 13,204-entry file played.  With stems (team_stems of the world's Team.bin) a new
+    entry for a club the database does not have is left out: the clubs that are there keep every
+    kit the pack gives them."""
     items = {name: raw[off:off + size] for name, off, size in es}
     for path in paths:
         try:
@@ -299,10 +316,17 @@ def overlay(raw, es, paths):
         except (OSError, ValueError, struct.error) as x:
             print("warning: %s not read (%s)" % (path, x))
             continue
-        new = sum(1 for name, _o, _s in e if name not in items)
+        new = left = 0
         for name, off, size in e:
+            if name not in items:
+                m = TEAM_ENTRY.match(name)
+                if stems is not None and m and m.group(1) not in stems:
+                    left += 1
+                    continue
+                new += 1
             items[name] = r[off:off + size]
-        print("%s: %d entries, %d not in the game's" % (path, len(e), new))
+        print("%s: %d entries, %d not in the game's" % (path, len(e), new)
+              + (", %d left out: for clubs the database does not have (B529)" % left if left else ""))
     return list(items.items())
 
 
@@ -340,7 +364,7 @@ def build(argv):
     raw, es, hdr = archive(unipar)
     # --over a;b: the other UniformParameter.bin files the game reads, lowest priority first
     over = [x for x in (opt("--over") or "").split(";") if x]
-    items = overlay(raw, es, over) if over else None
+    items = overlay(raw, es, over, team_stems(team_bin)) if over else None
     names = {n for n, _b in items} if items else {n for n, _o, _s in es}
     fill = unclothed(team_bin, names, {t for t, _ in clubs}) if "--fill" in argv else []
     if fill:
