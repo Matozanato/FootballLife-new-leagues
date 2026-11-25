@@ -728,6 +728,17 @@ CAL_CLUB_WORLD_CUP = tuple(range(348, 353))
 # a recipe with no conmebol_days (modern_busy gives a recipe's)
 CAL_MODERN_CONMEBOL = (6, 13, 18, 25, 40, 49, 55, 146, 153)
 CAL_GAP, CAL_SPACE = 2, 3
+
+
+def cal_window_blocks(days=CAL_WINDOWS):
+    """the national teams' windows as (first, last) day blocks: days 3 or less apart are one block"""
+    out = []
+    for d in sorted(days):
+        if out and d - out[-1][1] <= 3:
+            out[-1][1] = d
+        else:
+            out.append([d, d])
+    return [tuple(b) for b in out]
 CAL_SAT, CAL_WED = 2, 6                   # day % 7 of a Saturday and a Wednesday (2026: 1 January a Thursday)
 # where each piece may go: the Apertura from the day the season lets our leagues in (41: fl26join
 # registers a January-December league of ours then) to May, its play-off after it; the Clausura after
@@ -4721,7 +4732,8 @@ def plan(recipe, base, prev=None):
             "free_ids": free_ids, "players": recipe.get("players") or {}, "uecl": bool(recipe.get("uecl", True)),
             "club_money": dict(recipe.get("club_money") or {}),   # FL 2027: the clubs' money (money_refs)
             "skipped": [t for _pr, t in stale] + fnotes        # what Build leaves out, with why
-                       + (modern_clashes(out, recipe) if recipe_has_modern_conmebol(recipe) else []),
+                       + (modern_clashes(out, recipe) if recipe_has_modern_conmebol(recipe) else [])
+                       + window_clashes(out),
             "trophies": dict(recipe.get("trophies") or {}),     # Game content > Trophies (lbtrophies)
             "trophy_variants": dict(recipe.get("trophy_variants") or {}),   # FL 2027 (lbtrophies)
             "trophies_kept": bool(recipe.get("trophies_kept")),  # B481: a zip's world keeps its own
@@ -5404,6 +5416,24 @@ def modern_clashes(pl, recipe):
                 for m in near:
                     out.append("%s: its %s day %d is %s from the modern CONMEBOL %s day %d" % (
                         p["name"], k, d, "the same day as" if m == d else "%d day(s)" % abs(m - d), names[m], m))
+    return out
+
+
+def window_clashes(pl):
+    """notes: a day by hand of a January-December league inside a national teams' window (under
+    CAL_GAP from its first to its last day). FL Testovi 25.11., the Liga FUTVE recipe's final on 157
+    (window 153 156 159): Fast Forward took the calendar over 153..159, fl26swiss logged "the calendar
+    jumped over day 157" and the final had no winner; the DLL's own report calls it a clash. Felix
+    chose 157 with that window known (phase 4 had moved it to 167), so it stays a note, not a refusal."""
+    out = []
+    for p in pl:
+        for k, days in sorted((p.get("cal_days") or {}).items()):
+            for d in days:
+                for lo, hi in cal_window_blocks():
+                    if lo - CAL_GAP < d < hi + CAL_GAP:
+                        out.append("%s: its %s day %d is in the national teams' window of days %d-%d -- the game "
+                                   "may move the calendar over it (Fast Forward does), and that match is not "
+                                   "played; a day %d or more from it is safe" % (p["name"], k, d, lo, hi, CAL_GAP))
     return out
 
 

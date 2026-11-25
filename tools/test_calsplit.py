@@ -59,6 +59,16 @@ def main(base):
     p = pl["leagues"][0]
     assert p["calendar"] and p["cal_days"]["final_apertura"] == [157]
     assert B.recipe_from_plan(pl, base)["leagues"][0]["calendar_days"] == {"final_apertura": [157]}
+    # 25.11. (FL Testovi, Liga FUTVE): the final on 157, inside the June window 153 156 159, was not played
+    # under Fast Forward -- the plan says so, and still builds it
+    notes = [t for t in pl["skipped"] if "national teams' window" in t]
+    assert notes == ["Cal League: its final_apertura day 157 is in the national teams' window of days 153-159 -- the "
+                     "game may move the calendar over it (Fast Forward does), and that match is not played; a day 2 "
+                     "or more from it is safe"], notes
+    assert "note: " + notes[0] in B.describe(pl)
+    L2 = dict(L, calendar_days={"final_apertura": [161]})
+    assert not [t for t in B.plan({"world": "_TestCal", "leagues": [L2]}, base)["skipped"] if "window" in t]
+    print("plan: a day by hand in a national teams' window noted, one clear of it not")
     cups = B.playoff_cups(p)
     c = p["cal_days"]
     assert cups[0]["opts"]["gdays"] == c["groups_apertura"] and cups[0]["opts"]["days"] == [157]
