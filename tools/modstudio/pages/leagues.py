@@ -411,6 +411,22 @@ class Leagues(BuilderPage):
         self._list_filtered = bool(q or want)
         cur = self.tree.currentItem()
         key = cur.data(0, ROLE)[0] if cur and cur.data(0, ROLE) else None
+        # antonimus_ 26.11.2026: after an edit of a league's name, or a league removed, the list went
+        # back to its top -- it stays where it was scrolled to, the league renamed stays selected,
+        # and for one removed the league that came after it on screen (or the one before)
+        renamed = getattr(self.project, "renamed", None) or {}
+        while key and key[:1] == "o" and key[1:] in renamed:
+            key = "o" + renamed.pop(key[1:])
+        after = []
+        if cur is not None and cur.parent() is not None:
+            rows = [(h.child(j).data(0, ROLE) or ("",))[0] for i in range(self.tree.topLevelItemCount())
+                    for h in [self.tree.topLevelItem(i)] for j in range(h.childCount())]
+            n = rows.index(cur.data(0, ROLE)[0]) if cur.data(0, ROLE) and cur.data(0, ROLE)[0] in rows else -1
+            if n >= 0:
+                after = rows[n + 1:] + rows[:n][::-1]
+        view = (q, want)
+        top = self.tree.verticalScrollBar().value() if view == getattr(self, "_view", None) else None
+        self._view = view
         self.tree.blockSignals(True)
         self.tree.searching = bool(q)
         self.tree.clear()
@@ -428,7 +444,7 @@ class Leagues(BuilderPage):
         tags = {"game": (_("game"), theme.SUBTLE), "ours": (_("ours"), theme.ACCENT),
                 "changed": (_("changed"), theme.WARN), "group": (_("no league"), theme.SUBTLE)}
         pick, shown, total = None, 0, 0
-        kinds = {}
+        kinds, items = {}, {}
         for e in self.entries():
             k, conf, name, kind, payload = e
             total += 1
@@ -452,6 +468,9 @@ class Leagues(BuilderPage):
             shown += 1
             if k == key:
                 pick = it
+            items[k] = it
+        if pick is None and key:
+            pick = next((items[k] for k in after if k in items), None)
         for code, _n in CONTINENTS:
             h = heads[code]
             if h.childCount():
@@ -467,6 +486,8 @@ class Leagues(BuilderPage):
         for code, h in heads.items():
             if h.childCount():
                 h.setExpanded(code in expanded)
+        if top is not None:
+            self.tree.verticalScrollBar().setValue(top)
         self.tree.blockSignals(False)
         now = pick.data(0, ROLE)[0] if pick and pick.data(0, ROLE) else None
         if places or now != key or now is None:

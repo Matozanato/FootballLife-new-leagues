@@ -62,6 +62,10 @@ def rename_in(recipe, old, new):
     for c in recipe.get("preseason_cups") or []:
         c["clubs"] = ["%s/%s" % (new, x.rpartition("/")[2]) if isinstance(x, str) and x.rpartition("/")[0] == old
                       else x for x in c.get("clubs") or []]
+    # antonimus_ / laracroft7826 26.11.2026: a league renamed went to the bottom of the Leagues
+    # page's list -- its place in the dragged order is under its name ("o<name>")
+    if recipe.get("league_order"):
+        recipe["league_order"] = ["o" + new if k == "o" + old else k for k in recipe["league_order"]]
     for p in (recipe.get("packs") or {}).values():
         p["leagues"] = [new if n == old else n for n in p.get("leagues") or []]
         p["players"] = ["%s/%s" % (new, k.rpartition("/")[2]) if k.rpartition("/")[0] == old else k
@@ -632,6 +636,9 @@ class Project(QObject):
     def rename_league(self, old, new):
         """keep everything that names a league by name pointing at it"""
         rename_in(self.recipe, old, new)
+        if old != new:          # the Leagues page's list finds the league it had selected by it
+            self.renamed = getattr(self, "renamed", {})
+            self.renamed[old] = new
 
     def club_keyed(self):
         """D17 (20.11.2026): the recipe's sections other than the squads that are keyed by a club
