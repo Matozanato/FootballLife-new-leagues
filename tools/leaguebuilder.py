@@ -8061,6 +8061,14 @@ def pictures_only(pl, base, game, out, key, log=print, key_nokits=None):
         return full("pictures were added or taken out, not only changed")
     back = was_gone - gone                 # a picture of the same path now on this PC: drawn from it
     changed = [j for o, n, j in zip(old, sigs, jobs) if o != n or back & set(j[2])]
+    # 26.11.2026 (D3 of the 617174ca chain, exe de58ef19: the GigaPack installed as a new player, made
+    # editable, Adelaide's kit colours changed -> "a full Build: a changed picture is not on this
+    # PC", 21 minutes): a club crest job carries the club's kit, so new colours change the job of a
+    # crest that is the world's own copy (gone). A full Build keeps that copy byte for byte
+    # (keep_added) and draws nothing there; so does this one, when the world has every file of it
+    own = [j for j in changed if j[2] and set(j[2]) <= gone
+           and all(os.path.isfile(os.path.join(out, r)) for r in j[2])]
+    changed = [j for j in changed if j not in own]
     touched = {r for j in changed for r in j[2]}
     if touched & gone:
         return full("a changed picture is not on this PC")

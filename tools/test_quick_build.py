@@ -163,6 +163,41 @@ def main():
         os.remove(pic2)
         got, log = quick(plan([pic, pic2, None], ["", "", "hoops #0000ff #ffff00 #0000ff"]))
         ok("a picture gone missing: a full Build", not got and any("went missing" in l for l in log))
+
+        # 7. (D3 of the 617174ca chain, exe de58ef19: the GigaPack as a new player, Adelaide's kit
+        # colours -> "a full Build: a changed picture is not on this PC") a club whose crest is the
+        # world's own copy (gone) gets new kit colours: the kits alone, its crest stays as it is
+        out = os.path.join(tmp, "livecpk", "_FL26Test2")
+        os.makedirs(out)
+        with open(os.path.join(out, "fl26world.txt"), "w") as f:
+            f.write("world _FL26Test2\n")
+        a = plan([gone, None, None], ["stripes #ff0000 #ffffff #ff0000", "", ""])
+        B.pictures(a, out, base, log=lambda t: None, gone=set())
+        own = os.path.join(out, B.crest_files(901)[0])
+        with open(own, "wb") as f:                 # the author's crest, as the zip brought it
+            f.write(b"the world's own crest")
+        with open(os.path.join(out, "leaguebuilder-plan.json"), "w", encoding="utf-8") as f:
+            json.dump(a, f)
+        B.write_manifest(out)
+        B.write_input(out, key(a), a, base, nokits(a))
+        n0 = made["n"]
+        b = plan([gone, None, None], ["hoops #0000ff #ffff00 #0000ff", "", ""])
+        log = []
+        got = B.pictures_only(given(b), base, None, out, key(b), log.append, nokits(b))
+        ok("new kit colours of a club with the world's own crest: no full Build (%s)" % log[-1:], got)
+        ok("its crest is the world's own still, byte for byte", read(own) == b"the world's own crest")
+        ok("its kit was made again with the new colours", made["n"] == n0 + 1 and
+           open(os.path.join(out, mkkits.TEAM_DIR, "901", "kit.bin")).read() == "hoops #0000ff #ffff00 #0000ff")
+        ok("the crest is still noted as gone", set(B.crest_files(901)) <= set(json.load(open(os.path.join(out, B.INPUT)))["gone"]))
+        # ... and with that copy not in the world any more: a full Build, as before
+        for r in B.crest_files(901):
+            if os.path.exists(os.path.join(out, r)):
+                os.remove(os.path.join(out, r))
+        c = plan([gone, None, None], ["stripes #00ff00 #000000 #00ff00", "", ""])
+        log = []
+        got = B.pictures_only(given(c), base, None, out, key(c), log.append, nokits(c))
+        ok("the world's own crest missing from the world: a full Build (%s)" % log[-1:],
+           not got and any("not on this PC" in l for l in log))
     finally:
         B.build_kits = real_build_kits
         shutil.rmtree(tmp, ignore_errors=True)
