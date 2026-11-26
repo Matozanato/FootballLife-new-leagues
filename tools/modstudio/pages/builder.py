@@ -5251,12 +5251,14 @@ class AfterBuild(QDialog):
         top = QLabel(_("BUILD FINISHED · %d s") % info.get("secs", 0))
         top.setObjectName("eyebrow")
         v.addWidget(top)
-        t = QLabel(_("%s is installed.") % info["world"])
+        # 26.11.2026 (the exe test of 242959dd): the last place still saying "_FL26Megapack is installed."
+        shown = shown_world(getattr(parent, "app", None), info["world"])
+        t = QLabel(_("%s is installed.") % shown)
         t.setObjectName("bigtitle")
         t.setWordWrap(True)
         v.addWidget(t)
         running = info["running"] if "running" in info else Game.running()[0]   # (Build's worker asked)
-        steps = [("ok", _("World built"), info["world"]),
+        steps = [("ok", _("World built"), shown),
                  ("ok", _("Leagues and clubs"), _("%d leagues · %d new clubs") % (info["leagues"], info["clubs"])),
                  ("ok", _("Modules installed and switched on"), _("version %s") % VERSION),
                  ("ok", _("In the game"), _("switched on in sider.ini"))]

@@ -14,7 +14,9 @@ Checked, without a game (a stand-in SiderAddons in a temp folder):
   - saves.label: the pack's with a game, the folder's without, "the game without a world" for none;
   - saves.Switch.ask_text names GigaPack 1.0, never _FL26Megapack, and still the save folder;
   - checks.ready_check: "The world GigaPack 1.0 is installed";
-  - the header and Overview set the box from worlds.shown and keep the folder in the tip (source).
+  - the header and Overview set the box from worlds.shown and keep the folder in the tip (source);
+  - the Build finished window: "GigaPack 1.0 is installed." and its World built row (the exe test
+    of 242959dd still showed _FL26Megapack there).
 """
 import os, shutil, sys, tempfile
 from types import SimpleNamespace
@@ -92,6 +94,20 @@ try:
     src = open(os.path.join(HERE, "modstudio", "pages", "overview.py"), encoding="utf-8").read()
     ok("Overview's world box: the pack's name, the folder in its tip",
        'st["world"].set(pack or w, "info"' in src)
+
+    # the Build finished window (AfterBuild): its title line and "World built" row
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication, QWidget, QLabel
+    qa = QApplication.instance() or QApplication([])
+    from modstudio.pages.builder import AfterBuild
+    parent = QWidget()
+    parent.app = app
+    d = AfterBuild(parent, {"world": "_FL26Megapack", "secs": 1745, "leagues": 317, "clubs": 4494,
+                            "running": False, "edit": None})
+    texts = [l.text() for l in d.findChildren(QLabel)]
+    ok("Build finished: 'GigaPack 1.0 is installed.' and World built GigaPack 1.0 (%s)" % texts[:4],
+       "GigaPack 1.0 is installed." in texts and "GigaPack 1.0" in texts
+       and not any("_FL26Megapack" in x for x in texts))
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 
