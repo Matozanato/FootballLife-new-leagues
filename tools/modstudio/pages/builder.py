@@ -3505,7 +3505,8 @@ class NewLeagues(BuilderPage):
         self.action("Add lower tier", self.add_lower, tip="A new league one division below the selected one: "
                     "same country, clubs and format, with promotion and relegation between the two")
         self.action("Edit", self.edit)
-        self.action("Remove", self.remove, "danger")
+        self.action("Remove", self.remove, "danger", tip="Several leagues at once: Ctrl+click or Shift+click "
+                    "them (Ctrl+A for all), then Remove or the Delete key")
         self.action("Pre-season cups", self.preseason, tip="Friendly knockouts of 4 or 8 invited clubs in "
                     "July, before the season")
         self.action("Cups of the game's countries", self.game_cups, tip="A league cup (the Carabao Cup) for "
@@ -3613,6 +3614,8 @@ class NewLeagues(BuilderPage):
         r = self.project.recipe
         self.world.setText(r.get("world", ""))
         cur = self.selected()
+        # antonimus_ 25.11.2026: after Remove the list jumped back to its top -- it stays where it was
+        top = self.tree.verticalScrollBar().value()
         self.tree.clear()
         items, boxes = [], []
         names = dict(self.project.parents)
@@ -3665,8 +3668,11 @@ class NewLeagues(BuilderPage):
         # combos: the rows on screen now, the rest while the window goes on answering
         self.tree.addTopLevelItems(items)
         in_steps(self, "places", boxes)
-        if cur is not None and cur < self.tree.topLevelItemCount():
-            self.tree.setCurrentItem(self.tree.topLevelItem(cur))
+        n = self.tree.topLevelItemCount()
+        if cur is not None and n:
+            # the row a removed league was on: the next league, or the last one
+            self.tree.setCurrentItem(self.tree.topLevelItem(min(cur, n - 1)))
+        self.tree.verticalScrollBar().setValue(top)
         clubs = sum(B.new_club_count(L) for L in r["leagues"])
         self.foot.setText(_("%d new leagues, %d new clubs.") % (len(r["leagues"]), clubs)
                           + ("   " + _("Saved in: %s") % self.project.path if self.project.path else ""))
