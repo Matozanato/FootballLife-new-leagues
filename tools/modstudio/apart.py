@@ -18,13 +18,14 @@ def _low():
         pass
 
 
-def _child(conn, preferred, args):
+def _child(conn, preferred, args, edited=None, lang=None):
     _low()
     import leaguebuilder as B
     import siderdir
     siderdir.PREFERRED = preferred
+    log = lambda t: conn.send(("log", str(t)))
     try:
-        B.build(*args, log=lambda t: conn.send(("log", str(t))))
+        B.build(*args, log=log, before_full=(lambda: _copy_first(args, edited, lang, log)) if edited else None)
     except BaseException as e:
         tb = traceback.format_exc()
         try:
@@ -36,6 +37,25 @@ def _child(conn, preferred, args):
     conn.close()
 
 
+def _copy_first(args, world, lang, log):
+    """the copy of an edited world before its full Build (worlds.backup "built"), in the build
+    process. 26.11.2026 (scaleconvos: 3.5 hours of a slow disk on "building ...", nothing said, and
+    Mod Studio closed as stuck; jibibi, mato: no whole Build for a few logos or kits): the megabytes
+    copied are told as they go, and a Build that only draws pictures or makes kits again
+    (leaguebuilder.pictures_only) makes no copy of all of the world -- build() calls this only
+    before a full Build"""
+    from . import worlds
+    from .game import Game
+    if lang:
+        try:
+            from . import i18n
+            i18n.set_language(lang)
+        except Exception:
+            pass
+    log("a copy of %s before this Build, all of it (Restore points > Put this copy back) ..." % world)
+    log("a copy of %s before this Build: %s" % (world, worlds.backup(Game(args[2]), world, "built", log=log)))
+
+
 class ChildError(Exception):
     """the build process's own traceback, chained under the exception it raised"""
 
@@ -45,16 +65,22 @@ def build(pl, base, game, replace, log):
     exception (BuildError, a refused write ...) come back as if it ran here.
     A world from a zip made editable on this PC (worlds.make_editable) goes into a world backup
     first, all of it (Restore points > Put this copy back): it is someone else's world, and a
-    Build changes it in place"""
+    Build changes it in place -- in the build process, and not for a Build of pictures or kits
+    alone (_copy_first)"""
     import siderdir
     from . import worlds
     from .game import Game
     g = Game(game)
-    if replace and worlds.edited_world(g, pl.get("world")):
-        log("a copy of %s before this Build: %s" % (pl["world"], worlds.backup(g, pl["world"], "built")))
+    edited = pl["world"] if replace and worlds.edited_world(g, pl.get("world")) else None
+    try:
+        from . import i18n
+        lang = getattr(i18n, "CODE", None)
+    except Exception:
+        lang = None
     ctx = multiprocessing.get_context("spawn")
     here, there = ctx.Pipe(duplex=False)
-    p = ctx.Process(target=_child, args=(there, siderdir.PREFERRED, (pl, base, game, replace)), daemon=True)
+    p = ctx.Process(target=_child, args=(there, siderdir.PREFERRED, (pl, base, game, replace), edited, lang),
+                    daemon=True)
     p.start()
     there.close()
     try:

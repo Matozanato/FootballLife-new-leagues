@@ -6878,7 +6878,7 @@ def write_managers(pl, base, db, raw, min_id, game, world, log=print):
     return bytearray(teams)
 
 
-def build(pl, base, game, replace=False, log=print):
+def build(pl, base, game, replace=False, log=print, before_full=None):
     flpaths.use_game(game, siderdir.find(game))   # the exe readers (caltab, region headings) look here
     use_game(game)                                # the caps of that game: Mod Studio builds in a new process
     use_squad(pl)                                 # World options > Players per new club
@@ -6891,11 +6891,15 @@ def build(pl, base, game, replace=False, log=print):
     tmp = out + ".building"
     conf_logos_kept(pl, out)
     laps, clock = [], [time.time()]
-    key = input_key(pl, base, game)
-    if replace and os.path.exists(out) and pictures_only(pl, base, game, out, key, log):
+    key, key_nk = input_key(pl, base, game), input_key(pl, base, game, kits=False)
+    if replace and os.path.exists(out) and pictures_only(pl, base, game, out, key, log, key_nk):
         if is_live(pl["world"], game):
             switch_on(pl["world"], game, log, redraw=True)
         return out
+    if before_full:
+        # 26.11.2026: Mod Studio's copy of an edited world (apart.py) -- only for a full Build, which
+        # changes all of it; pictures_only changes no more than the pictures and kits it names
+        before_full()
     # 18.11.2026 evening (rowkeep.py): a world shared before keeps that version's competition rows
     ledger = ledger_of(pl)
     layout = prev_layout(pl, ledger, out, log)
@@ -7683,7 +7687,7 @@ def build(pl, base, game, replace=False, log=print):
     import lbtrophies
     lbtrophies.build(pl, tmp, db, log, siderdir.find(game), out)   # FL 2027: variants too
     log("  " + worldgame.stamp(tmp, game_name(game)))   # what Install mods and fl26gameguard.lua read (07.11.)
-    write_input(tmp, key, pl, base)       # an edit of pictures alone next time draws just those
+    write_input(tmp, key, pl, base, key_nk)   # an edit of pictures (or kits) alone next time redoes just those
     md5s = {}
     hashes = write_manifest(tmp, known, md5s)   # before keep_added: what this Build wrote, not what it kept
     if os.path.exists(out):
@@ -7890,19 +7894,28 @@ def is_picture(v):
     return isinstance(v, str) and v.lower().endswith(PIC_EXT)
 
 
-def input_key(pl, base, game):
+KIT_KEYS = ("club_kits", "club_away_kits", "club_third_kits", "kit_folders")   # a league's kits in the plan
+
+
+def input_key(pl, base, game, kits=True):
     """one hash of everything a Build reads but the pictures: the plan before Build with each
     picture as "<pic>" and without the ids of the last Build (prev_*: they come from the world
     being built again, which they give back), the game's tables, its exe, the other mods'
-    UniformParameter.bin and the Build's code"""
+    UniformParameter.bin and the Build's code.
+    kits=False: the leagues' kits (KIT_KEYS) left out too -- the key a Build of new kits alone
+    has in common with the last one (pictures_only's kits).
+    26.11.2026 (jibibi, mato: "opcenito je glupo za neke stvari raditi kompletni build"): a club's
+    crest and a league's logo count as a picture whether there is one or not -- a club given its
+    first crest was a full Build of the GigaPack, 20 minutes"""
     import hashlib
     h = hashlib.sha1()
+    skip = ("prev_teams", "prev_names", "prev_cup_ids", "prev_clubs", "retired_tids", "prev_club_keys", "id_spent",
+            "id_notes", "prev_swaps", "id_check") + (() if kits else KIT_KEYS)
 
     def strip(v):
         if isinstance(v, dict):
-            return {k: strip(x) for k, x in v.items() if k not in ("prev_teams", "prev_names", "prev_cup_ids", "prev_clubs", "retired_tids",
-                                                                 "prev_club_keys", "id_spent", "id_notes",
-                                                                 "prev_swaps", "id_check")}
+            return {k: ("<pics>" if k == "club_crests" else "<pic>" if k in ("logo", "flag") and not v[k] else strip(x))
+                    for k, x in v.items() if k not in skip}
         if isinstance(v, (list, tuple)):
             return [strip(x) for x in v]
         return "<pic>" if is_picture(v) else v
@@ -7947,7 +7960,7 @@ def job_signature(job):
     return json.loads(json.dumps([fn, a, list(rels)], default=str))
 
 
-def write_input(root, key, pl, base):
+def write_input(root, key, pl, base, key_nokits=None):
     """the record pictures_only reads: the key of the plan Build was given, and the picture jobs
     of the plan it made (picture_jobs needs the clubs' ids). "gone": the files of the pictures whose
     source is not on this PC: the world keeps its own there (keep_added), which a job does not draw.
@@ -7964,8 +7977,8 @@ def write_input(root, key, pl, base):
         except OSError:
             pass
     with open(os.path.join(root, INPUT), "w", encoding="utf-8", newline="\n") as f:
-        json.dump({"format": INPUT_FORMAT, "key": key, "code": code_stamp(), "jobs": [job_signature(j) for j in jobs],
-                   "gone": sorted(gone), "stats": stats}, f)
+        json.dump({"format": INPUT_FORMAT, "key": key, "key_nokits": key_nokits, "code": code_stamp(),
+                   "jobs": [job_signature(j) for j in jobs], "gone": sorted(gone), "stats": stats}, f)
 
 
 def carry_pictures(src, dst):
@@ -7985,12 +7998,19 @@ def carry_pictures(src, dst):
                 carry_pictures(v, dst[i])
 
 
-def pictures_only(pl, base, game, out, key, log=print):
+def pictures_only(pl, base, game, out, key, log=print, key_nokits=None):
     """17.10. (Vicentico: 20 minutes to give one cup a new name and logo): when nothing has changed
     since the world's last Build but pictures (logos, crests, flags), draws only those again, in
     the world folder, and returns True; False when a full Build is needed. A picture someone put
     in the world by hand stays while the Build draws the same one there as the last time
-    (keep_added's rule)."""
+    (keep_added's rule).
+    26.11.2026 (jibibi, mato: "za dresove isto"): kits too -- when nothing but pictures and the
+    leagues' kits (KIT_KEYS) changed (key_nokits), the kits are made again (build_kits, in a folder of
+    their own, then put in place of the last Build's) with the crests drawn in their colours.
+    And a world from a zip (the GigaPack made editable) no longer needs a full Build when a club's
+    crest, which was the world's own copy ("gone": its picture is on the PC the recipe was made
+    on), gets a picture of this PC. When a full Build is needed, the log says why, and the world
+    is as it was (all is drawn and made in folders of their own first)."""
     import lbassets
     try:
         with open(os.path.join(out, INPUT), encoding="utf-8") as f:
@@ -7999,21 +8019,33 @@ def pictures_only(pl, base, game, out, key, log=print):
             built = bigjson.load(f)
     except (OSError, ValueError):
         return False
-    if last.get("format") != INPUT_FORMAT or last.get("key") != key:
+
+    def full(why):
+        log("a full Build: %s" % why)
         return False
+    if last.get("format") != INPUT_FORMAT:
+        return full("the last Build was made by another version of Mod Studio")
+    kits = last.get("key") != key
+    if kits and not (key_nokits and last.get("key_nokits") == key_nokits):
+        return full("more than pictures and kits changed since the last Build (or the game, its tables, "
+                    "another mod's kits or Mod Studio)")
     carry_pictures(pl, built)              # the same plan but for its pictures: the last Build's ids
+    if kits and not carry_kits(pl, built):
+        return full("the leagues are not the last Build's")
     gone = set()
     jobs, _flags, _n = picture_jobs(built, base, lambda *a: None, gone)
-    if sorted(gone) != (last.get("gone") or []):
-        return False                       # a picture went missing or came back: keep_added decides
+    was_gone = set(last.get("gone") or [])
+    if not gone <= was_gone:
+        return full("a picture went missing since the last Build")   # keep_added decides
     sigs = [job_signature(j) for j in jobs]
     old = last.get("jobs") or []
     if len(old) != len(sigs) or any(o[0] != n[0] or o[2] != n[2] for o, n in zip(old, sigs)):
-        return False
-    changed = [j for o, n, j in zip(old, sigs, jobs) if o != n]
+        return full("pictures were added or taken out, not only changed")
+    back = was_gone - gone                 # a picture of the same path now on this PC: drawn from it
+    changed = [j for o, n, j in zip(old, sigs, jobs) if o != n or back & set(j[2])]
     touched = {r for j in changed for r in j[2]}
     if touched & gone:
-        return False
+        return full("a changed picture is not on this PC")
     ours = {}
     try:
         with open(os.path.join(out, MANIFEST), encoding="utf-8") as f:
@@ -8022,19 +8054,34 @@ def pictures_only(pl, base, game, out, key, log=print):
                 if rel:
                     ours[rel] = h
     except OSError:
-        return False
+        return full("the world has no record of the files its last Build wrote")
     if not touched <= set(ours):
-        return False
+        return full("a picture to draw again is not one the last Build wrote")
     work = out + ".pictures"
     if os.path.exists(work):
         shutil.rmtree(work)
-    kept = 0
+    kept, kit_files = 0, 0
     try:
         for fn, args, rels in jobs:          # in order: a later job may draw over an earlier one
             if touched & set(rels):
                 getattr(lbassets, fn)(work, *args)
         if any(not os.path.isfile(os.path.join(work, r)) for r in touched):
-            return False
+            return full("a picture could not be drawn")
+        if kits:
+            kw = work + "-kits"
+            if os.path.exists(kw):
+                shutil.rmtree(kw)
+            try:
+                try:
+                    made = build_kits(built, kw, base, game, log,
+                                      team_bin=os.path.join(out, "common", "etc", "pesdb", "Team.bin"))
+                except Exception as e:     # BuildError of mkkits: the full Build says it as before
+                    return full("the kits could not be made on their own (%s)" % str(e).strip()[:200])
+                if not made:
+                    return full("the kits could not be made on their own")
+                kit_files = _put_kits(kw, out, ours)
+            finally:
+                shutil.rmtree(kw, ignore_errors=True)
         for rel in sorted(touched):
             src, dst = os.path.join(work, rel), os.path.join(out, rel)
             h = file_hash(src)
@@ -8049,13 +8096,54 @@ def pictures_only(pl, base, game, out, key, log=print):
     json.dump(built, open(os.path.join(out, "leaguebuilder-plan.json"), "w", encoding="utf-8"), indent=1)
     with open(os.path.join(out, MANIFEST), "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(r + ("\t" + h if h else "") for r, h in sorted(ours.items())) + "\n")
-    write_input(out, key, built, base)
+    write_input(out, key, built, base, key_nokits)
     worldgame.stamp(out, game_name(game))  # a world built before 07.11. gets its game line too
     if os.path.exists(os.path.join(out, ".modstudio")):
         os.remove(os.path.join(out, ".modstudio"))
-    log("only pictures changed since the last Build: %d drawn again (%d files)%s, the rest of %s left as it was"
-        % (len(changed), len(touched), ", %d kept as put in by hand" % kept if kept else "", out))
+    log("only %s changed since the last Build: %d drawn again (%d files)%s%s, the rest of %s left as it was"
+        % ("pictures and kits" if kits else "pictures", len(changed), len(touched),
+           ", %d kept as put in by hand" % kept if kept else "",
+           ", the kits made again (%d files)" % kit_files if kits else "", out))
     return True
+
+
+def carry_kits(src, dst):
+    """the leagues' kits (KIT_KEYS) of plan src into dst, the plan the last Build wrote, league by
+    league; False when the two do not have the same leagues"""
+    for part in ("leagues", "others"):
+        a, b = src.get(part) or [], dst.get(part) or []
+        if len(a) != len(b):
+            return False
+        for s_, d_ in zip(a, b):
+            if s_.get("name") != d_.get("name") or len(s_.get("teams") or []) != len(d_.get("teams") or []):
+                return False
+            for k in KIT_KEYS:
+                if k in s_:
+                    d_[k] = list(s_[k] or [])
+                else:
+                    d_.pop(k, None)
+    return True
+
+
+def _put_kits(kw, out, ours):
+    """the kits made in kw in place of the last Build's in out: under mkkits.TEAM_DIR and
+    TEXTURE_DIR, the files the last Build wrote there (the manifest, ours) go, the new ones come
+    in; a file someone put there by hand stays. ours is brought up to date. Returns the files put"""
+    import mkkits
+    dirs = (mkkits.TEAM_DIR + "/", mkkits.TEXTURE_DIR + "/")
+    new = {r for r in built_files(kw) if r.startswith(dirs)}
+    for rel in [r for r in ours if r.startswith(dirs) and r not in new]:
+        try:
+            os.remove(os.path.join(out, rel))
+        except OSError:
+            pass
+        del ours[rel]
+    for rel in sorted(new):
+        dst = os.path.join(out, rel)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        os.replace(os.path.join(kw, rel), dst)
+        ours[rel] = file_hash(dst) if picture(rel) else ""     # as write_manifest records it
+    return len(new)
 
 
 EDITED = ".modstudio-edited"              # modstudio.worlds.EDITED
@@ -9872,14 +9960,22 @@ def pictures(pl, root, base, log=print, game=None, gone=None, old=None, known=No
         ", %d country flags" % len(flags) if flags else "",
         " (%d drawn, %d as the last Build's)" % (sum(1 for j in jobs if not same.keys() >= set(j[2])),
                                                   sum(1 for j in jobs if same.keys() >= set(j[2]))) if same else ""))
+    build_kits(pl, root, base, game, log)
+
+
+def build_kits(pl, root, base, game=None, log=print, team_bin=None):
+    """the new clubs' kits (tools/mkkits.py) into root: their kit definitions, UniformParameter.bin
+    and UniColor.bin under mkkits.TEAM_DIR, Kit Server kits worn in the menus under
+    mkkits.TEXTURE_DIR. team_bin: the world's Team.bin when root is not the world (pictures_only's
+    kits, drawn in a folder of their own). Returns True when kits were written"""
     if not any(p["teams"] for p in pl["leagues"] + (pl.get("others") or [])):
-        return
+        return False
     plain = bool(pl.get("editable_kits"))
     unipar = kits_for(base, game)
     if not unipar:
         log("  WARNING: no kits file (UniformParameter.bin) beside the tables, none unpacked from the game and "
             "no mod that has one: the new clubs get no kit (Unpack from game, then Build again)")
-        return
+        return False
     if unipar != kits_file(base):
         log("  kits drawn on %s (the tables folder has no UniformParameter.bin beside it)" % unipar)
     import mkkits
@@ -9889,8 +9985,8 @@ def pictures(pl, root, base, log=print, game=None, gone=None, old=None, known=No
         ours += [tid for k, tid in enumerate(p["teams"]) if k not in gp]
         ours += [g["swap_id"] for g in gp.values() if isinstance(g.get("swap"), dict) and g.get("swap_id")]
     if not ours:
-        return
-    args = ["mkkits.py", "--team-bin", os.path.join(root, "common", "etc", "pesdb", "Team.bin"),
+        return False
+    args = ["mkkits.py", "--team-bin", team_bin or os.path.join(root, "common", "etc", "pesdb", "Team.bin"),
             "--unipar", unipar, "--root", root, "--archive", "--clubs", ",".join(map(str, ours)),
             "--fill"]               # clubs another editor added get a kit too (Discord 12.10.)
     over = other_uniforms(game)
@@ -9924,7 +10020,7 @@ def pictures(pl, root, base, log=print, game=None, gone=None, old=None, known=No
                 "on: Kit Server does not dress a club with a plain kit, so those kits are not worn. To wear "
                 "them, untick Plain kits on the Build page and Build again (B120)"
                 % (len(dressed), ", ".join(map(str, dressed[:8])) + (" ..." if len(dressed) > 8 else "")))
-        return
+        return True
     colours = kit_colours(pl, game)
     if colours:
         cj = os.path.join(root, "kit-colours.json.tmp")
@@ -9959,6 +10055,7 @@ def pictures(pl, root, base, log=print, game=None, gone=None, old=None, known=No
     said = next((l.strip() for l in buf.getvalue().splitlines() if "in the menus too" in l), None)
     if said:
         log("  kits: " + said)
+    return True
 
 
 def served_kits(game):

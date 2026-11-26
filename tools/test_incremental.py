@@ -141,7 +141,10 @@ def main(base):
         ok("B239: ... and the world's own logo stays (%d files)" % len(logos),
            logos and all(B.file_hash(os.path.join(world(fast), r)) == h for r, h in logos.items()))
         said = build(base, fast, recipe(p3, ("Renamed FC",) + ("",) * 9))
-        ok("B239: the logo back on this PC: a full Build (keep_added decides)", "only pictures changed" not in said)
+        # 26.11.2026 (jibibi, mato: no whole Build for a few logos): the logo back on this PC is drawn
+        # from its picture, as a full Build would (and c0, back from p4b's to p3's), nothing else
+        ok("the logo back on this PC: only it and the crest back to p3's drawn",
+           "only pictures changed since the last Build: 2 drawn again" in said)
 
         # a picture added where there was none: what the plan holds changes -- a full Build
         p5 = dict(p3)
@@ -149,7 +152,8 @@ def main(base):
         r5["leagues"][0]["club_crests"][4] = png(os.path.join(pics_dir, "c4.png"), (10, 10, 10, 255))
         build(base, fast, recipe(p3, ("Renamed FC",) + ("",) * 9))
         said = build(base, fast, r5)
-        ok("a crest where the club had none: a full Build", "only pictures changed" not in said)
+        ok("a crest where the club had none: only it drawn (26.11.2026)",
+           "only pictures changed since the last Build: 1 drawn again" in said)
 
         # mato 09.11. (jibibi: 27 minutes for two leagues added): a full Build copies the pictures
         # the last one drew from the same jobs, draws only the rest, and makes the same world
