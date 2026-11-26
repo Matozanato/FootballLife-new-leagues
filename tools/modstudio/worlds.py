@@ -86,6 +86,20 @@ def _root_lines(game, lines, world):
     return out
 
 
+def shown(game, world, recipe=None):
+    """the name a world goes by on screen: its pack's ("GigaPack 1.0", pack_name) when it has one,
+    else the folder's. The folder (_FL26Megapack) stays what it is -- careers, ids and the pack's
+    Update go by it (mato 21.11.2026) -- but on screen it read as the old Megapack (mato 26.11.:
+    "malo me muci kaj nam se gigapack pojavljuje kao fl26megapack"). Never fails: the folder's name
+    when the pack's cannot be read"""
+    if not world:
+        return world
+    try:
+        return pack_name(game, world, recipe) or world
+    except Exception:
+        return world
+
+
 def pack_name(game, world, recipe=None):
     """the name of the pack a world is ("GigaPack 1.0"), shown in its place wherever the world is
     shown (the folder's name, _FL26Megapack, stays what it is): the open recipe's pack_version

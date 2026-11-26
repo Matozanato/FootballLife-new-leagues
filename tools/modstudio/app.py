@@ -977,11 +977,16 @@ class Main(QMainWindow):
         else:
             st["sider"].set("—", "", "")
         live = self.project.live_worlds() if g.ok() else []
+        # the pack's name ("GigaPack 1.0"), the folder (_FL26Megapack) in the tip (worlds.shown)
+        from modstudio import worlds as WL
+        seen = [WL.shown(g, w, self.project.recipe) for w in live]
+        where = "\n".join("livecpk\\" + w for w in live)
         if len(live) > 1:
-            st["world"].set(", ".join(live), "err", _("%d worlds are in the game; only one should be") % len(live))
+            st["world"].set(", ".join(seen), "err", _("%d worlds are in the game; only one should be") % len(live)
+                            + "\n" + where)
             bad.append(_("%d worlds are switched on; only one should be") % len(live))
         elif live:
-            st["world"].set(live[0], "info", _("The world switched on in the game"))
+            st["world"].set(seen[0], "info", _("The world switched on in the game") + "\n" + where)
         else:
             st["world"].set(_("none"), "", _("No world of yours is switched on in the game"))
         # Mod Studio's modules: the count, or the files that are not right, by name

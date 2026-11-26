@@ -65,7 +65,12 @@ def folder_of(world, r=None):
     return os.path.join(r or root(), name_of(world))
 
 
-def label(world):
+def label(world, game=None):
+    """a world as the texts name it: its pack's name ("GigaPack 1.0", worlds.shown) when a game is
+    given, the folder's otherwise"""
+    if world and game is not None:
+        from . import worlds
+        return worlds.shown(game, world)
     return world or _("the game without a world")
 
 
@@ -358,7 +363,7 @@ class Switch:
         old, r = self.old(), self.r or root()
         has = os.path.isdir(folder_of(self.new, r))
         return _("Master League careers: those of %s are kept in %s; %s %s.") % (
-            label(old), name_of(old), label(self.new),
+            label(old, self.game), name_of(old), label(self.new, self.game),
             _("gets its own back") if has else _("starts with its own (none yet)"))
 
     def note(self):
@@ -368,15 +373,15 @@ class Switch:
             return ""
         text = _("Each world now keeps its own Master League careers. Your careers of %s are kept in %s "
                  "(in %s); %s starts with its own. Put %s back in the game and its careers come back.") % (
-            label(res["old"]), name_of(res["old"]), res["root"], label(res["new"]), label(res["old"]))
+            label(res["old"], self.game), name_of(res["old"]), res["root"], label(res["new"], self.game), label(res["old"], self.game))
         if not res["fresh"]:
             text = _("Each world now keeps its own Master League careers. Your careers of %s are kept in %s "
                      "(in %s); %s gets its own careers back from %s.") % (
-                label(res["old"]), name_of(res["old"]), res["root"], label(res["new"]), name_of(res["new"]))
+                label(res["old"], self.game), name_of(res["old"]), res["root"], label(res["new"], self.game), name_of(res["new"]))
         # B155 (pepponeee98 18.10.): the Edit data goes with the careers, and a world starting with
         # an empty save has none -- said nowhere, so an Edit made for every world looked lost
         text += "\n\n" + _("Your Edit data (EDIT00000000) goes with the careers too: it stays with %s.") % (
-            label(res["old"]))
+            label(res["old"], self.game))
         if res.get("backup"):
             text += "\n\n" + _("A copy of your save folder as it was is in %s.") % res["backup"]
         return text + "\n\n" + _("You can turn this off in Settings.")

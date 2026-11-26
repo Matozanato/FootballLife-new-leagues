@@ -12,7 +12,7 @@ from .. import installer as I, saves, theme
 from ..i18n import _
 from ..roots import human
 from ..ui import (Page, Fold, section, hint, row, ask, error, info, run_job, can_write, denied, save_switch, save_note,
-                  next_turn)
+                  next_turn, shown_world)
 
 ROW = Qt.UserRole
 KIND = {"root": "Content folder (livecpk)", "content": "Content server files", "module": "Lua module",
@@ -659,7 +659,7 @@ class Install(Page):
             for w in older:                       # the older version out first, not copied over
                 old = os.path.join(self.app.game.livecpk_dir, w)
                 picked[w] = (lbstadiums.load_edits(old), lbstadiums.load_game(old))
-                progress(_("Taking out the %s you had") % w)
+                progress(_("Taking out the %s you had") % shown_world(self.app, w))
                 I.replace_world(self.app.game, ini, w, log=log.append, kept=kept, relinked=relinked)
             inst = I.Installer(self.app.game, ini, name, log=log.append, replace_lines=repl, comps=comps,
                                keep_lines=relinked,
@@ -735,7 +735,7 @@ class Install(Page):
     def ask_update(self, world, up, yours):
         """the box of an Update (update_check ok): True on Update"""
         from PySide6.QtWidgets import QMessageBox
-        text = (_("Update %s: %s.") % (world, update_words(up)) + "\n\n" +
+        text = (_("Update %s: %s.") % (shown_world(self.app, world), update_words(up)) + "\n\n" +
                 _("Your careers stay: your saves and the world's save folder are not touched, and the version "
                   "you have is replaced by this one, which keeps every club, league, cup and player id a career "
                   "of it holds. What a running career shows of this version's changes is not checked in the "
@@ -774,8 +774,8 @@ class Install(Page):
         sw = getattr(self, "save_sw", None)
         if sw is None or sw.new != w:
             sw = saves.Switch(self.app.settings, game, w)
-        self.app.busy(True, _("Switching %s on") % w)
-        clock = self.ticking(_("Switching %s on") % w)
+        self.app.busy(True, _("Switching %s on") % shown_world(self.app, w))
+        clock = self.ticking(_("Switching %s on") % shown_world(self.app, w))
 
         def job(progress):
             def say(t):
@@ -854,7 +854,7 @@ class Install(Page):
             if denied(self, tb):
                 return
             why = re.sub(r"^(?:\w+\.)*\w*(?:Error|Exception): ", "", tb.strip().splitlines()[-1])
-            error(self, "Import your world", _("%s is installed, but switching it on stopped:") % w + "\n\n" + why
+            error(self, "Import your world", _("%s is installed, but switching it on stopped:") % shown_world(self.app, w) + "\n\n" + why
                   + "\n\n" + _("On Home press Install now, then in My world press Activate on this world."))
         run_job(job, over, failed, progress=clock.step)
 
@@ -870,24 +870,25 @@ class Install(Page):
         # what this install kept of the person's files, and where: the banner that said it is
         # replaced below, so the last banner and the box say it again (once: a later check does not)
         kept, self.kept_note = getattr(self, "kept_note", ""), ""
+        name = shown_world(getattr(self, "app", None), w)     # "GigaPack 1.0", not its folder
         if bad:
             # the banner stays after the box is closed: its link shows the list again (Novarama,
             # beta 15.10.: "see what to fix -- where?")
             self.fix_text = text + ("\n\n" + kept if kept else "")
-            self.say(_('%s is installed, but not ready to play yet: <a href="fix">see what to fix</a>.') % w
+            self.say(_('%s is installed, but not ready to play yet: <a href="fix">see what to fix</a>.') % html.escape(name)
                      + ("<br>" + html.escape(kept).replace("\n", "<br>") if kept else ""), "err")
             self.show_fix()
         elif getattr(self, "updating", False):
             # 17.11.2026: an Update -- the careers go on; the old Edit save is the career's, left as it is
             self.say(_("%s is updated and ready to play. Press Start the game and load your career, or start "
-                       "a new Master League.") % w + ("\n" + kept if kept else ""), "ok")
+                       "a new Master League.") % name + ("\n" + kept if kept else ""), "ok")
             self.what.setText(_("\u2713 Updated: press Start the game and load your career"))
             info(self, _("Ready to play"), text + "\n\n" +
                  _("Press Start the game and load your career: it goes on with this version. For all that is "
                    "new in it, start a new Master League. No Build needed.")
                  + ("\n\n" + kept if kept else ""))
         else:
-            self.say(_("%s is ready to play. Press Start the game and start a new Master League.") % w
+            self.say(_("%s is ready to play. Press Start the game and start a new Master League.") % name
                      + ("\n" + kept if kept else ""), "ok")
             self.what.setText(_("\u2713 Ready to play: press Start the game and start a new Master League"))
             info(self, _("Ready to play"), text + "\n\n" +

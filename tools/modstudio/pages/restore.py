@@ -9,6 +9,7 @@ from .. import backups, factory, saves as SV, worlds as WL
 from ..i18n import _
 from ..roots import human
 from ..ui import Page, section, hint, row, ask, error, info, run_job, can_write, denied
+from ..ui import shown_world
 
 ROW = Qt.UserRole
 WORLDS = "<worlds>"           # the "only" choice that lists the world backups (Content folders > Delete / Rename world)
@@ -350,7 +351,7 @@ class Restore(Page):
                           % (w, saves.name_of(inf.get("new", ""))) + "\n\n" + str(e))
         self.app.bus.ini_changed.emit()
         self.app.bus.content_changed.emit()
-        self.say(_("%s is back.") % w, "ok")
+        self.say(_("%s is back.") % shown_world(self.app, w), "ok")
         self.refresh()
 
     def restore(self):

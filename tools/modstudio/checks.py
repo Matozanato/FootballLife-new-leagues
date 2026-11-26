@@ -868,7 +868,9 @@ def ready_check(game, world):
     d = os.path.join(game.livecpk_dir, world)
     if not os.path.isfile(os.path.join(d, "fl26world.txt")):
         return [("err", _("%s is not in SiderAddons\\livecpk: install the zip again") % world)]
-    out.append(("ok", _("The world %s is installed") % world))
+    from . import worlds as _WL
+    name = _WL.shown(game, world)
+    out.append(("ok", _("The world %s is installed") % name))
     try:
         from .siderini import SiderIni
         ini = SiderIni.load(game.ini_path)
@@ -884,7 +886,7 @@ def ready_check(game, world):
     if on and live:
         out.append(("ok", _("It is the world in the game")))
     else:
-        out.append(("err", _("It is not in the game: My world > Activate on %s") % world))
+        out.append(("err", _("It is not in the game: My world > Activate on %s") % name))
     state = modules_state(game)
     if state is not None:
         if modules_ok(state):

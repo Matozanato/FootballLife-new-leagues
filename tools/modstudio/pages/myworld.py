@@ -24,6 +24,7 @@ import leaguebuilder as B
 from .. import filecache, installer as I, letgo, procstat, theme, worlds as WL
 from ..i18n import _
 from ..ui import ask, can_write, denied, error, info, next_turn, run_job
+from ..ui import shown_world
 
 PLAN = "leaguebuilder-plan.json"
 # competitions the game has room for: B.W.CID_MAX, read when it is needed -- 255, or 1023 once the
@@ -1153,12 +1154,12 @@ class MyWorld(QWidget):
             self._switching = None
             self.refresh()
             self.app.open_page("Build")              # its log says why
-            error(self, "Switch on", _("%s is not in the game: the log on this page says why.") % w)
+            error(self, "Switch on", _("%s is not in the game: the log on this page says why.") % shown_world(self.app, w))
 
         def opened(found):
             self._switching = None
             note = self.app.open_live_world(found)
-            text = _("%s is in the game now. Start a new Master League with it.") % w
+            text = _("%s is in the game now. Start a new Master League with it.") % shown_world(self.app, w)
             self.app.status(note or text)
             self.refresh()
             if note:
@@ -1204,7 +1205,7 @@ class MyWorld(QWidget):
         for c in self.cards:
             c.setEnabled(not w)
             if w and c.world == w:
-                c.info.setText((_("Renaming %s...") if r else _("Switching %s on")) % w)
+                c.info.setText((_("Renaming %s...") if r else _("Switching %s on")) % shown_world(self.app, w))
             elif not w:
                 c.set_note()
 
@@ -1213,7 +1214,7 @@ class MyWorld(QWidget):
             info(self, "Delete world", LIVE_NO_DELETE() % w)
             return
         if self.app.page("Roots").delete_world(w):
-            self.app.status(_("%s is deleted. Restore points > Put this copy back brings it back.") % w)
+            self.app.status(_("%s is deleted. Restore points > Put this copy back brings it back.") % shown_world(self.app, w))
         self.refresh()
 
     def add(self):

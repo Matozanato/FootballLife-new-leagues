@@ -30,7 +30,7 @@ from ..competition_catalog import set_modern_mode, MODERN_WARNING
 from .. import qualification_data as Q
 from ..backups import snapshot
 from ..ui import Fold, Page, section, hint, row, ask, error, info, run_job, helpmark, helped, can_write, denied_box, denied
-from ..ui import save_switch, save_note, in_steps, next_turn
+from ..ui import save_switch, save_note, in_steps, next_turn, shown_world
 from ..project import is_27
 
 EURO_WORLD = "_FL26Euro"
@@ -5686,8 +5686,8 @@ class Build(BuilderPage):
                               "Start the game and start a new Master League.\n\nBuild makes the world of your own "
                               "leagues and would switch %s off. To build your own leagues, put your own "
                               "world in the game first (My world > Activate), or remove the ready one "
-                              "(My world > More > Import a world zip > Remove).") % (w, w)
-             + "\n\n" + _("To change %s itself: My world > Make it editable...") % w)
+                              "(My world > More > Import a world zip > Remove).") % ((shown_world(self.app, w),) * 2)
+             + "\n\n" + _("To change %s itself: My world > Make it editable...") % shown_world(self.app, w))
         return True
 
     def refresh(self):
@@ -5715,7 +5715,7 @@ class Build(BuilderPage):
         self.pfaces.blockSignals(False)
         built = os.path.exists(os.path.join(g.livecpk_dir, w)) if g.ok() else False
         missing = B.modules_missing(g.folder) if g.ok() else []
-        bits = [_("World %s: %s") % (w, _("built") if built else _("not built yet"))]
+        bits = [_("World %s: %s") % (shown_world(self.app, w), _("built") if built else _("not built yet"))]
         if g.ok():
             # (the same answer as the box at the top: this line said "installed" beside "3 older"
             # there, it only looked at sider.ini; UI tour 11.11.)
@@ -6313,7 +6313,7 @@ class Build(BuilderPage):
         if sw is None:
             return
         text = _("Build %s and put it in the game? Mod Studio's modules are installed too; sider.ini is "
-                 "backed up first.") % w
+                 "backed up first.") % shown_world(self.app, w)
         if sw.ask_text():
             text += "\n\n" + sw.ask_text()
         if not ask(self, "Build and install", text):
@@ -6374,10 +6374,11 @@ class Build(BuilderPage):
         sw = save_switch(self, self.app, w)
         if sw is None:
             return
-        text = _("Put %s in the game (switch it on in sider.ini)?") % w
+        text = _("Put %s in the game (switch it on in sider.ini)?") % shown_world(self.app, w)
         out = [x for x in self.project.live_worlds() if x != w] if world else []
         if out:
-            text += "\n\n" + _("%s goes out of the game; it stays on disk and in My world.") % ", ".join(out)
+            text += "\n\n" + _("%s goes out of the game; it stays on disk and in My world.") % ", ".join(
+                shown_world(self.app, x) for x in out)
         if sw.ask_text():
             text += "\n\n" + sw.ask_text()
         if ask(self, "Switch on", text):
@@ -6393,7 +6394,7 @@ class Build(BuilderPage):
                     save_note(self, sw)
                 if done:
                     done(ok)
-            self.run(go, background=True, after=over, busy=_("Switching %s on") % w)
+            self.run(go, background=True, after=over, busy=_("Switching %s on") % shown_world(self.app, w))
             return True
 
     def switch_with_saves(self, sw, w, log, redraw=False):
@@ -6598,4 +6599,4 @@ class Build(BuilderPage):
                  + ("\n\n" + _("A test zip: its ids are not kept as the version you shared last, and its number "
                                "is not given to another zip.") if trial else ""))
             keep()
-        self.run(go, background=True, done=done, busy=_("Exporting %s...") % w)
+        self.run(go, background=True, done=done, busy=_("Exporting %s...") % shown_world(self.app, w))

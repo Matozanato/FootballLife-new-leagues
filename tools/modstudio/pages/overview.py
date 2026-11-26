@@ -379,7 +379,7 @@ class Overview(Page):
             self.l_source.show()
             built = os.path.join(g.livecpk_dir, w)
             when = time.strftime("%d.%m. %H:%M", time.localtime(os.path.getmtime(built))) if os.path.isdir(built) else "?"
-            st["world"].set(w, "info", _("The world switched on in the game"))
+            st["world"].set(pack or w, "info", _("The world switched on in the game") + "\nlivecpk\\" + w)
             st["world"].setVisible(bool(pack) and pack != w)
             if mine:
                 from leaguebuilder import new_club_count
