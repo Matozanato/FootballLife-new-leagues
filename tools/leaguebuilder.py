@@ -8127,13 +8127,18 @@ def pictures_only(pl, base, game, out, key, log=print, key_nokits=None):
 
 def carry_kits(src, dst):
     """the leagues' kits (KIT_KEYS) of plan src into dst, the plan the last Build wrote, league by
-    league; False when the two do not have the same leagues"""
+    league; False when the two do not have the same leagues.
+    26.11.2026 (the exe test: three kits changed on the GigaPack, "a full Build: the leagues are not
+    the last Build's"): the plan Build is given has no "teams" yet (the full Build gives them), so a
+    league's clubs are counted by "clubs" there, the built plan's by its teams"""
+    def count(L):
+        return len(L["teams"]) if L.get("teams") else L.get("clubs", 0)
     for part in ("leagues", "others"):
         a, b = src.get(part) or [], dst.get(part) or []
         if len(a) != len(b):
             return False
         for s_, d_ in zip(a, b):
-            if s_.get("name") != d_.get("name") or len(s_.get("teams") or []) != len(d_.get("teams") or []):
+            if s_.get("name") != d_.get("name") or count(s_) != len(d_.get("teams") or []):
                 return False
             for k in KIT_KEYS:
                 if k in s_:

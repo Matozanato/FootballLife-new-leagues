@@ -8,6 +8,9 @@ glupo za neke stvari raditi kompletni build, za dresove isto"):
 - a kit's colours changed: the kits are made again on their own, the club's shield crest drawn
   in its new colours, the last Build's kit files that are not made any more go
 - anything else changed, or a picture gone missing: a full Build, and the log says why
+The plan pictures_only is given is the one Build gets, without "teams" (the full Build gives them
+later): 26.11. the exe test on the GigaPack made a full Build of three changed kits ("the leagues are
+not the last Build's") while this test, giving its plans with teams, passed.
 """
 import json
 import os
@@ -85,14 +88,20 @@ def main():
         with open(os.path.join(out, "leaguebuilder-plan.json"), "w", encoding="utf-8") as f:
             json.dump(first, f)
         B.write_manifest(out)
-        key = lambda p: B.input_key(p, base, None)
-        nokits = lambda p: B.input_key(p, base, None, kits=False)
+        def given(p):
+            """p as Build is given it: no teams yet, the clubs counted"""
+            q = json.loads(json.dumps(p))
+            for L in q["leagues"]:
+                L["clubs"] = len(L.pop("teams"))
+            return q
+        key = lambda p: B.input_key(given(p), base, None)
+        nokits = lambda p: B.input_key(given(p), base, None, kits=False)
         B.write_input(out, key(first), first, base, nokits(first))
         ok("the world's own crest is noted as gone", g0 and all(r in set(json.load(open(os.path.join(out, B.INPUT)))["gone"]) for r in g0))
 
         def quick(p):
             log = []
-            got = B.pictures_only(p, base, None, out, key(p), log.append, nokits(p))
+            got = B.pictures_only(given(p), base, None, out, key(p), log.append, nokits(p))
             return got, log
         crest901 = os.path.join(out, B.crest_files(901)[0])
         crest902 = os.path.join(out, B.crest_files(902)[0])
