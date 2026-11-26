@@ -13,7 +13,7 @@ from .. import qualification_data as Q
 from .. import conmebol_allocation as A
 from ..editor_containers import EditorStack
 from ..i18n import _
-from ..ui import hint, row, run_job, Fold, error
+from ..ui import hint, row, run_job, Fold, error, ask
 from .qualification_presentation import PresetPreview, AllocationOverview, allocation_rows
 from .builder import EuropeTable
 
@@ -194,7 +194,12 @@ class QualificationEditor(QWidget):
         self.rank_button.clicked.connect(self.open_uefa_ranking)
         self.first_button = QPushButton(_("First-season clubs..."))
         self.first_button.clicked.connect(self.show_first)
-        for button in (self.generate_button, self.rank_button, self.first_button):
+        # antonimus_ 26.11.2026: to start a confederation's places again, each league was emptied by hand
+        self.clear_button = QPushButton(_("Clear all places..."))
+        self.clear_button.setToolTip(_("Your leagues and the associations of this confederation get no places; "
+                                       "the game's leagues go back to the game's own places"))
+        self.clear_button.clicked.connect(self.clear_all)
+        for button in (self.generate_button, self.rank_button, self.first_button, self.clear_button):
             tools.addWidget(button)
         tools.addStretch()
         layout.addWidget(self.toolbar)
@@ -396,6 +401,7 @@ class QualificationEditor(QWidget):
         self.generate_button.setEnabled(not self._loading and not self._auto_running and
                                         (self.conf == 4 or bool(self.list.topLevelItemCount())))
         self.rank_button.setEnabled(not self._loading and bool(self.list.topLevelItemCount()))
+        self.clear_button.setEnabled(not self._loading and not self._auto_running and bool(self.clear_changes()))
         if self._pending_tool and not self._loading:
             tool, self._pending_tool = self._pending_tool, None
             self.open_tool(tool)
@@ -565,6 +571,35 @@ class QualificationEditor(QWidget):
             self.auto_set_conmebol()
             return
         self.review_ranking(PresetDialog)
+
+    def clear_changes(self):
+        """what Clear all places does to the confederation's sources: {draft key: value}, only the
+        ones that change -- our leagues (True, []): europe [], no places; the game's leagues and the
+        associations (False, None): the game's own places, none"""
+        recipe, out = self.recipe(), {}
+        for s in self.sources:
+            if s.confederation != self.conf:
+                continue
+            want = (True, []) if s.kind == "league" else (False, None)
+            now = Q.state(recipe, s.draft_key)[0]
+            if (bool(now[0]), list(now[1] or []) if now[0] else None) != (want[0], want[1]):
+                out[s.draft_key] = want
+        return out
+
+    def clear_all(self):
+        if self._loading or self._auto_running:
+            return
+        changes = self.clear_changes()
+        if not changes:
+            return
+        name = self.owner.confederation.currentText()
+        q = _("Clear every continental place of %s?\n\n%d leagues and associations change: your leagues and the "
+              "associations get no places, the game's leagues go back to the game's own places. Nothing changes "
+              "in your world until you press Apply; Discard changes brings the places back.") % (name, len(changes))
+        if not ask(self, "Clear all places", q):
+            return
+        self.owner.set_qualification_batch(changes)
+        self.activate(self.conf)
 
     def open_uefa_ranking(self):
         if self.conf == 2:
