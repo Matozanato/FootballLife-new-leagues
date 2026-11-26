@@ -1023,7 +1023,9 @@ class Players(BuilderPage):
         lab = self.lab[key]
         lab.setStyleSheet("color: %s; font-weight: bold;" % theme.ACCENT if on else "")
 
-    def edited(self, key):
+    def edited(self, key, quiet=False):
+        """quiet: no Undo step and no row update yet -- set_rating moves every ability and marks
+        once after them"""
         if self._filling or self.cur is None or not self.club:
             return
         if key == "id" and not self.own_id(self.cur):
@@ -1072,9 +1074,11 @@ class Players(BuilderPage):
             self.say(err[0], "err")
         else:
             self.say("")
-        self.project.mark()
+        if not quiet:
+            self.project.mark(("players", self.club))
         self._mark(key, val != str(orig.get(key, "")))
-        if key in ("name", "shirt", "order", "Registered Position", "Age", "Stronger Foot") or key in E.FIELDS:
+        if not quiet and (key in ("name", "shirt", "order", "Registered Position", "Age", "Stronger Foot")
+                          or key in E.FIELDS):
             self.update_row()
         if key == "Registered Position" and self.cur.startswith(NEW):
             self.fill_squad()                 # his positions (and abilities) changed with it
@@ -1127,7 +1131,9 @@ class Players(BuilderPage):
             self._set(n, m[n])
         self._filling = False
         for n, _b in E.ABILITIES:
-            self.edited(n)
+            self.edited(n, quiet=True)
+        self.project.mark(("players", self.club))
+        self.update_row()
 
     # ---- actions ----
     def save_player(self):

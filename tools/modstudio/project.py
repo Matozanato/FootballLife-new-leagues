@@ -368,11 +368,15 @@ class Project(QObject):
         self.changed.emit()
         self._autosave_soon()
 
-    def mark(self):
+    def mark(self, where=None):
         """a change the page shows by itself (Players): kept and saved like touch(), without the
         changed signal that fills the pages again. Players set dirty alone, so nothing saved it
-        and closing asked about changes while the status bar said the world was saved"""
-        self._remember()
+        and closing asked about changes while the status bar said the world was saved.
+        where: (key, subkey) -- the only place the change touched (Players: ("players", club)),
+        so the Undo step compares that place, not the whole recipe. laracroft7826 26.11.2026 ("we
+        edit a players rating in the editor, it hangs slightly and is unresponsive"): a rating
+        moves every ability, 27 marks, each a compare of the GigaPack's 5,047 clubs -- 4.2 s"""
+        self._remember(where)
         self.dirty = True
         self._gen = getattr(self, "_gen", 0) + 1
         self._autosave_soon()
@@ -408,11 +412,19 @@ class Project(QObject):
         return {k: ({k2: self._clone(v2) for k2, v2 in v.items()} if isinstance(v, dict) else self._clone(v), isinstance(v, dict))
                 for k, v in state.items()}
 
-    def _changes(self):
+    def _changes(self, where=None):
         """the places where the recipe is no longer its kept copy: (key, subkey or None, there,
-        value as kept)"""
+        value as kept). where: (key, subkey), only that place (when the copy has its key split)"""
         out, gone = [], self._GONE
         snap, cur = self._snap, self.recipe
+        if where is not None:
+            k, k2 = where
+            v, (kept, split) = cur.get(k, gone), snap.get(k, (gone, False))
+            if split and isinstance(v, dict):
+                o = kept.get(k2, gone)
+                if v.get(k2, gone) != o:
+                    out.append((k, k2, o is not gone, None if o is gone else o))
+                return out
         for k in list(cur) + [k for k in snap if k not in cur]:
             v = cur.get(k, gone)
             kept, split = snap.get(k, (gone, False))
@@ -457,9 +469,10 @@ class Project(QObject):
                 else:
                     kept.pop(k2, None)
 
-    def _remember(self):
-        """keep the recipe as it was before this change (one step for touches close together)"""
-        places = self._changes()
+    def _remember(self, where=None):
+        """keep the recipe as it was before this change (one step for touches close together);
+        where: the one place it touched (mark)"""
+        places = self._changes(where)
         if not places:
             return
         now = time.monotonic()
