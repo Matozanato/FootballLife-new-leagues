@@ -250,7 +250,7 @@ class ContinentalEditor(QWidget):
 
     def removed_draft_keys(self):
         names = {L.get("name") for L in self.project.recipe.get("leagues") or []}
-        return {k for k in self.dirty_keys() if k[:2] == ("qualification", "league") and k[2] not in names}
+        return {k for k in self.dirty_keys() if k[0] == "qualification" and k[1] in ("league", "pre") and k[2] not in names}
 
     def discard_removed_drafts(self):
         # Explicit action: preserve all edits for sources that still exist.

@@ -2606,6 +2606,8 @@
   "European places are for the country's top division only: this league is under another one. Press Clear at Europe, or set Division to (top division).": "Las plazas europeas son solo para la primera división del país: esta liga está debajo de otra. Pulsa Borrar en Europa o pon División en (primera división).",
   "%s is being made editable now: wait until it is done (the status bar shows the copy).": "%s se está haciendo editable ahora: espera a que termine (la barra de estado muestra la copia).",
   "Several leagues at once: Ctrl+click or Shift+click them (Ctrl+A for all), then Remove or the Delete key": "Varias ligas a la vez: Ctrl+clic o Mayús+clic sobre ellas (Ctrl+A para todas), luego Remove o la tecla Supr",
+  "Preliminary round": "Ronda previa",
+  "A ticked place plays a one-match preliminary round first, the winners go on into the cup; the others go straight into the cup (its groups). None ticked: every place goes straight in.": "Una plaza marcada juega primero una ronda previa a partido único y los ganadores pasan a la copa; las demás entran directamente en la copa (en sus grupos). Ninguna marcada: todas las plazas entran directamente.",
   "Clear all places...": "Borrar todas las plazas...",
   "Clear all places": "Borrar todas las plazas",
   "Your leagues and the associations of this confederation get no places; the game's leagues go back to the game's own places": "Tus ligas y las asociaciones de esta confederación se quedan sin plazas; las ligas del juego vuelven a las plazas del juego",

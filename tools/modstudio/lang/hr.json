@@ -2558,6 +2558,8 @@
   "European places are for the country's top division only: this league is under another one. Press Clear at Europe, or set Division to (top division).": "Europska mjesta su samo za prvi rang države: ova liga je ispod druge. Pritisni Makni kod Europe ili postavi Rang na (prvi rang).",
   "%s is being made editable now: wait until it is done (the status bar shows the copy).": "%s se upravo pretvara u svijet koji se može mijenjati: pričekaj da završi (statusna traka pokazuje kopiranje).",
   "Several leagues at once: Ctrl+click or Shift+click them (Ctrl+A for all), then Remove or the Delete key": "Više liga odjednom: Ctrl+klik ili Shift+klik na njih (Ctrl+A za sve), pa Remove ili tipka Delete",
+  "Preliminary round": "Pretkolo",
+  "A ticked place plays a one-match preliminary round first, the winners go on into the cup; the others go straight into the cup (its groups). None ticked: every place goes straight in.": "Označeno mjesto prvo igra pretkolo od jedne utakmice, pobjednici idu dalje u kup; ostali idu ravno u kup (u skupine). Ništa označeno: sva mjesta idu ravno u kup.",
   "Clear all places...": "Obriši sva mjesta...",
   "Clear all places": "Obriši sva mjesta",
   "Your leagues and the associations of this confederation get no places; the game's leagues go back to the game's own places": "Tvoje lige i savezi ove konfederacije ostaju bez mjesta; igrine lige vraćaju se na igrina mjesta",

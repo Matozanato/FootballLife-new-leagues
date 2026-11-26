@@ -62,6 +62,8 @@ def keys(recipe):
     result = {("qualification", "root", k) for k in ROOTS}
     result.update(("qualification", "first", k) for k, _title in B.EUROPE_FIRST)
     result.update(("qualification", "league", L["name"]) for L in recipe.get("leagues") or [] if L.get("name"))
+    result.update(("qualification", "pre", L["name"]) for L in recipe.get("leagues") or []
+                  if L.get("name") and "europe_pre" in L)
     for kind, root in (("game", "game_europe"), ("association", "conmebol_associations")):
         result.update(("qualification", kind, k) for k in recipe.get(root) or {})
     return result
@@ -69,6 +71,10 @@ def keys(recipe):
 
 def state(recipe, key):
     _namespace, kind, name = key
+    if kind == "pre":                    # the league's "europe_pre": its places in a preliminary round
+        league = next((L for L in recipe.get("leagues") or [] if L.get("name") == name), None)
+        value = (False, None) if league is None else ("europe_pre" in league, deepcopy(league.get("europe_pre")))
+        return value, value
     if kind == "league":
         league = next((L for L in recipe.get("leagues") or [] if L.get("name") == name), None)
         if league is None:
@@ -89,6 +95,10 @@ def write(recipe, key, value):
     if kind == "league":
         node = next(L for L in recipe.get("leagues") or [] if L.get("name") == name)
         field = "europe"
+    elif kind == "pre":
+        node = next(L for L in recipe.get("leagues") or [] if L.get("name") == name)
+        field = "europe_pre"
+        present = present and bool(data)
     elif kind == "root":
         node, field = recipe, name
     else:
@@ -109,7 +119,7 @@ def write(recipe, key, value):
 def preview(recipe, changes):
     result = dict(recipe)
     kinds = {k[1] for k in changes if k[0] == "qualification"}
-    if "league" in kinds:
+    if kinds & {"league", "pre"}:
         result["leagues"] = [dict(L) for L in recipe.get("leagues") or []]
     for kind, root in (("game", "game_europe"), ("association", "conmebol_associations"), ("first", "europe_first")):
         if kind in kinds:
@@ -118,7 +128,7 @@ def preview(recipe, changes):
         if key[0] == "qualification":
             # A removed source may still own an unsaved draft. Keep that draft
             # in the editor, but never resurrect its league in a read-only preview.
-            if key[1] == "league" and not any(L.get("name") == key[2] for L in result.get("leagues") or []):
+            if key[1] in ("league", "pre") and not any(L.get("name") == key[2] for L in result.get("leagues") or []):
                 continue
             write(result, key, value)
     return result

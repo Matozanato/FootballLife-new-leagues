@@ -25,6 +25,28 @@ def game_is_27(editor):
     return is_27(getattr(getattr(project, "app", None), "game", None))
 
 
+# the cups whose places can play a preliminary round first (leaguebuilder "europe_pre", FL 2027;
+# the Copa Sudamericana has its modern first stage instead)
+PRE_CUPS = tuple(c for c, *_rest in W.CCUPS if c != B.SUDAM)
+
+
+def pre_places(rows, marks):
+    """the places of rows a preliminary round can take, each [position, cup, ticked]; marks: the
+    league's "europe_pre" ([position, cup] or [position, cup, seed])"""
+    ticked = {(int(m[0]), int(m[1])) for m in marks or []}
+    return [[int(p), int(c), (int(p), int(c)) in ticked] for p, c in (r[:2] for r in rows or [])
+            if int(c) in PRE_CUPS]
+
+
+def pre_marks(places, marks):
+    """the league's new "europe_pre" from pre_places' ticks, a mark's seed kept"""
+    old = {}
+    for m in marks or []:
+        if len(m) > len(old.get((int(m[0]), int(m[1])), ())):
+            old[(int(m[0]), int(m[1]))] = list(m)
+    return [old.get((p, c), [p, c]) for p, c, on in places if on]
+
+
 class RankingPreviewDialog(QDialog):
     """Shared calculations/confirmation; each tool supplies its own presentation."""
     title_text = "Generate qualification preset"
@@ -261,6 +283,22 @@ class QualificationEditor(QWidget):
         self.table_layout.setContentsMargins(0, 0, 0, 0)
         self.right_layout.addWidget(self.table_host)
         self.table = None
+        # antonimus_ 26.11.2026: an African place straight into the cup or through its
+        # preliminary round -- the Build had it ("europe_pre"), Mod Studio had no way to set it
+        self.fl27 = game_is_27(self)
+        self.pre_box = QWidget()
+        pv = QVBoxLayout(self.pre_box)
+        pv.setContentsMargins(0, 8, 0, 0)
+        title = QLabel(_("Preliminary round"))
+        title.setObjectName("section")
+        pv.addWidget(title)
+        pv.addWidget(hint(_("A ticked place plays a one-match preliminary round first, the winners go on into "
+                            "the cup; the others go straight into the cup (its groups). None ticked: every "
+                            "place goes straight in.")))
+        self.pre_list = QVBoxLayout()
+        pv.addLayout(self.pre_list)
+        self.pre_box.hide()
+        self.right_layout.addWidget(self.pre_box)
         self.warning = hint("")
         self.right_layout.addWidget(self.warning)
         self.summary_title = QLabel(_("Allocation overview"))
@@ -496,8 +534,40 @@ class QualificationEditor(QWidget):
                                  _("No editable rows. The game's inherited access is explained in How qualification works."))
         self.empty_state.setVisible(empty)
         self._mounting = False
+        self.mount_pre(source)
         self.resize_table()
         self.refresh_summary()
+
+    def mount_pre(self, source):
+        """the league's places in a cup a preliminary round can take, a tick each (FL 2027)"""
+        while self.pre_list.count():
+            w = self.pre_list.takeAt(0).widget()
+            if w:
+                w.setParent(None)
+                w.deleteLater()
+        rows = self.table.places() if self.table is not None and source.kind == "league" else []
+        key = ("qualification", "pre", source.draft_key[2])
+        places = pre_places(rows, Q.state(self.recipe(), key)[0][1]) if self.fl27 else []
+        names = dict(W.COMPETITIONS)
+        for i, (p, c, on) in enumerate(places):
+            box = QCheckBox("%s → %s" % (_("Cup winner") if p == B.CUP_WINNER else _("Position %d") % p,
+                                         _(names.get(c, str(c)))))
+            box.setChecked(on)
+            box.toggled.connect(lambda checked, i=i: self.pre_toggled(i, checked))
+            self.pre_list.addWidget(box)
+        self._pre = places
+        self.pre_box.setVisible(bool(places))
+
+    def pre_toggled(self, i, checked):
+        source = self.current_source()
+        if self._mounting or source is None or source.kind != "league":
+            return
+        self._pre[i][2] = checked
+        key = ("qualification", "pre", source.draft_key[2])
+        # a seed the saved recipe gives a mark stays, ticked off and on again in the draft
+        saved = Q.state(self.owner.project.recipe, key)[0][1] or []
+        marks = pre_marks(self._pre, saved + (Q.state(self.recipe(), key)[0][1] or []))
+        self.owner.set_qualification(key, (bool(marks), marks or None))
 
     def review_linked_association(self):
         source = self.current_source()
@@ -538,6 +608,8 @@ class QualificationEditor(QWidget):
             return
         rows = self.table.places()
         self.owner.set_qualification(source.draft_key, (True, rows))
+        if source.kind == "league":
+            self.mount_pre(source)
         self.resize_table()
         self.refresh_summary()
         self.mark_sources()
