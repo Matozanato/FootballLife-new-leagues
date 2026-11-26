@@ -2561,7 +2561,9 @@
   "Clear all places...": "Obriši sva mjesta...",
   "Clear all places": "Obriši sva mjesta",
   "Your leagues and the associations of this confederation get no places; the game's leagues go back to the game's own places": "Tvoje lige i savezi ove konfederacije ostaju bez mjesta; igrine lige vraćaju se na igrina mjesta",
-  "Clear every continental place of %s?\n\n%d leagues and associations change: your leagues and the associations get no places, the game's leagues go back to the game's own places. Nothing changes in your world until you press Apply; Discard changes brings the places back.": "Obrisati sva kontinentalna mjesta za %s?\n\nMijenja se %d liga i saveza: tvoje lige i savezi ostaju bez mjesta, igrine lige vraćaju se na igrina mjesta. U tvom svijetu se ništa ne mijenja dok ne pritisneš Apply; Discard changes vraća mjesta."
+  "Clear every continental place of %s?\n\n%d leagues and associations change: your leagues and the associations get no places, the game's leagues go back to the game's own places. Nothing changes in your world until you press Apply; Discard changes brings the places back.": "Obrisati sva kontinentalna mjesta za %s?\n\nMijenja se %d liga i saveza: tvoje lige i savezi ostaju bez mjesta, igrine lige vraćaju se na igrina mjesta. U tvom svijetu se ništa ne mijenja dok ne pritisneš Apply; Discard changes vraća mjesta.",
+  "%d characters: Kick Off shows at most %d, a longer name is blank there": "%d znakova: Kick Off pokazuje najviše %d, dulje ime je ondje prazno",
+  "%d of %d characters": "%d od %d znakova"
  },
  "log": [
   [

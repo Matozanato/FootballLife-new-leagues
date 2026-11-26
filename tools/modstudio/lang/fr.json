@@ -2561,7 +2561,9 @@
   "Clear all places...": "Effacer toutes les places...",
   "Clear all places": "Effacer toutes les places",
   "Your leagues and the associations of this confederation get no places; the game's leagues go back to the game's own places": "Vos ligues et les associations de cette confédération n'ont plus de places ; les ligues du jeu reprennent les places du jeu",
-  "Clear every continental place of %s?\n\n%d leagues and associations change: your leagues and the associations get no places, the game's leagues go back to the game's own places. Nothing changes in your world until you press Apply; Discard changes brings the places back.": "Effacer toutes les places continentales de %s ?\n\n%d ligues et associations changent : vos ligues et les associations n'ont plus de places, les ligues du jeu reprennent les places du jeu. Rien ne change dans votre monde avant que vous appuyiez sur Apply ; Discard changes remet les places."
+  "Clear every continental place of %s?\n\n%d leagues and associations change: your leagues and the associations get no places, the game's leagues go back to the game's own places. Nothing changes in your world until you press Apply; Discard changes brings the places back.": "Effacer toutes les places continentales de %s ?\n\n%d ligues et associations changent : vos ligues et les associations n'ont plus de places, les ligues du jeu reprennent les places du jeu. Rien ne change dans votre monde avant que vous appuyiez sur Apply ; Discard changes remet les places.",
+  "%d characters: Kick Off shows at most %d, a longer name is blank there": "%d caractères : Kick Off en affiche au plus %d, un nom plus long y apparaît vide",
+  "%d of %d characters": "%d sur %d caractères"
  },
  "log": [
   [

@@ -1047,6 +1047,10 @@ class LeagueDialog(Dialog):
         self.league, self.orig = L, league
         self.name = QLineEdit(L.get("name", ""))
         self.form.addRow(_("Name"), self.name)
+        # _jibibi01 26.11.2026: a 48-character name was blank in Kick Off's list, and only Check said so
+        self.name_length = hint("")
+        self.form.addRow("", self.name_length)
+        self.name.textChanged.connect(self.name_length_state)
         self.country = QComboBox()
         self.country.setEditable(True)
         for label, _n in B.country_choices(project.countries):
@@ -1380,12 +1384,25 @@ class LeagueDialog(Dialog):
         """the game's name of the country picked or typed ("South Korea" -> "Republic of Korea")"""
         return B.country_of(self.country.currentText(), self.project.countries)
 
+    def name_length_state(self, *_a):
+        """how many characters of the name Kick Off's league list shows (B.LONGEST_NAME); clubs in no
+        league have no list of their own, so nothing is said for them"""
+        n = len(self.name.text().strip())
+        long = n > B.LONGEST_NAME
+        self.name_length.setText((_("%d characters: Kick Off shows at most %d, a longer name is blank there")
+                                  if long else _("%d of %d characters")) % (n, B.LONGEST_NAME))
+        self.name_length.setProperty("state", "err" if long else "")
+        self.name_length.style().unpolish(self.name_length)
+        self.name_length.style().polish(self.name_length)
+        self.form.setRowVisible(self.name_length, not self.is_others())
+
     def exhibition_state(self):
         """an exhibition league stands alone: the division, the cups, Europe and a split go grey;
         clubs in no league have none of a league's things at all"""
         loose = self.is_others()
         if loose:
             self.exhibition.setChecked(False)
+        self.name_length_state()
         self.form.setRowVisible(self.others_cupmode, self.others.currentData() == "europe")
         for w in (self.exhibition, self.rr, self.legs, self.slegs, self.groups, self.glegs, self.exchange,
                   self.relegate, self.promo_kind, self.logo, self.cup_name, self.supercup_name, self.lcup_name, self.cup_logo, self.supercup_logo,
