@@ -435,8 +435,9 @@ def backup(game, world, kind="edited", log=lambda t: None):
     if free is not None and free < total + ROOM_SPARE:
         from .i18n import _
         raise WorldError(_("Not enough room for the copy of %s: it takes %s, and the disk of %s has %s free.")
-                         % (world, _mb(total), os.path.splitdrive(os.path.abspath(at))[0] or at, _mb(free)))
+                         % (shown(game, world), _mb(total), os.path.splitdrive(os.path.abspath(at))[0] or at, _mb(free)))
     done = [0, 0]
+    seen = shown(game, world)          # the bar says "GigaPack 1.0", not its folder (26.11.)
 
     def copy(src, dst):
         shutil.copy2(src, dst)
@@ -447,7 +448,7 @@ def backup(game, world, kind="edited", log=lambda t: None):
         if done[0] - done[1] >= TELL_EVERY:
             done[1] = done[0]
             from .i18n import _          # Z1 D17 (20.11.2026): the bar stayed English in every language
-            log(_("copying %s: %s of %s") % (world, _mb(done[0]), _mb(total)))
+            log(_("copying %s: %s of %s") % (seen, _mb(done[0]), _mb(total)))
     folder = _new_backup(sd, world, kind)
     info = {"kind": kind, "world": world, "time": time.strftime("%Y%m%d-%H%M%S"), "t": time.time(),
             "copied": [], "texts": []}

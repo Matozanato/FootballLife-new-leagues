@@ -10,7 +10,7 @@ import lbgamestadiums as G
 import lbstadiums as L
 from .. import theme
 from ..i18n import _
-from ..ui import hint, row, ask, error, run_job
+from ..ui import hint, row, ask, error, run_job, shown_world
 from .content import ServerPage
 
 TID = Qt.UserRole + 1
@@ -118,7 +118,7 @@ class WorldClubs(QWidget):
             return
         self.world = w
         self.enable(False)
-        self.say(_("Reading %s ...") % w)
+        self.say(_("Reading %s ...") % shown_world(self.app, w))
         plan = os.path.join(self.root(), "leaguebuilder-plan.json")
         team = os.path.join(self.tables(), "Team.bin")
 
@@ -223,7 +223,7 @@ class WorldClubs(QWidget):
             self.tree.addTopLevelItem(it)
             if tid in sel:
                 it.setSelected(True)
-        msg = _("%s: %d new clubs, each at one of the game's stadiums.") % (self.world, len(self.game))
+        msg = _("%s: %d new clubs, each at one of the game's stadiums.") % (shown_world(self.app, self.world), len(self.game))
         if n:
             msg += " " + _("%d of the %d stadiums of the stadium pack the world names are in yours.") % (have, n)
         if self.changed():

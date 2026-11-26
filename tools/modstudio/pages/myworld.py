@@ -407,7 +407,7 @@ class WorldCard(QFrame):
         if r["live"]:
             # the world in the game is never deleted (worlds.delete never takes it out). The button stays
             # alive and a press says why: a grey button told a tester nothing (vmican, 12.11.2026)
-            self.delete.setToolTip(LIVE_NO_DELETE() % self.world)
+            self.delete.setToolTip(LIVE_NO_DELETE() % shown_world(sec.app, self.world))
         elif not r["built"]:
             self.delete.setEnabled(False)
             self.delete.setToolTip(_("Nothing of it is on disk yet"))
@@ -1006,7 +1006,7 @@ class MyWorld(QWidget):
             # click started a second copy of the same world beside the first, and it stopped on the
             # first one's rename (.modstudio -> .modstudio-edited). One at a time; the status bar says it
             info(self, title, _("%s is being made editable now: wait until it is done (the status bar "
-                                "shows the copy).") % self._editing)
+                                "shows the copy).") % shown_world(self.app, self._editing))
             return
         g, project = self.app.game, self.app.project
         w = project.recipe.get("world") or ""
@@ -1023,7 +1023,7 @@ class MyWorld(QWidget):
                 "%s came ready in a zip. Make it a world you can change and Build?\n\n"
                 "It stays where it is, under its own name. All of it is copied first: Restore points > "
                 "Put this copy back makes it the ready world again.\n\n"
-                "After a Build of it, start a new Master League.") % w):
+                "After a Build of it, start a new Master League.") % shown_world(self.app, w)):
             return
         if not can_write(self, g):
             return
@@ -1115,7 +1115,7 @@ class MyWorld(QWidget):
             except Exception:
                 pass
             said = _("%s can be changed now. When your changes are done, Build it, then start a "
-                     "new Master League.\n\nThe copy of it as it came: Restore points.") % w
+                     "new Master League.\n\nThe copy of it as it came: Restore points.") % shown_world(self.app, w)
             if carried:
                 said += "\n\n" + _("Kept the leagues you added before: %s.") % ", ".join(carried)
             next_turn(lambda: info(self, title, said))
@@ -1211,7 +1211,7 @@ class MyWorld(QWidget):
 
     def delete(self, w):
         if w in WL.live(self.app.game):
-            info(self, "Delete world", LIVE_NO_DELETE() % w)
+            info(self, "Delete world", LIVE_NO_DELETE() % shown_world(self.app, w))
             return
         if self.app.page("Roots").delete_world(w):
             self.app.status(_("%s is deleted. Restore points > Put this copy back brings it back.") % shown_world(self.app, w))

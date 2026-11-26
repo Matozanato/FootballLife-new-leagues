@@ -118,6 +118,37 @@ try:
     ok("Home's Ready to play card and recent changes: the shown name",
        '% shown_world(self.app, ready[0]))' in src and 'reason_text(h.get("reason"), lambda x: shown_world(self.app, x))' in src)
 
+    # Make it editable (D3 of the 617174ca chain: "_FL26Megapack came ready in a zip...", "...can be
+    # changed now", and the bar's "copying _FL26Megapack: ..."), Delete's word, Stadiums' lines
+    src = open(os.path.join(HERE, "modstudio", "pages", "myworld.py"), encoding="utf-8").read()
+    ok("My world: Make it editable's question, its done word, its wait word, Delete's word",
+       '"After a Build of it, start a new Master League.") % shown_world(self.app, w)):' in src
+       and 'Restore points.") % shown_world(self.app, w)' in src
+       and '"shows the copy).") % shown_world(self.app, self._editing))' in src
+       and 'LIVE_NO_DELETE() % shown_world(self.app, w)' in src
+       and 'LIVE_NO_DELETE() % shown_world(sec.app, self.world)' in src
+       and "LIVE_NO_DELETE() % w)" not in src and "LIVE_NO_DELETE() % self.world)" not in src)
+    src = open(os.path.join(HERE, "modstudio", "pages", "stadiums.py"), encoding="utf-8").read()
+    ok("Stadiums: Reading ... and its new clubs line",
+       '_("Reading %s ...") % shown_world(self.app, w)' in src
+       and '% (shown_world(self.app, self.world), len(self.game))' in src)
+    g.content_dir = os.path.join(sd, "content")
+    os.makedirs(g.content_dir, exist_ok=True)
+    with open(os.path.join(lc, "_FL26Megapack", "big.bin"), "wb") as f:
+        f.write(b"x" * 4096)
+    said = []
+    was = WL.TELL_EVERY
+    WL.TELL_EVERY = 1
+    try:
+        WL.backup(g, "_FL26Megapack", log=said.append)
+    except Exception as e:
+        said.append("error: %r" % e)
+    finally:
+        WL.TELL_EVERY = was
+    ok("the copy before Make it editable: 'copying GigaPack 1.0: ...' on the bar (%s)" % said[:1],
+       any(x.startswith("copying GigaPack 1.0: ") for x in said)
+       and not any(x.startswith("copying _FL26Megapack") for x in said))
+
     # the Build finished window (AfterBuild): its title line and "World built" row
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication, QWidget, QLabel
