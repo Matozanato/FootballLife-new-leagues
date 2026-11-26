@@ -6903,7 +6903,8 @@ def build(pl, base, game, replace=False, log=print, before_full=None):
     conf_logos_kept(pl, out)
     laps, clock = [], [time.time()]
     key, key_nk = input_key(pl, base, game), input_key(pl, base, game, kits=False)
-    if replace and os.path.exists(out) and pictures_only(pl, base, game, out, key, log, key_nk):
+    key_ns = input_key(pl, base, game, kits=False, stadiums=False)
+    if replace and os.path.exists(out) and pictures_only(pl, base, game, out, key, log, key_nk, key_ns):
         if is_live(pl["world"], game):
             switch_on(pl["world"], game, log, redraw=True)
         return out
@@ -7705,7 +7706,7 @@ def build(pl, base, game, replace=False, log=print, before_full=None):
     import lbtrophies
     lbtrophies.build(pl, tmp, db, log, siderdir.find(game), out)   # FL 2027: variants too
     log("  " + worldgame.stamp(tmp, game_name(game)))   # what Install mods and fl26gameguard.lua read (07.11.)
-    write_input(tmp, key, pl, base, key_nk)   # an edit of pictures (or kits) alone next time redoes just those
+    write_input(tmp, key, pl, base, key_nk, key_ns)   # an edit of pictures, kits or stadiums alone next time redoes just those
     md5s = {}
     hashes = write_manifest(tmp, known, md5s)   # before keep_added: what this Build wrote, not what it kept
     if os.path.exists(out):
@@ -7913,15 +7914,32 @@ def is_picture(v):
 
 
 KIT_KEYS = ("club_kits", "club_away_kits", "club_third_kits", "kit_folders")   # a league's kits in the plan
+STADIUM_KEYS = ("stadium", "game_stadium")     # a club's stadiums in the recipe's players (Edit club)
 
 
-def input_key(pl, base, game, kits=True):
+def no_stadiums(players):
+    """the recipe's players without the clubs' stadiums (STADIUM_KEYS); a club left with nothing
+    is left out, as a club that never had one"""
+    out = {}
+    for club, c in (players or {}).items():
+        if isinstance(c, dict):
+            c = {k: v for k, v in c.items() if k not in STADIUM_KEYS}
+            if not c:
+                continue
+        out[club] = c
+    return out
+
+
+def input_key(pl, base, game, kits=True, stadiums=True):
     """one hash of everything a Build reads but the pictures: the plan before Build with each
     picture as "<pic>" and without the ids of the last Build (prev_*: they come from the world
     being built again, which they give back), the game's tables, its exe, the other mods'
     UniformParameter.bin and the Build's code.
     kits=False: the leagues' kits (KIT_KEYS) left out too -- the key a Build of new kits alone
     has in common with the last one (pictures_only's kits).
+    stadiums=False: the clubs' stadiums (STADIUM_KEYS) left out too -- 27.11.2026 (mato: two
+    stadiums given, and the world's Build took 40 minutes): a stadium is a line of map_teams.txt
+    and a byte of Team.bin, never a full Build (pictures_only's stadiums).
     26.11.2026 (jibibi, mato: "opcenito je glupo za neke stvari raditi kompletni build"): a club's
     crest and a league's logo count as a picture whether there is one or not -- a club given its
     first crest was a full Build of the GigaPack, 20 minutes"""
@@ -7951,6 +7969,8 @@ def input_key(pl, base, game, kits=True):
                         h.update(f.read(1 << 20))
         except OSError:
             h.update(b"-")
+    if not stadiums:
+        pl = dict(pl, players=no_stadiums(pl.get("players")))
     h.update(json.dumps([INPUT_FORMAT, code_stamp(), strip(pl)], sort_keys=True, default=str).encode())
     import lbtrophies                     # a file put in a trophy folder is a new Build too
     h.update(json.dumps(lbtrophies.signature(pl)).encode())
@@ -7978,7 +7998,7 @@ def job_signature(job):
     return json.loads(json.dumps([fn, a, list(rels)], default=str))
 
 
-def write_input(root, key, pl, base, key_nokits=None):
+def write_input(root, key, pl, base, key_nokits=None, key_nostadiums=None):
     """the record pictures_only reads: the key of the plan Build was given, and the picture jobs
     of the plan it made (picture_jobs needs the clubs' ids). "gone": the files of the pictures whose
     source is not on this PC: the world keeps its own there (keep_added), which a job does not draw.
@@ -7995,7 +8015,8 @@ def write_input(root, key, pl, base, key_nokits=None):
         except OSError:
             pass
     with open(os.path.join(root, INPUT), "w", encoding="utf-8", newline="\n") as f:
-        json.dump({"format": INPUT_FORMAT, "key": key, "key_nokits": key_nokits, "code": code_stamp(),
+        json.dump({"format": INPUT_FORMAT, "key": key, "key_nokits": key_nokits,
+                   "key_nostadiums": key_nostadiums, "code": code_stamp(),
                    "jobs": [job_signature(j) for j in jobs], "gone": sorted(gone), "stats": stats}, f)
 
 
@@ -8016,7 +8037,7 @@ def carry_pictures(src, dst):
                 carry_pictures(v, dst[i])
 
 
-def pictures_only(pl, base, game, out, key, log=print, key_nokits=None):
+def pictures_only(pl, base, game, out, key, log=print, key_nokits=None, key_nostadiums=None):
     """17.10. (Vicentico: 20 minutes to give one cup a new name and logo): when nothing has changed
     since the world's last Build but pictures (logos, crests, flags), draws only those again, in
     the world folder, and returns True; False when a full Build is needed. A picture someone put
@@ -8044,12 +8065,20 @@ def pictures_only(pl, base, game, out, key, log=print, key_nokits=None):
     if last.get("format") != INPUT_FORMAT:
         return full("the last Build was made by another version of Mod Studio")
     kits = last.get("key") != key
+    stads = None
     if kits and not (key_nokits and last.get("key_nokits") == key_nokits):
-        return full("more than pictures and kits changed since the last Build (or the game, its tables, "
-                    "another mod's kits or Mod Studio)")
+        if not (key_nostadiums and last.get("key_nostadiums") == key_nostadiums):
+            return full("more than pictures, kits and stadiums changed since the last Build (or the game, its "
+                        "tables, another mod's kits or Mod Studio)")
+        stads = True                       # 27.11.2026: stadiums changed, kits maybe too
+        kits = not same_kits(pl, built)
     carry_pictures(pl, built)              # the same plan but for its pictures: the last Build's ids
     if kits and not carry_kits(pl, built):
         return full("the leagues are not the last Build's")
+    if stads:
+        stads = carry_stadiums(pl, built, out, base)
+        if isinstance(stads, str):
+            return full(stads)
     gone = set()
     jobs, _flags, _n = picture_jobs(built, base, lambda *a: None, gone)
     was_gone = set(last.get("gone") or [])
@@ -8122,13 +8151,20 @@ def pictures_only(pl, base, game, out, key, log=print, key_nokits=None):
             ours[rel] = h
     finally:
         shutil.rmtree(work, ignore_errors=True)
+    n_game = put_game_stadiums(out, stads) if stads else 0
     json.dump(built, open(os.path.join(out, "leaguebuilder-plan.json"), "w", encoding="utf-8"), indent=1)
     with open(os.path.join(out, MANIFEST), "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(r + ("\t" + h if h else "") for r, h in sorted(ours.items())) + "\n")
-    write_input(out, key, built, base, key_nokits)
+    write_input(out, key, built, base, key_nokits, key_nostadiums)
     worldgame.stamp(out, game_name(game))  # a world built before 07.11. gets its game line too
     if os.path.exists(os.path.join(out, ".modstudio")):
         os.remove(os.path.join(out, ".modstudio"))
+    if stads:
+        log("only stadiums%s changed since the last Build: %d home stadium(s) go to Stadium Server's "
+            "map_teams.txt, %d club(s) get another game stadium in the world's Team.bin"
+            % (" (and pictures or kits)" if kits or changed else "", stads["home"], n_game))
+        if not (kits or changed):
+            return True
     log("only %s changed since the last Build: %d drawn again (%d files)%s%s, the rest of %s left as it was"
         % ("pictures and kits" if kits else "pictures", len(changed), len(touched),
            ", %d kept as put in by hand" % kept if kept else "",
@@ -8157,6 +8193,92 @@ def carry_kits(src, dst):
                 else:
                     d_.pop(k, None)
     return True
+
+
+def same_kits(src, dst):
+    """True when the leagues of plan src wear the kits (KIT_KEYS) the last Build's plan dst has"""
+    for part in ("leagues", "others"):
+        a, b = src.get(part) or [], dst.get(part) or []
+        if len(a) != len(b):
+            return False
+        for s_, d_ in zip(a, b):
+            if any((s_.get(k) or []) != (d_.get(k) or []) for k in KIT_KEYS):
+                return False
+    return True
+
+
+def carry_stadiums(src, dst, out, base):
+    """27.11.2026 (mato: two stadiums given, a Build of 40 minutes): the clubs' stadiums
+    (STADIUM_KEYS) of the recipe's players src into the plan the last Build wrote (dst), with what
+    a full Build would do with them:
+      - stadium (Edit club > Home stadium): a line of Stadium Server's map_teams.txt, which Switch
+        on writes from the world's plan (lbstadiums.write) -- the plan is all there is to change;
+      - game_stadium (Edit club > Game stadium): a byte of the club's Team.bin record. The full
+        Build picks a league's game stadiums together (lbgamestadiums.league, the clubs picked by
+        hand kept), so a league with a club changed is picked again, the same way, for its new clubs.
+    Returns {"home": n, "game": {team id: stadium id}} (put_game_stadiums writes them), or why a
+    full Build is needed (a str)"""
+    import lbgamestadiums as G
+    have, built = src.get("players") or {}, dst.setdefault("players", {})
+    home, leagues = 0, set()
+    for club in set(have) | set(built):
+        a = have.get(club) if isinstance(have.get(club), dict) else {}
+        b = built.get(club)
+        for k in STADIUM_KEYS:
+            if a.get(k) == (b.get(k) if isinstance(b, dict) else None):
+                continue
+            if b is None:
+                b = built[club] = {}
+            elif not isinstance(b, dict):
+                return "club %s of the last Build has no place for a stadium" % club
+            if k in a:
+                b[k] = a[k]
+            else:
+                b.pop(k, None)
+            if k == "stadium":
+                home += 1
+            elif "/" in club:                   # fixed_of reads "<league>/<place>"; a team id is not picked
+                leagues.add(club.rpartition("/")[0])
+    picks = {}
+    if leagues and dst.get("game_stadiums") is not False:
+        if not os.path.isfile(os.path.join(out, "common", "etc", "pesdb", "Team.bin")):
+            return "the world has no Team.bin"
+        confed = confederations(base)
+        for p in (dst.get("leagues") or []) + (dst.get("others") or []):
+            if p.get("name") not in leagues:
+                continue
+            n = int(p.get("clubs") or len(p.get("teams") or []) or 0)
+            sids = p["game_stadiums"] = G.league(n, p.get("tier") or 1, p.get("country"), confed,
+                                                 G.fixed_of(dst, p))
+            gp = game_places(p)
+            for k, tid in enumerate(p.get("teams") or []):
+                if k not in gp and k < len(sids) and isinstance(tid, int):
+                    picks[tid] = sids[k]
+    return {"home": home, "game": picks}
+
+
+def put_game_stadiums(out, stads):
+    """the game stadiums of carry_stadiums into the world's Team.bin (the club records whose byte
+    is another); the number of clubs changed"""
+    import lbgamestadiums as G, mkworld as W, pesdb
+    picks = stads.get("game") or {}
+    if not picks:
+        return 0
+    path = os.path.join(out, "common", "etc", "pesdb", "Team.bin")
+    with open(path, "rb") as f:
+        head = f.read()
+    raw = bytearray(pesdb.wesys_unpack(head))
+    n = 0
+    for o in range(0, len(raw) - W.T_REC + 1, W.T_REC):
+        sid = picks.get(int.from_bytes(raw[o + W.T_ID:o + W.T_ID + 4], "little"))
+        if sid is not None and (raw[o + G.T_STADIUM] != sid or raw[o + G.T_STADIUM + 1]):
+            raw[o + G.T_STADIUM], raw[o + G.T_STADIUM + 1] = sid, 0
+            n += 1
+    if n:
+        with open(path + ".tmp", "wb") as f:
+            f.write(pesdb.wesys_pack(bytes(raw), head[:3]))
+        os.replace(path + ".tmp", path)
+    return n
 
 
 def _put_kits(kw, out, ours):

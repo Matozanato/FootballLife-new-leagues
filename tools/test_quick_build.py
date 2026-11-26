@@ -8,6 +8,9 @@ glupo za neke stvari raditi kompletni build, za dresove isto"):
 - a kit's colours changed: the kits are made again on their own, the club's shield crest drawn
   in its new colours, the last Build's kit files that are not made any more go
 - anything else changed, or a picture gone missing: a full Build, and the log says why
+- 27.11.2026 (mato: two stadiums given, a Build of 40 minutes): a club's home stadium and game
+  stadium (Edit club) changed: no full Build -- the world's plan gets them (Switch on writes
+  map_teams.txt from it) and the club's Team.bin byte is the one a full Build gives
 The plan pictures_only is given is the one Build gets, without "teams" (the full Build gives them
 later): 26.11. the exe test on the GigaPack made a full Build of three changed kits ("the leagues are
 not the last Build's") while this test, giving its plans with teams, passed.
@@ -157,7 +160,7 @@ def main():
         fifth = plan([pic, pic2, None], ["", "", "hoops #0000ff #ffff00 #0000ff"], name="Liga 2")
         got, log = quick(fifth)
         ok("a renamed league: a full Build", not got)
-        ok("the log says why", any(l.startswith("a full Build: more than pictures and kits") for l in log))
+        ok("the log says why", any(l.startswith("a full Build: more than pictures, kits and stadiums") for l in log))
 
         # 6. a picture of this PC gone missing: a full Build (keep_added decides)
         os.remove(pic2)
@@ -198,6 +201,73 @@ def main():
         got = B.pictures_only(given(c), base, None, out, key(c), log.append, nokits(c))
         ok("the world's own crest missing from the world: a full Build (%s)" % log[-1:],
            not got and any("not on this PC" in l for l in log))
+
+        # 8. (27.11.2026, mato: two stadiums given, a Build of 40 minutes) a club's home stadium
+        # (Stadium Server) and another club's game stadium: no full Build
+        import lbgamestadiums as G, mkworld as W, pesdb
+        out = os.path.join(tmp, "livecpk", "_FL26Test3")
+        os.makedirs(os.path.join(out, "common", "etc", "pesdb"))
+        with open(os.path.join(out, "fl26world.txt"), "w") as f:
+            f.write("world _FL26Test3\n")
+        s0 = plan([None, None, None], ["", "", ""], name="Stadia")
+        s0["leagues"][0]["tier"] = 1
+        auto = G.league(3, 1, "Croatia", {}, {})
+        raw = bytearray()
+        for k, tid in enumerate((901, 902, 903)):
+            r = bytearray(W.T_REC)
+            r[W.T_ID:W.T_ID + 4] = tid.to_bytes(4, "little")
+            r[G.T_STADIUM] = auto[k]
+            raw += r
+        team = os.path.join(out, "common", "etc", "pesdb", "Team.bin")
+        with open(team, "wb") as f:
+            f.write(pesdb.wesys_pack(bytes(raw)))
+        B.pictures(s0, out, base, log=lambda t: None, gone=set())
+        with open(os.path.join(out, "leaguebuilder-plan.json"), "w", encoding="utf-8") as f:
+            json.dump(s0, f)
+        B.write_manifest(out)
+        nost = lambda p: B.input_key(given(p), base, None, kits=False, stadiums=False)
+        B.write_input(out, key(s0), s0, base, nokits(s0), nost(s0))
+        n0 = made["n"]
+        s1 = json.loads(json.dumps(s0))
+        st = {"folder": "Croatia\\Poljud", "slot": "009", "name": "Poljud"}
+        hand = next(i for i in sorted(G.STADIUMS) if i != auto[2])
+        s1["players"] = {"Stadia/0": {"stadium": st}, "Stadia/2": {"game_stadium": hand}}
+        ok("stadiums change the key and the key without kits", key(s1) != key(s0) and nokits(s1) != nokits(s0))
+        ok("but not the key without stadiums", nost(s1) == nost(s0))
+        log = []
+        got = B.pictures_only(given(s1), base, None, out, key(s1), log.append, nokits(s1), nost(s1))
+        ok("two stadiums given: no full Build (%s)" % log[-1:], got)
+        ok("no kits made for stadiums alone", made["n"] == n0)
+        kept = json.load(open(os.path.join(out, "leaguebuilder-plan.json"), encoding="utf-8"))
+        ok("the world's plan has the home stadium (Switch on writes map_teams.txt from it)",
+           kept["players"]["Stadia/0"]["stadium"] == st)
+        ok("... and the game stadium picked by hand", kept["players"]["Stadia/2"]["game_stadium"] == hand)
+        import lbstadiums
+        ok("lbstadiums.wanted reads the home stadium from the world's plan",
+           lbstadiums.wanted(kept).get(901) == ("Stadia/0", st))
+        now = G.read_team_bin(team)
+        ok("Team.bin: the club picked by hand plays at %s, the others where a full Build puts them (%s)"
+           % (G.name(hand), now), now == {901: auto[0], 902: auto[1], 903: hand})
+        full_pick = G.league(3, 1, "Croatia", {}, G.fixed_of(kept, kept["leagues"][0]))
+        ok("which is the full Build's pick for the league", [now[t] for t in (901, 902, 903)] == full_pick)
+        ok("the log says stadiums", any(l.startswith("only stadiums changed") for l in log))
+        ok("the record has the new key", json.load(open(os.path.join(out, B.INPUT)))["key"] == key(s1))
+        # the hand pick taken back: the automatic one again, still no full Build
+        s2 = json.loads(json.dumps(s1))
+        del s2["players"]["Stadia/2"]
+        log = []
+        got = B.pictures_only(given(s2), base, None, out, key(s2), log.append, nokits(s2), nost(s2))
+        ok("a game stadium back to automatic: no full Build, Team.bin as at first (%s)" % log[-1:],
+           got and G.read_team_bin(team) == {901: auto[0], 902: auto[1], 903: auto[2]})
+        ok("the plan has no hand pick any more",
+           "game_stadium" not in json.load(open(os.path.join(out, "leaguebuilder-plan.json"), encoding="utf-8"))["players"].get("Stadia/2", {}))
+        # a stadium and a league renamed: a full Build
+        s3 = json.loads(json.dumps(s2))
+        s3["players"]["Stadia/1"] = {"stadium": st}
+        s3["leagues"][0]["club_names"][1] = "Renamed"
+        log = []
+        got = B.pictures_only(given(s3), base, None, out, key(s3), log.append, nokits(s3), nost(s3))
+        ok("a stadium and a club renamed: a full Build", not got)
     finally:
         B.build_kits = real_build_kits
         shutil.rmtree(tmp, ignore_errors=True)
