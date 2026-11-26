@@ -2979,6 +2979,14 @@
    "KL 2. pretkolo"
   ],
   [
+   "(?<=: |; )CL 1st qual\\. round(?= )",
+   "LP 1. pretkolo"
+  ],
+  [
+   "(?<=: |; )ECL 1st qual\\. round(?= )",
+   "KL 1. pretkolo"
+  ],
+  [
    "(?<=: |; )CL play-off(?= )",
    "LP doigravanje"
   ],

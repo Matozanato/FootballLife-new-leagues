@@ -391,6 +391,11 @@ def lines_checks(judge):
     Ls.append({"id": 99, "name": "League 99", "clubs": 2, "cup": False})
     tiers[99] = []
     out = [tr(l) for l in uefakey.table(Ls, tiers) + notes]
+    # FL 2027's key past rank 31: the first qualifying rounds and the room notes (antonimus_ 26.11.)
+    L27 = [{"id": i, "name": "League %d" % i, "clubs": 10, "cup": True} for i in range(55)]
+    t27 = {}
+    _pl, _seed, n27 = uefakey.assign(L27, t27, fl27=True)
+    out += [tr(l) for l in uefakey.table(L27, t27)[29:] + n27]
     # the abbreviations each language has its own of (Portuguese says Champions League too, Croatian
     # EL is Europska liga; "play-off" is Spanish and Portuguese as well)
     abbr = {"es": "CL|EL|ECL", "fr": "CL|EL|ECL|play-off", "hr": "CL|ECL|play-off"}.get(LANG)

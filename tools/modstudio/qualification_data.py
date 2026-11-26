@@ -363,8 +363,9 @@ def ranked_sources(all_sources, recipe, conf):
     return [by_id[c["id"]] for c in on], [by_id[c["id"]] for c in off]
 
 
-def generate(recipe, all_sources, conf, ranked, excluded, sizes=None):
-    """Deterministic UI proposal; never writes to recipe. Not official non-UEFA quotas."""
+def generate(recipe, all_sources, conf, ranked, excluded, sizes=None, fl27=False):
+    """Deterministic UI proposal; never writes to recipe. Not official non-UEFA quotas.
+    fl27: the game is FL 2027 (uefakey.KEY27, places past rank 31)"""
     proposed = preview(recipe, {})
     proposed["leagues"] = [dict(L) for L in recipe.get("leagues") or []]
     proposed["game_europe"] = dict(recipe.get("game_europe") or {})
@@ -375,7 +376,7 @@ def generate(recipe, all_sources, conf, ranked, excluded, sizes=None):
         def candidate(s):
             return dict(id="g%d" % int(s.key) if s.kind == "game" else s.key, name=s.name,
                         country=s.country, clubs=s.clubs, cup=s.cup, game=s.kind == "game")
-        notes.extend(tr(n) for n in uefakey.apply(proposed, list(map(candidate, ranked)), list(map(candidate, excluded))))
+        notes.extend(tr(n) for n in uefakey.apply(proposed, list(map(candidate, ranked)), list(map(candidate, excluded)), fl27=fl27))
         for source in ranked + excluded:
             if source.kind == "game" and source.key != str(int(source.key)):
                 data = proposed["game_europe"].pop(str(int(source.key)))

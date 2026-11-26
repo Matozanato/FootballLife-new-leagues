@@ -2983,6 +2983,14 @@
    "LEC 2e tour qualif."
   ],
   [
+   "(?<=: |; )CL 1st qual\\. round(?= )",
+   "LdC 1er tour qualif."
+  ],
+  [
+   "(?<=: |; )ECL 1st qual\\. round(?= )",
+   "LEC 1er tour qualif."
+  ],
+  [
    "(?<=: |; )CL play-off(?= )",
    "LdC barrage"
   ],

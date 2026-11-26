@@ -2910,6 +2910,7 @@ class UefaRankDialog(Dialog):
     def __init__(self, parent, project):
         super().__init__(parent, "UEFA ranking")
         self.project = project
+        self.fl27 = is_27(getattr(getattr(project, "app", None), "game", None))
         on, off = uefakey.ranked(project.recipe, project.base)
         self.v.insertWidget(0, hint(_("Put the countries in order, strongest first (drag, or Up / Down); untick a "
                                       "league to give it no European place. OK gives every league its places by "
@@ -2973,7 +2974,7 @@ class UefaRankDialog(Dialog):
     def refresh(self, *_a):
         on, off = self.leagues()
         tiers = {}
-        _places, _seed, notes = uefakey.assign(on, tiers)
+        _places, _seed, notes = uefakey.assign(on, tiers, fl27=self.fl27)
         lines = [tr(l) for l in uefakey.table(on, tiers)]          # English in uefakey: "log" rules
         lines += ["", _("Not ranked, no European place: %s") % ", ".join(c["name"] for c in off)] if off else []
         lines += [""] + [tr(n) for n in notes] if notes else []
@@ -2981,7 +2982,7 @@ class UefaRankDialog(Dialog):
 
     def ok(self):
         on, off = self.leagues()
-        self.notes = uefakey.apply(self.project.recipe, on, off)
+        self.notes = uefakey.apply(self.project.recipe, on, off, fl27=self.fl27)
         self.accept()
 
 

@@ -2984,6 +2984,14 @@
    "ECL 2.ª fase prelim."
   ],
   [
+   "(?<=: |; )CL 1st qual\\. round(?= )",
+   "CL 1.ª fase prelim."
+  ],
+  [
+   "(?<=: |; )ECL 1st qual\\. round(?= )",
+   "ECL 1.ª fase prelim."
+  ],
+  [
    "(?<=: )no place$",
    "sem vaga"
   ],

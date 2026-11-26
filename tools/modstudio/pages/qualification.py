@@ -18,6 +18,13 @@ from .qualification_presentation import PresetPreview, AllocationOverview, alloc
 from .builder import EuropeTable
 
 
+def game_is_27(editor):
+    """the game of the project the qualification editor edits is FL 2027 (no project, a test: no)"""
+    from modstudio.project import is_27
+    project = getattr(getattr(editor, "owner", None), "project", None)
+    return is_27(getattr(getattr(project, "app", None), "game", None))
+
+
 class RankingPreviewDialog(QDialog):
     """Shared calculations/confirmation; each tool supplies its own presentation."""
     title_text = "Generate qualification preset"
@@ -30,6 +37,7 @@ class RankingPreviewDialog(QDialog):
         self.setObjectName("adddialog")
         self.setWindowTitle(_(self.title_text))
         self.recipe, self.sources, self.conf = recipe, sources, conf
+        self.fl27 = game_is_27(parent)
         self.proposal = {}
         self.notes = []
         self.complete = False
@@ -127,7 +135,8 @@ class RankingPreviewDialog(QDialog):
         on, off = self.ranking()
         try:
             self.proposal, self.notes, self.complete = Q.generate(
-                self.recipe, self.sources, self.conf, on, off, {c: w.currentData() for c, w in self.sizes.items()})
+                self.recipe, self.sources, self.conf, on, off, {c: w.currentData() for c, w in self.sizes.items()},
+                fl27=self.fl27)
         except (B.BuildError, TypeError, ValueError, IndexError) as exc:
             self.proposal, self.notes, self.complete = {}, [str(exc)], False
         after = Q.preview(self.recipe, self.proposal)

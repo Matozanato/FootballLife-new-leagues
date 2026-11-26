@@ -3027,6 +3027,14 @@
    "LCE 2.ª ronda previa"
   ],
   [
+   "(?<=: |; )CL 1st qual\\. round(?= )",
+   "LC 1.ª ronda previa"
+  ],
+  [
+   "(?<=: |; )ECL 1st qual\\. round(?= )",
+   "LCE 1.ª ronda previa"
+  ],
+  [
    "(?<=: |; )CL play-off(?= )",
    "LC play-off"
   ],
