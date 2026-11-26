@@ -61,6 +61,9 @@ def main():
             """build_kits without the game's kits file: one definition per club, its colours inside"""
             made["n"] += 1
             made["team_bin"] = team_bin
+            # the real one writes kit-colours.json.tmp straight into root (26.11.: a missing root
+            # sent the GigaPack's quick Build to a full one)
+            made["root_there"] = made.get("root_there", True) and os.path.isdir(root)
             for L in pl["leagues"]:
                 for k, tid in enumerate(L["teams"]):
                     d = os.path.join(root, mkkits.TEAM_DIR, str(tid))
@@ -134,6 +137,8 @@ def main():
         ok("new kit colours: no full Build (%s)" % log[-1:], got)
         ok("the kits were made on their own, from the world's Team.bin", made["n"] == 2 and
            made["team_bin"] == os.path.join(out, "common", "etc", "pesdb", "Team.bin"))
+        ok("build_kits was given a folder that is there (it writes kit-colours.json.tmp in it)",
+           made.get("root_there") is True)
         ok("the kit has its new colours", open(os.path.join(out, mkkits.TEAM_DIR, "903", "kit.bin")).read() == "hoops #0000ff #ffff00 #0000ff")
         ok("the shield crest drawn in the kit's colours changed", read(crest903) != before903)
         ok("a kit the last Build made and this one does not is gone", not os.path.exists(stale))

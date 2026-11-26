@@ -8089,6 +8089,9 @@ def pictures_only(pl, base, game, out, key, log=print, key_nokits=None):
             kw = work + "-kits"
             if os.path.exists(kw):
                 shutil.rmtree(kw)
+            # build_kits writes kit-colours.json.tmp into its root before mkkits makes any folder: the
+            # exe test 26.11.2026 on the GigaPack fell to a full Build with "No such file or directory"
+            os.makedirs(kw)
             try:
                 try:
                     made = build_kits(built, kw, base, game, log,
