@@ -118,6 +118,17 @@ class Synthetic(unittest.TestCase):
         self.assertNotIn("moved or deleted", f.view.text())
         self.assertIn("Build keeps the world's own picture if it has one", f.view.toolTip())
 
+    def test_open_path(self):
+        """a field opened anew on a row's picture (Cups > Continental, preseason cups) finds the copy too"""
+        f = P.PictureField(None, 64, project=self.p)
+        self.addCleanup(f.close)
+        f.open_path("source/d119/AFCP.png")
+        self.assertTrue(wait(lambda: f.kept), "the world's copy never came")
+        self.assertEqual(f.note.text(), "the world's own")
+        f.open_path(None)
+        self.assertIsNone(f.kept)
+        self.assertTrue(f.note.isHidden())
+
     def test_variant(self):
         v = P.CompetitionLogoVariant("dark")
         self.addCleanup(v.close)
@@ -175,6 +186,30 @@ class GigaPack(unittest.TestCase):
             n = len(P._COPIES[os.path.join(w, "leaguebuilder-plan.json")][1])
             print("GigaPack plan: %d pictures not on this PC, AFC Challenge League -> %s" % (n, os.path.basename(got)))
             self.assertGreater(n, 1000)
+
+            # Cups > Continental, the page antonimus was on (the exe showed "(not on this PC)" there,
+            # 26.11.: ContinentalEditor set the field's path itself, without the world's copy)
+            from modstudio.pages import continental as CP
+            pr.recipe.update({"ccup_logos": {str(c["number"]): c["logo"] for c in pl["ccups"] if c.get("logo")},
+                              E.ROOT: pl[E.ROOT], "leagues": []})
+            pr.confeds = B.country_confederations(pr.base)
+            ed = CP.ContinentalEditor(None, pr)
+            self.addCleanup(ed.close)
+            ed.confederation.setCurrentIndex(ed.confederation.findText("AFC"))
+            qa.processEvents()
+            items = [ed.list.item(i) for i in range(ed.list.count())]
+            hit = [i for i in items if i.text().startswith("AFC Challenge League")]
+            self.assertTrue(hit, [i.text() for i in items])
+            ed.list.setCurrentItem(hit[0])
+            self.assertTrue(wait(lambda: ed.logo.kept), "Continental: the world's copy never came")
+            self.assertFalse(ed.logo.view.pixmap().isNull())
+            self.assertEqual(ed.logo.note.text(), "the world's own")
+            dark = ed.variant_logos["dark"]
+            self.assertTrue(wait(lambda: dark.kept), "Continental: no copy of the dark logo")
+            self.assertTrue(dark.kept.endswith("emb_0519_w_l.png"), dark.kept)
+            self.assertFalse(dark.view.pixmap().isNull())
+            self.assertFalse(ed.variant_logos["light"].view.pixmap().isNull())
+            self.assertFalse(ed.changes(), "showing the world's copies changed nothing")
 
 
 if __name__ == "__main__":

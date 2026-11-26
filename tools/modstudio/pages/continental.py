@@ -371,12 +371,11 @@ class ContinentalEditor(QWidget):
         self.original_name.setText(c.title or c.name)
         self.name.setPlaceholderText(c.name)
         self.name.setText(self._values[("identity", c.key, "name")])
-        self.logo.path = self._values[("identity", c.key, "logo")]
         self.logo.empty = "(the game's own)" if c.storage == "game" else "(made for you)"
-        self.logo.show_it()
+        # a world from a zip: its own copy where the logo's file is not on this PC (antonimus 26.11.)
+        self.logo.open_path(self._values[("identity", c.key, "logo")], self.project)
         for mode, picture in self.variant_logos.items():
-            picture.path = self._values[("identity", c.key, mode)]
-            picture.show_it()
+            picture.open_path(self._values[("identity", c.key, mode)], self.project)
         self.identity_body.setEnabled(c.available)
         self._loading = False
         self.refresh_information()

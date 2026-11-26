@@ -634,6 +634,15 @@ class PictureField(QWidget):
         if self.changed:
             self.changed()
 
+    def open_path(self, path, project=None):
+        """the field opened anew on `path` (a row of a list chosen): the world's own copy of it as
+        well, when the file is not on this PC (Cups > Continental, antonimus 26.11.)"""
+        self.path = self.was = path or None
+        if project is not None:
+            self.project = project
+        self.kept = world_copy(self.project, self.path, then=self._found) if self.project is not None else None
+        self.show_it()
+
     def _found(self):
         """the plan is read: the world's copy now, if the field still shows the picture it opened with"""
         try:
@@ -2280,8 +2289,7 @@ class PreseasonDialog(Dialog):
         self._loading = True
         c = self.cups[i] if 0 <= i < len(self.cups) else {"name": "", "clubs": []}
         self.name.setText(c["name"])
-        self.logo.path = c.get("logo") or None
-        self.logo.show_it()
+        self.logo.open_path(c.get("logo"), self.project)
         for k, s in enumerate(self.slots):
             ref = c["clubs"][k] if k < len(c["clubs"]) else None
             j = s.findData(ref) if isinstance(ref, str) else -1
@@ -2550,11 +2558,9 @@ class CompetitionNamesDialog(Dialog):
         c = self._entries[i]
         for mode, picture in self.variant_logos.items():
             self.variant_form.setRowVisible(picture, bool(c.confederation))
-            picture.path = self._catalog_module.identity(
-                {self._catalog_module.E.ROOT: self.emblems}, c, mode) if c.confederation else None
-            picture.was, picture.project = picture.path, self._project     # the world's copy, as Logo
-            picture.kept = world_copy(self._project, picture.path, then=picture._found)
-            picture.show_it()
+            picture.open_path(self._catalog_module.identity(
+                {self._catalog_module.E.ROOT: self.emblems}, c, mode) if c.confederation else None,
+                self._project)                                             # the world's copy, as Logo
 
     def apply_to(self, recipe, commit=True):
         """Only changed fields; reject concurrent edits atomically, just like CUPS."""
