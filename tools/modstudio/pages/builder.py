@@ -2389,7 +2389,8 @@ class CompetitionIdsDialog(Dialog):
         worlds = project.world_tables()
         db = worlds[0] if worlds else project.base
         self.rows = B.competition_ids(db, project.base)
-        where = (_("the world in the game (%s)") % project.live_worlds()[0]) if worlds else _("the game's tables")
+        where = ((_("the world in the game (%s)") % shown_world(getattr(parent, "app", None), project.live_worlds()[0]))
+                 if worlds else _("the game's tables"))
         self.v.insertWidget(0, hint(_("Every league and cup in %s. Regulation IDs are what scoreboards, kits and "
                                       "the competition maps of Sider ask for (sider.log calls them tournament_id), "
                                       "one for each stage; Competition ID is the game's own number for the "

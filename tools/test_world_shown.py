@@ -105,6 +105,9 @@ try:
        and 'It is built already.") % ", ".join(seen)' in src and '"yet.") % ", ".join(seen))' in src
        and 'w = ", ".join(shown_world(self.app, x) for x in ready)' in src
        and '", ".join(ready)' not in src)
+    ok("Competition IDs: 'the world in the game (GigaPack 1.0)'",
+       '% shown_world(getattr(parent, "app", None), project.live_worlds()[0]))' in src
+       and '% project.live_worlds()[0])' not in src)
 
     # restore points' reasons (Home's recent changes, Restore points): the world's shown name
     from modstudio.pages.restore import reason_text
