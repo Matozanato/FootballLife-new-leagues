@@ -965,7 +965,7 @@ class Dialog(QDialog):
             c = room.center()
         x = max(room.left(), min(c.x() - w // 2, room.right() - w))
         y = max(room.top() + 30, min(c.y() - h // 2, room.bottom() - h))
-        self.move(x, y)
+        QWidget.move(self, x, y)       # not self.move: UefaRankDialog and LeagueOrderDialog have a move(d) of their own
 
     def finish(self):
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
