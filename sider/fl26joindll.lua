@@ -469,10 +469,26 @@ function m.init(ctx)
       local PAIRS = {}
       for _, L in ipairs(world or {}) do
         local U = L.above and byid[L.above]
-        -- (groups of one division, GitHub #98, are fl26chain's and never January-December)
+        -- (groups of one division, GitHub #98: below, as one pair each)
         if U and not L.group and incal[L.id] and incal[U.id] and U.region == L.region and not (regular or {})[L.id] and not (regular or {})[U.id] then
           local n = math.min(U.demote or 0, L.promote or 0)
           if n > 0 then PAIRS[#PAIRS + 1] = { U.id, L.id, n, depth(U) } end
+        end
+      end
+      -- huliaanos 26.11.2026: a group set under a league, January-December, in a region with no
+      -- league of the game's (Ykkonen above Kakkonen A/B/C): no season-end pass has it either, and
+      -- nobody moved. Each group is a pair with the league above; its relegated are the upper's
+      -- last ones the groups before it did not take (the third's high byte, skip).
+      local taken = {}
+      for _, L in ipairs(world or {}) do
+        local U = L.above and byid[L.above]
+        if U and L.group and incal[L.id] and incal[U.id] and U.region == L.region and not (regular or {})[L.id] and not (regular or {})[U.id] then
+          local k = taken[U.id] or 0
+          local n = math.min(L.promote or 0, (U.demote or 0) - k)
+          if n > 0 and k < 256 then
+            PAIRS[#PAIRS + 1] = { U.id, L.id, n + 256 * k, depth(U) }
+            taken[U.id] = k + n
+          end
         end
       end
       table.sort(PAIRS, function(a, b) return a[4] < b[4] end)
@@ -484,7 +500,8 @@ function m.init(ctx)
           local txt = {}
           for i, e in ipairs(PAIRS) do
             pbuf[3 * i - 3] = e[1]; pbuf[3 * i - 2] = e[2]; pbuf[3 * i - 1] = e[3]
-            txt[#txt + 1] = string.format("%d<->%d %d", e[1], e[2], e[3])
+            txt[#txt + 1] = e[3] >= 256 and string.format("%d<->%d %d (after %d)", e[1], e[2], e[3] % 256, math.floor(e[3] / 256))
+              or string.format("%d<->%d %d", e[1], e[2], e[3])
           end
           local n = tonumber(ffi.cast("fl26_join_cal_pairs_t", pp)(pbuf, #PAIRS))
           log(string.format("fl26joindll: %d January-December pair(s) exchanged at New Year: %s", n, table.concat(txt, ", ")))

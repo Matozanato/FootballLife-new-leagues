@@ -1283,7 +1283,9 @@ typedef void (*setclubs_fn)(uint64_t id, vec32_t* v, uint64_t flag);
 typedef unsigned char* (*ctable_fn)(uint64_t id);
 typedef unsigned char* (*clubrec_fn)(unsigned char* block, uint64_t handle);
 #define MAX_CPAIR 256   /* 64 until the league band: a world of ~150 countries has more January-December pairs */
-typedef struct { uint16_t up, low; uint8_t n; } cpair_t;
+/* skip: the upper's last `skip` clubs go to another group of the same set (huliaanos 26.11.2026:
+   Ykkonen above three Kakkonen groups, one up from each -- 60's last to A, second last to B, ...) */
+typedef struct { uint16_t up, low; uint8_t n, skip; } cpair_t;
 static cpair_t g_cpair[MAX_CPAIR]; static int g_ncpair = 0;
 static uint8_t g_cpair_done[MAX_CPAIR];   /* exchanged this New Year (reset by the July list) */
 static int cal_exchanged(uint16_t id)
@@ -1323,14 +1325,15 @@ static int cal_whole(const uint8_t* p, int r)
 }
 static int cal_swap(const uint32_t* ta, const uint8_t* pa, int ra, uint32_t* la, int* na,
                     const uint32_t* tb, const uint8_t* pb, int rb, uint32_t* lb, int* nb,
-                    int n, eligible_fn eligible, uint32_t* down, uint32_t* up)
+                    int n, int skip, eligible_fn eligible, uint32_t* down, uint32_t* up)
 {
   if (n <= 0) return 0;
+  if (skip < 0) skip = 0;
   if (ra < *na || rb < *nb || ra < 2 || rb < 2) return -1;
   if (!cal_whole(pa, ra) || !cal_whole(pb, rb)) return -1;
-  if (n >= ra || n >= rb) return 0;
+  if (n + skip >= ra || n >= rb) return 0;
   int nd = 0, nu = 0;
-  for (int k = ra - n; k < ra; k++) down[nd++] = ta[k];
+  for (int k = ra - skip - n; k < ra - skip; k++) down[nd++] = ta[k];
   for (int k = 0; k < rb && nu < n; k++) if (!eligible || eligible(tb[k])) up[nu++] = tb[k];
   if (nu < n) return 0;                  /* the mover: not enough eligible clubs, nobody goes up */
   for (int i = 0; i < n; i++) {
@@ -1410,7 +1413,7 @@ static void cal_exchange(const uint16_t* closed, int nclosed)
     /* the slot bytes of a club staying in each league, before anybody moves */
     unsigned char* sa = club(blk, la[0]); unsigned char* sb = club(blk, lb[0]);
     uint32_t slot_up = sa ? lay_slot(sa) : 0x7b, slot_low = sb ? lay_slot(sb) : 0x7b;
-    int r = cal_swap(ta, pa, ra, la, &na, tb, pb, rb, lb, &nb, p->n, cal_eligible, down, up);
+    int r = cal_swap(ta, pa, ra, la, &na, tb, pb, rb, lb, &nb, p->n, p->skip, cal_eligible, down, up);
     if (r <= 0) {
       logf("new year: %u<->%u -- %s, nobody moves", p->up, p->low,
            r == -1 ? "a table is not a whole season" : r == -2 ? "a club is not in the league its table says" : "not enough clubs");
@@ -1424,9 +1427,9 @@ static void cal_exchange(const uint16_t* closed, int nclosed)
     ((setclubs_fn)(uintptr_t)(g_base + SETCLUBS_RVA))(p->up, &va, 1);
     ((setclubs_fn)(uintptr_t)(g_base + SETCLUBS_RVA))(p->low, &vb, 1);
     g_cpair_done[i] = 1;
-    logf("new year: %u<->%u -- %d down (%08x %08x %08x) %d up (%08x %08x %08x); lists %d/%d",
+    logf("new year: %u<->%u -- %d down (%08x %08x %08x) %d up (%08x %08x %08x); lists %d/%d%s",
          p->up, p->low, r, down[0], r > 1 ? down[1] : 0, r > 2 ? down[2] : 0,
-         r, up[0], r > 1 ? up[1] : 0, r > 2 ? up[2] : 0, na, nb);
+         r, up[0], r > 1 ? up[1] : 0, r > 2 ? up[2] : 0, na, nb, p->skip ? " (a group of a set)" : "");
   }
 }
 /* B333: see g_calcup_top */
@@ -1463,14 +1466,18 @@ __declspec(dllexport) int fl26_join_cal_cups(const uint16_t* v, int n)
   return k;
 }
 
-/* v: n triples (upper, lower, clubs each way), the upper pairs first. Returns the number kept. */
+/* v: n triples (upper, lower, clubs each way), the upper pairs first. Returns the number kept.
+   The third's high byte: the upper's last clubs passed over, given to the groups before this one
+   (a group set under one league, January-December: huliaanos 26.11.2026). */
 __declspec(dllexport) int fl26_join_cal_pairs(const uint16_t* v, int n)
 {
   if ((!v && n) || n < 0) return -1;
   if (n > MAX_CPAIR) n = MAX_CPAIR;
   for (int i = 0; i < n; i++) {
     g_cpair[i].up = v[3 * i]; g_cpair[i].low = v[3 * i + 1];
-    g_cpair[i].n = (uint8_t)(v[3 * i + 2] > CAL_MAXCLUBS ? 0 : v[3 * i + 2]);
+    unsigned lo = v[3 * i + 2] & 0xffu, sk = v[3 * i + 2] >> 8;
+    g_cpair[i].n = (uint8_t)(lo > CAL_MAXCLUBS || sk >= CAL_MAXCLUBS ? 0 : lo);
+    g_cpair[i].skip = (uint8_t)(sk >= CAL_MAXCLUBS ? 0 : sk);
   }
   g_ncpair = n;
   memset(g_cpair_done, 0, sizeof g_cpair_done);
