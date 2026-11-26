@@ -75,8 +75,9 @@ def _reasons():
     ]
 
 
-def reason_text(reason):
-    """a restore point's reason in the language of the window (an unknown one as it is)"""
+def reason_text(reason, name=None):
+    """a restore point's reason in the language of the window (an unknown one as it is); name: what
+    a world's folder is shown as (ui.shown_world: "GigaPack 1.0" for _FL26Megapack, 26.11.2026)"""
     for en, said in _reasons():
         if "%s" not in en:
             if reason == en:
@@ -85,7 +86,7 @@ def reason_text(reason):
         m = re.fullmatch("(.+?)".join(re.escape(t) for t in en.split("%s")), reason or "", re.S)
         if m:
             try:
-                return said % m.groups()
+                return said % tuple(name(x) if name else x for x in m.groups())
             except (TypeError, ValueError):
                 return reason
     return reason or ""
@@ -252,7 +253,7 @@ class Restore(Page):
                 f.setBold(True)
                 it.setFont(1, f)
             else:
-                it = QTreeWidgetItem([when(r["time"]), r["file"], reason_text(r.get("reason", "")),
+                it = QTreeWidgetItem([when(r["time"]), r["file"], reason_text(r.get("reason", ""), lambda x: shown_world(self.app, x)),
                                       human(r.get("size", 0))])
             it.setData(0, ROW, r)
             self.tree.addTopLevelItem(it)

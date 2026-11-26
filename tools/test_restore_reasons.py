@@ -53,7 +53,7 @@ def main():
     # Home's Last changes says them the same way (09.11.: "Switch on: scoreboards map" there in Spanish)
     home = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "modstudio", "pages", "overview.py"),
                 encoding="utf-8").read()
-    ok("Home's Last changes goes through reason_text", "reason_text(h.get(\"reason\"))" in home)
+    ok("Home's Last changes goes through reason_text", "reason_text(h.get(\"reason\")" in home)
     print("1..%d" % N)
 
 

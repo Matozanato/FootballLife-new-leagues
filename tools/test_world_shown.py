@@ -17,7 +17,8 @@ Checked, without a game (a stand-in SiderAddons in a temp folder):
   - the header and Overview set the box from worlds.shown and keep the folder in the tip (source);
   - the Build finished window: "GigaPack 1.0 is installed." and its World built row (the exe test
     of 242959dd still showed _FL26Megapack there); the Build page's line for a ready world
-    ("GigaPack 1.0 came from a zip and is built already"), its tip and Build's question.
+    ("GigaPack 1.0 came from a zip and is built already"), its tip and Build's question; Home's
+    Ready to play card and the reasons of restore points (Home's recent changes, Restore points).
 """
 import os, shutil, sys, tempfile
 from types import SimpleNamespace
@@ -104,6 +105,18 @@ try:
        and 'It is built already.") % ", ".join(seen)' in src and '"yet.") % ", ".join(seen))' in src
        and 'w = ", ".join(shown_world(self.app, x) for x in ready)' in src
        and '", ".join(ready)' not in src)
+
+    # restore points' reasons (Home's recent changes, Restore points): the world's shown name
+    from modstudio.pages.restore import reason_text
+    rt = reason_text("Switch on _FL26Megapack: its leagues in the Kick Off list", lambda x: shown_world(app, x))
+    ok("restore reason: 'Switch on GigaPack 1.0: its leagues ...' (%s)" % rt,
+       rt == "Switch on GigaPack 1.0: its leagues in the Kick Off list")
+    ok("restore reason: no name mapper -> as kept; a reason with no world as it is",
+       reason_text("Switch on _FL26Megapack: the world file") == "Switch on _FL26Megapack: the world file"
+       and reason_text("Switch on: kits map", lambda x: "X") == "Switch on: kits map")
+    src = open(os.path.join(HERE, "modstudio", "pages", "overview.py"), encoding="utf-8").read()
+    ok("Home's Ready to play card and recent changes: the shown name",
+       '% shown_world(self.app, ready[0]))' in src and 'reason_text(h.get("reason"), lambda x: shown_world(self.app, x))' in src)
 
     # the Build finished window (AfterBuild): its title line and "World built" row
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")

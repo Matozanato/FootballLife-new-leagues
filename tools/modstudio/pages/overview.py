@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QPushButton, QScroll
 from .. import backups, checks, installer, modfix, theme, worlds as WL
 from ..i18n import _
 from .restore import reason_text
-from ..ui import Page, Stat
+from ..ui import Page, Stat, shown_world
 
 STATE_WORD = {"ok": "OK", "warn": "LOOK", "err": "FIX"}
 
@@ -434,7 +434,7 @@ class Overview(Page):
             # 0.2.4: a world installed from a zip is built already; Build would switch it off
             self.l_changes.setText(_("Ready to play"))
             self.l_changes_detail.setText(_("%s is a ready world, installed from a zip: nothing to build. "
-                                            "Press Start the game and start a new Master League.") % ready[0])
+                                            "Press Start the game and start a new Master League.") % shown_world(self.app, ready[0]))
         elif not r["leagues"] and not r.get("edits"):
             self.l_changes.setText(_("Nothing to build yet"))
             self.l_changes_detail.setText(_("Add a league or change one of the game's on the Leagues page."))
@@ -528,7 +528,7 @@ class Overview(Page):
             t = h["time"]
             when = "%s.%s. %s:%s" % (t[6:8], t[4:6], t[9:11], t[11:13])
             # in the window's language, as Restore points says it (09.11.: "Switch on: scoreboards map" in Spanish)
-            self._change(when, reason_text(h.get("reason")) or h["file"])
+            self._change(when, reason_text(h.get("reason"), lambda x: shown_world(self.app, x)) or h["file"])
         if not hist:
             self.recent_rows.addWidget(_label(_("Nothing changed yet."), "subtle"))
 
