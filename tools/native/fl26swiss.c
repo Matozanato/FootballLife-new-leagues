@@ -13961,6 +13961,17 @@ static int state_clubs_known(const state_rec_t* r)
   }
   return 1;
 }
+static void state_sync(void);
+/* yongmiss 26.11.2026 (UCL first qualifying round, FL27 1.2): leg two skipped and lost 0-3, the
+   result kept the next day (q1_keep), the save of before the leg loaded, leg two played and won
+   3-0 -- and the skipped leg's result went on. state_sync leaves out what memory kept after the
+   loaded save's date only when it runs, and after a load it first ran on the day after leg two
+   (q1_kept), by then no later than today. So the first day of every timeline (a load, a new
+   career) puts memory on the loaded day's footing at once */
+static void state_on_load(void)
+{
+  state_sync();
+}
 static void state_sync(void)
 {
 #ifndef STATE_OFF
@@ -14981,6 +14992,7 @@ char daychk_handler(void* ctx)
    * career built or a save loaded in this session -- asks for one too. */
   if (last < 0) {
     g_sched_now_tl = g_timeline; g_sched_now_day = d;      /* B258c: done this day (sched_rebuild) */
+    state_on_load();                               /* before anything reads a kept result */
     join_on_day0();
     sched_rebuild("the first day after a load or a new career (B258)");
   }
