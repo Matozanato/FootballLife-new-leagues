@@ -5674,7 +5674,7 @@ class Build(BuilderPage):
         ready = self.ready_live()
         if not ready:
             return False
-        w = ", ".join(ready)
+        w = ", ".join(shown_world(self.app, x) for x in ready)
         mine = self.project.recipe.get("world", "").strip()
         if mine not in ready:
             if not asks:
@@ -5739,14 +5739,15 @@ class Build(BuilderPage):
         self.what.setText(html.escape(self.file_text(w), quote=False))
         mine = r.get("world", "").strip()
         ready = [x for x in self.ready_live() if x == mine]      # B60: only the ready world itself
+        seen = [shown_world(self.app, x) for x in ready]          # "GigaPack 1.0", not _FL26Megapack (26.11.)
         for b in self.steps[1:4] + [self.b_all]:          # plan, build, switch on, Build and install
             b.setEnabled(not ready)
-            b.setToolTip(_("Off: %s is a ready world from Import your world. It is built already.") % ", ".join(ready)
+            b.setToolTip(_("Off: %s is a ready world from Import your world. It is built already.") % ", ".join(seen)
                          if ready else "")
         if ready:
             bits.insert(0, _("%s came from a zip and is built already: no Build needed. To play it, press Activate "
                              "on its card, then Start the game. Changes made on the tabs do not reach a zip world "
-                             "yet.") % ", ".join(ready))
+                             "yet.") % ", ".join(seen))
         self.state.setText("   ·   ".join(bits))
         self.app.update_world_bar()
 

@@ -16,7 +16,8 @@ Checked, without a game (a stand-in SiderAddons in a temp folder):
   - checks.ready_check: "The world GigaPack 1.0 is installed";
   - the header and Overview set the box from worlds.shown and keep the folder in the tip (source);
   - the Build finished window: "GigaPack 1.0 is installed." and its World built row (the exe test
-    of 242959dd still showed _FL26Megapack there).
+    of 242959dd still showed _FL26Megapack there); the Build page's line for a ready world
+    ("GigaPack 1.0 came from a zip and is built already"), its tip and Build's question.
 """
 import os, shutil, sys, tempfile
 from types import SimpleNamespace
@@ -94,6 +95,15 @@ try:
     src = open(os.path.join(HERE, "modstudio", "pages", "overview.py"), encoding="utf-8").read()
     ok("Overview's world box: the pack's name, the folder in its tip",
        'st["world"].set(pack or w, "info"' in src)
+
+    # the Build page's line for a ready world from a zip, its buttons' tip and Build's question
+    # (D1 of the 716f6fc6 chain still showed "_FL26Megapack came from a zip and is built already")
+    src = open(os.path.join(HERE, "modstudio", "pages", "builder.py"), encoding="utf-8").read()
+    ok("Build page: a ready world's line and tip name it by its pack, Build's question too",
+       "seen = [shown_world(self.app, x) for x in ready]" in src
+       and 'It is built already.") % ", ".join(seen)' in src and '"yet.") % ", ".join(seen))' in src
+       and 'w = ", ".join(shown_world(self.app, x) for x in ready)' in src
+       and '", ".join(ready)' not in src)
 
     # the Build finished window (AfterBuild): its title line and "World built" row
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
