@@ -261,6 +261,7 @@ class Install(Page):
         rm = QPushButton(_("Remove"))
         rm.setObjectName("danger")
         rm.clicked.connect(self.uninstall)
+        self.rm_btn = rm
         self.packs_line = hint("")
         self.outer.addWidget(row(rm, self.packs_line))
         app.bus.game_changed.connect(self.refresh)
@@ -1004,6 +1005,8 @@ class Install(Page):
         return (_("League packages in your world: %d (My world > More > League packages)") % n) if n else ""
 
     def uninstall(self):
+        if getattr(self, "_removing", False):           # one Remove at a time (it runs in a worker)
+            return
         it = self.done.currentItem()
         if not it:
             return
@@ -1017,11 +1020,58 @@ class Install(Page):
         ini = self.app.ini()
         if ini is None or not can_write(self, self.app.game):
             return
-        notes = I.uninstall(self.app.game, ini, rec)
-        self.app.save_ini(ini, "removed %s" % rec["name"])
-        self.app.bus.content_changed.emit()
-        self.refresh()
-        if notes:
-            info(self, "Remove the mod", "\n".join(notes[:20]))
-        else:
-            self.say(_("%s is removed.") % rec["name"], "ok")
+        # 26.11.2026 (Champion, #support): Remove ran in the window's own thread, and GigaPack is some
+        # 200 000 files (a made-editable world copied to Restore points first): minutes of "Not
+        # responding" he took for hung, and closed. Now in a worker, with a clock and the files done
+        name, game = rec["name"], self.app.game
+        self._removing = True
+        self.app.busy(True, _("Removing %s") % name)
+        btn = getattr(self, "rm_btn", None)
+        if btn is not None:
+            btn.setEnabled(False)
+
+        def over():
+            self._removing = False
+            clock.stop()
+            self.app.busy(False)
+            self.what.setText("")
+            if btn is not None:
+                btn.setEnabled(True)
+        clock = self.ticking(_("Removing %s") % name)
+        try:
+            from .. import worlds as WL
+            edited = [w for w in I.worlds_of(rec) if WL.edited_world(game, w)]
+        except Exception:
+            edited = []
+
+        def job(progress):
+            for w in edited:
+                progress(_("first a copy of %s in Restore points") % shown_world(self.app, w))
+            notes = I.uninstall(game, ini, rec,
+                                progress=lambda d, n: progress("%d / %d %s" % (d, n, _("files"))))
+            ini.save(reason="removed %s" % name)     # in the worker, as Install does (B480 round 2)
+            from ..game import Game
+            running = Game.running()
+            warm_modules_state(game)
+            return notes, running
+
+        def done(r):
+            notes, running = r
+            over()
+            self.app.save_ini(ini, "removed %s" % name, saved=True, running=running)
+            self.app.bus.content_changed.emit()
+            self.refresh()
+            if notes:
+                info(self, "Remove the mod", "\n".join(notes[:20]))
+            else:
+                self.say(_("%s is removed.") % name, "ok")
+
+        def failed(tb):
+            over()
+            self.refresh()
+            if denied(self, tb):
+                return
+            why = re.sub(r"^(?:\w+\.)*\w*(?:Error|Exception): ", "", tb.strip().splitlines()[-1])
+            error(self, "Remove the mod", _("Removing stopped:") + "\n\n" + why + "\n\n" +
+                  _("Press Remove again: it takes out what is still there."))
+        run_job(job, done, failed, progress=clock.step)

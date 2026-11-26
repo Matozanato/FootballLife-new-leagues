@@ -1828,10 +1828,15 @@ def _drop_created_map(sd, rel, p, stamp, rec, log):
     return True
 
 
-def uninstall(game, ini, rec, log=lambda t: None, kept=False):
+def uninstall(game, ini, rec, log=lambda t: None, kept=False, progress=None):
     """undo one record; returns notes about what could not be undone. kept: keep_edited ran
-    already (replace_world)"""
+    already (replace_world). progress(done, total): the files taken out so far, now and then
+    (Remove of GigaPack is some 200 000 files: Champion 26.11.2026 took the still window for hung)"""
     sd, notes = game.sider_dir, []
+    created = rec.get("created", [])
+    total = len(created) + len(rec.get("replaced", []))
+    if progress:
+        progress(0, total)
     if not kept:
         keep_edited(game, worlds_of(rec), log)
     # map lines first (the files are still there)
@@ -1858,7 +1863,9 @@ def uninstall(game, ini, rec, log=lambda t: None, kept=False):
                 log("sider.ini: %s = %s removed" % (key, value))
                 break
     stamps = stamps_of(sd, rec)
-    for rel in rec.get("created", []):
+    for n, rel in enumerate(created):
+        if progress and n % 2000 == 0 and n:
+            progress(n, total)
         p = long_path(os.path.join(sd, rel))          # a deep file of a world (B400)
         if shared_map(rel) and os.path.exists(p):
             if _drop_created_map(sd, rel, os.path.join(sd, rel), stamps.get(rel), rec, log):
@@ -1873,6 +1880,8 @@ def uninstall(game, ini, rec, log=lambda t: None, kept=False):
             shutil.copy2(long_path(os.path.join(sd, copy)), long_path(os.path.join(sd, rel)))
         except OSError:
             notes.append("could not put back %s" % rel)
+    if progress:
+        progress(total, total)
     # empty folders the mod made
     for rel in sorted({os.path.dirname(r) for r in rec.get("created", [])}, key=len, reverse=True):
         d = os.path.join(sd, rel)

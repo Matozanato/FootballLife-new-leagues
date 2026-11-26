@@ -2613,7 +2613,11 @@
   "Your leagues and the associations of this confederation get no places; the game's leagues go back to the game's own places": "Tus ligas y las asociaciones de esta confederación se quedan sin plazas; las ligas del juego vuelven a las plazas del juego",
   "Clear every continental place of %s?\n\n%d leagues and associations change: your leagues and the associations get no places, the game's leagues go back to the game's own places. Nothing changes in your world until you press Apply; Discard changes brings the places back.": "¿Borrar todas las plazas continentales de %s?\n\nCambian %d ligas y asociaciones: tus ligas y las asociaciones se quedan sin plazas, las ligas del juego vuelven a las plazas del juego. Nada cambia en tu mundo hasta que pulses Apply; Discard changes devuelve las plazas.",
   "%d characters: Kick Off shows at most %d, a longer name is blank there": "%d caracteres: Kick Off muestra como máximo %d, un nombre más largo aparece en blanco",
-  "%d of %d characters": "%d de %d caracteres"
+  "%d of %d characters": "%d de %d caracteres",
+  "Removing %s": "Quitando %s",
+  "first a copy of %s in Restore points": "primero una copia de %s en Puntos de restauración",
+  "Removing stopped:": "La eliminación se ha detenido:",
+  "Press Remove again: it takes out what is still there.": "Pulsa Remove otra vez: quita lo que aún queda."
  },
  "log": [
   [
