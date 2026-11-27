@@ -1904,6 +1904,7 @@ class ShirtColours(QWidget):
         parts = (words or "").split()
         self.pattern = parts[0] if parts else "plain"
         self.cols = [c for c in parts[1:3] if QColor(c).isValid()]
+        self.words, self.first = words or "", list(self.cols)
         h = QHBoxLayout(self)
         h.setContentsMargins(0, 0, 0, 0)
         self.btn = []
@@ -1938,6 +1939,11 @@ class ShirtColours(QWidget):
         self.set(cols)
 
     def value(self):
+        """the recipe's words; the colours not touched, the words as they were: 27.11.2026, OK in
+        Edit club wrote the second colour over a GigaPack club's third (its trim), and the next
+        Build made all 26,062 kit files again for a stadium given"""
+        if self.cols == self.first and len(self.cols) >= 2:
+            return self.words
         if len(self.cols) < 2:
             return ""
         return "%s %s %s %s" % (self.pattern, self.cols[0], self.cols[1], self.cols[1])
