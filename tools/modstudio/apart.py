@@ -23,18 +23,27 @@ def _child(conn, preferred, args, edited=None, lang=None, asks=False):
     import leaguebuilder as B
     import siderdir
     siderdir.PREFERRED = preferred
-    log = lambda t: conn.send(("log", str(t)))
+    import threading
+    said = threading.Lock()               # the backup's copy says its megabytes from its own thread
+
+    def log(t):
+        with said:
+            conn.send(("log", str(t)))
 
     def on_ledger(err):
         """B533: the Retire question goes to the window; its answer (the recipe's id_retire, or None) back"""
-        conn.send(("ask_ledger", err))
+        with said:
+            conn.send(("ask_ledger", err))
         return conn.recv()
     held = []                             # the pending backup of the edited world (_copy_first)
+    copying = {}                          # its copy, in a thread of its own (_copy_first, _copied)
     try:
-        B.build(*args, log=log, before_full=(lambda: _copy_first(args, edited, lang, log, held)) if edited else None,
+        B.build(*args, log=log, before_full=(lambda: _copy_first(args, edited, lang, log, held, copying)) if edited else None,
                 on_ledger=on_ledger if asks else None,
-                keep_old=(lambda old: _move_in(args, held, old, log)) if edited else None)
+                keep_old=(lambda old: _move_in(args, held, old, log)) if edited else None,
+                before_swap=(lambda: _copied(copying)) if edited else None)
     except BaseException as e:
+        _stop(copying)
         _drop(held)
         tb = traceback.format_exc()
         try:
@@ -42,6 +51,7 @@ def _child(conn, preferred, args, edited=None, lang=None, asks=False):
         except Exception:                 # an exception that does not pickle
             conn.send(("raise", RuntimeError(str(e)), tb))
     else:
+        _stop(copying)                    # joined before the swap already; never a copy left running
         _drop(held)                       # a Build that left no old world to move in (none was there)
         conn.send(("done", None))
     conn.close()
@@ -57,13 +67,31 @@ def _move_in(args, held, old, log):
         held.pop()
 
 
+def _copied(copying):
+    """the backup's copy done before the world changes (leaguebuilder.build's before_swap); its error
+    stops the Build there, the world as it was"""
+    t = copying.get("thread")
+    if t is not None:
+        t.join()
+        if copying.get("error") is not None:
+            raise copying["error"]
+
+
+def _stop(copying):
+    """a Build that stopped: the backup's copy ends too (worlds.backup deletes half a copy)"""
+    t = copying.get("thread")
+    if t is not None:
+        copying["stop"].set()
+        t.join()
+
+
 def _drop(held):
     if held:
         from . import worlds
         worlds.drop_pending(held.pop())
 
 
-def _copy_first(args, world, lang, log, held=None):
+def _copy_first(args, world, lang, log, held=None, copying=None):
     """the copy of an edited world before its full Build (worlds.backup "built"), in the build
     process. 26.11.2026 (scaleconvos: 3.5 hours of a slow disk on "building ...", nothing said, and
     Mod Studio closed as stuck; jibibi, mato: no whole Build for a few logos or kits): the megabytes
@@ -81,10 +109,31 @@ def _copy_first(args, world, lang, log, held=None):
     # B534 (27.11.2026): the world's own folder (8.7 GB of the GigaPack, ~270 s) is not copied any more:
     # the Build moves it into this backup once the new one is in (_move_in); its other folders now
     log("a backup of %s before this Build (Restore points > Put this copy back) ..." % world)
-    folder = worlds.backup(Game(args[2]), world, "built", log=log, world_later=held is not None)
-    if held is not None:
-        held.append(folder)
-    log("a backup of %s before this Build: %s" % (world, folder))
+    if copying is None:
+        folder = worlds.backup(Game(args[2]), world, "built", log=log, world_later=held is not None)
+        if held is not None:
+            held.append(folder)
+        log("a backup of %s before this Build: %s" % (world, folder))
+        return
+    # 27.11.2026 (rc0411c D3, "Ubrzaj buildove!!"): the copy of its content folders (5.7 GB of the
+    # GigaPack's kits and scoreboards, 200-380 s on the test PC, the disk's time and not the threads')
+    # was the Build's first minutes. Nothing of a Build writes the content folders before the new world
+    # is in (switch_on, after swap_in), so the copy goes on in a thread while the Build works, and the
+    # Build waits for it before the swap (_copied); a Build that stops stops it (_stop)
+    import threading
+    copying["stop"] = threading.Event()
+
+    def run():
+        try:
+            folder = worlds.backup(Game(args[2]), world, "built", log=log, world_later=held is not None,
+                                   stop=copying["stop"])
+            if held is not None:
+                held.append(folder)
+            log("a backup of %s before this Build: %s" % (world, folder))
+        except BaseException as e:
+            copying["error"] = e
+    copying["thread"] = threading.Thread(target=run, name="world backup", daemon=True)
+    copying["thread"].start()
 
 
 class ChildError(Exception):

@@ -6889,7 +6889,8 @@ def write_managers(pl, base, db, raw, min_id, game, world, log=print):
     return bytearray(teams)
 
 
-def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=None, keep_old=None):
+def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=None, keep_old=None,
+          before_swap=None):
     flpaths.use_game(game, siderdir.find(game))   # the exe readers (caltab, region headings) look here
     use_game(game)                                # the caps of that game: Mod Studio builds in a new process
     use_squad(pl)                                 # World options > Players per new club
@@ -7726,6 +7727,10 @@ def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=
     hashes = write_manifest(tmp, known, md5s)   # before keep_added: what this Build wrote, not what it kept
     if os.path.exists(out):
         keep_added(out, tmp, log, gone, hashes, known)
+    if before_swap:
+        # 27.11.2026 (rc0411c D3): Mod Studio's backup of an edited world's content folders copies
+        # while the Build works (apart._copy_first); it is done before the world changes
+        before_swap()
     swap_in(tmp, out, keep_old)
     import lbservers                      # the crests just hashed: the kits' check reads none again
     lbservers.CREST_MD5.clear()

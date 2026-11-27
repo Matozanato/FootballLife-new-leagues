@@ -28,8 +28,7 @@ touched by delete: the world can be built again from it.
 Nothing here knows Qt; pages/roots.py asks and pages/restore.py puts back.
 """
 import bigjson
-import codecs, json, os, re, shutil, threading, time
-from concurrent.futures import ThreadPoolExecutor
+import codecs, json, os, re, shutil, time
 
 from . import backups, installer as I
 from .siderini import parse_entry, root_path
@@ -406,14 +405,13 @@ def edited_world(game, world):
 
 ROOM_SPARE = 200 << 20                 # left free on the disk after a world's copy
 TELL_EVERY = 64 << 20                  # the megabytes copied are told this often
-COPIERS = 8                            # files of a world backup copied at a time (27.11.2026)
 
 
 def _mb(n):
     return "%.1f GB" % (n / (1 << 30)) if n >= 1 << 30 else "%d MB" % (n >> 20)
 
 
-def backup(game, world, kind="edited", log=lambda t: None, world_later=False):
+def backup(game, world, kind="edited", log=lambda t: None, world_later=False, stop=None):
     """a copy of all of `world` into a world backup, the world staying where it is: its folder, its
     folders in the content servers' libraries, and the map files, sider.ini and modules\\fl26world.txt
     as they are (before\\). kind: "edited" (make_editable), "built" (before a Build of an edited
@@ -421,7 +419,9 @@ def backup(game, world, kind="edited", log=lambda t: None, world_later=False):
     Put this copy back (restore) makes the world what it was. Returns the
     backup folder; of one world the newest KEEP backups stay (prune).
     world_later: the world's livecpk folder is not copied -- the Build moves it in when it is done
-    with it (world_moved_in); until then the backup is "pending" and nothing lists it (B534)"""
+    with it (world_moved_in); until then the backup is "pending" and nothing lists it (B534).
+    stop: a threading.Event; set, the copy ends with WorldError and no half backup stays (a Build
+    that stopped while its backup was still copied, apart._copy_first)"""
     sd = game.sider_dir
     if not is_world(world) or not os.path.isdir(os.path.join(game.livecpk_dir, world)):
         raise WorldError("There is no world %s in %s." % (world, game.livecpk_dir))
@@ -446,20 +446,18 @@ def backup(game, world, kind="edited", log=lambda t: None, world_later=False):
     done = [0, 0]
     seen = shown(game, world)          # the bar says "GigaPack 1.0", not its folder (26.11.)
 
-    told = threading.Lock()
-
     def copy(src, dst):
+        if stop is not None and stop.is_set():
+            raise WorldError("The backup of %s was stopped." % world)
         shutil.copy2(src, dst)
         try:
-            n = os.path.getsize(dst)
+            done[0] += os.path.getsize(dst)
         except OSError:
-            n = 0
-        with told:                       # the files are copied a few at a time (below): one says it
-            done[0] += n
-            if done[0] - done[1] >= TELL_EVERY:
-                done[1] = done[0]
-                from .i18n import _      # Z1 D17 (20.11.2026): the bar stayed English in every language
-                log(_("copying %s: %s of %s") % (seen, _mb(done[0]), _mb(total)))
+            pass
+        if done[0] - done[1] >= TELL_EVERY:
+            done[1] = done[0]
+            from .i18n import _          # Z1 D17 (20.11.2026): the bar stayed English in every language
+            log(_("copying %s: %s of %s") % (seen, _mb(done[0]), _mb(total)))
     folder = _new_backup(sd, world, kind)
     info = {"kind": kind, "world": world, "time": time.strftime("%Y%m%d-%H%M%S"), "t": time.time(),
             "copied": [], "texts": []}
@@ -468,16 +466,8 @@ def backup(game, world, kind="edited", log=lambda t: None, world_later=False):
     _save_info(folder, info)
     try:
         for rel in rels:
-            # 27.11.2026 (rc0411c D3, "Ubrzaj buildove!!"): the content folders of the GigaPack (5.4 GB,
-            # its kits) took a full Build ~200 s before it began, a file at a time -- most of it the
-            # 2-5 ms Windows takes to open each one (pcopy.py). copytree makes the folders, the files
-            # go COPIERS at a time; the first error is raised and half a copy is deleted, as before
-            with ThreadPoolExecutor(max_workers=COPIERS) as ex:
-                jobs = []
-                shutil.copytree(long_path(os.path.join(sd, rel)), long_path(os.path.join(folder, "files", rel)),
-                                copy_function=lambda a, b: jobs.append(ex.submit(copy, a, b)))
-                for j in jobs:
-                    j.result()
+            shutil.copytree(long_path(os.path.join(sd, rel)), long_path(os.path.join(folder, "files", rel)),
+                            copy_function=copy)
             info["copied"].append(rel)
             _save_info(folder, info)
             log("copied into the backup: %s" % rel)
