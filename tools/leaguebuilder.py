@@ -6889,7 +6889,7 @@ def write_managers(pl, base, db, raw, min_id, game, world, log=print):
     return bytearray(teams)
 
 
-def build(pl, base, game, replace=False, log=print, before_full=None):
+def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=None):
     flpaths.use_game(game, siderdir.find(game))   # the exe readers (caltab, region headings) look here
     use_game(game)                                # the caps of that game: Mod Studio builds in a new process
     use_squad(pl)                                 # World options > Players per new club
@@ -7660,14 +7660,28 @@ def build(pl, base, game, replace=False, log=print, before_full=None):
         # stops here, before the world in the game is touched (idledger.compare)
         import idledger
         old = idledger.of_ledger(ledger)
-        mine = (pl.get("settings") or {}).get(idledger.RETIRE_KEY) or {}
-        unknown = idledger.unknown_retire(mine, old, ledger.get("retire"))
-        for kind, keys in sorted(unknown.items()):
-            log("  ids: the recipe's id_retire names %d %s %s does not have (%s): left out"
-                % (len(keys), kind, ledger.get("version"), ", ".join(keys[:10]) + (" ..." if len(keys) > 10 else "")))
-        retire = idledger.retire_of(ledger.get("retire") or {}, idledger.drop_entries(idledger.retire_of(mine), unknown))
         new = idledger.ids_of(pl, {"clubs": ids})
-        gone = idledger.compare(old, new, retire)
+
+        def checked(mine, say=True):
+            unknown = idledger.unknown_retire(mine, old, ledger.get("retire"))
+            for kind, keys in sorted(unknown.items()) if say else ():
+                log("  ids: the recipe's id_retire names %d %s %s does not have (%s): left out"
+                    % (len(keys), kind, ledger.get("version"),
+                       ", ".join(keys[:10]) + (" ..." if len(keys) > 10 else "")))
+            r = idledger.retire_of(ledger.get("retire") or {}, idledger.drop_entries(idledger.retire_of(mine), unknown))
+            return r, idledger.compare(old, new, r)
+        retire, gone = checked((pl.get("settings") or {}).get(idledger.RETIRE_KEY) or {})
+        if gone and on_ledger is not None:
+            # B533 (27.11.2026, rc0411c D3b: three leagues taken out of the GigaPack, the question after
+            # 404 s of Build, then Retire started a whole new Build of 12 minutes): the question is asked
+            # here (Mod Studio: the Build window, the build process waiting on it) and Retire goes on with
+            # this Build -- nothing built so far depends on id_retire, only this check
+            more = on_ledger(ledger_problems(gone, ledger.get("version"), idledger.mass_losses(gone, ledger, new)))
+            if more is not None:
+                pl.setdefault("settings", {})[idledger.RETIRE_KEY] = more
+                retire, gone = checked(more, say=False)
+                if not gone:
+                    log("  ids: retired in the recipe (id_retire) -- this Build goes on")
         if gone:
             raise ledger_problems(gone, ledger.get("version"), idledger.mass_losses(gone, ledger, new))
         went = sum(1 for kind in idledger.KINDS for k in retire[kind] if idledger.retired_now(old, new, kind, k))

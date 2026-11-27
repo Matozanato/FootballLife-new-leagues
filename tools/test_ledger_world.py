@@ -236,6 +236,33 @@ def main(base):
                and r2["id_retire"] == {"players": {str(gone_pid): "taken out in the test"}})
         w = D.plan_warnings(BP.plan_of(r2, base, stub(a)), stored(), r2.get("id_retire"))
         ok("Check the plan: nothing of v1 dropped by the plan (%s)" % (D.summary(w) or "nothing"), w == {})
+        # B533 (27.11.2026, rc0411c D3b: Retire after 404 s started a second whole Build of 12 minutes): the
+        # question is asked while the build process waits (apart.build ask_ledger); Cancel stops the Build,
+        # Retire goes on with the same one
+        from modstudio import apart
+        r3 = json.loads(json.dumps(r2))
+        r3.pop("id_retire", None)
+        asked = []
+        try:
+            apart.build(BP.plan_of(r3, base, stub(a)), base, a, True, lambda t: None,
+                        ask_ledger=lambda e: asked.append(e) or None)
+            ok("B533: Cancel at the question: the Build stops", False)
+        except B.LedgerProblems as e:
+            ok("B533: Cancel at the question: the Build stops on the same ids, the world in the game still v1",
+               len(asked) == 1 and [x[0] for x in asked[0].gone.get("players", [])] == [gone_pid]
+               and [x[0] for x in e.gone.get("players", [])] == [gone_pid]
+               and os.path.getmtime(os.path.join(a, "SiderAddons", "livecpk", WORLD, "leaguebuilder-plan.json"))
+               == plan_mtime)
+
+        def retire(e):
+            D.add_retire(r3, D.retire_entries(e.gone, "taken out in the test"))
+            return json.loads(json.dumps(r3["id_retire"]))
+        log3 = []
+        apart.build(BP.plan_of(r3, base, stub(a)), base, a, True, log3.append, ask_ledger=retire)
+        ok("B533: Retire at the question: the same Build goes on and says every id is kept",
+           any("this Build goes on" in l for l in log3)
+           and any("keeps its id (1 retired by the recipe" in l for l in log3)
+           and plan_now(a)["settings"]["id_retire"] == {"players": {str(gone_pid): "taken out in the test"}})
         pl2, used, log2 = build(a, base, r2)
         ids2 = player_ids(a)
         ok("retired: Build goes through and says every id is kept",

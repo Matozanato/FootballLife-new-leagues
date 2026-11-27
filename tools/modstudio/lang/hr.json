@@ -2569,7 +2569,9 @@
   "Removing %s": "Mičem %s",
   "first a copy of %s in Restore points": "prvo kopija svijeta %s u Točke vraćanja",
   "Removing stopped:": "Micanje je stalo:",
-  "Press Remove again: it takes out what is still there.": "Pritisni Remove opet: makne ono što je još ostalo."
+  "Press Remove again: it takes out what is still there.": "Pritisni Remove opet: makne ono što je još ostalo.",
+  "Build did not start:": "Gradnja nije krenula:",
+  "Retire these and go on": "Povuci ih i nastavi"
  },
  "log": [
   [

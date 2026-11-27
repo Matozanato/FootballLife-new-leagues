@@ -18,14 +18,20 @@ def _low():
         pass
 
 
-def _child(conn, preferred, args, edited=None, lang=None):
+def _child(conn, preferred, args, edited=None, lang=None, asks=False):
     _low()
     import leaguebuilder as B
     import siderdir
     siderdir.PREFERRED = preferred
     log = lambda t: conn.send(("log", str(t)))
+
+    def on_ledger(err):
+        """B533: the Retire question goes to the window; its answer (the recipe's id_retire, or None) back"""
+        conn.send(("ask_ledger", err))
+        return conn.recv()
     try:
-        B.build(*args, log=log, before_full=(lambda: _copy_first(args, edited, lang, log)) if edited else None)
+        B.build(*args, log=log, before_full=(lambda: _copy_first(args, edited, lang, log)) if edited else None,
+                on_ledger=on_ledger if asks else None)
     except BaseException as e:
         tb = traceback.format_exc()
         try:
@@ -60,9 +66,11 @@ class ChildError(Exception):
     """the build process's own traceback, chained under the exception it raised"""
 
 
-def build(pl, base, game, replace, log):
+def build(pl, base, game, replace, log, ask_ledger=None):
     """leaguebuilder.build(pl, base, game, replace, log=log) in a new process; log lines and the
     exception (BuildError, a refused write ...) come back as if it ran here.
+    ask_ledger(LedgerProblems) -> the recipe's id_retire or None: B533 (27.11.2026), the Retire
+    question while the build process waits, and Retire goes on with the same Build.
     A world from a zip made editable on this PC (worlds.make_editable) goes into a world backup
     first, all of it (Restore points > Put this copy back): it is someone else's world, and a
     Build changes it in place -- in the build process, and not for a Build of pictures or kits
@@ -78,9 +86,9 @@ def build(pl, base, game, replace, log):
     except Exception:
         lang = None
     ctx = multiprocessing.get_context("spawn")
-    here, there = ctx.Pipe(duplex=False)
-    p = ctx.Process(target=_child, args=(there, siderdir.PREFERRED, (pl, base, game, replace), edited, lang),
-                    daemon=True)
+    here, there = ctx.Pipe(duplex=True)
+    p = ctx.Process(target=_child, args=(there, siderdir.PREFERRED, (pl, base, game, replace), edited, lang,
+                                         ask_ledger is not None), daemon=True)
     p.start()
     there.close()
     try:
@@ -92,6 +100,12 @@ def build(pl, base, game, replace, log):
                 raise RuntimeError("the build process stopped (exit code %s) without saying why" % p.exitcode)
             if what[0] == "log":
                 log(what[1])
+            elif what[0] == "ask_ledger":
+                try:
+                    answer = ask_ledger(what[1]) if ask_ledger else None
+                except Exception:
+                    answer = None             # the build stops on the ids, as without the question
+                here.send(answer)
             elif what[0] == "done":
                 return
             else:

@@ -2569,7 +2569,9 @@
   "Removing %s": "Suppression de %s",
   "first a copy of %s in Restore points": "d'abord une copie de %s dans Points de restauration",
   "Removing stopped:": "La suppression s'est arrêtée :",
-  "Press Remove again: it takes out what is still there.": "Appuie de nouveau sur Remove : il enlève ce qui reste."
+  "Press Remove again: it takes out what is still there.": "Appuie de nouveau sur Remove : il enlève ce qui reste.",
+  "Build did not start:": "La construction n’a pas démarré :",
+  "Retire these and go on": "Les retirer et continuer"
  },
  "log": [
   [

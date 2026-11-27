@@ -4,7 +4,7 @@ Every page edits app.project.recipe (modstudio/project.py); leaguebuilder.py doe
 """
 import csv, html, io, json, os, re
 
-from PySide6.QtCore import Qt, QSize, QTimer
+from PySide6.QtCore import Qt, QObject, QSize, QTimer, Signal
 from PySide6.QtGui import QPixmap, QImage, QColor, QBrush, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QFrame,
                                QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
@@ -273,6 +273,26 @@ class LineageAsk(B.BuildError):
     def __init__(self, text, ask):
         super().__init__(text)
         self.ask = ask
+
+
+class MainAsk(QObject):
+    """fn(x) on the window's thread, called from a worker that waits for its answer (B533: Build's
+    Retire question while the build process waits). Made on the window's thread; called from a
+    worker only (from the window's own thread a blocking queued call would wait for itself)"""
+    asked = Signal(object)
+
+    def __init__(self, fn):
+        super().__init__()
+        self.fn, self.answer = fn, None
+        self.asked.connect(self._run, Qt.BlockingQueuedConnection)
+
+    def _run(self, x):
+        self.answer = self.fn(x)
+
+    def __call__(self, x):
+        self.answer = None
+        self.asked.emit(x)
+        return self.answer
 
 
 def plan_of(r, base, game, src=None, warn=False):
@@ -5815,6 +5835,10 @@ class Build(BuilderPage):
             self.out.clear()
             self.say(_("error: %s") % tr(str(e)))
             self.show_problems(e)
+            if not getattr(e, "problems", None):
+                # B533 (27.11.2026, rc0411c D3b: a league taken out of the GigaPack, then Build and install
+                # "did nothing" -- the plan's error was only in the log, under the page's fold): a box
+                error(self, "Build", _("Build did not start:") + "\n\n" + tr(str(e)))
         try:
             args = self.plan_args()
         except B.BuildError as e:
@@ -6167,7 +6191,41 @@ class Build(BuilderPage):
         run_job(job, done=lambda r: finish(err=r), failed=failed, progress=said)
 
     def ask_retire(self, e):
-        """a Build stopped because it would drop ids the careers of the world's last shared version
+        """the Retire question after a Build stopped on the ids (retire_box), and Build again"""
+        if getattr(self, "_ledger_asked", False):
+            self._ledger_asked = False    # asked while the Build ran (retire_now): not twice
+            return
+        entries = self.retire_box(e, _("Retire these and Build again"))
+        if entries is None:
+            return
+        import idledger
+        added = idledger.add_retire(self.project.recipe, entries)
+        self.project.touch()
+        self.say(_("%d ids retired in the recipe (id_retire).") % added)
+        self.do_build()
+
+    def retire_now(self, e):
+        """B533 (27.11.2026): the Retire question while the build process waits (apart.build
+        ask_ledger, on the window's thread through MainAsk). Retire: the ids go into the recipe and
+        the same Build goes on -- the recipe's id_retire back to it; else None (the Build stops)"""
+        import copy, idledger
+        self._ledger_asked = True
+        entries = self.retire_box(e, _("Retire these and go on"))
+        if entries is None:
+            return None
+        added = idledger.add_retire(self.project.recipe, entries)
+        self.project.touch()
+        self.say(_("%d ids retired in the recipe (id_retire).") % added)
+        return copy.deepcopy(self.project.recipe.get(idledger.RETIRE_KEY) or {})
+
+    def ledger_asker(self):
+        """the ask_ledger of apart.build for one Build (made here, on the window's thread)"""
+        self._ledger_asked = False
+        self._asker = MainAsk(self.retire_now)
+        return self._asker
+
+    def retire_box(self, e, button):
+        """the entries to retire, or None: a Build stopped because it would drop ids the careers of the world's last shared version
         hold (leaguebuilder.LedgerProblems, idledger.py): which ones, and a button that writes them
         into the recipe's id_retire list -- those careers lose them (the game shows an empty place
         for a player who went) -- so the next Build goes through"""
@@ -6185,7 +6243,7 @@ class Build(BuilderPage):
             error(self, "Build", _("This Build would change ids the careers of %s hold, and that cannot be "
                                    "retired:\n\n%s\n\nPut them back as they were, then Build again.")
                   % (version, tr("\n".join(idledger.problem_lines(fixed or gone, 12)))))
-            return
+            return None
         big = [k for k in ("leagues", "cups", "clubs") if entries.get(k)]
         text = (_("This Build would break the careers of %s: %d of its ids are gone and the recipe does not "
                   "retire them.\n\n%s") % (version, n, lines))
@@ -6205,18 +6263,15 @@ class Build(BuilderPage):
                 len(mass), "; ".join("%s (%d/%d)" % (nm, k, had) for _t, nm, k, had in mass[:6]))
         text += "\n\n" + _("Otherwise put them back and Build again.")
         box = QMessageBox(QMessageBox.Warning, _("Build"), text, QMessageBox.NoButton, self)
-        yes = box.addButton(_("Retire these and Build again"), QMessageBox.AcceptRole)
+        yes = box.addButton(button, QMessageBox.AcceptRole)
         box.addButton(QMessageBox.Cancel)
         box.exec()
         if box.clickedButton() is not yes:
-            return
+            return None
         if mass and not ask(self, "Build", _("Retire the players of %s anyway? Their careers lose them.")
                             % ", ".join(nm for _t, nm, _k, _h in mass[:6])):
-            return
-        added = idledger.add_retire(self.project.recipe, entries)
-        self.project.touch()
-        self.say(_("%d ids retired in the recipe (id_retire).") % added)
-        self.do_build()
+            return None
+        return entries
 
     def do_plan(self):
         if self.ready_blocks(asks=False):
@@ -6283,17 +6338,20 @@ class Build(BuilderPage):
             replace = True
         base = self.project.base
 
+        asker = [None]
+
         def kept_then(kept):
             # a copy of what is built, opened again at the next start (Project.keep_copy)
             if kept:
                 self.app.settings["last_recipe"] = kept
                 self.app.status(_("Your world is saved in %s") % kept)
+            asker[0] = self.ledger_asker()
             self.run(go, background=True)
 
         def go(log):
             log(B.describe(pl, base, game))
             log(_("building ..."))
-            apart.build(pl, base, game, replace, log)
+            apart.build(pl, base, game, replace, log, ask_ledger=asker[0])
             self.project.drop_names()
             log("\n" + _("Next: 3. Switch it on, then start the game."))
             note = database_note(self.project)
@@ -6340,7 +6398,7 @@ class Build(BuilderPage):
             B.install_modules(game, log=log)
             log(B.describe(pl, base, game))
             log(_("building ..."))
-            apart.build(pl, base, game, replace, log)
+            apart.build(pl, base, game, replace, log, ask_ledger=asker[0])
             self.switch_with_saves(sw, w, log)
             self.project.drop_names()
             info["secs"] = int(time.time() - info["t0"])
@@ -6362,10 +6420,13 @@ class Build(BuilderPage):
             next_turn(self.app.bus.ini_changed.emit)
             next_turn(lambda: AfterBuild(self, info).exec())
 
+        asker = [None]
+
         def kept_then(kept):
             if kept:
                 self.app.settings["last_recipe"] = kept
             info["t0"] = time.time()
+            asker[0] = self.ledger_asker()
             self.run(go, background=True, done=done)
         self.keep_copy_bg(kept_then, _("Saving your world"))
 
