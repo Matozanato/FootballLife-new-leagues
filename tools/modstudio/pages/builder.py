@@ -1012,6 +1012,39 @@ class Dialog(QDialog):
         self.accept()
 
 
+class LongBox(Dialog):
+    """a message with a list too long for a QMessageBox: the text scrolls, the buttons stay on the
+    screen. antonimus_ 27.11.2026 (0.4.1c): GigaPack 1.0 with ~160 leagues taken out -- the Build's
+    "would break the careers" box listed leagues, cups, clubs and players, grew taller than the
+    screen, and "Retire these and go on" sat under its bottom edge. yes: the accept button's text
+    (with Cancel), or None for a box with OK only. Enter presses yes (or OK), Esc is Cancel."""
+
+    def __init__(self, parent, title, text, yes=None):
+        super().__init__(parent, title)
+        self.yes = yes
+        label = QLabel(text)
+        label.setWordWrap(True)
+        label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        label.setMinimumWidth(560)
+        self.form.addRow(label)
+
+    def ask(self):
+        bb = QDialogButtonBox()
+        if self.yes:
+            go = bb.addButton(self.yes, QDialogButtonBox.AcceptRole)
+            bb.addButton(QDialogButtonBox.Cancel).setText(_("Cancel"))
+        else:
+            go = bb.addButton(QDialogButtonBox.Ok)
+            go.setText(_("OK"))
+        go.setDefault(True)
+        QTimer.singleShot(0, go.setFocus)   # once shown: before, the scroll area takes the focus
+        bb.accepted.connect(self.accept)
+        bb.rejected.connect(self.reject)
+        self.add_buttons(bb)
+        self.fit()
+        return self.exec() == QDialog.Accepted
+
+
 def changed_players(c, newlife):
     """the players of a club changed by hand, for the Players changed column. A club from the
     NewLife Database (its league's, or a club of the game that took its squad) has every player
@@ -6240,9 +6273,9 @@ class Build(BuilderPage):
         fixed = {k: [x for x in v if not idledger.retirable(k, x[2])] for k, v in gone.items()}
         fixed = {k: v for k, v in fixed.items() if v}
         if not entries or fixed:
-            error(self, "Build", _("This Build would change ids the careers of %s hold, and that cannot be "
-                                   "retired:\n\n%s\n\nPut them back as they were, then Build again.")
-                  % (version, tr("\n".join(idledger.problem_lines(fixed or gone, 12)))))
+            LongBox(self, "Build", _("This Build would change ids the careers of %s hold, and that cannot be "
+                                     "retired:\n\n%s\n\nPut them back as they were, then Build again.")
+                    % (version, tr("\n".join(idledger.problem_lines(fixed or gone, 12))))).ask()
             return None
         big = [k for k in ("leagues", "cups", "clubs") if entries.get(k)]
         text = (_("This Build would break the careers of %s: %d of its ids are gone and the recipe does not "
@@ -6262,11 +6295,7 @@ class Build(BuilderPage):
                                "gives the whole squad new ids.") % (
                 len(mass), "; ".join("%s (%d/%d)" % (nm, k, had) for _t, nm, k, had in mass[:6]))
         text += "\n\n" + _("Otherwise put them back and Build again.")
-        box = QMessageBox(QMessageBox.Warning, _("Build"), text, QMessageBox.NoButton, self)
-        yes = box.addButton(button, QMessageBox.AcceptRole)
-        box.addButton(QMessageBox.Cancel)
-        box.exec()
-        if box.clickedButton() is not yes:
+        if not LongBox(self, "Build", text, button).ask():
             return None
         if mass and not ask(self, "Build", _("Retire the players of %s anyway? Their careers lose them.")
                             % ", ".join(nm for _t, nm, _k, _h in mass[:6])):
