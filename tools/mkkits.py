@@ -228,11 +228,13 @@ def cdist(a, b):
     return ((2 + r / 256) * dr * dr + 4 * dg * dg + (2 + (255 - r) / 256) * db * db) ** 0.5
 
 
-def closest(cands, want, used):
+def closest(cands, want, used, cols=None):
     """the (donor id, blob) of cands whose shirt is nearest `want` (body, second); a donor lent
-    often costs a little more, so clubs of one colour still get different kits"""
+    often costs a little more, so clubs of one colour still get different kits.
+    cols: {id(blob): colours_of(blob)} made once for all the clubs (27.11.2026: the GigaPack's 8,425
+    choices read the colours of the same candidates 7 million times); the same sums, the same answer"""
     def cost(c):
-        col = colours_of(c[1])
+        col = cols[id(c[1])] if cols is not None else colours_of(c[1])
         return 2 * cdist(want[0], col[0]) + cdist(want[1], col[1]) + 25 * used.get(c[0], 0)
     return min(cands, key=cost)
 
@@ -256,6 +258,7 @@ def matched(clubs, pool, colours):
     firsts = [(tid, b["1st_realUni"]) for tid, b in pool]
     both = firsts + [(tid, b["2nd_realUni"]) for tid, b in pool]
     by_id = dict(pool)
+    cols = {id(b): colours_of(b) for _t, b in both}     # the blobs live as long as `pool`: ids stay theirs
     used, apart, out = {}, {}, []
     for i, c in enumerate(clubs):
         want = list(colours.get(c[0]) or [])
@@ -267,14 +270,14 @@ def matched(clubs, pool, colours):
         # a third word ("kit server", B444): colours of a Kit Server kit, its donors counted apart
         # so the NewLife clubs get the kits they got before
         u = apart if len(want) > 2 else used
-        dtid = closest(firsts, home, u)[0]
+        dtid = closest(firsts, home, u, cols)[0]
         u[dtid] = u.get(dtid, 0) + 1
         blobs = dict(by_id[dtid])
         blobs["1st_realUni"] = painted(blobs["1st_realUni"], home)
         if away:
             # rin_10 23.11.: with one shipped club able to lend a kit there was no other donor and
             # Build stopped (min() of nothing); the away kit then comes from that one club too
-            atid, ablob = closest([x for x in both if x[0] != dtid] or both, away, u)
+            atid, ablob = closest([x for x in both if x[0] != dtid] or both, away, u, cols)
             u[atid] = u.get(atid, 0) + 1
             blobs["2nd_realUni"] = painted(ablob, away)
         out.append((c, (dtid, blobs)))
