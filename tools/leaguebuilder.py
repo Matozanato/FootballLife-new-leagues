@@ -10164,21 +10164,29 @@ def pictures(pl, root, base, log=print, game=None, gone=None, old=None, known=No
     # the minutes -- and keep_added then put the world's own file in its place. The world's own
     # is taken here instead, in the job's turn (a later job may still draw over it), and keep_added
     # puts the same bytes there again. Drawn only when the world has no such file
-    own = {}
-    for fn, args, rels in jobs:
+    # 27.11.2026 later (pcopy.py: a file opened costs Windows 2-5 ms, 17,000 of them one by one took 95 s):
+    # the world's own files are copied a few at a time before the drawing. A job's rels are all it
+    # writes (drawn_before counts on that), so the order of one pass is kept: a file drawn by a job
+    # before the one that copies it is written again after the drawing, one drawn after it stays drawn
+    own, own_at, draws = {}, {}, []
+    for i, (fn, args, rels) in enumerate(jobs):
         if same.keys() >= set(rels):
             continue
         if old and rels and gone and set(rels) <= gone and all(os.path.isfile(os.path.join(old, r)) for r in rels):
             for rel in rels:
-                dst = os.path.join(root, rel)
-                os.makedirs(os.path.dirname(dst), exist_ok=True)
-                with open(os.path.join(old, rel), "rb") as f:
-                    data = f.read()
-                with open(dst, "wb") as f:
-                    f.write(data)
-                own[rel] = data
+                own_at[rel] = i
             continue
+        draws.append((i, fn, args, rels))
+    import pcopy
+    got = pcopy.copy_files([(os.path.join(old, rel), os.path.join(root, rel)) for rel in own_at], keep=True)
+    own = {rel: got[os.path.join(root, rel)] for rel in own_at}
+    again = set()
+    for i, fn, args, rels in draws:
         getattr(lbassets, fn)(root, *args)
+        again.update(r for r in rels if own_at.get(r, -1) > i)
+    for rel in sorted(again):
+        with open(os.path.join(root, rel), "wb") as f:
+            f.write(own[rel])
     if known is not None:
         for rel, data in own.items():        # write_manifest reads none of them again
             try:
@@ -10187,15 +10195,14 @@ def pictures(pl, root, base, log=print, game=None, gone=None, old=None, known=No
             except OSError:
                 pass
     own_jobs = sum(1 for _fn, _a, rels in jobs if rels and not same.keys() >= set(rels) and set(rels) <= set(own))
-    for rel in sorted(same):             # after the drawing: a file a redrawn job wrote too is the last Build's
-        dst = os.path.join(root, rel)
-        os.makedirs(os.path.dirname(dst), exist_ok=True)
-        with open(os.path.join(old, rel), "rb") as f:
-            data = f.read()
-        with open(dst, "wb") as f:
-            f.write(data)
-        if known is not None:            # the md5 too: a kit's crest is not read again (lbservers)
-            known[rel] = stat_of(dst) + (same[rel], hashlib.md5(data).hexdigest())
+    # after the drawing: a file a redrawn job wrote too is the last Build's (a few at a time, pcopy)
+    got = pcopy.copy_files([(os.path.join(old, rel), os.path.join(root, rel)) for rel in sorted(same)],
+                           keep=known is not None)
+    if known is not None:                # the md5 too: a kit's crest is not read again (lbservers)
+        for rel in sorted(same):
+            dst = os.path.join(root, rel)
+            known[rel] = stat_of(dst) + (same[rel], hashlib.md5(got[dst]).hexdigest())
+        got = None
     cups = range(ncups)
     log("  %d league logos, %d cup logos, %d club crests%s%s" % (
         len(pl["leagues"]), len(cups), sum(len(p["teams"]) - len(game_places(p))

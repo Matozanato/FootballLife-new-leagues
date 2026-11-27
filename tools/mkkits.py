@@ -464,6 +464,8 @@ def dressed_real(pairs, real, texroot=None):
     """(pairs, clubs dressed, textures copied): the clubs of `real` {id: Kit Server folder} given
     definitions of their own kits (real_blob); with texroot their textures are copied there"""
     out, clubs, copied = [], 0, 0
+    todo = {}                             # dst: src -- copied a few at a time at the end (pcopy, 27.11.2026)
+    d = os.path.join(texroot, TEXTURE_DIR.replace("/", os.sep)) if texroot else None
     for (tid, nm), (dtid, dblobs) in pairs:
         folder = real.get(tid)
         if folder and os.path.isdir(folder):
@@ -472,15 +474,15 @@ def dressed_real(pairs, real, texroot=None):
                 nb[kind], files = real_blob(blob, tid, kind, folder)
                 any_ = any_ or bool(files)
                 for s, name in files:
-                    if texroot:
-                        d = os.path.join(texroot, TEXTURE_DIR.replace("/", os.sep))
-                        os.makedirs(d, exist_ok=True)
-                        with open(s, "rb") as fi, open(os.path.join(d, name + ".ftex"), "wb") as fo:
-                            fo.write(fi.read())
+                    if d:
+                        todo[os.path.join(d, name + ".ftex")] = s     # one name twice: the last one, as before
                     copied += 1
             clubs += any_
             dblobs = nb
         out.append(((tid, nm), (dtid, dblobs)))
+    if todo:
+        import pcopy
+        pcopy.copy_files([(s, dst) for dst, s in todo.items()])
     return out, clubs, copied
 
 
