@@ -6889,7 +6889,7 @@ def write_managers(pl, base, db, raw, min_id, game, world, log=print):
     return bytearray(teams)
 
 
-def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=None):
+def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=None, keep_old=None):
     flpaths.use_game(game, siderdir.find(game))   # the exe readers (caltab, region headings) look here
     use_game(game)                                # the caps of that game: Mod Studio builds in a new process
     use_squad(pl)                                 # World options > Players per new club
@@ -7726,7 +7726,7 @@ def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=
     hashes = write_manifest(tmp, known, md5s)   # before keep_added: what this Build wrote, not what it kept
     if os.path.exists(out):
         keep_added(out, tmp, log, gone, hashes, known)
-    swap_in(tmp, out)
+    swap_in(tmp, out, keep_old)
     import lbservers                      # the crests just hashed: the kits' check reads none again
     lbservers.CREST_MD5.clear()
     lbservers.CREST_MD5.update((os.path.normcase(os.path.abspath(os.path.join(out, r))), v)
@@ -7777,11 +7777,12 @@ def _rmtree_rw(path, ignore=False):
     shutil.rmtree(path, onerror=unlock)
 
 
-def swap_in(tmp, out):
+def swap_in(tmp, out, keep_old=None):
     """the world just built (<out>.building) in the place of the old one. The old one is moved
     aside first and deleted only once the new one is in: until 0.2.4 it was deleted first, and a
     rename that failed then (a file of the world open in another program) left no world, only its
-    .building folder (B150)"""
+    .building folder (B150). keep_old(<out>.old): B534, the old one goes into a world backup (a
+    rename) instead; what it leaves is deleted as before"""
     old = out + ".old"
     if os.path.exists(old):
         _rmtree_rw(old)
@@ -7796,6 +7797,11 @@ def swap_in(tmp, out):
         if os.path.exists(old):
             _rename(old, out)
         raise _held(out, e)
+    if keep_old is not None and os.path.exists(old):
+        try:
+            keep_old(old)
+        except Exception:
+            pass                          # no backup then (apart drops the pending one); the Build is done
     if os.path.exists(old):
         _rmtree_rw(old, ignore=True)
 

@@ -29,21 +29,41 @@ def _child(conn, preferred, args, edited=None, lang=None, asks=False):
         """B533: the Retire question goes to the window; its answer (the recipe's id_retire, or None) back"""
         conn.send(("ask_ledger", err))
         return conn.recv()
+    held = []                             # the pending backup of the edited world (_copy_first)
     try:
-        B.build(*args, log=log, before_full=(lambda: _copy_first(args, edited, lang, log)) if edited else None,
-                on_ledger=on_ledger if asks else None)
+        B.build(*args, log=log, before_full=(lambda: _copy_first(args, edited, lang, log, held)) if edited else None,
+                on_ledger=on_ledger if asks else None,
+                keep_old=(lambda old: _move_in(args, held, old, log)) if edited else None)
     except BaseException as e:
+        _drop(held)
         tb = traceback.format_exc()
         try:
             conn.send(("raise", e, tb))
         except Exception:                 # an exception that does not pickle
             conn.send(("raise", RuntimeError(str(e)), tb))
     else:
+        _drop(held)                       # a Build that left no old world to move in (none was there)
         conn.send(("done", None))
     conn.close()
 
 
-def _copy_first(args, world, lang, log):
+def _move_in(args, held, old, log):
+    """B534: the world as it was before the Build into the backup _copy_first began (a rename)"""
+    if not held:
+        return
+    from . import worlds
+    from .game import Game
+    if worlds.world_moved_in(Game(args[2]), held[0], old, log):
+        held.pop()
+
+
+def _drop(held):
+    if held:
+        from . import worlds
+        worlds.drop_pending(held.pop())
+
+
+def _copy_first(args, world, lang, log, held=None):
     """the copy of an edited world before its full Build (worlds.backup "built"), in the build
     process. 26.11.2026 (scaleconvos: 3.5 hours of a slow disk on "building ...", nothing said, and
     Mod Studio closed as stuck; jibibi, mato: no whole Build for a few logos or kits): the megabytes
@@ -58,8 +78,13 @@ def _copy_first(args, world, lang, log):
             i18n.set_language(lang)
         except Exception:
             pass
-    log("a copy of %s before this Build, all of it (Restore points > Put this copy back) ..." % world)
-    log("a copy of %s before this Build: %s" % (world, worlds.backup(Game(args[2]), world, "built", log=log)))
+    # B534 (27.11.2026): the world's own folder (8.7 GB of the GigaPack, ~270 s) is not copied any more:
+    # the Build moves it into this backup once the new one is in (_move_in); its other folders now
+    log("a backup of %s before this Build (Restore points > Put this copy back) ..." % world)
+    folder = worlds.backup(Game(args[2]), world, "built", log=log, world_later=held is not None)
+    if held is not None:
+        held.append(folder)
+    log("a backup of %s before this Build: %s" % (world, folder))
 
 
 class ChildError(Exception):

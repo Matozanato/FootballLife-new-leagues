@@ -309,7 +309,10 @@ def prune(sider_dir, world, keep=KEEP, but=None):
     if but is not None:
         dirs = [d for d in dirs if not _same(os.path.join(base, d), but)]
         keep -= 1
-    gone = dirs[max(keep, 0):]
+    # B534: a backup left pending by a Build that never finished (the program closed): no backup, it goes
+    stale = [d for d in dirs if _load_info(os.path.join(base, d)).get("pending")]
+    dirs = [d for d in dirs if d not in stale]
+    gone = stale + dirs[max(keep, 0):]
     for d in gone:
         shutil.rmtree(long_path(os.path.join(base, d)), ignore_errors=True)
     return gone
@@ -331,7 +334,7 @@ def backups_of(sider_dir):
                 info = _load_info(f)
             except (OSError, ValueError):
                 continue
-            if not info.get("restored"):
+            if not info.get("restored") and not info.get("pending"):
                 out.append((f, info))
     return sorted(out, key=lambda x: x[1].get("time", ""), reverse=True)
 
@@ -408,17 +411,19 @@ def _mb(n):
     return "%.1f GB" % (n / (1 << 30)) if n >= 1 << 30 else "%d MB" % (n >> 20)
 
 
-def backup(game, world, kind="edited", log=lambda t: None):
+def backup(game, world, kind="edited", log=lambda t: None, world_later=False):
     """a copy of all of `world` into a world backup, the world staying where it is: its folder, its
     folders in the content servers' libraries, and the map files, sider.ini and modules\\fl26world.txt
     as they are (before\\). kind: "edited" (make_editable), "built" (before a Build of an edited
     world), "updated" (before Remove the mod or a newer zip takes it out). Restore points'
     Put this copy back (restore) makes the world what it was. Returns the
-    backup folder; of one world the newest KEEP backups stay (prune)"""
+    backup folder; of one world the newest KEEP backups stay (prune).
+    world_later: the world's livecpk folder is not copied -- the Build moves it in when it is done
+    with it (world_moved_in); until then the backup is "pending" and nothing lists it (B534)"""
     sd = game.sider_dir
     if not is_world(world) or not os.path.isdir(os.path.join(game.livecpk_dir, world)):
         raise WorldError("There is no world %s in %s." % (world, game.livecpk_dir))
-    rels = [os.path.join("livecpk", world)]
+    rels = [] if world_later else [os.path.join("livecpk", world)]
     rels += [os.path.join("content", lib, world) for lib in _libs(game)
              if os.path.isdir(os.path.join(game.content_dir, lib, world))]
     # B431 (Void, 12.11.): "Working" for hours with nothing to tell a copy of 10 GB from a window
@@ -452,6 +457,8 @@ def backup(game, world, kind="edited", log=lambda t: None):
     folder = _new_backup(sd, world, kind)
     info = {"kind": kind, "world": world, "time": time.strftime("%Y%m%d-%H%M%S"), "t": time.time(),
             "copied": [], "texts": []}
+    if world_later:
+        info["pending"] = os.path.join("livecpk", world)
     _save_info(folder, info)
     try:
         for rel in rels:
@@ -468,8 +475,43 @@ def backup(game, world, kind="edited", log=lambda t: None):
     except BaseException:
         shutil.rmtree(long_path(folder), ignore_errors=True)      # half a copy is no backup
         raise
-    prune(sd, world, but=folder)
+    if not world_later:
+        prune(sd, world, but=folder)
     return folder
+
+
+def world_moved_in(game, folder, old, log=lambda t: None):
+    """B534 (27.11.2026, rc0411c: every full Build of the GigaPack made editable first copied all of its
+    8.7 GB, about 270 s of the Build's 404): the world's folder as it was before the Build (`old`,
+    leaguebuilder.swap_in's <world>.old, which it would delete now) goes into the pending backup
+    (backup(world_later=True)) -- on the same disk a rename, no copy. Then the backup is complete and
+    Restore points lists it. A rename that fails: the folder is copied (the old way, after the Build)"""
+    info = _load_info(folder)
+    rel = info.get("pending")
+    if not rel:
+        return False
+    dst = os.path.join(folder, "files", rel)
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    try:
+        os.rename(long_path(old), long_path(dst))
+    except OSError:
+        shutil.copytree(long_path(old), long_path(dst))
+    info["copied"].insert(0, rel)
+    info.pop("pending", None)
+    _save_info(folder, info)
+    log("the world as it was before this Build is in the backup: %s" % folder)
+    prune(game.sider_dir, info["world"], but=folder)
+    return True
+
+
+def drop_pending(folder):
+    """a backup still pending (the Build stopped before it was done with the old world): it is no
+    backup, it goes"""
+    try:
+        if _load_info(folder).get("pending"):
+            shutil.rmtree(long_path(folder), ignore_errors=True)
+    except (OSError, ValueError):
+        pass
 
 
 def make_editable(game, world, log=lambda t: None):
