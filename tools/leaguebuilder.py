@@ -8174,7 +8174,7 @@ def pictures_only(pl, base, game, out, key, log=print, key_nokits=None, key_nost
     work = out + ".pictures"
     if os.path.exists(work):
         shutil.rmtree(work)
-    kept, kit_files = 0, 0
+    kept, kit_files, kit_same = 0, 0, 0
     try:
         for fn, args, rels in jobs:          # in order: a later job may draw over an earlier one
             if touched & set(rels):
@@ -8191,12 +8191,12 @@ def pictures_only(pl, base, game, out, key, log=print, key_nokits=None, key_nost
             try:
                 try:
                     made = build_kits(built, kw, base, game, log,
-                                      team_bin=os.path.join(out, "common", "etc", "pesdb", "Team.bin"))
+                                      team_bin=os.path.join(out, "common", "etc", "pesdb", "Team.bin"), same=out)
                 except Exception as e:     # BuildError of mkkits: the full Build says it as before
                     return full("the kits could not be made on their own (%s)" % str(e).strip()[:200])
                 if not made:
                     return full("the kits could not be made on their own")
-                kit_files = _put_kits(kw, out, ours)
+                kit_files, kit_same = _put_kits(kw, out, ours)
             finally:
                 shutil.rmtree(kw, ignore_errors=True)
         for rel in sorted(touched):
@@ -8228,7 +8228,8 @@ def pictures_only(pl, base, game, out, key, log=print, key_nokits=None, key_nost
     log("only %s changed since the last Build: %d drawn again (%d files)%s%s, the rest of %s left as it was"
         % ("pictures and kits" if kits else "pictures", len(changed), len(touched),
            ", %d kept as put in by hand" % kept if kept else "",
-           ", the kits made again (%d files)" % kit_files if kits else "", out))
+           ", the kits made again (%d files written, %d the same as before left as they were)"
+           % (kit_files, kit_same) if kits else "", out))
     return True
 
 
@@ -8344,11 +8345,22 @@ def put_game_stadiums(out, stads):
 def _put_kits(kw, out, ours):
     """the kits made in kw in place of the last Build's in out: under mkkits.TEAM_DIR and
     TEXTURE_DIR, the files the last Build wrote there (the manifest, ours) go, the new ones come
-    in; a file someone put there by hand stays. ours is brought up to date. Returns the files put"""
+    in; a file someone put there by hand stays. A file of kw's mkkits.SAME_LIST is the world's own,
+    byte for byte what the kits are now: it stays where it is, as one of ours (27.11.2026).
+    ours is brought up to date. Returns (the files put, the files left as they were)"""
     import mkkits
     dirs = (mkkits.TEAM_DIR + "/", mkkits.TEXTURE_DIR + "/")
     new = {r for r in built_files(kw) if r.startswith(dirs)}
-    for rel in [r for r in ours if r.startswith(dirs) and r not in new]:
+    same = set()
+    try:
+        with open(os.path.join(kw, mkkits.SAME_LIST), encoding="utf-8") as f:
+            same = {l.rstrip("\n") for l in f if l.startswith(dirs)} - new
+    except OSError:
+        pass
+    same = {r for r in same if os.path.isfile(os.path.join(out, r))}
+    for rel in same:
+        ours.setdefault(rel, "")     # not a picture (.bin, .ftex): write_manifest records no hash
+    for rel in [r for r in ours if r.startswith(dirs) and r not in new and r not in same]:
         try:
             os.remove(os.path.join(out, rel))
         except OSError:
@@ -8359,7 +8371,7 @@ def _put_kits(kw, out, ours):
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         os.replace(os.path.join(kw, rel), dst)
         ours[rel] = file_hash(dst) if picture(rel) else ""     # as write_manifest records it
-    return len(new)
+    return len(new), len(same)
 
 
 EDITED = ".modstudio-edited"              # modstudio.worlds.EDITED
@@ -10220,11 +10232,12 @@ def pictures(pl, root, base, log=print, game=None, gone=None, old=None, known=No
     build_kits(pl, root, base, game, log)
 
 
-def build_kits(pl, root, base, game=None, log=print, team_bin=None):
+def build_kits(pl, root, base, game=None, log=print, team_bin=None, same=None):
     """the new clubs' kits (tools/mkkits.py) into root: their kit definitions, UniformParameter.bin
     and UniColor.bin under mkkits.TEAM_DIR, Kit Server kits worn in the menus under
     mkkits.TEXTURE_DIR. team_bin: the world's Team.bin when root is not the world (pictures_only's
-    kits, drawn in a folder of their own). Returns True when kits were written"""
+    kits, drawn in a folder of their own). same: the world, whose kit files with the same bytes are
+    not written in root but named in its mkkits.SAME_LIST (_put_kits). Returns True when kits were written"""
     if not any(p["teams"] for p in pl["leagues"] + (pl.get("others") or [])):
         return False
     plain = bool(pl.get("editable_kits"))
@@ -10246,6 +10259,8 @@ def build_kits(pl, root, base, game=None, log=print, team_bin=None):
     args = ["mkkits.py", "--team-bin", team_bin or os.path.join(root, "common", "etc", "pesdb", "Team.bin"),
             "--unipar", unipar, "--root", root, "--archive", "--clubs", ",".join(map(str, ours)),
             "--fill"]               # clubs another editor added get a kit too (Discord 12.10.)
+    if same:
+        args += ["--same", same]
     over = other_uniforms(game)
     if over:
         # their entries go into ours: ours is read first and would hide them (Kit Studio clubs)

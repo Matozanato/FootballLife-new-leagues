@@ -60,10 +60,22 @@ def main():
 
         made = {"n": 0, "kits": None}
 
-        def fake_kits(pl, root, base_, game=None, log=print, team_bin=None):
-            """build_kits without the game's kits file: one definition per club, its colours inside"""
+        def fake_kits(pl, root, base_, game=None, log=print, team_bin=None, same=None):
+            """build_kits without the game's kits file: one definition per club, its colours inside;
+            same: as mkkits --same, a kit the world has byte for byte is named in SAME_LIST, not written"""
             made["n"] += 1
             made["team_bin"] = team_bin
+            made["same"] = same
+            if same:
+                import pcopy
+                items = [(os.path.join(root, mkkits.TEAM_DIR, str(tid), "kit.bin"),
+                          ((L.get("club_kits") or [""] * 9)[k] or "-").encode())
+                         for L in pl["leagues"] for k, tid in enumerate(L["teams"])]
+                got = pcopy.write_files(items, same=lambda d: os.path.join(same, os.path.relpath(d, root)))
+                with open(os.path.join(root, mkkits.SAME_LIST), "w", encoding="utf-8") as f:
+                    f.write("".join(os.path.relpath(d, root).replace(os.sep, "/") + "\n"
+                                    for d, v in got.items() if v == pcopy.SAME))
+                return True
             # the real one writes kit-colours.json.tmp straight into root (26.11.: a missing root
             # sent the GigaPack's quick Build to a full one)
             made["root_there"] = made.get("root_there", True) and os.path.isdir(root)
@@ -136,8 +148,14 @@ def main():
         fourth = plan([pic, pic2, None], ["", "", "hoops #0000ff #ffff00 #0000ff"])
         ok("new kits change the key", key(fourth) != key(third))
         ok("but not the key without kits", nokits(fourth) == nokits(third))
+        ino = lambda t: os.stat(os.path.join(out, mkkits.TEAM_DIR, str(t), "kit.bin")).st_ino
+        ino901, ino902 = ino(901), ino(902)
         got, log = quick(fourth)
         ok("new kit colours: no full Build (%s)" % log[-1:], got)
+        ok("the kits made against the world (same)", made.get("same") == out)
+        ok("the kits that did not change are the world's own files, left as they were",
+           (ino(901), ino(902)) == (ino901, ino902) and ino(903) != 0)
+        ok("the log says 1 written, 2 the same", any("(1 files written, 2 the same as before" in l for l in log))
         ok("the kits were made on their own, from the world's Team.bin", made["n"] == 2 and
            made["team_bin"] == os.path.join(out, "common", "etc", "pesdb", "Team.bin"))
         ok("build_kits was given a folder that is there (it writes kit-colours.json.tmp in it)",

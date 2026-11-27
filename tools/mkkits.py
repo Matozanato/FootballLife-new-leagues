@@ -412,6 +412,7 @@ def build(argv):
 # dt34_g4.cpk), and carry its shirt colours.  A definition is five 16-byte texture names at 40:
 # the kit, then _back, _chest, _leg, _name (1_DEF_1st_realUni.bin: u0001p1, u0001p1_back ...).
 TEXTURE_DIR = "Asset/model/character/uniform/texture/#windx11"
+SAME_LIST = "kits-same.txt"           # --same: the files the world already has, not written (27.11.2026)
 REAL_VAR = {"1st_realUni": "p1", "2nd_realUni": "p2", THIRD: "p3", "GK1st_realUni": "g1"}
 REAL_SLOTS = (("KitFile", ""), ("BackNumbersFile", "_back"), ("ChestNumbersFile", "_chest"),
               ("LegNumbersFile", "_leg"), ("NameFontFile", "_name"))
@@ -463,9 +464,10 @@ def real_blob(blob, tid, kind, folder):
     return bytes(b), files
 
 
-def dressed_real(pairs, real, texroot=None):
+def dressed_real(pairs, real, texroot=None, same=None, kept=None):
     """(pairs, clubs dressed, textures copied): the clubs of `real` {id: Kit Server folder} given
-    definitions of their own kits (real_blob); with texroot their textures are copied there"""
+    definitions of their own kits (real_blob); with texroot their textures are copied there.
+    same, kept: a texture the same byte for byte as same(dst) is not copied; its dst goes in kept"""
     out, clubs, copied = [], 0, 0
     todo = {}                             # dst: src -- copied a few at a time at the end (pcopy, 27.11.2026)
     d = os.path.join(texroot, TEXTURE_DIR.replace("/", os.sep)) if texroot else None
@@ -485,7 +487,9 @@ def dressed_real(pairs, real, texroot=None):
         out.append(((tid, nm), (dtid, dblobs)))
     if todo:
         import pcopy
-        pcopy.copy_files([(s, dst) for dst, s in todo.items()])
+        got = pcopy.copy_files([(s, dst) for dst, s in todo.items()], same=same)
+        if kept is not None:
+            kept += [dst for dst, v in got.items() if v == pcopy.SAME]
     return out, clubs, copied
 
 
@@ -518,19 +522,31 @@ def write(argv, root, do_list, raw, es, hdr, pairs, items=None):
         pairs = [((tid, nm), (d, {k: b for k, b in dblobs.items() if not (tid in nothird and k == THIRD)}))
                  for (tid, nm), (d, dblobs) in pairs]
         print("%d clubs without a third kit of their own: none lent" % len({t for (t, _), _p in pairs} & nothird))
+    # --same <world>: the kits-only Build (leaguebuilder.pictures_only, 27.11.2026) makes the kits in a
+    # folder of their own; a file the world already has byte for byte is not written there, but named
+    # in SAME_LIST, and stays in the world as it is (one shirt colour wrote 26,062 files again, 136 s)
+    same_dir = opt_of(argv, "--same")
+    same = (lambda dst: os.path.join(same_dir, os.path.relpath(dst, root))) if same_dir else None
+    kept = []
     if real:
-        pairs, n, copied = dressed_real(pairs, real, root)
+        pairs, n, copied = dressed_real(pairs, real, root, same, kept)
         print("%d clubs wear their Kit Server kits in the menus too (%d textures under %s)" % (
             n, copied, os.path.join(root, TEXTURE_DIR)))
-    written = 0
+    written, defs = 0, {}
     for (tid, _), (_, dblobs) in pairs:
         num, stem = kit_key(tid)
         d = os.path.join(root, TEAM_DIR.replace("/", os.sep), str(num))
-        os.makedirs(d, exist_ok=True)
         for kind in kinds_of(dblobs):
-            open(os.path.join(d, "%s%s.bin" % (stem, kind)), "wb").write(dblobs[kind])
+            defs[os.path.join(d, "%s%s.bin" % (stem, kind))] = dblobs[kind]   # one name twice: the last one
             written += 1
+    import pcopy
+    got = pcopy.write_files(list(defs.items()), same=same)      # a few at a time (17,786 for the GigaPack)
+    kept += [dst for dst, v in got.items() if v == pcopy.SAME]
     print("wrote %d kit definitions under %s" % (written, os.path.join(root, TEAM_DIR)))
+    if same_dir:
+        with open(os.path.join(root, SAME_LIST), "w", encoding="utf-8", newline="\n") as f:
+            f.write("".join(os.path.relpath(k, root).replace(os.sep, "/") + "\n" for k in sorted(kept)))
+        print("%d kit files the same as in %s: not written again" % (len(kept), same_dir))
 
     if "--archive" in argv:
         out = repack(items, pairs)
