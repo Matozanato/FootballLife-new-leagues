@@ -6899,7 +6899,14 @@ def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=
         if not replace:
             raise BuildError("%s exists -- build with replace to rebuild it" % out)
         if not os.path.exists(os.path.join(out, MARK)):
-            raise BuildError("%s was not made by the league builder (no %s) -- left alone" % (out, MARK))
+            if not os.path.exists(os.path.join(out, EDITED)):
+                raise BuildError("%s was not made by the league builder (no %s) -- left alone" % (out, MARK))
+            # 27.11.2026 (LONGBOX exe test): what a Remove of an editable world left (its mark and 8278
+            # files of Asset, no world file) is Mod Studio's own: Build went no further with "was not
+            # made by the league builder" until the folder was taken away by hand. Built over, as a
+            # world is (swap_in: the old folder goes into the backup or away)
+            log("%s: only part of the world is there (no %s, Mod Studio's %s mark): built again over it"
+                % (out, MARK, EDITED))
     tmp = out + ".building"
     conf_logos_kept(pl, out)
     laps, clock = [], [time.time()]
@@ -11255,6 +11262,11 @@ def install_modules(game, log=print, settle=2.0):
             log("modules: " + msg)
             raise BuildError(msg)
         log("modules: all %d DLLs in place" % len(dlls))
+    # 27.11.2026 (LONGBOX exe test): what this game can hold is read again, now that its caps set is
+    # the one just put in. Build > "0. Install the modules" left TOP_BAND as Mod Studio found it at
+    # start, and the plan before Build kept saying the caps set "does not date" 920..1022 -- "Install
+    # the modules, then Build again" -- until Mod Studio was started again (the Install page did this)
+    use_game(game)
     return changed
 
 
