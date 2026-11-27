@@ -300,8 +300,10 @@ class Squads:
         r = {"player": str(pid), "name": E.cstr(rec[E.P_NAME:E.P_NAME + E.P_NAME_LEN])}
         if shirt is not None:
             r["shirt"], r["order"] = str(shirt), str(order)
+        v = int.from_bytes(rec, "little")     # once a row, not once a field (27.11.2026: 62 million reads)
         for n in FIELDS:
-            r[n] = E.show(n, E.getf(rec, n))
+            b, w, add = E.FIELDS[n]
+            r[n] = E.show(n, (v >> b & ((1 << w) - 1)) + add)
         return r
 
     def squad(self, tid):
@@ -641,6 +643,19 @@ def best_eleven(rows, lineup=None):
     left = list(rows)
     pick = []
     places = list(lineup or LINEUP)
+    seen, ints = {}, {}                  # (row, place): its level there -- a formation has places twice
+
+    def level_at(r, pos):
+        k = (id(r), pos)
+        if k not in seen:
+            if EXACT:                    # the abilities read once a player, not once a place (27.11.2026)
+                import lbrating
+                if id(r) not in ints:
+                    ints[id(r)] = lbrating._ints(r)
+                seen[k] = lbrating.rating_of(ints[id(r)], pos)
+            else:
+                seen[k] = level(dict(r, **{"Registered Position": pos}))
+        return seen[k]
     for i, pos in enumerate(places):
         later = places[i + 1:]
 
@@ -655,7 +670,7 @@ def best_eleven(rows, lineup=None):
             # a goalkeeper in goal, and nobody else while there is one; no goalkeeper outfield
             # while an outfield player is left (Dinamo Zagreb's third keeper at centre back)
             keeper = (r.get("Registered Position") == "GK") == (pos == "GK")
-            o = level(dict(r, **{"Registered Position": pos}))
+            o = level_at(r, pos)
             return (keeper, own or not needed(r), own or rating == 1, o - (0 if own else SECOND_POS), own, o)
         if not left:
             break
