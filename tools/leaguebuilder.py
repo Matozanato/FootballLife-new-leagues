@@ -10181,9 +10181,10 @@ def pictures(pl, root, base, log=print, game=None, gone=None, old=None, known=No
         len(pl["leagues"]), len(cups), sum(len(p["teams"]) - len(game_places(p))
                                            for p in pl["leagues"] + (pl.get("others") or [])),
         ", %d country flags" % len(flags) if flags else "",
-        " (%d drawn, %d as the last Build's, %d the world's own)" % (
+        " (%d drawn, %d as the last Build's%s)" % (
             sum(1 for j in jobs if not same.keys() >= set(j[2])) - own_jobs,
-            sum(1 for j in jobs if same.keys() >= set(j[2])), own_jobs) if same or own_jobs else ""))
+            sum(1 for j in jobs if same.keys() >= set(j[2])),
+            ", %d the world's own" % own_jobs if own_jobs else "") if same or own_jobs else ""))
     build_kits(pl, root, base, game, log)
 
 
