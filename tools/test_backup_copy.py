@@ -10,6 +10,10 @@ thread while the Build works. A fake game with a world of 600 files in livecpk a
      backup whole and pending, its lines said
   6. a Build that stops mid copy (_stop): the copy ends, no half backup, nothing held
   7. an error of the copy: _copied raises it (the Build stops before the swap)
+  8. the next backup links the files that are the same as in the last one (size and time), copies
+     the changed ones; a file of the game written in place after it changes neither backup
+  9. the older backup deleted: the newer one whole; Put this copy back gives every byte back and no
+     file of the game is a link
 Nothing outside a temp folder is written."""
 import os, shutil, sys, tempfile
 
@@ -143,6 +147,39 @@ try:
         check(not held, "7. ... nothing held")
     finally:
         WL.shutil.copy2 = keep
+
+    # 8. links to the last backup
+    one = WL.backup(g, W, "built", log=lambda t: None)
+    kit = os.path.join("content", "kit-server", W, "l3", "c003", "f.bin")
+    board = os.path.join("content", "scoreboard-server", W, "l4", "c004", "f.bin")
+    with open(os.path.join(sd, kit), "r+b") as f:            # changed in place, a new time
+        f.write(b"NEWKIT")
+    os.utime(os.path.join(sd, kit), ns=(os.stat(os.path.join(sd, kit)).st_atime_ns, os.stat(os.path.join(sd, kit)).st_mtime_ns + 5 * 10**9))
+    said = []
+    two = WL.backup(g, W, "built", log=said.append)
+    nl = lambda b, r: os.stat(os.path.join(b, "files", r)).st_nlink
+    check(nl(two, board) == 2 and os.path.samefile(os.path.join(one, "files", board), os.path.join(two, "files", board)),
+          "8. a file the same as in the last backup: linked to it")
+    check(nl(two, kit) == 1 and open(os.path.join(two, "files", kit), "rb").read(6) == b"NEWKIT"
+          and open(os.path.join(one, "files", kit), "rb").read(6) != b"NEWKIT",
+          "8. ... a changed one copied, the last backup keeps its own")
+    check(all(os.stat(os.path.join(dp, n)).st_nlink == 1 for r in rels for dp, _d, fs in os.walk(os.path.join(sd, r)) for n in fs),
+          "8. ... no file of the game is a link")
+    check(any("linked to it, not copied" in l for l in said), "8. ... and it is said: %s" % [l for l in said if "linked" in l][:1])
+    was_two = {r: tree(os.path.join(two, "files", r)) for r in rels}
+    with open(os.path.join(sd, board), "r+b") as f:          # the game's file written in place now
+        f.write(b"LATER!")
+    check(open(os.path.join(two, "files", board), "rb").read(6) != b"LATER!"
+          and open(os.path.join(one, "files", board), "rb").read(6) != b"LATER!",
+          "8. ... the game's file written in place after: neither backup changes")
+    # 9. the older one deleted, the newer one put back
+    shutil.rmtree(one)
+    check({r: tree(os.path.join(two, "files", r)) for r in rels} == was_two, "9. the older backup deleted: the newer one whole")
+    shutil.rmtree(os.path.join(sd, "livecpk", W))
+    WL.restore(g, two, log=lambda t: None)
+    check(all(tree(os.path.join(sd, r)) == was_two[r] for r in rels), "9. Put this copy back: every byte as it was")
+    check(all(os.stat(os.path.join(dp, n)).st_nlink == 1 for r in rels for dp, _d, fs in os.walk(os.path.join(sd, r)) for n in fs),
+          "9. ... and no file of the game is a link")
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 print("%d failed" % len(fails) if fails else "all passed")

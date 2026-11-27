@@ -445,11 +445,41 @@ def backup(game, world, kind="edited", log=lambda t: None, world_later=False, st
                          % (shown(game, world), _mb(total), os.path.splitdrive(os.path.abspath(at))[0] or at, _mb(free)))
     done = [0, 0]
     seen = shown(game, world)          # the bar says "GigaPack 1.0", not its folder (26.11.)
+    # 27.11.2026 (rc0411c D3, "Ubrzaj buildove!!"): the GigaPack's content folders are 113,000 files
+    # (its kits 103,000), 100 s to copy on a quiet disk and 200-500 s beside a Build, and a Build
+    # hardly changes them. A file of the same size and time as in this world's last backup is that
+    # backup's file: linked to it (a hard link, rsync's --link-dest), not copied again. Only backups
+    # share their files that way -- no file of the game is ever linked, Put this copy back copies out
+    # of a backup, and nothing writes into a backup -- so a backup stays what it was when it was made.
+    # A disk without hard links (exFAT) copies, as before
+    prev = _link_source(sd, world)
+    roots = [None, None]               # the folder copytree copies now, and the same in `prev`
+    linked = [0]
+
+    def same_before(src):
+        if prev is None or not roots[0] or not src.startswith(roots[0]):
+            return None
+        p = roots[1] + src[len(roots[0]):]
+        try:
+            a, b = os.stat(src), os.stat(p)
+        except OSError:
+            return None
+        if a.st_size == b.st_size and a.st_mtime_ns == b.st_mtime_ns and b.st_nlink < LINKS_MAX:
+            return p
+        return None
 
     def copy(src, dst):
         if stop is not None and stop.is_set():
             raise WorldError("The backup of %s was stopped." % world)
-        shutil.copy2(src, dst)
+        was = same_before(src)
+        if was is not None:
+            try:
+                os.link(was, dst)
+                linked[0] += 1
+            except OSError:
+                was = None
+        if was is None:
+            shutil.copy2(src, dst)
         try:
             done[0] += os.path.getsize(dst)
         except OSError:
@@ -466,11 +496,19 @@ def backup(game, world, kind="edited", log=lambda t: None, world_later=False, st
     _save_info(folder, info)
     try:
         for rel in rels:
-            shutil.copytree(long_path(os.path.join(sd, rel)), long_path(os.path.join(folder, "files", rel)),
-                            copy_function=copy)
+            roots[0] = long_path(os.path.join(sd, rel))
+            roots[1] = long_path(os.path.join(prev, "files", rel)) if prev is not None else None
+            if roots[1] is not None and not os.path.isdir(roots[1]):
+                roots[1] = None
+            linked[0] = 0
+            shutil.copytree(roots[0], long_path(os.path.join(folder, "files", rel)), copy_function=copy)
             info["copied"].append(rel)
             _save_info(folder, info)
-            log("copied into the backup: %s" % rel)
+            if linked[0]:
+                log("copied into the backup: %s (%d file(s) the same as in the backup of %s: linked to it, not copied)"
+                    % (rel, linked[0], os.path.basename(prev)))
+            else:
+                log("copied into the backup: %s" % rel)
         for rel in _maps(game) + ["sider.ini", os.path.join("modules", I.WORLD_FILE)]:
             if os.path.isfile(os.path.join(sd, rel)):
                 _keep_text(sd, folder, rel)
@@ -482,6 +520,19 @@ def backup(game, world, kind="edited", log=lambda t: None, world_later=False, st
     if not world_later:
         prune(sd, world, but=folder)
     return folder
+
+
+LINKS_MAX = 1000                       # NTFS takes 1023 links to a file
+
+
+def _link_source(sider_dir, world):
+    """the newest whole backup of `world` taken by backup() (edited, built, updated), whose files a new
+    backup may link to; None when there is none"""
+    for f, info in backups_of(sider_dir):
+        if info.get("world") == world and info.get("kind") in ("edited", "built", "updated") \
+                and info.get("copied"):
+            return f
+    return None
 
 
 def world_moved_in(game, folder, old, log=lambda t: None):
