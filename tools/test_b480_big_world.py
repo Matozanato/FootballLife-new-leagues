@@ -398,7 +398,7 @@ def run():
     b.switch_with_saves = lambda *a, **k: None
     B.plan = lambda r, base, prev: {"world": r["world"], "leagues": []}
 
-    def build(pl, base, g, replace, log):
+    def build(pl, base, g, replace, log, ask_ledger=None):    # apart.build since B533
         shutil.copyfile(os.path.join(src, "leaguebuilder-plan.json"), plan_path + ".tmp")
         os.replace(plan_path + ".tmp", plan_path)
         after.setdefault("build", time.perf_counter())

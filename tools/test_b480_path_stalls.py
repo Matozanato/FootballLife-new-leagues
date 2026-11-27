@@ -548,7 +548,7 @@ def run():
     b.switch_with_saves = lambda *a, **k: None
     B.plan = lambda r, base, prev: {"world": r["world"], "leagues": []}
 
-    def build(pl, base, g, replace, log):
+    def build(pl, base, g, replace, log, ask_ledger=None):    # apart.build since B533
         # what a Build leaves: the world's plan written anew (round 2: opened after Build, Leagues
         # read the GigaPack's 286 MB plan on the window's thread, 9 s in the exe test of beta4p)
         path = os.path.join(sd, "livecpk", WORLD, "leaguebuilder-plan.json")
