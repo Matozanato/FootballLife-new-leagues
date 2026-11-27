@@ -127,6 +127,58 @@ def stamps(paths):
     return tuple(stamp(p) for p in paths)
 
 
+def _disk_dir():
+    from modstudio.app import APPDIR
+    return os.path.join(APPDIR, "cache")
+
+
+def by_files_on_disk(name, paths, make, to_json=lambda v: v, from_json=lambda v: v):
+    """by_files, and what make() gave kept on disk too (%APPDATA%\\FL26ModStudio\\cache\\<name>.json,
+    by the files' paths, sizes and times), so the next start does not work it out again either.
+    27.11.2026: Home's check of the new clubs' squads read the GigaPack's 286 MB plan on the window's
+    thread after every start, 3 s of a stopped window, for an answer that changes only with a Build.
+    to_json / from_json: the value as JSON holds it and back"""
+    key = tuple(stamp(p) for p in paths)
+    got = _KEPT.get((name, tuple(paths)))
+    if got is not None and got[0] == key:
+        return got[1]
+    got = None
+    disk = os.path.join(_disk_dir(), name + ".json")
+    me = "\n".join(os.path.normcase(os.path.abspath(p)) for p in paths)
+    want = [list(k) if k is not None else None for k in key]
+    try:
+        with open(disk, encoding="utf-8") as f:
+            seen = json.load(f)
+        if not isinstance(seen, dict):
+            seen = {}
+    except (OSError, ValueError):
+        seen = {}
+    row = seen.get(me)
+    if isinstance(row, dict) and row.get("key") == want and None not in key:
+        try:
+            value = from_json(row["value"])
+        except (KeyError, TypeError, ValueError):
+            value = None
+        else:
+            _KEPT[(name, tuple(paths))] = (key, value)
+            return value
+    value = make()
+    old = _KEPT.get((name, tuple(paths)))
+    _KEPT[(name, tuple(paths))] = (key, value)
+    _let_go(old)
+    old = None
+    if None not in key:
+        seen[me] = {"key": want, "value": to_json(value)}
+        try:
+            os.makedirs(os.path.dirname(disk), exist_ok=True)
+            with open(disk + ".tmp", "w", encoding="utf-8") as f:
+                f.write(json.dumps(seen))
+            os.replace(disk + ".tmp", disk)
+        except (OSError, TypeError, ValueError):
+            pass
+    return value
+
+
 def kept(name, paths, key):
     """(value,) kept by by_files or keep for paths as they are (`key`, stamps(paths)), else None"""
     got = _KEPT.get((name, tuple(paths)))

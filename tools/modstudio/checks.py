@@ -448,16 +448,21 @@ def short_squads(d):
         import lbplayers
         from . import filecache
         path = os.path.join(d, "leaguebuilder-plan.json")
-        plan = filecache.json_file(path)
-        tids = [t for p in plan.get("leagues") or [] for k, t in enumerate(p.get("teams") or [])
-                if str(k) not in (p.get("game_clubs") or {})]
-        if not tids:
+        if not os.path.isfile(path):
             return {}
         db = os.path.join(d, "common", "etc", "pesdb")
-        # 0.2.4: worked out again only when the world changes (Home took 4 s to open on the Modpack)
-        return filecache.by_files("short_squads", [path] + [os.path.join(db, f) for f in
-                                                            ("PlayerAssignment.bin", "Player.bin", "Team.bin")],
-                                  lambda: lbplayers.short_squads(db, tids))
+
+        def make():
+            plan = filecache.json_file(path)
+            tids = [t for p in plan.get("leagues") or [] for k, t in enumerate(p.get("teams") or [])
+                    if str(k) not in (p.get("game_clubs") or {})]
+            return lbplayers.short_squads(db, tids) if tids else {}
+        # 0.2.4: worked out again only when the world changes (Home took 4 s to open on the Modpack);
+        # 27.11.2026: and kept on disk, so a start does not read the plan for it (GigaPack: 286 MB)
+        return filecache.by_files_on_disk("short_squads", [path] + [os.path.join(db, f) for f in
+                                                                    ("PlayerAssignment.bin", "Player.bin", "Team.bin")],
+                                          make, to_json=lambda v: sorted([int(k), int(n)] for k, n in v.items()),
+                                          from_json=lambda v: {int(k): int(n) for k, n in v})
     except (ImportError, OSError, ValueError, TypeError, AttributeError):
         return {}
 

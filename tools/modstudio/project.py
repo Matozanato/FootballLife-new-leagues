@@ -108,6 +108,14 @@ def _key(path):
     return os.path.normcase(os.path.abspath(path))
 
 
+def _file_stamp(path):
+    try:
+        st = os.stat(path)
+    except (OSError, TypeError, ValueError):
+        return None
+    return st.st_mtime_ns, st.st_size
+
+
 def place_range(L):
     """(fewest, most) clubs of league L: 1..OTHERS_MAX for a group of clubs in no league"""
     return (1, B.OTHERS_MAX) if L.get("others") else (B.CLUBS_MIN, B.CLUBS_MAX)
@@ -605,6 +613,7 @@ class Project(QObject):
             if same and self.dirty:
                 if self.path:
                     os.replace(tmp, self.path)
+                    self._mark_synced(self.path)
                 else:
                     self.app.settings["last_recipe"] = self.keep_copy(ready=tmp)
                     self.app.save_settings()
@@ -904,6 +913,7 @@ class Project(QObject):
     def new(self):
         self._let_go(None)
         self.recipe, self.path, self.dirty = blank(self.free_world()), None, False
+        self._synced = {}
         self._own = set()
         self._forget()
         self._open_next(None)
@@ -940,11 +950,17 @@ class Project(QObject):
                 raise B.BuildError("this is the plan of a built world, not a world file: "
                                    "put the world in the game and open it in My world")
             r, copy, snap = B.recipe_from_plan(r, self.base), True, None
+            whole = False
+        else:
+            whole = "leagues" in r and "edits" in r
         r.setdefault("leagues", [])
         r.setdefault("edits", {})
         r.setdefault("players", {})
         self._let_go(r)
         self.recipe, self.path, self.dirty = r, None if copy else path, False
+        self._synced = {}
+        if whole:
+            self._mark_synced(path)
         try:
             self._size = os.path.getsize(path)      # a big one is saved by a worker (_autosave_bg)
         except (OSError, TypeError):
@@ -995,6 +1011,7 @@ class Project(QObject):
             os.replace(p, aside)
         if ready:                   # written already, next to it (_autosave_bg)
             os.replace(ready, p)
+            self._mark_synced(p)
         else:
             self._write(p)
         self.claim(p)
@@ -1081,3 +1098,21 @@ class Project(QObject):
         with open(path + ".tmp", "w", encoding="utf-8") as f:
             f.write(text)
         os.replace(path + ".tmp", path)
+        self._mark_synced(path)
+
+    def _mark_synced(self, path):
+        """path holds the open recipe as it is now (read from it or written to it at this _gen)"""
+        if not path:
+            return
+        if not hasattr(self, "_synced"):
+            self._synced = {}
+        self._synced[_key(path)] = (getattr(self, "_gen", 0), _file_stamp(path))
+
+    def same_as_file(self, path):
+        """True when the file at path is the open recipe as it is now: read from it or written to
+        it since the last change, and the file not changed since. Home asks it before reading Build's
+        copy back to compare (27.11.2026: the GigaPack's 260 MB copy, 3.8 s of a stopped window
+        each time Home opened after a start)"""
+        got = getattr(self, "_synced", {}).get(_key(path)) if path else None
+        return bool(got) and not self.dirty and got[0] == getattr(self, "_gen", 0) \
+            and got[1] is not None and got[1] == _file_stamp(path)

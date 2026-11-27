@@ -359,6 +359,18 @@ class Overview(Page):
         self.recent_rows.addWidget(line)
 
     # ---- refresh ----
+    @staticmethod
+    def _changed_since(kept, r):
+        """the leagues or edits of recipe r are not those of Build's copy at kept (True when it
+        cannot be read)"""
+        try:
+            from .. import filecache
+            old = filecache.json_file(kept)
+            return json.dumps(old.get("leagues"), sort_keys=True) != json.dumps(r.get("leagues"), sort_keys=True) \
+                or json.dumps(old.get("edits"), sort_keys=True) != json.dumps(r.get("edits"), sort_keys=True)
+        except (OSError, ValueError):
+            return True
+
     def refresh(self):
         g = self.app.game
         P = self.app.project
@@ -417,13 +429,10 @@ class Overview(Page):
         changed = True
         # (a ready world never asks: its copy can be 255 MB, 3 s of reading for nothing)
         if os.path.exists(kept) and not any(installer.ready_world(g, w) for w in live):
-            try:
-                from .. import filecache
-                old = filecache.json_file(kept)
-                changed = json.dumps(old.get("leagues"), sort_keys=True) != json.dumps(r.get("leagues"), sort_keys=True) \
-                    or json.dumps(old.get("edits"), sort_keys=True) != json.dumps(r.get("edits"), sort_keys=True)
-            except (OSError, ValueError):
-                pass
+            if P.same_as_file(kept):    # the open recipe is that file: nothing to read
+                changed = False
+            else:
+                changed = self._changed_since(kept, r)
         ready = [w for w in live if installer.ready_world(g, w)]
         self.b_build.setVisible(not ready)
         self.b_eu.setVisible(not ready)

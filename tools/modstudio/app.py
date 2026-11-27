@@ -363,6 +363,21 @@ class Main(QMainWindow):
             try:
                 _PB.warm(logos, (20, 28))
                 _PB.warm(cups, (32,))
+                # 27.11.2026: the world's own copies of the cup logos not on this PC too (a world from
+                # a zip: Cups shows those, PictureField.show_it); made small on the window's thread
+                # they stood it still 0.8 s and more on each opening of Cups (GigaPack, stall probe)
+                gone = [c for c in cups if not os.path.exists(c)]
+                if gone:
+                    copies = _PB.world_copies(self.game, rec.get("world"), self.project.base) or {}
+                    wdir = _PB.world_dir(self.game, rec.get("world"))
+                    own = []
+                    for c in gone:              # the one world_copy shows: the first that is there
+                        for rel in copies.get(c) or ():
+                            p = os.path.join(wdir, *rel.split("/"))
+                            if os.path.isfile(p):
+                                own.append(p)
+                                break
+                    _PB.warm(own, (32,))
                 # the squads of the game's tables too: the Leagues page counts the players of the
                 # clubs the world changes, and reading them was another 0.5 s of its first opening
                 if any((rec.get("players") or {}).values()):

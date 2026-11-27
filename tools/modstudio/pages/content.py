@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QCompleter, QDialog, QDialo
 from .. import servers as S, theme
 from ..i18n import _
 from ..mapfile import Row
-from ..ui import Page, section, hint, row, ask, error, info, denied, run_job
+from ..ui import Page, section, hint, row, ask, error, info, denied, run_job, in_steps
 
 ROW = Qt.UserRole
 
@@ -300,45 +300,87 @@ class MapTab(QWidget):
                 out[r.fields[0]] = r
         return out
 
+    STEP = 400          # fill: rows made per step
+
     def fill(self):
+        """the table of the map file's lines, in steps of STEP rows (in_steps), the rows already in
+        the table used again: 27.11.2026, the GigaPack's kit map is 17,783 lines, and the whole table
+        made at once stood the window still 0.8-1 s on each opening of Kits and after each change,
+        and its clear() alone another 1 s (stall probe). A row left over from the last fill until
+        its step comes is not one selected() gives"""
         if self.mf is None:
             return
-        self.tree.setUpdatesEnabled(False)
-        self.tree.clear()
         want = self.find.text().strip().lower()
         libset = self.view.library_set()
-        seen, shown, total, bad_n = self.last_lines(), 0, 0, 0
+        seen = self.last_lines()
+        rows = list(self.mf.rows())
+        self._live = set(map(id, rows))
+        self.tree.clearSelection()
+        only_bad = self.only_bad.isChecked()
         warn = QBrush(QColor(theme.WARN))
         off = QBrush(QColor(theme.SUBTLE))
-        for r in self.mf.rows():
-            total += 1
+        plain = QBrush()
+        ncol = len(self.m.cols) + 2
+        got = {"shown": 0, "bad": 0}
+
+        def make(r):
             bad = self.problems(r, libset, seen)
-            bad_n += bool(bad)
+            got["bad"] += bool(bad)
             cells = [label_for(self.app, c.kind, r.fields[i]) if i < len(r.fields) and c.kind in ("team", "comp")
                      else (r.fields[i] if i < len(r.fields) else "") for i, c in enumerate(self.m.cols)]
-            if self.only_bad.isChecked() and not bad:
-                continue
+            if only_bad and not bad:
+                return None
             if want and want not in (" ".join(cells) + " " + r.comment).lower():
-                continue
-            it = QTreeWidgetItem(["✓" if r.enabled else ""] + cells + [r.comment])
+                return None
+            return (["\u2713" if r.enabled else ""] + cells + [r.comment], r,
+                    warn if bad else off if not r.enabled else plain, "\n".join(bad))
+
+        def put(it, line):
+            texts, r, brush, tip = line
+            for c in range(ncol):
+                it.setText(c, texts[c])
+                it.setForeground(c, brush)
+                it.setToolTip(c, tip)
             it.setData(0, ROW, r)
-            if bad:
-                for c in range(it.columnCount()):
-                    it.setForeground(c, warn)
-                it.setToolTip(0, "\n".join(bad))
-                for c in range(it.columnCount()):
-                    it.setToolTip(c, "\n".join(bad))
-            elif not r.enabled:
-                for c in range(it.columnCount()):
-                    it.setForeground(c, off)
-            self.tree.addTopLevelItem(it)
-            shown += 1
-        self.tree.setUpdatesEnabled(True)
-        self.count.setText(_("%d of %d lines") % (shown, total) + ("   ·   " + _("%d with problems") % bad_n
-                                                                    if bad_n else ""))
+
+        def say():
+            self.count.setText(_("%d of %d lines") % (got["shown"], len(rows)) + ("   \u00b7   " + _("%d with problems") % got["bad"]
+                                                                                  if got["bad"] else ""))
+
+        def step(part):
+            def run():
+                lines = [x for x in map(make, part) if x is not None]
+                at, have = got["shown"], self.tree.topLevelItemCount()
+                new = []
+                for k, line in enumerate(lines):
+                    if at + k < have:
+                        put(self.tree.topLevelItem(at + k), line)
+                    else:
+                        it = QTreeWidgetItem()
+                        put(it, line)
+                        new.append(it)
+                if new:
+                    self.tree.addTopLevelItems(new)
+                got["shown"] += len(lines)
+                say()
+            return run
+
+        def trim():
+            """the rows the last fill had more of, from the end, a step at a time"""
+            for _k in range(self.STEP):
+                n = self.tree.topLevelItemCount()
+                if n <= got["shown"]:
+                    return
+                self.tree.takeTopLevelItem(n - 1)
+        say()
+        todo = [step(rows[k:k + self.STEP]) for k in range(0, len(rows), self.STEP)]
+        todo += [trim] * ((max(self.tree.topLevelItemCount() - 1, 0)) // self.STEP + 1)
+        in_steps(self, "fill", todo, first=1)
 
     def selected(self):
-        return [it.data(0, ROW) for it in self.tree.selectedItems()]
+        live = getattr(self, "_live", None)
+        return [r for r in (it.data(0, ROW) for it in self.tree.selectedItems())
+                if r is not None and (live is None or id(r) in live)]
 
     def changed(self):
         self.dirty = True
