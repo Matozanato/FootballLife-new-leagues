@@ -17,7 +17,8 @@ Making your own version of Mod Studio: see [forking.md](forking.md) and its chap
 - FL Mod Studio from source (`python tools/modstudio_main.py`) needs `PySide6`, `Pillow` and
   `py7zr`; making the release zip (`tools/mszip.py`) also needs `pyinstaller`, `markdown` and
   zig for the DLLs. The release `.exe` needs nothing.
-- Windows. The tools were only ever run on Windows.
+- Windows. The tools were only ever run on Windows, except FL Mod Studio from source on a Mac
+  with the game in CrossOver ([FAQ](../faq.md#can-i-use-mod-studio-on-a-mac)).
 
 ## Repository layout
 

@@ -256,13 +256,19 @@ def worlds_home(sider_dir):
 def _new_backup(sider_dir, world, kind):
     base = os.path.join(worlds_home(sider_dir), world)
     stamp = time.strftime("%Y-%m-%d %H-%M")
+    os.makedirs(base, exist_ok=True)
     d = os.path.join(base, "%s %s" % (stamp, kind))
     n = 2
-    while os.path.exists(d):
-        d = os.path.join(base, "%s %s (%d)" % (stamp, kind, n))
-        n += 1
-    os.makedirs(d)
-    return d
+    while True:
+        # B538: two backups in the same minute (Make it editable pressed twice, or while a switch
+        # makes its own) both saw the name free and the second os.makedirs stopped on
+        # FileExistsError. Taking the folder is the test now, so the second one gets "(2)".
+        try:
+            os.mkdir(d)
+            return d
+        except FileExistsError:
+            d = os.path.join(base, "%s %s (%d)" % (stamp, kind, n))
+            n += 1
 
 
 def _save_info(folder, info):

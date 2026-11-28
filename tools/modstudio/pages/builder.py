@@ -187,6 +187,30 @@ def _pixmap(path, size, kit, st=None):
         return None
 
 
+def drop_zone_borders(leagues, gone):
+    """B537 (28.11.2026, rc0411c D3b): Remove of NB II took "above" off the NB III groups but left
+    their zone_border, and Build stopped on "zone_border is for a group of a division" until each
+    group was put right by hand. After a Remove a zone_border goes where it can no longer be one:
+    on a league that is no group of a division any more (no league above, or none other under it),
+    and the entries that send a club to a league that was removed."""
+    gone = {str(n).strip().lower() for n in gone}
+    for L in leagues:
+        zb = L.get("zone_border")
+        if not zb:
+            continue
+        up = L.get("above")
+        if up in (None, "") or not any(q is not L and q.get("above") == up for q in leagues):
+            L.pop("zone_border")
+            continue
+        if isinstance(zb, list):
+            keep = [e for e in zb if not (isinstance(e, dict) and str(e.get("to", "")).strip().lower() in gone)]
+            if len(keep) != len(zb):
+                if keep:
+                    L["zone_border"] = keep
+                else:
+                    L.pop("zone_border")
+
+
 def europe_text(L):
     return ", ".join((_("cup winner") if int(pos) == B.CUP_WINNER else str(pos)) + " " + SHORT.get(comp, comp)
                      for pos, comp in sorted(L.get("europe") or [], key=lambda e: (int(e[0]) == B.CUP_WINNER, e[0])))
@@ -3888,6 +3912,7 @@ class NewLeagues(BuilderPage):
             for L in leagues:
                 if L.get("above") in names:
                     L.pop("above")
+            drop_zone_borders(leagues, names)
             for name in names:
                 self.project.drop_league(name)
             self.project.touch()

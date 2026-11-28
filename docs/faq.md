@@ -17,6 +17,20 @@ and plays the qualifying rounds, and the Conference League is Mod Studio's. What
 what is not done yet: [guide](../guides/en/mod-studio-guide.md#football-life-2027) ·
 [known issues](known-issues.md).
 
+### Can I use Mod Studio on a Mac?
+
+Players with the game in CrossOver run Mod Studio from its source on the Mac itself (evannoteven,
+thebotmf). `FL26ModStudio.exe` inside a CrossOver bottle stops at once with "DLL load failed while
+importing QtCore", and we have not tested it there.
+
+1. Download the source of the release from GitHub (Code → Download ZIP, or the release's Source
+   code zip) and unpack it.
+2. Install Python 3 from python.org. The Python macOS comes with (3.9) is too old: Mod Studio stops
+   with `TypeError: unsupported operand type(s) for |`. Mod Studio is made with Python 3.14.
+3. In Terminal: `python3 -m pip install PySide6 Pillow capstone` (add `py7zr` for `.7z` mods).
+4. In the unpacked folder: `python3 tools/modstudio_main.py`. In **5. Settings → Game folder** pick
+   the game folder inside the CrossOver bottle (`drive_c`).
+
 ### FL27 closes while a new Master League is being created
 
 Start FL27 through its launcher: **FL 2027 start.exe**, its shortcut, or **Start the game** in Mod
