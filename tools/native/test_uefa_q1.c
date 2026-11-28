@@ -272,6 +272,35 @@ static void fl27_part(void)
   g_st_off = g_st_day = -0x7fffffff; g_st_user = 0;
   expect(!q1_kept(0), "nor FL26");
   g_native_uefa = 1;
+
+  printf("\nFL27: leg two skipped, the save of before it loaded in the same session, leg two played (yongmiss)\n");
+  DeleteFileA(g_path_test);
+  memset(g_q1kept, 0, sizeof g_q1kept);
+  g_year_off = 0; g_last_day = -1; g_timeline = 0;
+  g_st_off = g_st_day = -0x7fffffff; g_st_user = 0; g_st_busy = 0; g_st_read_back = 0;
+  g_year_now = 2027; g_today_test = 188; abs_day();
+  expect(!q1_kept(0), "day 188 (leg one): nothing kept yet");
+  g_today_test = 196; abs_day();                   /* leg two skipped: the user's club 13 lost */
+  for (int k = 0; k < 16; k++) { g_qwin[9][k] = club_at(40 + k % 15, 1); g_qlose[9][k] = club_at(13 + k, 1); }
+  K->gdate = game_date();
+  for (int k = 0; k < 16; k++) { K->win[k] = g_qwin[9][k]; K->lose[k] = g_qlose[9][k]; }
+  state_store();
+  expect(q1_kept(0) && g_q1kept[0].lose[0] == club_at(13, 1), "the skipped leg's result kept on day 196");
+  g_today_test = 190; abs_day();                   /* the save of 10 July loaded: a new timeline */
+  state_on_load();                                 /* the day loop's first day of it */
+  g_today_test = 195; abs_day();
+  g_today_test = 196; abs_day();                   /* leg two played: club 13 won */
+  expect(!q1_kept(0), "day 196 after the load: the skipped leg's result is not kept any more");
+  g_qwin[9][0] = club_at(13, 1); g_qlose[9][0] = club_at(40, 1);
+  K->gdate = game_date();
+  for (int k = 0; k < 16; k++) { K->win[k] = g_qwin[9][k]; K->lose[k] = g_qlose[9][k]; }
+  state_store();
+  memset(g_q1kept, 0, sizeof g_q1kept);           /* and a restart: the file's newest of the day */
+  g_year_off = 0; g_last_day = -1; g_timeline = 0;
+  g_st_off = g_st_day = -0x7fffffff; g_st_user = 0; g_st_busy = 0; g_st_read_back = 0;
+  g_today_test = 220; abs_day();
+  expect(q1_kept(0) && g_q1kept[0].win[0] == club_at(13, 1) && g_q1kept[0].lose[0] == club_at(40, 1),
+         "after a restart the played leg's result is read back, not the skipped one's");
 }
 #endif
 

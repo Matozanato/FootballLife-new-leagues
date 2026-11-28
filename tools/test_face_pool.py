@@ -115,6 +115,41 @@ def new_players(D, natmap, old, load):
     ok("and the whole world once more: 86,400", D.fl26_regen_test_scan() == 86400)
 
 
+def many_ranges(cc, T, natmap, old):
+    """t2_ecom 24.11.2026: an editable GigaPack built again listed its 108,699 new players in more
+    than 32,768 ranges; the DLL held the first 32,768 and the highest ids (all of Ligue 3) kept the
+    game's default head. A DLL of its own (fresh lists): every other id under 262,144 is the most
+    ranges a world can list -- all 131,072 are held, and the last id gets its face"""
+    dll = os.path.join(T, "fl26regen_many.dll")
+    cc(os.path.join(HERE, "native", "fl26regen.c"), dll)
+    D = ctypes.CDLL(dll)
+    D.fl26_regen_new.argtypes = [ctypes.c_uint32, ctypes.c_uint32, ctypes.c_int]
+    D.fl26_regen_test_block.argtypes = [ctypes.c_uint64, ctypes.c_uint32]
+    D.fl26_regen_faces_load.argtypes = [ctypes.c_char_p]
+    D.fl26_regen_face.argtypes = [ctypes.c_uint32]
+    p = os.path.join(T, "pack_many.bin")
+    open(p, "wb").write(F.pack(natmap, old, F.MAGIC1))
+    D.fl26_regen_faces_load(p.encode("mbcs"))
+    ids = list(range(1, 262144, 2))
+    n = 0
+    for pid in ids:
+        n = D.fl26_regen_new(pid, pid, 0)
+    ok("every other id under 262,144: all %d ranges held (32,768 before)" % n, n == len(ids) == 131072)
+    ok("one range more past that is refused, the count stays", D.fl26_regen_new(262145, 262145, 0) == 131072)
+    blk = ctypes.create_string_buffer(len(ids) * STRIDE + 8)
+    for i, pid in enumerate(ids):
+        struct.pack_into("<I", blk, i * STRIDE + R_ID, pid)
+        struct.pack_into("<H", blk, i * STRIDE + R_NAT, 208)
+    struct.pack_into("<I", blk, len(ids) * STRIDE, len(ids))
+    owner = ctypes.create_string_buffer(0x68)
+    struct.pack_into("<Q", owner, 0x48, ctypes.addressof(blk))
+    cell = ctypes.c_uint64(ctypes.addressof(owner))
+    D.fl26_regen_test_block((ctypes.addressof(cell) - OWNER_RVA) % (1 << 64), len(ids) * STRIDE)
+    got = D.fl26_regen_test_scan()
+    ok("the database holds them all: %d found, the highest ids too" % got, got == len(ids)
+       and D.fl26_regen_face(262143) >= 0 and D.fl26_regen_face(65537) >= 0 and D.fl26_regen_face(65538) == -1)
+
+
 # md5 of each group's faces (its block byte, then the 56 bytes of each, in the pack's order) of the
 # 06.11. pool of 20,000 (make_pool(blocks=BLOCKS[:1]) before 17.11.; the pack of 06.11., md5
 # 644a96cf, holds them) and of the 07.11. pool of 32,000 (md5 59181dc5): every group but REDRAWN
@@ -369,6 +404,7 @@ def main():
        D.fl26_regen_face_pick(5, 237) == F.face_of(natmap, faces, 5, 237, blocks))
 
     new_players(D, natmap, old, load)
+    many_ranges(cc, T, natmap, old)
     del D
     shutil.rmtree(T, ignore_errors=True)
     print("test_face_pool: ok (%d)" % N)

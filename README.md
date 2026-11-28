@@ -41,7 +41,7 @@ with both.
 
 1. Open the **[latest release](https://github.com/Matozanato/FootballLife-new-leagues/releases/latest)**
    and download `FL26ModStudio-<version>.zip` under **Assets** (for example
-   `FL26ModStudio-0.4.0.zip`; the file names say FL26 for both games).
+   `FL26ModStudio-0.4.1.zip`; the file names say FL26 for both games).
 2. Unzip it (right-click → **Extract All...**) into a folder of its own. Keep the `_internal` and
    `pack` folders next to the exe.
 3. Run `FL26ModStudio.exe`. No Python needed. If Windows says "Windows protected your PC", click
@@ -62,6 +62,11 @@ shows it again.
 
 ## What's new
 
+- **0.4.1** (November 2026): fixes of what you reported since 0.4.0. FL27 League mode and Cup
+  mode saves load again (saves made with 0.4.0 do not: start them again), split leagues keep
+  their table and scoreboard in a career, Team of the Month fills all 11 places, and Build fixes
+  for an edited GigaPack. [Before you update](docs/changelog/changelog-0.4.1.md#before-you-update) ·
+  [What changed](docs/changelog/changelog-0.4.1.md)
 - **0.4.0** (2026-11-21): very big worlds for **Football Life 2027** build, install and play; an
   update of a world you share keeps your players' careers going (new leagues come in a new Master
   League); new faces for regens; split leagues and Apertura/Clausura, UEFA qualifying as UEFA plays

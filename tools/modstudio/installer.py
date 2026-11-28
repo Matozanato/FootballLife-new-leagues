@@ -1121,12 +1121,16 @@ def _save(sider_dir, rows):
 class Installer:
     """install the chosen parts of one mod; `rec` is what removal needs"""
 
-    def __init__(self, game, ini, name, log=lambda t: None, replace_lines=True, comps=None, progress=None):
+    def __init__(self, game, ini, name, log=lambda t: None, replace_lines=True, comps=None, progress=None,
+                 keep_lines=None):
         """comps: {tournament id: name} of the world in the game. With it a competition line of a
         scoreboard / menu pack goes to the competition its comment names: a pack made for another
         world keys the same league by another id (quicksite, League Two on 182 = Guatemala here).
-        progress(files done, files in all, bytes done): now and then while the files go in (B84)"""
+        progress(files done, files in all, bytes done): now and then while the files go in (B84).
+        keep_lines {map file (relative to SiderAddons): ids}: the lines the player made himself for
+        these ids stay, and the mod's line for them does not go in (B497: replace_world's relinked)"""
         self.game, self.ini, self.name, self.log = game, ini, name, log
+        self.keep_lines = keep_lines or {}
         self.progress = progress
         self.n_files = self.n_bytes = self.total = 0
         self._told = 0.0
@@ -1367,10 +1371,11 @@ class Installer:
 
     def merge_map(self, m, src, dst):
         theirs = MapFile(src, width=m.width, sep=m.sep, quote=m.quote)
-        moved = self.match_comps(m, theirs)
-        if not os.path.exists(dst) and not moved and os.path.basename(src).lower() == m.file.lower():
-            self.copy_file(src, dst)
-            return
+        self.match_comps(m, theirs)
+        # coutinholovecatss 22.11.: with no map there yet, the zip's map was copied whole and
+        # filed under "created", so Remove the mod / an Update deleted the whole file later --
+        # the lines the player wrote into it since went with it. The lines go in as into any
+        # map now (under our marker, in map_added), and only they come out again.
         mine = MapFile(dst, width=m.width, sep=m.sep, quote=m.quote)
         have = {}
         for r in mine.rows():
@@ -1378,6 +1383,15 @@ class Installer:
                 have.setdefault(r.fields[0], []).append(r)
         same = {mine.render_row(r).strip() for r in mine.rows()}
         new = [r for r in theirs.rows() if r.enabled and mine.render_row(r).strip() not in same]
+        # B497 (b2y6421): an Update of a world took out the kits the player had linked himself to
+        # its clubs. A club he linked after the older version went in keeps his line
+        held = {str(k) for k in self.keep_lines.get(self.rel(dst), ())}
+        if held:
+            kept = {r.fields[0].strip() for r in new if r.fields and r.fields[0].strip() in held}
+            new = [r for r in new if not (r.fields and r.fields[0].strip() in held)]
+            if kept:
+                self.log("  %s: your own line kept for %d club(s) you linked after the older version went in"
+                         % (m.file, len(kept)))
         if not new:
             return
         added, removed = [], []
@@ -1693,15 +1707,19 @@ def keep_yours(game, world, olds, log=lambda t: None):
     return dest, added, changed
 
 
-def replace_world(game, ini, world, log=lambda t: None, kept=None):
+def replace_world(game, ini, world, log=lambda t: None, kept=None, relinked=None):
     """take out an older install of the same ready world before a new one goes in: every record
     that brought it in is removed as Remove the mod does (newest first), and what is left of
     livecpk\\<world> goes too -- copying a new version over the old one kept the old one's
     files (a club the new version no longer has kept its kit folder, a stale id file stayed).
     What the person added to the world or changed in it is kept first (keep_yours; `kept`, a
     list, gets (world, folder, added, changed) when there was any).
+    relinked, a dict, gets {map file: ids} of the lines the player made himself for ids the older
+    version had a line for (relinked_lines): Installer(keep_lines=) keeps them (B497).
     Only a world Install mods put there is touched; returns notes as uninstall does"""
     olds = installed_as(game.sider_dir, world)
+    if relinked is not None:
+        relinked.update(relinked_lines(game.sider_dir, olds))
     d = os.path.join(game.livecpk_dir, world)
     marked = os.path.exists(os.path.join(d, ".modstudio"))
     notes = []
@@ -1716,6 +1734,32 @@ def replace_world(game, ini, world, log=lambda t: None, kept=None):
         shutil.rmtree(long_path(d))
         log("livecpk\\%s: what was left of the older one deleted" % world)
     return notes
+
+
+MAP_KEY = re.compile(r"^\s*(\d+)\s*,")
+
+
+def relinked_lines(sd, olds):
+    """{map file (relative to sd): ids}: the switched-on lines of a map file that the player made
+    himself (no FL26 Mod Studio mark) for an id the install records `olds` put a line in for,
+    except the lines those records took out and Remove puts back (there before the world, B176).
+    Such a line was made after that version went in, for a club of the world: the kit the player
+    chose for it (B497, the Kits page or by hand)"""
+    out = {}
+    for rec in olds:
+        for rel, added in (rec.get("map_added") or {}).items():
+            ids = {int(m.group(1)) for m in map(MAP_KEY.match, added) if m}
+            back = {l.strip() for l in (rec.get("map_removed") or {}).get(rel, [])}
+            try:
+                with open(os.path.join(sd, rel), encoding="utf-8-sig", errors="replace") as f:
+                    have = f.read().splitlines()
+            except OSError:
+                continue
+            for l in have:
+                m = MAP_KEY.match(l)
+                if m and OUR_LINE not in l and l.strip() not in back and int(m.group(1)) in ids:
+                    out.setdefault(rel, set()).add(int(m.group(1)))
+    return out
 
 
 def keep_edited(game, worlds_in, log=lambda t: None):
@@ -1748,10 +1792,51 @@ def header_pack(recs, live):
     return None
 
 
-def uninstall(game, ini, rec, log=lambda t: None, kept=False):
+def shared_map(rel):
+    r"""a map of a server shared by every world (content\kits\map.txt, the scoreboards'
+    map_competitions.txt...), not a file inside a world's own folder"""
+    parts = os.path.normpath(rel).lower().split(os.sep)
+    return "livecpk" not in parts and re.fullmatch(r"map[a-z_]*\.txt", parts[-1]) is not None
+
+
+def _drop_created_map(sd, rel, p, stamp, rec, log):
+    """a shared map an install before 22.11. copied whole (the map was not there yet) and filed
+    under "created": deleted only when it is still byte for byte what the install put there.
+    Otherwise the player has written into it since: it stays, less the lines that point into
+    the record's worlds. A copy goes to the restore points either way. True: handled, keep it"""
+    snapshot(p, "removing %s" % rec["name"], sd)
+    try:
+        st = os.stat(p)
+    except OSError:
+        return False
+    if stamp is not None and not changed_since(p, st, stamp, None, None):
+        return False
+    raw = open(p, "rb").read()
+    text = raw.decode("utf-8-sig", "replace")
+    nl = "\r\n" if "\r\n" in text else "\n"
+    worlds = [w.lower() for w in worlds_of(rec)]
+    lines = text.splitlines()
+    keep = [l for l in lines
+            if not any(w + "\\" in l.lower() or w + "/" in l.lower() for w in worlds)]
+    if len(keep) != len(lines):
+        bom = b"\xef\xbb\xbf" if raw.startswith(b"\xef\xbb\xbf") else b""
+        with open(p + ".tmp", "wb") as f:
+            f.write(bom + ((nl.join(keep) + nl) if keep else "").encode("utf-8"))
+        os.replace(p + ".tmp", p)
+    log("%s: changed since it went in, kept; %d line(s) of %s taken out"
+        % (rel, len(lines) - len(keep), ", ".join(worlds_of(rec)) or "the mod"))
+    return True
+
+
+def uninstall(game, ini, rec, log=lambda t: None, kept=False, progress=None):
     """undo one record; returns notes about what could not be undone. kept: keep_edited ran
-    already (replace_world)"""
+    already (replace_world). progress(done, total): the files taken out so far, now and then
+    (Remove of GigaPack is some 200 000 files: Champion 26.11.2026 took the still window for hung)"""
     sd, notes = game.sider_dir, []
+    created = rec.get("created", [])
+    total = len(created) + len(rec.get("replaced", []))
+    if progress:
+        progress(0, total)
     if not kept:
         keep_edited(game, worlds_of(rec), log)
     # map lines first (the files are still there)
@@ -1777,8 +1862,14 @@ def uninstall(game, ini, rec, log=lambda t: None, kept=False):
                 ini.remove(e)
                 log("sider.ini: %s = %s removed" % (key, value))
                 break
-    for rel in rec.get("created", []):
+    stamps = stamps_of(sd, rec)
+    for n, rel in enumerate(created):
+        if progress and n % 2000 == 0 and n:
+            progress(n, total)
         p = long_path(os.path.join(sd, rel))          # a deep file of a world (B400)
+        if shared_map(rel) and os.path.exists(p):
+            if _drop_created_map(sd, rel, os.path.join(sd, rel), stamps.get(rel), rec, log):
+                continue
         try:
             os.remove(p)
         except OSError:
@@ -1789,6 +1880,8 @@ def uninstall(game, ini, rec, log=lambda t: None, kept=False):
             shutil.copy2(long_path(os.path.join(sd, copy)), long_path(os.path.join(sd, rel)))
         except OSError:
             notes.append("could not put back %s" % rel)
+    if progress:
+        progress(total, total)
     # empty folders the mod made
     for rel in sorted({os.path.dirname(r) for r in rec.get("created", [])}, key=len, reverse=True):
         d = os.path.join(sd, rel)

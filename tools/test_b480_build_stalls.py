@@ -97,6 +97,8 @@ def run():
     PB.can_write = lambda *a, **k: True
     PB.save_switch = lambda *a, **k: Switch()
     PB.snapshot = lambda *a, **k: None
+    boxes = []
+    PB.error = lambda parent, title, text, *a, **k: boxes.append(text)   # B533: a plan error opens a box
     for n in ("database_note", "exhibition_note", "kits_note"):
         setattr(PB, n, lambda *a, **k: None)
     b.ready_blocks = lambda *a, **k: False
@@ -116,7 +118,7 @@ def run():
         return {"world": r["world"], "leagues": []}
     B.plan = plan
 
-    def build(pl, base, g, replace, log):
+    def build(pl, base, g, replace, log, ask_ledger=None):    # apart.build since B533
         seen["build"] = time.perf_counter()
     apart.build = build
 
@@ -189,6 +191,7 @@ def run():
     spin(lambda: False, 0.3)
     ok("a plan error is said in Build's log: %r" % b.out.toPlainText()[-60:],
        "error: probe: no such league" in b.out.toPlainText())
+    ok("... and in a box (B533): %r" % boxes[-1:], any("probe: no such league" in t for t in boxes))
     ok("... nothing was built", "build" not in seen)
     ok("... and the Build buttons are back on", b.b_all.isEnabled())
     hb.stop()

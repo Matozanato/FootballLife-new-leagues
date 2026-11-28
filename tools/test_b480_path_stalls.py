@@ -501,10 +501,17 @@ def run():
     n_boxes = len(boxes)
     del FREED[:]
     del ON_WINDOW[:]
-    got, worst = measured("Make it editable", mw.make_editable,
+    # 24.11.2026 (FL Testovi, rc3a66): a second click while the copy runs started a second copy, which
+    # stopped on the first one's rename. Clicked twice here: the second only says to wait
+    got, worst = measured("Make it editable", lambda: (mw.make_editable(), mw.make_editable()),
                           lambda: any("can be changed now" in t for t in boxes[n_boxes:]), after=2.0)
     ok("Make it editable: done, the window's longest stop %.2f s (limit %.1f)" % (worst, LIMIT),
        got and worst < LIMIT and not I.ready_world(game, WORLD))
+    said = boxes[n_boxes:]
+    ok("... clicked twice: one copy (one 'can be changed now', none 'It stopped'), the second click says to wait",
+       sum("can be changed now" in t for t in said) == 1 and not any("It stopped" in t for t in said)
+       and sum("is being made editable now" in t for t in said) == 1)
+    ok("... and the page takes a Make it editable again once it is done", not getattr(mw, "_editing", None))
     nothing_on_window("Make it editable")
     letgo.wait(120)
     import gc
@@ -541,7 +548,7 @@ def run():
     b.switch_with_saves = lambda *a, **k: None
     B.plan = lambda r, base, prev: {"world": r["world"], "leagues": []}
 
-    def build(pl, base, g, replace, log):
+    def build(pl, base, g, replace, log, ask_ledger=None):    # apart.build since B533
         # what a Build leaves: the world's plan written anew (round 2: opened after Build, Leagues
         # read the GigaPack's 286 MB plan on the window's thread, 9 s in the exe test of beta4p)
         path = os.path.join(sd, "livecpk", WORLD, "leaguebuilder-plan.json")

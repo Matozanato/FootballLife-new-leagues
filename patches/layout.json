@@ -1468,12 +1468,12 @@
     {
      "va": "0x1413fea8f",
      "const": "0x2ee",
-     "why": "variant B -> block team loop bound (layout hold site); B is not grown"
+     "why": "variant B -> block team loop bound (layout hold site); mlcopy leaves B alone (the FL27 set grows B in copyb_grow_patches)"
     },
     {
      "va": "0x1413feacc",
      "const": "0x2ee",
-     "why": "variant B -> block coach loop bound (layout hold site); B is not grown"
+     "why": "variant B -> block coach loop bound (layout hold site); mlcopy leaves B alone (the FL27 set grows B in copyb_grow_patches)"
     },
     {
      "va": "0x140b10a96",
@@ -1562,22 +1562,22 @@
     {
      "va": "0x140af3cd0",
      "operand": "0x133a30",
-     "why": "accessor 0x140af3680, variant B branch ([r15 + 0x268]); B keeps its shipped layout and is not grown"
+     "why": "accessor 0x140af3680, variant B branch ([r15 + 0x268]); mlcopy leaves B alone; the FL27 set grows B in copyb_grow_patches"
     },
     {
      "va": "0x1413fea99",
      "operand": "0x133a30",
-     "why": "variant B -> block fill 0x1413fea10; B is not grown"
+     "why": "variant B -> block fill 0x1413fea10; mlcopy leaves B alone (the FL27 set grows B in copyb_grow_patches)"
     },
     {
      "va": "0x1413fee5e",
      "operand": "0x133a30",
-     "why": "variant B, same function family; B is not grown"
+     "why": "variant B, same function family; mlcopy leaves B alone (the FL27 set grows B in copyb_grow_patches)"
     },
     {
      "va": "0x140afd6a5",
      "operand": "0x133a30",
-     "why": "variant B ctor 0x140afd660; B is not grown"
+     "why": "variant B ctor 0x140afd660; mlcopy leaves B alone (the FL27 set grows B in copyb_grow_patches)"
     },
     {
      "va": "0x14128e1ca",

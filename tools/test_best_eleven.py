@@ -67,8 +67,25 @@ cant += [player("D", "CB", 50, 1), player("M", "DMF", 65, 2, CB=1), player("S", 
 o = L.best_eleven(cant)
 ok("the CB and the DMF who can play there beat a striker who cannot", sorted((o["D"], o["M"])) == ["1", "2"] and o["S"] == "10")
 
-# the rest keep their order
+# the bench (orders 11 on): the second keeper, then the best of each line, then by level
 rest = lineup(squad)[11:]
-ok("the bench keeps its order", rest == ["Julienne", "Kepa", "Havertz"] or rest == sorted(rest, key=lambda n: next(int(r["order"]) for r in squad if r["player"] == n)))
+ok("the bench: keeper, best midfielder, striker, then the rest", rest == ["Kepa", "Merino", "Havertz", "Julienne"])
+
+# dylan182007 23.11.: a new club's prototype order is by position (keepers, centre backs ...
+# strikers last); the game's bench (seven to twelve of orders 11 on) was keepers and defenders
+LINES = ["GK"] * 3 + ["CB"] * 4 + ["RB", "RB", "LB", "LB"] + ["DMF"] * 3 + ["CMF"] * 3 + ["RMF", "LMF", "AMF", "AMF"]     + ["RWF", "LWF", "SS", "CF", "CF", "CF"]
+proto = [player("p%02d" % i, pos, 60 + (i * 7) % 15, i) for i, pos in enumerate(LINES)]
+order = lineup(proto)
+bench = [next(r for r in proto if r["player"] == n) for n in order[11:]]
+seven = [r["Registered Position"] for r in bench[:7]]
+ok("seven on the bench: one keeper first", seven[0] == "GK" and seven.count("GK") == 1)
+ok("seven on the bench: a defender, a midfielder and a forward",
+   all(any(L.LINE_OF[p] == ln for p in seven) for ln in ("DEF", "MID", "FWD")))
+ok("the last keeper is the last of the squad", bench[-1]["Registered Position"] == "GK")
+fw = [r for r in bench if L.LINE_OF[r["Registered Position"]] == "FWD"]
+ok("forwards are not all at the end", fw and order.index(fw[0]["player"]) < 11 + 7)
+outf = [L.level(r) for r in bench[4:-1]]
+ok("past the first four, outfield players by level", outf == sorted(outf, reverse=True))
+ok("every player once", sorted(order) == sorted(r["player"] for r in proto))
 
 print("ok: %d checks" % N)

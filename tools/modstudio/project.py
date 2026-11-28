@@ -44,6 +44,11 @@ def rename_in(recipe, old, new):
     for L in recipe["leagues"]:
         if L.get("above") == old:
             L["above"] = new
+        # 21.11. (Dolokhov's friend, GigaPack made editable): a group renamed, the other groups'
+        # zone_border lines still sent clubs "to" its old name -- 28 Check plan problems
+        for e in L.get("zone_border") or []:
+            if isinstance(e, dict) and str(e.get("to", "")).strip() == old:
+                e["to"] = new
     recipe.setdefault("players", {})
     # D17 (20.11.2026): every section keyed by a club of the league, "<league>/<n>" -- not only the
     # squads: club_money (FL 2027 budget, fame, fans) kept the old name, so after a Build the ten
@@ -57,6 +62,10 @@ def rename_in(recipe, old, new):
     for c in recipe.get("preseason_cups") or []:
         c["clubs"] = ["%s/%s" % (new, x.rpartition("/")[2]) if isinstance(x, str) and x.rpartition("/")[0] == old
                       else x for x in c.get("clubs") or []]
+    # antonimus_ / laracroft7826 26.11.2026: a league renamed went to the bottom of the Leagues
+    # page's list -- its place in the dragged order is under its name ("o<name>")
+    if recipe.get("league_order"):
+        recipe["league_order"] = ["o" + new if k == "o" + old else k for k in recipe["league_order"]]
     for p in (recipe.get("packs") or {}).values():
         p["leagues"] = [new if n == old else n for n in p.get("leagues") or []]
         p["players"] = ["%s/%s" % (new, k.rpartition("/")[2]) if k.rpartition("/")[0] == old else k
@@ -97,6 +106,19 @@ def blank(world=None):
 
 def _key(path):
     return os.path.normcase(os.path.abspath(path))
+
+
+def _file_stamp(path):
+    try:
+        st = os.stat(path)
+    except (OSError, TypeError, ValueError):
+        return None
+    return st.st_mtime_ns, st.st_size
+
+
+def place_range(L):
+    """(fewest, most) clubs of league L: 1..OTHERS_MAX for a group of clubs in no league"""
+    return (1, B.OTHERS_MAX) if L.get("others") else (B.CLUBS_MIN, B.CLUBS_MAX)
 
 
 class Project(QObject):
@@ -354,11 +376,15 @@ class Project(QObject):
         self.changed.emit()
         self._autosave_soon()
 
-    def mark(self):
+    def mark(self, where=None):
         """a change the page shows by itself (Players): kept and saved like touch(), without the
         changed signal that fills the pages again. Players set dirty alone, so nothing saved it
-        and closing asked about changes while the status bar said the world was saved"""
-        self._remember()
+        and closing asked about changes while the status bar said the world was saved.
+        where: (key, subkey) -- the only place the change touched (Players: ("players", club)),
+        so the Undo step compares that place, not the whole recipe. laracroft7826 26.11.2026 ("we
+        edit a players rating in the editor, it hangs slightly and is unresponsive"): a rating
+        moves every ability, 27 marks, each a compare of the GigaPack's 5,047 clubs -- 4.2 s"""
+        self._remember(where)
         self.dirty = True
         self._gen = getattr(self, "_gen", 0) + 1
         self._autosave_soon()
@@ -394,11 +420,19 @@ class Project(QObject):
         return {k: ({k2: self._clone(v2) for k2, v2 in v.items()} if isinstance(v, dict) else self._clone(v), isinstance(v, dict))
                 for k, v in state.items()}
 
-    def _changes(self):
+    def _changes(self, where=None):
         """the places where the recipe is no longer its kept copy: (key, subkey or None, there,
-        value as kept)"""
+        value as kept). where: (key, subkey), only that place (when the copy has its key split)"""
         out, gone = [], self._GONE
         snap, cur = self._snap, self.recipe
+        if where is not None:
+            k, k2 = where
+            v, (kept, split) = cur.get(k, gone), snap.get(k, (gone, False))
+            if split and isinstance(v, dict):
+                o = kept.get(k2, gone)
+                if v.get(k2, gone) != o:
+                    out.append((k, k2, o is not gone, None if o is gone else o))
+                return out
         for k in list(cur) + [k for k in snap if k not in cur]:
             v = cur.get(k, gone)
             kept, split = snap.get(k, (gone, False))
@@ -443,9 +477,10 @@ class Project(QObject):
                 else:
                     kept.pop(k2, None)
 
-    def _remember(self):
-        """keep the recipe as it was before this change (one step for touches close together)"""
-        places = self._changes()
+    def _remember(self, where=None):
+        """keep the recipe as it was before this change (one step for touches close together);
+        where: the one place it touched (mark)"""
+        places = self._changes(where)
         if not places:
             return
         now = time.monotonic()
@@ -578,6 +613,7 @@ class Project(QObject):
             if same and self.dirty:
                 if self.path:
                     os.replace(tmp, self.path)
+                    self._mark_synced(self.path)
                 else:
                     self.app.settings["last_recipe"] = self.keep_copy(ready=tmp)
                     self.app.save_settings()
@@ -622,6 +658,9 @@ class Project(QObject):
     def rename_league(self, old, new):
         """keep everything that names a league by name pointing at it"""
         rename_in(self.recipe, old, new)
+        if old != new:          # the Leagues page's list finds the league it had selected by it
+            self.renamed = getattr(self, "renamed", {})
+            self.renamed[old] = new
 
     def club_keyed(self):
         """D17 (20.11.2026): the recipe's sections other than the squads that are keyed by a club
@@ -673,8 +712,14 @@ class Project(QObject):
         nA, nD = int(A.get("clubs", 0)), int(D.get("clubs", 0))
         if not 0 <= k < nA:
             return "No such club."
-        if nA - 1 < B.CLUBS_MIN or nD + 1 > B.CLUBS_MAX:       # translated, then filled in (the page's _(bad) finds no key)
-            return _("A league takes %d to %d clubs.") % (B.CLUBS_MIN, B.CLUBS_MAX)
+        # foxsen_n 23.11.2026: a club moved to a group of clubs in no league (1 to OTHERS_MAX) was
+        # refused by the 10..32 of a league -- after it had left its league, so it was gone. Both
+        # ends are checked first, each against its own range
+        for L, n in ((A, nA - 1), (D, nD + 1)):
+            lo, hi = place_range(L)
+            if not lo <= n <= hi:        # translated, then filled in (the page's _(bad) finds no key)
+                return (_("A group of clubs in no league takes %d to %d clubs.") if L.get("others")
+                        else _("A league takes %d to %d clubs.")) % (lo, hi)
         vals = {key: (list(A.get(key) or []) + [empty] * nA)[k] for key, empty in self.PLACE_LISTS}
         nl_a = list((A.get("newlife") or {}).get("clubs") or [])
         nl_id = nl_a.pop(k) if k < len(nl_a) else None
@@ -697,7 +742,7 @@ class Project(QObject):
         for p in (self.recipe.get("packs") or {}).values():
             p["players"] = [MOVING if x == src else x for x in p.get("players") or []]
         if not self.shift_places(name, k, -1) or not self.shift_places(dst, nD, 1):
-            return _("A league takes %d to %d clubs.") % (B.CLUBS_MIN, B.CLUBS_MAX)
+            return _("A league takes %d to %d clubs.") % place_range(A)
         for key, empty in self.PLACE_LISTS:
             if vals[key] != empty:
                 lst = list(D.get(key) or [])
@@ -726,12 +771,13 @@ class Project(QObject):
         the club at place `at`: every list kept per place, the clubs of the game, the player
         changes and the pre-season cups that name its clubs by place move with it. A split
         league's last group takes the difference. Returns False when the league would leave
-        leaguebuilder's CLUBS_MIN..CLUBS_MAX clubs."""
+        leaguebuilder's CLUBS_MIN..CLUBS_MAX clubs (1..OTHERS_MAX for clubs in no league)."""
         L = self.league(name)
         if not L or delta not in (1, -1):
             return False
         n = int(L.get("clubs", 0))
-        if not B.CLUBS_MIN <= n + delta <= B.CLUBS_MAX or not 0 <= at <= n - (delta < 0):
+        lo, hi = place_range(L)
+        if not lo <= n + delta <= hi or not 0 <= at <= n - (delta < 0):
             return False
 
         def moved(k):                  # a place's new number, None for the one removed
@@ -867,6 +913,7 @@ class Project(QObject):
     def new(self):
         self._let_go(None)
         self.recipe, self.path, self.dirty = blank(self.free_world()), None, False
+        self._synced = {}
         self._own = set()
         self._forget()
         self._open_next(None)
@@ -903,11 +950,17 @@ class Project(QObject):
                 raise B.BuildError("this is the plan of a built world, not a world file: "
                                    "put the world in the game and open it in My world")
             r, copy, snap = B.recipe_from_plan(r, self.base), True, None
+            whole = False
+        else:
+            whole = "leagues" in r and "edits" in r
         r.setdefault("leagues", [])
         r.setdefault("edits", {})
         r.setdefault("players", {})
         self._let_go(r)
         self.recipe, self.path, self.dirty = r, None if copy else path, False
+        self._synced = {}
+        if whole:
+            self._mark_synced(path)
         try:
             self._size = os.path.getsize(path)      # a big one is saved by a worker (_autosave_bg)
         except (OSError, TypeError):
@@ -958,6 +1011,7 @@ class Project(QObject):
             os.replace(p, aside)
         if ready:                   # written already, next to it (_autosave_bg)
             os.replace(ready, p)
+            self._mark_synced(p)
         else:
             self._write(p)
         self.claim(p)
@@ -1044,3 +1098,21 @@ class Project(QObject):
         with open(path + ".tmp", "w", encoding="utf-8") as f:
             f.write(text)
         os.replace(path + ".tmp", path)
+        self._mark_synced(path)
+
+    def _mark_synced(self, path):
+        """path holds the open recipe as it is now (read from it or written to it at this _gen)"""
+        if not path:
+            return
+        if not hasattr(self, "_synced"):
+            self._synced = {}
+        self._synced[_key(path)] = (getattr(self, "_gen", 0), _file_stamp(path))
+
+    def same_as_file(self, path):
+        """True when the file at path is the open recipe as it is now: read from it or written to
+        it since the last change, and the file not changed since. Home asks it before reading Build's
+        copy back to compare (27.11.2026: the GigaPack's 260 MB copy, 3.8 s of a stopped window
+        each time Home opened after a start)"""
+        got = getattr(self, "_synced", {}).get(_key(path)) if path else None
+        return bool(got) and not self.dirty and got[0] == getattr(self, "_gen", 0) \
+            and got[1] is not None and got[1] == _file_stamp(path)

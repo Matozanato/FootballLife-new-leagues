@@ -102,6 +102,31 @@ try:
     check(any(l.startswith("#") and "%s\\_kits\\club" % W in l for l in lines), "carried kit line back, switched off")
     check(sum(1 for l in lines if "%s\\_kits\\club" % W in l) == 1, "the carried line once, not twice")
 
+    # 3b. B534 (27.11.2026): the backup before a full Build without the copy of the world's folder -- the
+    # Build moves the old folder in once the new one is in (swap_in keep_old), then it is a whole backup
+    b5 = WL.backup(g, W, "built", world_later=True)
+    check(not os.path.exists(os.path.join(b5, "files", "livecpk", W)), "B534: the world's folder is not copied first")
+    check(all(not WL._same(f, b5) for f, _i in WL.backups_of(sd)), "B534: a pending backup is not listed")
+    write(os.path.join(root, "kept.txt"), "BEFORE")
+    built = root + ".building"
+    shutil.copytree(root, built)
+    write(os.path.join(built, "kept.txt"), "AFTER")
+    B.swap_in(built, root, lambda old: WL.world_moved_in(g, b5, old))
+    check(open(os.path.join(root, "kept.txt")).read() == "AFTER", "B534: the new world is in")
+    check(not os.path.exists(root + ".old"), "B534: no <world>.old left")
+    check(open(os.path.join(b5, "files", "livecpk", W, "kept.txt")).read() == "BEFORE",
+          "B534: the old world moved into the backup")
+    check(any(WL._same(f, b5) for f, _i in WL.backups_of(sd)), "B534: the backup is listed once it is whole")
+    check(WL.restore(g, b5) == W and open(os.path.join(root, "kept.txt")).read() == "BEFORE",
+          "B534: Put this copy back makes the world what it was before the Build")
+    b6 = WL.backup(g, W, "built", world_later=True)
+    WL.drop_pending(b6)
+    check(not os.path.exists(b6), "B534: a Build that stopped drops its pending backup")
+    b7 = WL.backup(g, W, "built", world_later=True)       # a program closed in the middle of a Build
+    b8 = WL.backup(g, W, "built")
+    WL.prune(sd, W, but=b8)
+    check(not os.path.exists(b7) and os.path.exists(b8), "B534: prune deletes a pending backup left behind")
+
     # 4. keep_edited before Remove the mod / a newer zip
     n = len(WL.backups_of(sd))
     I.keep_edited(g, [W])

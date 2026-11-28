@@ -228,11 +228,13 @@ def cdist(a, b):
     return ((2 + r / 256) * dr * dr + 4 * dg * dg + (2 + (255 - r) / 256) * db * db) ** 0.5
 
 
-def closest(cands, want, used):
+def closest(cands, want, used, cols=None):
     """the (donor id, blob) of cands whose shirt is nearest `want` (body, second); a donor lent
-    often costs a little more, so clubs of one colour still get different kits"""
+    often costs a little more, so clubs of one colour still get different kits.
+    cols: {id(blob): colours_of(blob)} made once for all the clubs (27.11.2026: the GigaPack's 8,425
+    choices read the colours of the same candidates 7 million times); the same sums, the same answer"""
     def cost(c):
-        col = colours_of(c[1])
+        col = cols[id(c[1])] if cols is not None else colours_of(c[1])
         return 2 * cdist(want[0], col[0]) + cdist(want[1], col[1]) + 25 * used.get(c[0], 0)
     return min(cands, key=cost)
 
@@ -256,6 +258,7 @@ def matched(clubs, pool, colours):
     firsts = [(tid, b["1st_realUni"]) for tid, b in pool]
     both = firsts + [(tid, b["2nd_realUni"]) for tid, b in pool]
     by_id = dict(pool)
+    cols = {id(b): colours_of(b) for _t, b in both}     # the blobs live as long as `pool`: ids stay theirs
     used, apart, out = {}, {}, []
     for i, c in enumerate(clubs):
         want = list(colours.get(c[0]) or [])
@@ -267,12 +270,14 @@ def matched(clubs, pool, colours):
         # a third word ("kit server", B444): colours of a Kit Server kit, its donors counted apart
         # so the NewLife clubs get the kits they got before
         u = apart if len(want) > 2 else used
-        dtid = closest(firsts, home, u)[0]
+        dtid = closest(firsts, home, u, cols)[0]
         u[dtid] = u.get(dtid, 0) + 1
         blobs = dict(by_id[dtid])
         blobs["1st_realUni"] = painted(blobs["1st_realUni"], home)
         if away:
-            atid, ablob = closest([x for x in both if x[0] != dtid], away, u)
+            # rin_10 23.11.: with one shipped club able to lend a kit there was no other donor and
+            # Build stopped (min() of nothing); the away kit then comes from that one club too
+            atid, ablob = closest([x for x in both if x[0] != dtid] or both, away, u, cols)
             u[atid] = u.get(atid, 0) + 1
             blobs["2nd_realUni"] = painted(ablob, away)
         out.append((c, (dtid, blobs)))
@@ -284,12 +289,29 @@ def read_textures(path):
     return set(re.findall(r"(u\d{4,5}[a-z]\d)\.ftex", open(path, encoding="utf-8", errors="replace").read()))
 
 
-def overlay(raw, es, paths):
+TEAM_ENTRY = re.compile(r"(\d+_[A-Z]+_)")    # "6042_ACL_" of 6042_ACL_4th_realUni.bin: a club's entry
+
+
+def team_stems(team_bin):
+    """the name prefixes (kit_key) of every team in the database: the clubs an entry can be for"""
+    raw = pesdb.wesys_unpack(open(team_bin, "rb").read())
+    return {kit_key(struct.unpack_from("<I", raw, i * REC + ID_OFF)[0])[1] for i in range(len(raw) // REC)}
+
+
+def overlay(raw, es, paths, stems=None):
     """[(name, blob)] of the archive the game would read without ours: the shipped entries with
     every other mod's UniformParameter.bin laid over them, lowest priority first (an entry a mod
     changes takes its blob, a new one is added).  Our file goes in the first cpk root and hides
     theirs, so without this a club another tool dressed (Kit Studio) lost its entry and Kit
-    Server found no kit info for it (Discord 12.10., team 9702)."""
+    Server found no kit info for it (Discord 12.10., team 9702).
+
+    B529 (25.11., pepponeee98): a slot-kits pack ("Slotkits Modified for FL26 Mod Studio") has
+    six empty kits, 4th to 9th, for every id of ours, 6042_ACL_ to 16383_ACL_ -- 62,052 entries.
+    Laid over the game's they made a file of 75,256 entries, Sider's dummify grew it to 17 MB, and
+    Kick Off and Edit mode crashed in the engine's reader of that list (0x14a98e5); the same world
+    with the old 13,204-entry file played.  With stems (team_stems of the world's Team.bin) a new
+    entry for a club the database does not have is left out: the clubs that are there keep every
+    kit the pack gives them."""
     items = {name: raw[off:off + size] for name, off, size in es}
     for path in paths:
         try:
@@ -297,10 +319,17 @@ def overlay(raw, es, paths):
         except (OSError, ValueError, struct.error) as x:
             print("warning: %s not read (%s)" % (path, x))
             continue
-        new = sum(1 for name, _o, _s in e if name not in items)
+        new = left = 0
         for name, off, size in e:
+            if name not in items:
+                m = TEAM_ENTRY.match(name)
+                if stems is not None and m and m.group(1) not in stems:
+                    left += 1
+                    continue
+                new += 1
             items[name] = r[off:off + size]
-        print("%s: %d entries, %d not in the game's" % (path, len(e), new))
+        print("%s: %d entries, %d not in the game's" % (path, len(e), new)
+              + (", %d left out: for clubs the database does not have (B529)" % left if left else ""))
     return list(items.items())
 
 
@@ -338,7 +367,7 @@ def build(argv):
     raw, es, hdr = archive(unipar)
     # --over a;b: the other UniformParameter.bin files the game reads, lowest priority first
     over = [x for x in (opt("--over") or "").split(";") if x]
-    items = overlay(raw, es, over) if over else None
+    items = overlay(raw, es, over, team_stems(team_bin)) if over else None
     names = {n for n, _b in items} if items else {n for n, _o, _s in es}
     fill = unclothed(team_bin, names, {t for t, _ in clubs}) if "--fill" in argv else []
     if fill:
@@ -375,7 +404,103 @@ def build(argv):
     return write(argv, root, do_list, raw, es, hdr, pairs, items)
 
 
+# B506 (Discord 20.11., GigaPack 1.0): a club with real Kit Server kits wore the lent kit in every
+# menu (ML Team info, Player info) until the first match of the session: Kit Server puts its kit
+# on a team only at set_kits, the menus read the definition here.  --real <json> {team id: Kit
+# Server folder}: such a club's definitions point at its own kit's textures instead, copied under
+# TEXTURE_DIR as u<id><var>... (where the game keeps its own, Asset/.../#windx11/u0001p1.ftex in
+# dt34_g4.cpk), and carry its shirt colours.  A definition is five 16-byte texture names at 40:
+# the kit, then _back, _chest, _leg, _name (1_DEF_1st_realUni.bin: u0001p1, u0001p1_back ...).
+TEXTURE_DIR = "Asset/model/character/uniform/texture/#windx11"
+SAME_LIST = "kits-same.txt"           # --same: the files the world already has, not written (27.11.2026)
+REAL_VAR = {"1st_realUni": "p1", "2nd_realUni": "p2", THIRD: "p3", "GK1st_realUni": "g1"}
+REAL_SLOTS = (("KitFile", ""), ("BackNumbersFile", "_back"), ("ChestNumbersFile", "_chest"),
+              ("LegNumbersFile", "_leg"), ("NameFontFile", "_name"))
+NAMES_AT = 40
+
+
+def kit_config(vdir):
+    """{key: value} of the Kit Server config.txt in vdir ({} without one)"""
+    import kitpics
+    try:
+        txt = open(os.path.join(vdir, "config.txt"), encoding="utf-8-sig", errors="replace").read()
+    except OSError:
+        return {}
+    val = {}
+    for line in txt.splitlines():
+        m = re.match(kitpics.CONFIG_LINE, line)
+        if m:
+            val[m.group(2)] = m.group(4).strip().strip('"')
+    return val
+
+
+def rgb(c):
+    return tuple(int(c[k:k + 2], 16) for k in (1, 3, 5)) if re.fullmatch(r"#[0-9A-Fa-f]{6}", c or "") else None
+
+
+def real_blob(blob, tid, kind, folder):
+    """(blob, [(source ftex, texture name)]): kind's definition pointing at the textures of the
+    Kit Server kit folder\\<p1|p2|p3|g1>, with its shirt colours; the blob as it was when that kit
+    or its KitFile texture is not there.  A number or name texture the kit has no file for stays
+    the lent one (it exists)."""
+    var = REAL_VAR.get(kind)
+    if not var or len(blob) < NAMES_AT + 16 * len(REAL_SLOTS):
+        return blob, []
+    vdir = os.path.join(folder, var)
+    cfg = kit_config(vdir)
+    src = [os.path.join(vdir, cfg.get(key, "") + ".ftex") if cfg.get(key) else None for key, _s in REAL_SLOTS]
+    if not src[0] or not os.path.isfile(src[0]):
+        return blob, []
+    b, files = bytearray(blob), []
+    for k, (_key, suf) in enumerate(REAL_SLOTS):
+        if src[k] and os.path.isfile(src[k]):
+            name = "u%d%s%s" % (tid, var, suf)
+            b[NAMES_AT + 16 * k:NAMES_AT + 16 * (k + 1)] = name.encode().ljust(16, b"\0")
+            files.append((src[k], name))
+    c1 = rgb(cfg.get("ShirtColor1") or cfg.get("UniColor_Color1"))
+    c2 = rgb(cfg.get("ShirtColor2") or cfg.get("UniColor_Color2")) or c1
+    if c1:
+        b = bytearray(painted(bytes(b), (c1, c2)))
+    return bytes(b), files
+
+
+def dressed_real(pairs, real, texroot=None, same=None, kept=None):
+    """(pairs, clubs dressed, textures copied): the clubs of `real` {id: Kit Server folder} given
+    definitions of their own kits (real_blob); with texroot their textures are copied there.
+    same, kept: a texture the same byte for byte as same(dst) is not copied; its dst goes in kept"""
+    out, clubs, copied = [], 0, 0
+    todo = {}                             # dst: src -- copied a few at a time at the end (pcopy, 27.11.2026)
+    d = os.path.join(texroot, TEXTURE_DIR.replace("/", os.sep)) if texroot else None
+    for (tid, nm), (dtid, dblobs) in pairs:
+        folder = real.get(tid)
+        if folder and os.path.isdir(folder):
+            nb, any_ = {}, False
+            for kind, blob in dblobs.items():
+                nb[kind], files = real_blob(blob, tid, kind, folder)
+                any_ = any_ or bool(files)
+                for s, name in files:
+                    if d:
+                        todo[os.path.join(d, name + ".ftex")] = s     # one name twice: the last one, as before
+                    copied += 1
+            clubs += any_
+            dblobs = nb
+        out.append(((tid, nm), (dtid, dblobs)))
+    if todo:
+        import pcopy
+        got = pcopy.copy_files([(s, dst) for dst, s in todo.items()], same=same)
+        if kept is not None:
+            kept += [dst for dst, v in got.items() if v == pcopy.SAME]
+    return out, clubs, copied
+
+
+def opt_of(argv, flag):
+    return argv[argv.index(flag) + 1] if flag in argv and argv.index(flag) + 1 < len(argv) else None
+
+
 def write(argv, root, do_list, raw, es, hdr, pairs, items=None):
+    real = argv[argv.index("--real") + 1] if "--real" in argv else None
+    if real and not do_list:
+        real = {int(k): v for k, v in json.load(open(real, encoding="utf-8")).items()}
     if do_list:
         for (tid, name), (dtid, _) in pairs:
             print("  %6d  %-30s <- shipped club %d" % (tid, name, dtid))
@@ -390,15 +515,38 @@ def write(argv, root, do_list, raw, es, hdr, pairs, items=None):
     # a kit another mod already gave the club stays: ours would only hide it
     pairs = [((tid, nm), (d, {k: b for k, b in dblobs.items() if "%s%s.bin" % (kit_key(tid)[1], k) not in have}))
              for (tid, nm), (d, dblobs) in pairs]
-    written = 0
+    # conventinho 23.11.2026 (mato: "nema posudivanja"): a club whose Kit Server kits have no third
+    # kit, here or in the world, is not lent another club's: its kit menu offers its own kits only
+    nothird = {int(x) for x in (opt_of(argv, "--no-third") or "").split(",") if x.strip().isdigit()}
+    if nothird:
+        pairs = [((tid, nm), (d, {k: b for k, b in dblobs.items() if not (tid in nothird and k == THIRD)}))
+                 for (tid, nm), (d, dblobs) in pairs]
+        print("%d clubs without a third kit of their own: none lent" % len({t for (t, _), _p in pairs} & nothird))
+    # --same <world>: the kits-only Build (leaguebuilder.pictures_only, 27.11.2026) makes the kits in a
+    # folder of their own; a file the world already has byte for byte is not written there, but named
+    # in SAME_LIST, and stays in the world as it is (one shirt colour wrote 26,062 files again, 136 s)
+    same_dir = opt_of(argv, "--same")
+    same = (lambda dst: os.path.join(same_dir, os.path.relpath(dst, root))) if same_dir else None
+    kept = []
+    if real:
+        pairs, n, copied = dressed_real(pairs, real, root, same, kept)
+        print("%d clubs wear their Kit Server kits in the menus too (%d textures under %s)" % (
+            n, copied, os.path.join(root, TEXTURE_DIR)))
+    written, defs = 0, {}
     for (tid, _), (_, dblobs) in pairs:
         num, stem = kit_key(tid)
         d = os.path.join(root, TEAM_DIR.replace("/", os.sep), str(num))
-        os.makedirs(d, exist_ok=True)
         for kind in kinds_of(dblobs):
-            open(os.path.join(d, "%s%s.bin" % (stem, kind)), "wb").write(dblobs[kind])
+            defs[os.path.join(d, "%s%s.bin" % (stem, kind))] = dblobs[kind]   # one name twice: the last one
             written += 1
+    import pcopy
+    got = pcopy.write_files(list(defs.items()), same=same)      # a few at a time (17,786 for the GigaPack)
+    kept += [dst for dst, v in got.items() if v == pcopy.SAME]
     print("wrote %d kit definitions under %s" % (written, os.path.join(root, TEAM_DIR)))
+    if same_dir:
+        with open(os.path.join(root, SAME_LIST), "w", encoding="utf-8", newline="\n") as f:
+            f.write("".join(os.path.relpath(k, root).replace(os.sep, "/") + "\n" for k in sorted(kept)))
+        print("%d kit files the same as in %s: not written again" % (len(kept), same_dir))
 
     if "--archive" in argv:
         out = repack(items, pairs)
@@ -410,7 +558,8 @@ def write(argv, root, do_list, raw, es, hdr, pairs, items=None):
         print("wrote %s (%d bytes, shipped entries plus ours)" % (p, len(out)))
     uc = argv[argv.index("--unicolor") + 1] if "--unicolor" in argv else None
     if uc:
-        out, added = unicolor(uc, pairs)
+        over = [x for x in (opt_of(argv, "--unicolor-over") or "").split(";") if x]
+        out, added = unicolor(uc, pairs, over)
         p = os.path.join(root, TEAM_DIR.replace("/", os.sep), "UniColor.bin")
         os.makedirs(os.path.dirname(p), exist_ok=True)
         open(p, "wb").write(out)
@@ -448,13 +597,27 @@ def unicolor_record(tid, dblobs):
     return bytes(out)
 
 
-def unicolor(path, pairs):
+def unicolor(path, pairs, over=()):
     """the game's UniColor.bin with a record for every club of ours that has kits, sorted by
-    team id; the game's records stay byte for byte, a club the game has keeps its own"""
+    team id; the game's records stay byte for byte, a club the game has keeps its own.  over:
+    other mods' UniColor.bin, lowest priority first, their records laid over the game's as
+    overlay lays their kits (alessandroo 23.11.2026: Slotkits_V3's kit counts were hidden)"""
     data, hdr = open(path, "rb").read(), None
     if data[3:8] == b"WESYS":
         hdr, data = data[:3], pesdb.wesys_unpack(data)
     recs = unicolor_records(data)
+    for o in over:
+        try:
+            od = open(o, "rb").read()
+            if od[3:8] == b"WESYS":
+                od = pesdb.wesys_unpack(od)
+            theirs = unicolor_records(od)
+        except (OSError, ValueError, struct.error) as x:
+            print("warning: %s not read (%s)" % (o, x))
+            continue
+        print("UniColor.bin of %s laid over the game's: %d records, %d changed" % (
+            o, len(theirs), sum(1 for t, r in theirs.items() if recs.get(t) != r)))
+        recs.update(theirs)
     added = 0
     for (tid, _), (_, dblobs) in pairs:
         if tid not in recs and kinds_of(dblobs):

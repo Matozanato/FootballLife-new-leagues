@@ -94,6 +94,28 @@ def main():
     p.drop_league("Liga Uno")
     ok("drop all: no money left for the league", not any(k.startswith("Liga Uno/") for k in p.recipe["club_money"])
        and money(p, "Liga Dos/0") == 5)
+
+    # foxsen_n 23.11.2026: a club moved to a group of clubs in no league (1 to 24 clubs) was refused
+    # by a league's 10..32 after it had left its own league, and was gone
+    p = project()
+    p.recipe["leagues"].append({"name": "Free", "country": "Albania", "clubs": 1, "others": "europe",
+                                "club_names": ["X"]})
+    p.recipe["leagues"][0]["club_ids"] = [str(70000 + i) for i in range(12)]
+    said = p.move_club("Liga Uno", 3, "Free")
+    fr = p.league("Free")
+    ok("move to clubs in no league: done (%s)" % said, said is None)
+    ok("move to clubs in no league: name, id and money go with it",
+       fr["clubs"] == 2 and fr["club_names"][1] == "C3" and fr["club_ids"][1] == "70003"
+       and money(p, "Free/1") == 1003 and p.league("Liga Uno")["clubs"] == 11)
+    ok("insert club in a group of clubs in no league", p.shift_places("Free", 2, 1) and fr["clubs"] == 3)
+    p = project()
+    p.recipe["leagues"][1]["clubs"] = 10
+    p.recipe["leagues"][1]["club_names"] = p.recipe["leagues"][1]["club_names"][:10]
+    before = len(p.recipe["leagues"][0]["club_names"])
+    said = p.move_club("Liga Dos", 0, "Liga Uno")
+    ok("a league that would go under 10: refused (%s)" % said, said and "10" in said)
+    ok("refused: no club has left either league", p.league("Liga Dos")["clubs"] == 10
+       and len(p.recipe["leagues"][0]["club_names"]) == before)
     print("all %d passed" % N)
 
 

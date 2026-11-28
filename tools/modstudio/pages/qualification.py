@@ -13,9 +13,38 @@ from .. import qualification_data as Q
 from .. import conmebol_allocation as A
 from ..editor_containers import EditorStack
 from ..i18n import _
-from ..ui import hint, row, run_job, Fold, error
+from ..ui import hint, row, run_job, Fold, error, ask
 from .qualification_presentation import PresetPreview, AllocationOverview, allocation_rows
 from .builder import EuropeTable
+
+
+def game_is_27(editor):
+    """the game of the project the qualification editor edits is FL 2027 (no project, a test: no)"""
+    from modstudio.project import is_27
+    project = getattr(getattr(editor, "owner", None), "project", None)
+    return is_27(getattr(getattr(project, "app", None), "game", None))
+
+
+# the cups whose places can play a preliminary round first (leaguebuilder "europe_pre", FL 2027;
+# the Copa Sudamericana has its modern first stage instead)
+PRE_CUPS = tuple(c for c, *_rest in W.CCUPS if c != B.SUDAM)
+
+
+def pre_places(rows, marks):
+    """the places of rows a preliminary round can take, each [position, cup, ticked]; marks: the
+    league's "europe_pre" ([position, cup] or [position, cup, seed])"""
+    ticked = {(int(m[0]), int(m[1])) for m in marks or []}
+    return [[int(p), int(c), (int(p), int(c)) in ticked] for p, c in (r[:2] for r in rows or [])
+            if int(c) in PRE_CUPS]
+
+
+def pre_marks(places, marks):
+    """the league's new "europe_pre" from pre_places' ticks, a mark's seed kept"""
+    old = {}
+    for m in marks or []:
+        if len(m) > len(old.get((int(m[0]), int(m[1])), ())):
+            old[(int(m[0]), int(m[1]))] = list(m)
+    return [old.get((p, c), [p, c]) for p, c, on in places if on]
 
 
 class RankingPreviewDialog(QDialog):
@@ -30,6 +59,7 @@ class RankingPreviewDialog(QDialog):
         self.setObjectName("adddialog")
         self.setWindowTitle(_(self.title_text))
         self.recipe, self.sources, self.conf = recipe, sources, conf
+        self.fl27 = game_is_27(parent)
         self.proposal = {}
         self.notes = []
         self.complete = False
@@ -127,7 +157,8 @@ class RankingPreviewDialog(QDialog):
         on, off = self.ranking()
         try:
             self.proposal, self.notes, self.complete = Q.generate(
-                self.recipe, self.sources, self.conf, on, off, {c: w.currentData() for c, w in self.sizes.items()})
+                self.recipe, self.sources, self.conf, on, off, {c: w.currentData() for c, w in self.sizes.items()},
+                fl27=self.fl27)
         except (B.BuildError, TypeError, ValueError, IndexError) as exc:
             self.proposal, self.notes, self.complete = {}, [str(exc)], False
         after = Q.preview(self.recipe, self.proposal)
@@ -194,9 +225,12 @@ class QualificationEditor(QWidget):
         self.rank_button.clicked.connect(self.open_uefa_ranking)
         self.first_button = QPushButton(_("First-season clubs..."))
         self.first_button.clicked.connect(self.show_first)
-        self.plan_button = QPushButton(_("Check current competition plan"))
-        self.plan_button.clicked.connect(owner.request_plan)
-        for button in (self.generate_button, self.rank_button, self.first_button, self.plan_button):
+        # antonimus_ 26.11.2026: to start a confederation's places again, each league was emptied by hand
+        self.clear_button = QPushButton(_("Clear all places..."))
+        self.clear_button.setToolTip(_("Your leagues and the associations of this confederation get no places; "
+                                       "the game's leagues go back to the game's own places"))
+        self.clear_button.clicked.connect(self.clear_all)
+        for button in (self.generate_button, self.rank_button, self.first_button, self.clear_button):
             tools.addWidget(button)
         tools.addStretch()
         layout.addWidget(self.toolbar)
@@ -249,6 +283,22 @@ class QualificationEditor(QWidget):
         self.table_layout.setContentsMargins(0, 0, 0, 0)
         self.right_layout.addWidget(self.table_host)
         self.table = None
+        # antonimus_ 26.11.2026: an African place straight into the cup or through its
+        # preliminary round -- the Build had it ("europe_pre"), Mod Studio had no way to set it
+        self.fl27 = game_is_27(self)
+        self.pre_box = QWidget()
+        pv = QVBoxLayout(self.pre_box)
+        pv.setContentsMargins(0, 8, 0, 0)
+        title = QLabel(_("Preliminary round"))
+        title.setObjectName("section")
+        pv.addWidget(title)
+        pv.addWidget(hint(_("A ticked place plays a one-match preliminary round first, the winners go on into "
+                            "the cup; the others go straight into the cup (its groups). None ticked: every "
+                            "place goes straight in.")))
+        self.pre_list = QVBoxLayout()
+        pv.addLayout(self.pre_list)
+        self.pre_box.hide()
+        self.right_layout.addWidget(self.pre_box)
         self.warning = hint("")
         self.right_layout.addWidget(self.warning)
         self.summary_title = QLabel(_("Allocation overview"))
@@ -292,11 +342,10 @@ class QualificationEditor(QWidget):
         self.conf = conf
         recipe = self.recipe()
         self.generate_button.setVisible(conf != 2)
-        self.generate_button.setText(_("Auto set continental places") if conf == 4 else _("Generate preset..."))
+        self.generate_button.setText(_("Auto-assign qualification places") if conf == 4 else _("Generate preset..."))
         self.generate_button.setToolTip(_("Fixed quotas for all ten playable CONMEBOL top divisions. Requires Modern CONMEBOL; changes only the CUPS draft.") if conf == 4 else "")
         self.rank_button.setVisible(conf == 2)
         self.first_button.setVisible(conf == 2)
-        self.plan_button.setEnabled(self.owner.project.base is not None and not self.owner._checking)
         if conf != 2 and self.first is not None and self.stack.currentWidget() is self.first:
             self.back_to_sources()
         fields = ("name", "country", "clubs", "above", "cup", "exhibition", "others")
@@ -399,6 +448,7 @@ class QualificationEditor(QWidget):
         self.generate_button.setEnabled(not self._loading and not self._auto_running and
                                         (self.conf == 4 or bool(self.list.topLevelItemCount())))
         self.rank_button.setEnabled(not self._loading and bool(self.list.topLevelItemCount()))
+        self.clear_button.setEnabled(not self._loading and not self._auto_running and bool(self.clear_changes()))
         if self._pending_tool and not self._loading:
             tool, self._pending_tool = self._pending_tool, None
             self.open_tool(tool)
@@ -484,8 +534,40 @@ class QualificationEditor(QWidget):
                                  _("No editable rows. The game's inherited access is explained in How qualification works."))
         self.empty_state.setVisible(empty)
         self._mounting = False
+        self.mount_pre(source)
         self.resize_table()
         self.refresh_summary()
+
+    def mount_pre(self, source):
+        """the league's places in a cup a preliminary round can take, a tick each (FL 2027)"""
+        while self.pre_list.count():
+            w = self.pre_list.takeAt(0).widget()
+            if w:
+                w.setParent(None)
+                w.deleteLater()
+        rows = self.table.places() if self.table is not None and source.kind == "league" else []
+        key = ("qualification", "pre", source.draft_key[2])
+        places = pre_places(rows, Q.state(self.recipe(), key)[0][1]) if self.fl27 else []
+        names = dict(W.COMPETITIONS)
+        for i, (p, c, on) in enumerate(places):
+            box = QCheckBox("%s → %s" % (_("Cup winner") if p == B.CUP_WINNER else _("Position %d") % p,
+                                         _(names.get(c, str(c)))))
+            box.setChecked(on)
+            box.toggled.connect(lambda checked, i=i: self.pre_toggled(i, checked))
+            self.pre_list.addWidget(box)
+        self._pre = places
+        self.pre_box.setVisible(bool(places))
+
+    def pre_toggled(self, i, checked):
+        source = self.current_source()
+        if self._mounting or source is None or source.kind != "league":
+            return
+        self._pre[i][2] = checked
+        key = ("qualification", "pre", source.draft_key[2])
+        # a seed the saved recipe gives a mark stays, ticked off and on again in the draft
+        saved = Q.state(self.owner.project.recipe, key)[0][1] or []
+        marks = pre_marks(self._pre, saved + (Q.state(self.recipe(), key)[0][1] or []))
+        self.owner.set_qualification(key, (bool(marks), marks or None))
 
     def review_linked_association(self):
         source = self.current_source()
@@ -526,6 +608,8 @@ class QualificationEditor(QWidget):
             return
         rows = self.table.places()
         self.owner.set_qualification(source.draft_key, (True, rows))
+        if source.kind == "league":
+            self.mount_pre(source)
         self.resize_table()
         self.refresh_summary()
         self.mark_sources()
@@ -569,6 +653,35 @@ class QualificationEditor(QWidget):
             return
         self.review_ranking(PresetDialog)
 
+    def clear_changes(self):
+        """what Clear all places does to the confederation's sources: {draft key: value}, only the
+        ones that change -- our leagues (True, []): europe [], no places; the game's leagues and the
+        associations (False, None): the game's own places, none"""
+        recipe, out = self.recipe(), {}
+        for s in self.sources:
+            if s.confederation != self.conf:
+                continue
+            want = (True, []) if s.kind == "league" else (False, None)
+            now = Q.state(recipe, s.draft_key)[0]
+            if (bool(now[0]), list(now[1] or []) if now[0] else None) != (want[0], want[1]):
+                out[s.draft_key] = want
+        return out
+
+    def clear_all(self):
+        if self._loading or self._auto_running:
+            return
+        changes = self.clear_changes()
+        if not changes:
+            return
+        name = self.owner.confederation.currentText()
+        q = _("Clear every continental place of %s?\n\n%d leagues and associations change: your leagues and the "
+              "associations get no places, the game's leagues go back to the game's own places. Nothing changes "
+              "in your world until you press Apply; Discard changes brings the places back.") % (name, len(changes))
+        if not ask(self, "Clear all places", q):
+            return
+        self.owner.set_qualification_batch(changes)
+        self.activate(self.conf)
+
     def open_uefa_ranking(self):
         if self.conf == 2:
             self.review_ranking(UefaRankingDialog)
@@ -598,7 +711,7 @@ class QualificationEditor(QWidget):
             return
         recipe = self.recipe()
         if not Q.modern(recipe):
-            error(self, "Cannot auto-set continental places", _("Enable Modern CONMEBOL competitions before using automatic allocation.")
+            error(self, "Cannot auto-assign qualification places", _("Enable Modern CONMEBOL competitions before using automatic allocation.")
                   + "\n\n" + _("No qualification places were changed."))
             return
         owner, base = self.owner.project.recipe, self.owner.project.base
@@ -622,11 +735,11 @@ class QualificationEditor(QWidget):
                 return
             self.generate_button.setEnabled(not self._loading)
             if tables != self.table_stamp() or draft != self.owner._values or snapshot != A.snapshot(self.recipe()):
-                error(self, "Cannot auto-set continental places", _("The world changed during automatic allocation. Try again; no qualification places were changed."))
+                error(self, "Cannot auto-assign qualification places", _("The world changed during automatic allocation. Try again; no qualification places were changed."))
                 return
             success, value = result
             if not success:
-                error(self, "Cannot auto-set continental places", value)
+                error(self, "Cannot auto-assign qualification places", value)
                 return
             if value:
                 self.owner.set_qualification_batch(value)

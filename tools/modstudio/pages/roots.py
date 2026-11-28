@@ -9,6 +9,7 @@ from .. import theme, roots as R, worlds as WL
 from ..i18n import _
 from ..siderini import norm, root_path
 from ..ui import Page, section, hint, ask, run_job, pick_dir, row, error, can_write, denied, save_switch, save_note
+from ..ui import shown_world
 
 WORLD_PREFIX = "_fl26"
 
@@ -593,7 +594,7 @@ class Roots(Page):
         named = WL.in_modules(self.app.game) == w
         size = R.human(WL.world_size(self.app.game, w))
         where = os.path.join(os.path.basename(self.app.game.sider_dir), "ModStudio", "backups", "worlds", w)
-        text = (_("Delete the world %s?") % w + "\n\n" +
+        text = (_("Delete the world %s?") % shown_world(self.app, w) + "\n\n" +
                 _("It goes out of the game: its folder, its kits and scoreboards, and its lines in sider.ini "
                   "and in the kit and scoreboard lists.") + "\n\n" +
                 _("Nothing is lost: it is all kept in %s, and Restore points > Put this copy back brings "
@@ -614,7 +615,7 @@ class Roots(Page):
                                 "Import your world).")
         if not ask(self, title, text):
             return
-        self.app.busy(True, _("Deleting %s ...") % w)
+        self.app.busy(True, _("Deleting %s ...") % shown_world(self.app, w))
         try:
             folder, _info = WL.delete(self.app.game, w)
         except WL.WorldError as e:

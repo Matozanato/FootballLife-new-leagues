@@ -489,7 +489,7 @@ previa van a las rondas en el orden de la clave, el país más fuerte a la ronda
 fase de liga. Después aún puedes cambiar a mano las plazas de cualquier liga (*Europa* en la
 liga, *Plazas europeas de las ligas del juego*): Build usa las plazas, no el ranking.
 
-**Plazas sudamericanas** (Mi mundo → Copas → Continental → CONMEBOL → Clasificación, 0.1.7): Clasificación permite editar juntas las primeras divisiones sudamericanas originales y añadidas. Las asociaciones sin liga admitidas siguen disponibles manualmente. Auto Set Continental Places requiere el modo moderno y las diez primeras divisiones jugables; sus cuotas fijas solo entran en el borrador de Copas. Sin modo moderno se genera la Sudamericana clásica con sus plazas; no hay Recopa.
+**Plazas sudamericanas** (Mi mundo → Copas → Continental → CONMEBOL → Clasificación, 0.1.7): Clasificación permite editar juntas las primeras divisiones sudamericanas originales y añadidas. Las asociaciones sin liga admitidas siguen disponibles manualmente. **Asignar plazas de clasificación automáticamente** requiere el modo moderno y las diez primeras divisiones jugables; sus cuotas fijas solo entran en el borrador de Copas. Las plazas de Colombia se asignan según su tabla anual acumulada. Sin modo moderno se genera la Sudamericana clásica con sus plazas; no hay Recopa.
 
 **Competiciones modernas de la CONMEBOL** (Mi mundo → Copas → Continental → CONMEBOL;
 vmardonesdev y nissindiaz, #146): la clasificación de la Libertadores en tres fases (fase 1: 6

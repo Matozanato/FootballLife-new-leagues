@@ -204,15 +204,17 @@ def visible(competition, recipe):
     return setting_value(recipe, setting)
 
 
-def set_modern_mode(recipe, on, confirm):
+def set_modern_mode(recipe, on, confirm, *, was_modern=False):
     """The legacy South American editor's operation, shared without UI or snapshots.
+
+    was_modern keeps switch-off effective after pending edits remove the inferred mode.
 
     None means the destructive change was cancelled; False is an unchanged recipe.
     """
     if on and recipe.get("conmebol") != B.CONMEBOL_MODERN:
         recipe["conmebol"] = B.CONMEBOL_MODERN
         return True
-    if not on and modern(recipe):
+    if not on and (was_modern or modern(recipe)):
         gone = B.modern_conmebol_places(recipe)
         if gone and not confirm(len(gone)):
             return None
@@ -242,7 +244,7 @@ def preview_recipe(recipe, changes, competitions):
             if not value:
                 result["leagues"] = [dict(L) for L in result.get("leagues") or []]
                 result["game_europe"] = dict(result.get("game_europe") or {})
-            set_modern_mode(result, value, lambda _n: True)
+            set_modern_mode(result, value, lambda _n: True, was_modern=not value and modern(recipe))
         else:
             result[key[1]] = value
     return result

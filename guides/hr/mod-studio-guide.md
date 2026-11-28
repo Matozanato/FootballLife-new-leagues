@@ -442,7 +442,7 @@ pretkolu, kojeg Mod Studio nema). Mjesta u kvalifikacijama idu u kola redom klju
 država u kolo najbliže ligaškoj fazi. Poslije i dalje možeš ručno promijeniti mjesta svake lige
 (*Europa* na ligi, *Europska mjesta liga iz igre*): Build uzima mjesta, ne poredak.
 
-**Južnoamerička mjesta** (Moj svijet → Kupovi → Continental → CONMEBOL → Qualification, 0.1.7): Qualification zajedno uređuje izvorne i dodane prve lige. Podržani savezi bez igrive lige ostaju dostupni ručno. Auto Set Continental Places traži moderni način i svih deset igrivih prvih liga; fiksne kvote ulaze samo u nacrt CUPS-a. Bez modernog načina gradi se klasična Sudamericana iz svojih mjesta; Recope nema.
+**Južnoamerička mjesta** (Moj svijet → Kupovi → Continental → CONMEBOL → Qualification, 0.1.7): Qualification zajedno uređuje izvorne i dodane prve lige. Podržani savezi bez igrive lige ostaju dostupni ručno. **Automatski dodijeli kvalifikacijska mjesta** traži moderni način i svih deset igrivih prvih liga; fiksne kvote ulaze samo u nacrt CUPS-a. Kolumbijska mjesta dodjeljuju se prema ukupnoj godišnjoj tablici. Bez modernog načina gradi se klasična Sudamericana iz svojih mjesta; Recope nema.
 
 **Moderna natjecanja CONMEBOL-a** (Moj svijet → Kupovi → Continental → CONMEBOL; vmardonesdev i
 nissindiaz, #146): kvalifikacije za Libertadores u tri faze (1. faza: 6 klubova, 2. faza: 13 klubova

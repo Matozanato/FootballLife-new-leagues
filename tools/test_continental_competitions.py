@@ -317,6 +317,38 @@ def modern_tests():
     page.close()
 
 
+def inferred_switch_off():
+    """PR #164: switching modern CONMEBOL off while a pending edit already took a stage place out;
+    the classic Copa Sudamericana place stays (mato 21.11.)"""
+    data = recipe()
+    data["leagues"][0].update(country="Brazil", europe=[[1, 3], [3, 9], [4, C.W.LIB_F1]])
+    data["conmebol_associations"] = {"Bolivia": [[1, 3]]}
+    app, page = make_page(data)
+    p = app.project
+    e = select(page, "game:libertadores")
+    baseline = copy.deepcopy(p.recipe)
+    key = ("qualification", "league", "Test League")
+    e.set_qualification(key, (True, [[1, 3], [3, 9]]))
+    e.settings["conmebol"].setChecked(False)
+    with patch.object(C.Q, "sources", return_value=(C.Q.Source("league", "Test League", "Test League",
+                                                               "Brazil", 4, 12, True),)):
+        with patch.object(UI, "ask", return_value=False) as confirm:
+            apply(page)
+        ok("switch-off with a pending edit: declining keeps the recipe and the draft",
+           p.recipe == baseline and e.changes()[key] == (True, [[1, 3], [3, 9]]))
+        ok("... the warning counts only what is still modern (the association)",
+           confirm.call_count == 1 and "1 places" in confirm.call_args.args[2])
+        with patch.object(UI, "ask", return_value=True):
+            apply(page)
+    expected = copy.deepcopy(baseline)
+    expected["leagues"][0]["europe"] = [[1, 3], [3, 9]]
+    del expected["conmebol_associations"]
+    ok("... accepted: the classic Sudamericana place stays, the association goes, the rest untouched",
+       p.recipe == expected and not C.modern(p.recipe))
+    ok("... one Undo brings the modern world back", p.undo() and p.recipe == baseline)
+    page.close()
+
+
 def plan_tests():
     app, page = make_page()
     e = select(page, "generated:6")
@@ -367,5 +399,6 @@ if __name__ == "__main__":
             patch.object(C.B, "game_tops", return_value=[(1, "Original league", False)]):
         run()
         modern_tests()
+        inferred_switch_off()
         plan_tests()
     print("test_continental_competitions: ok (%d)" % N)

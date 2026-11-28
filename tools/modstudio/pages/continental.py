@@ -250,7 +250,7 @@ class ContinentalEditor(QWidget):
 
     def removed_draft_keys(self):
         names = {L.get("name") for L in self.project.recipe.get("leagues") or []}
-        return {k for k in self.dirty_keys() if k[:2] == ("qualification", "league") and k[2] not in names}
+        return {k for k in self.dirty_keys() if k[0] == "qualification" and k[1] in ("league", "pre") and k[2] not in names}
 
     def discard_removed_drafts(self):
         # Explicit action: preserve all edits for sources that still exist.
@@ -371,12 +371,11 @@ class ContinentalEditor(QWidget):
         self.original_name.setText(c.title or c.name)
         self.name.setPlaceholderText(c.name)
         self.name.setText(self._values[("identity", c.key, "name")])
-        self.logo.path = self._values[("identity", c.key, "logo")]
         self.logo.empty = "(the game's own)" if c.storage == "game" else "(made for you)"
-        self.logo.show_it()
+        # a world from a zip: its own copy where the logo's file is not on this PC (antonimus 26.11.)
+        self.logo.open_path(self._values[("identity", c.key, "logo")], self.project)
         for mode, picture in self.variant_logos.items():
-            picture.path = self._values[("identity", c.key, mode)]
-            picture.show_it()
+            picture.open_path(self._values[("identity", c.key, mode)], self.project)
         self.identity_body.setEnabled(c.available)
         self._loading = False
         self.refresh_information()
@@ -493,9 +492,10 @@ class ContinentalEditor(QWidget):
             errors = Q.validate_changes(recipe, proposed, qchanges, available, first.aliases if first else None)
             if errors:
                 raise CupConflict("\n".join(errors))
-        before_cleanup = C.preview_recipe(recipe, {k: v for k, v in patches.items()
-                                                  if k != ("setting", "conmebol")}, self.competitions)
-        if patches.get(("setting", "conmebol")) is False and C.modern(before_cleanup):
+        mode_key = ("setting", "conmebol")
+        was_modern = patches.get(mode_key) is False and C.modern(recipe)
+        if was_modern:
+            before_cleanup = Q.preview(recipe, qchanges)
             gone = B.modern_conmebol_places(before_cleanup)
             if gone and not ask(self, "South American places", _(C.MODERN_WARNING) % len(gone)):
                 raise CupConflict(_("Modern CONMEBOL was not disabled. Your draft is kept."))
@@ -509,6 +509,6 @@ class ContinentalEditor(QWidget):
                 continue
             else:
                 recipe[key[1]] = value
-        if ("setting", "conmebol") in patches:
-            C.set_modern_mode(recipe, patches[("setting", "conmebol")], lambda _n: True)
+        if mode_key in patches:
+            C.set_modern_mode(recipe, patches[mode_key], lambda _n: True, was_modern=was_modern)
         return bool(patches)

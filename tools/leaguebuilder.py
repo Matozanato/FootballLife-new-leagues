@@ -1327,6 +1327,9 @@ def season_cpks(download):
     return sorted(found, key=cpk_key)
 
 
+KIT_TEXTURES_FEW = 100     # a whole game has thousands (FL27: 2471)
+
+
 def unpack_tables(game, out, log=print):
     """unpack the game's tables (download/data_s2526*.cpk and the update's data_extra*.cpk, the
     later ones over the earlier, as the game layers them) into <out>; returns the folder with
@@ -1343,8 +1346,11 @@ def unpack_tables(game, out, log=print):
     for c in data + cpks:
         try:
             toc[c] = cpkread.names(c)
-        except (OSError, ValueError, KeyError):
+        except (OSError, ValueError, KeyError) as e:
             toc[c] = []
+            # B527 (rin_10, 23.11.2026): a Data archive the program cannot read was skipped
+            # without a word, and Build then had 7 kit textures of 2471 to lend from
+            log("  %-20s cannot be read (%s) -- skipped" % (os.path.basename(c), e))
     # the kits file of the game as it came (Data\*.cpk) under the download's: FL26 1.0 without
     # the game's updates has none in download\, and Build then drew no kit (B153)
     for c in data:
@@ -1369,6 +1375,12 @@ def unpack_tables(game, out, log=print):
     with open(os.path.join(out, KIT_TEXTURES), "w") as f:
         f.write("".join("%s.ftex\n" % t for t in sorted(tex)))
     log("  %d kit textures" % len(tex))
+    if len(tex) < KIT_TEXTURES_FEW:
+        # FL27's are all in Data\dt34_g4.cpk (2471): a game folder missing it gives Build next
+        # to no kit to lend (B527)
+        log("  WARNING: only %d kit textures -- the game's Data folder looks incomplete (FL 2027: "
+            "Data\\dt34_g4.cpk, about 1.9 GB). Repair or reinstall the game, then unpack again."
+            % len(tex))
     rec = _table_cpks(game)
     rec[UNIPAR_SEEN] = [int(os.path.exists(os.path.join(out, UNIPAR.replace("/", os.sep)))), 0]
     with open(os.path.join(out, UNPACKED), "w", encoding="utf-8") as f:
@@ -1545,7 +1557,7 @@ def game_season_halves(base):
     """{total: [names of its halves]} of game_season_totals, read from the tables in base (the
     European places dialog's hint)"""
     regs = M.load(base, "CompetitionRegulation.bin")
-    regrow = {u16(regs[i * M.REG:], M.R_ID): regs[i * M.REG:(i + 1) * M.REG] for i in range(len(regs) // M.REG)}
+    regrow = {u16(regs, i * M.REG + M.R_ID): regs[i * M.REG:(i + 1) * M.REG] for i in range(len(regs) // M.REG)}
     return {t: [text(regrow[h][M.R_NAME:M.R_NAME + M.NAME_SLOT]) for h in hs]
             for t, hs in game_season_totals(regrow).items()}
 
@@ -1559,12 +1571,21 @@ def game_place_leagues(base, regrow):
     return tops
 
 
+def qualification_regulation_id(key):
+    """Read a game_europe key without changing its spelling in the recipe."""
+    try:
+        return int(str(key))
+    except ValueError:
+        return None
+
+
 def season_sums(recipe, regrow):
     """[[total, half, ...]] of the seasons of two tournaments the recipe's game_europe gives
     places to as a whole -- the world file's seasonsum lines"""
     ge = recipe.get("game_europe") or {}
     totals = game_season_totals(regrow)
-    return [[t] + totals[t] for t in sorted(totals) if ge.get(str(t)) or ge.get(t)]
+    given = {qualification_regulation_id(k) for k, rows in ge.items() if rows}
+    return [[t] + totals[t] for t in sorted(totals) if t in given]
 
 
 def seasonsum_lines(pl):
@@ -1808,7 +1829,7 @@ def recipe_from_plan(pl, base):
 def game_access_regs(base):
     """{the regulation the access list names (access_reg): the top division of the game it stands for}"""
     comp, regs = M.load(base, "Competition.bin"), M.load(base, "CompetitionRegulation.bin")
-    regrow = {u16(regs[i * M.REG:], M.R_ID): regs[i * M.REG:(i + 1) * M.REG] for i in range(len(regs) // M.REG)}
+    regrow = {u16(regs, i * M.REG + M.R_ID): regs[i * M.REG:(i + 1) * M.REG] for i in range(len(regs) // M.REG)}
     region_of_cid = {M.comp_cid(comp, i * M.COMP): M.dec_region(comp[i * M.COMP + M.REGION_OFF])
                      for i in range(len(comp) // M.COMP)}
     out = {}
@@ -2169,7 +2190,7 @@ def apply_edits(edits, raw, regs, log=print, leagues=None):
     m = 0
     for i in range(len(regs) // M.REG):
         o = i * M.REG
-        e = leagues.get(u16(regs[o:], M.R_ID))
+        e = leagues.get(u16(regs, o + M.R_ID))
         if e and e.get("name"):
             rename_reg(regs, o, e["name"])
             m += 1
@@ -2324,6 +2345,17 @@ def player_ids(game, world):
             return json.load(f).get("clubs") or {}
     except (OSError, ValueError):
         return {}
+
+
+def filler_ids(game, world):
+    """[player id] the last Build of `world` named as filler players, or [] -- so a check can
+    spot one without relying on the old "FL P00001" name (checktwins.py)"""
+    import siderdir
+    try:
+        with open(os.path.join(siderdir.find(game), "livecpk", world, PLAYER_IDS), encoding="utf-8") as f:
+            return list(json.load(f).get("fillers") or [])
+    except (OSError, ValueError):
+        return []
 
 
 def last_build_ids(game, world):
@@ -2966,7 +2998,16 @@ def group_sets(out, regrow, base, errs, names):
         given = {r: ours[r]["relegate"] for r in U if r in ours and ours[r].get("relegate") is not None}
         rest = [r for r in U if r not in given]
         left = total - sum(given.values())
-        if not rest:
+        # B528 (Dolokhov 23.11.2026, a Hungarian county pyramid): an upper league with no relegate of
+        # its own sends down what the groups right under it send up. Baranya Megyei II. (three groups
+        # of 1 under it) had 2 relegation places in the game, as Tolna's and Somogy's (one group, two
+        # groups): the even share of the 6 the set's groups send gave each 2, where 3 / 1 / 2 add up.
+        # The even share stays for counts that do not add up that way
+        own = {r: sum(p["exchange"] for p in D if p["above"] == r) for r in rest}
+        if rest and sum(own.values()) == left:
+            down = dict(given)
+            down.update(own)
+        elif not rest:
             down = given
         elif left < 0 or left % len(rest):
             _problem(errs, names, "%s: the groups send %d clubs up, which do not share out evenly between %s "
@@ -3376,7 +3417,7 @@ def plan(recipe, base, prev=None):
     comp, regs = M.load(base, "Competition.bin"), M.load(base, "CompetitionRegulation.bin")
     import mkflags
     cty = mkflags.countries(mkflags.table("Country", [base]))
-    regrow = {u16(regs[i * M.REG:], M.R_ID): regs[i * M.REG:(i + 1) * M.REG]
+    regrow = {u16(regs, i * M.REG + M.R_ID): regs[i * M.REG:(i + 1) * M.REG]
               for i in range(len(regs) // M.REG)}
     region_of_cid = {M.comp_cid(comp, i * M.COMP): M.dec_region(comp[i * M.COMP + M.REGION_OFF])
                      for i in range(len(comp) // M.COMP)}
@@ -3447,6 +3488,11 @@ def plan(recipe, base, prev=None):
         if isinstance(c, int) and c in pool and c not in taken_cid and not (split_league(leagues[i]) and ff_cid(c)):
             cid_of[i] = c
             taken_cid.add(c)
+    # the leagues that keep their id of the last Build, when the world is pinned to an id ledger (a
+    # pack shared before: its careers hold those ids, and the ledger stops a Build that changes one).
+    # A world of the player's own still moves a split past 255 under 255 and swaps as before (mp41:
+    # its groups never start there; a changed world needs a new Master League anyway)
+    kept = set(cid_of) if sp else set()
     # nor a cup's id of the last Build: build() gives the cup its own back (pinned_ids)
     prev_cups = kept_cups(renamed_cups((prev or {}).get("cup_ids") or {}, renamed), names)
     prev_cups = ticked_cups(prev_cups, leagues, names, pins)
@@ -3461,10 +3507,13 @@ def plan(recipe, base, prev=None):
             if cid_of[i] is None:
                 raise BuildError("no free competition ids left")
     # a split's id past 255 is read by its low byte too (mp39-mp41): a split takes a free id under
-    # 255, else swaps with a league that is no split (one new to this Build first); only with
+    # 255, else swaps with a league new to this Build that is no split; only with
     # neither does it stay past 255, on an id whose low byte no other league or cup has
+    # khienglovefutbol 23.11.: a league that keeps its id of the last Build is never moved or swapped
+    # -- its careers hold that id. Two new split leagues of an editable GigaPack took 235 and 236
+    # from Liga FUTVE and the Segunda Division of Uruguay, and the id ledger stopped the Build
     for i in sorted(cid_of):
-        if not split_league(leagues[i]) or cid_of[i] < 0xff:
+        if not split_league(leagues[i]) or cid_of[i] < 0xff or i in kept:
             continue
         new_c = next((x for x in rest if x < 0xff), None)
         if new_c is not None:
@@ -3472,8 +3521,8 @@ def plan(recipe, base, prev=None):
             rest.append(cid_of[i])
             cid_of[i] = new_c
             continue
-        j = next((j for j in sorted(cid_of, key=lambda j: (names[j].lower() in pins, -cid_of[j]))
-                  if not split_league(leagues[j]) and cid_of[j] < 0xff), None)
+        j = next((j for j in sorted(cid_of, key=lambda j: -cid_of[j])
+                  if j not in kept and not split_league(leagues[j]) and cid_of[j] < 0xff), None)
         if j is not None:
             cid_of[i], cid_of[j] = cid_of[j], cid_of[i]
             continue
@@ -3486,6 +3535,20 @@ def plan(recipe, base, prev=None):
         rest.remove(new_c)
         rest.append(cid_of[i])
         cid_of[i] = new_c
+    # a kept split past 255 stays, so a new league must not take its low byte (it moved before)
+    low_kept = {cid_of[i] & 0xff for i in kept if split_league(leagues[i]) and cid_of[i] > 0xff}
+    for j in sorted(cid_of):
+        if j in kept or cid_of[j] not in low_kept:
+            continue
+        sp = split_league(leagues[j])
+        near = {x for k, x in cid_of.items() if k != j} | cup_cids
+        new_c = next((x for x in rest if x not in low_kept
+                      and not (sp and split_alias(x, near)) and not (ff_cid(x) and (sp or W.CID_MAX > 255))), None)
+        if new_c is None:
+            raise BuildError("%s: no competition id left beside the split leagues built before" % names[j])
+        rest.remove(new_c)
+        rest.append(cid_of[j])
+        cid_of[j] = new_c
     AVOID_CIDS.clear()
     AVOID_CIDS.update(c & 0xff for i, c in cid_of.items() if split_league(leagues[i]) and c > 0xff)
     room = clubs_room(base)
@@ -3751,6 +3814,18 @@ def plan(recipe, base, prev=None):
                         if p["cup"] and not L.get("cup_top_only"):
                             top = entries_of(base, M.reg_cid(pr))
                             p["cup_all"] = top + n if cup_takes_both(p["cup"], top + n) else 0
+                            # not for groups of one division under it (Primera Nacional Zona A and B):
+                            # which group's first clubs would it take
+                            groups = sum(1 for o in recipe["leagues"] if str(o.get("above", "")).strip() == str(up).strip())
+                            if not p["cup_all"] and groups == 1:
+                                # 21.11. (#157 Scottish Cup 12 + 10, the KNVB Beker 18 + 20): a field of
+                                # both that the bracket screen does not draw left the cup to the top
+                                # division alone. It takes the league above and the first clubs of this
+                                # one, the largest field it draws -- what a recipe's cup_field does (B445)
+                                auto = max((k for k in BRACKET_SIZES if top < k < top + n
+                                            and cup_takes_both(p["cup"], k)), default=0)
+                                if auto:
+                                    p["cup_all"], p["cup_n"] = auto, auto
                             f = L.get("cup_field")
                             if f:
                                 # B445 (b2y6421, 12.11.: the Saudi King's Cup is 32 clubs, the Pro League's
@@ -3762,6 +3837,7 @@ def plan(recipe, base, prev=None):
                                                      "takes a field of %d to %d clubs that the bracket screen "
                                                      "draws" % (name, f, top, top + 1, top + n))
                                 p["cup_all"], p["cup_field"] = f, f
+                                p.pop("cup_n", None)
                         if p["cup"] and L.get("cup_top_only"):
                             p["cup_top_only"] = True       # for recipe_from_plan
                 if p["tier"] > 7:
@@ -3796,6 +3872,12 @@ def plan(recipe, base, prev=None):
             if L.get("season") and str(L.get("season")).strip().lower() != SEASONS[0] and p["above"]:
                 raise BuildError("%s: the season belongs to the country's top division; the divisions "
                                  "below it follow it" % name)
+            if p["europe"] and p["above"]:
+                # igormarkovic199898 23.11.: a 4th tier with "1 UCL-Q, 2 UEL-Q, 3 UECL-Q" went into the
+                # world and its first three would have played the UEFA qualifying; the guide says
+                # Europe is the top division's only, and now Build says so too
+                raise BuildError("%s: European places are for the country's top division only -- this league "
+                                 "is under another one; take them off (Edit league, Europe, Clear)" % name)
             if L.get("league_cup") and p["above"]:
                 raise BuildError("%s: a league cup belongs to a country's top division" % name)
             if L.get("league_cup_days") and p.get("league_cup"):
@@ -4271,6 +4353,9 @@ def others_plan(groups, base, cty, pins=None):
              "club_kits": list(L.get("club_kits") or []),
              "club_away_kits": list(L.get("club_away_kits") or []),
              "club_third_kits": list(L.get("club_third_kits") or []),
+             # 21.11.2026: Kit Server folders of the group's clubs, as a league's (lbservers.wanted);
+             # without them Honduras Others and the like got only kits drawn from colours
+             "kit_folders": list(L.get("kit_folders") or []),
              "newlife": newlife_of(L),
              "game_clubs": {}}
         q = (pins or {}).get(name.lower()) or {}
@@ -4628,7 +4713,7 @@ def trophy_cup(p, out):
 def game_tops(base):
     """[(reg id, name, has a super cup)] of the game's top divisions, for game_cups"""
     comp, regs = M.load(base, "Competition.bin"), M.load(base, "CompetitionRegulation.bin")
-    regrow = {u16(regs[i * M.REG:], M.R_ID): regs[i * M.REG:(i + 1) * M.REG]
+    regrow = {u16(regs, i * M.REG + M.R_ID): regs[i * M.REG:(i + 1) * M.REG]
               for i in range(len(regs) // M.REG)}
     region_of_cid = {M.comp_cid(comp, i * M.COMP): M.dec_region(comp[i * M.COMP + M.REGION_OFF])
                      for i in range(len(comp) // M.COMP)}
@@ -4746,7 +4831,7 @@ def modern_libertadores_recipe(recipe, base):
         for rid, _lib, _libq in fl26world.SAM_GAME:
             if rid not in available:
                 continue
-            key = next((k for k in game if str(k) == str(rid)), str(rid))
+            key = next((k for k in game if qualification_regulation_id(k) == rid), str(rid))
             game.setdefault(key, [])
 
         out["game_europe"] = game
@@ -4973,7 +5058,7 @@ def game_europe(recipe, regrow, region_of_cid, base):
     logical = set(fl26world.CONMEBOL_STAGE_IDS)
 
     places, replace, names, cc = [], [], {}, []
-    given = {int(k) for k, v in ge.items() if str(k).isdigit() and v}
+    given = {qualification_regulation_id(k) for k, rows in ge.items() if rows}
     for t, halves in game_season_totals(regrow).items():
         both = [h for h in halves if h in given]
         if t in given and both:
@@ -5122,7 +5207,7 @@ def game_europe_tops(base):
     """[(reg id, name, clubs, [[position, competition], ...] shipped)] of the game's top
     divisions, for the European places dialog"""
     comp, regs = M.load(base, "Competition.bin"), M.load(base, "CompetitionRegulation.bin")
-    regrow = {u16(regs[i * M.REG:], M.R_ID): regs[i * M.REG:(i + 1) * M.REG]
+    regrow = {u16(regs, i * M.REG + M.R_ID): regs[i * M.REG:(i + 1) * M.REG]
               for i in range(len(regs) // M.REG)}
     region_of_cid = {M.comp_cid(comp, i * M.COMP): M.dec_region(comp[i * M.COMP + M.REGION_OFF])
                      for i in range(len(comp) // M.COMP)}
@@ -5151,7 +5236,7 @@ def game_top_division_countries(base):
     0x8000|country source.
     """
     regs = M.load(base, "CompetitionRegulation.bin")
-    regrow = {u16(regs[i * M.REG:], M.R_ID): regs[i * M.REG:(i + 1) * M.REG]
+    regrow = {u16(regs, i * M.REG + M.R_ID): regs[i * M.REG:(i + 1) * M.REG]
               for i in range(len(regs) // M.REG)}
     raw = pesdb.wesys_unpack(open(os.path.join(base, "Team.bin"), "rb").read())
     country = {}
@@ -6598,11 +6683,13 @@ def money_refs(filled, clubs):
     return out, bad
 
 
-def club_money(new_of, pl, db, log=print, game_of=None, money=None):
+def club_money(new_of, pl, db, log=print, game_of=None, money=None, base=None):
     """sets the money of the new clubs (new_of: {id: league or group}) in db's Team.bin by their
     squads and divisions, and of the game's clubs in game_of ({id: league}) that have none of
     their own (B298); money ({id: fields}, money_refs) gives a club, new or of the game, the
-    figures the recipe has for it instead. Returns the world's "fans" lines for fl26clubs"""
+    figures the recipe has for it instead. Returns the world's "fans" lines for fl26clubs.
+    The squads are db's; a world with no Player.bin of its own (only clubs of the game, no player
+    changes: it keeps the game's players) is read from base, the game's tables (#159)"""
     import lbplayers
     lbplayers.SQUAD = SQUAD                # a new club's places: the squads Build makes
     game_of = {t: p for t, p in (game_of or {}).items() if t not in new_of}
@@ -6612,7 +6699,10 @@ def club_money(new_of, pl, db, log=print, game_of=None, money=None):
     path = os.path.join(db, "Team.bin")
     raw = bytearray(pesdb.wesys_unpack(open(path, "rb").read()))
     mine = {p["rid"]: p for p in pl.get("leagues") or [] if "rid" in p}
-    squads = lbplayers.Squads(db)
+    # #159 (0.3.0): a world of the game's clubs only has no Player.bin of its own, and Build
+    # stopped here with "no Player.bin in ...building\common\etc\pesdb"
+    own = os.path.exists(os.path.join(db, "Player.bin"))
+    squads = lbplayers.Squads(db if own or not base else base)
     groups, fine, n, ng, nr = {}, {}, 0, 0, 0
     for o in range(0, len(raw) - W.T_REC + 1, W.T_REC):
         tid = int.from_bytes(raw[o + W.T_ID:o + W.T_ID + 4], "little")
@@ -6799,7 +6889,8 @@ def write_managers(pl, base, db, raw, min_id, game, world, log=print):
     return bytearray(teams)
 
 
-def build(pl, base, game, replace=False, log=print):
+def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=None, keep_old=None,
+          before_swap=None):
     flpaths.use_game(game, siderdir.find(game))   # the exe readers (caltab, region headings) look here
     use_game(game)                                # the caps of that game: Mod Studio builds in a new process
     use_squad(pl)                                 # World options > Players per new club
@@ -6808,15 +6899,26 @@ def build(pl, base, game, replace=False, log=print):
         if not replace:
             raise BuildError("%s exists -- build with replace to rebuild it" % out)
         if not os.path.exists(os.path.join(out, MARK)):
-            raise BuildError("%s was not made by the league builder (no %s) -- left alone" % (out, MARK))
+            if not os.path.exists(os.path.join(out, EDITED)):
+                raise BuildError("%s was not made by the league builder (no %s) -- left alone" % (out, MARK))
+            # 27.11.2026 (LONGBOX exe test): what a Remove of an editable world left (its mark and 8278
+            # files of Asset, no world file) is Mod Studio's own: Build went no further with "was not
+            # made by the league builder" until the folder was taken away by hand. Built over, as a
+            # world is (swap_in: the old folder goes into the backup or away)
+            log("%s: only part of the world is there (no %s, Mod Studio's %s mark): built again over it"
+                % (out, MARK, EDITED))
     tmp = out + ".building"
     conf_logos_kept(pl, out)
     laps, clock = [], [time.time()]
-    key = input_key(pl, base, game)
-    if replace and os.path.exists(out) and pictures_only(pl, base, game, out, key, log):
+    key, key_nk, key_ns = input_keys(pl, base, game)
+    if replace and os.path.exists(out) and pictures_only(pl, base, game, out, key, log, key_nk, key_ns):
         if is_live(pl["world"], game):
             switch_on(pl["world"], game, log, redraw=True)
         return out
+    if before_full:
+        # 26.11.2026: Mod Studio's copy of an edited world (apart.py) -- only for a full Build, which
+        # changes all of it; pictures_only changes no more than the pictures and kits it names
+        before_full()
     # 18.11.2026 evening (rowkeep.py): a world shared before keeps that version's competition rows
     ledger = ledger_of(pl)
     layout = prev_layout(pl, ledger, out, log)
@@ -7076,7 +7178,7 @@ def build(pl, base, game, replace=False, log=print):
         if conf:
             co = len(comp) - M.COMP + M.FLAG_OFF          # the row add_league just appended
             comp[co] = (comp[co] & ~CONFED_MASK) | conf
-        rows = {u16(regs[i * M.REG:], M.R_ID): i for i in range(len(regs) // M.REG)}
+        rows = {u16(regs, i * M.REG + M.R_ID): i for i in range(len(regs) // M.REG)}
         o = rows[p["rid"]] * M.REG
         g = regs[o:o + M.REG]
         if p.get("cup_all"):
@@ -7170,6 +7272,10 @@ def build(pl, base, game, replace=False, log=print):
 
     import lbplayers
     lbplayers.SQUAD = SQUAD                # a new club's places: the squads Build makes
+    import fillernames
+    # a filler's name fits the flag next to him: Country.bin's id (the player's Nationality)
+    # mapped to a region. No Country.bin: every filler gets a name from the world pool.
+    nation_region = fillernames.country_regions(base)
     log("  squads: filling them (a big world takes some minutes)")   # 0.2.4: the window says where Build is
     try:
         filled = dict(clubs, players=lbplayers.fill_newlife(clubs, base, log))   # the plan kept as it was
@@ -7198,6 +7304,17 @@ def build(pl, base, game, replace=False, log=print):
         retired = {int(x) for x in last.get("retired") or [] if lbplayers.PID_MAX >= int(x) > 0}
     except (TypeError, ValueError):
         retired = set()
+    # 24.11.2026: the ids a pinned id ledger gives the world's own players -- a new club's, or one
+    # added to a club of the game ("+n"); a player of a game club keyed by his own id is the game's.
+    # A player a game update put on one of them is left out (lbplayers.apply, took)
+    took = set()
+    if ledger is not None:
+        for club, ks in (last.get("clubs") or {}).items():
+            for key, pid in (ks or {}).items() if isinstance(ks, dict) else ():
+                if str(club).isdigit() and not str(key).startswith("+"):
+                    continue
+                if str(pid).isdigit():
+                    took.add(int(pid))
     have = len(pesdb.wesys_unpack(open(os.path.join(base, "Player.bin"), "rb").read())) // 312
     # 0.2.4: the placeholder squads and the recipe's players go in with room to spare, and only the
     # finished table has to fit PLAYER_CAP: the placeholders a NewLife squad replaced are deleted
@@ -7228,7 +7345,7 @@ def build(pl, base, game, replace=False, log=print):
                                  % (cut[1], PLAYER_CAP, per, cut[0], cut[1] - cut[0]))
             log("  squads of %d for %d clubs" % (per, made) + ("" if per == SQUAD else
                 " (%d new clubs: %d players each would pass the %d player records)" % (made, SQUAD, PLAYER_CAP)))
-        faces, ids, portraits, picked = [], {}, [], {}
+        faces, ids, portraits, picked, fillers = [], {}, [], {}, set()
         gone = set(retired)                            # apply adds the ids of the players who left
         log("  players: writing them into the tables")
         try:
@@ -7236,7 +7353,8 @@ def build(pl, base, game, replace=False, log=print):
                             lineups=lineups, ids=ids, portraits=portraits,
                             prev=last.get("clubs"), prev_names=last.get("names"),
                             formations=formations(base), picked=picked,
-                            prev_people=last.get("people"), retired=gone, same_clubs=same_clubs)
+                            prev_people=last.get("people"), retired=gone, same_clubs=same_clubs,
+                            took=took, nation_region=nation_region, fillers=fillers)
         except lbplayers.Error as e:
             raise BuildError(str(e))
         pb = os.path.join(db, "Player.bin")
@@ -7276,7 +7394,7 @@ def build(pl, base, game, replace=False, log=print):
         log("  club_money: the recipe's money for its clubs is for FL 2027, left out")
     for b in bad:
         log("  " + b)
-    fans = club_money(new_of, pl, db, log, game_of, money)
+    fans = club_money(new_of, pl, db, log, game_of, money, base)
     if os.path.exists(os.path.join(db, "Player.bin")):   # a world of cups only keeps the game's players
         lbplayers.sign_keepers(db, log)
         lbplayers.line_up(db, base, recipe_ordered(filled, clubs), log)
@@ -7301,15 +7419,18 @@ def build(pl, base, game, replace=False, log=print):
                              + "\n  ".join("%s, id %d: %d" % (names.get(t, "club"), t, n)
                                            for t, n in sorted(short.items())[:20])
                              + ("\n  ... and %d more" % (len(short) - 20) if len(short) > 20 else ""))
-    if ids:                                            # for Mod Studio's Players page and its CSV
+    if ids or fillers:                                 # for Mod Studio's Players page and its CSV
         with open(os.path.join(tmp, PLAYER_IDS), "w", encoding="utf-8") as f:
             # "people" and "club_nl" say who each player and club is, "retired" the ids of the
-            # players no longer in the world: the next Build keeps every id with its own player
-            # and gives none of a player who left to somebody else (0.2.4)
+            # players no longer in the world, "fillers" the players Build named from the name
+            # pools (checktwins.py reads them instead of the old "FL P" name): the next Build
+            # keeps every id with its own player and gives none of a player who left to somebody
+            # else (0.2.4)
             now = club_newlife(clubs)
-            json.dump({"world": pl["world"], "clubs": ids, "names": id_names(filled, ids),
+            f.write(json.dumps({"world": pl["world"], "clubs": ids, "names": id_names(filled, ids),
                        "people": id_people(filled, ids), "club_nl": {k: v for k, v in now.items() if k in ids},
-                       "retired": sorted(gone), "away": away_part(last, ids, now)}, f, indent=1, sort_keys=True)
+                       "retired": sorted(gone), "fillers": sorted(fillers),
+                       "away": away_part(last, ids, now)}, sort_keys=True))   # json.dumps: the C encoder
     lap("players")
     if FL27 and os.path.exists(os.path.join(db, "Player.bin")):
         boots_and_gloves(game, base, db, tmp, log)
@@ -7437,8 +7558,8 @@ def build(pl, base, game, replace=False, log=print):
             L["cup"] = p["cup"]
             if p.get("cup_all"):
                 L["cupall"] = 1                        # fl26chain: the cup takes both leagues (#32)
-            if p.get("cup_field"):
-                L["cupn"] = p["cup_field"]             # ... and of ours the first clubs, this many in all
+            if p.get("cup_field") or p.get("cup_n"):  # ... and of ours the first clubs, this many in all
+                L["cupn"] = p.get("cup_field") or p["cup_n"]
         if p.get("scup") and linked:
             L["scup"] = p["scup"]
         f = p.get("cupfield")
@@ -7547,18 +7668,31 @@ def build(pl, base, game, replace=False, log=print):
         # stops here, before the world in the game is touched (idledger.compare)
         import idledger
         old = idledger.of_ledger(ledger)
-        mine = (pl.get("settings") or {}).get(idledger.RETIRE_KEY) or {}
-        unknown = idledger.unknown_retire(mine, old, ledger.get("retire"))
-        for kind, keys in sorted(unknown.items()):
-            log("  ids: the recipe's id_retire names %d %s %s does not have (%s): left out"
-                % (len(keys), kind, ledger.get("version"), ", ".join(keys[:10]) + (" ..." if len(keys) > 10 else "")))
-        retire = idledger.retire_of(ledger.get("retire") or {}, idledger.drop_entries(idledger.retire_of(mine), unknown))
         new = idledger.ids_of(pl, {"clubs": ids})
-        gone = idledger.compare(old, new, retire)
+
+        def checked(mine, say=True):
+            unknown = idledger.unknown_retire(mine, old, ledger.get("retire"))
+            for kind, keys in sorted(unknown.items()) if say else ():
+                log("  ids: the recipe's id_retire names %d %s %s does not have (%s): left out"
+                    % (len(keys), kind, ledger.get("version"),
+                       ", ".join(keys[:10]) + (" ..." if len(keys) > 10 else "")))
+            r = idledger.retire_of(ledger.get("retire") or {}, idledger.drop_entries(idledger.retire_of(mine), unknown))
+            return r, idledger.compare(old, new, r)
+        retire, gone = checked((pl.get("settings") or {}).get(idledger.RETIRE_KEY) or {})
+        if gone and on_ledger is not None:
+            # B533 (27.11.2026, rc0411c D3b: three leagues taken out of the GigaPack, the question after
+            # 404 s of Build, then Retire started a whole new Build of 12 minutes): the question is asked
+            # here (Mod Studio: the Build window, the build process waiting on it) and Retire goes on with
+            # this Build -- nothing built so far depends on id_retire, only this check
+            more = on_ledger(ledger_problems(gone, ledger.get("version"), idledger.mass_losses(gone, ledger, new)))
+            if more is not None:
+                pl.setdefault("settings", {})[idledger.RETIRE_KEY] = more
+                retire, gone = checked(more, say=False)
+                if not gone:
+                    log("  ids: retired in the recipe (id_retire) -- this Build goes on")
         if gone:
             raise ledger_problems(gone, ledger.get("version"), idledger.mass_losses(gone, ledger, new))
-        went = sum(1 for kind in idledger.KINDS for k in retire[kind] if idledger._present(old, kind, k)
-                   and not idledger._present(new, kind, k))
+        went = sum(1 for kind in idledger.KINDS for k in retire[kind] if idledger.retired_now(old, new, kind, k))
         ren = idledger.renamed(old, new)
         log("  ids: every club, league, cup and player of %s keeps its id (%d retired by the recipe, %d "
             "clubs with another name)" % (ledger.get("version"), went, len(ren)))
@@ -7579,7 +7713,9 @@ def build(pl, base, game, replace=False, log=print):
                                    of={k: ledger.get(k) for k in ("version", "number", "lineage", "digest")})
     pl.pop("id_ledger", None)             # a path of this PC: not in the world
     pl.pop("prev_club_keys", None), pl.pop("id_spent", None)
-    json.dump(pl, open(os.path.join(tmp, "leaguebuilder-plan.json"), "w", encoding="utf-8"), indent=1)
+    # 27.11.2026: without indent, json's C encoder writes it (the Python one took 36 s of the GigaPack's)
+    with open(os.path.join(tmp, "leaguebuilder-plan.json"), "w", encoding="utf-8") as f:
+        f.write(json.dumps(pl))
 
     lap("cups and the world file")
     gone = set()                          # pictures whose source is not on this PC (have_picture)
@@ -7593,12 +7729,16 @@ def build(pl, base, game, replace=False, log=print):
     import lbtrophies
     lbtrophies.build(pl, tmp, db, log, siderdir.find(game), out)   # FL 2027: variants too
     log("  " + worldgame.stamp(tmp, game_name(game)))   # what Install mods and fl26gameguard.lua read (07.11.)
-    write_input(tmp, key, pl, base)       # an edit of pictures alone next time draws just those
+    write_input(tmp, key, pl, base, key_nk, key_ns)   # an edit of pictures, kits or stadiums alone next time redoes just those
     md5s = {}
     hashes = write_manifest(tmp, known, md5s)   # before keep_added: what this Build wrote, not what it kept
     if os.path.exists(out):
         keep_added(out, tmp, log, gone, hashes, known)
-    swap_in(tmp, out)
+    if before_swap:
+        # 27.11.2026 (rc0411c D3): Mod Studio's backup of an edited world's content folders copies
+        # while the Build works (apart._copy_first); it is done before the world changes
+        before_swap()
+    swap_in(tmp, out, keep_old)
     import lbservers                      # the crests just hashed: the kits' check reads none again
     lbservers.CREST_MD5.clear()
     lbservers.CREST_MD5.update((os.path.normcase(os.path.abspath(os.path.join(out, r))), v)
@@ -7634,14 +7774,30 @@ def _rename(a, b):
             time.sleep(RENAME_WAIT)
 
 
-def swap_in(tmp, out):
+def _rmtree_rw(path, ignore=False):
+    """shutil.rmtree that takes a read-only file too (B515, husjo 23.11.2026: a face of his world
+    was read-only, the delete of <world>.old after a Build stopped there and left the folder, and
+    every Build after it stopped on that folder with "Windows refused the write", naming another
+    face each time he deleted a few by hand). worlds.delete_backup does the same."""
+    def unlock(fn, p, _exc):
+        try:
+            os.chmod(p, 0o666)
+            fn(p)
+        except OSError:
+            if not ignore:
+                raise
+    shutil.rmtree(path, onerror=unlock)
+
+
+def swap_in(tmp, out, keep_old=None):
     """the world just built (<out>.building) in the place of the old one. The old one is moved
     aside first and deleted only once the new one is in: until 0.2.4 it was deleted first, and a
     rename that failed then (a file of the world open in another program) left no world, only its
-    .building folder (B150)"""
+    .building folder (B150). keep_old(<out>.old): B534, the old one goes into a world backup (a
+    rename) instead; what it leaves is deleted as before"""
     old = out + ".old"
     if os.path.exists(old):
-        shutil.rmtree(old)
+        _rmtree_rw(old)
     if os.path.exists(out):
         try:
             _rename(out, old)
@@ -7653,8 +7809,13 @@ def swap_in(tmp, out):
         if os.path.exists(old):
             _rename(old, out)
         raise _held(out, e)
+    if keep_old is not None and os.path.exists(old):
+        try:
+            keep_old(old)
+        except Exception:
+            pass                          # no backup then (apart drops the pending one); the Build is done
     if os.path.exists(old):
-        shutil.rmtree(old, ignore_errors=True)
+        _rmtree_rw(old, ignore=True)
 
 
 def _held(out, e):
@@ -7785,22 +7946,81 @@ def is_picture(v):
     return isinstance(v, str) and v.lower().endswith(PIC_EXT)
 
 
-def input_key(pl, base, game):
+KIT_KEYS = ("club_kits", "club_away_kits", "club_third_kits", "kit_folders")   # a league's kits in the plan
+STADIUM_KEYS = ("stadium", "game_stadium")     # a club's stadiums in the recipe's players (Edit club)
+
+
+def no_stadiums(players):
+    """the recipe's players without the clubs' stadiums (STADIUM_KEYS); a club left with nothing
+    is left out, as a club that never had one"""
+    out = {}
+    for club, c in (players or {}).items():
+        if isinstance(c, dict):
+            c = {k: v for k, v in c.items() if k not in STADIUM_KEYS}
+            if not c:
+                continue
+        out[club] = c
+    return out
+
+
+def input_key(pl, base, game, kits=True, stadiums=True):
     """one hash of everything a Build reads but the pictures: the plan before Build with each
     picture as "<pic>" and without the ids of the last Build (prev_*: they come from the world
     being built again, which they give back), the game's tables, its exe, the other mods'
-    UniformParameter.bin and the Build's code"""
-    import hashlib
-    h = hashlib.sha1()
+    UniformParameter.bin and the Build's code.
+    kits=False: the leagues' kits (KIT_KEYS) left out too -- the key a Build of new kits alone
+    has in common with the last one (pictures_only's kits).
+    stadiums=False: the clubs' stadiums (STADIUM_KEYS) left out too -- 27.11.2026 (mato: two
+    stadiums given, and the world's Build took 40 minutes): a stadium is a line of map_teams.txt
+    and a byte of Team.bin, never a full Build (pictures_only's stadiums).
+    26.11.2026 (jibibi, mato: "opcenito je glupo za neke stvari raditi kompletni build"): a club's
+    crest and a league's logo count as a picture whether there is one or not -- a club given its
+    first crest was a full Build of the GigaPack, 20 minutes"""
+    k = input_keys(pl, base, game)
+    return k[2] if not stadiums else k[0] if kits else k[1]
 
-    def strip(v):
+
+def input_keys(pl, base, game):
+    """(input_key(pl, base, game), input_key(..., kits=False), input_key(..., kits=False,
+    stadiums=False)) in one pass. 27.11.2026 (the profile of the GigaPack's full Build): each key
+    walked the whole plan (286 MB) and read the game's tables again, 20 s a key, three of them
+    before Build did anything -- a stadium or a kit for the quick path waited a minute for them.
+    The tables, the exe and the other mods' files are read once; the players (the recipe's club
+    edits, most of the plan) are walked once, a hash per club, the one without its stadiums beside
+    it. A kit key inside a club's edits counts in all three keys (a full Build, never fewer)."""
+    import hashlib
+    skip = ("prev_teams", "prev_names", "prev_cup_ids", "prev_clubs", "retired_tids", "prev_club_keys", "id_spent",
+            "id_notes", "prev_swaps", "id_check")
+
+    def strip(v, sk):
         if isinstance(v, dict):
-            return {k: strip(x) for k, x in v.items() if k not in ("prev_teams", "prev_names", "prev_cup_ids", "prev_clubs", "retired_tids",
-                                                                 "prev_club_keys", "id_spent", "id_notes",
-                                                                 "prev_swaps", "id_check")}
+            return {k: ("<pics>" if k == "club_crests" else "<pic>" if k in ("logo", "flag") and not v[k] else strip(x, sk))
+                    for k, x in v.items() if k not in sk}
         if isinstance(v, (list, tuple)):
-            return [strip(x) for x in v]
+            return [strip(x, sk) for x in v]
         return "<pic>" if is_picture(v) else v
+
+    def digest(x):
+        return hashlib.sha1(json.dumps(x, sort_keys=True, default=str).encode()).hexdigest()
+
+    players = pl.get("players") or {}         # none at all: as no club edited (no_stadiums)
+    rest = {k: v for k, v in pl.items() if k != "players" and k not in skip}
+    if isinstance(players, dict):
+        per, per_ns = {}, {}
+        for club, c in players.items():
+            sc = strip(c, skip)
+            per[club] = digest(sc)
+            if isinstance(sc, dict) and any(k in sc for k in STADIUM_KEYS):
+                sc = {k: v for k, v in sc.items() if k not in STADIUM_KEYS}
+                if sc:                     # a club left with nothing: as one that never had any (no_stadiums)
+                    per_ns[club] = digest(sc)
+            else:
+                per_ns[club] = per[club]
+        pk, pk_ns = digest(per), digest(per_ns)
+    else:
+        pk = pk_ns = digest(strip(players, skip))
+
+    h = hashlib.sha1()
 
     def feed_file(path, whole=True):
         try:
@@ -7815,7 +8035,6 @@ def input_key(pl, base, game):
                         h.update(f.read(1 << 20))
         except OSError:
             h.update(b"-")
-    h.update(json.dumps([INPUT_FORMAT, code_stamp(), strip(pl)], sort_keys=True, default=str).encode())
     import lbtrophies                     # a file put in a trophy folder is a new Build too
     h.update(json.dumps(lbtrophies.signature(pl)).encode())
     for f in sorted(os.listdir(base)):
@@ -7826,10 +8045,13 @@ def input_key(pl, base, game):
     if k:
         feed_file(k)
     feed_file(flpaths.EXE, whole=False)
-    for u in other_uniforms(game):
+    for u in other_uniforms(game) + other_unicolors(game):
         h.update(u.encode())
         feed_file(u)
-    return h.hexdigest()
+    head, tail = [INPUT_FORMAT, code_stamp()], h.hexdigest()
+    rest_nk = strip(rest, skip + KIT_KEYS)
+    return (digest(head + [strip(rest, skip), pk, tail]), digest(head + [rest_nk, pk, tail]),
+            digest(head + [rest_nk, pk_ns, tail]))
 
 
 def job_signature(job):
@@ -7842,7 +8064,7 @@ def job_signature(job):
     return json.loads(json.dumps([fn, a, list(rels)], default=str))
 
 
-def write_input(root, key, pl, base):
+def write_input(root, key, pl, base, key_nokits=None, key_nostadiums=None):
     """the record pictures_only reads: the key of the plan Build was given, and the picture jobs
     of the plan it made (picture_jobs needs the clubs' ids). "gone": the files of the pictures whose
     source is not on this PC: the world keeps its own there (keep_added), which a job does not draw.
@@ -7859,8 +8081,9 @@ def write_input(root, key, pl, base):
         except OSError:
             pass
     with open(os.path.join(root, INPUT), "w", encoding="utf-8", newline="\n") as f:
-        json.dump({"format": INPUT_FORMAT, "key": key, "code": code_stamp(), "jobs": [job_signature(j) for j in jobs],
-                   "gone": sorted(gone), "stats": stats}, f)
+        json.dump({"format": INPUT_FORMAT, "key": key, "key_nokits": key_nokits,
+                   "key_nostadiums": key_nostadiums, "code": code_stamp(),
+                   "jobs": [job_signature(j) for j in jobs], "gone": sorted(gone), "stats": stats}, f)
 
 
 def carry_pictures(src, dst):
@@ -7880,12 +8103,19 @@ def carry_pictures(src, dst):
                 carry_pictures(v, dst[i])
 
 
-def pictures_only(pl, base, game, out, key, log=print):
+def pictures_only(pl, base, game, out, key, log=print, key_nokits=None, key_nostadiums=None):
     """17.10. (Vicentico: 20 minutes to give one cup a new name and logo): when nothing has changed
     since the world's last Build but pictures (logos, crests, flags), draws only those again, in
     the world folder, and returns True; False when a full Build is needed. A picture someone put
     in the world by hand stays while the Build draws the same one there as the last time
-    (keep_added's rule)."""
+    (keep_added's rule).
+    26.11.2026 (jibibi, mato: "za dresove isto"): kits too -- when nothing but pictures and the
+    leagues' kits (KIT_KEYS) changed (key_nokits), the kits are made again (build_kits, in a folder of
+    their own, then put in place of the last Build's) with the crests drawn in their colours.
+    And a world from a zip (the GigaPack made editable) no longer needs a full Build when a club's
+    crest, which was the world's own copy ("gone": its picture is on the PC the recipe was made
+    on), gets a picture of this PC. When a full Build is needed, the log says why, and the world
+    is as it was (all is drawn and made in folders of their own first)."""
     import lbassets
     try:
         with open(os.path.join(out, INPUT), encoding="utf-8") as f:
@@ -7894,21 +8124,49 @@ def pictures_only(pl, base, game, out, key, log=print):
             built = bigjson.load(f)
     except (OSError, ValueError):
         return False
-    if last.get("format") != INPUT_FORMAT or last.get("key") != key:
+
+    def full(why):
+        log("a full Build: %s" % why)
         return False
+    if last.get("format") != INPUT_FORMAT:
+        return full("the last Build was made by another version of Mod Studio")
+    kits = last.get("key") != key
+    stads = None
+    if kits and not (key_nokits and last.get("key_nokits") == key_nokits):
+        if not (key_nostadiums and last.get("key_nostadiums") == key_nostadiums):
+            return full("more than pictures, kits and stadiums changed since the last Build (or the game, its "
+                        "tables, another mod's kits or Mod Studio)")
+        stads = True                       # 27.11.2026: stadiums changed, kits maybe too
+        kits = not same_kits(pl, built)
     carry_pictures(pl, built)              # the same plan but for its pictures: the last Build's ids
+    if kits and not carry_kits(pl, built):
+        return full("the leagues are not the last Build's")
+    if stads:
+        stads = carry_stadiums(pl, built, out, base)
+        if isinstance(stads, str):
+            return full(stads)
     gone = set()
     jobs, _flags, _n = picture_jobs(built, base, lambda *a: None, gone)
-    if sorted(gone) != (last.get("gone") or []):
-        return False                       # a picture went missing or came back: keep_added decides
+    was_gone = set(last.get("gone") or [])
+    if not gone <= was_gone:
+        return full("a picture went missing since the last Build")   # keep_added decides
     sigs = [job_signature(j) for j in jobs]
     old = last.get("jobs") or []
     if len(old) != len(sigs) or any(o[0] != n[0] or o[2] != n[2] for o, n in zip(old, sigs)):
-        return False
-    changed = [j for o, n, j in zip(old, sigs, jobs) if o != n]
+        return full("pictures were added or taken out, not only changed")
+    back = was_gone - gone                 # a picture of the same path now on this PC: drawn from it
+    changed = [j for o, n, j in zip(old, sigs, jobs) if o != n or back & set(j[2])]
+    # 26.11.2026 (D3 of the 617174ca chain, exe de58ef19: the GigaPack installed as a new player, made
+    # editable, Adelaide's kit colours changed -> "a full Build: a changed picture is not on this
+    # PC", 21 minutes): a club crest job carries the club's kit, so new colours change the job of a
+    # crest that is the world's own copy (gone). A full Build keeps that copy byte for byte
+    # (keep_added) and draws nothing there; so does this one, when the world has every file of it
+    own = [j for j in changed if j[2] and set(j[2]) <= gone
+           and all(os.path.isfile(os.path.join(out, r)) for r in j[2])]
+    changed = [j for j in changed if j not in own]
     touched = {r for j in changed for r in j[2]}
     if touched & gone:
-        return False
+        return full("a changed picture is not on this PC")
     ours = {}
     try:
         with open(os.path.join(out, MANIFEST), encoding="utf-8") as f:
@@ -7917,19 +8175,37 @@ def pictures_only(pl, base, game, out, key, log=print):
                 if rel:
                     ours[rel] = h
     except OSError:
-        return False
+        return full("the world has no record of the files its last Build wrote")
     if not touched <= set(ours):
-        return False
+        return full("a picture to draw again is not one the last Build wrote")
     work = out + ".pictures"
     if os.path.exists(work):
         shutil.rmtree(work)
-    kept = 0
+    kept, kit_files, kit_same = 0, 0, 0
     try:
         for fn, args, rels in jobs:          # in order: a later job may draw over an earlier one
             if touched & set(rels):
                 getattr(lbassets, fn)(work, *args)
         if any(not os.path.isfile(os.path.join(work, r)) for r in touched):
-            return False
+            return full("a picture could not be drawn")
+        if kits:
+            kw = work + "-kits"
+            if os.path.exists(kw):
+                shutil.rmtree(kw)
+            # build_kits writes kit-colours.json.tmp into its root before mkkits makes any folder: the
+            # exe test 26.11.2026 on the GigaPack fell to a full Build with "No such file or directory"
+            os.makedirs(kw)
+            try:
+                try:
+                    made = build_kits(built, kw, base, game, log,
+                                      team_bin=os.path.join(out, "common", "etc", "pesdb", "Team.bin"), same=out)
+                except Exception as e:     # BuildError of mkkits: the full Build says it as before
+                    return full("the kits could not be made on their own (%s)" % str(e).strip()[:200])
+                if not made:
+                    return full("the kits could not be made on their own")
+                kit_files, kit_same = _put_kits(kw, out, ours)
+            finally:
+                shutil.rmtree(kw, ignore_errors=True)
         for rel in sorted(touched):
             src, dst = os.path.join(work, rel), os.path.join(out, rel)
             h = file_hash(src)
@@ -7941,16 +8217,168 @@ def pictures_only(pl, base, game, out, key, log=print):
             ours[rel] = h
     finally:
         shutil.rmtree(work, ignore_errors=True)
-    json.dump(built, open(os.path.join(out, "leaguebuilder-plan.json"), "w", encoding="utf-8"), indent=1)
+    n_game = put_game_stadiums(out, stads) if stads else 0
+    with open(os.path.join(out, "leaguebuilder-plan.json"), "w", encoding="utf-8") as f:
+        f.write(json.dumps(built))           # the C encoder (no indent), as Build writes it
     with open(os.path.join(out, MANIFEST), "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(r + ("\t" + h if h else "") for r, h in sorted(ours.items())) + "\n")
-    write_input(out, key, built, base)
+    write_input(out, key, built, base, key_nokits, key_nostadiums)
     worldgame.stamp(out, game_name(game))  # a world built before 07.11. gets its game line too
     if os.path.exists(os.path.join(out, ".modstudio")):
         os.remove(os.path.join(out, ".modstudio"))
-    log("only pictures changed since the last Build: %d drawn again (%d files)%s, the rest of %s left as it was"
-        % (len(changed), len(touched), ", %d kept as put in by hand" % kept if kept else "", out))
+    if stads:
+        log("only stadiums%s changed since the last Build: %d home stadium(s) go to Stadium Server's "
+            "map_teams.txt, %d club(s) get another game stadium in the world's Team.bin"
+            % (" (and pictures or kits)" if kits or changed else "", stads["home"], n_game))
+        if not (kits or changed):
+            return True
+    log("only %s changed since the last Build: %d drawn again (%d files)%s%s, the rest of %s left as it was"
+        % ("pictures and kits" if kits else "pictures", len(changed), len(touched),
+           ", %d kept as put in by hand" % kept if kept else "",
+           ", the kits made again (%d files written, %d the same as before left as they were)"
+           % (kit_files, kit_same) if kits else "", out))
     return True
+
+
+def carry_kits(src, dst):
+    """the leagues' kits (KIT_KEYS) of plan src into dst, the plan the last Build wrote, league by
+    league; False when the two do not have the same leagues.
+    26.11.2026 (the exe test: three kits changed on the GigaPack, "a full Build: the leagues are not
+    the last Build's"): the plan Build is given has no "teams" yet (the full Build gives them), so a
+    league's clubs are counted by "clubs" there, the built plan's by its teams"""
+    def count(L):
+        return len(L["teams"]) if L.get("teams") else L.get("clubs", 0)
+    for part in ("leagues", "others"):
+        a, b = src.get(part) or [], dst.get(part) or []
+        if len(a) != len(b):
+            return False
+        for s_, d_ in zip(a, b):
+            if s_.get("name") != d_.get("name") or count(s_) != len(d_.get("teams") or []):
+                return False
+            for k in KIT_KEYS:
+                if k in s_:
+                    d_[k] = list(s_[k] or [])
+                else:
+                    d_.pop(k, None)
+    return True
+
+
+def same_kits(src, dst):
+    """True when the leagues of plan src wear the kits (KIT_KEYS) the last Build's plan dst has"""
+    for part in ("leagues", "others"):
+        a, b = src.get(part) or [], dst.get(part) or []
+        if len(a) != len(b):
+            return False
+        for s_, d_ in zip(a, b):
+            if any((s_.get(k) or []) != (d_.get(k) or []) for k in KIT_KEYS):
+                return False
+    return True
+
+
+def carry_stadiums(src, dst, out, base):
+    """27.11.2026 (mato: two stadiums given, a Build of 40 minutes): the clubs' stadiums
+    (STADIUM_KEYS) of the recipe's players src into the plan the last Build wrote (dst), with what
+    a full Build would do with them:
+      - stadium (Edit club > Home stadium): a line of Stadium Server's map_teams.txt, which Switch
+        on writes from the world's plan (lbstadiums.write) -- the plan is all there is to change;
+      - game_stadium (Edit club > Game stadium): a byte of the club's Team.bin record. The full
+        Build picks a league's game stadiums together (lbgamestadiums.league, the clubs picked by
+        hand kept), so a league with a club changed is picked again, the same way, for its new clubs.
+    Returns {"home": n, "game": {team id: stadium id}} (put_game_stadiums writes them), or why a
+    full Build is needed (a str)"""
+    import lbgamestadiums as G
+    have, built = src.get("players") or {}, dst.setdefault("players", {})
+    home, leagues = 0, set()
+    for club in set(have) | set(built):
+        a = have.get(club) if isinstance(have.get(club), dict) else {}
+        b = built.get(club)
+        for k in STADIUM_KEYS:
+            if a.get(k) == (b.get(k) if isinstance(b, dict) else None):
+                continue
+            if b is None:
+                b = built[club] = {}
+            elif not isinstance(b, dict):
+                return "club %s of the last Build has no place for a stadium" % club
+            if k in a:
+                b[k] = a[k]
+            else:
+                b.pop(k, None)
+            if k == "stadium":
+                home += 1
+            elif "/" in club:                   # fixed_of reads "<league>/<place>"; a team id is not picked
+                leagues.add(club.rpartition("/")[0])
+    picks = {}
+    if leagues and dst.get("game_stadiums") is not False:
+        if not os.path.isfile(os.path.join(out, "common", "etc", "pesdb", "Team.bin")):
+            return "the world has no Team.bin"
+        confed = confederations(base)
+        for p in (dst.get("leagues") or []) + (dst.get("others") or []):
+            if p.get("name") not in leagues:
+                continue
+            n = int(p.get("clubs") or len(p.get("teams") or []) or 0)
+            sids = p["game_stadiums"] = G.league(n, p.get("tier") or 1, p.get("country"), confed,
+                                                 G.fixed_of(dst, p))
+            gp = game_places(p)
+            for k, tid in enumerate(p.get("teams") or []):
+                if k not in gp and k < len(sids) and isinstance(tid, int):
+                    picks[tid] = sids[k]
+    return {"home": home, "game": picks}
+
+
+def put_game_stadiums(out, stads):
+    """the game stadiums of carry_stadiums into the world's Team.bin (the club records whose byte
+    is another); the number of clubs changed"""
+    import lbgamestadiums as G, mkworld as W, pesdb
+    picks = stads.get("game") or {}
+    if not picks:
+        return 0
+    path = os.path.join(out, "common", "etc", "pesdb", "Team.bin")
+    with open(path, "rb") as f:
+        head = f.read()
+    raw = bytearray(pesdb.wesys_unpack(head))
+    n = 0
+    for o in range(0, len(raw) - W.T_REC + 1, W.T_REC):
+        sid = picks.get(int.from_bytes(raw[o + W.T_ID:o + W.T_ID + 4], "little"))
+        if sid is not None and (raw[o + G.T_STADIUM] != sid or raw[o + G.T_STADIUM + 1]):
+            raw[o + G.T_STADIUM], raw[o + G.T_STADIUM + 1] = sid, 0
+            n += 1
+    if n:
+        with open(path + ".tmp", "wb") as f:
+            f.write(pesdb.wesys_pack(bytes(raw), head[:3]))
+        os.replace(path + ".tmp", path)
+    return n
+
+
+def _put_kits(kw, out, ours):
+    """the kits made in kw in place of the last Build's in out: under mkkits.TEAM_DIR and
+    TEXTURE_DIR, the files the last Build wrote there (the manifest, ours) go, the new ones come
+    in; a file someone put there by hand stays. A file of kw's mkkits.SAME_LIST is the world's own,
+    byte for byte what the kits are now: it stays where it is, as one of ours (27.11.2026).
+    ours is brought up to date. Returns (the files put, the files left as they were)"""
+    import mkkits
+    dirs = (mkkits.TEAM_DIR + "/", mkkits.TEXTURE_DIR + "/")
+    new = {r for r in built_files(kw) if r.startswith(dirs)}
+    same = set()
+    try:
+        with open(os.path.join(kw, mkkits.SAME_LIST), encoding="utf-8") as f:
+            same = {l.rstrip("\n") for l in f if l.startswith(dirs)} - new
+    except OSError:
+        pass
+    same = {r for r in same if os.path.isfile(os.path.join(out, r))}
+    for rel in same:
+        ours.setdefault(rel, "")     # not a picture (.bin, .ftex): write_manifest records no hash
+    for rel in [r for r in ours if r.startswith(dirs) and r not in new and r not in same]:
+        try:
+            os.remove(os.path.join(out, rel))
+        except OSError:
+            pass
+        del ours[rel]
+    for rel in sorted(new):
+        dst = os.path.join(out, rel)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        os.replace(os.path.join(kw, rel), dst)
+        ours[rel] = file_hash(dst) if picture(rel) else ""     # as write_manifest records it
+    return len(new), len(same)
 
 
 EDITED = ".modstudio-edited"              # modstudio.worlds.EDITED
@@ -7995,16 +8423,23 @@ def keep_added(old, new, log=print, gone=(), hashes=None, same=()):
         dst = os.path.join(new, rel)
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         shutil.copy2(os.path.join(old, rel), dst)
-    theirs = [rel for rel in sorted(gone) if rel not in kept and os.path.isfile(os.path.join(old, rel))]
+    def copied(rel):                      # pictures put it there from the old world, untouched since (27.11.2026)
+        try:
+            return rel in same and tuple(stat_of(os.path.join(new, rel))) == tuple(same[rel][:2])
+        except (OSError, TypeError, IndexError):
+            return False
+    theirs = [rel for rel in sorted(gone)
+              if rel not in kept and os.path.isfile(os.path.join(old, rel)) and not copied(rel)]
+    n_own = len([rel for rel in gone if rel not in kept and copied(rel)])
     # a world from a zip made editable stays one (worlds.make_editable): every Build of it backs it up
     theirs += [EDITED] if os.path.isfile(os.path.join(old, EDITED)) else []
     for rel in theirs:
         dst = os.path.join(new, rel)
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         shutil.copy2(os.path.join(old, rel), dst)
-    if [r for r in theirs if r != EDITED]:
+    if [r for r in theirs if r != EDITED] or n_own:
         log("  kept %d picture file(s) of the world whose source is not on this PC"
-            % len([r for r in theirs if r != EDITED]))
+            % (len([r for r in theirs if r != EDITED]) + n_own))
     if kept:
         log("  kept %d file(s) you added to the world folder (%s%s); Import crests puts them in the recipe"
             % (len(kept), ", ".join(kept[:3]), " ..." if len(kept) > 3 else ""))
@@ -8651,7 +9086,7 @@ def split_phase_ids(pl, db, splits):
     dates a phase by its id (split_dates), whatever the id."""
     need = sum(1 + len(p["split"]["groups"]) for p in splits)
     regs = M.load(db, "CompetitionRegulation.bin")
-    used = {u16(regs[i:], M.R_ID) & 0x3ff for i in range(0, len(regs), M.REG)}
+    used = {u16(regs, i + M.R_ID) & 0x3ff for i in range(0, len(regs), M.REG)}
     want = pl.get("prev_cup_ids") or {}
     held = cup_regs(want)
     # an id of the world's id ledger (SPENT) a league or cup of an earlier version had stays its own:
@@ -8678,7 +9113,7 @@ def free_comp_ids(db, reserved=(), low=False, keep=(), keep_c=()):
     world's id ledger no other cup may take; keep and keep_c (a cup's own ids) still come back"""
     comp, regs = M.load(db, "Competition.bin"), M.load(db, "CompetitionRegulation.bin")
     used_cid = {M.comp_cid(comp, i) for i in range(0, len(comp), M.COMP)}
-    used_reg = {u16(regs[i:], M.R_ID) & 0x3ff for i in range(0, len(regs), M.REG)}
+    used_reg = {u16(regs, i + M.R_ID) & 0x3ff for i in range(0, len(regs), M.REG)}
     taken = (used_reg | CCUP_KEEP | W.BAD_REG | set(W.MOVED_REG.values())
              | (set(fl26world.DEFAULT_SLOT) - set(fl26world.TOP_BAND))    # the top band: below, with keep
              | set(fl26world.NO_SLOT_IDS) | set(fl26world.SHARED_IDS) | set(fl26world.SKIP_IDS)
@@ -8693,7 +9128,7 @@ def like_reg(db, code):
     comp, regs = M.load(db, "Competition.bin"), M.load(db, "CompetitionRegulation.bin")
     row = M.find_code(comp, code)        # by code, or by its shipped id (GitHub #54)
     cid = None if row is None else M.comp_cid(comp, row * M.COMP)
-    return next((u16(regs[i * M.REG:], M.R_ID) for i in range(len(regs) // M.REG)
+    return next((u16(regs, i * M.REG + M.R_ID) for i in range(len(regs) // M.REG)
                  if cid is not None and M.reg_cid(regs, i * M.REG) == cid), None)
 
 
@@ -8756,7 +9191,7 @@ def slot_countries(base):
     if not moved:
         return out
     regs = M.load(base, "CompetitionRegulation.bin")
-    cid_of = {u16(regs[i * M.REG:], M.R_ID): M.reg_cid(regs, i * M.REG) for i in range(len(regs) // M.REG)}
+    cid_of = {u16(regs, i * M.REG + M.R_ID): M.reg_cid(regs, i * M.REG) for i in range(len(regs) // M.REG)}
     league_of = {c: r for r, c, _n, _t in game_leagues(base)}
     for reg, slot in sorted(SHIPPED_SLOT.items()):
         nm = moved.get(league_of.get(cid_of.get(reg)))
@@ -9540,6 +9975,18 @@ def have_picture(path, name, log, what="crest", instead="drawn badge", gone=None
     return None
 
 
+def _have_picture_noting(missing):
+    """have_picture, and with a dict `missing` the files of a picture that is not on this PC noted in it"""
+    if missing is None:
+        return have_picture
+
+    def noting(path, name, log, what="crest", instead="drawn badge", gone=None, rels=()):
+        if path and not os.path.isfile(path) and rels:
+            missing.setdefault(path, []).extend(r for r in rels if r not in missing.get(path, ()))
+        return have_picture(path, name, log, what, instead, gone, rels)
+    return noting
+
+
 def logo_files(cid):
     """the world-folder files (rel, with /) of competition cid's emblem (lbassets.league_logo)"""
     import mkemblems
@@ -9560,10 +10007,13 @@ def flag_files(fid):
     return ["common/render/symbol/flag/flag_%03d%s.png" % (fid, suf) for suf, _px in lbassets.FLAG_SIZES]
 
 
-def picture_jobs(pl, base, log=print, gone=None):
+def picture_jobs(pl, base, log=print, gone=None, missing=None):
     """the pictures of the plan, in the order Build draws them: [(lbassets function, its
     arguments after the world folder, the world-folder files it writes)], and the country flags
-    {country: picture}. A later job may write a file an earlier one wrote: the order stands."""
+    {country: picture}. A later job may write a file an earlier one wrote: the order stands.
+    missing: {picture path: [the world-folder files it makes]} of every picture not on this PC
+    (Mod Studio shows the world's own copy in its place, world_copy; antonimus 26.11.)"""
+    have_picture = _have_picture_noting(missing)
     jobs, flags, done = [], {}, set()
     # 12.11.2026: a world from a zip, made editable and built on another PC, said "picture not on
     # this PC" once for every crest and logo it has -- 5000 lines of a GigaPack Build's log
@@ -9733,33 +10183,76 @@ def pictures(pl, root, base, log=print, game=None, gone=None, old=None, known=No
     import hashlib, lbassets
     jobs, flags, ncups = picture_jobs(pl, base, log, gone)
     same = drawn_before(jobs, old, gone or ()) if old else {}
-    for fn, args, rels in jobs:
-        if not same.keys() >= set(rels):
-            getattr(lbassets, fn)(root, *args)
-    for rel in sorted(same):             # after the drawing: a file a redrawn job wrote too is the last Build's
-        dst = os.path.join(root, rel)
-        os.makedirs(os.path.dirname(dst), exist_ok=True)
-        with open(os.path.join(old, rel), "rb") as f:
-            data = f.read()
-        with open(dst, "wb") as f:
-            f.write(data)
-        if known is not None:            # the md5 too: a kit's crest is not read again (lbservers)
-            known[rel] = stat_of(dst) + (same[rel], hashlib.md5(data).hexdigest())
+    # 27.11.2026 (the profile of a full Build of the GigaPack made editable, 23 minutes): a picture
+    # whose source is not on this PC (gone) was drawn as a badge or emblem -- 4354 shields, 5 of
+    # the minutes -- and keep_added then put the world's own file in its place. The world's own
+    # is taken here instead, in the job's turn (a later job may still draw over it), and keep_added
+    # puts the same bytes there again. Drawn only when the world has no such file
+    # 27.11.2026 later (pcopy.py: a file opened costs Windows 2-5 ms, 17,000 of them one by one took 95 s):
+    # the world's own files are copied a few at a time before the drawing. A job's rels are all it
+    # writes (drawn_before counts on that), so the order of one pass is kept: a file drawn by a job
+    # before the one that copies it is written again after the drawing, one drawn after it stays drawn
+    own, own_at, draws = {}, {}, []
+    for i, (fn, args, rels) in enumerate(jobs):
+        if same.keys() >= set(rels):
+            continue
+        if old and rels and gone and set(rels) <= gone and all(os.path.isfile(os.path.join(old, r)) for r in rels):
+            for rel in rels:
+                own_at[rel] = i
+            continue
+        draws.append((i, fn, args, rels))
+    import pcopy
+    got = pcopy.copy_files([(os.path.join(old, rel), os.path.join(root, rel)) for rel in own_at], keep=True)
+    own = {rel: got[os.path.join(root, rel)] for rel in own_at}
+    again = set()
+    for i, fn, args, rels in draws:
+        getattr(lbassets, fn)(root, *args)
+        again.update(r for r in rels if own_at.get(r, -1) > i)
+    for rel in sorted(again):
+        with open(os.path.join(root, rel), "wb") as f:
+            f.write(own[rel])
+    if known is not None:
+        for rel, data in own.items():        # write_manifest reads none of them again
+            try:
+                known[rel] = stat_of(os.path.join(root, rel)) + (hashlib.sha1(data).hexdigest(),
+                                                                 hashlib.md5(data).hexdigest())
+            except OSError:
+                pass
+    own_jobs = sum(1 for _fn, _a, rels in jobs if rels and not same.keys() >= set(rels) and set(rels) <= set(own))
+    # after the drawing: a file a redrawn job wrote too is the last Build's (a few at a time, pcopy)
+    got = pcopy.copy_files([(os.path.join(old, rel), os.path.join(root, rel)) for rel in sorted(same)],
+                           keep=known is not None)
+    if known is not None:                # the md5 too: a kit's crest is not read again (lbservers)
+        for rel in sorted(same):
+            dst = os.path.join(root, rel)
+            known[rel] = stat_of(dst) + (same[rel], hashlib.md5(got[dst]).hexdigest())
+        got = None
     cups = range(ncups)
     log("  %d league logos, %d cup logos, %d club crests%s%s" % (
         len(pl["leagues"]), len(cups), sum(len(p["teams"]) - len(game_places(p))
                                            for p in pl["leagues"] + (pl.get("others") or [])),
         ", %d country flags" % len(flags) if flags else "",
-        " (%d drawn, %d as the last Build's)" % (sum(1 for j in jobs if not same.keys() >= set(j[2])),
-                                                  sum(1 for j in jobs if same.keys() >= set(j[2]))) if same else ""))
+        " (%d drawn, %d as the last Build's%s)" % (
+            sum(1 for j in jobs if not same.keys() >= set(j[2])) - own_jobs,
+            sum(1 for j in jobs if same.keys() >= set(j[2])),
+            ", %d the world's own" % own_jobs if own_jobs else "") if same or own_jobs else ""))
+    build_kits(pl, root, base, game, log)
+
+
+def build_kits(pl, root, base, game=None, log=print, team_bin=None, same=None):
+    """the new clubs' kits (tools/mkkits.py) into root: their kit definitions, UniformParameter.bin
+    and UniColor.bin under mkkits.TEAM_DIR, Kit Server kits worn in the menus under
+    mkkits.TEXTURE_DIR. team_bin: the world's Team.bin when root is not the world (pictures_only's
+    kits, drawn in a folder of their own). same: the world, whose kit files with the same bytes are
+    not written in root but named in its mkkits.SAME_LIST (_put_kits). Returns True when kits were written"""
     if not any(p["teams"] for p in pl["leagues"] + (pl.get("others") or [])):
-        return
+        return False
     plain = bool(pl.get("editable_kits"))
     unipar = kits_for(base, game)
     if not unipar:
         log("  WARNING: no kits file (UniformParameter.bin) beside the tables, none unpacked from the game and "
             "no mod that has one: the new clubs get no kit (Unpack from game, then Build again)")
-        return
+        return False
     if unipar != kits_file(base):
         log("  kits drawn on %s (the tables folder has no UniformParameter.bin beside it)" % unipar)
     import mkkits
@@ -9769,10 +10262,12 @@ def pictures(pl, root, base, log=print, game=None, gone=None, old=None, known=No
         ours += [tid for k, tid in enumerate(p["teams"]) if k not in gp]
         ours += [g["swap_id"] for g in gp.values() if isinstance(g.get("swap"), dict) and g.get("swap_id")]
     if not ours:
-        return
-    args = ["mkkits.py", "--team-bin", os.path.join(root, "common", "etc", "pesdb", "Team.bin"),
+        return False
+    args = ["mkkits.py", "--team-bin", team_bin or os.path.join(root, "common", "etc", "pesdb", "Team.bin"),
             "--unipar", unipar, "--root", root, "--archive", "--clubs", ",".join(map(str, ours)),
             "--fill"]               # clubs another editor added get a kit too (Discord 12.10.)
+    if same:
+        args += ["--same", same]
     over = other_uniforms(game)
     if over:
         # their entries go into ours: ours is read first and would hide them (Kit Studio clubs)
@@ -9782,6 +10277,9 @@ def pictures(pl, root, base, log=print, game=None, gone=None, old=None, known=No
         # the kit menus offer as many kits as UniColor.bin says, home and away for a club without a
         # record: every new club had only two to pick, its third kit made but never offered (08.11.)
         args += ["--unicolor", uc]
+        uco = other_unicolors(game)
+        if uco:                     # another mod's kit counts for the game's clubs (Slotkits_V3)
+            args += ["--unicolor-over", ";".join(uco)]
     else:
         log("  WARNING: no UniColor.bin in the game: the kit menus offer the new clubs home and away only")
     if plain:
@@ -9801,7 +10299,7 @@ def pictures(pl, root, base, log=print, game=None, gone=None, old=None, known=No
                 "on: Kit Server does not dress a club with a plain kit, so those kits are not worn. To wear "
                 "them, untick Plain kits on the Build page and Build again (B120)"
                 % (len(dressed), ", ".join(map(str, dressed[:8])) + (" ..." if len(dressed) > 8 else "")))
-        return
+        return True
     colours = kit_colours(pl, game)
     if colours:
         cj = os.path.join(root, "kit-colours.json.tmp")
@@ -9810,14 +10308,33 @@ def pictures(pl, root, base, log=print, game=None, gone=None, old=None, known=No
     t = unipar[:len(unipar) - len(UNIPAR)].rstrip(os.sep)   # the unpack folder the kits file is in
     if os.path.exists(os.path.join(t, KIT_TEXTURES)):
         args += ["--textures", os.path.join(t, KIT_TEXTURES)]
+    # B506: the clubs with Kit Server kits wear them in the menus too, not only from the first match
+    real = {t_: d for t_, d in real_kit_folders(pl, game).items() if t_ in set(ours)}
+    nothird = no_third(pl, ours, real, game)
+    if nothird:
+        args += ["--no-third", ",".join(map(str, sorted(nothird)))]
+    rj = None
+    if real:
+        rj = os.path.join(root, "kit-real.json.tmp")
+        json.dump(real, open(rj, "w", encoding="utf-8"))
+        args += ["--real", rj]
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
         rc = mkkits.build(args)
     if colours:
         os.remove(cj)
+    if rj:
+        os.remove(rj)
     if rc:
         raise BuildError("kits: %s" % buf.getvalue())
     log("  kits: " + next((l.strip() for l in buf.getvalue().splitlines() if l.startswith("wrote") and "kit" in l), "written"))
+    for l in buf.getvalue().splitlines():      # other mods' kits laid in, said (alessandroo 23.11.)
+        if "laid over the game's" in l or "entries, " in l and "not in the game's" in l:
+            log("  kits: " + l.strip())
+    said = next((l.strip() for l in buf.getvalue().splitlines() if "in the menus too" in l), None)
+    if said:
+        log("  kits: " + said)
+    return True
 
 
 def served_kits(game):
@@ -9843,6 +10360,57 @@ def served_kits(game):
         return off
     except (OSError, ValueError, TypeError):
         return {}
+
+
+def has_third(d):
+    """a Kit Server kit folder with a third kit (p3 with its config.txt)"""
+    return bool(d) and os.path.isfile(os.path.join(d, "p3", "config.txt"))
+
+
+def no_third(pl, ours, real, game=None):
+    """the clubs of ours dressed by Kit Server (a kit folder in the recipe, real, or a line Kit
+    Server serves) none of whose kits has a third: Build lends them none (mkkits --no-third).
+    conventinho 23.11.2026: p1 and p2 of his own, and the game offered another club's kit as the
+    third. A club whose world kit has a p3 keeps it (lbservers.fill_kit puts it beside yours)"""
+    served = served_kits(game) if game else {}
+    world = {}                       # {team id: the world's own folder in the kit library}
+    try:
+        import lbservers
+        sider = siderdir.find(game) if game else ""
+        if sider and os.path.isdir(sider):
+            klib = os.path.join(sider, lbservers.libs(sider)[0])
+            w = lbservers.safe(pl.get("world") or "FL26 world")
+            for p in pl["leagues"] + (pl.get("others") or []):
+                for k, tid in enumerate(p["teams"]):
+                    if tid is not None:
+                        world[int(tid)] = os.path.join(klib, lbservers.made_rel(pl, w, p.get("name") or "Other clubs", k))
+    except (OSError, ValueError, TypeError, IndexError, KeyError):
+        world = {}
+    out = set()
+    for tid in set(ours):
+        have = [d for d in (real.get(tid), served.get(tid), world.get(tid)) if d and os.path.isdir(d)]
+        if have and not any(has_third(d) for d in have):
+            out.add(tid)
+    return out
+
+
+def real_kit_folders(pl, game=None):
+    """{team id: Kit Server folder} of the clubs with a kit folder in the recipe: the folder named,
+    or, not on this PC (a world from a zip, B482), the copy Kit Server serves for the club"""
+    out, served = {}, None
+    for p in pl["leagues"] + (pl.get("others") or []):
+        folders = p.get("kit_folders") or []
+        for k, tid in enumerate(p["teams"]):
+            if tid is None or k >= len(folders) or not folders[k]:
+                continue
+            d = folders[k]
+            if not os.path.isdir(d):
+                if served is None:
+                    served = served_kits(game)
+                d = served.get(int(tid))
+            if d and os.path.isdir(d):
+                out[int(tid)] = d
+    return out
 
 
 def kit_colours(pl, game=None):
@@ -9901,7 +10469,16 @@ def boots_and_gloves(game, base, db, root, log=print):
                 continue
             data = open(src[lst], "rb").read()
             known = lbboots.models(open(src[table], "rb").read(), rec) if table in src else None
-            lines, n = lbboots.merged(lbboots.read(data), game_ids, ids, known, what)
+            # other mods' lists go into the world's: it is read first and would hide theirs
+            others = []
+            for p in other_uniforms(game, lst):
+                try:
+                    others.append(lbboots.read(open(p, "rb").read()))
+                    log("  %s: %d line(s) of %s taken in" % (what, len(others[-1]), p))
+                except (OSError, ValueError) as e:
+                    log("  %s: %s not read (%s)" % (what, p, e))
+            game_lines, theirs = lbboots.laid_over(lbboots.read(data), others)
+            lines, n = lbboots.merged(game_lines, game_ids, ids, known, what, theirs)
             if not n:
                 continue
             out = os.path.join(root, lst.replace("/", os.sep))
@@ -9976,10 +10553,19 @@ def plain_but_dressed(pl, ours, game):
     return sorted(t for t in set(ours) if t in have)
 
 
-def other_uniforms(game):
-    """the UniformParameter.bin files of the other mods sider.ini serves, lowest priority first
-    (sider gives the root listed first the priority).  The worlds of ours are left out: the one
-    being built is replaced, and an old one is not served."""
+def other_unicolors(game):
+    """the UniColor.bin files of the other mods sider.ini serves, lowest priority first, as
+    other_uniforms. alessandroo 23.11.2026 (GigaPack, Slotkits_V3 under it): Slotkits brings a
+    UniColor.bin that gives the game's clubs their extra kits; the world's, built from the game's
+    alone and served first, hid it, and the kit menus offered the game's count only, though a
+    Build had laid Slotkits' kit entries into the world's UniformParameter.bin"""
+    return other_uniforms(game, UNICOLOR)
+
+
+def other_uniforms(game, rel=UNIPAR):
+    """the UniformParameter.bin files (rel: another file beside it) of the other mods sider.ini
+    serves, lowest priority first (sider gives the root listed first the priority).  The worlds
+    of ours are left out: the one being built is replaced, and an old one is not served."""
     try:
         import siderdir
         sider = siderdir.find(game) if game else None
@@ -9995,7 +10581,7 @@ def other_uniforms(game):
             continue
         d = m.group(1)
         d = os.path.normpath(d if os.path.isabs(d) else os.path.join(sider, d))
-        f = os.path.join(d, UNIPAR.replace("/", os.sep))
+        f = os.path.join(d, rel.replace("/", os.sep))
         if os.path.exists(f) and not os.path.exists(os.path.join(d, "leaguebuilder-plan.json")):
             out.append(f)
     return out[::-1]
@@ -10236,7 +10822,9 @@ def module_of(line):
     s = line.strip()
     live = not s.startswith((";", "#"))
     s = s.lstrip(";#").strip()
-    if not s.startswith("lua.module"):
+    if not s.startswith("lua.module") or "=" not in s:
+        # 25.11. ticket 3504 (0.4.0): a "lua.module" line with no "=" (a note, "lua.module x.lua") made
+        # split("=")[1] an IndexError and Mod Studio died at start; such a line names no module, it is left as it is
         return None, False
     name = s.split("=", 1)[1].split(";")[0].strip().strip('"').lower()
     return (name[:-4] if name.endswith(".lua") else name), live
@@ -10674,6 +11262,11 @@ def install_modules(game, log=print, settle=2.0):
             log("modules: " + msg)
             raise BuildError(msg)
         log("modules: all %d DLLs in place" % len(dlls))
+    # 27.11.2026 (LONGBOX exe test): what this game can hold is read again, now that its caps set is
+    # the one just put in. Build > "0. Install the modules" left TOP_BAND as Mod Studio found it at
+    # start, and the plan before Build kept saying the caps set "does not date" 920..1022 -- "Install
+    # the modules, then Build again" -- until Mod Studio was started again (the Install page did this)
+    use_game(game)
     return changed
 
 
@@ -10870,8 +11463,9 @@ def check(game, log=print):
         m = re.match(r"^\[([\w.-]+)\.lua\] .*\bABORTED\b", l)
         if m and m.group(1) + ".lua" in in_exe:
             # the rest is in; only that fix is off where the exe has another mod's change (B145)
-            log("  %-14s found FL_2026.exe already changed at its spot by another mod, that fix is off: %s"
-                % (m.group(1), l.split("] ", 1)[-1].strip()))
+            # (the game's own exe name: FL27's is FL_2027.exe, 21.11.)
+            log("  %-14s found %s already changed at its spot by another mod, that fix is off: %s"
+                % (m.group(1), "FL_2027.exe" if is_fl27(game) else "FL_2026.exe", l.split("] ", 1)[-1].strip()))
         elif m:
             log("  %-14s %s: %s" % (m.group(1), "refused bytes another module had changed" if caps_took
                                     else "refused the game's exe", l.split("] ", 1)[-1].strip()))
@@ -10938,6 +11532,7 @@ def main():
         try:
             notes = []
             lpath, led = idledger.find(recipe, a[1], os.path.join(sd, "livecpk") if sd else None, notes)
+            idledger.keep_found(lpath, led, os.path.join(sd, "livecpk") if sd else None, notes)
             for t in notes:
                 print(t)
         except idledger.LedgerError as e:

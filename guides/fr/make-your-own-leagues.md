@@ -251,15 +251,20 @@ tailles des coupes) :
 [section 8 du guide complet](mod-studio-guide.md#8-league-builder--nouvelles-ligues-nouveaux-clubs-et-joueurs)
 et [8.2](mod-studio-guide.md#82-construire-activer-jouer).
 
-**Plus ▾** (en haut de l'onglet Ligues) contient les outils pour tout le monde : **Tournois de
-pré-saison**, **Coupes de nos pays** (les coupes de toutes vos ligues dans un seul tableau),
-**Coupes des pays du jeu**, **Places européennes des ligues du jeu**, **Clubs européens de la
-première saison**, **Classement UEFA**, **Places sud-américaines** (avec la case **Compétitions modernes de la CONMEBOL**, 0.2.5), **Pays de la CONMEBOL sans championnat**, **Noms des compétitions**
-(nouveaux noms et logos pour les coupes et les compétitions continentales), **IDs des
-compétitions**, **Ordre des championnats**, **Saisons des championnats du jeu** et **Nom du monde
-et fichier...** (le nom du dossier du monde ; il doit commencer par `_FL26`). Vous n'avez besoin
-d'aucun d'eux pour un premier monde. Les fenêtres des coupes sont aussi sous **Coupes ▾**, à côté
-des onglets.
+**Plus ▾** (en haut de l'onglet Ligues) garde les outils pour tout le monde qui ne sont pas des
+coupes : **Tournois de pré-saison**, **Noms des compétitions** (nouveaux noms et logos pour les
+coupes et les compétitions continentales), **IDs des compétitions**, **Ordre des championnats**,
+**Saisons des championnats du jeu** et **Nom du monde et fichier...** (le nom du dossier du monde ;
+il doit commencer par `_FL26`). Les coupes et les places continentales sont dans l'onglet
+**Coupes** (0.4.0) : **Game Countries** et **Our Countries** pour les coupes nationales,
+**Continental** pour les compétitions continentales. Dans **Continental**, choisissez la
+**Confédération** : dans **Compétitions**, l'UEFA a la Conference League et la CONMEBOL les
+compétitions modernes (**Enable Libertadores new format, Sudamericana and Recopa Sudamericana**) ;
+**Qualifications** dit qui va où. Pour l'UEFA il y a aussi **Classement UEFA...** et **Clubs de la
+première saison...**. Pour la CONMEBOL, avec les compétitions modernes activées, les pays
+sud-américains sans championnat dans votre monde sont dans sa liste comme *Association sans ligue
+jouable* : choisissez-en un et cochez **Places propres à cette association** (avant 0.4.0 :
+**Pays de la CONMEBOL sans championnat**). Vous n'avez besoin d'aucun d'eux pour un premier monde.
 
 **Une ligue sans clubs NewLife.** **Ajouter une ligue** en haut de l'onglet Ligues ouvre la même
 fenêtre **Ligue** pour une ligue partie de zéro : donnez-lui un **Nom**, un **Pays** et un nombre

@@ -6,6 +6,13 @@ Viewer can be matched against them: the offset is the address minus `0x140000000
 
 ## Open in Mod Studio 0.4.0 (2026-11-21)
 
+- **FL27: a League mode save made with 0.4.0 or earlier does not load in 0.4.1.** The
+  League mode save now has room for a world the GigaPack's size (see the changelog), so its layout
+  changed and an older League mode save cannot be read; start the League again. Master League
+  careers are not affected.
+- **FL27: a Cup mode save made with 0.4.0 or earlier does not load.** It was saved without the cup's
+  matches (see the changelog), and loading it stops the game on the first day. Start the Cup again
+  after updating.
 - **A running career does not get the new leagues, cups and clubs of a world's update.** A career
   keeps its own copy of the clubs, squads and competitions; what an update adds comes only in a
   new Master League. The career goes on with the leagues it has (Install offers Update only when
@@ -284,6 +291,7 @@ numbers are in [limits.md](research/limits.md).
 | Master League season, any day with matches, with an **Edit Data file saved on an older world** (the same squads as above) | `0x141321d00` | **Guarded 2026-10-22** by `fl26nullguard12.lua` (in `fl26guards.lua`): the game adds to a value of every player of a team (bits 18–24 of the player record at `+0x13c`, kept within 0–100) and did not check that the player was found. `fl26nullguard11` lets the career start past such a squad entry, but the entry stays in the squad, and this loop met it in the season: two new careers on the Europack, day 301 and day 75. Without the guard: move the old `EDIT00000000` aside as above and start a new career. |
 | Master League, late December, when the game picks the clubs of next year's pre-season friendly cup (regulation 106) | `0x14135a384` | **Guarded 2026-10-24** by `fl26nullguard13.lua` (in `fl26guards.lua`): the pick (`0x141359a60`) takes clubs from the end of a list of candidates until the cup is full and never compared with the list's start, so with fewer candidates than places it read below the list. Seen in a World Modpack career (Sporting FC, Costa Rica) three times out of three, day 346–348. The guard stops the loop when the candidates run out; the caller then tops the list up or leaves the cup alone, as the game already does. Without the guard: no workaround known. |
 | A cup's bracket screen (Competition Info > the cup > Fixtures, and the page the game opens after your match of a round) when the cup has a field the screen has no layout for (17, 19, 21-23, 25-27, 29 or 31 clubs) | `0x140b34501` (guard site `0x140b344b8`) | **Guarded 2026-11-18** by `fl26nullguard14.lua` (in `fl26guards.lua`; B475, FL 2027, the Worldpack's Copa Argentina of 26): the screen asked for the list of empty places to hide and got none. With the guard it shows the cup's clubs on the first places and hides the rest. The cause is still there: the game fills a country's cup from its leagues, so a world whose top league has fewer clubs than the cup's bracket still gets a cup of that odd size (B278 was the same screen; `fl26chain` cuts only the cups of a world's chained leagues to a size the screen draws, and a cup of the game like this one is not one of them). Checked in the game: without the guard the screen closed the game, with it the game went on. |
+| FL 2027 with a world from Mod Studio: every match, while it loads (Kick Off and Master League alike) | `0x141e5cbb6` (Event Viewer: FL_2027.exe fault offset `0x1e5cbb6`, c0000005) | Not ours: the third-party `Real_Coach` / `Real_Coach_ML` cpk (sider.ini `cpk.root`). slowbutdiddy 23.11.2026, GigaPack 1.0: every match closed the game, Arsenal - Chelsea too; with the Real_Coach cpk lines off (a `;` in front) the matches play. The game reads a name through a pointer that is not one (strlen). Turn those cpk lines off; the lua modules alone are not all of a mod -- its cpk folder counts too. Why it clashes with a world was not looked into. |
 | Startup, 9–11 seconds in, occasionally | — | Shipped game bug, reproduces on a clean install. Start again. |
 
 ## Missing or unverified features
@@ -615,6 +623,14 @@ calendar.
 
 ## Things that are by design and will bite you
 
+- **sider.log keeps an old date and the world's leagues are missing: `exe.name` was taken out of
+  `sider.ini`.** Without `exe.name = "\FL_2027.exe"` under `[sider]`,
+  Sider runs but hooks into no game, so nothing of ours loads and Mod Studio's checks read the
+  last log (a player's ini edited by an AI assistant, 23.11.2026). Put the line back; leave
+  `sider.ini` to Mod Studio.
+- **Touchline (third-party mod): the Master League dashboard said MLLAYOUT DISABLED next to our
+  modules** (FL 2027, November 2026). Fixed by Touchline's own update on its author's GitHub;
+  confirmed by players with the new version (beny609o). Update Touchline, nothing to change here.
 - **A game under Program Files needs Mod Studio run as administrator.** Windows lets only an
   administrator change files there. Since 0.2.4 Mod Studio says so (with a *Restart as
   administrator* button) instead of stopping with a `PermissionError`; moving the game out of

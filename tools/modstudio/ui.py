@@ -498,6 +498,16 @@ def can_write(parent, game):
     return False
 
 
+def shown_world(app, w):
+    """a world's name on screen: its pack's ("GigaPack 1.0") when it has one, else the folder's
+    (worlds.shown; the folder _FL26Megapack stays). Never fails"""
+    try:
+        from . import worlds
+        return worlds.shown(app.game, w, getattr(getattr(app, "project", None), "recipe", None))
+    except Exception:
+        return w
+
+
 def save_switch(parent, app, new, old=..., title="Switch on"):
     """the save folder half of a world switch to `new` (saves.Switch): None, after saying why, when
     it cannot be done now (the game running, a save_<world> name taken) -- the page then does not

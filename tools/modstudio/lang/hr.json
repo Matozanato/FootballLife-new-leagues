@@ -1,6 +1,5 @@
 {
  "text": {
-  "The world's own copy: %s is not on this PC": "Kopija iz samog svijeta: %s nije na ovom PC-u",
   "Getting the Build ready": "Pripremam Build",
   "Saving your world": "Spremam tvoj svijet",
   "Not enough room for the copy of %s: it takes %s, and the disk of %s has %s free.": "Nema dovoljno mjesta za kopiju svijeta %s: treba %s, a disk %s ima %s slobodno.",
@@ -729,7 +728,7 @@
   "Seeded: top division clubs meet the lower leagues first": "Nositelji: klubovi prve lige prvo igraju protiv nižih liga",
   "the national cups of your leagues; seeded also spreads the top clubs over both halves of the bracket": "nacionalni kupovi tvojih liga; nositelji također raspoređuju najbolje klubove u obje polovice ždrijeba",
   "nothing changes": "ništa se ne mijenja",
-  "numbered at Build (FL P00001 ...) until you type a name": "ime s brojem pri izgradnji (FL P00001 ...) dok ne upišeš ime",
+  "a random name that fits his nationality is given at Build until you type a name": "nasumično ime koje odgovara njegovoj nacionalnosti dobiva pri izgradnji dok ne upišeš ime",
   "optional; written after # at the end of the line": "nije obavezno; piše se iza # na kraju retka",
   "pitch turf and light by season (lists in turf-loader)": "travnjak i svjetlo po godišnjem dobu (popisi u turf-loader)",
   "pitch turf per stadium": "travnjak po stadionu",
@@ -1057,6 +1056,7 @@
   "This is a club of the game: take it out with Club of the game and add it in the other league.": "Ovo je klub iz igre: makni ga preko Klub iz igre i dodaj ga u drugu ligu.",
   "No such club.": "Nema tog kluba.",
   "A league takes %d to %d clubs.": "Liga ima od %d do %d klubova.",
+  "A group of clubs in no league takes %d to %d clubs.": "Skupina klubova bez lige ima od %d do %d klubova.",
   "Undo club changes": "Poništi izmjene kluba",
   "Cup winner": "Pobjednik kupa",
   "The league position, or Cup winner (below 1): the winner of the country's cup. When the winner already has a European place through the league, the place goes to the league's next club.": "Mjesto u ligi, ili Pobjednik kupa (ispod 1): pobjednik kupa te države. Ako pobjednik već ima europsko mjesto kroz ligu, mjesto ide sljedećem klubu lige.",
@@ -1144,7 +1144,11 @@
   "%d with %s above": "%d s ligom %s iznad",
   "%d with %s below": "%d s ligom %s ispod",
   "%s now has %d clubs: check its European places on the Leagues page, then Build again and start a new career.": "%s sada ima %d klubova: provjeri njezina europska mjesta na stranici Lige, pa ponovno pokreni Build i započni novu karijeru.",
-  "(file moved or deleted)": "(datoteka premještena ili obrisana)",
+  "(not on this PC)": "(nije na ovom PC-u)",
+  "Not on this PC": "Nije na ovom PC-u",
+  "the world's own": "slika svijeta",
+  "The picture's file (%s) is not on this PC. Build keeps the world's own picture if it has one, else it draws one. Pick picture... to use another one.": "Datoteka slike (%s) nije na ovom PC-u. Build zadrži sliku koju svijet već ima, a ako je nema, nacrta je. Pick picture... za drugu sliku.",
+  "The world's own picture. Its original file (%s) is not on this PC; Build keeps this picture. Pick picture... to use another one.": "Slika koju svijet već ima. Njezina izvorna datoteka (%s) nije na ovom PC-u; Build zadrži ovu sliku. Pick picture... za drugu sliku.",
   "(no country)": "(bez države)",
   "A world with just the new Champions League, Europa League and Conference League and the game's own leagues: no new leagues": "Svijet samo s novom Ligom prvaka, Europskom ligom i Konferencijskom ligom te ligama same igre: bez novih liga",
   "Add a league or change one of the game's on the Leagues page.": "Dodaj ligu ili promijeni neku od ligi igre na stranici Lige.",
@@ -1171,6 +1175,7 @@
   "Every world built here has the new Champions League and Europa League: a league phase of 36 clubs, then the play-off and the knockout rounds.": "Svaki svijet izgrađen ovdje ima novu Ligu prvaka i Europsku ligu: ligaška faza s 36 klubova, pa doigravanje i nokaut.",
   "Everything in place": "Sve je na mjestu",
   "Find a league...": "Pronađi ligu...",
+  "Find a league or country...": "Pronađi ligu ili državu...",
   "Find a stadium or a country...": "Pronađi stadion ili državu...",
   "Game's own": "Iz igre",
   "Installs the modules, builds the world, switches it on and says what is left": "Instalira module, gradi svijet, uključuje ga i kaže što je preostalo",
@@ -2201,7 +2206,7 @@
   "Association rank %d": "Rang u zemlji %d",
   "Association ranks resolve to eligible clubs at runtime, not league positions or team IDs. Available clubs: %d.": "Rangovi u zemlji tijekom igre postaju klubovi koji ispunjavaju uvjete, a ne pozicije u ligi ni ID-evi klubova. Dostupni klubovi: %d.",
   "Association without playable league": "Savez bez igrive lige",
-  "Auto set continental places": "Automatski postavi kontinentalna mjesta",
+  "Auto-assign qualification places": "Automatski dodijeli kvalifikacijska mjesta",
   "Available clubs": "Dostupni klubovi",
   "Available in the selected game's tables.": "Dostupno u tablicama odabrane igre.",
   "Available: %d/10": "Dostupno: %d/10",
@@ -2209,7 +2214,8 @@
   "Back to playable league allocations": "Natrag na raspodjelu igrivih liga",
   "Build may reject unresolved references. Review or remove them explicitly before building.": "Build može odbiti nepronađene reference. Pregledaj ih ili ih izričito ukloni prije gradnje.",
   "CONMEBOL places exist outside the ten selected top divisions. Review them manually; they were preserved.": "Mjesta CONMEBOL-a postoje izvan deset odabranih prvih liga. Pregledaj ih ručno; sačuvana su.",
-  "Cannot auto-set continental places": "Kontinentalna mjesta ne mogu se postaviti automatski",
+  "Cannot auto-assign qualification places": "Automatska dodjela kvalifikacijskih mjesta nije uspjela",
+  "Colombia's tournaments have other qualification places. Move those places to the annual table before automatic allocation.": "Kolumbijski turniri imaju druga kvalifikacijska mjesta. Premjestite ih na godišnju tablicu prije automatske dodjele.",
   "Changes are shared with Edit League.": "Promjene su zajedničke s Uredi ligu.",
   "Check current competition plan": "Provjeri trenutni plan natjecanja",
   "Check plan for final field": "Provjeri plan za konačan broj",
@@ -2369,6 +2375,7 @@
   "Review validation warnings in Show technical details.": "Pregledaj upozorenja provjere u Prikaži tehničke detalje.",
   "Selected fields specify explicit allocations. Existing fill and the current plan may change the final field; review before Build.": "Odabrani brojevi sudionika zadaju izričite raspodjele. Postojeće popunjavanje i trenutni plan mogu promijeniti konačan broj; pregledaj prije Builda.",
   "Selection exceeds the competition's capacity; nothing was added.": "Odabir premašuje kapacitet natjecanja; ništa nije dodano.",
+  "%d clubs selected, but %s has only %d places left. Nothing was added: select at most %d.": "Odabrano je %d klubova, a %s ima još samo %d slobodnih mjesta. Ništa nije dodano: odaberi najviše %d.",
   "Set custom qualification places": "Postavi vlastita kvalifikacijska mjesta",
   "Short names take up to three letters or digits only.": "Kratka imena mogu imati najviše tri slova ili znamenke.",
   "Show associations without qualification changes": "Prikaži saveze bez promjena kvalifikacija",
@@ -2541,7 +2548,30 @@
   "%d new league(s) and cup(s) appear only in a new Master League; your careers go on without them.": "%d novih liga i kupova vidi se samo u novoj Master League; tvoje karijere idu dalje bez njih.",
   "%s: a later version of the world %s you have, in which its careers do not go on": "%s: novija verzija svijeta %s koji imaš, u kojoj njegove karijere ne idu dalje",
   "Version %s. Careers of %s do NOT go on in it (leagues or cups of it are not as they were in the competition tables: see the export's rows lines): Install tells those players to start a new Master League.": "Verzija %s. Karijere verzije %s NE idu dalje u njoj (njezine lige ili kupovi nisu kao prije u tablicama natjecanja: vidi retke rows u izvozu): Install tim igračima kaže da počnu novu Master League.",
-  "Warning: this version changes leagues or cups a career of the one you have is playing (a place in them is gone, holds another club or has a club new to the world, or their rows in the game's tables moved). It replaces the one you have and a career of the one you have does not continue in it.": "Upozorenje: ova verzija mijenja lige ili kupove koje igra karijera verzije koju imaš (nekog mjesta u njima više nema, na njemu je drugi klub ili klub nov u svijetu, ili su im se redci u tablicama igre pomaknuli). Ona zamjenjuje verziju koju imaš i karijera verzije koju imaš ne ide dalje u njoj."
+  "Warning: this version changes leagues or cups a career of the one you have is playing (a place in them is gone, holds another club or has a club new to the world, or their rows in the game's tables moved). It replaces the one you have and a career of the one you have does not continue in it.": "Upozorenje: ova verzija mijenja lige ili kupove koje igra karijera verzije koju imaš (nekog mjesta u njima više nema, na njemu je drugi klub ili klub nov u svijetu, ili su im se redci u tablicama igre pomaknuli). Ona zamjenjuje verziju koju imaš i karijera verzije koju imaš ne ide dalje u njoj.",
+  "%s (a module of another mod, loaded before Mod Studio's) changes the same game code as %s, so %s did not start in the last game (sider.log). Only one of them can work. To use Mod Studio's, untick %s in Tools > Lua modules, Apply, and start the game again; if you keep %s on, those parts of Mod Studio stay off.": "%s (modul drugog moda, učitan prije modula Mod Studija) mijenja isti kod igre kao %s, pa se %s u zadnjoj igri nije pokrenuo (sider.log). Može raditi samo jedan od njih. Za module Mod Studija odznači %s u Alati > Lua moduli, Primijeni i ponovno pokreni igru; ako %s ostaviš uključen, ti dijelovi Mod Studija ostaju isključeni.",
+  "%s found the game's FL_2027.exe already changed at its spot by another mod (ABORTED in sider.log), so that one fix of ours is off; the rest of Mod Studio's modules are in. Nothing to do unless the game crashes; then use Football Life 2027 with update 1.1 (the build Mod Studio is tested on) and an FL_2027.exe no other mod has changed.": "%s je našao igrin FL_2027.exe već promijenjen na svom mjestu od drugog moda (ABORTED u sider.logu), pa je taj jedan naš popravak isključen; ostali moduli Mod Studija rade. Ne treba ništa raditi osim ako se igra ruši; tada koristi Football Life 2027 s updateom 1.1 (verzija na kojoj se Mod Studio testira) i FL_2027.exe koji nijedan drugi mod nije mijenjao.",
+  "%s refused bytes another module had already changed in the last game (ABORTED in sider.log), while fl26caps took the game's FL_2027.exe: sider.ini loads an old module of ours, one twice, or ours out of order. Home > Install now puts the lines right.": "%s je u zadnjoj igri odbio bajtove koje je drugi modul već promijenio (ABORTED u sider.logu), a fl26caps je prihvatio igrin FL_2027.exe: sider.ini učitava stari naš modul, jedan dvaput ili naše krivim redom. Početna > Instaliraj sada sređuje linije.",
+  "%s refused the game's FL_2027.exe in the last game (ABORTED in sider.log), so it changed nothing in the game: it is not the build Mod Studio is tested on (Football Life 2027 with update 1.1), or another mod changed it. Use FL27 with update 1.1 and an FL_2027.exe no other mod has changed.": "%s je u zadnjoj igri odbio igrin FL_2027.exe (ABORTED u sider.logu), pa u igri nije ništa promijenio: to nije verzija na kojoj se Mod Studio testira (Football Life 2027 s updateom 1.1), ili ga je promijenio drugi mod. Koristi FL27 s updateom 1.1 i FL_2027.exe koji nijedan drugi mod nije mijenjao.",
+  "%s brings its own %s list, but %s is above it in the content folders and has one too, so the game never reads it: that mod's %s are not worn. To wear them, move %s above %s (Tools > Content folders, Up); the new players of your world then wear the plain black boots.": "%s donosi svoju listu (%s), ali %s je iznad njega u mapama sadržaja i ima svoju, pa igra njegovu nikad ne čita: kopačke/rukavice tog moda (%s) se ne nose. Da se nose, pomakni %s iznad %s (Tools > Content folders, Up); novi igrači tvog svijeta tada nose obične crne kopačke.",
+  "%s refused the game in the last game (ABORTED in sider.log), though %s is the right one (%d of its %d spots matched): another mod had already changed the game at the other %d -- most likely a DLL in the game folder that is not the game's or Sider's (an .asi or proxy DLL such as dinput8.dll, version.dll, winmm.dll, d3d11.dll), or an exe patched by another mod. Move that DLL out of the game folder (or put the original %s back) and start the game again. Until then new leagues hide the game's leagues and the game can crash on the loading screen.": "%s je odbio igru u zadnjem pokretanju (ABORTED u sider.logu), iako je %s pravi (%d od %d mjesta se poklapa): drugi mod je već promijenio igru na preostalih %d -- najvjerojatnije DLL u mapi igre koji nije od igre ni od Sidera (.asi ili proxy DLL poput dinput8.dll, version.dll, winmm.dll, d3d11.dll) ili exe koji je zakrpao drugi mod. Makni taj DLL iz mape igre (ili vrati originalni %s) i ponovno pokreni igru. Do tada nove lige skrivaju lige igre i igra se može srušiti na ekranu učitavanja.",
+  "European places are for the country's top division only: this league is under another one. Press Clear at Europe, or set Division to (top division).": "Europska mjesta su samo za prvi rang države: ova liga je ispod druge. Pritisni Makni kod Europe ili postavi Rang na (prvi rang).",
+  "%s is being made editable now: wait until it is done (the status bar shows the copy).": "%s se upravo pretvara u svijet koji se može mijenjati: pričekaj da završi (statusna traka pokazuje kopiranje).",
+  "Several leagues at once: Ctrl+click or Shift+click them (Ctrl+A for all), then Remove or the Delete key": "Više liga odjednom: Ctrl+klik ili Shift+klik na njih (Ctrl+A za sve), pa Remove ili tipka Delete",
+  "Preliminary round": "Pretkolo",
+  "A ticked place plays a one-match preliminary round first, the winners go on into the cup; the others go straight into the cup (its groups). None ticked: every place goes straight in.": "Označeno mjesto prvo igra pretkolo od jedne utakmice, pobjednici idu dalje u kup; ostali idu ravno u kup (u skupine). Ništa označeno: sva mjesta idu ravno u kup.",
+  "Clear all places...": "Obriši sva mjesta...",
+  "Clear all places": "Obriši sva mjesta",
+  "Your leagues and the associations of this confederation get no places; the game's leagues go back to the game's own places": "Tvoje lige i savezi ove konfederacije ostaju bez mjesta; igrine lige vraćaju se na igrina mjesta",
+  "Clear every continental place of %s?\n\n%d leagues and associations change: your leagues and the associations get no places, the game's leagues go back to the game's own places. Nothing changes in your world until you press Apply; Discard changes brings the places back.": "Obrisati sva kontinentalna mjesta za %s?\n\nMijenja se %d liga i saveza: tvoje lige i savezi ostaju bez mjesta, igrine lige vraćaju se na igrina mjesta. U tvom svijetu se ništa ne mijenja dok ne pritisneš Apply; Discard changes vraća mjesta.",
+  "%d characters: Kick Off shows at most %d, a longer name is blank there": "%d znakova: Kick Off pokazuje najviše %d, dulje ime je ondje prazno",
+  "%d of %d characters": "%d od %d znakova",
+  "Removing %s": "Mičem %s",
+  "first a copy of %s in Restore points": "prvo kopija svijeta %s u Točke vraćanja",
+  "Removing stopped:": "Micanje je stalo:",
+  "Press Remove again: it takes out what is still there.": "Pritisni Remove opet: makne ono što je još ostalo.",
+  "Build did not start:": "Gradnja nije krenula:",
+  "Retire these and go on": "Povuci ih i nastavi"
  },
  "log": [
   [
@@ -2957,6 +2987,14 @@
    "KL 2. pretkolo"
   ],
   [
+   "(?<=: |; )CL 1st qual\\. round(?= )",
+   "LP 1. pretkolo"
+  ],
+  [
+   "(?<=: |; )ECL 1st qual\\. round(?= )",
+   "KL 1. pretkolo"
+  ],
+  [
    "(?<=: |; )CL play-off(?= )",
    "LP doigravanje"
   ],
@@ -3143,6 +3181,10 @@
   [
    "(?m) -- a retired id given again$",
    " -- povučeni ID ponovno dodijeljen"
+  ],
+  [
+   "(?m) -- fewer rounds, part of its ids gone: ",
+   " -- manje kola, dio njegovih ID-eva više ne postoji: "
   ],
   [
    "(?m) -- a regulation id an earlier version gave$",
@@ -3339,6 +3381,14 @@
   [
    "(?m)^ids: careers of (.+) break in (.+) \\((.+)\\)$",
    "ID-evi: karijere verzije \\1 se kvare u \\2 (\\3)"
+  ],
+  [
+   "(?m)^ids: the ledger of (.+) the world's zip brought is kept on this PC for the next Build \\((.+)\\)$",
+   "ID-evi: evidencija verzije \\1 iz zipa svijeta sačuvana je na ovom PC-u za sljedeći Build (\\2)"
+  ],
+  [
+   "(?m)^ids: the ledger of (.+) is not kept on this PC: (.+)$",
+   "ID-evi: evidencija verzije \\1 nije sačuvana na ovom PC-u: \\2"
   ],
   [
    "(?m)^(.+): its id ledger is not kept: (.+)$",

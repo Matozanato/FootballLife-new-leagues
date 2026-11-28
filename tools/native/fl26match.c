@@ -313,9 +313,14 @@ static volatile LONG g_twins, g_turn, g_both, g_user_hi, g_user_amb, g_user_none
 static uint32_t g_user_off;               /* block offset of the user's club, 0 = unknown */
 /* the user's club; the schedule's own club only when that offset is unknown (it is 0x3fff until
  * the day loop files the schedule: a new career's hub, 06.11.) */
+/* 21.11.2026: the last club user_club() read on the game's own thread. The writer thread prints this
+ * one instead of reading the block itself: at the game's exit the block was already freed and the
+ * writer's read crashed FL_2027.exe (WER APPCRASH fl26match.dll +0x4c0d c0000005, mato's game) */
+static volatile uint32_t g_user_seen = 0x3fff;
 static uint32_t user_club(uint8_t* blk)
 {
   uint32_t c = g_user_off ? *(uint32_t*)(blk + g_user_off) : g_sched ? *(uint32_t*)(blk + g_sched + 4) : 0x3fff;
+  g_user_seen = c & 0x3fff;
   return c & 0x3fff;
 }
 static int has_club(const uint8_t* r, uint32_t c)
@@ -497,6 +502,43 @@ static void __attribute__((noinline)) tw_note(uint8_t* blk, const uint8_t* r, co
   }
   for (int j = 0; j < 7; j++) e->ret[j] = ret[j];
 }
+
+/* Repro 1 (22.11.2026, micarodvzla22): with GigaPack's ~84k live matches the low half wraps and
+ * every lookup of a cut id whose twins both live answers the low one by default (R12: 44.6 M times).
+ * The page of a matchday's other results showed "-" for every other club. Which lookups those are
+ * is not known; this counts, per caller (three return addresses), every such default answer while
+ * armed: a file modules\fl26match.twarm (made by the tester just before opening a page) arms it for
+ * 120 s and clears the counts; the callers go to the twinlog with the two twins' competitions. */
+#define DL_KEYS 256
+static volatile LONG g_dl_on, g_dl_n, g_dl_lost;
+static DWORD g_dl_until;
+static uint64_t g_dl_ret[DL_KEYS][3];
+static volatile LONG g_dl_cnt[DL_KEYS], g_dl_diff[DL_KEYS];
+static uint16_t g_dl_comp[DL_KEYS][2];
+static void __attribute__((noinline)) dl_note(const uint8_t* r, const uint8_t* h)
+{
+  void* fr[3] = {0};
+  USHORT k = RtlCaptureStackBackTrace(2, 3, fr, 0);   /* past dl_note and m_lookup */
+  uint64_t ret[3];
+  for (int j = 0; j < 3; j++) {
+    uint64_t v = j < k ? (uint64_t)(uintptr_t)fr[j] : 0;
+    ret[j] = (v >= g_exe && v < g_exe + 0x8000000) ? v - g_exe + EXE_VA : v;
+  }
+  uint16_t a = *(const uint16_t*)(r + 4), b = *(const uint16_t*)(h + 4);
+  LONG n = g_dl_n < DL_KEYS ? g_dl_n : DL_KEYS;
+  for (LONG i = 0; i < n; i++)
+    if (g_dl_ret[i][0] == ret[0] && g_dl_ret[i][1] == ret[1] && g_dl_ret[i][2] == ret[2]) {
+      InterlockedIncrement(&g_dl_cnt[i]);
+      if ((a & 0xfff) != (b & 0xfff)) InterlockedIncrement(&g_dl_diff[i]);
+      return;
+    }
+  LONG i = InterlockedIncrement(&g_dl_n) - 1;
+  if (i >= DL_KEYS) { InterlockedIncrement(&g_dl_lost); return; }
+  g_dl_ret[i][0] = ret[0]; g_dl_ret[i][1] = ret[1]; g_dl_ret[i][2] = ret[2];
+  g_dl_comp[i][0] = a; g_dl_comp[i][1] = b;
+  InterlockedIncrement(&g_dl_cnt[i]);
+  if ((a & 0xfff) != (b & 0xfff)) InterlockedIncrement(&g_dl_diff[i]);
+}
 #endif
 
 /* 0x1414bc560: rcx = block, edx = id -> its record, NULL when nobody has it */
@@ -552,6 +594,7 @@ static uint8_t* __attribute__((ms_abi, noinline)) m_lookup(uint8_t* blk, uint32_
         else if (g_sched) { uint32_t c = user_club(blk); if (c != 0x3fff && has_club(h, c) && !has_club(r, c)) amb_note(); }
 #ifdef FL26MATCH_DIAG
         tw_note(blk, r, h, id, us0);
+        if (g_dl_on) dl_note(r, h);
 #endif
       }
       InterlockedIncrement(&g_hit); return r;
@@ -823,6 +866,64 @@ static uint8_t* __attribute__((ms_abi)) pl_bs(uint8_t* first, uint8_t* last, uin
   return r;
 }
 
+/* Team of the Month / Season (Coutinho, xlgyo 23.11.2026: National League South's Team of the Month
+ * had 3 of its 11 places, all of the user's club). The awards' collector 0x140fc15f0 adds each
+ * line-up entry of the month's matches (16 B: the player's key, then +0xc played and rating) to a
+ * candidate array of 16-byte entries, one per player index -- built at 0x140fc1798 from every
+ * record's own key, 180017 with fl26caps -- at the index the key's WORD gives:
+ *     0x140fc1b59  movzx edi, ax ; shl rdi, 4    (then +0xc count, +8 rating sum)
+ * Every player past 65534 has the word 0xffff, so all of GigaPack's new players were added to the
+ * one entry of the player at index 65535 and none of them could be picked. The array is sorted
+ * after (0x140fbf250) and the pickers (0x140fc3940, 0x140fc4590) work on the entries' keys, word
+ * and id, so only the index here was wrong. With the word 0xffff the index is now the player's own,
+ * found by his id as pl_key finds it; any other word, or an id nobody has, goes as before. */
+#define PL_TOTM_VA    0x140fc1b59ull   /* movzx edi, ax; shl rdi, 4 */
+#define PL_TOTM_BACK  0x140fc1b60ull
+#define PL_TOTM_N_VA  0x140fc1798ull   /* cmp r14d, n: the candidate array's size (fl26caps') */
+static uint8_t* volatile g_pl_arr;        /* the player array, as 0x1414bca10's callers pass it */
+static const uint32_t* g_pl_totm_n;      /* the bound in 0x140fc1798's cmp, read when asked: fl26caps
+                                           * may write it after this is installed */
+static volatile LONG64 g_pl_totm[2];      /* by id, not found */
+static int g_pl_totm_on;
+
+static uint8_t* __attribute__((ms_abi)) pl_entry_key(uint8_t* arr, uint64_t key)
+{
+  g_pl_arr = arr;
+  return pl_key(arr, key);
+}
+
+/* key -> the candidate index for the word 0xffff (the stub calls it only then) */
+static uint32_t __attribute__((ms_abi)) pl_totm(uint64_t key)
+{
+  uint32_t w = (uint16_t)key;
+  uint8_t* arr = g_pl_arr;
+  uint8_t* r = arr && (key >> 32) ? pl_key(arr, key) : 0;
+  if (r) {
+    size_t i = (size_t)(r - arr) / PL_REC;
+    if (g_pl_totm_n && i < *g_pl_totm_n && i < g_pl_cap) { InterlockedIncrement64(&g_pl_totm[0]); return (uint32_t)i; }
+  }
+  InterlockedIncrement64(&g_pl_totm[1]);
+  return w;
+}
+
+/* at the near page + 0x110, entered by a jmp from 0x140fc1b59 */
+static const unsigned char PL_TOTM_STUB[] = {
+  0x0f,0xb7,0xf8,                               /* movzx edi, ax (the instruction moved here) */
+  0x66,0x83,0xff,0xff,                          /* cmp di, 0xffff */
+  0x75,0x2f,                                    /* jne tail */
+  0x50,0x51,0x52,0x41,0x50,0x41,0x51,0x41,0x52,0x41,0x53,   /* push rax rcx rdx r8 r9 r10 r11 */
+  0x48,0x83,0xec,0x28,                          /* sub rsp, 0x28 (7 pushes + 0x28: rsp stays 16-aligned) */
+  0x48,0x89,0xc1,                               /* mov rcx, rax (the key) */
+  0x48,0xb8, 0,0,0,0,0,0,0,0,                   /* mov rax, pl_totm */
+  0xff,0xd0,                                    /* call rax */
+  0x89,0xc7,                                    /* mov edi, eax */
+  0x48,0x83,0xc4,0x28,                          /* add rsp, 0x28 */
+  0x41,0x5b,0x41,0x5a,0x41,0x59,0x41,0x58,0x5a,0x59,0x58,   /* pop r11 r10 r9 r8 rdx rcx rax */
+  0x48,0xc1,0xe7,0x04,                          /* tail: shl rdi, 4 (the other one) */
+  0xff,0x25,0,0,0,0, 0,0,0,0,0,0,0,0 };         /* jmp 0x140fc1b60 */
+#define PL_TOTM_FN_AT   29
+#define PL_TOTM_BACK_AT 66
+
 /* The near page: rel32 from the int3 pad 0x141502eaa has to reach it. lift16f's addresses
  * first (past the image, 0x15b9a6000), then upwards from the image's end in 1 MB steps. */
 static uint8_t* near_page(uintptr_t from)
@@ -936,7 +1037,7 @@ __declspec(dllexport) int fl26_player_install(uint32_t cap)
   *(uint64_t*)(p + 0x80 + 111) = (uint64_t)AT(PL_LIN_LOOP);
   g_pl_bs = (pl_bs_t)bs;
   for (unsigned i = 0; i < sizeof entry; i++) p[i] = entry[i];
-  *(uint64_t*)(p + 13) = (uint64_t)(uintptr_t)pl_key;
+  *(uint64_t*)(p + 13) = (uint64_t)(uintptr_t)pl_entry_key;
   for (unsigned i = 0; i < sizeof guard; i++) p[0x40 + i] = guard[i];
   *(uint64_t*)(p + 0x40 + 3) = (uint64_t)(uintptr_t)&g_pl_st[PS_GUARD];
   FlushInstructionCache(GetCurrentProcess(), p, 0x1000);
@@ -955,6 +1056,22 @@ __declspec(dllexport) int fl26_player_install(uint32_t cap)
   if (!put(AT(PL_MODE2_VA), nops, sizeof nops)) return 5;
   if (!put(gpad, gj, 5)) return 5;
   if (!put(g0 + 3, jge, 2)) return 5;
+  /* Team of the Month: only when the site and the array's size are as expected (fl26caps' set) */
+  {
+    uintptr_t t = AT(PL_TOTM_VA), tn = AT(PL_TOTM_N_VA);
+    int64_t d = (int64_t)((uintptr_t)(p + 0x110) - (t + 5));
+    if (is(t, "0fb7f848c1e7048b7584") && is(tn, "4181fe") && d < 0x7fff0000ll && d > -0x7fff0000ll) {
+      g_pl_totm_n = (const uint32_t*)(tn + 3);
+      for (unsigned i = 0; i < sizeof PL_TOTM_STUB; i++) p[0x110 + i] = PL_TOTM_STUB[i];
+      *(uint64_t*)(p + 0x110 + PL_TOTM_FN_AT) = (uint64_t)(uintptr_t)pl_totm;
+      *(uint64_t*)(p + 0x110 + PL_TOTM_BACK_AT) = (uint64_t)AT(PL_TOTM_BACK);
+      FlushInstructionCache(GetCurrentProcess(), p + 0x110, sizeof PL_TOTM_STUB);
+      unsigned char tj[7] = {0xe9, 0, 0, 0, 0, 0x66, 0x90};
+      *(int32_t*)(tj + 1) = (int32_t)d;
+      if (!put(t, tj, 7)) return 5;
+      g_pl_totm_on = 1;
+    }
+  }
 #undef AT
   return 0;
 }
@@ -1230,6 +1347,16 @@ static void tw_write(void)
   lstrcpynA(path, g_path, 600);
   for (char* q = path; *q; q++) if (*q == 92 || *q == '/') slash = q;
   if (!slash) return;
+  lstrcpyA(slash + 1, "fl26match.twarm");               /* repro 1: arm the default-low counts */
+  if (GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES) {
+    DeleteFileA(path);
+    g_dl_on = 0;
+    for (int i = 0; i < DL_KEYS; i++) { g_dl_cnt[i] = 0; g_dl_diff[i] = 0; g_dl_ret[i][0] = g_dl_ret[i][1] = g_dl_ret[i][2] = 0; }
+    g_dl_n = 0; g_dl_lost = 0;
+    g_dl_until = GetTickCount() + 120000;
+    g_dl_on = 1;
+  }
+  if (g_dl_on && (LONG)(GetTickCount() - g_dl_until) > 0) g_dl_on = 0;
   lstrcpyA(slash + 1, "fl26match.twinlog");
   HANDLE f = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ, 0, CREATE_ALWAYS, 0, 0);
   if (f == INVALID_HANDLE_VALUE) return;
@@ -1245,6 +1372,17 @@ static void tw_write(void)
                   e->id, e->us, e->cur, e->club, e->comp[0], e->date[0], e->c0[0], e->c1[0],
                   e->comp[1], e->date[1], e->c0[1], e->c1[1]);
     for (int j = 0; j < 7; j++) k += wsprintfA(b + k, " %08x%08x", (unsigned)(e->ret[j] >> 32), (unsigned)e->ret[j]);
+    k += wsprintfA(b + k, "\r\n");
+    WriteFile(f, b, k, &w, 0);
+  }
+  LONG d = g_dl_n < DL_KEYS ? g_dl_n : DL_KEYS;
+  k = wsprintfA(b, "default low (repro 1): %s, callers %d, lost %u; count, of them other competition, first low comp / high comp, from\r\n",
+                g_dl_on ? "armed" : "off", (int)d, (unsigned)g_dl_lost);
+  WriteFile(f, b, k, &w, 0);
+  for (LONG i = 0; i < d; i++) {
+    if (!g_dl_ret[i][0]) continue;
+    k = wsprintfA(b, "dl %u %u %u/%u", (unsigned)g_dl_cnt[i], (unsigned)g_dl_diff[i], g_dl_comp[i][0] & 0xfff, g_dl_comp[i][1] & 0xfff);
+    for (int j = 0; j < 3; j++) k += wsprintfA(b + k, " %08x%08x", (unsigned)(g_dl_ret[i][j] >> 32), (unsigned)g_dl_ret[i][j]);
     k += wsprintfA(b + k, "\r\n");
     WriteFile(f, b, k, &w, 0);
   }
@@ -1286,12 +1424,15 @@ static DWORD WINAPI writer(LPVOID p)
                                   (unsigned)g_pl_st[PS_MAP], (unsigned)g_pl_st[PS_MISS],
                                   (unsigned)((uint64_t)g_pl_st[PS_LASTMISS] >> 32), (unsigned)g_pl_st[PS_LASTMISS], (unsigned)g_pl_st[PS_GUARD],
                                   (unsigned)g_pl_x[0], (unsigned)g_pl_x[1], (unsigned)g_pl_x[2]);
+    if (g_pl_cave) n += wsprintfA(b + n, "awards' candidates (Team of the Month): %s, %u of %u; past 65534 by id %u, not found %u\r\n",
+                                  g_pl_totm_on ? "hooked" : "NOT hooked (site not the game's)", g_pl_totm_n ? *g_pl_totm_n : 0, g_pl_cap,
+                                  (unsigned)g_pl_totm[0], (unsigned)g_pl_totm[1]);
     if (g_ctx) n += wsprintfA(b + n, "slot reads %u, past 16 bits %u, two candidates %u, tie %u, other competition's twin %u, stale slot %u\r\n",
                               (unsigned)g_slot, (unsigned)g_slot_hi, (unsigned)g_slot_amb, (unsigned)g_slot_tie, (unsigned)g_slot_other,
                               (unsigned)g_slot_stale);
     if (g_mask == 0xffffffffu)
       n += wsprintfA(b + n, "twins %s, schedules +0x%x club %u: both live %u, user picked high %u, both user's %u, neither %u\r\n",
-                     g_twins ? "on" : "off", g_sched, g_blk ? user_club(g_blk) : 0, (unsigned)g_both,
+                     g_twins ? "on" : "off", g_sched, g_blk ? (unsigned)g_user_seen : 0, (unsigned)g_both,
                      (unsigned)g_user_hi, (unsigned)g_user_amb, (unsigned)g_user_none);
     if (g_mask == 0xffffffffu)
       n += wsprintfA(b + n, "current match %u (%s): its low word looked up from the context %u, after-match sites %u, the low twin itself %u; strip list %s\r\n",

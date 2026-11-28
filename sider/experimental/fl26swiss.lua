@@ -947,6 +947,27 @@ function m.init(ctx)
         for i, L in ipairs(world) do wbuf[i - 1] = L.id end
         ffi.cast("fl26_swiss_access_t", pw)(wbuf, #world)
       end
+      -- the leagues below a top division: a Libertadores stand-in is taken from them last
+      -- (FL Testovi 23.11.2026: Fortaleza, of Brazil's second division, in the qualifying)
+      -- A league of the game has no line of its own: its tier is one above the tier of the
+      -- world's league whose above= it is (Brasileirao Serie B, reg 163: Serie C's above=163, tier=3)
+      local pt = ffi.C.GetProcAddress(h, "fl26_swiss_tiers")
+      if pt ~= nil then
+        local tier, ids = {}, {}
+        for _, L in ipairs(world) do
+          if L.tier and not tier[L.id] then tier[L.id] = L.tier; ids[#ids + 1] = L.id end
+        end
+        for _, L in ipairs(world) do
+          if L.above and L.tier and L.tier > 1 and not tier[L.above] then
+            tier[L.above] = L.tier - 1; ids[#ids + 1] = L.above
+          end
+        end
+        local tbuf = ffi.new("uint16_t[?]", math.max(2 * #ids, 2))
+        for i, id in ipairs(ids) do
+          tbuf[2 * i - 2], tbuf[2 * i - 1] = id, tier[id]
+        end
+        ffi.cast("fl26_swiss_access_t", pt)(tbuf, #ids)
+      end
       -- the league-phase draw keeps clubs of one country apart: which country each league slot is
       local pn = ffi.C.GetProcAddress(h, "fl26_swiss_nations")
       if pn ~= nil then

@@ -415,18 +415,21 @@ def built(B, base, game, log):
     import playeredit as PE
     span = slice(PE.P_NAME, PE.P_NAME + PE.P_NAME_LEN * PE.P_NAME_SLOTS)
 
-    def placeholder(rec):
-        return bytes(rec[PE.P_NAME:PE.P_NAME + 4]) == b"FL P"
+    fa = set(player_ids(game, "_FL26RtA").get("fillers") or [])
+    fc = set(player_ids(game, "_FL26RtC").get("fillers") or [])
 
-    def masked(rec):
-        return rec[:span.start] + rec[span.stop:] if rec and placeholder(rec) else rec
-    pdiff = [pid for pid in mine if masked(ra_.get(pid)) != masked(rc_.get(pid))]
+    def placeholder(pid, rec):
+        return pid in fa or pid in fc or bytes(rec[PE.P_NAME:PE.P_NAME + 4]) == b"FL P"
+
+    def masked(pid, rec):
+        return rec[:span.start] + rec[span.stop:] if rec and placeholder(pid, rec) else rec
+    pdiff = [pid for pid in mine if masked(pid, ra_.get(pid)) != masked(pid, rc_.get(pid))]
     renamed = [pid for pid in mine if ra_.get(pid) != rc_.get(pid) and pid not in pdiff]
     ok("one league out: those players' records the same, byte for byte (%d)%s"
        % (len(mine), ": %d differ" % len(pdiff) if pdiff else ""), not pdiff)
     if renamed:
-        NOTES.append("one league out: %d placeholder players (no name in the recipe) keep their ids but are "
-                     "numbered again (FL P%%05d counts in Build order, mkplayers): e.g. %s -> %s"
+        NOTES.append("one league out: %d filler players (no name in the recipe) keep their ids but are "
+                     "named again (a filler's name follows his id and nationality): e.g. %s -> %s"
                      % (len(renamed), PE.cstr(ra_[renamed[0]][span][:PE.P_NAME_LEN]),
                         PE.cstr(rc_[renamed[0]][span][:PE.P_NAME_LEN])))
     tr_a, tr_c = team_records(B, game, "_FL26RtA"), team_records(B, game, "_FL26RtC")

@@ -7,10 +7,10 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea,
                                QSizePolicy, QVBoxLayout, QWidget)
 
-from .. import backups, checks, installer, modfix, theme
+from .. import backups, checks, installer, modfix, theme, worlds as WL
 from ..i18n import _
 from .restore import reason_text
-from ..ui import Page, Stat
+from ..ui import Page, Stat, shown_world
 
 STATE_WORD = {"ok": "OK", "warn": "LOOK", "err": "FIX"}
 
@@ -359,6 +359,18 @@ class Overview(Page):
         self.recent_rows.addWidget(line)
 
     # ---- refresh ----
+    @staticmethod
+    def _changed_since(kept, r):
+        """the leagues or edits of recipe r are not those of Build's copy at kept (True when it
+        cannot be read)"""
+        try:
+            from .. import filecache
+            old = filecache.json_file(kept)
+            return json.dumps(old.get("leagues"), sort_keys=True) != json.dumps(r.get("leagues"), sort_keys=True) \
+                or json.dumps(old.get("edits"), sort_keys=True) != json.dumps(r.get("edits"), sort_keys=True)
+        except (OSError, ValueError):
+            return True
+
     def refresh(self):
         g = self.app.game
         P = self.app.project
@@ -371,8 +383,7 @@ class Overview(Page):
             mine = r.get("world") == w
             names = [L["name"] for L in r["leagues"]] if mine else []
             zipped = installer.ready_world(g, w)
-            recs = installer.installed_as(g.sider_dir, w) if zipped else []
-            pack = recs[-1].get("name", "") if recs else ""
+            pack = WL.pack_name(g, w, r)          # "GigaPack 1.0" also once made editable (worlds.pack_name)
             self.l_eyebrow.setText("● " + _("IN THE GAME NOW"))
             self.l_world.setText(pack or w)
             self.l_source.setText(_("From zip") if zipped else _("Built here"))
@@ -380,7 +391,7 @@ class Overview(Page):
             self.l_source.show()
             built = os.path.join(g.livecpk_dir, w)
             when = time.strftime("%d.%m. %H:%M", time.localtime(os.path.getmtime(built))) if os.path.isdir(built) else "?"
-            st["world"].set(w, "info", _("The world switched on in the game"))
+            st["world"].set(pack or w, "info", _("The world switched on in the game") + "\nlivecpk\\" + w)
             st["world"].setVisible(bool(pack) and pack != w)
             if mine:
                 from leaguebuilder import new_club_count
@@ -418,13 +429,10 @@ class Overview(Page):
         changed = True
         # (a ready world never asks: its copy can be 255 MB, 3 s of reading for nothing)
         if os.path.exists(kept) and not any(installer.ready_world(g, w) for w in live):
-            try:
-                from .. import filecache
-                old = filecache.json_file(kept)
-                changed = json.dumps(old.get("leagues"), sort_keys=True) != json.dumps(r.get("leagues"), sort_keys=True) \
-                    or json.dumps(old.get("edits"), sort_keys=True) != json.dumps(r.get("edits"), sort_keys=True)
-            except (OSError, ValueError):
-                pass
+            if P.same_as_file(kept):    # the open recipe is that file: nothing to read
+                changed = False
+            else:
+                changed = self._changed_since(kept, r)
         ready = [w for w in live if installer.ready_world(g, w)]
         self.b_build.setVisible(not ready)
         self.b_eu.setVisible(not ready)
@@ -435,7 +443,7 @@ class Overview(Page):
             # 0.2.4: a world installed from a zip is built already; Build would switch it off
             self.l_changes.setText(_("Ready to play"))
             self.l_changes_detail.setText(_("%s is a ready world, installed from a zip: nothing to build. "
-                                            "Press Start the game and start a new Master League.") % ready[0])
+                                            "Press Start the game and start a new Master League.") % shown_world(self.app, ready[0]))
         elif not r["leagues"] and not r.get("edits"):
             self.l_changes.setText(_("Nothing to build yet"))
             self.l_changes_detail.setText(_("Add a league or change one of the game's on the Leagues page."))
@@ -529,7 +537,7 @@ class Overview(Page):
             t = h["time"]
             when = "%s.%s. %s:%s" % (t[6:8], t[4:6], t[9:11], t[11:13])
             # in the window's language, as Restore points says it (09.11.: "Switch on: scoreboards map" in Spanish)
-            self._change(when, reason_text(h.get("reason")) or h["file"])
+            self._change(when, reason_text(h.get("reason"), lambda x: shown_world(self.app, x)) or h["file"])
         if not hist:
             self.recent_rows.addWidget(_label(_("Nothing changed yet."), "subtle"))
 

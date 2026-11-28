@@ -154,21 +154,24 @@ def sandbox_calls():
     """every module we ship, its comments and strings left out: the calls sider's env does not have"""
     import glob
     bad = []
-    for f in sorted(glob.glob(os.path.join(os.path.dirname(MOD), "*.lua"))):
+    # sider/ too (21.11.: only experimental/ was read), and next(), which the env lacks as well:
+    # fl26catlist.lua's init stopped on it ("attempt to call global 'next'", ticket 1570443669616730192)
+    sider = os.path.dirname(os.path.dirname(MOD))
+    for f in sorted(glob.glob(os.path.join(sider, "*.lua")) + glob.glob(os.path.join(sider, "experimental", "*.lua"))):
         src = open(f, encoding="utf-8", errors="replace").read()
         src = re.sub(r"--\[(=*)\[.*?\]\1\]", "", src, flags=re.S)
         for line in src.splitlines():
             line = re.sub(r'"(?:[^"\\]|\\.)*"', '""', line)
             line = re.sub(r"'(?:[^'\\]|\\.)*'", "''", line)
             line = line.split("--", 1)[0]
-            if re.search(r"(?<![\w.:])(pcall|xpcall|require)\s*[(\"'{]", line):
+            if re.search(r"(?<![\w.:])(pcall|xpcall|require|next)\s*[(\"'{]", line):
                 bad.append("%s: %s" % (os.path.basename(f), line.strip()[:90]))
     return bad
 
 
 def main():
     bad = sandbox_calls()
-    ok("no module we ship calls pcall, xpcall or require (sider's module env has none)%s"
+    ok("no module we ship calls pcall, xpcall, require or next (sider's module env has none)%s"
        % ("" if not bad else ": " + "; ".join(bad[:5])), not bad)
     if runtime() is None:
         src = open(MOD, encoding="utf-8").read()

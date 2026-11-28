@@ -4,7 +4,7 @@ Every page edits app.project.recipe (modstudio/project.py); leaguebuilder.py doe
 """
 import csv, html, io, json, os, re
 
-from PySide6.QtCore import Qt, QSize, QTimer
+from PySide6.QtCore import Qt, QObject, QSize, QTimer, Signal
 from PySide6.QtGui import QPixmap, QImage, QColor, QBrush, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QFrame,
                                QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
@@ -30,7 +30,7 @@ from ..competition_catalog import set_modern_mode, MODERN_WARNING
 from .. import qualification_data as Q
 from ..backups import snapshot
 from ..ui import Fold, Page, section, hint, row, ask, error, info, run_job, helpmark, helped, can_write, denied_box, denied
-from ..ui import save_switch, save_note, in_steps, next_turn
+from ..ui import save_switch, save_note, in_steps, next_turn, shown_world
 from ..project import is_27
 
 EURO_WORLD = "_FL26Euro"
@@ -187,6 +187,30 @@ def _pixmap(path, size, kit, st=None):
         return None
 
 
+def drop_zone_borders(leagues, gone):
+    """B537 (28.11.2026, rc0411c D3b): Remove of NB II took "above" off the NB III groups but left
+    their zone_border, and Build stopped on "zone_border is for a group of a division" until each
+    group was put right by hand. After a Remove a zone_border goes where it can no longer be one:
+    on a league that is no group of a division any more (no league above, or none other under it),
+    and the entries that send a club to a league that was removed."""
+    gone = {str(n).strip().lower() for n in gone}
+    for L in leagues:
+        zb = L.get("zone_border")
+        if not zb:
+            continue
+        up = L.get("above")
+        if up in (None, "") or not any(q is not L and q.get("above") == up for q in leagues):
+            L.pop("zone_border")
+            continue
+        if isinstance(zb, list):
+            keep = [e for e in zb if not (isinstance(e, dict) and str(e.get("to", "")).strip().lower() in gone)]
+            if len(keep) != len(zb):
+                if keep:
+                    L["zone_border"] = keep
+                else:
+                    L.pop("zone_border")
+
+
 def europe_text(L):
     return ", ".join((_("cup winner") if int(pos) == B.CUP_WINNER else str(pos)) + " " + SHORT.get(comp, comp)
                      for pos, comp in sorted(L.get("europe") or [], key=lambda e: (int(e[0]) == B.CUP_WINNER, e[0])))
@@ -275,6 +299,26 @@ class LineageAsk(B.BuildError):
         self.ask = ask
 
 
+class MainAsk(QObject):
+    """fn(x) on the window's thread, called from a worker that waits for its answer (B533: Build's
+    Retire question while the build process waits). Made on the window's thread; called from a
+    worker only (from the window's own thread a blocking queued call would wait for itself)"""
+    asked = Signal(object)
+
+    def __init__(self, fn):
+        super().__init__()
+        self.fn, self.answer = fn, None
+        self.asked.connect(self._run, Qt.BlockingQueuedConnection)
+
+    def _run(self, x):
+        self.answer = self.fn(x)
+
+    def __call__(self, x):
+        self.answer = None
+        self.asked.emit(x)
+        return self.answer
+
+
 def plan_of(r, base, game, src=None, warn=False):
     """leaguebuilder.plan of the recipe r; the leagues of the last Build keep their ids (a career, Kit
     Server and scoreboard maps hold them). No window work: it runs in a worker (BuildPage.plan_bg).
@@ -288,6 +332,7 @@ def plan_of(r, base, game, src=None, warn=False):
         raise LineageAsk(str(e), e)
     except idledger.LedgerError as e:
         raise B.BuildError(str(e))
+    idledger.keep_found(path, led, game.livecpk_dir if game.ok() else None, notes)   # 21.11.: the zip's, for the next Build
     if led is None:
         pl = B.plan(r, base, built_plan(game, r["world"]))
     else:
@@ -368,6 +413,85 @@ def built_logo(project, L):
         return world_logo(world_dir(g, world), built_league(g, world, L).get("cid")) if g else None
     except (OSError, ValueError, AttributeError, TypeError):
         return None
+
+
+_COPIES = {}        # plan path: (its stamp, {picture path: [world-folder files]}) (world_copy)
+_COPIES_WAIT = {}   # plan path: [then, ...] waiting for the worker that makes it
+
+
+def world_copies(g, world, base, then=None):
+    """{picture path: [the world-folder files the last Build made of it]} of every picture of the
+    last Build's plan that is not on this PC (leaguebuilder.picture_jobs missing=), or None while
+    the plan is read or this is made: then() runs on the window's thread when it is there"""
+    import threading
+    if not world or not g or not g.ok():
+        return None
+    path = os.path.join(g.livecpk_dir, world, "leaguebuilder-plan.json")
+    st = filecache.stamp(path)
+    have = _COPIES.get(path)
+    if have is not None and have[0] == st:
+        return have[1]
+    if st is None:
+        return None
+    if threading.current_thread() is not threading.main_thread():
+        then = None
+    if then is not None:
+        if path in _COPIES_WAIT:
+            if then not in _COPIES_WAIT[path]:
+                _COPIES_WAIT[path].append(then)
+            return None
+        pl = built_plan(g, world, then=lambda: world_copies(g, world, base, then))
+        if pl is None:
+            return None
+        _COPIES_WAIT[path] = [then]
+
+        def make(_progress):
+            _COPIES[path] = (st, _copies_of(pl, base))
+
+        def over(*_a):
+            for fn in _COPIES_WAIT.pop(path, []):
+                try:
+                    fn()
+                except Exception:
+                    pass
+        run_job(make, over, over)
+        return None
+    pl = built_plan(g, world)
+    if pl is None:
+        return None
+    _COPIES[path] = (st, _copies_of(pl, base))
+    return _COPIES[path][1]
+
+
+def _copies_of(pl, base):
+    missing = {}
+    try:
+        B.picture_jobs(pl, base, lambda *a: None, None, missing)
+    except Exception:                    # an old plan without a key it now reads: nothing shown
+        pass
+    return missing
+
+
+def world_copy(project, path, then=None):
+    """the world folder's own copy of picture `path` when the file is not on this PC (a world from
+    a zip names its maker's files, "source/d004/...", installer.no_local_paths), else None. Build
+    keeps that copy (leaguebuilder.have_picture), so Mod Studio shows it in the picture's place
+    (antonimus 26.11.: AFC Challenge League's logo on Cups said "(file moved or deleted)").
+    then: as world_copies, for a plan not read yet"""
+    if not path or os.path.exists(path) or project is None:
+        return None
+    g = getattr(getattr(project, "app", None), "game", None)
+    world = (getattr(project, "recipe", None) or {}).get("world")
+    try:
+        copies = world_copies(g, world, getattr(project, "base", None), then)
+        wdir = world_dir(g, world)
+    except (OSError, ValueError, AttributeError, TypeError):
+        return None
+    for rel in (copies or {}).get(path) or ():
+        p = os.path.join(wdir, *rel.split("/"))
+        if os.path.isfile(p):
+            return p
+    return None
 
 
 def select_team_text(L, b, plan):
@@ -483,9 +607,14 @@ class PictureField(QWidget):
     """a picture file: a preview, Pick and Clear. compact: one line for a table cell -- the buttons
     side by side and an empty preview that says what it means in its tooltip"""
 
-    def __init__(self, value=None, size=72, empty="(made for you)", compact=False, kept=None):
+    def __init__(self, value=None, size=72, empty="(made for you)", compact=False, kept=None, project=None):
         super().__init__()
         self.path, self.size, self.empty, self.compact = value or None, size, empty, compact
+        # project: the world's copy is found by itself (world_copy), on every page with a picture
+        # of a world from a zip, not on Leagues alone (antonimus 26.11., mato: "intuitivnije")
+        self.project = project
+        if kept is None and project is not None:
+            kept = world_copy(project, self.path, then=self._found)
         # the copy the built world has of the picture (world_logo): a world from a zip names its
         # maker's files ("source/d004/...", installer.no_local_paths), which are on no other PC;
         # Build keeps the world's own copy then (leaguebuilder.have_picture), so it is shown in
@@ -502,7 +631,21 @@ class PictureField(QWidget):
         self.view.setObjectName("picview")
         if not QApplication.instance().styleSheet():           # a dialog of a test, no theme
             self.view.setStyleSheet("border: 1px solid %s; background: %s;" % (theme.BORDER, theme.PANEL))
-        h.addWidget(self.view)
+        self.note = None
+        if compact:
+            h.addWidget(self.view)
+        else:                                # under the preview: whose picture it shows
+            pv = QVBoxLayout()
+            pv.setSpacing(2)
+            pv.addWidget(self.view)
+            self.note = QLabel()
+            self.note.setObjectName("hint")
+            self.note.setWordWrap(True)
+            self.note.setFixedWidth(max(size + 8, 96))
+            self.note.hide()
+            pv.addWidget(self.note)
+            pv.addStretch(1)
+            h.addLayout(pv)
         v = QHBoxLayout() if compact else QVBoxLayout()
         b1 = QPushButton(_("Pick picture..."))
         b1.clicked.connect(self.pick)
@@ -535,24 +678,55 @@ class PictureField(QWidget):
         if self.changed:
             self.changed()
 
+    def open_path(self, path, project=None):
+        """the field opened anew on `path` (a row of a list chosen): the world's own copy of it as
+        well, when the file is not on this PC (Cups > Continental, antonimus 26.11.)"""
+        self.path = self.was = path or None
+        if project is not None:
+            self.project = project
+        self.kept = world_copy(self.project, self.path, then=self._found) if self.project is not None else None
+        self.show_it()
+
+    def _found(self):
+        """the plan is read: the world's copy now, if the field still shows the picture it opened with"""
+        try:
+            if self.kept is None and self.path and self.path == self.was:
+                self.kept = world_copy(self.project, self.path)
+                if self.kept:
+                    self.show_it()
+        except RuntimeError:                 # the dialog is closed already
+            pass
+
+    def say(self, text, tip):
+        if self.note is not None:
+            self.note.setText(text)
+            self.note.setVisible(bool(text))
+        self.view.setToolTip(tip)
+
     def show_it(self):
         pm = pixmap(self.path, self.size)
         if not pm and self.kept and self.path and self.path == self.was and not os.path.exists(self.path):
             pm = pixmap(self.kept, self.size)
             if pm:
                 self.view.setPixmap(pm)
-                self.view.setToolTip(_("The world's own copy: %s is not on this PC") % self.path)
+                self.say(_("the world's own"),
+                         _("The world's own picture. Its original file (%s) is not on this PC; Build keeps "
+                           "this picture. Pick picture... to use another one.") % self.path)
                 return
-        if self.kept:                           # Pick or Clear after the world's own copy: not its tooltip
-            self.view.setToolTip("")
+        self.say("", "")
         if pm:
             self.view.setPixmap(pm)
+            self.view.setToolTip(self.path or "")
         else:
             self.view.setPixmap(QPixmap())
+            gone = bool(self.path) and not os.path.exists(self.path)
             say = (_(self.empty) if not self.path else
-                   _("(not readable)") if os.path.exists(self.path) else _("(file moved or deleted)"))
+                   _("(not readable)") if not gone else _("(not on this PC)"))
+            tip = (_("The picture's file (%s) is not on this PC. Build keeps the world's own picture if it "
+                     "has one, else it draws one. Pick picture... to use another one.") % self.path
+                   if gone else self.path or "")
             self.view.setText("" if self.compact else say)
-            self.view.setToolTip(self.path or say if self.compact else self.path or "")
+            self.view.setToolTip((tip or say) if self.compact else tip)
             self.view.setWordWrap(True)
 
 
@@ -568,7 +742,8 @@ class CompetitionLogoVariant(PictureField):
         super().show_it()
         preview = self.view.pixmap()
         if preview is None or preview.isNull():
-            self.view.setText(_("Default") if not self.path else _("Unavailable"))
+            self.view.setText(_("Default") if not self.path else
+                              _("Not on this PC") if not os.path.exists(self.path) else _("Unavailable"))
 
 
 OWN_CUP_KEYS = ("cup", "supercup", "league_cup")
@@ -834,7 +1009,7 @@ class Dialog(QDialog):
             c = room.center()
         x = max(room.left(), min(c.x() - w // 2, room.right() - w))
         y = max(room.top() + 30, min(c.y() - h // 2, room.bottom() - h))
-        self.move(x, y)
+        QWidget.move(self, x, y)       # not self.move: UefaRankDialog and LeagueOrderDialog have a move(d) of their own
 
     def finish(self):
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
@@ -859,6 +1034,39 @@ class Dialog(QDialog):
 
     def ok(self):
         self.accept()
+
+
+class LongBox(Dialog):
+    """a message with a list too long for a QMessageBox: the text scrolls, the buttons stay on the
+    screen. antonimus_ 27.11.2026 (0.4.1c): GigaPack 1.0 with ~160 leagues taken out -- the Build's
+    "would break the careers" box listed leagues, cups, clubs and players, grew taller than the
+    screen, and "Retire these and go on" sat under its bottom edge. yes: the accept button's text
+    (with Cancel), or None for a box with OK only. Enter presses yes (or OK), Esc is Cancel."""
+
+    def __init__(self, parent, title, text, yes=None):
+        super().__init__(parent, title)
+        self.yes = yes
+        label = QLabel(text)
+        label.setWordWrap(True)
+        label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        label.setMinimumWidth(560)
+        self.form.addRow(label)
+
+    def ask(self):
+        bb = QDialogButtonBox()
+        if self.yes:
+            go = bb.addButton(self.yes, QDialogButtonBox.AcceptRole)
+            bb.addButton(QDialogButtonBox.Cancel).setText(_("Cancel"))
+        else:
+            go = bb.addButton(QDialogButtonBox.Ok)
+            go.setText(_("OK"))
+        go.setDefault(True)
+        QTimer.singleShot(0, go.setFocus)   # once shown: before, the scroll area takes the focus
+        bb.accepted.connect(self.accept)
+        bb.rejected.connect(self.reject)
+        self.add_buttons(bb)
+        self.fit()
+        return self.exec() == QDialog.Accepted
 
 
 def changed_players(c, newlife):
@@ -916,6 +1124,10 @@ class LeagueDialog(Dialog):
         self.league, self.orig = L, league
         self.name = QLineEdit(L.get("name", ""))
         self.form.addRow(_("Name"), self.name)
+        # _jibibi01 26.11.2026: a 48-character name was blank in Kick Off's list, and only Check said so
+        self.name_length = hint("")
+        self.form.addRow("", self.name_length)
+        self.name.textChanged.connect(self.name_length_state)
         self.country = QComboBox()
         self.country.setEditable(True)
         for label, _n in B.country_choices(project.countries):
@@ -1093,9 +1305,9 @@ class LeagueDialog(Dialog):
                 w.setEnabled(k == "places")
         self.promo_kind.currentIndexChanged.connect(promo_state)
         promo_state()
-        self.logo = PictureField(L.get("logo"), kept=built_logo(project, league))
+        self.logo = PictureField(L.get("logo"), kept=built_logo(project, league), project=project)
         self.form.addRow(_("Logo"), self.logo)
-        self.flag = PictureField(L.get("flag"), 72, "(the game's own)")
+        self.flag = PictureField(L.get("flag"), 72, "(the game's own)", project=project)
         self.flag.setToolTip(_("Your own picture of the country's flag. It replaces the game's flag of that "
                                "country everywhere (Select Team, players' nationality) while the world is on; "
                                "leave it empty to keep the game's own."))
@@ -1164,11 +1376,11 @@ class LeagueDialog(Dialog):
         self.fl27_note = hint(_("The third cup, the cups' own days and a third division of a new country in its "
                                 "national cup are new in FL 2027; FL26 keeps its cups as they are."))
         self.form.addRow("", self.fl27_note)
-        self.cup_logo = PictureField(L.get("cup_logo"), 48)
-        self.supercup_logo = PictureField(L.get("supercup_logo"), 48)
-        self.lcup_logo = PictureField(L.get("league_cup_logo"), 48)
-        self.trophy_logo = PictureField(L.get("trophy_logo"), 48)
-        self.po_logo = PictureField(L.get("playoff_logo"), 48)
+        self.cup_logo = PictureField(L.get("cup_logo"), 48, project=project)
+        self.supercup_logo = PictureField(L.get("supercup_logo"), 48, project=project)
+        self.lcup_logo = PictureField(L.get("league_cup_logo"), 48, project=project)
+        self.trophy_logo = PictureField(L.get("trophy_logo"), 48, project=project)
+        self.po_logo = PictureField(L.get("playoff_logo"), 48, project=project)
         self.form.addRow(_("Cup logos"), row(QLabel(_("Cup")), self.cup_logo, QLabel(_("Super cup")),
                                              self.supercup_logo, QLabel(_("League cup")), self.lcup_logo,
                                              QLabel(_("Third cup")), self.trophy_logo,
@@ -1249,12 +1461,25 @@ class LeagueDialog(Dialog):
         """the game's name of the country picked or typed ("South Korea" -> "Republic of Korea")"""
         return B.country_of(self.country.currentText(), self.project.countries)
 
+    def name_length_state(self, *_a):
+        """how many characters of the name Kick Off's league list shows (B.LONGEST_NAME); clubs in no
+        league have no list of their own, so nothing is said for them"""
+        n = len(self.name.text().strip())
+        long = n > B.LONGEST_NAME
+        self.name_length.setText((_("%d characters: Kick Off shows at most %d, a longer name is blank there")
+                                  if long else _("%d of %d characters")) % (n, B.LONGEST_NAME))
+        self.name_length.setProperty("state", "err" if long else "")
+        self.name_length.style().unpolish(self.name_length)
+        self.name_length.style().polish(self.name_length)
+        self.form.setRowVisible(self.name_length, not self.is_others())
+
     def exhibition_state(self):
         """an exhibition league stands alone: the division, the cups, Europe and a split go grey;
         clubs in no league have none of a league's things at all"""
         loose = self.is_others()
         if loose:
             self.exhibition.setChecked(False)
+        self.name_length_state()
         self.form.setRowVisible(self.others_cupmode, self.others.currentData() == "europe")
         for w in (self.exhibition, self.rr, self.legs, self.slegs, self.groups, self.glegs, self.exchange,
                   self.relegate, self.promo_kind, self.logo, self.cup_name, self.supercup_name, self.lcup_name, self.cup_logo, self.supercup_logo,
@@ -1405,6 +1630,10 @@ class LeagueDialog(Dialog):
             if not L["game_clubs"]:
                 L.pop("game_clubs")
         places = self.europe.places()
+        if places and self.above.currentData() is not None:
+            error(self, "League", _("European places are for the country's top division only: this league is "
+                                    "under another one. Press Clear at Europe, or set Division to (top division)."))
+            return
         bad = B.europe_problems(L["clubs"], places, bool(L.get("cup")))
         if bad:
             error(self, "League", _("European places: %s") % "; ".join(tr(b) for b in bad))
@@ -1752,6 +1981,7 @@ class ShirtColours(QWidget):
         parts = (words or "").split()
         self.pattern = parts[0] if parts else "plain"
         self.cols = [c for c in parts[1:3] if QColor(c).isValid()]
+        self.words, self.first = words or "", list(self.cols)
         h = QHBoxLayout(self)
         h.setContentsMargins(0, 0, 0, 0)
         self.btn = []
@@ -1786,6 +2016,11 @@ class ShirtColours(QWidget):
         self.set(cols)
 
     def value(self):
+        """the recipe's words; the colours not touched, the words as they were: 27.11.2026, OK in
+        Edit club wrote the second colour over a GigaPack club's third (its trim), and the next
+        Build made all 26,062 kit files again for a stadium given"""
+        if self.cols == self.first and len(self.cols) >= 2:
+            return self.words
         if len(self.cols) < 2:
             return ""
         return "%s %s %s %s" % (self.pattern, self.cols[0], self.cols[1], self.cols[1])
@@ -1811,7 +2046,7 @@ class ClubDialog(Dialog):
         self.form.addRow(_("Short name"), self.short)
         self.form.addRow("", hint(_("three letters or digits; Č, Ž, Đ ... become C, Z, D (the game's short "
                                     "names have no marks); empty = made from the name")))
-        self.crest = PictureField(crest)
+        self.crest = PictureField(crest, project=getattr(parent, "project", None))
         self.form.addRow(_("Crest"), self.crest)
         self.stadium, self.stadium_value = None, stadium
         if stadium is not None:            # its home stadium (Stadium Server)
@@ -2154,8 +2389,7 @@ class PreseasonDialog(Dialog):
         self._loading = True
         c = self.cups[i] if 0 <= i < len(self.cups) else {"name": "", "clubs": []}
         self.name.setText(c["name"])
-        self.logo.path = c.get("logo") or None
-        self.logo.show_it()
+        self.logo.open_path(c.get("logo"), self.project)
         for k, s in enumerate(self.slots):
             ref = c["clubs"][k] if k < len(c["clubs"]) else None
             j = s.findData(ref) if isinstance(ref, str) else -1
@@ -2238,7 +2472,8 @@ class CompetitionIdsDialog(Dialog):
         worlds = project.world_tables()
         db = worlds[0] if worlds else project.base
         self.rows = B.competition_ids(db, project.base)
-        where = (_("the world in the game (%s)") % project.live_worlds()[0]) if worlds else _("the game's tables")
+        where = ((_("the world in the game (%s)") % shown_world(getattr(parent, "app", None), project.live_worlds()[0]))
+                 if worlds else _("the game's tables"))
         self.v.insertWidget(0, hint(_("Every league and cup in %s. Regulation IDs are what scoreboards, kits and "
                                       "the competition maps of Sider ask for (sider.log calls them tournament_id), "
                                       "one for each stage; Competition ID is the game's own number for the "
@@ -2418,14 +2653,15 @@ class CompetitionNamesDialog(Dialog):
         self.name.setText(name)
         if self.logo:
             self.logo.setParent(None)
-        self.logo = PictureField(logo, 64, "(the game's own)" if kind == "game" else "(made for you)")
+        self.logo = PictureField(logo, 64, "(the game's own)" if kind == "game" else "(made for you)",
+                                 project=self._project)
         self.logo_box.addWidget(self.logo)
         c = self._entries[i]
         for mode, picture in self.variant_logos.items():
             self.variant_form.setRowVisible(picture, bool(c.confederation))
-            picture.path = self._catalog_module.identity(
-                {self._catalog_module.E.ROOT: self.emblems}, c, mode) if c.confederation else None
-            picture.show_it()
+            picture.open_path(self._catalog_module.identity(
+                {self._catalog_module.E.ROOT: self.emblems}, c, mode) if c.confederation else None,
+                self._project)                                             # the world's copy, as Logo
 
     def apply_to(self, recipe, commit=True):
         """Only changed fields; reject concurrent edits atomically, just like CUPS."""
@@ -2758,6 +2994,7 @@ class UefaRankDialog(Dialog):
     def __init__(self, parent, project):
         super().__init__(parent, "UEFA ranking")
         self.project = project
+        self.fl27 = is_27(getattr(getattr(project, "app", None), "game", None))
         on, off = uefakey.ranked(project.recipe, project.base)
         self.v.insertWidget(0, hint(_("Put the countries in order, strongest first (drag, or Up / Down); untick a "
                                       "league to give it no European place. OK gives every league its places by "
@@ -2821,7 +3058,7 @@ class UefaRankDialog(Dialog):
     def refresh(self, *_a):
         on, off = self.leagues()
         tiers = {}
-        _places, _seed, notes = uefakey.assign(on, tiers)
+        _places, _seed, notes = uefakey.assign(on, tiers, fl27=self.fl27)
         lines = [tr(l) for l in uefakey.table(on, tiers)]          # English in uefakey: "log" rules
         lines += ["", _("Not ranked, no European place: %s") % ", ".join(c["name"] for c in off)] if off else []
         lines += [""] + [tr(n) for n in notes] if notes else []
@@ -2829,7 +3066,7 @@ class UefaRankDialog(Dialog):
 
     def ok(self):
         on, off = self.leagues()
-        self.notes = uefakey.apply(self.project.recipe, on, off)
+        self.notes = uefakey.apply(self.project.recipe, on, off, fl27=self.fl27)
         self.accept()
 
 
@@ -3370,7 +3607,8 @@ class NewLeagues(BuilderPage):
         self.action("Add lower tier", self.add_lower, tip="A new league one division below the selected one: "
                     "same country, clubs and format, with promotion and relegation between the two")
         self.action("Edit", self.edit)
-        self.action("Remove", self.remove, "danger")
+        self.action("Remove", self.remove, "danger", tip="Several leagues at once: Ctrl+click or Shift+click "
+                    "them (Ctrl+A for all), then Remove or the Delete key")
         self.action("Pre-season cups", self.preseason, tip="Friendly knockouts of 4 or 8 invited clubs in "
                     "July, before the season")
         self.action("Cups of the game's countries", self.game_cups, tip="A league cup (the Carabao Cup) for "
@@ -3478,6 +3716,8 @@ class NewLeagues(BuilderPage):
         r = self.project.recipe
         self.world.setText(r.get("world", ""))
         cur = self.selected()
+        # antonimus_ 25.11.2026: after Remove the list jumped back to its top -- it stays where it was
+        top = self.tree.verticalScrollBar().value()
         self.tree.clear()
         items, boxes = [], []
         names = dict(self.project.parents)
@@ -3530,8 +3770,11 @@ class NewLeagues(BuilderPage):
         # combos: the rows on screen now, the rest while the window goes on answering
         self.tree.addTopLevelItems(items)
         in_steps(self, "places", boxes)
-        if cur is not None and cur < self.tree.topLevelItemCount():
-            self.tree.setCurrentItem(self.tree.topLevelItem(cur))
+        n = self.tree.topLevelItemCount()
+        if cur is not None and n:
+            # the row a removed league was on: the next league, or the last one
+            self.tree.setCurrentItem(self.tree.topLevelItem(min(cur, n - 1)))
+        self.tree.verticalScrollBar().setValue(top)
         clubs = sum(B.new_club_count(L) for L in r["leagues"])
         self.foot.setText(_("%d new leagues, %d new clubs.") % (len(r["leagues"]), clubs)
                           + ("   " + _("Saved in: %s") % self.project.path if self.project.path else ""))
@@ -3669,6 +3912,7 @@ class NewLeagues(BuilderPage):
             for L in leagues:
                 if L.get("above") in names:
                     L.pop("above")
+            drop_zone_borders(leagues, names)
             for name in names:
                 self.project.drop_league(name)
             self.project.touch()
@@ -4950,7 +5194,7 @@ class GameLeagues(BuilderPage):
             if e.get("logo") and not os.path.exists(e["logo"]):     # a world from a zip, as LeagueDialog
                 g = getattr(self.app, "game", None)
                 kept = world_logo(world_dir(g, self.project.recipe.get("world")), cid) if g else None
-            self.logo = PictureField(e.get("logo"), 64, "(the game's own)", kept=kept)
+            self.logo = PictureField(e.get("logo"), 64, "(the game's own)", kept=kept, project=self.project)
             self.logo_box.addWidget(self.logo)
         q = self.search.text().strip().lower()
         cl = self.project.game_cl
@@ -5092,12 +5336,14 @@ class AfterBuild(QDialog):
         top = QLabel(_("BUILD FINISHED · %d s") % info.get("secs", 0))
         top.setObjectName("eyebrow")
         v.addWidget(top)
-        t = QLabel(_("%s is installed.") % info["world"])
+        # 26.11.2026 (the exe test of 242959dd): the last place still saying "_FL26Megapack is installed."
+        shown = shown_world(getattr(parent, "app", None), info["world"])
+        t = QLabel(_("%s is installed.") % shown)
         t.setObjectName("bigtitle")
         t.setWordWrap(True)
         v.addWidget(t)
         running = info["running"] if "running" in info else Game.running()[0]   # (Build's worker asked)
-        steps = [("ok", _("World built"), info["world"]),
+        steps = [("ok", _("World built"), shown),
                  ("ok", _("Leagues and clubs"), _("%d leagues · %d new clubs") % (info["leagues"], info["clubs"])),
                  ("ok", _("Modules installed and switched on"), _("version %s") % VERSION),
                  ("ok", _("In the game"), _("switched on in sider.ini"))]
@@ -5513,7 +5759,7 @@ class Build(BuilderPage):
         ready = self.ready_live()
         if not ready:
             return False
-        w = ", ".join(ready)
+        w = ", ".join(shown_world(self.app, x) for x in ready)
         mine = self.project.recipe.get("world", "").strip()
         if mine not in ready:
             if not asks:
@@ -5527,8 +5773,8 @@ class Build(BuilderPage):
                               "Start the game and start a new Master League.\n\nBuild makes the world of your own "
                               "leagues and would switch %s off. To build your own leagues, put your own "
                               "world in the game first (My world > Activate), or remove the ready one "
-                              "(My world > More > Import a world zip > Remove).") % (w, w)
-             + "\n\n" + _("To change %s itself: My world > Make it editable...") % w)
+                              "(My world > More > Import a world zip > Remove).") % ((shown_world(self.app, w),) * 2)
+             + "\n\n" + _("To change %s itself: My world > Make it editable...") % shown_world(self.app, w))
         return True
 
     def refresh(self):
@@ -5556,7 +5802,7 @@ class Build(BuilderPage):
         self.pfaces.blockSignals(False)
         built = os.path.exists(os.path.join(g.livecpk_dir, w)) if g.ok() else False
         missing = B.modules_missing(g.folder) if g.ok() else []
-        bits = [_("World %s: %s") % (w, _("built") if built else _("not built yet"))]
+        bits = [_("World %s: %s") % (shown_world(self.app, w), _("built") if built else _("not built yet"))]
         if g.ok():
             # (the same answer as the box at the top: this line said "installed" beside "3 older"
             # there, it only looked at sider.ini; UI tour 11.11.)
@@ -5578,14 +5824,15 @@ class Build(BuilderPage):
         self.what.setText(html.escape(self.file_text(w), quote=False))
         mine = r.get("world", "").strip()
         ready = [x for x in self.ready_live() if x == mine]      # B60: only the ready world itself
+        seen = [shown_world(self.app, x) for x in ready]          # "GigaPack 1.0", not _FL26Megapack (26.11.)
         for b in self.steps[1:4] + [self.b_all]:          # plan, build, switch on, Build and install
             b.setEnabled(not ready)
-            b.setToolTip(_("Off: %s is a ready world from Import your world. It is built already.") % ", ".join(ready)
+            b.setToolTip(_("Off: %s is a ready world from Import your world. It is built already.") % ", ".join(seen)
                          if ready else "")
         if ready:
             bits.insert(0, _("%s came from a zip and is built already: no Build needed. To play it, press Activate "
                              "on its card, then Start the game. Changes made on the tabs do not reach a zip world "
-                             "yet.") % ", ".join(ready))
+                             "yet.") % ", ".join(seen))
         self.state.setText("   ·   ".join(bits))
         self.app.update_world_bar()
 
@@ -5646,6 +5893,10 @@ class Build(BuilderPage):
             self.out.clear()
             self.say(_("error: %s") % tr(str(e)))
             self.show_problems(e)
+            if not getattr(e, "problems", None):
+                # B533 (27.11.2026, rc0411c D3b: a league taken out of the GigaPack, then Build and install
+                # "did nothing" -- the plan's error was only in the log, under the page's fold): a box
+                error(self, "Build", _("Build did not start:") + "\n\n" + tr(str(e)))
         try:
             args = self.plan_args()
         except B.BuildError as e:
@@ -5998,7 +6249,41 @@ class Build(BuilderPage):
         run_job(job, done=lambda r: finish(err=r), failed=failed, progress=said)
 
     def ask_retire(self, e):
-        """a Build stopped because it would drop ids the careers of the world's last shared version
+        """the Retire question after a Build stopped on the ids (retire_box), and Build again"""
+        if getattr(self, "_ledger_asked", False):
+            self._ledger_asked = False    # asked while the Build ran (retire_now): not twice
+            return
+        entries = self.retire_box(e, _("Retire these and Build again"))
+        if entries is None:
+            return
+        import idledger
+        added = idledger.add_retire(self.project.recipe, entries)
+        self.project.touch()
+        self.say(_("%d ids retired in the recipe (id_retire).") % added)
+        self.do_build()
+
+    def retire_now(self, e):
+        """B533 (27.11.2026): the Retire question while the build process waits (apart.build
+        ask_ledger, on the window's thread through MainAsk). Retire: the ids go into the recipe and
+        the same Build goes on -- the recipe's id_retire back to it; else None (the Build stops)"""
+        import copy, idledger
+        self._ledger_asked = True
+        entries = self.retire_box(e, _("Retire these and go on"))
+        if entries is None:
+            return None
+        added = idledger.add_retire(self.project.recipe, entries)
+        self.project.touch()
+        self.say(_("%d ids retired in the recipe (id_retire).") % added)
+        return copy.deepcopy(self.project.recipe.get(idledger.RETIRE_KEY) or {})
+
+    def ledger_asker(self):
+        """the ask_ledger of apart.build for one Build (made here, on the window's thread)"""
+        self._ledger_asked = False
+        self._asker = MainAsk(self.retire_now)
+        return self._asker
+
+    def retire_box(self, e, button):
+        """the entries to retire, or None: a Build stopped because it would drop ids the careers of the world's last shared version
         hold (leaguebuilder.LedgerProblems, idledger.py): which ones, and a button that writes them
         into the recipe's id_retire list -- those careers lose them (the game shows an empty place
         for a player who went) -- so the next Build goes through"""
@@ -6008,12 +6293,15 @@ class Build(BuilderPage):
         lines = tr("\n".join(idledger.problem_lines(gone, 12)))
         version = e.version or _("the version you shared last")
         entries = idledger.retire_entries(gone, _("retired at the Build of %s") % datetime_today())
-        fixed = {k: v for k, v in gone.items() if k == "reused" or any(why != "gone" for _k, _w, why in v)}
+        # only the ids that cannot be retired: listed alone, not among the hundreds that are just gone
+        # (21.11.2026: GigaPack 1.0 with leagues taken out listed 181 cups, 178 of them gone)
+        fixed = {k: [x for x in v if not idledger.retirable(k, x[2])] for k, v in gone.items()}
+        fixed = {k: v for k, v in fixed.items() if v}
         if not entries or fixed:
-            error(self, "Build", _("This Build would change ids the careers of %s hold, and that cannot be "
-                                   "retired:\n\n%s\n\nPut them back as they were, then Build again.")
-                  % (version, tr("\n".join(idledger.problem_lines(fixed or gone, 12)))))
-            return
+            LongBox(self, "Build", _("This Build would change ids the careers of %s hold, and that cannot be "
+                                     "retired:\n\n%s\n\nPut them back as they were, then Build again.")
+                    % (version, tr("\n".join(idledger.problem_lines(fixed or gone, 12))))).ask()
+            return None
         big = [k for k in ("leagues", "cups", "clubs") if entries.get(k)]
         text = (_("This Build would break the careers of %s: %d of its ids are gone and the recipe does not "
                   "retire them.\n\n%s") % (version, n, lines))
@@ -6032,19 +6320,12 @@ class Build(BuilderPage):
                                "gives the whole squad new ids.") % (
                 len(mass), "; ".join("%s (%d/%d)" % (nm, k, had) for _t, nm, k, had in mass[:6]))
         text += "\n\n" + _("Otherwise put them back and Build again.")
-        box = QMessageBox(QMessageBox.Warning, _("Build"), text, QMessageBox.NoButton, self)
-        yes = box.addButton(_("Retire these and Build again"), QMessageBox.AcceptRole)
-        box.addButton(QMessageBox.Cancel)
-        box.exec()
-        if box.clickedButton() is not yes:
-            return
+        if not LongBox(self, "Build", text, button).ask():
+            return None
         if mass and not ask(self, "Build", _("Retire the players of %s anyway? Their careers lose them.")
                             % ", ".join(nm for _t, nm, _k, _h in mass[:6])):
-            return
-        added = idledger.add_retire(self.project.recipe, entries)
-        self.project.touch()
-        self.say(_("%d ids retired in the recipe (id_retire).") % added)
-        self.do_build()
+            return None
+        return entries
 
     def do_plan(self):
         if self.ready_blocks(asks=False):
@@ -6111,17 +6392,20 @@ class Build(BuilderPage):
             replace = True
         base = self.project.base
 
+        asker = [None]
+
         def kept_then(kept):
             # a copy of what is built, opened again at the next start (Project.keep_copy)
             if kept:
                 self.app.settings["last_recipe"] = kept
                 self.app.status(_("Your world is saved in %s") % kept)
+            asker[0] = self.ledger_asker()
             self.run(go, background=True)
 
         def go(log):
             log(B.describe(pl, base, game))
             log(_("building ..."))
-            apart.build(pl, base, game, replace, log)
+            apart.build(pl, base, game, replace, log, ask_ledger=asker[0])
             self.project.drop_names()
             log("\n" + _("Next: 3. Switch it on, then start the game."))
             note = database_note(self.project)
@@ -6151,7 +6435,7 @@ class Build(BuilderPage):
         if sw is None:
             return
         text = _("Build %s and put it in the game? Mod Studio's modules are installed too; sider.ini is "
-                 "backed up first.") % w
+                 "backed up first.") % shown_world(self.app, w)
         if sw.ask_text():
             text += "\n\n" + sw.ask_text()
         if not ask(self, "Build and install", text):
@@ -6168,7 +6452,7 @@ class Build(BuilderPage):
             B.install_modules(game, log=log)
             log(B.describe(pl, base, game))
             log(_("building ..."))
-            apart.build(pl, base, game, replace, log)
+            apart.build(pl, base, game, replace, log, ask_ledger=asker[0])
             self.switch_with_saves(sw, w, log)
             self.project.drop_names()
             info["secs"] = int(time.time() - info["t0"])
@@ -6190,10 +6474,13 @@ class Build(BuilderPage):
             next_turn(self.app.bus.ini_changed.emit)
             next_turn(lambda: AfterBuild(self, info).exec())
 
+        asker = [None]
+
         def kept_then(kept):
             if kept:
                 self.app.settings["last_recipe"] = kept
             info["t0"] = time.time()
+            asker[0] = self.ledger_asker()
             self.run(go, background=True, done=done)
         self.keep_copy_bg(kept_then, _("Saving your world"))
 
@@ -6212,10 +6499,11 @@ class Build(BuilderPage):
         sw = save_switch(self, self.app, w)
         if sw is None:
             return
-        text = _("Put %s in the game (switch it on in sider.ini)?") % w
+        text = _("Put %s in the game (switch it on in sider.ini)?") % shown_world(self.app, w)
         out = [x for x in self.project.live_worlds() if x != w] if world else []
         if out:
-            text += "\n\n" + _("%s goes out of the game; it stays on disk and in My world.") % ", ".join(out)
+            text += "\n\n" + _("%s goes out of the game; it stays on disk and in My world.") % ", ".join(
+                shown_world(self.app, x) for x in out)
         if sw.ask_text():
             text += "\n\n" + sw.ask_text()
         if ask(self, "Switch on", text):
@@ -6231,7 +6519,7 @@ class Build(BuilderPage):
                     save_note(self, sw)
                 if done:
                     done(ok)
-            self.run(go, background=True, after=over, busy=_("Switching %s on") % w)
+            self.run(go, background=True, after=over, busy=_("Switching %s on") % shown_world(self.app, w))
             return True
 
     def switch_with_saves(self, sw, w, log, redraw=False):
@@ -6436,4 +6724,4 @@ class Build(BuilderPage):
                  + ("\n\n" + _("A test zip: its ids are not kept as the version you shared last, and its number "
                                "is not given to another zip.") if trial else ""))
             keep()
-        self.run(go, background=True, done=done, busy=_("Exporting %s...") % w)
+        self.run(go, background=True, done=done, busy=_("Exporting %s...") % shown_world(self.app, w))

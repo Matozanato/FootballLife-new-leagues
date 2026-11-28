@@ -159,6 +159,30 @@ static int builder_runtime_conf(uint16_t id)
 static volatile uint32_t g_stat[8];
 /* Set by the season builder's include list, read by the door (see door_pre). */
 static volatile int g_euro_build = 0;
+/* the builder's include list was empty: League mode (or Cup mode) building the one competition
+   the player picked and its own pyramid -- there is no register_all after it (see door_rule) */
+static volatile int g_solo_build = 0;
+
+/* What the door does with a competition the builder asks about at creation (door_pre), the part
+   that touches no game memory.
+     DOOR_GAME            the game's own answer
+     DOOR_CALYR           refused: a January-December league of ours joins on day 41
+     DOOR_LATER           refused: ours, it enters through register_all instead
+   B530 (25.11.2026, foxsen_n, FL27 + GigaPack 1.0): League mode with the Austrian Bundesliga.
+   The builder came with an empty include list, asked the door about 232, 864, 351, 352, 946-948,
+   and we refused all six ("enters via register_all instead") -- but League mode has no
+   register_all after its build: "season end: 6 leagues ... (no table)", "flag off(232) clubs 0",
+   the game offered the next season at once and then a black screen. A Master League's creation
+   builder always lists the game's own leagues (70 ids on GigaPack, never 0), so an empty list is
+   the one-competition build of League/Cup mode, and there the door keeps the game's answer. */
+enum { DOOR_GAME = 0, DOOR_CALYR = 1, DOOR_LATER = 2 };
+static int door_rule(int ours, int at_builder, int calyr, int euro_build, int solo_build)
+{
+  if (!ours || !at_builder || solo_build) return DOOR_GAME;
+  if (calyr) return DOOR_CALYR;
+  if (euro_build) return DOOR_GAME;
+  return DOOR_LATER;
+}
 
 /* ---- small text log, drained by the Lua loader into sider.log ---- */
 static char g_log[65536]; static volatile int g_log_len = 0;
@@ -423,6 +447,32 @@ static int join_why(const join_facts_t* f, uint16_t id, int (*saved)(uint16_t))
   if (saved && saved(id)) return JOIN_SAVED_SEASON;
   return JOIN_IN;
 }
+/* SPLIT-TABLE-YEAR (FL Testovi 23.11.2026, GigaPack 1.0, a Master League with Vojvodina loaded on
+ * 15 September): the season-end pass the game runs at New Year for the January-December groups
+ * came through mover_pre -> ensure_tables, which finalised the season of EVERY August-May league
+ * of ours ("table finalised: 245 season 2026" on 1 January). A split parent (SuperLiga Srbije 245,
+ * Albania 199, 217, 398 ...) has no rounds and no table of its own, so after a load (the door's
+ * memory gone) the next register_all of the winter -- 15 January, a league cup's pre-round
+ * entering -- asked season_live, found the 2026 sub-record final and appended the parent again:
+ * a 2027 season opened under its header with empty tables, and the game reads a competition's
+ * table from its latest season, so the regular phase 903 showed no table on the hub, the
+ * results' table screen waited for it for ever (the hang), and the groups started from no points
+ * (847 / 890 "its phase over: 0 table row(s)"). Dump of 15.01: header 0xf2 slot 2026 with
+ * 245/903 at 14 rows, slot 2027 with 245/903 at 0.
+ * An August-May league of ours ends with the European group at the end of June (fl26augseason),
+ * never at New Year:
+ *   - ensure_tables finalises it only from May to August (an unread month: as before);
+ *   - a final sub-record of such a league before July is that New Year close of older modules (a
+ *     save made with them), not a season over: still its season. */
+static int aug_may_finalise_now(int cal, int month)
+{
+  return cal || month < 1 || (month >= 5 && month <= 8);
+}
+static int saved_season_live(int fin, int cal, int month)
+{
+  if (fin == 0) return 1;
+  return fin == 1 && !cal && month >= 1 && month <= 6;
+}
 static int game_month(void);
 static int game_date(void);
 static int season_live(uint16_t id);
@@ -584,6 +634,7 @@ vec16_t* bld_pre(uint64_t ctx, uint64_t events, vec16_t* inc)
   /* An August world's builder admits the European leagues, and shipped id 2 (England D1)
      is always among them; a calendar-year world's builder never lists it. */
   g_euro_build = 0;
+  g_solo_build = n == 0;
   int calendar_build = 0;
   for (int j = 0; j < n; j++) {
     uint16_t id = inc->b[j];
@@ -907,21 +958,27 @@ int door_pre(uint64_t id, uint64_t ret)
   for (int i = 0; i < g_nbuilder_extra; i++)
     if (g_builder_extra[i] == cid) cal_cup_give(i);
   if (ours(cid)) { timeline_check("door", 0); canon_listed(cid); count_listed(cid); }
-  if (!ours(cid) || ret != g_base + BLD_RET_RVA) return 0;
+  int at_builder = ret == g_base + BLD_RET_RVA;
   /* A calendar-year league of ours never enters with the July builder: its rounds start in
-   * February, and New Year would close it before the first one. It joins on day 41. */
-  if (calyr(cid)) {
-    g_stat[6]++;
-    logf("door(%u) refused by us: a January-December league, it joins on day 41", cid);
-    return 1;
-  }
-  /* All of the above holds for a calendar-year world only. Since fl26augseason a career in
+   * February, and New Year would close it before the first one. It joins on day 41.
+   * All of that holds for a calendar-year world only. Since fl26augseason a career in
    * one of our leagues builds an August world: the builder admits every European league at
    * creation, ours included, and the first fixtures are the next day -- there is no later
-   * registration day to wait for. Refusing there left 38 leagues out (2026-09-22, 22:27). */
-  if (g_euro_build) return 0;
+   * registration day to wait for. Refusing there left 38 leagues out (2026-09-22, 22:27).
+   * League/Cup mode (an empty include list) has neither: the game's answer (B530). */
+  int rule = door_rule(ours(cid), at_builder, ours(cid) ? calyr(cid) : 0, g_euro_build, g_solo_build);
+  if (rule == DOOR_GAME) {
+    if (ours(cid) && at_builder && g_solo_build) {
+      static int said;
+      if (said++ < 40) logf("door(%u): a one-competition build (League/Cup mode) -- the game's answer (B530)", cid);
+    }
+    return 0;
+  }
   g_stat[6]++;
-  logf("door(%u) refused by us: the builder asked at creation; it enters via register_all instead", cid);
+  if (rule == DOOR_CALYR)
+    logf("door(%u) refused by us: a January-December league, it joins on day 41", cid);
+  else
+    logf("door(%u) refused by us: the builder asked at creation; it enters via register_all instead", cid);
   return 1;
 }
 
@@ -1226,7 +1283,9 @@ typedef void (*setclubs_fn)(uint64_t id, vec32_t* v, uint64_t flag);
 typedef unsigned char* (*ctable_fn)(uint64_t id);
 typedef unsigned char* (*clubrec_fn)(unsigned char* block, uint64_t handle);
 #define MAX_CPAIR 256   /* 64 until the league band: a world of ~150 countries has more January-December pairs */
-typedef struct { uint16_t up, low; uint8_t n; } cpair_t;
+/* skip: the upper's last `skip` clubs go to another group of the same set (huliaanos 26.11.2026:
+   Ykkonen above three Kakkonen groups, one up from each -- 60's last to A, second last to B, ...) */
+typedef struct { uint16_t up, low; uint8_t n, skip; } cpair_t;
 static cpair_t g_cpair[MAX_CPAIR]; static int g_ncpair = 0;
 static uint8_t g_cpair_done[MAX_CPAIR];   /* exchanged this New Year (reset by the July list) */
 static int cal_exchanged(uint16_t id)
@@ -1266,14 +1325,15 @@ static int cal_whole(const uint8_t* p, int r)
 }
 static int cal_swap(const uint32_t* ta, const uint8_t* pa, int ra, uint32_t* la, int* na,
                     const uint32_t* tb, const uint8_t* pb, int rb, uint32_t* lb, int* nb,
-                    int n, eligible_fn eligible, uint32_t* down, uint32_t* up)
+                    int n, int skip, eligible_fn eligible, uint32_t* down, uint32_t* up)
 {
   if (n <= 0) return 0;
+  if (skip < 0) skip = 0;
   if (ra < *na || rb < *nb || ra < 2 || rb < 2) return -1;
   if (!cal_whole(pa, ra) || !cal_whole(pb, rb)) return -1;
-  if (n >= ra || n >= rb) return 0;
+  if (n + skip >= ra || n >= rb) return 0;
   int nd = 0, nu = 0;
-  for (int k = ra - n; k < ra; k++) down[nd++] = ta[k];
+  for (int k = ra - skip - n; k < ra - skip; k++) down[nd++] = ta[k];
   for (int k = 0; k < rb && nu < n; k++) if (!eligible || eligible(tb[k])) up[nu++] = tb[k];
   if (nu < n) return 0;                  /* the mover: not enough eligible clubs, nobody goes up */
   for (int i = 0; i < n; i++) {
@@ -1353,7 +1413,7 @@ static void cal_exchange(const uint16_t* closed, int nclosed)
     /* the slot bytes of a club staying in each league, before anybody moves */
     unsigned char* sa = club(blk, la[0]); unsigned char* sb = club(blk, lb[0]);
     uint32_t slot_up = sa ? lay_slot(sa) : 0x7b, slot_low = sb ? lay_slot(sb) : 0x7b;
-    int r = cal_swap(ta, pa, ra, la, &na, tb, pb, rb, lb, &nb, p->n, cal_eligible, down, up);
+    int r = cal_swap(ta, pa, ra, la, &na, tb, pb, rb, lb, &nb, p->n, p->skip, cal_eligible, down, up);
     if (r <= 0) {
       logf("new year: %u<->%u -- %s, nobody moves", p->up, p->low,
            r == -1 ? "a table is not a whole season" : r == -2 ? "a club is not in the league its table says" : "not enough clubs");
@@ -1367,9 +1427,9 @@ static void cal_exchange(const uint16_t* closed, int nclosed)
     ((setclubs_fn)(uintptr_t)(g_base + SETCLUBS_RVA))(p->up, &va, 1);
     ((setclubs_fn)(uintptr_t)(g_base + SETCLUBS_RVA))(p->low, &vb, 1);
     g_cpair_done[i] = 1;
-    logf("new year: %u<->%u -- %d down (%08x %08x %08x) %d up (%08x %08x %08x); lists %d/%d",
+    logf("new year: %u<->%u -- %d down (%08x %08x %08x) %d up (%08x %08x %08x); lists %d/%d%s",
          p->up, p->low, r, down[0], r > 1 ? down[1] : 0, r > 2 ? down[2] : 0,
-         r, up[0], r > 1 ? up[1] : 0, r > 2 ? up[2] : 0, na, nb);
+         r, up[0], r > 1 ? up[1] : 0, r > 2 ? up[2] : 0, na, nb, p->skip ? " (a group of a set)" : "");
   }
 }
 /* B333: see g_calcup_top */
@@ -1406,14 +1466,18 @@ __declspec(dllexport) int fl26_join_cal_cups(const uint16_t* v, int n)
   return k;
 }
 
-/* v: n triples (upper, lower, clubs each way), the upper pairs first. Returns the number kept. */
+/* v: n triples (upper, lower, clubs each way), the upper pairs first. Returns the number kept.
+   The third's high byte: the upper's last clubs passed over, given to the groups before this one
+   (a group set under one league, January-December: huliaanos 26.11.2026). */
 __declspec(dllexport) int fl26_join_cal_pairs(const uint16_t* v, int n)
 {
   if ((!v && n) || n < 0) return -1;
   if (n > MAX_CPAIR) n = MAX_CPAIR;
   for (int i = 0; i < n; i++) {
     g_cpair[i].up = v[3 * i]; g_cpair[i].low = v[3 * i + 1];
-    g_cpair[i].n = (uint8_t)(v[3 * i + 2] > CAL_MAXCLUBS ? 0 : v[3 * i + 2]);
+    unsigned lo = v[3 * i + 2] & 0xffu, sk = v[3 * i + 2] >> 8;
+    g_cpair[i].n = (uint8_t)(lo > CAL_MAXCLUBS || sk >= CAL_MAXCLUBS ? 0 : lo);
+    g_cpair[i].skip = (uint8_t)(sk >= CAL_MAXCLUBS ? 0 : sk);
   }
   g_ncpair = n;
   memset(g_cpair_done, 0, sizeof g_cpair_done);
@@ -1565,10 +1629,14 @@ static void ensure_tables(const vec16_t* in)
   if (!ctx) return;
   const unsigned char* std = *(const unsigned char* const*)(uintptr_t)(ctx + 0x78);
   if (!std) return;
+  int month = game_month(), held = 0;
   for (int i = 0; i < g_nids; i++) {
     uint16_t id = g_ids[i];
     unsigned char* rec = (unsigned char*)find_record(id);
     if (!rec) continue;
+    /* ... and an August-May league is half way through its season at New Year
+       (SPLIT-TABLE-YEAR, see aug_may_finalise_now) */
+    if (!aug_may_finalise_now(calyr(id), month)) { held++; continue; }
     /* A calendar-year league of ours is half way through its season at the July split: only the
        split of its own region group (New Year) may finalise it. */
     if (calyr(id)) {
@@ -1636,6 +1704,7 @@ static void ensure_tables(const vec16_t* in)
     logf("table finalised: %u season %u (+0x2fc %u) -> %s", id, year, was,
          (has(id) & 1) ? "has a table now" : "STILL NONE");
   }
+  if (held) logf("season end (month %d): %d August-May league(s) of ours mid-season, not finalised", month, held);
 }
 
 /* ---- a new season that enters without its table ----
@@ -1771,7 +1840,12 @@ static int season_live(uint16_t id)
   if (cur == 0xffff) return 0;
   unsigned char* std; uint32_t tabbase;
   unsigned char* e = season_entry(id, &std, &tabbase);
-  return e && sub_final(e, std, tabbase, cur, 0) == 0;
+  if (!e) return 0;
+  int fin = sub_final(e, std, tabbase, cur, 0), cal = calyr(id), month = game_month();
+  int live = saved_season_live(fin, cal, month);
+  if (live && fin == 1)
+    logf("register_all: %u -- season %u final before July (ended in May/June, or closed at New Year by 0.4.0): still its season until July", id, cur);
+  return live;
 }
 
 void reg_fix_pre(uint64_t compid, uint64_t ret)

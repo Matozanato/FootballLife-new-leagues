@@ -21,26 +21,35 @@ drop down from the rounds above, 36 in each league phase.
 With fewer ranked leagues than KEY has rows (31), the places of the missing ranks are not lost:
 each of them goes, tier by tier, to the next club of the strongest leagues in turn -- the first
 league's next club, then the second's ... -- so every competition stays full. Past 31 a league
-gets no place; the notes say so. In each league the stronger competitions take the higher
+gets no place in an FL 2026 world; the notes say so. In each league the stronger competitions take the higher
 positions (a league with a Champions League third qualifying place and a Europa League place
 gives the higher one to the Champions League).
+
+FL 2027 (antonimus_ 25.11.2026, beta bug forum 1575281483042660525: "53 ranked UEFA associations,
+but only the first 31 receive European qualification places"): its world has first qualifying
+rounds (fl26world.CW_CONFIG: 56 / 40 / 74 new qualifying clubs), so KEY27 goes on past 31 as the
+ranks 29-31 do -- every association's champion in the Champions League's qualifying (Q1), its cup
+winner and places 2 and 3 in the Conference League's (KLQ1), the weakest tiers, seeded last. Build
+gave only the champion of an unranked association a Champions League place (leaguebuilder q1_tail).
+The places of missing ranks are still only those of the first 31.
 """
 import collections
 
-TIERS = ["LP", "PO", "Q3", "Q2", "EL", "ELQ2", "KL", "KLQ2"]       # strongest first
-COMP = {"LP": 0, "PO": 10, "Q3": 10, "Q2": 10, "EL": 1, "ELQ2": 11, "KL": 2, "KLQ2": 12}
+TIERS = ["LP", "PO", "Q3", "Q2", "EL", "ELQ2", "KL", "KLQ2", "Q1", "KLQ1"]       # strongest first
+COMP = {"LP": 0, "PO": 10, "Q3": 10, "Q2": 10, "EL": 1, "ELQ2": 11, "KL": 2, "KLQ2": 12, "Q1": 10, "KLQ1": 12}
 CUP = "K"
 NAMES = {"LP": "Champions League", "PO": "Champions League play-off",
          "Q3": "Champions League third qualifying round", "Q2": "Champions League second qualifying round",
          "EL": "Europa League", "ELQ2": "Europa League qualifying", "KL": "Conference League",
-         "KLQ2": "Conference League qualifying"}
+         "KLQ2": "Conference League qualifying", "Q1": "Champions League qualifying",
+         "KLQ1": "Conference League qualifying"}
 
 KEY = {}
 
 
-def _row(ranks, **tiers):
+def _row(ranks, key=KEY, **tiers):
     for r in ranks:
-        KEY[r] = {t: list(tiers.get(t, [])) for t in TIERS}
+        key[r] = {t: list(tiers.get(t, [])) for t in TIERS}
 
 
 _R = lambda a, b: range(a, b + 1)
@@ -64,10 +73,20 @@ _row(_R(21, 28), Q2=[1], KLQ2=[CUP, 2])
 _row(_R(29, 31), Q2=[1], KLQ2=[CUP, 2, 3])
 RANKS = len(KEY)
 TOTAL = collections.Counter({t: sum(len(KEY[r][t]) for r in KEY) for t in TIERS})
-assert dict(TOTAL) == {"LP": 26, "PO": 8, "Q3": 8, "Q2": 17, "EL": 19, "ELQ2": 16, "KL": 20, "KLQ2": 25}
+assert +TOTAL == {"LP": 26, "PO": 8, "Q3": 8, "Q2": 17, "EL": 19, "ELQ2": 16, "KL": 20, "KLQ2": 25}
+# FL 2027: UEFA's 55 associations (54 with Russia out), past 31 as ranks 29-31 but in the first
+# qualifying rounds (above)
+KEY27 = dict(KEY)
+_row(_R(32, 55), key=KEY27, Q1=[1], KLQ1=[CUP, 2, 3])
+RANKS27 = len(KEY27)
+# the new qualifying clubs CW_CONFIG's rounds take (fl26world.qual_room) and the league phases'
+# direct entrants there (fl26world.direct_room: 28 / 12 / 0 -- the Europa League's direct places
+# past 12 and every Conference League one go to their play-offs, qualifying places)
+ROOM27 = {"CL": 56, "EL": 40, "ECL": 74}
+DIRECT27 = {"CL": 28, "EL": 12, "ECL": 0}
 # the clubs each tier's competition round takes (fl26world.QCONFIGS with all nine rounds: sixteen
 # a qualifying round; the league phases' direct entrants as ever)
-CAP = {"LP": 26, "PO": 8, "Q3": 8, "Q2": 16, "EL": 19, "ELQ2": 16, "KL": 20, "KLQ2": 16}
+CAP = {"LP": 26, "PO": 8, "Q3": 8, "Q2": 16, "EL": 19, "ELQ2": 16, "KL": 20, "KLQ2": 16, "Q1": 0, "KLQ1": 0}
 
 # UEFA's association ranking for 2026-27 (the 2025 coefficients), Russia left out as UEFA does;
 # Country.bin's names. The modder reorders as they like.
@@ -164,12 +183,13 @@ def ranked(recipe, base, candidate_rows=None):
     return out, [c for c in cands if c not in out]
 
 
-def apply(recipe, leagues, left_out=()):
+def apply(recipe, leagues, left_out=(), fl27=False):
     """write the key's places for leagues (ranked, strongest first) into the recipe: each new
     league's "europe" (its non-UEFA places, Libertadores ones and the like, are kept), the
     game's leagues' "game_europe" (a game league left out gets an empty list: no places, not
-    the game's), "uefa_rank", "uefa_off" and "uefa_seed". Returns the notes."""
-    places, seed, notes = assign(leagues)
+    the game's), "uefa_rank", "uefa_off" and "uefa_seed". fl27: the world is FL 2027's (KEY27).
+    Returns the notes."""
+    places, seed, notes = assign(leagues, fl27=fl27)
     uefa = {0, 1, 2, 10, 11, 12}
     ge = dict(recipe.get("game_europe") or {})
     by_name = {L["name"]: L for L in recipe.get("leagues") or []}
@@ -191,28 +211,32 @@ def default_rank(country):
     return DEFAULT_ORDER.index(country) if country in DEFAULT_ORDER else len(DEFAULT_ORDER)
 
 
-def assign(leagues, tiers=None):
+def assign(leagues, tiers=None, fl27=False):
     """leagues: [{"id", "clubs", "cup"}] in rank order (cup: the country has a national cup).
     Returns ({id: [[position, competition], ...]}, seed, notes): position 0 is the cup winner;
     tiers, a dict, gets {id: [(tier, position), ...]};
     seed is [(id, position, competition)] in the order fl26swiss should take them (tier by tier,
-    then by rank), notes are sentences for whatever could not be placed."""
+    then by rank), notes are sentences for whatever could not be placed. fl27: KEY27, and the
+    notes count the FL 2027 world's qualifying room (room27)."""
+    key = KEY27 if fl27 else KEY
+    ranks = len(key)
     slots = collections.defaultdict(list)          # id -> [(tier, is_cup)]
     count = collections.Counter()
     notes = []
     n = len(leagues)
-    for r, L in enumerate(leagues[:RANKS], 1):
+    for r, L in enumerate(leagues[:ranks], 1):
         for t in TIERS:
-            for p in KEY[r][t]:
+            for p in key[r][t]:
                 slots[L["id"]].append((t, p == CUP and bool(L.get("cup"))))
                 count[t] += 1
-    for L in leagues[RANKS:]:
+    for L in leagues[ranks:]:
         notes.append("%s: rank %d -- the key has places for %d leagues, so no European place"
-                     % (L.get("name", L["id"]), leagues.index(L) + 1, RANKS))
-    # the missing ranks' places: tier by tier, one to each league in rank order, round and round
-    room = {L["id"]: L["clubs"] for L in leagues[:RANKS]}
+                     % (L.get("name", L["id"]), leagues.index(L) + 1, ranks))
+    # the missing ranks' places (of the first 31 only): tier by tier, one to each league in rank
+    # order, round and round
+    room = {L["id"]: L["clubs"] for L in leagues[:ranks]}
     for t in TIERS:
-        if count[t] > CAP[t]:
+        if count[t] > CAP[t] and not fl27:
             notes.append("%s: %d places for %d clubs -- the last %d listed (the lowest ranks) get none"
                          % (NAMES[t], count[t], CAP[t], count[t] - CAP[t]))
         need = min(TOTAL[t], CAP[t]) - count[t]
@@ -228,7 +252,9 @@ def assign(leagues, tiers=None):
             k += 1
     # positions: the strongest competition the highest, the cup winner apart
     out, order = {}, []
-    for rank, L in enumerate(leagues[:RANKS]):
+    if fl27:
+        notes += room27(count)
+    for rank, L in enumerate(leagues[:ranks]):
         pos = 0
         places = []
         for t, is_cup in sorted(slots[L["id"]], key=lambda s: TIERS.index(s[0])):
@@ -249,7 +275,23 @@ def assign(leagues, tiers=None):
 
 
 SHORT = {"LP": "CL", "PO": "CL play-off", "Q3": "CL 3rd qual. round", "Q2": "CL 2nd qual. round",
-         "EL": "EL", "ELQ2": "EL 2nd qual. round", "KL": "ECL", "KLQ2": "ECL 2nd qual. round"}
+         "EL": "EL", "ELQ2": "EL 2nd qual. round", "KL": "ECL", "KLQ2": "ECL 2nd qual. round",
+         "Q1": "CL 1st qual. round", "KLQ1": "ECL 1st qual. round"}
+
+
+def room27(count):
+    """notes for the places an FL 2027 world's qualifying has no room for (ROOM27), by competition;
+    count: {tier: places}. The Conference League's qualifying places past its room fill the Europa
+    League's first (fl26world.c_places); at Build the strongest get the room, the last none"""
+    cl = sum(count[t] for t in ("PO", "Q3", "Q2", "Q1")) + max(0, count["LP"] - DIRECT27["CL"])
+    el = count["ELQ2"] + max(0, count["EL"] - DIRECT27["EL"])
+    ecl = count["KLQ2"] + count["KLQ1"] + max(0, count["KL"] - DIRECT27["ECL"])
+    up = max(0, min(ROOM27["EL"] - el, ecl - ROOM27["ECL"]))
+    el, ecl = el + up, ecl - up
+    return ["%s: %d places for %d clubs -- the last %d listed (the lowest ranks) get none"
+            % (name, have, ROOM27[c], have - ROOM27[c])
+            for c, name, have in (("CL", NAMES["Q1"], cl), ("EL", NAMES["ELQ2"], el), ("ECL", NAMES["KLQ1"], ecl))
+            if have > ROOM27[c]]
 
 
 def table(leagues, tiers):

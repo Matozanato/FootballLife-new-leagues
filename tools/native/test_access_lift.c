@@ -15,7 +15,12 @@
        the Europa League and the 7th stayed in the Conference League;
      - a club in the Conference League as its cup's winner, not by its league position, stays
        there: the Europa League's place goes to the next free position;
-     - every club is on one list only. */
+     - every club is on one list only.
+   #152 (FL27, first season): at the league phases' draw (access_build(2, mask): the qualifying
+   rounds are played, their clubs left out of the direct places) a club of the Conference League
+   play-off by its league position is not lifted into a league phase by the top-up -- it goes in
+   as the play-off's winner or not at all. Torino was lifted and won the play-off too: 36 places,
+   35 clubs. */
 #define FL26_RCAL_TEST
 #define FL26_STATE_TEST
 #include "fl26swiss.c"
@@ -103,6 +108,36 @@ static void setup(int cup)
   for (int li = 1; li < 5; li++) place(REGS[li], 8, UECL, 0);
 }
 
+/* #152: the summer's list with the Conference League's direct places from eight of the other
+   leagues only (24), so the top-up gives the big five four more, and a Conference League play-off
+   (played: q 2) holding the big five's next positions -- England's 7th, the others' 8th -- by
+   their league position, and eleven clubs of the other leagues */
+static void played_setup(void)
+{
+  memset(g_final, 0, sizeof g_final); g_nfinal = 0;
+  memset(g_cupwin, 0, sizeof g_cupwin); g_ncupwin = 0;
+  memset(g_nq, 0, sizeof g_nq);
+  g_naccess = 0; g_access = g_access_buf;
+  for (int li = 0; li < 16; li++) keep_table(REGS[li], 100 * (li + 1), FINAL_MAX);
+  for (int li = 0; li < 5; li++) for (int r = 1; r <= 5; r++) place(REGS[li], r, UCL, 0);
+  for (int li = 5; li < 16; li++) place(REGS[li], 1, UCL, 0);
+  for (int li = 5; li < 16; li++) for (int r = 2; r <= 3; r++) place(REGS[li], r, UEL, 0);
+  place(R_ENG, 6, UEL, 0);
+  for (int li = 5; li < 9; li++) place(REGS[li], 7, UEL, 0);
+  for (int li = 1; li < 5; li++) for (int r = 6; r <= 7; r++) place(REGS[li], r, UEL, 0);
+  for (int li = 5; li < 13; li++) for (int r = 4; r <= 6; r++) place(REGS[li], r, UECL, 0);
+  for (int li = 0; li < 5; li++) {
+    int r = li ? 8 : 7;
+    g_qhow[2][g_nq[2]].reg = REGS[li]; g_qhow[2][g_nq[2]].rank = (uint8_t)r;
+    g_q[2][g_nq[2]++] = club_at(li, r);
+  }
+  for (int li = 13; li < 16 && g_nq[2] < Q_N; li++)
+    for (int r = 4; r <= 7 && g_nq[2] < Q_N; r++) {
+      g_qhow[2][g_nq[2]].reg = REGS[li]; g_qhow[2][g_nq[2]].rank = (uint8_t)r;
+      g_q[2][g_nq[2]++] = club_at(li, r);
+    }
+}
+
 int main(void)
 {
   snprintf(g_path_test, sizeof g_path_test, "%sfl26swiss-lift-test-%lu.bin", getenv("TEMP") ? getenv("TEMP") : ".",
@@ -131,6 +166,21 @@ int main(void)
   expect(where(club_at(0, 8)) == UEL, "the Europa League's place goes to England's 8th");
   expect(each_once(), "every club on one list only");
   expect(strstr(g_log, "goes up from") == 0, "nobody went up");
+
+  printf("\nThe league phases' draw (#152): the Conference League play-off is played, its clubs are left out\n");
+  g_log_len = 0; g_log[0] = 0;
+  played_setup();
+  access_build(2, 1 << 2);                           /* the Conference League play-off (round 2) only */
+  printf("  %u / %u / %u clubs direct\n", g_nacc[0], g_nacc[1], g_nacc[2]);
+  expect(g_nacc[0] == FIELD && g_nacc[1] == FIELD && g_nacc[2] == FIELD - q_n(2) / 2,
+         "36 / 36 / 28 direct: the play-off's 8 winners make the Conference League's 36");
+  int inpo = 0;
+  for (unsigned i = 0; i < g_nq[2]; i++) if (where(g_q[2][i]) != -1) inpo++;
+  expect(inpo == 0, "no club of the play-off on a direct list (it goes in as the play-off's winner)");
+  expect(g_nq[2] == Q_N, "the play-off keeps its 16 clubs");
+  expect(where(club_at(0, 8)) == UEL, "the Europa League's free place goes to England's 8th, not to its 7th in the play-off");
+  expect(each_once(), "every club on one list only");
+  expect(strstr(g_log, "goes up from the Conference League play-off") == 0, "nobody went up from the play-off");
 
   if (fails) { printf("\n--- log ---\n%s\n%d check(s) FAILED\n", g_log, fails); return 1; }
   printf("\nall checks passed\n");

@@ -237,6 +237,15 @@ def plans(B, base):
     # 1. three groups under Serie B of the game
     r = {"world": "_FL26Groups", "leagues": [lg("Grp A", above=SERIE_B, exchange=1), lg("Grp B", above=SERIE_B, exchange=1),
                                              lg("Grp C", above=SERIE_B, exchange=2)]}
+    # igormarkovic199898 23.11.: European places on a league under another one are a BuildError
+    # (under a league of the recipe and under one of the game's), on the top division they are fine
+    up = [lg("Top", 20, europe=[[1, 12]]), lg("Low", 14, above="Top", europe=[[1, 12], [2, 13]])]
+    ok("Europe on a lower tier of the recipe is a BuildError",
+       "top division only" in problems(B, {"world": "_W", "leagues": up}, base))
+    ok("Europe on a league under one of the game's is a BuildError",
+       "top division only" in problems(B, {"world": "_W", "leagues": [lg("Low2", 18, above=SERIE_B, europe=[[1, 12]])]}, base))
+    ok("Europe on the top division is fine",
+       "top division only" not in problems(B, {"world": "_W", "leagues": up[:1]}, base))
     pl = quiet_plan(B, r, base)
     by = {p["name"]: p for p in pl["leagues"]}
     rids = sorted(p["rid"] for p in pl["leagues"])
@@ -279,7 +288,15 @@ def plans(B, base):
     # 3. what is refused
     L3 = copy.deepcopy(L)
     L3[4]["exchange"] = 2                       # 10 up from the D groups: not 3 a C group
+    # B528: 10 up, 4 from C1's groups and 3 from each other: each C group sends down what its own
+    # groups send up (an even share is not needed then)
+    pl = quiet_plan(B, {"world": "_W", "leagues": L3}, base)
+    by = {p["name"]: p for p in pl["leagues"]}
+    ok("3. B528: each league above sends down what its own groups send up (%s)" % pl["gsets"][1]["ups"],
+       dict(pl["gsets"][1]["ups"]) == {by["C1"]["rid"]: 4, by["C2"]["rid"]: 3, by["C3"]["rid"]: 3})
+    L3[1]["relegate"] = 5                       # 5 of the 10 on C1: C2 and C3 cannot share 5
     ok("3. counts that do not share out evenly", "do not share out evenly" in problems(B, {"world": "_W", "leagues": L3}, base))
+    del L3[1]["relegate"]
     L3 = copy.deepcopy(L)
     for x in L3[1:4]:
         x["relegate"] = 4

@@ -255,7 +255,16 @@ def make(plan, playerids, world, version, number=None, prev=None, retire=None, m
         chain.append(dict(led["after"], digest=prev.get("digest") or digest(of_ledger(prev))))
     led["chain"] = chain
     gone = retire_of(prev.get("retire") if prev else {}, retire or {})
-    led["retire"] = {kind: {k: why for k, why in gone[kind].items() if not _present(now, kind, k)}
+    # a cup still there with part of its ids gone (SHRUNK) stays retired: a career of the version
+    # before does not go on with it (update_verdict), and none after it gets them back
+    was = ids_of({"cup_ids": (prev.get("plan") or {}).get("cup_ids")}, {}) if prev else None
+    held = retire_of(prev.get("retire") if prev else {})["cups"]
+
+    def still(kind, k):
+        if not _present(now, kind, k):
+            return True
+        return kind == "cups" and (k in held or (was is not None and retired_now(was, now, kind, k)))
+    led["retire"] = {kind: {k: why for k, why in gone[kind].items() if still(kind, k)}
                      for kind in KINDS}
     sp = spent_of(prev) if prev else {"rids": set(), "cids": set()}
     mine = spent_of(led["plan"])
@@ -345,6 +354,36 @@ def _cup_league(key):
     return kind, name
 
 
+# why compare gives a cup that kept its competition id and part of its regulation ids, and lost the
+# rest: a continental cup whose group stage went with the leagues taken out (its knockout is on its
+# first regulation now). Like a cup that is gone it can be retired (retirable); a cup whose ids moved
+# cannot
+SHRUNK = "fewer rounds, part of its ids gone: "
+
+
+def shrunk(o, n):
+    """cup ids (cup_ids rows) n are o's with only some regulation ids left out: the same competition
+    id, no regulation id o did not have"""
+    a, b = set(_cup_regs(o)), set(_cup_regs(n))
+    return n.get("cid") == o.get("cid") and bool(b) and b < a
+
+
+def retirable(kind, why):
+    """compare's problem (kind, why) goes when the recipe retires the id: gone, or a cup that lost
+    part of its ids (SHRUNK). An id given again ("reused") or one that moved must be put back"""
+    return kind != "reused" and (why == "gone" or (kind == "cups" and str(why).startswith(SHRUNK)))
+
+
+def retired_now(old, new, kind, key):
+    """the id `key` of version old (ids_of), retired, is not in new as it was: gone, or a cup with
+    other ids (shrunk). A career of old that has it does not go on in new"""
+    if not _present(old, kind, key):
+        return False
+    if not _present(new, kind, key):
+        return True
+    return kind == "cups" and new["cups"][key] != old["cups"][key]
+
+
 def compare(old, new, retire=None):
     """what of world `old` (ids_of, of_ledger) world `new` does not keep: {kind: [(id, what it was,
     why)]}, why "gone" or what changed; nothing listed in retire (retire_of) counts. A league under
@@ -390,7 +429,15 @@ def compare(old, new, retire=None):
             continue
         n = got[1]
         if n.get("cid") != o.get("cid") or _cup_regs(n) != _cup_regs(o):
-            bad("cups", key, key, "ids %s/%s -> %s/%s" % (o.get("cid"), _cup_regs(o), n.get("cid"), _cup_regs(n)))
+            what = "ids %s/%s -> %s/%s" % (o.get("cid"), _cup_regs(o), n.get("cid"), _cup_regs(n))
+            if shrunk(o, n):
+                # 21.11.2026 (GigaPack 1.0 with leagues taken out): a continental cup left with too few
+                # clubs for its group stage plays a knockout on its own first regulation; the group
+                # regulation went with the leagues. Retired, it goes like a cup that is gone
+                if key not in retire["cups"]:
+                    bad("cups", key, key, SHRUNK + what)
+                continue
+            bad("cups", key, key, what)
     for pid, club in sorted(old["players"].items()):
         if pid not in new["players"] and str(pid) not in retire["players"]:
             bad("players", pid, club, "gone")
@@ -503,12 +550,12 @@ def summary(probs):
 
 def retire_entries(probs, reason):
     """the recipe's "id_retire" entries that let the ids compare found gone go, with `reason`.
-    Only an id that is gone can go: one whose number changed, or that another league has now, is
-    not listed (it has to be put back)"""
+    Only an id that is gone (or a cup that lost part of its ids: retirable) can go: one whose number
+    changed, or that another league has now, is not listed (it has to be put back)"""
     out = {}
     for kind in KINDS:
         for key, _what, why in probs.get(kind) or []:
-            if why == "gone":
+            if retirable(kind, why):
                 out.setdefault(kind, {})[str(key)] = reason
     return out
 
@@ -651,7 +698,14 @@ def store_files(world):
     # review 3, 18.11.2026: any *.fl26ids put in the folder counts (the stop text says "put the file of
     # the version shared last in ..."; a copy keeps its own name, _FL26Megapack-beta3.fl26ids): a file
     # without the history's name is told by what it says of itself (world, lineage, number)
-    for p in glob.glob(os.path.join(glob.escape(d), "*" + EXT)):
+    # 21.11.2026 (mcattom8115): Windows hides the extension, and a file saved from the browser came in
+    # as _FL26Megapack.fl26ids.json -- a ledger under one more extension counts too (told by its head)
+    for p in sorted(set(glob.glob(os.path.join(glob.escape(d), "*" + EXT)) +
+                        glob.glob(os.path.join(glob.escape(d), "*" + EXT + ".*")))):
+        # 21.11.2026 (xandemelo6345): a folder named like a ledger matched too, and find() fell over
+        # it (AttributeError: load() gives None for what is not a file): only files count
+        if not os.path.isfile(p):
+            continue
         base = os.path.basename(p)
         m = _STORE_NAME.match(base)
         if m:
@@ -697,6 +751,24 @@ def _head(path, size=8192):
     return {k: led.get(k) for k in ("world", "lineage", "number")} if isinstance(led, dict) else None
 
 
+_VERSION_HEAD = re.compile(r'"version"\s*:\s*"((?:[^"\\]|\\.)*)"')
+
+
+def version_of(path, size=8192):
+    """the version name a ledger file says at its start ("GigaPack 1.0"), without reading the rest
+    (a GigaPack ledger is 26 MB): My world's card names a world from a zip by it. None when the file
+    is not there, not a ledger or says none at its start"""
+    try:
+        with open(path, "rb") as f:
+            text = f.read(size).decode("utf-8", "replace")
+    except OSError:
+        return None
+    if '"fl26ids-ledger"' not in text:
+        return None
+    m = _VERSION_HEAD.search(text)      # save() writes the top keys first: before "after"'s version
+    return (json.loads('"%s"' % m.group(1)).strip() or None) if m else None
+
+
 def store_save(led):
     """the ledger into this PC's history of the versions it shared; the path. A test zip's is not
     kept (it is never the version a Build or export follows)"""
@@ -704,6 +776,34 @@ def store_save(led):
         raise LedgerError("version %s is a test zip: its ledger is not kept as a version shared" % led.get("version"))
     note_issued(led)
     return save(led, store_file(led))
+
+
+def keep_found(path, led, livecpk, notes=None):
+    """21.11.2026 (maxim_goldun6715, xandemelo6345, GigaPack made editable, a club renamed or leagues
+    taken out: "the recipe's id_lineage is 808dab14..., but this PC has no id ledger of it"): a
+    ledger find() took from livecpk -- the one the world's zip brought -- goes into this PC's history
+    as well, as Make it editable does (modstudio.worlds.keep_ledger). The world folder it sits in is
+    replaced by the Build (leaguebuilder.keep_added leaves it out, review 10), so when the history
+    did not get it (the world edited without Make it editable, or that step's store failed) only
+    the first Build found it and every Build after it stopped. The path kept, else None; a store
+    that cannot be written is said in notes and does not stop the Build"""
+    if not path or led is None or not livecpk or led.get("test"):
+        return None
+    if os.path.normcase(os.path.dirname(os.path.dirname(os.path.abspath(path)))) != \
+            os.path.normcase(os.path.abspath(livecpk)):
+        return None                        # the recipe's id_ledger or the history itself
+    if os.path.isfile(store_file(led)):
+        return None
+    try:
+        kept = store_save(led)
+    except (OSError, LedgerError) as e:
+        if notes is not None:
+            notes.append("ids: the ledger of %s is not kept on this PC: %s" % (led.get("version"), e))
+        return None
+    if notes is not None:
+        notes.append("ids: the ledger of %s the world's zip brought is kept on this PC for the next Build (%s)"
+                     % (led.get("version"), kept))
+    return kept
 
 
 def issued_file(world, lineage):
@@ -952,6 +1052,9 @@ def find(recipe, recipe_path=None, livecpk=None, notes=None):
                 raise LedgerError("%s cannot be used: %s. It is the newest version this PC keeps of %s (number %d): "
                                   "put a good copy of it back, or move it out of %s if that version was never "
                                   "shared, and Build or export again" % (p, e, world, n, store_dir()))
+            if led is None:               # gone since store_files listed it
+                notes.append("ids: %s is left out: it is not there any more" % p)
+                continue
             if led.get("test"):
                 notes.append("ids: %s is left out: version %s is a test zip" % (p, led.get("version")))
                 continue
@@ -1154,7 +1257,7 @@ def update_verdict(old, old_led, new_led):
     out["gone"] = counts(probs)
     reasons = []
     for kind in KINDS:
-        ids = [k for k in retire[kind] if _present(old, kind, k) and not _present(new, kind, k)]
+        ids = [k for k in retire[kind] if retired_now(old, new, kind, k)]
         if ids:
             out["retired"][kind] = len(ids)
             for k in ids:

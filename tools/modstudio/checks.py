@@ -18,7 +18,73 @@ PAGE_OF = {"stadiums": "Stadiums", "balls": "Balls", "kits": "Kits", "commentary
            "goalsongs": "Music"}
 ERR_WORDS = re.compile(r"(error|failed|attempt to|not found|cannot|can't|unable|stack traceback)", re.I)
 REFUSED = re.compile(r"^\[([\w.-]+\.lua)\] [\w ]+: ABORTED")   # a module that found another exe
+CAPS_SITES = re.compile(r"^\[fl26caps\.lua\] fl26caps: ABORTED, (\d+) of (\d+) sites did not match")
+FEW_SITES = 3                     # fl26caps refusing this few of its thousands of sites: the exe is the
+                                  # build the modules know, changed at those spots alone (21.11.: 1 of 7981)
 _refused = {}
+
+# Another mod's module that wraps the same game code as ours (t2_ecom 21.11., ticket
+# 1573479646249484471: newblood.lua, loaded first, hooked the regen, save-load and appearance
+# functions; fl26appcap then ABORTED and fl26regen "install FAILED (status 2)", and nothing said
+# why). A foreign module's line naming a game address -- "0x1414bd220", or "0000000141534CC0" as
+# newblood prints it, with "15 prologue byte(s)" the bytes it took -- is a spot it changed; one of
+# our failures at that spot is that module's doing. fl26regen logs only a status: 2 and 3 are the
+# signatures it checks at the regen function and the save loader (tools/native/fl26regen.c,
+# REGEN_RVA, UNPACK_RVA, at the exe's fixed base).
+_LOG_MOD = re.compile(r"^\[([^\]]+?\.lua)\] ")
+_MISS_AT = re.compile(r"^\[([\w.-]+\.lua)\] [\w ]+: MISMATCH at 0x([0-9a-fA-F]+)")
+_REGEN_FAIL = re.compile(r"^\[(fl26regen\.lua)\] fl26regen: install FAILED \(status (\d+)\)")
+_GAME_ADDR = re.compile(r"\b0x([0-9a-fA-F]{9,16})\b|\b([0-9a-fA-F]{16})\b")
+_TOOK = re.compile(r"\b(\d+) prologue byte")
+REGEN_SITES = {2: 0x141534cc0, 3: 0x1412e5eb0}
+_EXE_CODE = (0x140001000, 0x150000000)     # the game's code (its base is 0x140000000)
+
+
+def hook_conflicts(lines):
+    """[(another mod's module, [our modules that failed at a spot it changed])], in the order the
+    log names them"""
+    spans, fails = [], []
+    for l in lines:
+        m = _LOG_MOD.match(l)
+        if not m:
+            continue
+        mod = m.group(1)
+        if os.path.basename(mod.replace("\\", "/")).lower().startswith("fl26"):
+            f = _MISS_AT.match(l)
+            if f:
+                fails.append((f.group(1), int(f.group(2), 16)))
+            f = _REGEN_FAIL.match(l)
+            if f and int(f.group(2)) in REGEN_SITES:
+                fails.append((f.group(1), REGEN_SITES[int(f.group(2))]))
+            continue
+        took = _TOOK.search(l)
+        size = max(int(took.group(1)), 1) if took else 16
+        for a, b in _GAME_ADDR.findall(l):
+            at = int(a or b, 16)
+            if _EXE_CODE[0] <= at < _EXE_CODE[1]:
+                spans.append((mod, at, at + size))
+    out = []
+    for ours, at in fails:
+        for mod, lo, hi in spans:
+            if lo <= at < hi:
+                hit = next((x for x in out if x[0] == mod), None)
+                if hit is None:
+                    out.append((mod, [ours]))
+                elif ours not in hit[1]:
+                    hit[1].append(ours)
+                break
+    return out
+
+
+def conflict_problems(conflicts):
+    """the rows for hook_conflicts' answer"""
+    return [("err", "Lua modules",
+             _("%s (a module of another mod, loaded before Mod Studio's) changes the same game code as %s, "
+               "so %s did not start in the last game (sider.log). Only one of them can work. To use Mod "
+               "Studio's, untick %s in Tools > Lua modules, Apply, and start the game again; if you keep "
+               "%s on, those parts of Mod Studio stay off.")
+             % (mod, ", ".join(ours), ", ".join(ours), mod, mod), "Modules")
+            for mod, ours in conflicts]
 
 
 def quick(game, ini, recipe=None):
@@ -51,7 +117,56 @@ def quick(game, ini, recipe=None):
             out.append(("err", s.title, _("%s is on but there is no content\\%s folder") % (module, folder), None))
     out += dll_problems(game, ini)
     out += world_problems(game, ini, recipe)
+    out += boots_problems(game, ini)
     out += exe_problems(game)
+    return out
+
+
+BOOT_LISTS = (("common/character0/model/character/boots/BootsList.bin", "boots"),
+              ("common/character0/model/character/glove/GloveList.bin", "gloves"))
+
+
+def _taken_in(mod_list, world_list):
+    """has a Build laid every line of the mod's list into the world's (lbboots.laid_over)?"""
+    try:
+        import lbboots
+        w = dict(lbboots.read(open(world_list, "rb").read()))
+        return all(w.get(p) == m for p, m in lbboots.read(open(mod_list, "rb").read()))
+    except (OSError, ValueError, ImportError):
+        return False
+
+
+def boots_problems(game, ini):
+    """another mod's boots / glove list a world of ours hides (t2_ecom 21.11.: a boots add-on did
+    nothing with GigaPack). A world carries the game's BootsList.bin / GloveList.bin with a line for
+    each of its new players (lbboots); sider serves the content folder listed first, so a boots
+    pack listed below the world never has its list read. Listed above the world, its boots are
+    worn and the world's new players wear the plain black ones. Since 25.11. Build lays the other
+    mods' lists into the world's (lbboots.laid_over): a pack whose every line the world's list
+    already holds is worn as it is, and says nothing."""
+    out, world = [], None
+    for e in ini.entries("cpk.root"):
+        if not e.enabled:
+            continue
+        d = root_path(game.sider_dir, e.value)
+        name = os.path.basename(os.path.normpath(d))
+        ours = name.startswith("_FL26") and os.path.exists(os.path.join(d, "fl26world.txt"))
+        have = [what for rel, what in BOOT_LISTS if os.path.isfile(os.path.join(d, rel.replace("/", os.sep)))]
+        if ours:
+            if world is None and have:
+                world = (name, set(have), d)
+            continue
+        hidden = [w for rel, w in BOOT_LISTS if w in have and world and w in world[1]
+                  and not _taken_in(os.path.join(d, rel.replace("/", os.sep)),
+                                    os.path.join(world[2], rel.replace("/", os.sep)))]
+        if hidden:
+            out.append(("warn", "Content folders",
+                        _("%s brings its own %s list, but %s is above it in the content folders and has "
+                          "one too, so the game never reads it: that mod's %s are not worn. To wear them, "
+                          "move %s above %s (Tools > Content folders, Up); the new players of your world "
+                          "then wear the plain black boots.")
+                        % (e.value, " / ".join(_(w) for w in hidden), world[0], " / ".join(_(w) for w in hidden), e.value, world[0]),
+                        "Roots"))
     return out
 
 
@@ -146,10 +261,25 @@ def dll_problems(game, ini):
     return out
 
 
+def _fl27_log(lines, game):
+    """the last game was FL27's: sider.log's "Filename match: \\FL_2027.exe", else the game folder"""
+    for l in lines[:40]:
+        if l.startswith("Filename match:"):
+            return l.strip().lower().endswith("fl_2027.exe")
+    folder = getattr(game, "folder", None)
+    if not folder:
+        return False
+    from .game import is_fl27
+    return is_fl27(folder)
+
+
 def exe_problems(game):
     """our modules that refused the game's exe in the last game (ABORTED at the start of
     sider.log, which log_problems' tail does not reach). With fl26caps refused, new leagues push
-    the game's own out of Select Team and the game crashes there (issue #62: a cracked exe)."""
+    the game's own out of Select Team and the game crashes there (issue #62: a cracked exe).
+    FL27 (21.11.: a player on FL_2027.exe was told to use "the Steam FL_2026.exe"): the texts
+    name FL_2027.exe and the build Mod Studio is tested on, FL27 with update 1.1 (FL27 is not a
+    Steam game)."""
     try:
         st = os.stat(game.log_path)
     except OSError:
@@ -157,7 +287,7 @@ def exe_problems(game):
     key = (game.log_path, st.st_mtime, st.st_size)
     if key not in _refused:
         import leaguebuilder as B
-        mods, caps, lines = [], False, []
+        mods, caps, lines, sites = [], False, [], None
         try:
             with open(game.log_path, encoding="utf-8", errors="replace") as f:
                 for l in f:
@@ -165,18 +295,48 @@ def exe_problems(game):
                     if m and m.group(1) not in mods:
                         mods.append(m.group(1))
                     caps = caps or l.startswith("[fl26caps.lua]")
+                    m = CAPS_SITES.match(l)
+                    if m and sites is None:
+                        sites = (int(m.group(1)), int(m.group(2)))
                     lines.append(l)
         except OSError:
             pass
         in_exe = B.refused_in_exe(lines, mods)
         _refused.clear()
-        _refused[key] = (mods, caps and "fl26caps.lua" not in mods, in_exe)
-    mods, caps_took, in_exe = _refused[key]
+        _refused[key] = (mods, caps and "fl26caps.lua" not in mods, in_exe, hook_conflicts(lines),
+                         _fl27_log(lines, game), sites)
+    mods, caps_took, in_exe, conflicts, fl27, sites = _refused[key]
+    # what another mod's module explains is said once, with its name (not "the exe is changed")
+    clash = conflict_problems(conflicts)
+    took = set(x for _m, ours in conflicts for x in ours)
+    mods = [mod for mod in mods if mod not in took]
+    in_exe = [mod for mod in in_exe if mod not in took]
     if not mods:
-        return []
+        return clash
+    exe = os.path.basename(getattr(game, "exe", None) or "") or "FL_2026.exe"
+    if not caps_took and sites and sites[0] <= FEW_SITES and sites[1] >= 100 * FEW_SITES:
+        # 21.11. (three FL27 tickets): the exe was the right one -- 7980 of 7981 sites matched --
+        # but one spot already held a jump when fl26caps looked: another mod's DLL hooked the game
+        # before sider (or a patched exe file). The Steam-build advice was wrong for that.
+        return clash + [("err", "Game", _("%s refused the game in the last game (ABORTED in sider.log), though %s is "
+                                  "the right one (%d of its %d spots matched): another mod had already changed "
+                                  "the game at the other %d -- most likely a DLL in the game folder that is "
+                                  "not the game's or Sider's (an .asi or proxy DLL such as dinput8.dll, "
+                                  "version.dll, winmm.dll, d3d11.dll), or an exe patched by another mod. Move "
+                                  "that DLL out of the game folder (or put the original %s back) and start "
+                                  "the game again. Until then new leagues hide the game's leagues and the "
+                                  "game can crash on the loading screen.")
+                 % (", ".join(mods), exe, sites[1] - sites[0], sites[1], sites[0], exe), "Settings")]
     if caps_took:
         out = []
-        if in_exe:
+        if in_exe and fl27:
+            out.append(("warn", "Game", _("%s found the game's FL_2027.exe already changed at its spot by "
+                                          "another mod (ABORTED in sider.log), so that one fix of ours is off; "
+                                          "the rest of Mod Studio's modules are in. Nothing to do unless the "
+                                          "game crashes; then use Football Life 2027 with update 1.1 (the build "
+                                          "Mod Studio is tested on) and an FL_2027.exe no other mod has "
+                                          "changed.") % ", ".join(in_exe), "Settings"))
+        elif in_exe:
             out.append(("warn", "Game", _("%s found the game's FL_2026.exe already changed at its spot by "
                                           "another mod (ABORTED in sider.log), so that one fix of ours is off; "
                                           "the rest of Mod Studio's modules are in. Nothing to do unless the "
@@ -184,18 +344,31 @@ def exe_problems(game):
                                           "(docs/developers/by-hand.md, step A6).") % ", ".join(in_exe), "Settings"))
         mods = [mod for mod in mods if mod not in in_exe]
         if not mods:
-            return out
+            return clash + out
         # fl26caps checks thousands of the exe's bytes: when it took them, the exe is the one the
         # modules know, and the others refused bytes another line of ours had patched first -- an
         # old module still on, one twice, or ours out of order (B80, Yanis 16.10.)
-        return [("err", "Game", _("%s refused bytes another module had already changed in the last game "
-                                  "(ABORTED in sider.log), while fl26caps took the game's FL_2026.exe: "
-                                  "sider.ini loads an old module of ours, one twice, or ours out of order. "
-                                  "Home > Install now puts the lines right.") % ", ".join(mods), "Build")] + out
-    return [("err", "Game", _("%s refused the game's FL_2026.exe in the last game (ABORTED in sider.log): it is "
-                              "not the Steam build the modules know, or another mod changed it. New leagues then "
-                              "hide the game's leagues in Select Team and the game crashes there. Use the Steam "
-                              "FL_2026.exe (docs/developers/by-hand.md, step A6).") % ", ".join(mods), "Settings")]
+        if fl27:
+            why = _("%s refused bytes another module had already changed in the last game "
+                    "(ABORTED in sider.log), while fl26caps took the game's FL_2027.exe: "
+                    "sider.ini loads an old module of ours, one twice, or ours out of order. "
+                    "Home > Install now puts the lines right.")
+        else:
+            why = _("%s refused bytes another module had already changed in the last game "
+                    "(ABORTED in sider.log), while fl26caps took the game's FL_2026.exe: "
+                    "sider.ini loads an old module of ours, one twice, or ours out of order. "
+                    "Home > Install now puts the lines right.")
+        return clash + [("err", "Game", why % ", ".join(mods), "Build")] + out
+    if fl27:
+        return clash + [("err", "Game", _("%s refused the game's FL_2027.exe in the last game (ABORTED in sider.log), so "
+                                          "it changed nothing in the game: it is not the build Mod Studio is tested on "
+                                          "(Football Life 2027 with update 1.1), or another mod changed it. Use FL27 "
+                                          "with update 1.1 and an FL_2027.exe no other mod has changed.")
+                        % ", ".join(mods), "Settings")]
+    return clash + [("err", "Game", _("%s refused the game's FL_2026.exe in the last game (ABORTED in sider.log): it is "
+                                      "not the Steam build the modules know, or another mod changed it. New leagues then "
+                                      "hide the game's leagues in Select Team and the game crashes there. Use the Steam "
+                                      "FL_2026.exe (docs/developers/by-hand.md, step A6).") % ", ".join(mods), "Settings")]
 
 
 UECL_REGS = (186, 187, 189, 1210) # the Conference League's league phase, knockout, play-off (mkeuropo) and its group
@@ -275,16 +448,21 @@ def short_squads(d):
         import lbplayers
         from . import filecache
         path = os.path.join(d, "leaguebuilder-plan.json")
-        plan = filecache.json_file(path)
-        tids = [t for p in plan.get("leagues") or [] for k, t in enumerate(p.get("teams") or [])
-                if str(k) not in (p.get("game_clubs") or {})]
-        if not tids:
+        if not os.path.isfile(path):
             return {}
         db = os.path.join(d, "common", "etc", "pesdb")
-        # 0.2.4: worked out again only when the world changes (Home took 4 s to open on the Modpack)
-        return filecache.by_files("short_squads", [path] + [os.path.join(db, f) for f in
-                                                            ("PlayerAssignment.bin", "Player.bin", "Team.bin")],
-                                  lambda: lbplayers.short_squads(db, tids))
+
+        def make():
+            plan = filecache.json_file(path)
+            tids = [t for p in plan.get("leagues") or [] for k, t in enumerate(p.get("teams") or [])
+                    if str(k) not in (p.get("game_clubs") or {})]
+            return lbplayers.short_squads(db, tids) if tids else {}
+        # 0.2.4: worked out again only when the world changes (Home took 4 s to open on the Modpack);
+        # 27.11.2026: and kept on disk, so a start does not read the plan for it (GigaPack: 286 MB)
+        return filecache.by_files_on_disk("short_squads", [path] + [os.path.join(db, f) for f in
+                                                                    ("PlayerAssignment.bin", "Player.bin", "Team.bin")],
+                                          make, to_json=lambda v: sorted([int(k), int(n)] for k, n in v.items()),
+                                          from_json=lambda v: {int(k): int(n) for k, n in v})
     except (ImportError, OSError, ValueError, TypeError, AttributeError):
         return {}
 
@@ -695,7 +873,9 @@ def ready_check(game, world):
     d = os.path.join(game.livecpk_dir, world)
     if not os.path.isfile(os.path.join(d, "fl26world.txt")):
         return [("err", _("%s is not in SiderAddons\\livecpk: install the zip again") % world)]
-    out.append(("ok", _("The world %s is installed") % world))
+    from . import worlds as _WL
+    name = _WL.shown(game, world)
+    out.append(("ok", _("The world %s is installed") % name))
     try:
         from .siderini import SiderIni
         ini = SiderIni.load(game.ini_path)
@@ -711,7 +891,7 @@ def ready_check(game, world):
     if on and live:
         out.append(("ok", _("It is the world in the game")))
     else:
-        out.append(("err", _("It is not in the game: My world > Activate on %s") % world))
+        out.append(("err", _("It is not in the game: My world > Activate on %s") % name))
     state = modules_state(game)
     if state is not None:
         if modules_ok(state):

@@ -102,7 +102,14 @@ def main():
         import pefile
         pe = pefile.PE(exe, fast_load=True)
         end = pe.OPTIONAL_HEADER.ImageBase + pe.OPTIONAL_HEADER.SizeOfImage
-        ok("IMAGE_END is where %s ends (0x%x)" % (os.path.basename(exe), end), datecave.IMAGE_END >= end)
+        # FL27 1.2 (27.1.2, 24.11.2026) grew the image by its .smk section to 0x15bba6000, past
+        # IMAGE_END: what counts is that no page or cave of ours lies inside the exe it runs on
+        ours = [datecave.CAVE, 0x15e100000, 0x15f000000, 0x161000000, 0x171000000]   # + fl26match near_page
+        for name in ("fl26caps.lua", "fl26caps.fl27.lua"):
+            lua = open(os.path.join(os.path.dirname(HERE), "sider", name), encoding="utf-8").read()
+            ours += [int(x, 16) for x in re.search(r"local PAGES = \{([^}]*)\}", lua).group(1).split(",") if x.strip()]
+        ok("no page of ours is inside %s (it ends at 0x%x; lowest of ours 0x%x)" % (os.path.basename(exe), end, min(ours)),
+           min(ours) >= end)
     print("all passed")
 
 

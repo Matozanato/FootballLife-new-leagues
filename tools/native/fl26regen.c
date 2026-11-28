@@ -501,7 +501,11 @@ static void note_regen(unsigned char* rec)
  * of the world, by nationality, as a regen does. A player with his own face or portrait is left
  * out of the list by the builder; "keep" marks one with only his own portrait, who gets the 3D
  * face but keeps his picture. The list is found again whenever the database block changes. */
-#define MAX_NEW 32768   /* ranges; a 86-league world lists 4759 (4096 left 663 without faces) */
+/* ranges; a 86-league world lists 4759 (4096 left 663 without faces). 24.11.2026 (t2_ecom, GigaPack
+   made editable and built again): 108,699 new players in more than 32,768 ranges, and the 38,876
+   of the highest ids (all of Ligue 3) kept the game's one default head. Every id is under
+   262,144, so the list never holds more than 131,072 ranges (every other id). 1.2 MB */
+#define MAX_NEW 131072
 static uint32_t g_new_lo[MAX_NEW], g_new_hi[MAX_NEW];
 static uint8_t  g_new_keep[MAX_NEW];
 static int      g_nnew;

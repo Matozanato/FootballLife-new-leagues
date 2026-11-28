@@ -519,12 +519,15 @@ def _rise(d):
     m.setEasingCurve(QEasingCurve.OutCubic)
     state = {"at": home + QPoint(0, RISE_PX)}
 
+    # QWidget.move, not d.move: a dialog may have a move of its own (Up/Down of a list: the UEFA
+    # ranking, League order), and the rise called that one -- "That did not work" on every opening
+    # of the UEFA ranking (26.11.2026, errors.log: '<' not supported between QPoint and int)
     def step(v):
         if d.pos() != state["at"]:           # somebody else moved it meanwhile: it is theirs now
             return
         state["at"] = QPoint(home.x(), home.y() + int(round(v)))
-        d.move(state["at"])
-    d.move(state["at"])
+        QWidget.move(d, state["at"])
+    QWidget.move(d, state["at"])
     m.valueChanged.connect(_safe(step))
     m.finished.connect(_safe(lambda: step(0.0)))
     _start(m)

@@ -278,8 +278,8 @@ class GameCupsEditor(CupEditor):
             sc.setChecked(bool(c.get("super_cup")) and not has_super)
             ln.setPlaceholderText(name + " League Cup")
             sn.setPlaceholderText(_("the game has one") if has_super else name + " Super Cup")
-            lg = PictureField(c.get("logo"), 32, compact=True)
-            sg = PictureField(c.get("super_logo"), 32, compact=True)
+            lg = PictureField(c.get("logo"), 32, compact=True, project=self.project)
+            sg = PictureField(c.get("super_logo"), 32, compact=True, project=self.project)
             sc.setEnabled(not has_super)
             sn.setEnabled(not has_super)
             sg.setEnabled(not has_super)
@@ -353,7 +353,7 @@ class OurCupsEditor(CupEditor):
                 on.setChecked(bool(L.get(key)))
                 nm = QLineEdit(L.get(key + "_name", ""))
                 nm.setPlaceholderText(name + ph)
-                lg = PictureField(L.get(key + "_logo"), 32, compact=True)
+                lg = PictureField(L.get(key + "_logo"), 32, compact=True, project=self.project)
                 cells += [on, nm, lg]
             cup, scup, lcup = cells[0], cells[3], cells[6]
 

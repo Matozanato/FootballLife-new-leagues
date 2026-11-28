@@ -1,6 +1,5 @@
 {
  "text": {
-  "The world's own copy: %s is not on this PC": "La copie du monde lui-même : %s n'est pas sur ce PC",
   "Getting the Build ready": "Préparation du Build",
   "Saving your world": "Enregistrement de votre monde",
   "Not enough room for the copy of %s: it takes %s, and the disk of %s has %s free.": "Pas assez de place pour la copie de %s : elle prend %s et le disque de %s a %s de libre.",
@@ -729,7 +728,7 @@
   "Seeded: top division clubs meet the lower leagues first": "Têtes de série : les clubs de première division affrontent d'abord les divisions inférieures",
   "the national cups of your leagues; seeded also spreads the top clubs over both halves of the bracket": "les coupes nationales de tes ligues ; les têtes de série répartissent aussi les meilleurs clubs dans les deux moitiés du tableau",
   "nothing changes": "rien ne change",
-  "numbered at Build (FL P00001 ...) until you type a name": "numéroté à la construction (FL P00001 ...) tant que vous ne tapez pas de nom",
+  "a random name that fits his nationality is given at Build until you type a name": "un nom aléatoire adapté à sa nationalité est donné à la construction tant que vous ne tapez pas de nom",
   "optional; written after # at the end of the line": "facultatif ; écrit après # en fin de ligne",
   "pitch turf and light by season (lists in turf-loader)": "pelouse et lumière selon la saison (listes dans turf-loader)",
   "pitch turf per stadium": "pelouse par stade",
@@ -1057,6 +1056,7 @@
   "This is a club of the game: take it out with Club of the game and add it in the other league.": "C'est un club du jeu : retirez-le avec Club du jeu et ajoutez-le dans l'autre ligue.",
   "No such club.": "Ce club n'existe pas.",
   "A league takes %d to %d clubs.": "Une ligue a de %d à %d clubs.",
+  "A group of clubs in no league takes %d to %d clubs.": "Un groupe de clubs sans ligue a de %d à %d clubs.",
   "Undo club changes": "Annuler les changements du club",
   "Cup winner": "Vainqueur de la coupe",
   "The league position, or Cup winner (below 1): the winner of the country's cup. When the winner already has a European place through the league, the place goes to the league's next club.": "La position en ligue, ou Vainqueur de la coupe (sous 1) : le vainqueur de la coupe du pays. Si le vainqueur a déjà une place européenne par la ligue, la place va au club suivant de la ligue.",
@@ -1144,7 +1144,11 @@
   "%d with %s above": "%d avec %s au-dessus",
   "%d with %s below": "%d avec %s en dessous",
   "%s now has %d clubs: check its European places on the Leagues page, then Build again and start a new career.": "%s a maintenant %d clubs : vérifiez ses places européennes sur la page Ligues, refaites un Build et commencez une nouvelle carrière.",
-  "(file moved or deleted)": "(fichier déplacé ou supprimé)",
+  "(not on this PC)": "(pas sur ce PC)",
+  "Not on this PC": "Pas sur ce PC",
+  "the world's own": "celle du monde",
+  "The picture's file (%s) is not on this PC. Build keeps the world's own picture if it has one, else it draws one. Pick picture... to use another one.": "Le fichier de l'image (%s) n'est pas sur ce PC. Build garde l'image du monde s'il en a une, sinon il en dessine une. Pick picture... pour en mettre une autre.",
+  "The world's own picture. Its original file (%s) is not on this PC; Build keeps this picture. Pick picture... to use another one.": "L'image du monde lui-même. Son fichier d'origine (%s) n'est pas sur ce PC ; Build garde cette image. Pick picture... pour en mettre une autre.",
   "(no country)": "(sans pays)",
   "A world with just the new Champions League, Europa League and Conference League and the game's own leagues: no new leagues": "Un monde avec seulement la nouvelle Ligue des champions, Ligue Europa et Ligue Conférence et les ligues du jeu : aucune nouvelle ligue",
   "Add a league or change one of the game's on the Leagues page.": "Ajoutez une ligue ou modifiez une ligue du jeu sur la page Ligues.",
@@ -1172,6 +1176,7 @@
   "Every world built here has the new Champions League and Europa League: a league phase of 36 clubs, then the play-off and the knockout rounds.": "Chaque monde construit ici a la nouvelle Ligue des champions et Ligue Europa : une phase de ligue à 36 clubs, puis les barrages et la phase à élimination directe.",
   "Everything in place": "Tout est en place",
   "Find a league...": "Trouver une ligue...",
+  "Find a league or country...": "Trouver une ligue ou un pays...",
   "Find a stadium or a country...": "Trouver un stade ou un pays...",
   "Game's own": "Du jeu",
   "Installs the modules, builds the world, switches it on and says what is left": "Installe les modules, construit le monde, l'active et dit ce qu'il reste",
@@ -2201,7 +2206,7 @@
   "Association rank %d": "Rang dans le pays %d",
   "Association ranks resolve to eligible clubs at runtime, not league positions or team IDs. Available clubs: %d.": "Les rangs dans le pays désignent des clubs éligibles pendant le jeu, pas des positions en championnat ni des ID d'équipe. Clubs disponibles : %d.",
   "Association without playable league": "Association sans ligue jouable",
-  "Auto set continental places": "Définir automatiquement les places continentales",
+  "Auto-assign qualification places": "Attribuer automatiquement les places de qualification",
   "Available clubs": "Clubs disponibles",
   "Available in the selected game's tables.": "Disponible dans les tables du jeu sélectionné.",
   "Available: %d/10": "Disponibles : %d/10",
@@ -2209,7 +2214,8 @@
   "Back to playable league allocations": "Retour aux attributions des ligues jouables",
   "Build may reject unresolved references. Review or remove them explicitly before building.": "Le Build peut refuser les références non résolues. Vérifiez-les ou supprimez-les explicitement avant de construire.",
   "CONMEBOL places exist outside the ten selected top divisions. Review them manually; they were preserved.": "Des places CONMEBOL existent en dehors des dix premières divisions sélectionnées. Vérifiez-les manuellement ; elles ont été conservées.",
-  "Cannot auto-set continental places": "Impossible de définir automatiquement les places continentales",
+  "Cannot auto-assign qualification places": "Impossible d’attribuer automatiquement les places de qualification",
+  "Colombia's tournaments have other qualification places. Move those places to the annual table before automatic allocation.": "Les tournois colombiens ont d’autres places de qualification. Déplacez-les vers le classement annuel avant l’attribution automatique.",
   "Changes are shared with Edit League.": "Les modifications sont partagées avec Modifier la ligue.",
   "Check current competition plan": "Vérifier le plan actuel des compétitions",
   "Check plan for final field": "Vérifiez le plan pour la taille finale",
@@ -2369,6 +2375,7 @@
   "Review validation warnings in Show technical details.": "Consultez les avertissements de validation dans Afficher les détails techniques.",
   "Selected fields specify explicit allocations. Existing fill and the current plan may change the final field; review before Build.": "Les tailles sélectionnées définissent des attributions explicites. Le remplissage existant et le plan actuel peuvent changer la taille finale ; vérifiez avant le Build.",
   "Selection exceeds the competition's capacity; nothing was added.": "La sélection dépasse la capacité de la compétition ; rien n'a été ajouté.",
+  "%d clubs selected, but %s has only %d places left. Nothing was added: select at most %d.": "%d clubs sélectionnés, mais %s n'a plus que %d places libres. Rien n'a été ajouté : sélectionnez-en au plus %d.",
   "Set custom qualification places": "Définir des places de qualification personnalisées",
   "Short names take up to three letters or digits only.": "Les noms courts ne prennent que trois lettres ou chiffres au maximum.",
   "Show associations without qualification changes": "Afficher les associations sans changement de qualification",
@@ -2541,7 +2548,30 @@
   "%d new league(s) and cup(s) appear only in a new Master League; your careers go on without them.": "%d nouvelle(s) ligue(s) et coupe(s) n'apparaissent que dans une nouvelle Master League ; vos carrières continuent sans elles.",
   "%s: a later version of the world %s you have, in which its careers do not go on": "%s : une version plus récente du monde %s que vous avez, dans laquelle ses carrières ne continuent pas",
   "Version %s. Careers of %s do NOT go on in it (leagues or cups of it are not as they were in the competition tables: see the export's rows lines): Install tells those players to start a new Master League.": "Version %s. Les carrières de %s ne continuent PAS dedans (des ligues ou coupes de celle-ci ne sont plus comme avant dans les tables des compétitions : voir les lignes rows de l'export) : Install dit à ces joueurs de commencer une nouvelle Master League.",
-  "Warning: this version changes leagues or cups a career of the one you have is playing (a place in them is gone, holds another club or has a club new to the world, or their rows in the game's tables moved). It replaces the one you have and a career of the one you have does not continue in it.": "Attention : cette version change des ligues ou coupes qu'une carrière de celle que vous avez joue (une place y a disparu, a un autre club ou un club nouveau dans le monde, ou leurs lignes dans les tables du jeu ont bougé). Elle remplace celle que vous avez et une carrière de celle que vous avez ne continue pas dedans."
+  "Warning: this version changes leagues or cups a career of the one you have is playing (a place in them is gone, holds another club or has a club new to the world, or their rows in the game's tables moved). It replaces the one you have and a career of the one you have does not continue in it.": "Attention : cette version change des ligues ou coupes qu'une carrière de celle que vous avez joue (une place y a disparu, a un autre club ou un club nouveau dans le monde, ou leurs lignes dans les tables du jeu ont bougé). Elle remplace celle que vous avez et une carrière de celle que vous avez ne continue pas dedans.",
+  "%s (a module of another mod, loaded before Mod Studio's) changes the same game code as %s, so %s did not start in the last game (sider.log). Only one of them can work. To use Mod Studio's, untick %s in Tools > Lua modules, Apply, and start the game again; if you keep %s on, those parts of Mod Studio stay off.": "%s (un module d'un autre mod, chargé avant ceux de Mod Studio) modifie le même code du jeu que %s, donc %s n'a pas démarré lors de la dernière partie (sider.log). Un seul des deux peut fonctionner. Pour utiliser ceux de Mod Studio, décochez %s dans Outils > Modules Lua, Appliquer, puis relancez le jeu ; si vous gardez %s activé, ces parties de Mod Studio restent désactivées.",
+  "%s found the game's FL_2027.exe already changed at its spot by another mod (ABORTED in sider.log), so that one fix of ours is off; the rest of Mod Studio's modules are in. Nothing to do unless the game crashes; then use Football Life 2027 with update 1.1 (the build Mod Studio is tested on) and an FL_2027.exe no other mod has changed.": "%s a trouvé le FL_2027.exe du jeu déjà modifié à cet endroit par un autre mod (ABORTED dans sider.log), donc ce correctif à nous est désactivé ; les autres modules de Mod Studio fonctionnent. Rien à faire sauf si le jeu plante ; utilisez alors Football Life 2027 avec la mise à jour 1.1 (la version sur laquelle Mod Studio est testé) et un FL_2027.exe qu'aucun autre mod n'a modifié.",
+  "%s refused bytes another module had already changed in the last game (ABORTED in sider.log), while fl26caps took the game's FL_2027.exe: sider.ini loads an old module of ours, one twice, or ours out of order. Home > Install now puts the lines right.": "%s a refusé des octets qu'un autre module avait déjà modifiés lors de la dernière partie (ABORTED dans sider.log), alors que fl26caps a accepté le FL_2027.exe du jeu : sider.ini charge un ancien module à nous, un module deux fois, ou les nôtres dans le mauvais ordre. Accueil > Installer maintenant remet les lignes en ordre.",
+  "%s refused the game's FL_2027.exe in the last game (ABORTED in sider.log), so it changed nothing in the game: it is not the build Mod Studio is tested on (Football Life 2027 with update 1.1), or another mod changed it. Use FL27 with update 1.1 and an FL_2027.exe no other mod has changed.": "%s a refusé le FL_2027.exe du jeu lors de la dernière partie (ABORTED dans sider.log), il n'a donc rien modifié dans le jeu : ce n'est pas la version sur laquelle Mod Studio est testé (Football Life 2027 avec la mise à jour 1.1), ou un autre mod l'a modifié. Utilisez FL27 avec la mise à jour 1.1 et un FL_2027.exe qu'aucun autre mod n'a modifié.",
+  "%s brings its own %s list, but %s is above it in the content folders and has one too, so the game never reads it: that mod's %s are not worn. To wear them, move %s above %s (Tools > Content folders, Up); the new players of your world then wear the plain black boots.": "%s apporte sa propre liste de %s, mais %s est au-dessus dans les dossiers de contenu et en a une aussi, donc le jeu ne la lit jamais : les %s de ce mod ne sont pas portés. Pour les porter, placez %s au-dessus de %s (Tools > Content folders, Up) ; les nouveaux joueurs de votre monde portent alors les chaussures noires simples.",
+  "%s refused the game in the last game (ABORTED in sider.log), though %s is the right one (%d of its %d spots matched): another mod had already changed the game at the other %d -- most likely a DLL in the game folder that is not the game's or Sider's (an .asi or proxy DLL such as dinput8.dll, version.dll, winmm.dll, d3d11.dll), or an exe patched by another mod. Move that DLL out of the game folder (or put the original %s back) and start the game again. Until then new leagues hide the game's leagues and the game can crash on the loading screen.": "%s a refusé le jeu lors du dernier lancement (ABORTED dans sider.log), alors que %s est le bon (%d de ses %d emplacements correspondent) : un autre mod avait déjà modifié le jeu aux %d autres -- très probablement une DLL du dossier du jeu qui n'est ni du jeu ni de Sider (un .asi ou une DLL proxy comme dinput8.dll, version.dll, winmm.dll, d3d11.dll), ou un exe patché par un autre mod. Sortez cette DLL du dossier du jeu (ou remettez le %s d'origine) et relancez le jeu. D'ici là, les nouvelles ligues masquent celles du jeu et le jeu peut planter sur l'écran de chargement.",
+  "European places are for the country's top division only: this league is under another one. Press Clear at Europe, or set Division to (top division).": "Les places européennes sont réservées à la première division du pays : cette ligue est sous une autre. Appuie sur Effacer à Europe, ou mets Division sur (première division).",
+  "%s is being made editable now: wait until it is done (the status bar shows the copy).": "%s est en train de devenir modifiable : attends la fin (la barre d'état montre la copie).",
+  "Several leagues at once: Ctrl+click or Shift+click them (Ctrl+A for all), then Remove or the Delete key": "Plusieurs ligues à la fois : Ctrl+clic ou Maj+clic dessus (Ctrl+A pour toutes), puis Remove ou la touche Suppr",
+  "Preliminary round": "Tour préliminaire",
+  "A ticked place plays a one-match preliminary round first, the winners go on into the cup; the others go straight into the cup (its groups). None ticked: every place goes straight in.": "Une place cochée joue d'abord un tour préliminaire en un match, les vainqueurs entrent dans la coupe ; les autres entrent directement dans la coupe (ses groupes). Aucune cochée : toutes les places entrent directement.",
+  "Clear all places...": "Effacer toutes les places...",
+  "Clear all places": "Effacer toutes les places",
+  "Your leagues and the associations of this confederation get no places; the game's leagues go back to the game's own places": "Vos ligues et les associations de cette confédération n'ont plus de places ; les ligues du jeu reprennent les places du jeu",
+  "Clear every continental place of %s?\n\n%d leagues and associations change: your leagues and the associations get no places, the game's leagues go back to the game's own places. Nothing changes in your world until you press Apply; Discard changes brings the places back.": "Effacer toutes les places continentales de %s ?\n\n%d ligues et associations changent : vos ligues et les associations n'ont plus de places, les ligues du jeu reprennent les places du jeu. Rien ne change dans votre monde avant que vous appuyiez sur Apply ; Discard changes remet les places.",
+  "%d characters: Kick Off shows at most %d, a longer name is blank there": "%d caractères : Kick Off en affiche au plus %d, un nom plus long y apparaît vide",
+  "%d of %d characters": "%d sur %d caractères",
+  "Removing %s": "Suppression de %s",
+  "first a copy of %s in Restore points": "d'abord une copie de %s dans Points de restauration",
+  "Removing stopped:": "La suppression s'est arrêtée :",
+  "Press Remove again: it takes out what is still there.": "Appuie de nouveau sur Remove : il enlève ce qui reste.",
+  "Build did not start:": "La construction n’a pas démarré :",
+  "Retire these and go on": "Les retirer et continuer"
  },
  "log": [
   [
@@ -2961,6 +2991,14 @@
    "LEC 2e tour qualif."
   ],
   [
+   "(?<=: |; )CL 1st qual\\. round(?= )",
+   "LdC 1er tour qualif."
+  ],
+  [
+   "(?<=: |; )ECL 1st qual\\. round(?= )",
+   "LEC 1er tour qualif."
+  ],
+  [
    "(?<=: |; )CL play-off(?= )",
    "LdC barrage"
   ],
@@ -3151,6 +3189,10 @@
   [
    "(?m) -- a retired id given again$",
    " -- un id retiré redonné"
+  ],
+  [
+   "(?m) -- fewer rounds, part of its ids gone: ",
+   " -- moins de tours, une partie de ses ids a disparu : "
   ],
   [
    "(?m) -- a regulation id an earlier version gave$",
@@ -3347,6 +3389,14 @@
   [
    "(?m)^ids: careers of (.+) break in (.+) \\((.+)\\)$",
    "ids : les carrières de \\1 cassent dans \\2 (\\3)"
+  ],
+  [
+   "(?m)^ids: the ledger of (.+) the world's zip brought is kept on this PC for the next Build \\((.+)\\)$",
+   "ids : le registre de \\1 apporté par le zip du monde est gardé sur ce PC pour le prochain Build (\\2)"
+  ],
+  [
+   "(?m)^ids: the ledger of (.+) is not kept on this PC: (.+)$",
+   "ids : le registre de \\1 n'est pas gardé sur ce PC : \\2"
   ],
   [
    "(?m)^(.+): its id ledger is not kept: (.+)$",

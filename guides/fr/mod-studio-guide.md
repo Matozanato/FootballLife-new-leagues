@@ -499,7 +499,7 @@ pays le plus fort au tour le plus proche de la phase de ligue. Ensuite vous pouv
 à la main les places de n'importe quelle ligue (*Europe* sur la ligue, *Places européennes des
 ligues du jeu*) : Build prend les places, pas le classement.
 
-**Places sud-américaines** (Mon monde → Coupes → Continental → CONMEBOL → Qualification, 0.1.7): Qualification réunit les premières divisions originales et ajoutées. Les associations sans championnat restent disponibles manuellement lorsque le moteur les accepte. Auto Set Continental Places exige le mode moderne et les dix premières divisions jouables ; les quotas fixes entrent uniquement dans le brouillon CUPS. Sans mode moderne, la Sudamericana classique est générée avec ses places ; pas de Recopa.
+**Places sud-américaines** (Mon monde → Coupes → Continental → CONMEBOL → Qualification, 0.1.7): Qualification réunit les premières divisions originales et ajoutées. Les associations sans championnat restent disponibles manuellement lorsque le moteur les accepte. **Attribuer automatiquement les places de qualification** exige le mode moderne et les dix premières divisions jouables ; les quotas fixes entrent uniquement dans le brouillon CUPS. Les places de la Colombie suivent son classement annuel cumulé. Sans mode moderne, la Sudamericana classique est générée avec ses places ; pas de Recopa.
 
 **Compétitions modernes de la CONMEBOL** (Mon monde → Coupes → Continental → CONMEBOL ;
 vmardonesdev et nissindiaz, #146) : les qualifications de la Libertadores en trois phases (phase 1 :

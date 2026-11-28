@@ -102,32 +102,57 @@ def _gk(row):
     return sum(_val(row, n) for n in GK_A) // 2, sum(_val(row, n) for n in GK_R) // 3
 
 
+# 27.11.2026 (the profile of the GigaPack's full Build: 1.6 million ratings, 79 million fields read,
+# 115 s): rating reads each field of the row once, and each position's weights are only its own
+_READ = OUTFIELD + list(GK_A) + list(GK_R) + [WFA]
+_PARTS = {kind: ([(f, k) for f, k in w.items() if k], extra) for kind, (w, extra) in WEIGHTS.items()}
+
+
+def _ints(row):
+    return {n: _val(row, n) for n in _READ}
+
+
+def _position_part(v, pos):
+    w, (wa, wr, ww) = _PARTS[KIND.get(pos, "CF")]
+    a = (v[GK_A[0]] + v[GK_A[1]]) // 2
+    r = (v[GK_R[0]] + v[GK_R[1]] + v[GK_R[2]]) // 3
+    n = sum((v[f] - 25) * k for f, k in w) + (a - 25) * wa + (r - 25) * wr
+    return (n + v[WFA] * ww + 50) // 100
+
+
+def _general(v):
+    a = (v[GK_A[0]] + v[GK_A[1]]) // 2
+    r = (v[GK_R[0]] + v[GK_R[1]] + v[GK_R[2]]) // 3
+    m = ((sum(v[n] for n in OUTFIELD) + a + r) * 100 // 22 + 50) // 100
+    return m + next((add for top, add in GENERAL if m <= top), 14)
+
+
 def position_part(row, pos):
-    w, (wa, wr, ww) = _weights(pos)
-    a, r = _gk(row)
-    n = sum((_val(row, f) - 25) * k for f, k in w.items()) + (a - 25) * wa + (r - 25) * wr
-    return (n + _val(row, WFA) * ww + 50) // 100
+    return _position_part(_ints(row), pos)
 
 
 def general(row):
-    a, r = _gk(row)
-    m = ((sum(_val(row, n) for n in OUTFIELD) + a + r) * 100 // 22 + 50) // 100
-    return m + next((add for top, add in GENERAL if m <= top), 14)
+    return _general(_ints(row))
 
 
 def rating(row, pos=None, prof=None):
     """the rating the game shows for the player of `row` (playeredit's CSV texts), at his
     registered position (a CF when the row has none), or at `pos` played as `prof` ("A", "B",
     anything else C)"""
-    reg = row.get("Registered Position") or "CF"
+    return rating_of(_ints(row), row.get("Registered Position") or "CF", pos, prof)
+
+
+def rating_of(v, reg, pos=None, prof=None):
+    """rating with the row's fields already read (_ints) and its registered position reg: one
+    player rated at every place of a formation reads his abilities once (lbplayers.best_eleven)"""
     pos = pos or reg
-    p = position_part(row, pos)
+    p = _position_part(v, pos)
     if pos != reg:
         p += {"A": PROF_A.get(pos, 0), "B": PROF_A.get(pos, 0) - 2}.get(prof, 0)
     elif pos == "GK":
         p += REG["GK"]
     else:
-        p = ((p + REG.get(pos, 8)) * 60 + general(row) * 40 + 50) // 100
+        p = ((p + REG.get(pos, 8)) * 60 + _general(v) * 40 + 50) // 100
     return max(40, min(99, p))
 
 

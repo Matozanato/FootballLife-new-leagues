@@ -18,43 +18,151 @@ def _low():
         pass
 
 
-def _child(conn, preferred, args):
+def _child(conn, preferred, args, edited=None, lang=None, asks=False):
     _low()
     import leaguebuilder as B
     import siderdir
     siderdir.PREFERRED = preferred
+    import threading
+    said = threading.Lock()               # the backup's copy says its megabytes from its own thread
+
+    def log(t):
+        with said:
+            conn.send(("log", str(t)))
+
+    def on_ledger(err):
+        """B533: the Retire question goes to the window; its answer (the recipe's id_retire, or None) back"""
+        with said:
+            conn.send(("ask_ledger", err))
+        return conn.recv()
+    held = []                             # the pending backup of the edited world (_copy_first)
+    copying = {}                          # its copy, in a thread of its own (_copy_first, _copied)
     try:
-        B.build(*args, log=lambda t: conn.send(("log", str(t))))
+        B.build(*args, log=log, before_full=(lambda: _copy_first(args, edited, lang, log, held, copying)) if edited else None,
+                on_ledger=on_ledger if asks else None,
+                keep_old=(lambda old: _move_in(args, held, old, log)) if edited else None,
+                before_swap=(lambda: _copied(copying)) if edited else None)
     except BaseException as e:
+        _stop(copying)
+        _drop(held)
         tb = traceback.format_exc()
         try:
             conn.send(("raise", e, tb))
         except Exception:                 # an exception that does not pickle
             conn.send(("raise", RuntimeError(str(e)), tb))
     else:
+        _stop(copying)                    # joined before the swap already; never a copy left running
+        _drop(held)                       # a Build that left no old world to move in (none was there)
         conn.send(("done", None))
     conn.close()
+
+
+def _move_in(args, held, old, log):
+    """B534: the world as it was before the Build into the backup _copy_first began (a rename)"""
+    if not held:
+        return
+    from . import worlds
+    from .game import Game
+    if worlds.world_moved_in(Game(args[2]), held[0], old, log):
+        held.pop()
+
+
+def _copied(copying):
+    """the backup's copy done before the world changes (leaguebuilder.build's before_swap); its error
+    stops the Build there, the world as it was"""
+    t = copying.get("thread")
+    if t is not None:
+        t.join()
+        if copying.get("error") is not None:
+            raise copying["error"]
+
+
+def _stop(copying):
+    """a Build that stopped: the backup's copy ends too (worlds.backup deletes half a copy)"""
+    t = copying.get("thread")
+    if t is not None:
+        copying["stop"].set()
+        t.join()
+
+
+def _drop(held):
+    if held:
+        from . import worlds
+        worlds.drop_pending(held.pop())
+
+
+def _copy_first(args, world, lang, log, held=None, copying=None):
+    """the copy of an edited world before its full Build (worlds.backup "built"), in the build
+    process. 26.11.2026 (scaleconvos: 3.5 hours of a slow disk on "building ...", nothing said, and
+    Mod Studio closed as stuck; jibibi, mato: no whole Build for a few logos or kits): the megabytes
+    copied are told as they go, and a Build that only draws pictures or makes kits again
+    (leaguebuilder.pictures_only) makes no copy of all of the world -- build() calls this only
+    before a full Build"""
+    from . import worlds
+    from .game import Game
+    if lang:
+        try:
+            from . import i18n
+            i18n.set_language(lang)
+        except Exception:
+            pass
+    # B534 (27.11.2026): the world's own folder (8.7 GB of the GigaPack, ~270 s) is not copied any more:
+    # the Build moves it into this backup once the new one is in (_move_in); its other folders now
+    log("a backup of %s before this Build (Restore points > Put this copy back) ..." % world)
+    if copying is None:
+        folder = worlds.backup(Game(args[2]), world, "built", log=log, world_later=held is not None)
+        if held is not None:
+            held.append(folder)
+        log("a backup of %s before this Build: %s" % (world, folder))
+        return
+    # 27.11.2026 (rc0411c D3, "Ubrzaj buildove!!"): the copy of its content folders (5.7 GB of the
+    # GigaPack's kits and scoreboards, 200-380 s on the test PC, the disk's time and not the threads')
+    # was the Build's first minutes. Nothing of a Build writes the content folders before the new world
+    # is in (switch_on, after swap_in), so the copy goes on in a thread while the Build works, and the
+    # Build waits for it before the swap (_copied); a Build that stops stops it (_stop)
+    import threading
+    copying["stop"] = threading.Event()
+
+    def run():
+        try:
+            folder = worlds.backup(Game(args[2]), world, "built", log=log, world_later=held is not None,
+                                   stop=copying["stop"])
+            if held is not None:
+                held.append(folder)
+            log("a backup of %s before this Build: %s" % (world, folder))
+        except BaseException as e:
+            copying["error"] = e
+    copying["thread"] = threading.Thread(target=run, name="world backup", daemon=True)
+    copying["thread"].start()
 
 
 class ChildError(Exception):
     """the build process's own traceback, chained under the exception it raised"""
 
 
-def build(pl, base, game, replace, log):
+def build(pl, base, game, replace, log, ask_ledger=None):
     """leaguebuilder.build(pl, base, game, replace, log=log) in a new process; log lines and the
     exception (BuildError, a refused write ...) come back as if it ran here.
+    ask_ledger(LedgerProblems) -> the recipe's id_retire or None: B533 (27.11.2026), the Retire
+    question while the build process waits, and Retire goes on with the same Build.
     A world from a zip made editable on this PC (worlds.make_editable) goes into a world backup
     first, all of it (Restore points > Put this copy back): it is someone else's world, and a
-    Build changes it in place"""
+    Build changes it in place -- in the build process, and not for a Build of pictures or kits
+    alone (_copy_first)"""
     import siderdir
     from . import worlds
     from .game import Game
     g = Game(game)
-    if replace and worlds.edited_world(g, pl.get("world")):
-        log("a copy of %s before this Build: %s" % (pl["world"], worlds.backup(g, pl["world"], "built")))
+    edited = pl["world"] if replace and worlds.edited_world(g, pl.get("world")) else None
+    try:
+        from . import i18n
+        lang = getattr(i18n, "CODE", None)
+    except Exception:
+        lang = None
     ctx = multiprocessing.get_context("spawn")
-    here, there = ctx.Pipe(duplex=False)
-    p = ctx.Process(target=_child, args=(there, siderdir.PREFERRED, (pl, base, game, replace)), daemon=True)
+    here, there = ctx.Pipe(duplex=True)
+    p = ctx.Process(target=_child, args=(there, siderdir.PREFERRED, (pl, base, game, replace), edited, lang,
+                                         ask_ledger is not None), daemon=True)
     p.start()
     there.close()
     try:
@@ -66,6 +174,12 @@ def build(pl, base, game, replace, log):
                 raise RuntimeError("the build process stopped (exit code %s) without saying why" % p.exitcode)
             if what[0] == "log":
                 log(what[1])
+            elif what[0] == "ask_ledger":
+                try:
+                    answer = ask_ledger(what[1]) if ask_ledger else None
+                except Exception:
+                    answer = None             # the build stops on the ids, as without the question
+                here.send(answer)
             elif what[0] == "done":
                 return
             else:
@@ -94,7 +208,8 @@ def plan_numbers(pl):
                 for p in leagues + (pl.get("others") or []))
     regions = {p.get("region") for p in leagues
                if isinstance(p.get("region"), int) and p["region"] >= B.REGION_FIRST}
-    return {"leagues": len(leagues), "clubs": clubs, "regions": len(regions)}
+    pack = str((pl.get("settings") or {}).get("pack_version") or "").strip()
+    return {"leagues": len(leagues), "clubs": clubs, "regions": len(regions), "pack": pack}
 
 
 def _numbers_of(path):

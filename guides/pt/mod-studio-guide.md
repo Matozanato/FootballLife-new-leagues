@@ -530,7 +530,7 @@ mais forte para a fase mais próxima da fase de liga. Depois você ainda pode mu
 qualquer liga (*Europa* na liga, *Vagas continentais dos campeonatos do jogo*): a construção usa as
 vagas, não o ranking.
 
-**Vagas sul-americanas** (Meu mundo → Copas → Continental → CONMEBOL → Qualification, 0.1.7): Qualification reúne as primeiras divisões originais e adicionadas. As associações sem liga admitidas continuam disponíveis manualmente. Auto Set Continental Places exige o modo moderno e as dez primeiras divisões jogáveis; as quotas fixas só entram no rascunho CUPS. Sem o modo moderno, a Sul-Americana clássica é gerada com as suas vagas; não há Recopa.
+**Vagas sul-americanas** (Meu mundo → Copas → Continental → CONMEBOL → Qualification, 0.1.7): Qualification reúne as primeiras divisões originais e adicionadas. As associações sem liga admitidas continuam disponíveis manualmente. **Atribuir vagas de qualificação automaticamente** exige o modo moderno e as dez primeiras divisões jogáveis; as quotas fixas só entram no rascunho CUPS. As vagas da Colômbia seguem a tabela anual acumulada. Sem o modo moderno, a Sul-Americana clássica é gerada com as suas vagas; não há Recopa.
 
 **Competições modernas da CONMEBOL** (Meu mundo → Copas → Continental → CONMEBOL; vmardonesdev e
 nissindiaz, #146): a qualificação da Libertadores em três fases (fase 1: 6 clubes, fase 2: 13 clubes

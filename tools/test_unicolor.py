@@ -76,9 +76,49 @@ def main():
     f = os.path.join(root, K.TEAM_DIR.replace("/", os.sep), "UniColor.bin")
     ok("write() puts UniColor.bin beside UniformParameter.bin", rc == 0 and os.path.isfile(f)
        and os.path.isfile(os.path.join(os.path.dirname(f), "UniformParameter.bin")))
+    slotkits(d, game, shipped)
     kit_server_colours(d)
     print("%d failed" % N)
     sys.exit(1 if N else 0)
+
+
+def slotkits(d, game, shipped):
+    """alessandroo 23.11.2026: Slotkits_V3 (a cpk root under the world) brings a UniColor.bin with
+    more kits for the game's clubs; the world's, built from the game's alone, hid it. Its records
+    are now laid over the game's, and a Build finds it beside the mod's UniformParameter.bin"""
+    import leaguebuilder, siderdir
+    some = sorted(shipped)[0]
+    mod = os.path.join(d, "Slotkits UniColor.bin")
+    open(mod, "wb").write(pesdb.wesys_pack(rec(some, (0, 1, 2, 3, 4, 16)) + rec(999001, (0, 1, 16)), b"\x00\x10\x81"))
+    pairs = [((72289, "Adelaide"), (5, {"1st_realUni": blob((200, 0, 0), (255, 255, 255)),
+                                       "2nd_realUni": blob((255, 255, 255), (200, 0, 0))}))]
+    out, added = K.unicolor(game, pairs, [mod, os.path.join(d, "missing.bin")])
+    raw = pesdb.wesys_unpack(out) if out[3:8] == b"WESYS" else out
+    recs = K.unicolor_records(raw)
+    ok("Slotkits: its record for a game club takes the place of the game's (6 kits)", recs[some][4] == 6)
+    ok("Slotkits: a club only it has is in too", 999001 in recs)
+    ok("Slotkits: the other game clubs as the game has them",
+       all(recs[t] == r for t, r in shipped.items() if t != some))
+    ok("Slotkits: ours still added", added == 1 and recs[72289][4] == 2)
+    out0, _a = K.unicolor(game, pairs)
+    ok("without it: as before", K.unicolor_records(pesdb.wesys_unpack(out0) if out0[3:8] == b"WESYS" else out0)[some]
+       == shipped[some])
+    gdir = os.path.join(d, "slot game")
+    sider = siderdir.find(gdir)
+    for root, files in (("Slotkits_V3", (leaguebuilder.UNIPAR, leaguebuilder.UNICOLOR)),
+                        ("OnlyParams", (leaguebuilder.UNIPAR,)),
+                        ("_FL26World", (leaguebuilder.UNIPAR, leaguebuilder.UNICOLOR, "leaguebuilder-plan.json"))):
+        for f in files:
+            p = os.path.join(sider, "livecpk", root, f.replace("/", os.sep))
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            open(p, "wb").close()
+    open(os.path.join(sider, "sider.ini"), "w", encoding="utf-8").write(
+        '[sider]\ncpk.root = ".\\livecpk\\_FL26World"\ncpk.root = ".\\livecpk\\Slotkits_V3"\n'
+        'cpk.root = ".\\livecpk\\OnlyParams"\n')
+    uc = leaguebuilder.other_unicolors(gdir)
+    ok("other_unicolors: Slotkits' UniColor.bin, not a world of ours (%s)" % uc,
+       len(uc) == 1 and "Slotkits_V3" in uc[0])
+    ok("other_uniforms: as before, both mods", len(leaguebuilder.other_uniforms(gdir)) == 2)
 
 
 def kit_server_colours(d):

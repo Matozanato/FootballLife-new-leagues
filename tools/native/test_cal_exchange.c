@@ -56,7 +56,7 @@ static int pair(int l)
   uint32_t down[CAL_MAXCLUBS], up[CAL_MAXCLUBS];
   return cal_swap(g_tab[l], g_pld[l], NCLUBS[l], g_lst[l], &g_n[l],
                   g_tab[l + 1], g_pld[l + 1], NCLUBS[l + 1], g_lst[l + 1], &g_n[l + 1],
-                  XCH[l], test_eligible, down, up);
+                  XCH[l], 0, test_eligible, down, up);
 }
 
 static int in(int l, uint32_t c) { for (int i = 0; i < g_n[l]; i++) if (g_lst[l][i] == c) return 1; return 0; }
@@ -104,17 +104,17 @@ int main(void)
   { uint32_t down[4], up[4]; int na = 2, nb = 2; uint32_t ta[2] = { 1u << 14, 2u << 14 }, la[2] = { 1u << 14, 2u << 14 };
     uint32_t tb[2] = { 3u << 14, 4u << 14 }, lb[2] = { 3u << 14, 4u << 14 }; uint8_t p[2] = { 2, 2 };
     g_blocked = 3u << 14;
-    expect(cal_swap(ta, p, 2, la, &na, tb, p, 2, lb, &nb, 1, test_eligible, down, up) == 1, "one of two eligible: one moves");
+    expect(cal_swap(ta, p, 2, la, &na, tb, p, 2, lb, &nb, 1, 0, test_eligible, down, up) == 1, "one of two eligible: one moves");
     g_blocked = 0; }
   { uint32_t down[4], up[4]; int na = 3, nb = 3; uint32_t ta[3] = { 1u << 14, 2u << 14, 5u << 14 }, la[3] = { 1u << 14, 2u << 14, 5u << 14 };
     uint32_t tb[3] = { 3u << 14, 4u << 14, 6u << 14 }, lb[3] = { 3u << 14, 4u << 14, 6u << 14 }; uint8_t p[3] = { 4, 4, 4 };
     g_blocked = 3u << 14; g_blocked2 = 6u << 14;
-    expect(cal_swap(ta, p, 3, la, &na, tb, p, 3, lb, &nb, 2, test_eligible, down, up) == 0, "two to go up, one eligible: nobody moves");
+    expect(cal_swap(ta, p, 3, la, &na, tb, p, 3, lb, &nb, 2, 0, test_eligible, down, up) == 0, "two to go up, one eligible: nobody moves");
     expect(la[0] == (1u << 14) && la[1] == (2u << 14) && la[2] == (5u << 14) && lb[0] == (3u << 14), "both lists as they were");
     g_blocked = g_blocked2 = 0; }
   setup(); g_blocked = CLUB(49, 1);
   { uint32_t down[4], up[4];
-    int r = cal_swap(g_tab[0], g_pld[0], 12, g_lst[0], &g_n[0], g_tab[1], g_pld[1], 1, g_lst[1], &g_n[1], 1, test_eligible, down, up);
+    int r = cal_swap(g_tab[0], g_pld[0], 12, g_lst[0], &g_n[0], g_tab[1], g_pld[1], 1, g_lst[1], &g_n[1], 1, 0, test_eligible, down, up);
     expect(r == -1 || r == 0, "a lower league of one row moves nobody"); }
   g_blocked = 0;
 
@@ -133,6 +133,32 @@ int main(void)
   for (int i = 0; i < g_n[1]; i++) if (g_lst[1][i] == CLUB(49, 1)) g_lst[1][i] = CLUB(99, 3);
   expect(pair(0) == -2, "49's champion not in 49's list: nobody moves");
   expect(in(0, CLUB(11, 12)), "11's list as it was");
+
+  printf("\nThree groups under one league (huliaanos 26.11.: Ykkonen, Kakkonen A/B/C, one up each)\n");
+  { uint32_t ta[12], la[12], tg[3][10], lg[3][10], down[4], up[4]; uint8_t pa[12], pg[10]; int na = 12, ng[3] = { 10, 10, 10 };
+    for (int r = 0; r < 12; r++) { ta[r] = la[11 - r] = CLUB(60, r + 1); pa[r] = 22; }
+    for (int g = 0; g < 3; g++) for (int r = 0; r < 10; r++) { tg[g][r] = lg[g][r] = CLUB(70 + g, r + 1); pg[r] = 18; }
+    int k = 0, ok3 = 1;
+    for (int g = 0; g < 3; g++) {
+      int r = cal_swap(ta, pa, 12, la, &na, tg[g], pg, 10, lg[g], &ng[g], 1, k, test_eligible, down, up);
+      ok3 &= r == 1; k += 1;
+    }
+    expect(ok3, "60<->A, 60<->B, 60<->C: one each way, each");
+    int in60 = 0, gone = 1;
+    for (int i = 0; i < na; i++) { in60 += la[i] == CLUB(70, 1) || la[i] == CLUB(71, 1) || la[i] == CLUB(72, 1);
+      gone &= la[i] != CLUB(60, 10) && la[i] != CLUB(60, 11) && la[i] != CLUB(60, 12); }
+    expect(in60 == 3 && gone && na == 12, "the three group winners in 60, its last three gone, 12 still");
+    expect(lg[0][0] == CLUB(60, 12) && lg[1][0] == CLUB(60, 11) && lg[2][0] == CLUB(60, 10),
+           "60's last to A, second last to B, third last to C");
+    uint32_t tb[10], lb[10]; int nb = 10;
+    for (int r = 0; r < 10; r++) tb[r] = lb[r] = CLUB(73, r + 1);
+    expect(cal_swap(ta, pa, 12, la, &na, tb, pg, 10, lb, &nb, 1, 12, test_eligible, down, up) == 0,
+           "a skip past the whole table moves nobody"); }
+  { uint32_t ta[4], la[4], tb[4], lb[4], down[4], up[4]; uint8_t p[4] = { 6, 6, 6, 6 }; int na = 4, nb = 4;
+    for (int r = 0; r < 4; r++) { ta[r] = la[r] = CLUB(1, r + 1); tb[r] = lb[r] = CLUB(2, r + 1); }
+    cal_swap(ta, p, 4, la, &na, tb, p, 4, lb, &nb, 1, 0, test_eligible, down, up);
+    expect(cal_swap(ta, p, 4, la, &na, tb, p, 4, lb, &nb, 1, 0, test_eligible, down, up) == -2,
+           "the same last club twice (no skip): the second moves nobody (why skip is needed)"); }
 
   if (fails) { printf("\n%d check(s) FAILED\n", fails); return 1; }
   printf("\nall checks passed\n");

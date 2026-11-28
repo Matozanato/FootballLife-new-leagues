@@ -85,6 +85,22 @@ int main(void)
   f = facts(1, 0, 0, 0, 0, 1, 8);
   expect(join_why(&f, 200, saved_stub) == JOIN_IN, "August-May league the July build left out, nothing in the save: appended");
 
+  printf("SPLIT-TABLE-YEAR: the New Year season end and an August-May league (SuperLiga Srbije 245):\n");
+  expect(!aug_may_finalise_now(0, 1) && !aug_may_finalise_now(0, 12), "August-May league at New Year (January / December): not finalised");
+  expect(!aug_may_finalise_now(0, 2) && !aug_may_finalise_now(0, 4) && !aug_may_finalise_now(0, 9),
+         "  ... nor in February, April or September");
+  expect(aug_may_finalise_now(0, 6) && aug_may_finalise_now(0, 7) && aug_may_finalise_now(0, 5) && aug_may_finalise_now(0, 8),
+         "August-May league at the European season end (May to August): finalised as before");
+  expect(aug_may_finalise_now(1, 1) && aug_may_finalise_now(1, 7), "January-December league: its own rule (region mate), any month");
+  expect(aug_may_finalise_now(0, -1), "an unread month: as before");
+  expect(saved_season_live(0, 0, 1) && saved_season_live(0, 1, 9), "a sub-record not final: in its season (B488, unchanged)");
+  expect(saved_season_live(1, 0, 1), "split parent, 2026 final on 15 January (an older version's New Year close): still its season");
+  expect(saved_season_live(1, 0, 6), "  ... and in June");
+  expect(!saved_season_live(1, 0, 7) && !saved_season_live(1, 0, 8), "final in July / August: the season is over, the new one goes in");
+  expect(!saved_season_live(1, 1, 2), "January-December league final in February: over (its New Year close is real)");
+  expect(!saved_season_live(1, 0, -1), "final, month unread: over (as before)");
+  expect(!saved_season_live(-1, 0, 1), "no sub-record of that year: not in a season (as before)");
+
   printf("the reasons have their names:\n");
   int named = 1;
   for (int i = 0; i < JOIN_NREASONS; i++) named &= JOIN_WHY[i] && JOIN_WHY[i][0];

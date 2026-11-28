@@ -24,6 +24,7 @@ import leaguebuilder as B
 from .. import filecache, installer as I, letgo, procstat, theme, worlds as WL
 from ..i18n import _
 from ..ui import ask, can_write, denied, error, info, next_turn, run_job
+from ..ui import shown_world
 
 PLAN = "leaguebuilder-plan.json"
 # competitions the game has room for: B.W.CID_MAX, read when it is needed -- 255, or 1023 once the
@@ -63,8 +64,9 @@ def world_rows(app):
         built = w in disk
         d = os.path.join(g.livecpk_dir, w) if ok else ""
         zipped = built and I.ready_world(g, w)
-        recs = I.installed_as(g.sider_dir, w) if zipped else []
-        pack = str(recs[-1].get("name") or "") if recs else ""
+        # 21.11.2026: the pack's name ("GigaPack 1.0") also once it is made editable or built here,
+        # not only while it is the zip's ready world (worlds.pack_name); the folder name stays
+        pack = WL.pack_name(g, w, P.recipe) if ok else ""
         try:
             when = time.strftime("%d.%m. %H:%M", time.localtime(os.path.getmtime(d))) if built else ""
         except OSError:
@@ -405,7 +407,7 @@ class WorldCard(QFrame):
         if r["live"]:
             # the world in the game is never deleted (worlds.delete never takes it out). The button stays
             # alive and a press says why: a grey button told a tester nothing (vmican, 12.11.2026)
-            self.delete.setToolTip(LIVE_NO_DELETE() % self.world)
+            self.delete.setToolTip(LIVE_NO_DELETE() % shown_world(sec.app, self.world))
         elif not r["built"]:
             self.delete.setEnabled(False)
             self.delete.setToolTip(_("Nothing of it is on disk yet"))
@@ -439,7 +441,12 @@ class WorldCard(QFrame):
         self.name.setText(self.name.fontMetrics().elidedText(self.r["title"], Qt.ElideRight, max(80, room)))
 
     def set_info(self, summ):
-        """the leagues and new clubs of its plan, once they are read"""
+        """the leagues and new clubs of its plan, once they are read; the pack's name its plan keeps
+        (pack_version) when nothing else named it"""
+        if summ and summ.get("pack") and self.r["title"] == self.r["world"]:
+            self.r["title"] = summ["pack"]
+            self.set_title()
+            self.set_note()
         if summ and self.r.get("leagues") is None:
             self.r.update(leagues=summ["leagues"], clubs=summ["clubs"])
             self.set_note()
@@ -994,6 +1001,13 @@ class MyWorld(QWidget):
         is read again from the plan it carries; a copy of the recipe open before stays next to it
         (<world>.json.before-edit)"""
         title = _("Make it editable")
+        if getattr(self, "_editing", None):
+            # 24.11.2026 (FL Testovi, rc3a66): the button stayed on while the copy ran, a second
+            # click started a second copy of the same world beside the first, and it stopped on the
+            # first one's rename (.modstudio -> .modstudio-edited). One at a time; the status bar says it
+            info(self, title, _("%s is being made editable now: wait until it is done (the status bar "
+                                "shows the copy).") % shown_world(self.app, self._editing))
+            return
         g, project = self.app.game, self.app.project
         w = project.recipe.get("world") or ""
         if not I.ready_world(g, w):
@@ -1009,7 +1023,7 @@ class MyWorld(QWidget):
                 "%s came ready in a zip. Make it a world you can change and Build?\n\n"
                 "It stays where it is, under its own name. All of it is copied first: Restore points > "
                 "Put this copy back makes it the ready world again.\n\n"
-                "After a Build of it, start a new Master League.") % w):
+                "After a Build of it, start a new Master League.") % shown_world(self.app, w)):
             return
         if not can_write(self, g):
             return
@@ -1080,6 +1094,7 @@ class MyWorld(QWidget):
 
         def done(r):
             self.app.busy(False)
+            self._editing = None
             folder, kept, read, snap = r
             try:
                 project.adopt(read, kept, copy=True, snap=snap)
@@ -1100,15 +1115,17 @@ class MyWorld(QWidget):
             except Exception:
                 pass
             said = _("%s can be changed now. When your changes are done, Build it, then start a "
-                     "new Master League.\n\nThe copy of it as it came: Restore points.") % w
+                     "new Master League.\n\nThe copy of it as it came: Restore points.") % shown_world(self.app, w)
             if carried:
                 said += "\n\n" + _("Kept the leagues you added before: %s.") % ", ".join(carried)
             next_turn(lambda: info(self, title, said))
 
         def failed(tb):
             self.app.busy(False)
+            self._editing = None
             if not denied(self, tb):
                 error(self, title, _("It stopped, the world was not changed:") + "\n\n" + str(tb).strip().splitlines()[-1])
+        self._editing = w
         self.app.busy(True)
         run_job(job, done, failed,
                 progress=lambda t: self.app.status_busy.setText("● " + t))   # B431
@@ -1137,12 +1154,12 @@ class MyWorld(QWidget):
             self._switching = None
             self.refresh()
             self.app.open_page("Build")              # its log says why
-            error(self, "Switch on", _("%s is not in the game: the log on this page says why.") % w)
+            error(self, "Switch on", _("%s is not in the game: the log on this page says why.") % shown_world(self.app, w))
 
         def opened(found):
             self._switching = None
             note = self.app.open_live_world(found)
-            text = _("%s is in the game now. Start a new Master League with it.") % w
+            text = _("%s is in the game now. Start a new Master League with it.") % shown_world(self.app, w)
             self.app.status(note or text)
             self.refresh()
             if note:
@@ -1188,16 +1205,16 @@ class MyWorld(QWidget):
         for c in self.cards:
             c.setEnabled(not w)
             if w and c.world == w:
-                c.info.setText((_("Renaming %s...") if r else _("Switching %s on")) % w)
+                c.info.setText((_("Renaming %s...") if r else _("Switching %s on")) % shown_world(self.app, w))
             elif not w:
                 c.set_note()
 
     def delete(self, w):
         if w in WL.live(self.app.game):
-            info(self, "Delete world", LIVE_NO_DELETE() % w)
+            info(self, "Delete world", LIVE_NO_DELETE() % shown_world(self.app, w))
             return
         if self.app.page("Roots").delete_world(w):
-            self.app.status(_("%s is deleted. Restore points > Put this copy back brings it back.") % w)
+            self.app.status(_("%s is deleted. Restore points > Put this copy back brings it back.") % shown_world(self.app, w))
         self.refresh()
 
     def add(self):

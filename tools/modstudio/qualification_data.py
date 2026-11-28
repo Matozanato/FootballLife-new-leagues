@@ -35,6 +35,7 @@ class Source:
     linked_to: tuple = ()
     invalid_link: bool = False
     whole: tuple = ()        # a season of two tournaments as a whole (Colombia, the MLS): its halves' names
+    season_halves: tuple = ()  # Regulation IDs of the tournaments behind this total
 
     @property
     def draft_key(self):
@@ -61,6 +62,8 @@ def keys(recipe):
     result = {("qualification", "root", k) for k in ROOTS}
     result.update(("qualification", "first", k) for k, _title in B.EUROPE_FIRST)
     result.update(("qualification", "league", L["name"]) for L in recipe.get("leagues") or [] if L.get("name"))
+    result.update(("qualification", "pre", L["name"]) for L in recipe.get("leagues") or []
+                  if L.get("name") and "europe_pre" in L)
     for kind, root in (("game", "game_europe"), ("association", "conmebol_associations")):
         result.update(("qualification", kind, k) for k in recipe.get(root) or {})
     return result
@@ -68,6 +71,10 @@ def keys(recipe):
 
 def state(recipe, key):
     _namespace, kind, name = key
+    if kind == "pre":                    # the league's "europe_pre": its places in a preliminary round
+        league = next((L for L in recipe.get("leagues") or [] if L.get("name") == name), None)
+        value = (False, None) if league is None else ("europe_pre" in league, deepcopy(league.get("europe_pre")))
+        return value, value
     if kind == "league":
         league = next((L for L in recipe.get("leagues") or [] if L.get("name") == name), None)
         if league is None:
@@ -88,6 +95,10 @@ def write(recipe, key, value):
     if kind == "league":
         node = next(L for L in recipe.get("leagues") or [] if L.get("name") == name)
         field = "europe"
+    elif kind == "pre":
+        node = next(L for L in recipe.get("leagues") or [] if L.get("name") == name)
+        field = "europe_pre"
+        present = present and bool(data)
     elif kind == "root":
         node, field = recipe, name
     else:
@@ -108,7 +119,7 @@ def write(recipe, key, value):
 def preview(recipe, changes):
     result = dict(recipe)
     kinds = {k[1] for k in changes if k[0] == "qualification"}
-    if "league" in kinds:
+    if kinds & {"league", "pre"}:
         result["leagues"] = [dict(L) for L in recipe.get("leagues") or []]
     for kind, root in (("game", "game_europe"), ("association", "conmebol_associations"), ("first", "europe_first")):
         if kind in kinds:
@@ -117,7 +128,7 @@ def preview(recipe, changes):
         if key[0] == "qualification":
             # A removed source may still own an unsaved draft. Keep that draft
             # in the editor, but never resurrect its league in a read-only preview.
-            if key[1] == "league" and not any(L.get("name") == key[2] for L in result.get("leagues") or []):
+            if key[1] in ("league", "pre") and not any(L.get("name") == key[2] for L in result.get("leagues") or []):
                 continue
             write(result, key, value)
     return result
@@ -155,7 +166,8 @@ def metadata(base):
             cup = B.home_cup(regrow, regions, region) is not None
             native.append(Source("game", str(rid), name, country, conf, clubs, cup,
                                  tuple(tuple(p) for p in shipped), ids.get(country, 0),
-                                 whole=tuple(halves.get(rid) or ())))
+                                 whole=tuple(halves.get(rid) or ()),
+                                 season_halves=tuple(totals.get(rid) or ())))
         playable = B.game_top_division_countries(base)
         associations = []
         for name, country in ids.items():
@@ -172,7 +184,8 @@ def sources(recipe, base, fallback_confeds=None):
     confeds = dict(fallback_confeds or {}, **confeds)
     result = []
     for source in native:
-        key = next((k for k in recipe.get("game_europe") or {} if str(k) == str(source.key)), source.key)
+        key = next((k for k in recipe.get("game_europe") or {}
+                    if B.qualification_regulation_id(k) == int(source.key)), source.key)
         result.append(Source(**dict(source.__dict__, key=key)))
     own_countries = set()
     country_ids = {s.country: s.country_id for s in native + associations}
@@ -257,16 +270,17 @@ def inherited_text(source, recipe):
         return _("The whole season: its places go by the tables of %s added together, "
                  "counted when the last one ends (until then, by the first). Give places "
                  "here or to one of the tournaments, not both.") % " + ".join(source.whole)
+    sam = {r: (l, q) for r, l, q in W.SAM_GAME}
+    rid = B.qualification_regulation_id(source.key)
     if state(recipe, source.draft_key)[0][0]:
         if not touches_native(editable_rows(source, recipe)) and (source.native or
-                (str(source.key) in {str(r) for r, _l, _q in W.SAM_GAME} and not modern(recipe))):
+                (rid in sam and not modern(recipe))):
             return _("This backend retains native access for empty or generated-cup-only overrides. The table edits your stored rows only; inherited entries still count in the overview. Explicit native destinations replace native access.")
         return _("Your places: they replace the game's for this league.")
-    sam = {str(r): (l, q) for r, l, q in W.SAM_GAME}
-    if str(source.key) in sam and not source.native:
+    if rid in sam and not source.native:
         if modern(recipe):
             return _("Modern CONMEBOL disables this league's native Libertadores access. Enable Own places and configure its allocations.")
-        return _("Native Libertadores groups: %s; qualifying: %s. These executable-managed places are retained, not an empty custom allocation.") % sam[str(source.key)]
+        return _("Native Libertadores groups: %s; qualifying: %s. These executable-managed places are retained, not an empty custom allocation.") % sam[rid]
     return _("Native access is retained. The rows below are read-only reference; enable Own places to replace them.")
 
 
@@ -359,8 +373,9 @@ def ranked_sources(all_sources, recipe, conf):
     return [by_id[c["id"]] for c in on], [by_id[c["id"]] for c in off]
 
 
-def generate(recipe, all_sources, conf, ranked, excluded, sizes=None):
-    """Deterministic UI proposal; never writes to recipe. Not official non-UEFA quotas."""
+def generate(recipe, all_sources, conf, ranked, excluded, sizes=None, fl27=False):
+    """Deterministic UI proposal; never writes to recipe. Not official non-UEFA quotas.
+    fl27: the game is FL 2027 (uefakey.KEY27, places past rank 31)"""
     proposed = preview(recipe, {})
     proposed["leagues"] = [dict(L) for L in recipe.get("leagues") or []]
     proposed["game_europe"] = dict(recipe.get("game_europe") or {})
@@ -371,7 +386,7 @@ def generate(recipe, all_sources, conf, ranked, excluded, sizes=None):
         def candidate(s):
             return dict(id="g%d" % int(s.key) if s.kind == "game" else s.key, name=s.name,
                         country=s.country, clubs=s.clubs, cup=s.cup, game=s.kind == "game")
-        notes.extend(tr(n) for n in uefakey.apply(proposed, list(map(candidate, ranked)), list(map(candidate, excluded))))
+        notes.extend(tr(n) for n in uefakey.apply(proposed, list(map(candidate, ranked)), list(map(candidate, excluded)), fl27=fl27))
         for source in ranked + excluded:
             if source.kind == "game" and source.key != str(int(source.key)):
                 data = proposed["game_europe"].pop(str(int(source.key)))

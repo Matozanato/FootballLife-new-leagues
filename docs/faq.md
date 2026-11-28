@@ -17,6 +17,20 @@ and plays the qualifying rounds, and the Conference League is Mod Studio's. What
 what is not done yet: [guide](../guides/en/mod-studio-guide.md#football-life-2027) ·
 [known issues](known-issues.md).
 
+### Can I use Mod Studio on a Mac?
+
+Players with the game in CrossOver run Mod Studio from its source on the Mac itself (evannoteven,
+thebotmf). `FL26ModStudio.exe` inside a CrossOver bottle stops at once with "DLL load failed while
+importing QtCore", and we have not tested it there.
+
+1. Download the source of the release from GitHub (Code → Download ZIP, or the release's Source
+   code zip) and unpack it.
+2. Install Python 3 from python.org. The Python macOS comes with (3.9) is too old: Mod Studio stops
+   with `TypeError: unsupported operand type(s) for |`. Mod Studio is made with Python 3.14.
+3. In Terminal: `python3 -m pip install PySide6 Pillow capstone` (add `py7zr` for `.7z` mods).
+4. In the unpacked folder: `python3 tools/modstudio_main.py`. In **5. Settings → Game folder** pick
+   the game folder inside the CrossOver bottle (`drive_c`).
+
 ### FL27 closes while a new Master League is being created
 
 Start FL27 through its launcher: **FL 2027 start.exe**, its shortcut, or **Start the game** in Mod
@@ -517,9 +531,12 @@ page shows that formation; when you change the club's order there, the club keep
 ### How do I give my new club a home stadium?
 
 Since 0.1.7: **Edit club** > **Home stadium**, pick a stadium of Stadium Server. Mod Studio writes the
-line in Stadium Server's `map_teams.txt` with the club's id when you switch the world on, so you never
-have to look the id up. Before 0.1.7: the *Stadiums* page, **Home stadiums**, add a line; the club
-list there has the new clubs of a built world.
+line in Stadium Server's `map_teams.txt` with the club's id, so you never have to look the id up. The
+pick goes into the recipe, so it reaches the game with the next **Build**; after that every switch-on
+writes the line again. On a world you imported (a world zip, like GigaPack) use **Stadiums** >
+**Your world's clubs** instead: **Save** writes the lines at once, no Build needed.
+Before 0.1.7: the *Stadiums* page, **Home stadiums**, add a line; the club list there has the new
+clubs of a built world.
 
 Without a line of Stadium Server the club plays at a stadium of the game: Build gives every new
 club one of the game's stadiums by its league's tier and country; **Edit club** > **Game stadium** picks another one. For a world

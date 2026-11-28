@@ -324,8 +324,8 @@ def array_patches(name, base_new, attrib):
 # copy_base_old bytes too high -- 0x15ca20 for coaches, 0x21b100 for regulations.
 #
 # So for sites inside copy A's code the new constant is computed from the two new bases
-# directly. Copy A only: variant B (0x1413fea10) is not grown, its coach offset is still
-# +0x133a30, and its biased site must keep taking the block delta.
+# directly. Copy A only: mlcopy leaves variant B (0x1413fea10) alone, its biased site takes
+# the block delta here, and copyb_grow_patches (FL27 set) then moves B's own offset.
 def in_copy_a(va):
     return any(H(a) <= va < H(b) for a, b in LAYOUT["copy"]["mlcopy"]["code_a"])
 
@@ -1341,7 +1341,7 @@ def check_copy_fields(patches):
 
     So scan the whole code section for each remapped value, and refuse to emit unless every
     occurrence is either patched or named in copy.mlcopy.field_scan_allow (variant B, which
-    keeps its shipped layout and is not grown).
+    mlcopy leaves alone; the FL27 set grows it in copyb_grow_patches, checked there).
     """
     if not MLCOPY_MOVED:
         return
@@ -1815,11 +1815,26 @@ COPYS_BIASED = [  # (instruction, table, the save's table offset)
 ]
 
 
+# B -> block (0x1413fea10, the League Mode load) has the same three pre-biased loops.  The
+# attribution files the team and coach ones as `biased` and moves them, but not the
+# regulation one: its displacement is exactly the regulation base less B's own regulation
+# offset (0xa7169c = 0xc12e9c - 0x1a1800), which is the very shape the regulation verdict
+# rules out as an edit-block reference.  So a League save's 180 regulations went back to
+# the shipped base on load while every reader looked at the moved table, and the load
+# died (_kcvxdl 22.11., FL27 + GigaPack, crash halfway through loading a League save).
+# Here the save-side offset is the shipped one; copyb_grow_patches (FL27 set) moves it.
+COPYB_BIASED = [  # (instruction, table, B's table offset)
+    (0x1413FEAF1, "regulations", 0x1A1800),  # lea rcx, [r15 + 0xa7169c]  (180 records)
+]
+
+
 def copys_table_patches(patches):
-    """move S -> block's pre-biased team/coach/regulation destinations with the tables"""
+    """move S -> block's and B -> block's pre-biased destinations with the tables"""
     by_va = {H(p["va"]): p for p in patches}
     out = []
-    for va, name, copy_off in COPYS_BIASED:
+    for va, name, copy_off, copy in [s + ("S",) for s in COPYS_BIASED] + [
+        s + ("B",) for s in COPYB_BIASED
+    ]:
         base_old = H(LAYOUT["arrays"][name]["base_old"])
         tag = "%s edit: 0x%x -> " % (name, base_old)
         news = set(
@@ -1831,7 +1846,7 @@ def copys_table_patches(patches):
             if not news:
                 continue  # the table did not move in this set
             raise SystemExit(
-                "copy S: %s moves to %d different bases" % (name, len(news))
+                "copy %s: %s moves to %d different bases" % (copy, name, len(news))
             )
         base_new = news.pop()
         old, new = base_old - copy_off, base_new - copy_off
@@ -1841,23 +1856,89 @@ def copys_table_patches(patches):
         k = raw.find(want)
         if ins.address != va or k < 0 or raw.find(want, k + 1) >= 0:
             raise SystemExit(
-                "copy S: 0x%x does not carry 0x%x exactly once (%s %s)"
-                % (va, old, ins.mnemonic, ins.op_str)
+                "copy %s: 0x%x does not carry 0x%x exactly once (%s %s)"
+                % (copy, va, old, ins.mnemonic, ins.op_str)
             )
         if va + k in by_va:
-            raise SystemExit("copy S: 0x%x is already patched" % (va + k))
+            raise SystemExit("copy %s: 0x%x is already patched" % (copy, va + k))
         out.append(
             {
                 "va": "0x%x" % (va + k),
                 "old": want.hex(),
                 "new": struct.pack("<I", new).hex(),
-                "why": "copy S (Cup save) %s biased: 0x%x -> 0x%x, S -> block writes the "
-                "cup's %s at the moved table [block 0x%x - save 0x%x] (%s %s)"
-                % (name, old, new, name, base_new, copy_off, ins.mnemonic, ins.op_str),
+                "why": "copy %s (%s save) %s biased: 0x%x -> 0x%x, %s -> block writes the "
+                "%s's %s at the moved table [block 0x%x - save 0x%x] (%s %s)"
+                % (
+                    copy,
+                    "Cup" if copy == "S" else "League",
+                    name,
+                    old,
+                    new,
+                    copy,
+                    "cup" if copy == "S" else "league",
+                    name,
+                    base_new,
+                    copy_off,
+                    ins.mnemonic,
+                    ins.op_str,
+                ),
                 "asm": "%s %s" % (ins.mnemonic, ins.op_str),
             }
         )
     return out
+
+
+# Copy S holds 500 match records (+0x114770) and S <-> block copies them as block records
+# 0..499 (0x1413fc610 / 0x1413fc9d0 loops, the block side `add reg, <rec596 base>` with the
+# record index walking from 0).  With u32 match ids (--match-cap, the FL27 sets) fl26match
+# hands ids out from 65536 (sider/fl26match.fl27.lua FIRST) and a match lives in the record
+# of its id, so a cup's matches are block records 65536.. and records 0..499 stay empty: a
+# Cup save stored 500 empty records, the load brought none back, the calendar's ids found
+# no match and 0x140adcc40 aborted on the user's empty day (c0000409, t2_ecom 22.11., dump
+# FL_2027.exe.7428 of 22.11.: fixtures 0..17 and calendar ids 65536..65571 restored, all
+# 131000 match records empty).  The window moves with the ids: both loops address block
+# record FIRST + i.  The S object, the file and the dummy guard (index < cap) stay as they are.
+COPYS_MATCHES = 500
+COPYS_MATCH_FIRST = 65536
+COPYS_MATCH_SITES = [
+    (0x1413FC621, "S -> block"),  # add rcx, <rec596 base>  (destination: block record)
+    (0x1413FC9E2, "block -> S"),  # add rdx, <rec596 base>  (source: block record)
+]
+
+
+def copys_match_window(patches, first):
+    """move copy S's match window to the block records the match ids live in"""
+    rec = LAYOUT["arrays"]["rec596"]
+    stride, cap = H(rec["stride"]), int(rec["cap_new"])
+    if first + COPYS_MATCHES > cap:
+        raise SystemExit(
+            "copy S: match records %d..%d do not fit a table of %d"
+            % (first, first + COPYS_MATCHES - 1, cap)
+        )
+    done = 0
+    for va, side in COPYS_MATCH_SITES:
+        ins = insn_at(va)
+        hits = [p for p in patches if va <= H(p["va"]) < va + ins.size]
+        if ins.address != va or len(hits) != 1 or "rec596" not in hits[0]["why"]:
+            raise SystemExit(
+                "copy S: %s at 0x%x is not one rec596 base patch (%s %s, %d patches)"
+                % (side, va, ins.mnemonic, ins.op_str, len(hits))
+            )
+        p = hits[0]
+        old, new = bytes.fromhex(p["old"]), bytes.fromhex(p["new"])
+        # the whole `add reg, imm32` is patched; its immediate is the last four bytes
+        if len(old) != len(new) or old[-4:] != struct.pack("<I", H(rec["base_old"])) or old[:-4] != new[:-4]:
+            raise SystemExit("copy S: %s at 0x%x does not carry the match table's base" % (side, va))
+        base = struct.unpack("<I", new[-4:])[0]
+        p["new"] = (new[:-4] + struct.pack("<I", base + first * stride)).hex()
+        p["why"] += "; copy S (Cup save) %s: block records %d..%d, where the u32 match ids live (+0x%x)" % (
+            side,
+            first,
+            first + COPYS_MATCHES - 1,
+            first * stride,
+        )
+        done += 1
+    return done
 
 
 def copys_calendar_patches(patches, unit_bytes):
@@ -2018,6 +2099,298 @@ def copyb_calendar_patches(patches, unit_bytes):
                 }
             )
     return out, cal_new, size_new
+
+
+# Copy B grown to the block's caps (FL27 install set).  A League Mode save is copy B, and B
+# kept its shipped capacities while the block grew: 750 teams, 750 coaches, 180 regulations,
+# 1750 fixture records and 12360 matches.  A GigaPack world has far more of each, so the
+# save carried only the first 1750 fixtures and 12360 matches, and the load handed the block
+# back a schedule in which the user's match of the day was missing: 0x1414c8fd0 found no
+# match, the fallback in 0x140adcc40 built a vector from an empty day and threw
+# (0xc0000409, _kcvxdl / luka 22.11., FL27 + GigaPack).  Copy A had the same gap and mlcopy
+# closed it; this does the same for B.
+#
+# B is packed end to end -- teams, coaches, regulations, fixtures, matches, then the
+# singletons from +0x9a8c60 on (the relocated calendar unit and the BH1 player part
+# included) -- so each table grows in place and every field above it moves by the growth of
+# the tables below it.  The fields are found two ways and both must agree: the copy-pointer
+# walk (copyfields.walk) over B's three functions, and a scan of every displacement and
+# immediate in them; the scan finds six more, listed in COPYB_GROW_RAW with what they are.
+# Outside the three functions B is reached at COPYB_GROW_OUTSIDE only (every load of
+# [x + 0x268] in the exe was followed, 22.11.), and copyb_check_fields scans the whole code
+# for each moved value.  The object's size is the getter 0x1413fea00, which all three
+# allocations, the League save payload (0x141409d10) and nothing else use; the save
+# descriptor's split moves with the player part.  A League save written before this layout
+# no longer loads (decided 22.11.: League saves only, Master League is not touched).
+COPYB_GROW_FUNCS = [0x140AFD660, 0x1413FEA10, 0x1413FEDA0]  # ctor, B -> block, block -> B
+COPYB_GROW_REGIONS = [  # (table, B offset, stride, B's shipped records)
+    ("teams", 0x50, 0x690, 750),
+    ("coaches", 0x133A30, 0x258, 750),
+    ("regulations", 0x1A1800, 0x314, 180),
+    ("fixtures", 0x1C4210, 0x208, 1750),
+    ("rec596", 0x2A24C0, 0x254, 12360),
+]
+COPYB_GROW_END = 0x9A8C60  # the first singleton, right after the match table
+COPYB_GROW_RAW = {  # sites the scan finds and the pointer walk does not: all B offsets
+    0x1413FEE5E: "block -> B: imul rcx, rax, 0x258; add rcx, 0x133a30; add rcx, rsi",
+    0x1413FEEAE: "block -> B: imul rcx, rax, 0x314; add rcx, 0x1a1800; add rcx, rsi",
+    0x1413FEB26: "B -> block: lea rdx, [r15 + 0x1c4210] with r15 = B - block, rsi the block's record",
+    0x1413FEB66: "B -> block: lea rdx, [r15 + 0x2a24c0], the same for the match table",
+    0x1413FEEE6: "block -> B: lea rcx, [r15 + 0x1c4210], r15 = B - block",
+    0x1413FEF26: "block -> B: lea rcx, [r15 + 0x2a24c0], r15 = B - block",
+}
+COPYB_GROW_OUTSIDE = [  # (instruction, B offset it carries, what it is)
+    (0x140AF3774, 0xA51DD0, "accessor 0x140af3680, B branch: add rbx, 0xa51dd0"),
+    (0x140AF3CD0, 0x133A30, "accessor 0x140af3680, B branch: the coach base"),
+    (0x140AF3E92, 0x1A1800, "accessor 0x140af3680, B branch: the regulation base"),
+    (0x140AF23B3, 0xEE53D0, "load 0x140af21c0: the BH1 player part re-adopted"),
+    (0x140AF23BA, 0xEE53C8, "load 0x140af21c0: its pointer"),
+    (0x140AF23D4, 0xEE53C8, "load 0x140af21c0: its pointer read back"),
+    (0x1412E67F9, 0xEE53D0, "save descriptor 0x1412e67b0: the bytes stored as they are"),
+]
+# (instruction, table, old count, which cap): the loops over B's own tables.  "block" is the
+# block's cap (B -> block and block -> B copy that many records), "b" B's own capacity.
+COPYB_GROW_COUNTS = [
+    (0x140AFD6CC, "regulations", 180, "b", "ctor: regulation records constructed"),
+    (0x140AFD6ED, "fixtures", 1750, "b", "ctor: fixture records constructed"),
+    (0x140AFD70E, "rec596", 12360, "b", "ctor: match records constructed"),
+    (0x1413FEA8F, "teams", 750, "block", "B -> block: team loop"),
+    (0x1413FEACC, "coaches", 750, "block", "B -> block: coach loop"),
+    (0x1413FEAE0, "regulations", 300, "block", "B -> block: regulation dummy switch"),
+    (0x1413FEB0C, "regulations", 180, "block", "B -> block: regulation loop"),
+    (0x1413FEB4C, "fixtures", 1750, "block", "B -> block: fixture loop"),
+    (0x1413FEB8C, "rec596", 12360, "block", "B -> block: match loop"),
+    (0x1413FEF0C, "fixtures", 1750, "block", "block -> B: fixture loop"),
+    (0x1413FEF4C, "rec596", 12360, "block", "block -> B: match loop"),
+    (0x140AF36D0, "regulations", 180, "block", "accessor 0x140af3680: mode 8 regulation bound"),
+    (0x140AF3E99, "regulations", 180, "block", "accessor 0x140af3680, B branch: regulation index bound"),
+]
+# The constructor counts its team and coach loops, and the 750-entry side table at +0xb45ec0,
+# from one register: `mov ebp, 0x2ee` once, then `mov edi, ebp` and `mov rdi, rbp`.  The side
+# table mirrors the block's own 750-entry one (block+0x16705a8, copied by 0x1413fce10 with a
+# fixed 750) and must stay, so ebp keeps 750 and the two loop counts are rewritten in the
+# bytes the two moves and their nops take:
+#   0x140afd68d  8b fd 90     mov edi, ebp; nop    -> imul edi, ebp, K   (teams: 750 * K)
+#   0x140afd6ac  48 8b fd 90  mov rdi, rbp; nop    -> mov di, N          (coaches: N)
+# The second relies on rdi being 0 there, which the team loop's `sub rdi, 1; jne` leaves.
+# So B holds 750 * K teams, the smallest such count at or above the block's cap.
+COPYB_CTOR_TEAMS = 0x140AFD68D
+COPYB_CTOR_COACHES = 0x140AFD6AC
+
+
+def copyb_grow_caps():
+    """{table: (B's shipped records, B's new capacity, the block's cap)}"""
+    out = {}
+    for name, off, stride, old in COPYB_GROW_REGIONS:
+        blk = LAYOUT["arrays"][name]["cap_new"]
+        if stride != H(LAYOUT["arrays"][name]["stride"]):
+            raise SystemExit(
+                "copy B grow: %s records are 0x%x in B but 0x%x in the block"
+                % (name, stride, H(LAYOUT["arrays"][name]["stride"]))
+            )
+        new = -(-blk // 750) * 750 if name == "teams" else blk
+        out[name] = (old, max(new, old), blk)
+    k = out["teams"][1] // 750
+    if k > 127:
+        raise SystemExit("copy B grow: 750 * %d teams does not fit imul's imm8" % k)
+    if out["coaches"][1] > 0xFFFF:
+        raise SystemExit("copy B grow: %d coaches do not fit mov di, imm16" % out["coaches"][1])
+    return out
+
+
+def copyb_grow_shift():
+    caps = copyb_grow_caps()
+    regions = []
+    for name, off, stride, old in COPYB_GROW_REGIONS:
+        regions.append((off, off + old * stride, (caps[name][1] - old) * stride))
+    for (a, end, _), (b, _, _) in zip(regions, regions[1:] + [(COPYB_GROW_END, 0, 0)]):
+        if end != b:
+            raise SystemExit("copy B grow: a table ends at 0x%x, the next begins at 0x%x" % (end, b))
+
+    def shift(v):
+        return sum(g for base, _, g in regions if base < v)
+
+    return shift, sum(g for _, _, g in regions), caps
+
+
+def compose_dword(p, va, value, delta, note):
+    """add delta to the dword that held `value` in the instruction at va, inside patch p
+    (whole-instruction or four-byte form)"""
+    ins = insn_at(va)
+    at = va + field_offset(ins, value) - H(p["va"])
+    old, new = bytes.fromhex(p["old"]), bytearray.fromhex(p["new"])
+    if not 0 <= at <= len(new) - 4 or old[at : at + 4] != struct.pack("<I", value & 0xFFFFFFFF):
+        raise SystemExit(
+            "copy B grow: the patch at %s does not hold 0x%x of 0x%x" % (p["va"], value, va)
+        )
+    cur = int.from_bytes(new[at : at + 4], "little")
+    new[at : at + 4] = ((cur + delta) & 0xFFFFFFFF).to_bytes(4, "little")
+    p["new"] = new.hex()
+    p["why"] += "; %s: 0x%x -> 0x%x" % (note, cur, (cur + delta) & 0xFFFFFFFF)
+
+
+def copyb_grow_patches(patches):
+    """grow copy B's tables to the block's caps; returns (new patches, composed, moved, total)"""
+    import copyfields
+
+    shift, total, caps = copyb_grow_shift()
+    spans = sorted((H(p["va"]), H(p["va"]) + len(p["old"]) // 2, p) for p in patches)
+
+    def patch_over(a, n=4):
+        hit = [p for s, e, p in spans if s < a + n and a < e]
+        if len(hit) > 1:
+            raise SystemExit("copy B grow: 0x%x is under %d patches" % (a, len(hit)))
+        return hit[0] if hit else None
+
+    md2 = Cs(CS_ARCH_X86, CS_MODE_64)
+    md2.detail = True
+    md2.skipdata = True
+    starts = sorted(callindex.starts())
+    walked, sites = {}, {}
+    for f in COPYB_GROW_FUNCS:
+        end = starts[bisect.bisect_right(starts, f)]
+        for s in copyfields.walk(d, md2, f):
+            va, v = H(s["va"]), H(s["value"])
+            if f <= va < end:
+                walked.setdefault(v, set()).add(va)
+    fields = {v for v in walked if shift(v)}
+    for f in COPYB_GROW_FUNCS:
+        end = starts[bisect.bisect_right(starts, f)]
+        for ins in md2.disasm(d[off_of(f) : off_of(end)], f):
+            if ins.id == 0:
+                continue
+            for op in ins.operands:
+                v = None
+                if op.type == X86_OP_MEM and op.mem.base != X86_REG_RIP:
+                    v = op.mem.disp
+                elif op.type == X86_OP_IMM:
+                    v = op.imm
+                if v in fields:
+                    sites[ins.address] = v
+    extra = {va for va, v in sites.items() if va not in walked[v]}
+    if extra != set(COPYB_GROW_RAW):
+        raise SystemExit(
+            "copy B grow: the scan and the walk disagree at %s (expected %s)"
+            % (
+                ", ".join("0x%x" % v for v in sorted(extra ^ set(COPYB_GROW_RAW))),
+                ", ".join("0x%x" % v for v in sorted(COPYB_GROW_RAW)),
+            )
+        )
+    for va, v, why in COPYB_GROW_OUTSIDE:
+        if va in sites:
+            raise SystemExit("copy B grow: 0x%x is listed twice" % va)
+        sites[va] = v
+    out, composed, moved = [], 0, {}
+    for va in sorted(sites):
+        v = sites[va]
+        delta = shift(v)
+        moved.setdefault(v, []).append(va)
+        ins = insn_at(va)
+        p = patch_over(va + field_offset(ins, v))
+        note = "copy B grown (League save): B +0x%x moves by 0x%x" % (v, delta)
+        if p is not None:
+            compose_dword(p, va, v, delta, note)
+            composed += 1
+        else:
+            out.append(
+                patch_dword(
+                    va, v, v + delta,
+                    "copy B grown (League save): +0x%x -> +0x%x, the tables below it hold the "
+                    "block's caps (%s %s)" % (v, v + delta, ins.mnemonic, ins.op_str),
+                )
+            )
+
+    # B -> block's pre-biased destinations: X = block table - B's table offset, and B's
+    # offset moved
+    for va, name, off in [(0x1413FEAB1, "coaches", 0x133A30)] + list(COPYB_BIASED):
+        ins = insn_at(va)
+        disp = next(o.mem.disp for o in ins.operands if o.type == X86_OP_MEM)
+        p = patch_over(va + field_offset(ins, disp))
+        if p is None:
+            raise SystemExit("copy B grow: the biased %s lea at 0x%x is not patched" % (name, va))
+        compose_dword(p, va, disp, -shift(off), "copy B grown: B's %s at +0x%x" % (name, off + shift(off)))
+        composed += 1
+
+    # the object size
+    p = patch_over(COPYB_SIZE_SITE)
+    if p is None:
+        raise SystemExit("copy B grow: the object size at 0x%x is not patched" % COPYB_SIZE_SITE)
+    compose_dword(p, COPYB_SIZE_SITE - 1, 0x135BD10, total, "copy B grown: object size")
+    composed += 1
+
+    # the loops over B's own tables
+    for va, name, old, which, why in COPYB_GROW_COUNTS:
+        new = caps[name][1] if which == "b" else caps[name][2]
+        ins = insn_at(va)
+        p = patch_over(va, ins.size)
+        if p is not None:
+            have = int.from_bytes(bytes.fromhex(p["new"])[-4:], "little")
+            if have != new or H(p["va"]) != va:
+                raise SystemExit(
+                    "copy B grow: 0x%x is already patched to %d, not %d" % (va, have, new)
+                )
+            continue
+        out.append(
+            patch_dword(va, old, new, "copy B grown (League save): %s: %d -> %d (%s)" % (why, old, new, name))
+        )
+    # block -> B stops at the block's cap: the clamps copyb_calendar_patches wrote
+    for va, name, cap in COPYB_CLAMPS:
+        p = patch_over(va, 6)
+        if p is None or bytes.fromhex(p["new"])[:2] != b"\x81\xff":
+            raise SystemExit("copy B grow: the clamp at 0x%x is not in the set" % va)
+        new = caps[name][2]
+        p["new"] = (b"\x81\xff" + struct.pack("<I", new)).hex()
+        p["why"] = p["why"].replace("B's %d records" % cap, "B's %d records" % new).replace(
+            "(cmp edi, %d)" % cap, "(cmp edi, %d)" % new
+        ) + "; copy B grown: %d -> %d" % (cap, new)
+    # the constructor's team and coach counts (see COPYB_CTOR_TEAMS)
+    k = caps["teams"][1] // 750
+    for va, old, new, why in [
+        (COPYB_CTOR_TEAMS, "8bfd90", "6bfd%02x" % k,
+         "imul edi, ebp, %d: %d team records (ebp keeps 750 for the side table)" % (k, 750 * k)),
+        (COPYB_CTOR_COACHES, "488bfd90", "66bf" + struct.pack("<H", caps["coaches"][1]).hex(),
+         "mov di, %d: coach records (rdi is 0 after the team loop)" % caps["coaches"][1]),
+    ]:
+        if d[off_of(va) : off_of(va) + len(old) // 2].hex() != old or patch_over(va, len(old) // 2):
+            raise SystemExit("copy B grow: 0x%x is not %s, or is patched" % (va, old))
+        out.append({"va": "0x%x" % va, "old": old, "new": new,
+                    "why": "copy B grown (League save), ctor: " + why, "asm": "ctor count"})
+    return out, composed, moved, total
+
+
+def copyb_check_fields(patches, moved):
+    """every occurrence in the code of a B offset that moved is patched, or a copy A site"""
+    covered = set()
+    for p in patches:
+        a = H(p["va"])
+        covered.update(range(a, a + len(p["old"]) // 2))
+    starts = sorted(callindex.starts())
+    bad = []
+    for value in sorted(moved):
+        want = struct.pack("<I", value)
+        i = d.find(want, ro, ro + rsz)
+        while i >= 0:
+            va = sva + (i - ro)
+            k = bisect.bisect_right(starts, va) - 1
+            if k >= 0:
+                f = starts[k]
+                end = starts[k + 1] if k + 1 < len(starts) else va + 0x10
+                for ins in md.disasm(d[off_of(f) : off_of(end)], f):
+                    if ins.address <= va < ins.address + ins.size:
+                        ops = [o for o in ins.operands
+                               if (o.type == X86_OP_MEM and o.mem.base != X86_REG_RIP and o.mem.disp == value)
+                               or (o.type == X86_OP_IMM and o.imm == value)]
+                        if ops and va not in covered:
+                            bad.append((value, ins.address, "%s %s" % (ins.mnemonic, ins.op_str)))
+                        break
+                    if ins.address > va:
+                        break
+            i = d.find(want, i + 1, ro + rsz)
+    if bad:
+        raise SystemExit(
+            "copy B grow: %d site(s) still carry a moved B offset:\n%s"
+            % (len(bad), "\n".join("  0x%x  %-34s (0x%x)" % (va, t, v) for v, va, t in bad))
+        )
 
 
 def pk32_patches(patches):
@@ -2620,8 +2993,14 @@ def main():
     patches += ct
     if ct:
         print(
-            "copy S (Cup save): %d biased table destinations moved (%s)"
-            % (len(ct), ", ".join(name for _, name, _ in COPYS_BIASED))
+            "copy S (Cup save) / copy B (League save): %d biased table destinations moved (%s)"
+            % (
+                len(ct),
+                ", ".join(
+                    ["S " + name for _, name, _ in COPYS_BIASED]
+                    + ["B " + name for _, name, _ in COPYB_BIASED]
+                ),
+            )
         )
 
     if calendar:
@@ -2633,7 +3012,7 @@ def main():
         )
         print(
             "copy B (Cup/League Mode): calendar unit at +0x%x, player part after it, object 0x%x; team/coach/"
-            "regulation fills stop at 750/1300/180" % (cal_b, size_b)
+            "regulation fills stop at 750/1300/180 (the FL27 set grows B after the last step)" % (cal_b, size_b)
         )
         cs, cal_s, size_s = copys_calendar_patches(patches, calendar["unit_bytes"])
         patches += cs
@@ -2645,6 +3024,13 @@ def main():
             "copy S (Cup save): calendar unit at +0x%x, object 0x%x -> 0x%x, file payload "
             "0x%x (%d patches)"
             % (cal_s, COPYS_SIZE_OLD, size_s, size_s - COPYS_HEADER, len(cs))
+        )
+
+    if calwiden.MATCH32:
+        n = copys_match_window(patches, COPYS_MATCH_FIRST)
+        print(
+            "copy S (Cup save): its %d match records are block records %d.. (%d sites)"
+            % (COPYS_MATCHES, COPYS_MATCH_FIRST, n)
         )
 
     if PK32:
@@ -2695,6 +3081,24 @@ def main():
         print(
             "regions: %d patches -- fl26reg128's 44 sites, the parser reading Competition.bin +3 "
             "as ror8(b, 3): regions 0..%d" % (len(rg), regstep.TOP_REGION)
+        )
+
+    if FL27 and calendar and which in MLCOPY_SETS:
+        gb, composed_b, moved_b, total_b = copyb_grow_patches(patches)
+        patches += gb
+        copyb_check_fields(patches, moved_b)
+        caps_b = copyb_grow_caps()
+        calendar["copy_b_grown"] = {
+            "growth": "0x%x" % total_b,
+            "caps": {k: v[1] for k, v in caps_b.items()},
+        }
+        print(
+            "copy B (League save) grown to the block's caps: +0x%x, %d new patches, %d composed, "
+            "%d fields at %d sites; %s"
+            % (
+                total_b, len(gb), composed_b, len(moved_b), sum(len(v) for v in moved_b.values()),
+                ", ".join("%s %d->%d" % (k, v[0], v[1]) for k, v in caps_b.items()),
+            )
         )
 
     seen = {}

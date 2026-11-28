@@ -597,6 +597,7 @@ static int assoc_source(uint16_t source);
 static int g_confed_n;
 static int confed_of(int f);
 static int team_country(void* blk, uint32_t club);
+#define MAX_LOW_REGS 512
 static uint32_t conmebol_fallback(void* blk, const uint32_t* taken, unsigned nt);
 static int lib_path_has(uint32_t c);
 static int libq_f3_ready(void);
@@ -1100,6 +1101,9 @@ static uint32_t full_club(uint32_t c)
 /* a team id (any size: our clubs run past 65536) as the leagues hold it, or 0 */
 static uint32_t club_of_id(uint32_t c)
 {
+#ifdef FL26_RCAL_TEST
+  if (!g_base) return c << 14 | 0x1000;                 /* the native harnesses' club values */
+#endif
   unsigned char* o = (unsigned char*)((owner_fn)(uintptr_t)(g_base + OWNER_RVA))();
   void* blk = o ? *(void**)(o + 0x48) : 0;
   if (!blk) return 0;
@@ -1519,6 +1523,7 @@ static const cup_t CUPS[3] = {
   { 5,        1029,     UEL_PO,  6,       { 49, 56 }, "Europa League" },       /* 19/26 Feb */
   { UECL_REG, UECL_ROW, UECL_PO, UECL_KO, { 49, 56 }, "Conference League" },
 };
+static int cup_index(const cup_t* c) { return (int)(c - CUPS); }
 /* B193: a league phase starts with empty goal and assist lists. Its table is a pool table used
    before, and the game does not clear the lists it held: on 6/10/2029 the Conference League's
    league phase listed the Champions League's last round of 16 scorers. Only when the phase's
@@ -1668,14 +1673,30 @@ static int lb_has(const unsigned char* dst, const unsigned char* src)
    the league phase's ten best gets back what came before it: the play-off's lists for the
    knockout, then the league phase's. The play-off's own lists also hold August's qualifying
    play-off under the same regulation. */
+/* micarodvzla22 21.11. (FL27, GigaPack): the Champions League's scorers start again from nothing
+   after the league phase. In FL27 the UCL and UEL league phase (3, 5) and knockout (4, 6) are the
+   game's (g_native_uefa): there is no play-off of ours, and the knockout of 24 holds the eight
+   seeded clubs and the sixteen of the play-off round in one regulation, so the 16-club test below
+   never held and only the Conference League (ours) kept its scorers. lb_native says the cup is
+   one of those two; its knockout then counts with 16 to 24 clubs (all from the league phase),
+   its window is the year's first half and nothing comes between it and the league phase. Pure,
+   for the native test. */
+static int lb_native(int native, int ci) { return native && ci < 2; }
+static int lb_count_ok(int native_cup, unsigned n) { return native_cup ? n >= 16 && n <= 24 : n == 16; }
+static int lb_ko_window(int native_cup, int d, int first_leg)
+{
+  return native_cup ? d >= 0 && d <= 180 : d >= first_leg && d <= 180;
+}
+static int cup_index(const cup_t* c);
 static int from_league(const cup_t* c, uint16_t stage)
 {
   unsigned char* r = get_rec(stage);
   unsigned char* lg = get_rec(c->league);
-  if (!r || !lg || rec_count(r) != 16) return 0;
+  unsigned n = r ? rec_count(r) : 0;
+  if (!r || !lg || !lb_count_ok(lb_native(g_native_uefa, cup_index(c)), n)) return 0;
   const uint32_t* rc = rec_clubs(r); const uint32_t* lc = rec_clubs(lg);
   unsigned nl = rec_count(lg);
-  for (unsigned i = 0; i < 16; i++) {
+  for (unsigned i = 0; i < n; i++) {
     unsigned j = 0;
     while (j < nl && !same_club(rc[i], lc[j])) j++;
     if (j == nl) return 0;
@@ -1686,19 +1707,29 @@ static int from_league(const cup_t* c, uint16_t stage)
    play-off's first leg to the end of June; both only with all their clubs from the league phase */
 static int po_running(const cup_t* c, int d)
 {
+  if (lb_native(g_native_uefa, cup_index(c))) return 0;   /* FL27: the play-off round is in the knockout */
   return d >= 0 && (d >= 335 || d <= (int)c->days[1] + 14) && from_league(c, c->po);
 }
 static int ko_running(const cup_t* c, int d)
 {
-  return d >= (int)c->days[0] && d <= 180 && from_league(c, c->ko);
+  return lb_ko_window(lb_native(g_native_uefa, cup_index(c)), d, (int)c->days[0]) && from_league(c, c->ko);
 }
 static void lb_fix(const cup_t* c, uint16_t stage, int d, const char* why)
 {
   unsigned yt = 0, yl = 0, yp = 0;
   unsigned char* t = stage_table(stage, 0, &yt);
   unsigned char* l = stage_table(c->league, 0, &yl);
+  if (t && l && yt != yl && lb_native(g_native_uefa, cup_index(c))) {
+    static unsigned said[2];
+    int ci = cup_index(c);
+    if (said[ci] != yt) {
+      said[ci] = yt;
+      logf("fl26swiss: %s scorers -- FL27 knockout reg %u is of season %u, the league phase reg %u of %u: not joined (%s, day %d)",
+           c->name, (unsigned)stage, yt, (unsigned)c->league, yl, why, d);
+    }
+  }
   if (!t || !l || yt != yl) return;
-  unsigned char* p = stage == c->ko ? stage_table(c->po, yt, &yp) : 0;
+  unsigned char* p = stage == c->ko && !lb_native(g_native_uefa, cup_index(c)) ? stage_table(c->po, yt, &yp) : 0;
   if (p && yp != yt) p = 0;
   unsigned n[2] = { 0, 0 }; int fixed = 0;
   for (int k = 0; k < 2; k++) {
@@ -1729,7 +1760,7 @@ uint64_t lbbuild_handler(void* self, uint64_t reg, void* players, uint64_t a4)
   int d = today();
   for (int i = 0; i < 3; i++) {
     const cup_t* c = &CUPS[i];
-    if (!cup_on(i)) continue;
+    if (!cup_on(i) && !lb_native(g_native_uefa, i)) continue;
     if ((uint16_t)reg == c->po && po_running(c, d)) lb_fix(c, c->po, d, "after the game's build");
     else if ((uint16_t)reg == c->ko && ko_running(c, d)) lb_fix(c, c->ko, d, "after the game's build");
   }
@@ -2611,11 +2642,17 @@ static int q1_kept(int c);
 /* B313: take club c out of the list of a competition or round that comes after position o of
    order (lower: the Conference League below the Europa League, a round below the league phase),
    where it went by its position in league reg (not a first-season pick, a cup winner or a round
-   already played), so the top-up at o can give it the higher place */
-static int lift_from_below(const int* order, int n_order, int o, uint16_t reg, uint32_t c)
+   already played), so the top-up at o can give it the higher place. played: the qualifying
+   rounds are over (access_build's q 2, the league phases' draw) -- a club of a round goes into
+   the league phase as its winner or not at all, never up by its position. #152 (FL27, first
+   season): Torino, in the Conference League play-off as Italy's 9th by squad strength, came 10th
+   at the draw; the top-up lifted it into the Conference League's direct places and it won the
+   play-off too, so the league phase had 36 places and 35 clubs */
+static int lift_from_below(const int* order, int n_order, int o, uint16_t reg, uint32_t c, int played)
 {
   for (int o2 = o + 1; o2 < n_order; o2++) {
     int k = order[o2] < 0 ? -1 - order[o2] : -1, qi = order[o2] >= 0 ? order[o2] : -1;
+    if (played && qi >= 0) continue;
     uint32_t* L = qi < 0 ? g_acc[k] : g_q[qi];
     how_t* H = qi < 0 ? g_how[k] : g_qhow[qi];
     unsigned* N = qi < 0 ? &g_nacc[k] : &g_nq[qi];
@@ -2802,6 +2839,18 @@ static int nat_count(int k, uint16_t reg)
   return n;
 }
 
+/* league reg is one of the big five; club c plays in one of them */
+static int big5_reg(uint16_t reg)
+{
+  return reg == R_ENG || reg == R_ESP || reg == R_ITA || reg == R_GER || reg == R_FRA;
+}
+static int big5_club(uint32_t c)
+{
+  static const uint16_t B5[5] = { R_ENG, R_ESP, R_ITA, R_GER, R_FRA };
+  for (int j = 0; j < 5; j++) if (in_league(B5[j], c)) return 1;
+  return 0;
+}
+
 static int q_matches(int p);
 static int q_summer(void);
 /* build the lists; a slot whose club is missing or already placed takes the next position of the
@@ -2895,6 +2944,17 @@ static int access_build(int q, int mask)
   }
   int first_summer = g_new_career && !g_st_read_back && (g_first_day < 0 || abs_day() - g_first_day < 120)
                      && !first_summer_over();
+  /* peio310 (22.11.): with the first-season list a competition's direct places past its list went
+     on as before -- Spain's four Champions League places, their clubs not on the list, found the
+     league phase full and went to its qualifying, from the play-off down, won it and put the
+     list's clubs out (a list of 36 for each league phase: 29 of the Champions League's in it, 4
+     of the Conference League's). Your list takes the places of the strongest direct entrants:
+     those clubs are out of Europe this summer, and only the places a season without the list
+     sends to the qualifying too (past the competition's direct entrants) still go there */
+  int fs_list[3] = { 0, 0, 0 }, fs_dropped = 0, fs_big5 = 0;
+  unsigned fs_dir[3] = { 0, 0, 0 };
+  if (g_nfirst[0] + g_nfirst[1] + g_nfirst[2] && first_summer)
+    for (int k = 0; k < 3; k++) fs_list[k] = g_nfirst[k] > 0;
   if (g_nfirst[0] + g_nfirst[1] + g_nfirst[2] && first_summer) {
     int missing = 0, twice = 0, over = 0, inq = 0;
     if (g_first_day < 0) g_first_day = abs_day();
@@ -2961,6 +3021,23 @@ static int access_build(int q, int mask)
     if (vacated) { held++; continue; }
     if (!c) { gaps++; logf("fl26swiss: access -- reg %u %s %u: no club", (unsigned)a->reg, a->rank ? "position" : "winner", (unsigned)a->rank); continue; }
     if (nused >= sizeof used / sizeof used[0]) continue;
+    unsigned di = qp < 0 ? fs_dir[a->comp]++ : 0;
+    if (qp < 0 && fs_list[a->comp] && di < cap[a->comp] && g_nacc[a->comp] >= cap[a->comp]) {
+      used[nused++] = c;                            /* out this summer: not the top-up's either */
+      fs_dropped++;
+      continue;
+    }
+    /* mato 23.11. (peio310's list, FL Testovi fs2): FL27's Conference League has no direct
+       entrants (28 / 12 / 0), so each of the big five's Conference League places went to its
+       qualifying past the list -- one club of each in its rounds. A competition with a list
+       takes no club of the big five this summer, in its rounds either; its rounds' top-up below
+       comes from the next five associations */
+    int kb = qp >= 0 ? qp : a->comp;
+    if (fs_list[kb] && g_nacc[kb] >= cap[kb] && big5_club(c)) {
+      used[nused++] = c;
+      fs_dropped++; fs_big5++;
+      continue;
+    }
     if (qp < 0 && g_nacc[a->comp] >= cap[a->comp]) {
       /* a place past the direct entrants goes to the competition's own qualifying (UCL to the
          Champions League's, ...); the list has them before the rounds' own places, so they come
@@ -2982,10 +3059,25 @@ static int access_build(int q, int mask)
   #undef QSLOT
   #undef QSLOT_FAR
   if (c_spilled) logf("fl26swiss: access -- %d qualifying place(s) into the Conference League's rounds: no July first round this summer", c_spilled);
+  if (fs_dropped) logf("fl26swiss: first-season list -- %d direct place(s) taken by the list: their clubs are out of Europe this summer", fs_dropped);
+  if (fs_big5) logf("fl26swiss: first-season list -- %d place(s) of the big five in a competition with a list: out this summer, its rounds topped up from the next five associations", fs_big5);
   /* top-up: the next free positions of the big five, the league with the fewest clubs on the
      list first (ties in this order), so a place a holder left does not go back to its own country
      and no association crowds a league phase past what the draw can keep apart */
   static const uint16_t RESERVE[5] = { R_ENG, R_ESP, R_ITA, R_GER, R_FRA };
+  /* a competition with a first-season list: the next five associations instead (the first
+     leagues of the access list with a Champions League place, past the big five) */
+  uint16_t alt5[5] = { 0, 0, 0, 0, 0 };
+  if (fs_list[0] || fs_list[1] || fs_list[2]) {
+    int na = 0;
+    for (size_t i = 0; i < g_naccess && na < 5; i++) {
+      const access_t* a = &g_access[i];
+      if (!a->rank || (a->comp != UCL && q_of_comp(a->comp) != 0) || big5_reg(a->reg)) continue;
+      int seen = 0;
+      for (int j = 0; j < na; j++) seen |= alt5[j] == a->reg;
+      if (!seen) alt5[na++] = a->reg;
+    }
+  }
   int topped = 0, lifted = 0;
   /* each competition, then its rounds from the play-off down: -1 - k is league phase k */
   static const int ORDER[NQ + NQR] = { -1, 0, 3, 6, 9, -2, 1, 4, 7, 10, -3, 2, 5, 8, 11 };
@@ -2996,10 +3088,13 @@ static int access_build(int q, int mask)
     unsigned* N = qi < 0 ? &g_nacc[k] : &g_nq[qi];
     unsigned C = qi < 0 ? cap[k] : q == 1 && on[qi] ? room[qi] : 0;
     int rank[5] = { 1, 1, 1, 1, 1 }, done[5] = { 0 }, cnt[5] = { 0 }, room5[5] = { 0 };
+    int kr = qi < 0 ? k : qi % NQ;          /* the list's competition, its league phase full */
+    const uint16_t* RES = fs_list[kr] && g_nacc[kr] >= cap[kr] ? alt5 : RESERVE;
+    for (int j = 0; j < 5; j++) done[j] = !RES[j];
     if (*N < C)
       for (unsigned i = 0; i < *N; i++)
         for (int j = 0; j < 5; j++)
-          if (H[i].reg == RESERVE[j] || in_league(RESERVE[j], L[i])) { cnt[j]++; break; }
+          if (RES[j] && (H[i].reg == RES[j] || in_league(RES[j], L[i]))) { cnt[j]++; break; }
     /* B281 (mato: "as in reality"): no association past its own places while another of the five
        has one free -- a Serie A of 4 + 2 + 1 places got a ninth club in Europe from here. A league
        with a place still free (its cup winner gone up, a holder's place left) comes first; only
@@ -3008,7 +3103,7 @@ static int access_build(int q, int mask)
     if (*N < C) {
       int k3 = qi < 0 ? k : qi % NQ;
       for (int j = 0; j < 5; j++) {
-        room5[j] = nat_places(k3, RESERVE[j]) - nat_count(k3, RESERVE[j]);
+        room5[j] = nat_places(k3, RES[j]) - nat_count(k3, RES[j]);
         if (room5[j] > 0) capped = 1;
       }
     }
@@ -3020,24 +3115,24 @@ static int access_build(int q, int mask)
       uint32_t c = 0; int ft = 0;
       int up = 0;
       while (rank[j] <= FINAL_MAX) {
-        c = access_club(RESERVE[j], rank[j]++, &ft);
+        c = access_club(RES[j], rank[j]++, &ft);
         if (!c) break;
         if ((c >> 14) && !has_club(used, nused, c)) break;
         /* B313 (pepponeee 03.11.): a club of this league already in a lower competition or round
            by its position goes up first, as at UEDA's rebalancing, and its place there is topped
            up in turn -- Brighton (8th) took the Europa League place while Villa (7th) stayed in
            the Conference League */
-        if ((c >> 14) && lift_from_below(ORDER, NQ + NQR, o, RESERVE[j], c)) { up = 1; break; }
+        if ((c >> 14) && lift_from_below(ORDER, NQ + NQR, o, RES[j], c, q == 2)) { up = 1; break; }
         c = 0;
       }
       if (!c) { done[j] = 1; continue; }
-      H[*N].reg = RESERVE[j]; H[*N].rank = (uint8_t)(rank[j] - 1);
+      H[*N].reg = RES[j]; H[*N].rank = (uint8_t)(rank[j] - 1);
       L[(*N)++] = c; topped++; cnt[j]++; room5[j]--;
       if (up) lifted++; else used[nused++] = c;
     }
   }
   if (held) logf("fl26swiss: access -- %d league place(s) left by a title holder, given to the top-up", held);
-  if (topped) logf("fl26swiss: access -- %d place(s) topped up from the big five (%d by a club going up from a lower competition)", topped, lifted);
+  if (topped) logf("fl26swiss: access -- %d place(s) topped up from the big five, a list's rounds from the next five (%d by a club going up from a lower competition)", topped, lifted);
   char qs[96] = "";
   if (q == 1) {
     int n = snprintf(qs, sizeof qs, ", qualifying");
@@ -5267,11 +5362,51 @@ static int lib9_has(uint32_t c)
 }
 static int lib_taken(uint32_t c) { return lib_reserved(c) || lib9_has(c); }
 
+/* A national team, not a club: bit 2 of the team record's byte +0x423. Measured on two GigaPack
+   saves (dumps 21936 and 22816): set on all 143 national teams (Master League slots 0-4, the
+   confederations' groups, which GigaPack shares with leagues of its own, Latvia in 0), clear on
+   all 2972 league clubs -- the only bit of the 0x690-byte record that splits the two.
+   Unreadable record: not one (the callers' other tests stand). */
+#define TEAM_NATIONAL_OFF 0x423
+#define TEAM_NATIONAL_BIT 0x04
+static int national_team(void* blk, uint32_t c)
+{
+  unsigned char* t = ((teamget_fn)(uintptr_t)(g_base + TEAMGET_RVA))(blk, c);
+  return t && *(uint32_t*)t >> 14 == c >> 14 && (t[TEAM_NATIONAL_OFF] & TEAM_NATIONAL_BIT);
+}
+
 /* Last-resort replacement for a native Libertadores entry. Stay inside
  * CONMEBOL, prefer the Latin-American pool, and never consume a club already
  * reserved by the Libertadores group stage or qualifying path. Sudamericana
  * places are intentionally not protected: Libertadores has priority and Suda
  * will cascade inside the displaced club's own source. */
+/* The world's leagues below the top division (fl26_swiss_tiers: pairs reg, tier from the world
+   file's `league <reg> ... tier=N` lines). A club of the game the world put in such a league keeps
+   its Master League slot of the pool (Other Latin American, 73): FL Testovi 23.11.2026, d9fd
+   candidate, GigaPack 1.0 -- Fortaleza EC (0505c341), of BRAZIL_D2 (reg 163), was taken as the
+   strongest pool club into the Libertadores qualifying (reg 8). */
+static uint16_t g_lowreg[MAX_LOW_REGS]; static int g_nlow = 0;
+__declspec(dllexport) int fl26_swiss_tiers(const uint16_t* v, int n)
+{
+  if (!v || n < 0) return -1;
+  g_nlow = 0;
+  for (int i = 0; i < n && g_nlow < MAX_LOW_REGS; i++)
+    if (v[2 * i + 1] > 1) g_lowreg[g_nlow++] = v[2 * i];
+  logf("fl26swiss: world file -- %d league(s) below a top division", g_nlow);
+  return g_nlow;
+}
+/* the clubs of the leagues below a top division, gathered once per stand-in search: a game
+   call per league and club of CONMEBOL was too many (some 150 leagues x 800 clubs) */
+static unsigned lower_clubs(uint32_t* out, unsigned cap)
+{
+  unsigned n = 0;
+  for (int i = 0; i < g_nlow; i++) {
+    unsigned char* r = get_rec(g_lowreg[i]);
+    unsigned rc = r ? rec_count(r) : 0;
+    for (unsigned j = 0; j < rc && n < cap; j++) out[n++] = rec_clubs(r)[j];
+  }
+  return n;
+}
 static uint32_t conmebol_fallback(void* blk, const uint32_t* taken, unsigned nt)
 {
   uint32_t na = 0;
@@ -5282,23 +5417,34 @@ static uint32_t conmebol_fallback(void* blk, const uint32_t* taken, unsigned nt)
   uint32_t uc = user_club(blk);
   uc = uc ? canon_club(uc) : 0;
 
-  for (int pass = 0; pass < 2; pass++) {
-    for (uint32_t i = 0; i < na; i++) {
-      uint32_t c = team_at(a, i);
-      if (c == 0xffffffffu || !(c >> 14) || (c >> 14) == 0x3ffff || (c & 0x3fff) != i) continue;
-      c = canon_club(c);
-      if (uc && same_club(c, uc)) continue;
-      if (has_club(taken, nt, c)) continue;
-      if (confed_of(team_country(blk, c)) != 4) continue;
-      if (lib_reserved(c)) continue;
+  /* The strongest squad of each pass, not the first team id: antonimus (23.11., his own world)
+     had Cobreloa, a club of his Chilean second division, in the groups -- the lowest id of the
+     world's clubs was the first CONMEBOL club past the pool. A second-division club is the
+     weaker one by squad, so it is the last one taken now. A national team is never one: the
+     strongest squads of CONMEBOL are Brazil's and Argentina's, and the c90a candidate (FL
+     Testovi 23.11., GigaPack) put Brasil, Argentina, Colombia, Uruguay and Ecuador in as
+     "spare CONMEBOL filler" (keys 000b5439 000c9437 000b143b 000c543f 000cd43c). */
+  /* rank 0: the pool's clubs, 1: the others, 2: a club of a lower division (last; Fortaleza).
+     One walk, the strongest squad of each rank; the first rank with a club is taken. */
+  uint32_t best[3] = { 0, 0, 0 };
+  int bs[3] = { -1, -1, -1 };
+  static uint32_t low[MAX_LOW_REGS * 48];
+  unsigned nlow = lower_clubs(low, sizeof low / sizeof low[0]);
+  for (uint32_t i = 0; i < na; i++) {
+    uint32_t c = team_at(a, i);
+    if (c == 0xffffffffu || !(c >> 14) || (c >> 14) == 0x3ffff || (c & 0x3fff) != i) continue;
+    c = canon_club(c);
+    if (uc && same_club(c, uc)) continue;
+    if (has_club(taken, nt, c)) continue;
+    if (confed_of(team_country(blk, c)) != 4) continue;
+    if (lib_reserved(c)) continue;
+    if (national_team(blk, c)) continue;
 
-      int in_pool = club_slot(blk, c) == POOL_LATAM;
-      if (pass == 0 && !in_pool) continue;
-      if (pass == 1 && in_pool) continue;
-      return c;
-    }
+    int rank = has_club(low, nlow, c) ? 2 : club_slot(blk, c) == POOL_LATAM ? 0 : 1;
+    int s = club_strength(blk, c);
+    if (s > bs[rank]) { bs[rank] = s; best[rank] = c; }
   }
-  return 0;
+  return best[0] ? best[0] : best[1] ? best[1] : best[2];
 }
 
 /* Native reg 9 is created before F1/F2 are played. The game's Latin-American
@@ -7850,6 +7996,40 @@ static int ko_put(unsigned char* m, int side, uint32_t w)
   *f = w;
   return 1;
 }
+static int ko_mdate(const unsigned char* m);
+/* B513 (see ko_heal_played): whether a played tie whose last leg was on day `last` (game_date()
+   days, -1 unknown) is looked at on day `now` -- from the day after, for a week */
+static int ko_missing_due(int now, int last)
+{
+  return now >= 0 && last >= 0 && now > last && now - last <= 7;
+}
+/* and the side of tie t of the next round (its n slots from `slots`, 8 dwords each; t's first leg
+   n1) the winner of `sl` (a tie of round `kind`) goes to: the side whose source (+0x18 home, +0x1c
+   away) is sl's own key (+0xc), still with no club in the slot and in n1, n1 this regulation's, not
+   played and not dated before today -- and only when the game has put another tie of the same
+   round through into that round already: a round it draws afresh once all are played (the
+   Champions League ignores the keys) stands empty until the draw, and is filled whole after it.
+   -1 when not. */
+static int ko_missing_side(uint16_t reg, uint32_t kind, int now, const uint32_t* sl, const uint32_t* slots, int n,
+                           int t, const unsigned char* n1)
+{
+  if (t < 0 || t >= n) return -1;
+  const uint32_t* ns = slots + 8 * t;
+  int side = ns[6] == sl[3] ? 0 : ns[7] == sl[3] ? 1 : -1;
+  if (side < 0 || ns[side] != 0xffffffffu) return -1;
+  if (!n1 || (n1[7] & 0x40) || *(const uint16_t*)(n1 + 4) != reg) return -1;
+  if (*(const uint32_t*)(n1 + 0x14 + 4 * side) != 0xffffffffu) return -1;
+  int nd = ko_mdate(n1);
+  if (nd < 0 || nd < now) return -1;              /* its day is gone: the game will not play it */
+  for (int k = 0; k < n; k++)
+    for (int d = 0; d < 2; d++) {
+      const uint32_t* o = slots + 8 * k;
+      uint32_t src = o[6 + d];
+      if ((k == t && d == side) || src == sl[3] || (src & 0xffff) != reg || ((src >> 16) & 0x3f) != kind) continue;
+      if (o[d] != 0xffffffffu && (o[d] & KO_TBD) != KO_TBD) return side;   /* a sibling went through */
+    }
+  return -1;
+}
 static int ko_heal_played(const char* why)
 {
   unsigned char* o = (unsigned char*)((owner_fn)(uintptr_t)(g_base + OWNER_RVA))();
@@ -7871,7 +8051,45 @@ static int ko_heal_played(const char* why)
       if (*(uint16_t*)(m + 4) != reg || m[6] != kind) continue;
       uint32_t h = *(uint32_t*)(m + 0x14), a = *(uint32_t*)(m + 0x18);
       if (!real_club(h) || !real_club(a)) continue;
-      if ((same_club(sl[0], h) && same_club(sl[1], a)) || (same_club(sl[0], a) && same_club(sl[1], h))) continue;
+      int own = (same_club(sl[0], h) && same_club(sl[1], a)) || (same_club(sl[0], a) && same_club(sl[1], h));
+      if (own) {
+        /* B513: the slot is the legs' own pair and the tie is played, but its winner never reached
+           the next round. FL Testovi 22./23.11., GigaPack 1.0, Become a Legend with Curico Unido:
+           of the 16 first-round ties of Copa Chile (reg 68, 18./25.2.) only the user's club's tie
+           (2192 through after extra time) was left with no winner in round 0x2f (home 0xffffffff);
+           the 15 others, one on penalties, went through. The round-2 tie was left unplayed, and the
+           one after it was simulated in September with an empty side (0x141333485; nullguard16 now
+           stops the crash). So from the day after the tie's last leg (for a week), a winner still missing from
+           a fixed bracket (the next tie names this one as its source) is put through, into a next
+           tie not played yet and not dated in the past. A round drawn afresh (no source) and a
+           place the game has filled are left alone. */
+        uint32_t w;
+        uint16_t* li = (uint16_t*)(sl + 2);
+        unsigned char* last = ko_match(li[1] != 0xffff ? li[1] : li[0], reg);
+        int now = game_date();
+        if (!ko_missing_due(now, last ? ko_mdate(last) : -1)) continue;
+        if (!ko_winner(sl, &w, reg)) continue;
+        uint32_t next = sl[4];
+        if ((next & 0xffff) != reg) continue;
+        unsigned char* rnd2 = ko_round(reg, (next >> 16) & 0x3f);
+        int t = (int)(next >> 22);
+        if (!rnd2 || t >= ko_slots(rnd2)) continue;
+        uint32_t* ns = ko_slot(rnd2, t);
+        uint16_t* nid = (uint16_t*)(ns + 2);
+        unsigned char* n1 = ko_match(nid[0], reg);
+        unsigned char* n2 = ko_match(nid[1], reg);
+        int side = ko_missing_side(reg, kind, now, sl, ko_slot(rnd2, 0), ko_slots(rnd2), t, n1);
+        if (side < 0) continue;
+        if (ko_round(reg, kind) != rnd) break;
+        int put = ko_put(n1, side, w);
+        if (n2 && !(n2[7] & 0x40)) put += ko_put(n2, 1 - side, w);
+        ns[side] = w;
+        logf("fl26swiss:   reg %u round %#x tie %d (played): %08x v %08x, its winner %08x was missing from round "
+             "%#x tie %d (%s); put through (%s, %d leg(s) given it)", (unsigned)reg, (unsigned)kind, s, h, a, w,
+             (unsigned)((next >> 16) & 0x3f), t, side ? "away" : "home", why, put);
+        healed++;
+        continue;
+      }
       if (!here && ko_round(reg, kind) != rnd) break;
       here = 1;
       uint32_t w;
@@ -7901,8 +8119,8 @@ static int ko_heal_played(const char* why)
     }
   }
   if (healed) {
-    logf("fl26swiss: %d played knockout tie(s) had another season's clubs in their slot; winners put "
-         "through (%s, day %d)", healed, why, today());
+    logf("fl26swiss: %d played knockout tie(s) had another season's clubs in their slot or a winner missing "
+         "from the next round; winners put through (%s, day %d)", healed, why, today());
     sched_rebuild("played knockout healed");
   }
   return healed;
@@ -8256,7 +8474,7 @@ __declspec(dllexport) void fl26_swiss_ko_tick(void)
       rows_heal("day loop");
       ko_sync_all("day loop");
       nt_keep_user();
-      for (int i = 0; i < 3; i++) if (cup_on(i)) lb_keep(&CUPS[i], d);
+      for (int i = 0; i < 3; i++) if (cup_on(i) || lb_native(g_native_uefa, i)) lb_keep(&CUPS[i], d);
     }
   }
   if (d < 60 || d > 150) return;
@@ -11558,6 +11776,75 @@ static int rk_install(uint64_t exe_base)
   return skipped;
 }
 
+/* ---- the continental player awards by the clubs' confederation (Europe's Best Player) ----
+ *
+ * Europe's Best Player went to players of Qatar (evgeniy_73aj28, 22.11.2026), Egypt (Wadi Degla,
+ * #general 22.11.) and before that a player who had come from Andorra's league. The award-day
+ * collector 0x140fd32b0 takes every competition whose runtime confederation (record +0x300 bits
+ * 25..28, read by 0x141541650: 1 UEFA, 2 AFC, 5 CONMEBOL; its only call is 0x140fd32fb) is the
+ * award's, and the candidates are every player of their clubs. Our leagues of the regions of our
+ * own (29 and up) that play August to May stay coded UEFA in Competition.bin on purpose
+ * (leaguebuilder.py: the season-end filter wants UEFA, a league coded otherwise was never closed),
+ * so 115 Asian, African, North American and Oceanian leagues of GigaPack 1.0 -- and their cups --
+ * were all "Europe". Here, on that one call, a competition the game calls UEFA whose clubs mostly
+ * come from countries of another confederation (the world file's confed line) is answered with
+ * that confederation instead: AFC and CONMEBOL ones join those awards, the others none. The
+ * season end, the cups and every other reader of the code are untouched. */
+#define AWCONF_SITE_RVA 0xfd32fb
+#define AWCONF_RVA      0x1541650
+typedef int (*awconf_fn)(uint64_t comp);
+static int aw_runtime(int f)     /* the file's code (Competition.bin +6) -> the runtime one */
+{
+  return f == 2 ? 1 : f == 3 ? 2 : f == 4 ? 5 : f == 5 ? 6 : f == 6 ? 3 : f == 7 ? 0 : -1;
+}
+/* cnt[f]: the competition's clubs by their country's confederation (file codes 2..7). 0 = it stays
+ * as the game has it (no club known, or UEFA's at least half); else the commonest other one (the
+ * lowest code on a tie) */
+static int aw_pick(const unsigned cnt[8])
+{
+  unsigned known = 0;
+  for (int f = 2; f <= 7; f++) known += cnt[f];
+  if (!known || 2 * cnt[2] >= known) return 0;
+  int best = 3;
+  for (int f = 4; f <= 7; f++) if (cnt[f] > cnt[best]) best = f;
+  return best;
+}
+static int aw_conf(uint64_t comp)
+{
+  int c = ((awconf_fn)(uintptr_t)(g_base + AWCONF_RVA))(comp);
+  if (c != 1 || !g_confed_n) return c;
+  uint16_t id = (uint16_t)comp;
+  unsigned char* rec = get_rec(id);
+  unsigned char* o = (unsigned char*)((owner_fn)(uintptr_t)(g_base + OWNER_RVA))();
+  void* blk = o ? *(void**)(o + 0x48) : 0;
+  if (!rec || !blk) return c;
+  unsigned n = *(uint16_t*)(rec + 0x30a) & 0x7f, cnt[8] = {0};
+  for (unsigned i = 0; i < n; i++) {
+    int f = confed_of(team_country(blk, rec_clubs(rec)[i]));
+    if (f >= 2 && f <= 7) cnt[f]++;
+  }
+  int best = aw_pick(cnt);
+  if (!best) return c;
+  int r = aw_runtime(best);
+  static int said = 0;
+  if (said < 40) {
+    said++;
+    logf("fl26swiss: awards -- competition %u (%u clubs, %u of UEFA) counts as confederation %d, not Europe",
+         (unsigned)id, n, cnt[2], best);
+  }
+  return r >= 0 ? r : c;
+}
+/* 0 ok; 2 the call is not the one expected (left as it was); 3 no page in reach; 4 VirtualProtect */
+static int aw_install(uint64_t exe_base)
+{
+  if (!rk_call_to(exe_base, AWCONF_SITE_RVA, AWCONF_RVA)) return 2;
+  unsigned char* t = near_alloc(exe_base);
+  if (!t) return 3;
+  t[0] = 0xFF; t[1] = 0x25; *(uint32_t*)(t + 2) = 0; *(uint64_t*)(t + 6) = (uint64_t)(uintptr_t)aw_conf;
+  FlushInstructionCache(GetCurrentProcess(), t, 16);
+  return rk_point(exe_base, AWCONF_SITE_RVA, t);
+}
+
 /* ---- our play-offs on the Match Results screen (n1ne, CUSTOM_PLAYOFF_MATCH_RESULTS_FIX) ----
  *
  * The Champions League play-off's replicas (0x402, 0x802 ...), the Europa and Conference League
@@ -13369,9 +13656,25 @@ static int ours_rep(uint16_t id)
   for (int i = 0; i < g_nreg; i++) if ((g_reg[i] & 0x3ff) == (id & 0x3ff)) return 1;
   return 0;
 }
+/* mcattom8115 (21.11., FL27 + GigaPack, Arsenal): the Schedule's September days of the Champions
+   League's league phase read "Group stage Matchday 11" and "12" (_fantozzi: 9 and 10), where the
+   phase has 8. For the log, each regulation's first labels (the index the game asks with), so a
+   run shows where the count starts. Read only; 48 lines at most. */
+static void mdlabel_note(uint16_t reg, uint32_t md, uint32_t leg, int halved)
+{
+  static struct { uint16_t reg; uint32_t md; } seen[48];
+  static int nseen = 0;
+  if (nseen >= 48 || md > 0x40) return;
+  for (int i = 0; i < nseen; i++) if (seen[i].reg == reg && seen[i].md == md) return;
+  seen[nseen].reg = reg; seen[nseen].md = md; nseen++;
+  logf("fl26swiss: matchday label -- reg %u index %u leg %u -> \"Matchday %u\"%s", (unsigned)reg, md, leg,
+       halved ? md / 2 + 1 : md + 1, halved ? " (ours: a round's two halves read the same)" : "");
+}
 void* mdlabel_handler(void* out, uint16_t* reg, uint32_t* md, uint32_t* leg, uint8_t a5, uint8_t a6)
 {
-  if (reg && md && *md < FL26_SWISS36_MATCHDAYS && ours_rep(*reg)) {
+  int halve = reg && md && *md < FL26_SWISS36_MATCHDAYS && ours_rep(*reg);
+  if (reg && md) mdlabel_note(*reg, *md, leg ? *leg : 0, halve);
+  if (halve) {
     uint32_t m = *md / 2;
     return ((mdlabel_fn)g_tramp_mdlabel)(out, reg, &m, leg, a5, a6);
   }
@@ -13657,6 +13960,17 @@ static int state_clubs_known(const state_rec_t* r)
     if ((c & 0x3fff) >= n || team_at(a, c & 0x3fff) != c) return 0;
   }
   return 1;
+}
+static void state_sync(void);
+/* yongmiss 26.11.2026 (UCL first qualifying round, FL27 1.2): leg two skipped and lost 0-3, the
+   result kept the next day (q1_keep), the save of before the leg loaded, leg two played and won
+   3-0 -- and the skipped leg's result went on. state_sync leaves out what memory kept after the
+   loaded save's date only when it runs, and after a load it first ran on the day after leg two
+   (q1_kept), by then no later than today. So the first day of every timeline (a load, a new
+   career) puts memory on the loaded day's footing at once */
+static void state_on_load(void)
+{
+  state_sync();
 }
 static void state_sync(void)
 {
@@ -14678,6 +14992,7 @@ char daychk_handler(void* ctx)
    * career built or a save loaded in this session -- asks for one too. */
   if (last < 0) {
     g_sched_now_tl = g_timeline; g_sched_now_day = d;      /* B258c: done this day (sched_rebuild) */
+    state_on_load();                               /* before anything reads a kept result */
     join_on_day0();
     sched_rebuild("the first day after a load or a new career (B258)");
   }
@@ -15661,6 +15976,12 @@ __declspec(dllexport) int fl26_swiss_install(uint64_t exe_base, const uint16_t* 
     else logf("fl26swiss: board objective by continent NOT installed (%d)", cr);
     if (!cr && !meet) logf("fl26swiss: board objective -- the meeting names the same cup (2 calls)");
     else if (!cr) logf("fl26swiss: board objective -- the meeting's text NOT patched (%d): it may name the Champions League", meet);
+  }
+  {
+    int cr = aw_install(exe_base);
+    if (!cr) logf("fl26swiss: continental awards by the clubs' confederation live (@%llx)",
+                  (unsigned long long)(exe_base + AWCONF_SITE_RVA));
+    else logf("fl26swiss: continental awards by confederation NOT installed (%d)", cr);
   }
   if (!hook((unsigned char*)(uintptr_t)(exe_base + CURPH_RVA), SIG_CURPH, 15, (void*)curph_handler, &g_tramp_curph))
     logf("fl26swiss: phase order live (current phase@%llx: league, play-off, knockout)",

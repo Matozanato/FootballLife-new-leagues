@@ -150,7 +150,9 @@ local function read_world(ctx)
       leagues.gsets = leagues.gsets or {}
       leagues.gsets[#leagues.gsets + 1] = lows
     end
-    local st = line:match("^%s*split%s+(%d+)%s")
+    -- 21.11.2026 (scottc1987, evo-web #550): "gsplit" is a split league of the GAME (Scottish
+    -- Premiership 133: regular 134, groups 135/136) -- its phases showed "Off" with ours below it
+    local st = line:match("^%s*g?split%s+(%d+)%s")
     if st then                                   -- a split league's phases, each a league record of its own
       local ph = {}
       local reg = line:match("%sregular=(%d+)")
@@ -474,16 +476,28 @@ local function install_links(world)
   -- a split league (Apertura/Clausura, a regular season and its groups): the page is a phase's,
   -- and a phase has no links of its own -- it shows the links of its split league (mato 08.11.:
   -- "i dalje ne pise na svim ligama promocija i relegacija": Bundesliga, Parva Liga, Ligat ha'Al)
+  -- a league of ours names the phase it hangs under (Scottish Championship above=134, the
+  -- Premiership's regular season), so the links of any one record of the split go to all of them
   for _, sp in ipairs(world and world.splits or {}) do
-    local t = sp[1]
-    for _, r in ipairs(sp[2]) do
+    local all = { sp[1] }
+    for _, r in ipairs(sp[2]) do all[#all + 1] = r end
+    local u, d
+    for _, r in ipairs(all) do
+      u = u or up[r]
+      d = d or down[r]
+    end
+    for _, r in ipairs(all) do
       if r <= LINKS_MAX then
-        if up[t] and not up[r] then up[r] = up[t]; n = n + 1 end
-        if down[t] and not down[r] then down[r] = down[t] end
+        if u and not up[r] then up[r] = u; n = n + 1 end
+        if d and not down[r] then down[r] = d end
       end
     end
   end
-  if n == 0 and next(down) == nil then return end
+  -- sider's sandbox has no next(): "attempt to call global 'next'" stopped the module's init in a
+  -- world with no league above another (redin5ide, ticket 1570443669616730192, 21.11.)
+  local any_down = false
+  for _ in pairs(down) do any_down = true; break end
+  if n == 0 and not any_down then return end
   for _, s in ipairs(LINKS) do
     local got = bin2hex(memory.read(s[1], #s[2] / 2))
     if got ~= s[2] then

@@ -4,12 +4,12 @@ World options > Players per new club (mato 27.10.2026: "Radimo oboje" -- up to 3
 new club, 30 as before when it is not set). Real Builds into a game folder of their own:
   - a world of 35 gives every new club 35 players, one of 30 (no setting) 30;
   - a NewLife league added at 30 and built after the world went to 35 keeps its own squads and
-    gets no prototype ("FL P") players in the five places it never knew (lbplayers.fit_places);
+    gets no filler players in the five places it never knew (lbplayers.fit_places);
   - NewLife > Update my leagues offers that league (newlife.resized) and takes its squads again
     at 35; a club with 35 players or more in the release (goalkeepers counted to three, as the
     squad takes them) then has 35.
 """
-import copy, os, shutil, sys, tempfile
+import copy, json, os, shutil, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -46,6 +46,12 @@ def build(recipe, base, log):
 
 def teams(pl, name):
     return [int(t) for p in pl["leagues"] if p["name"] == name for t in p["teams"]]
+
+
+def filler_ids(g, world):
+    """the ids Build named as filler players, next to the world (fl26playerids.json)"""
+    with open(os.path.join(g, "SiderAddons", "livecpk", world, "fl26playerids.json"), encoding="utf-8") as f:
+        return set(json.load(f).get("fillers") or [])
 
 
 def main(tables, folder):
@@ -119,9 +125,9 @@ def main(tables, folder):
         mine = teams(pl, name)
         sizes = [len(sq.by_club[t]) for t in mine]
         ok("built at 35 before the update: its clubs keep their squads of 30", sizes == [30] * 10)
-        fl = [sq.row(pid)["name"] for t in mine for _o, pid, _s, _a in sq.by_club[t]
-              if sq.row(pid)["name"].startswith("FL P")]
-        ok("and no FL P player anywhere in them", fl == [])
+        fill = filler_ids(g, "_FL26SquadNL")
+        fl = [pid for t in mine for _o, pid, _s, _a in sq.by_club[t] if pid in fill]
+        ok("and no filler player anywhere in them", fl == [])
 
         B.use_squad(r)
         N.update_league(r, rel, x, rows, info=info, keep=True)
@@ -134,9 +140,9 @@ def main(tables, folder):
         games.append(g)
         mine = teams(pl, name)
         ok("built after the update: 35 a club", [len(sq.by_club[t]) for t in mine] == [35] * 10)
-        fl = [sq.row(pid)["name"] for t in mine for _o, pid, _s, _a in sq.by_club[t]
-              if sq.row(pid)["name"].startswith("FL P")]
-        ok("still no FL P player", fl == [])
+        fill = filler_ids(g, "_FL26SquadNL")
+        fl = [pid for t in mine for _o, pid, _s, _a in sq.by_club[t] if pid in fill]
+        ok("still no filler player", fl == [])
     finally:
         B.use_squad({})
         for g in games:
