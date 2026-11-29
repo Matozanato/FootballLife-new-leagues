@@ -4,6 +4,9 @@
  * ours run on the same made-up data, every answer compared.
  *
  *   OPT_DB_NOSLEEP   both Sleep(1) become nops; any other bytes at either site and neither is touched
+ *   OPT_TACTICS_BSEARCH  the game's std::sort on made-up vectors, then the cave run (its exits on two
+ *                    pads) against the game's walk: sorted, few keys, one key, a vector the sort did
+ *                    not see, a row whose key is not the one its element carries
  *
  *     zig cc -target x86_64-windows-gnu -O2 -Wl,--image-base=0x7ff500000000 -o test_compcache_lf.exe test_compcache_lf.c
  *     test_compcache_lf.exe <FL_2027.exe>     -> "... 0 differences", exit 0
@@ -58,6 +61,10 @@ static void load_sections(void)
     if (fread(m + va, 1, raw < vs ? raw : vs, f) != (raw < vs ? raw : vs)) { printf("read failed\n"); exit(3); }
   }
   fclose(f);
+  /* the exe is packed: its import slots are filled when the game starts.  The one the game's code
+     run here calls, memmove of std::sort's insertion sort (call [rip] at 0x1414e7119), is set here */
+  uint8_t* c = VA(0x1414e7119);
+  if (c[0] == 0xff && c[1] == 0x15) *(void**)(c + 6 + *(int32_t*)(c + 2)) = (void*)memmove;
 }
 
 static int log_has(const char* want)
@@ -103,14 +110,219 @@ static void t_nosleep(void)
   g_opts = OPT_ALL;
 }
 
+/* ---- running a cave: the registers in, the game's code it jumps back to replaced by two pads ----
+ * cave_run(s, cave): the callee-saved registers kept, rsp as a game function body has it (16-byte
+ * aligned), dword [rsp+50h] = s->r14in, the registers from s, then jmp cave.  pad_back / pad_empty
+ * write every register to s and return. */
+typedef struct {
+  uint64_t rdi, r13, r12, r9, r10, r11, r8, rdx, rcx, r14in;      /* 0 .. 72 */
+  uint8_t xin[96];                                                /* 80: xmm0-5 */
+  uint64_t rbx, r14, ocx, odx, o8, o9, o10, o11, rsp, which;      /* 176 .. 248 */
+  uint8_t xout[96];                                               /* 256 */
+  uint64_t rsp_in;                                                /* 352 */
+  uint64_t rbp, orbp;                                             /* 360, 368 */
+} regs_t;
+void cave_run(regs_t* s, void* cave);
+void pad_back(void);
+void pad_empty(void);
+__attribute__((used)) regs_t* volatile g_rs;
+__asm__(
+  ".intel_syntax noprefix\n"
+  ".globl cave_run\n"
+  "cave_run:\n"
+  "  push rbx\n push rbp\n push rdi\n push rsi\n push r12\n push r13\n push r14\n push r15\n"
+  "  sub rsp, 0x68\n"
+  "  mov [rcx + 352], rsp\n"
+  "  mov eax, [rcx + 72]\n mov [rsp + 0x50], eax\n"
+  "  mov rbp, [rcx + 360]\n"
+  "  movdqu xmm0, [rcx + 80]\n movdqu xmm1, [rcx + 96]\n movdqu xmm2, [rcx + 112]\n"
+  "  movdqu xmm3, [rcx + 128]\n movdqu xmm4, [rcx + 144]\n movdqu xmm5, [rcx + 160]\n"
+  "  mov rdi, [rcx]\n mov r13, [rcx + 8]\n mov r12, [rcx + 16]\n mov r9, [rcx + 24]\n mov r10, [rcx + 32]\n"
+  "  mov r11, [rcx + 40]\n mov r8, [rcx + 48]\n mov rax, rdx\n mov rdx, [rcx + 56]\n"
+  "  mov [rip + g_rs], rcx\n"
+  "  mov rcx, [rcx + 64]\n"
+  "  jmp rax\n"
+  ".globl pad_back\n"
+  "pad_back:\n"
+  "  push 1\n jmp pad_common\n"
+  ".globl pad_empty\n"
+  "pad_empty:\n"
+  "  push 2\n"
+  "pad_common:\n"
+  "  mov rax, [rip + g_rs]\n"
+  "  pop qword ptr [rax + 248]\n"
+  "  mov [rax + 176], rbx\n mov [rax + 184], r14\n mov [rax + 192], rcx\n mov [rax + 200], rdx\n"
+  "  mov [rax + 208], r8\n mov [rax + 216], r9\n mov [rax + 224], r10\n mov [rax + 232], r11\n mov [rax + 240], rsp\n"
+  "  mov [rax + 368], rbp\n"
+  "  movdqu [rax + 256], xmm0\n movdqu [rax + 272], xmm1\n movdqu [rax + 288], xmm2\n"
+  "  movdqu [rax + 304], xmm3\n movdqu [rax + 320], xmm4\n movdqu [rax + 336], xmm5\n"
+  "  mov rsp, [rax + 352]\n"
+  "  add rsp, 0x68\n"
+  "  pop r15\n pop r14\n pop r13\n pop r12\n pop rsi\n pop rdi\n pop rbp\n pop rbx\n"
+  "  ret\n"
+  ".att_syntax\n");
+
+static void regs_fill(regs_t* s)
+{
+  memset(s, 0, sizeof *s);
+  s->r9 = 0x9999000000000009ULL ^ rnd(); s->r10 = 0x1010101010101010ULL ^ rnd(); s->r11 = 0x1111000000000011ULL ^ rnd();
+  s->r8 = 0x8888000000000008ULL ^ rnd(); s->rdx = 0xdddd00000000000dULL ^ rnd(); s->rcx = 0xcccc00000000000cULL ^ rnd();
+  s->r14in = rnd();
+  for (int i = 0; i < 96; i++) s->xin[i] = (uint8_t)rnd();
+}
+
+/* the volatile registers the cave must keep */
+static int regs_kept(const regs_t* s)
+{
+  return s->ocx == s->rcx && s->odx == s->rdx && s->o8 == s->r8 && s->o9 == s->r9 && s->o10 == s->r10 &&
+         s->o11 == s->r11 && !memcmp(s->xin, s->xout, 96) && s->rsp == s->rsp_in;
+}
+
+/* ---- OPT_TACTICS_BSEARCH ---- */
+typedef struct { uint32_t key, b4, b8; } trec_t;               /* the 12-byte records */
+static trec_t trecs[4096];
+static uint8_t* tvec;                                          /* 16-byte elements */
+
+/* the vector as 0x1414f5850 builds it from n records */
+static void tac_build(int n)
+{
+  for (int i = 0; i < n; i++) {
+    trec_t* r = &trecs[i];
+    uint8_t* el = tvec + (uint64_t)i * 16;
+    *(trec_t**)el = r;
+    uint64_t packed = ((uint64_t)r->key << 32) | ((uint64_t)((r->b8 >> 20) & 3) << 16) | ((r->b8 >> 16) & 0xf);
+    *(uint64_t*)(el + 8) = packed;
+  }
+}
+
+static uint64_t tac_model(uint8_t* b, uint8_t* e, uint32_t key)   /* where the game's walk stops */
+{
+  uint8_t* p = b;
+  for (; p < e; p += 16) if (**(uint32_t**)p >= key) return (uint64_t)(uintptr_t)p;
+  return (uint64_t)(uintptr_t)(e - 16);
+}
+
+static uint64_t tac_n_q, tac_n_vec;
+static void tac_ask(unsigned char* cave, uint8_t* b, uint8_t* e, uint32_t key, const char* what)
+{
+  regs_t s; regs_fill(&s);
+  s.rdi = (uint64_t)(uintptr_t)b; s.r13 = (uint64_t)(uintptr_t)e; s.r12 = 0xabcd000000000000ULL | key;
+  cave_run(&s, cave);
+  tac_n_q++;
+  CHECK(regs_kept(&s), "tactics %s: a volatile register or rsp not kept", what);
+  CHECK(s.r14 == (uint32_t)s.r14in || b == e, "tactics %s: r14d is not [rsp+50h]", what);
+  if (b == e) {
+    CHECK(s.which == 2 && s.rbx == s.rdi, "tactics %s: the empty vector does not take the game's branch", what);
+    return;
+  }
+  CHECK(s.which == 1, "tactics %s: not back at the loop", what);
+  uint64_t want = tac_model(b, e, key);
+  CHECK(s.rbx == want, "tactics %s: n %lld key %u: element %lld, the game's walk %lld", what, (long long)((e - b) / 16), key,
+        (long long)((s.rbx - (uint64_t)(uintptr_t)b) / 16), (long long)((want - (uint64_t)(uintptr_t)b) / 16));
+}
+
+static void tac_round(unsigned char* cave, int n, int kind)
+{
+  /* kind 0 random keys, 1 few distinct keys, 2 all equal, 3 keys rising by gaps */
+  for (int i = 0; i < n; i++) {
+    trecs[i].key = kind == 0 ? rnd() % 5000 : kind == 1 ? rnd() % 7 * 100 : kind == 2 ? 42 : (uint32_t)i * 3 + rnd() % 2;
+    trecs[i].b4 = rnd(); trecs[i].b8 = rnd();
+  }
+  tac_build(n);
+  uint8_t pred = 0;
+  uint8_t* b = tvec, * e = tvec + (uint64_t)n * 16;
+  tac_sorted((uint64_t)(uintptr_t)b, (uint64_t)(uintptr_t)e, (uint64_t)n, (uint64_t)(uintptr_t)&pred);   /* the game's sort */
+  tac_n_vec++;
+  for (int i = 1; i < n; i++)
+    CHECK(*(uint64_t*)(b + i * 16 + 8) >= *(uint64_t*)(b + (i - 1) * 16 + 8), "tactics: the game's sort left the vector unsorted");
+  uint32_t maxk = 0;
+  for (int i = 0; i < n; i++) if (trecs[i].key > maxk) maxk = trecs[i].key;
+  for (int q = 0; q < 40; q++) {
+    uint32_t key = q == 0 ? 0 : q == 1 ? maxk : q == 2 ? maxk + 1 : q == 3 ? 0xffffffffu :
+                   q < 20 && n ? **(uint32_t**)(b + (rnd() % n) * 16) : rnd() % (maxk + 2);
+    tac_ask(cave, b, e, key, "sorted by the game");
+  }
+  if (n < 2) return;
+  /* The game writes neither the vector nor the rows between its sort and the walk (after
+     0x1414f59af the vector's fields are only read until it is freed, and the rows are the
+     database's table 0x18 from 0x14125f290), so a vector changed after the sort is not a case
+     here.  Cases that are: a vector the sort did not see, and a vector whose rows' keys are not
+     the keys its elements carry when the sort runs (the check after the sort sends it to the walk). */
+  for (int q = 0; q < 10; q++) tac_ask(cave, b + 16, e, rnd() % (maxk + 2), "a vector the sort did not see");
+  for (int q = 0; q < 10; q++) tac_ask(cave, b, e - 16, rnd() % (maxk + 2), "a vector the sort did not see (end)");
+  LONG64 uns = g_tac_unsorted;
+  tac_build(n);
+  trec_t* r = &trecs[rnd() % n];
+  r->key = r->key + 1 + rnd() % 50;                          /* the row no longer the key its element carries */
+  tac_sorted((uint64_t)(uintptr_t)b, (uint64_t)(uintptr_t)e, (uint64_t)n, (uint64_t)(uintptr_t)&pred);
+  CHECK(g_tac_unsorted == uns + 1, "tactics: a row's key unlike its element's not noticed after the sort");
+  for (int q = 0; q < 20; q++) tac_ask(cave, b, e, q < 5 ? r->key : rnd() % (maxk + 60), "a row's key unlike its element's");
+  g_tac_unsorted = uns;
+}
+
+static void t_tactics(void)
+{
+  load_sections();
+  g_log_len = 0; g_log[0] = 0;
+  /* the install on the game's code */
+  g_opts = OPT_TACTICS_BSEARCH;
+  lf_install(IMG);
+  CHECK(log_has("OPT_TACTICS_BSEARCH: the walk"), "tactics: not installed:\n%s", g_log);
+  uint8_t* site = VA(IMG + TAC_SITE);
+  CHECK(site[0] == 0xe9 && site[5] == 0x90 && site[16] == 0x90 && !memcmp(site + 17, TAC_B + 17, 12), "tactics: the site is not our jump");
+  unsigned char* gc = (unsigned char*)(uintptr_t)(IMG + TAC_SITE + 5 + *(int32_t*)(site + 1));
+  CHECK(VA(IMG + TAC_SORT_AT)[0] == 0xe8 && !is_call_to(IMG + TAC_SORT_AT, IMG + TAC_SORT), "tactics: the sort's call not redirected");
+  unsigned char ref[192]; int rn = tac_cave(ref, IMG + TAC_LOOP, IMG + TAC_EMPTY);
+  CHECK(!memcmp(gc, ref, rn), "tactics: the cave written is not tac_cave's");
+  /* the cave against the game's walk, with the exits on the two pads */
+  unsigned char* cave = VirtualAlloc(0, 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+  tac_cave(cave, (uint64_t)(uintptr_t)pad_back, (uint64_t)(uintptr_t)pad_empty);
+  tvec = malloc(4096 * 16);
+  for (int k = 0; k < 4; k++) tac_ask(cave, tvec, tvec, rnd(), "empty");
+  printf("tactics: the empty vector through the cave\n");
+  static const int NS[] = { 1, 2, 3, 16, 17, 100, 1000, 4096 };
+  for (int w = 0; w < 160; w++) tac_round(cave, NS[w % 8], (w / 8) % 4);
+  CHECK(g_tac_bs > 0 && g_tac_unsorted == 0, "tactics: %lld binary searches, %lld vectors not in order after the game's sort",
+        (long long)g_tac_bs, (long long)g_tac_unsorted);
+  /* another thread: its own verdict, none -> the walk */
+  printf("tactics: %llu vectors sorted by the game's std::sort, %llu questions through the cave, %lld by binary search\n",
+         (unsigned long long)tac_n_vec, (unsigned long long)tac_n_q, (long long)g_tac_bs);
+  /* refusals: any byte of the checked ones */
+  static const uint64_t BAD[] = { TAC_SITE + 3, TAC_SITE + 13, TAC_LOOP + 9, TAC_EMPTY, TAC_SORT_AT + 2, TAC_SORT_AT - 6 };
+  for (size_t k = 0; k < sizeof BAD / sizeof BAD[0]; k++) {
+    load_sections();
+    VA(IMG + BAD[k])[0] ^= 0x10;
+    unsigned char b1[29], b2[5];
+    memcpy(b1, VA(IMG + TAC_SITE), 29); memcpy(b2, VA(IMG + TAC_SORT_AT), 5);
+    g_log_len = 0; g_log[0] = 0;
+    lf_install(IMG);
+    CHECK(!memcmp(b1, VA(IMG + TAC_SITE), 29) && !memcmp(b2, VA(IMG + TAC_SORT_AT), 5), "tactics: 0x%llx changed, yet written",
+          (unsigned long long)(IMG + BAD[k]));
+    CHECK(log_has("OPT_TACTICS_BSEARCH left as the game has it (not the bytes expected)"), "tactics: no refusal line");
+  }
+  g_opts = OPT_ALL;
+}
+
+static LONG WINAPI on_fault(EXCEPTION_POINTERS* x)
+{
+  printf("FAULT 0x%08lx at %p (rbx %llx rdi %llx rsp %llx) after %d checks\n", (unsigned long)x->ExceptionRecord->ExceptionCode,
+         x->ExceptionRecord->ExceptionAddress, (unsigned long long)x->ContextRecord->Rbx, (unsigned long long)x->ContextRecord->Rdi,
+         (unsigned long long)x->ContextRecord->Rsp, checks);
+  ExitProcess(5);
+  return 0;
+}
+
 int main(int argc, char** argv)
 {
   if (argc < 2) { printf("usage: test_compcache_lf <FL_2027.exe>\n"); return 2; }
+  setvbuf(stdout, 0, _IONBF, 0);
+  AddVectoredExceptionHandler(1, on_fault);
   g_path = argv[1];
   int m = map_exe(argv[1]);
   if (m <= 0) { printf("cannot read %s\n", argv[1]); return 2; }
   g_base = IMG;
   t_nosleep();
+  t_tactics();
   printf("%d checks, %d differences;\n", checks, diffs);
   return diffs ? 1 : 0;
 }

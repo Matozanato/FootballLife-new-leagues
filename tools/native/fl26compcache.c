@@ -741,10 +741,11 @@ static int jmp_abs(unsigned char* s, int n, uint64_t to)
  * Each one is an option (g_opts); fl26compcache.off beside the dll, one name a line, switches
  * any of them off, and fl26_compcache_opts() sets them before the install (the tests). */
 #define OPT_DB_NOSLEEP           0x01u
-#define OPT_ALL                  0x01u
+#define OPT_TACTICS_BSEARCH      0x02u
+#define OPT_ALL                  0x03u
 static uint32_t g_opts = OPT_ALL;
 static const struct { uint32_t bit; const char* name; } OPT_NAMES[] = {
-  { OPT_DB_NOSLEEP, "OPT_DB_NOSLEEP" },
+  { OPT_DB_NOSLEEP, "OPT_DB_NOSLEEP" }, { OPT_TACTICS_BSEARCH, "OPT_TACTICS_BSEARCH" },
 };
 
 __declspec(dllexport) void fl26_compcache_opts(uint32_t on);
@@ -805,6 +806,165 @@ static int nosleep_install(uint64_t exe_base)
   return 0;
 }
 
+/* stubs and caves of the LoadingFix parts: a second page within 2 GB of the exe */
+static unsigned char* g_lf_page;
+static int g_lf_used;
+static unsigned char* lf_code(uint64_t exe_base, int n)
+{
+  n = (n + 15) & ~15;
+  if (!g_lf_page || g_lf_used + n > 0x1000) {
+    g_lf_page = near_alloc(exe_base);
+    if (!g_lf_page) return 0;
+    memset(g_lf_page, 0xcc, 0x1000);
+    g_lf_used = 0;
+  }
+  unsigned char* p = g_lf_page + g_lf_used;
+  g_lf_used += n;
+  return p;
+}
+static int in_reach(uint64_t from_end, const void* to)
+{
+  int64_t d = (int64_t)(uintptr_t)to - (int64_t)from_end;
+  return d == (int32_t)d;
+}
+
+/* OPT_TACTICS_BSEARCH.  In the same database step, for each entry of an outer list the loop at
+ * 0x1414f6740 walks a vector of 16-byte elements {record*, key << 32 | ...} from its start to the
+ * first element whose record's first dword is not below the entry's key ([rsp+0x28] = r12d):
+ * equal -> that run is processed, greater -> done, below -> next.  The vector is built just
+ * before (0x1414f5850, from 12-byte records) and sorted on its second qword by std::sort
+ * (call 0x1414edc50 at 0x1414f59af), so the walk is a lower bound.  LoadingFix searches it with
+ * the order checked at its two ends only; here:
+ *   - the call of the sort goes through tac_sorted: after the game's sort, the whole vector is
+ *     checked once -- every record's key not below the one before, and equal to the key the
+ *     element carries -- and the verdict is kept for that thread with the vector's begin and end;
+ *   - at 0x1414f672b (mov rbx, rdi ; cmp rdi, r13 ; je ... ; mov r14d, [rsp+50h]) a cave asks
+ *     tac_first(begin, end, key) where the walk would stop: a binary search only for the vector
+ *     that thread's sort checked (same begin and end), each element it reads again checked
+ *     (record key = carried key); anything else a plain walk.  When no element is that far the
+ *     answer is the last element, so the game's loop still reads it, writes [rbp+28h] and ends
+ *     as it would have.  rbx is set to the answer and the game's loop goes on at 0x1414f6740.
+ * Between the sort and the walk the game writes neither the vector (after 0x1414f59af its fields
+ * are only read, until it is freed) nor its rows (the database's table 0x18, from 0x14125f290), so
+ * the order checked after the sort is the order the walk sees.
+ * The cave keeps rcx, rdx, r8-r11 and xmm0-5; rax is written by the loop's first instruction. */
+#define TAC_SITE   0x14f672b
+#define TAC_LOOP   0x14f6740
+#define TAC_EMPTY  0x14f690b
+#define TAC_SORT_AT 0x14f59af
+#define TAC_SORT   0x14edc50
+static const unsigned char TAC_B[29] = {
+  0x48, 0x8b, 0xdf, 0x49, 0x3b, 0xfd, 0x0f, 0x84, 0xd4, 0x01, 0x00, 0x00, 0x44, 0x8b, 0x74, 0x24, 0x50,   /* 0x1414f672b */
+  0x0f, 0x1f, 0x40, 0x00,                                                                              /* 0x1414f673c */
+  0x4c, 0x8b, 0x03, 0x4c, 0x89, 0x45, 0x28, 0x41 };                                                    /* 0x1414f6740 */
+static const unsigned char TAC_LOOP_B[11] = { 0x41, 0x8b, 0x00, 0x41, 0x3b, 0xc4, 0x0f, 0x87, 0xac, 0x01, 0x00 };   /* 0x1414f6747 */
+static const unsigned char TAC_EMPTY_B[3] = { 0x49, 0x8b, 0xd9 };
+static const unsigned char TAC_SORT_B[13] = { 0x4c, 0x8d, 0x4c, 0x24, 0x20, 0x49, 0x8b, 0xd5, 0x49, 0x8b, 0xce, 0xe8, 0x9c };   /* 0x1414f59a4 */
+
+typedef struct { uint8_t* b; uint8_t* e; int ok; } tac_seen_t;
+typedef uint64_t (*sort4_t)(uint64_t, uint64_t, uint64_t, uint64_t);
+static DWORD g_tac_tls = TLS_OUT_OF_INDEXES;
+static volatile LONG64 g_tac_sorts, g_tac_unsorted, g_tac_q, g_tac_bs, g_tac_said;
+
+static inline uint32_t tac_key(const uint8_t* el) { return **(const uint32_t* const*)el; }
+static inline int tac_same(const uint8_t* el) { return tac_key(el) == *(const uint32_t*)(el + 12); }
+
+static uint64_t tac_sorted(uint64_t b, uint64_t e, uint64_t n, uint64_t pred)
+{
+  uint64_t r = ((sort4_t)(uintptr_t)(g_base + TAC_SORT))(b, e, n, pred);
+  tac_seen_t* t = (tac_seen_t*)TlsGetValue(g_tac_tls);
+  if (!t) {
+    t = (tac_seen_t*)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *t);
+    if (!t || !TlsSetValue(g_tac_tls, t)) return r;
+  }
+  int ok = 1;
+  uint8_t* p = (uint8_t*)(uintptr_t)b, * end = (uint8_t*)(uintptr_t)e;
+  for (uint8_t* q = p; q < end; q += 16)
+    if (!tac_same(q) || (q > p && tac_key(q) < tac_key(q - 16))) { ok = 0; break; }
+  t->b = p; t->e = end; t->ok = ok;
+  InterlockedIncrement64(&g_tac_sorts);
+  if (!ok) InterlockedIncrement64(&g_tac_unsorted);
+  return r;
+}
+
+static uint8_t* tac_first(uint8_t* b, uint8_t* e, uint32_t key)
+{
+  uint64_t n = (uint64_t)(e - b) >> 4;              /* the cave asks only when b != e */
+  InterlockedIncrement64(&g_tac_q);
+  tac_seen_t* t = (tac_seen_t*)TlsGetValue(g_tac_tls);
+  if (t && t->ok && t->b == b && t->e == e && !((uint64_t)(e - b) & 15)) {
+    uint64_t lo = 0, hi = n;
+    int good = 1;
+    while (lo < hi) {
+      uint64_t mid = (lo + hi) >> 1;
+      const uint8_t* m = b + (mid << 4);
+      if (!tac_same(m)) { good = 0; break; }
+      if (tac_key(m) < key) lo = mid + 1; else hi = mid;
+    }
+    if (good && (lo == n || tac_same(b + (lo << 4)))) {
+      InterlockedIncrement64(&g_tac_bs);
+      return b + ((lo < n ? lo : n - 1) << 4);
+    }
+  }
+  uint8_t* p = b;                                   /* the game's walk */
+  for (; p + 16 < e; p += 16) if (tac_key(p) >= key) break;
+  return p;
+}
+
+/* the cave at 0x1414f672b; back: the loop (0x1414f6740), empty: the game's empty-vector branch */
+static int tac_cave(unsigned char* c, uint64_t back, uint64_t empty)
+{
+  static const unsigned char A[] = {
+    0x48, 0x8b, 0xdf,                   /* mov rbx, rdi */
+    0x49, 0x3b, 0xfd,                   /* cmp rdi, r13 */
+    0x75, 0x0e };                       /* jne +14 */
+  static const unsigned char B[] = {
+    0x51, 0x52, 0x41, 0x50, 0x41, 0x51, 0x41, 0x52, 0x41, 0x53,         /* push rcx rdx r8 r9 r10 r11 */
+    0x48, 0x81, 0xec, 0x80, 0x00, 0x00, 0x00,                           /* sub rsp, 0x80 */
+    0xf3, 0x0f, 0x7f, 0x44, 0x24, 0x20, 0xf3, 0x0f, 0x7f, 0x4c, 0x24, 0x30, 0xf3, 0x0f, 0x7f, 0x54, 0x24, 0x40,
+    0xf3, 0x0f, 0x7f, 0x5c, 0x24, 0x50, 0xf3, 0x0f, 0x7f, 0x64, 0x24, 0x60, 0xf3, 0x0f, 0x7f, 0x6c, 0x24, 0x70,
+    0x48, 0x89, 0xf9,                   /* mov rcx, rdi */
+    0x4c, 0x89, 0xea,                   /* mov rdx, r13 */
+    0x45, 0x89, 0xe0,                   /* mov r8d, r12d */
+    0x48, 0xb8 };                       /* mov rax, imm64 */
+  static const unsigned char C[] = {
+    0xff, 0xd0,                         /* call rax */
+    0x48, 0x89, 0xc3,                   /* mov rbx, rax */
+    0xf3, 0x0f, 0x6f, 0x44, 0x24, 0x20, 0xf3, 0x0f, 0x6f, 0x4c, 0x24, 0x30, 0xf3, 0x0f, 0x6f, 0x54, 0x24, 0x40,
+    0xf3, 0x0f, 0x6f, 0x5c, 0x24, 0x50, 0xf3, 0x0f, 0x6f, 0x64, 0x24, 0x60, 0xf3, 0x0f, 0x6f, 0x6c, 0x24, 0x70,
+    0x48, 0x81, 0xc4, 0x80, 0x00, 0x00, 0x00,                           /* add rsp, 0x80 */
+    0x41, 0x5b, 0x41, 0x5a, 0x41, 0x59, 0x41, 0x58, 0x5a, 0x59,         /* pop r11 r10 r9 r8 rdx rcx */
+    0x44, 0x8b, 0x74, 0x24, 0x50 };     /* mov r14d, [rsp+50h] */
+  int n = 0;
+  memcpy(c + n, A, sizeof A); n += sizeof A;
+  n = jmp_abs(c, n, empty);
+  memcpy(c + n, B, sizeof B); n += sizeof B;
+  *(uint64_t*)(c + n) = (uint64_t)(uintptr_t)tac_first; n += 8;
+  memcpy(c + n, C, sizeof C); n += sizeof C;
+  n = jmp_abs(c, n, back);
+  return n;
+}
+
+/* 0 done, 2 not the bytes expected, 3 no page in reach, 4 VirtualProtect */
+static int tac_install(uint64_t exe_base)
+{
+  unsigned char* e = (unsigned char*)(uintptr_t)exe_base;
+  if (memcmp(e + TAC_SITE, TAC_B, sizeof TAC_B) || memcmp(e + TAC_LOOP + 7, TAC_LOOP_B, sizeof TAC_LOOP_B) ||
+      memcmp(e + TAC_EMPTY, TAC_EMPTY_B, 3) || memcmp(e + TAC_SORT_AT - 11, TAC_SORT_B, sizeof TAC_SORT_B - 1) ||
+      !is_call_to(exe_base + TAC_SORT_AT, exe_base + TAC_SORT))
+    return 2;
+  if (g_tac_tls == TLS_OUT_OF_INDEXES && (g_tac_tls = TlsAlloc()) == TLS_OUT_OF_INDEXES) return 4;
+  unsigned char* s = lf_code(exe_base, 16), * c = lf_code(exe_base, 192);
+  if (!s || !c || !in_reach(exe_base + TAC_SORT_AT + 5, s) || !in_reach(exe_base + TAC_SITE + 5, c)) return 3;
+  jmp_abs(s, 0, (uint64_t)(uintptr_t)tac_sorted);
+  tac_cave(c, exe_base + TAC_LOOP, exe_base + TAC_EMPTY);
+  FlushInstructionCache(GetCurrentProcess(), s, 16);
+  FlushInstructionCache(GetCurrentProcess(), c, 192);
+  if (!put_call(exe_base + TAC_SORT_AT, s)) return 4;
+  if (!put_jmp5(exe_base + TAC_SITE, c, 12)) return 4;
+  return 0;
+}
+
 static const char* lf_why(int r)
 {
   return r == 2 ? "not the bytes expected" : r == 3 ? "no page in reach" : r == 5 ? "another part it needs is off" : "the page could not be written";
@@ -816,6 +976,11 @@ static void lf_install(uint64_t exe_base)
     int r = nosleep_install(exe_base);
     if (r == 0) logf("fl26compcache: OPT_DB_NOSLEEP: the two Sleep(1) of the record loops (0x1414f6213, 0x1414f6494) taken out (LoadingFix)");
     else logf("fl26compcache: OPT_DB_NOSLEEP left as the game has it (%s)", lf_why(r));
+  }
+  if (g_opts & OPT_TACTICS_BSEARCH) {
+    int r = tac_install(exe_base);
+    if (r == 0) logf("fl26compcache: OPT_TACTICS_BSEARCH: the walk at 0x1414f672b searches the sorted vector, its order checked after the game's sort (LoadingFix)");
+    else logf("fl26compcache: OPT_TACTICS_BSEARCH left as the game has it (%s)", lf_why(r));
   }
 }
 

@@ -78,6 +78,9 @@ released; until then this page only collects what is done and tested.
   `sider.log`), and can be switched off on its own: put its name on a line of
   `SiderAddons\modules\fl26compcache.off`. In it now:
   - `OPT_DB_NOSLEEP`: two 1 ms sleeps in a database loading loop, about 5,800 times each, are gone.
+  - `OPT_TACTICS_BSEARCH`: the same loading step found its place in a sorted list by reading the
+    list from the start, again for every entry; it now searches it, once the list is checked to be
+    in order (otherwise it reads it as before).
 
   Same answers as before. Install the modules again; no new Build needed. Not checked in the game yet.
 
