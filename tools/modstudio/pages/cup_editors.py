@@ -364,7 +364,7 @@ class OurCupsEditor(CupEditor):
             if L.get("season") == "calendar":
                 lcup.setChecked(bool(L.get("league_cup")))
                 lcup.setEnabled(bool(L.get("league_cup")))
-                lcup.setToolTip(_("A league playing February to December has no split, Apertura/Clausura or league cup yet."))
+                lcup.setToolTip(_("A league playing February to December has no split or league cup yet."))
             for col, w in enumerate(cells, 1):
                 self.table.setCellWidget(i, col, w)
             self.table.setRowHeight(i, 52)

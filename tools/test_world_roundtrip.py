@@ -111,11 +111,15 @@ def synthetic(B, base):
 
 
 def plan_level(B, base):
-    recipes = [(os.path.basename(f), B.load_recipe(f)) for f in sorted(glob.glob(os.path.join(HERE, "testdata", "*", "*.json")))]
+    # testdata/futve/phase5-ids.json (PR #155) is the ids of a built world, not a recipe
+    recipes = [(os.path.basename(f), B.load_recipe(f)) for f in sorted(glob.glob(os.path.join(HERE, "testdata", "*", "*.json")))
+               if not f.endswith("-ids.json")]
     recipes += synthetic(B, base)
     for name, r in recipes:
         first = norm(B.plan(r, base))
-        for old in (False, True):
+        # a plan from before plan() kept the settings has no modern CONMEBOL either: such a recipe
+        # (liga_futve.json, PR #155) without its settings is half a modern setup, refused by 0.4.x
+        for old in (False, True) if r.get("conmebol") != "modern" else (False,):
             pl = norm(first)
             if old:          # a plan from before plan() kept the settings (the Modpack r6)
                 pl.pop("settings")

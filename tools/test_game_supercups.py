@@ -161,7 +161,7 @@ def main(base):
     j2 = B.plan({"world": "_TestJ2", "leagues": [{"name": "J2 Test", "country": "Japan", "clubs": 12,
                                                     "legs": 2, "above": 52}]}, base)["leagues"][0]
     assert (j2["above"], j2.get("scup"), j2.get("cup"), j2["region"]) == (52, 97, 55, 24), j2
-    cond = re.search(r"if ([^\n]*(?:\n[^\n]*?)?) then\s*\n\s*scups\[#scups \+ 1\] = \{ L\.scup, L\.id, L\.cup1 \}",
+    cond = re.search(r"if ([^\n]*(?:\n[^\n]*?)?) then\s*\n\s*scups\[#scups \+ 1\] = \{ L\.scup, L\.id, (?:L\.cup1|scc) \}",
                      swiss)
     assert cond and re.search(r"\(L\.above == nil or L\.above == 0\)|not L\.above", cond.group(1)), \
         "fl26swiss takes a division's line for a calendar super cup: %r" % (cond and cond.group(1))

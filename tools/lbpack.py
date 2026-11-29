@@ -50,6 +50,7 @@ ORDER = [
     "fl26cwc",            # the Club World Cup ranking, and the titles the 32-club draw takes (feature/cwc32)
     "fl26cwctitle",       # the 32-club final and the Intercontinental's give the ML title and the trophy ceremony
     "fl26wm",                   # FL 2027 only: the watermark on its own, it only draws (24.11.2026)
+    "fl26cine",            # its line goes before common\cinematics.lua, not in the block (leaguebuilder.cine_place)
 ]
 # Modules that ship as one file (0.2.0, Gu: "quite a lot of separate Lua/DLL modules now"): the
 # small one-fix guards, each still its own file in sider/ to read and change, go out bundled in

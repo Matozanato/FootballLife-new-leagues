@@ -1557,6 +1557,18 @@ class LeagueAboveDialog(QDialog):
                 ready, lambda _trace: None)
 
 
+def cine_folders(parent):
+    """the folders of the game's SiderAddons\\content\\cinematics (the cinematics packs), sorted; []
+    without a game folder"""
+    game = getattr(getattr(parent, "app", None), "game", None)
+    try:
+        sd = getattr(game, "sider_dir", None) if game and game.folder else None
+        d = os.path.join(sd, "content", "cinematics") if sd else None
+        return sorted((f for f in os.listdir(d) if os.path.isdir(os.path.join(d, f))), key=str.lower) if d else []
+    except OSError:
+        return []
+
+
 class LeagueDialog(Dialog):
     """Edit one league in a form whose sections share the same unsaved values."""
 
@@ -1737,6 +1749,52 @@ class LeagueDialog(Dialog):
         ap = L.get("apertura") or {}
         self.po.setCurrentIndex(max(0, self.po.findData(int(ap.get("playoff", 8)) if isinstance(ap, dict) else 8)))
         fmt.addRow(_("Play-off"), self.po)
+        # #155 (Liga FUTVE): the play-off's format, its names and logos, and a grand final
+        ap = ap if isinstance(ap, dict) else {}
+        self.ap_keep = ap
+        self.po_fmt = QComboBox()
+        self.po_fmt.addItem(_("a knockout"), "knockout")
+        self.po_fmt.addItem(_("two groups of four"), "groups")
+        self.po_fmt.setCurrentIndex(max(0, self.po_fmt.findData(ap.get("playoff_format") or "knockout")))
+        self.po_fmt_row = row(self.po_fmt, helpmark(
+            "The playoffs of 8 clubs: a knockout (two legs a round, a one-match final), or two groups of "
+            "four (1st, 4th, 5th and 8th of the tournament, and 2nd, 3rd, 6th and 7th) playing each other "
+            "home and away, and the two group winners in a one-match final. That final is a competition "
+            "of its own: its winner gets its own title in the Palmares, with the final's name and logo."))
+        fmt.addRow("", self.po_fmt_row)
+        names = ap.get("names") or {}
+        self.po_names = {k: QLineEdit(names.get(k, "")) for k in B.PLAYOFF_NAME_KEYS}
+        for k, t in (("playoff_apertura", _("(the league's name + Apertura Playoffs)")),
+                     ("playoff_clausura", _("(the league's name + Clausura Playoffs)")),
+                     ("final_apertura", _("(the league's name + Apertura Final)")),
+                     ("final_clausura", _("(the league's name + Clausura Final)"))):
+            self.po_names[k].setPlaceholderText(t)
+        logos = ap.get("logos") or {}
+        self.fa_logo = PictureField(logos.get("final_apertura"), 48)
+        self.fc_logo = PictureField(logos.get("final_clausura"), 48)
+        self.po_names_row = row(self.po_names["playoff_apertura"], self.po_names["playoff_clausura"])
+        fmt.addRow(_("Playoff names"), self.po_names_row)
+        self.final_names_row = row(self.po_names["final_apertura"], self.fa_logo,
+                                   self.po_names["final_clausura"], self.fc_logo)
+        fmt.addRow(_("Final names"), self.final_names_row)
+        self.final_names_hint = hint(_("the finals of playoffs of two groups of four, with their logos"))
+        fmt.addRow(self.final_names_hint)
+        self.gf = QComboBox()
+        for k, t in ((None, _("no grand final")), ("two_legs", _("two legs")), ("single", _("one match"))):
+            self.gf.addItem(t, k)
+        g0 = ap.get("grand_final")
+        self.gf.setCurrentIndex(max(0, self.gf.findData("two_legs" if g0 is True else g0 or None)))
+        self.po_names["grand_final"].setPlaceholderText(_("(the league's name + Grand Final)"))
+        self.gf_logo = PictureField(logos.get("grand_final"), 48)
+        self.gf_row = row(self.gf, self.po_names["grand_final"], self.gf_logo, helpmark(
+            "After the Clausura's final, the Apertura's and the Clausura's final winners meet, over two legs "
+            "or one match. Its winner is the league's champion: the title has the league's name, and it is "
+            "the champion that plays the super cup. A club that won both finals is champion with no match."))
+        fmt.addRow(_("Grand final"), self.gf_row)
+        self.gf.currentIndexChanged.connect(lambda _i: self.playoff_state())
+        self.po.currentIndexChanged.connect(lambda _i: self.playoff_state())
+        self.po_fmt.currentIndexChanged.connect(lambda _i: self.playoff_state())
+        self.playoff_state()
         self.alegs = QSpinBox()
         self.alegs.setRange(1, 2 if self.fl27 or isinstance(ap, dict) and ap.get("legs") == 2 else 1)
         self.alegs.setValue(ap.get("legs", 1) if isinstance(ap, dict) else 1)
@@ -1755,6 +1813,35 @@ class LeagueDialog(Dialog):
         fmt.addRow(_("Season"), self.season)
         self.calendar_note = hint("")
         fmt.addRow(self.calendar_note)
+        # #155: February to December with Apertura and Clausura (Liga FUTVE)
+        cd = L.get("calendar_days") or {}
+        self.caldays = QLineEdit("; ".join("%s=%s" % (k, ",".join(map(str, v))) for k, v in cd.items()))
+        self.caldays.setPlaceholderText(_("(laid by Build)  e.g. final_apertura=157; grand_final=342,345"))
+        self.porder = QCheckBox(_("continental places in the order of the finals"))
+        self.porder.setChecked(L.get("places_order") == "finals")
+        self.porder_row = row(self.porder, helpmark(
+            "February to December with Apertura and Clausura and the modern CONMEBOL competitions: the league's "
+            "continental places go as the real Liga FUTVE gives them -- 1 the champion (the grand final's winner), 2 "
+            "the best of the table besides it and the runner-up, 3 the runner-up, 4 the next of the table, 5 and 6 "
+            "the Apertura's and the Clausura's final losers, 7 and 8 the next two of the table. Off: the table's "
+            "order."))
+        fmt.addRow("", self.porder_row)
+        self.noabroad = QCheckBox(_("nobody abroad in the first season"))
+        self.noabroad.setChecked(L.get("first_season_abroad") is False)
+        self.noabroad_row = row(self.noabroad, helpmark(
+            "February to December with Apertura and Clausura: in a new career's first season the league has no "
+            "final table yet, so it sends no club to the continental cups, as the real Liga FUTVE's first year. Its "
+            "Libertadores places stay with the other leagues' clubs; a place of a qualifying round goes to the next "
+            "club of another league of that round, one with no continental place. From the second season the "
+            "league's places go as usual."))
+        fmt.addRow("", self.noabroad_row)
+        self.caldays_row = row(self.caldays, helpmark(
+            "February to December with Apertura and Clausura: Build lays every day of the season clear of the "
+            "national teams' windows, the Libertadores and the Club World Cup. Here any piece can be given by "
+            "hand, as days of the year (0 = 1 January): apertura, clausura (one day a round), groups_apertura, "
+            "groups_clausura (6), final_apertura, final_clausura (1), grand_final (1 or 2), cup (7), supercup (1). "
+            "The rest is laid around them."))
+        fmt.addRow(_("Days by hand"), self.caldays_row)
 
         self.heading(pyramid, "Division links")
         self.above = LeagueAboveSelector(project, self.country_name, league, L.get("above"))
@@ -1885,6 +1972,37 @@ class LeagueDialog(Dialog):
             w.setToolTip(_("Enter six day.month dates in season order, or clear the field to use the dates shown."))
         self.fl27_note = hint(_("Custom cup dates and the third cup require FL 2027."))
         cups.addRow("", self.fl27_note)
+        # #155: the league's finals in the trophy ceremony, with the cinematics they are given
+        self.cer = QCheckBox(_("the finals end in the trophy ceremony"))
+        self.cer.setChecked(bool(L.get("ceremony")))
+        cups.addRow(_("Trophy ceremony"), row(self.cer, helpmark(
+            "The league's finals end like a big final of the game, with the trophy and the celebration: the "
+            "national cup's and the super cup's, the playoffs' finals (two groups of four) and the grand "
+            "final, after its second leg. The game knows no final of a new league; this one borrows a final "
+            "of the base game no world uses (the old Copa Sudamericana's). Up to 16 finals in a world.")))
+        cine = L.get("cinematics") or {}
+        folders = cine_folders(parent)
+        self.cine = {}
+        for k in [k for k, _w in B.CINE_FINALS]:
+            c = QComboBox()
+            c.setEditable(True)
+            c.setInsertPolicy(QComboBox.NoInsert)
+            c.addItem(_("(the game's)"), "")
+            for f in folders:
+                c.addItem(f, f)
+            v = cine.get(k) or ""
+            if v and c.findData(v) < 0:
+                c.addItem(v, v)                       # a folder this game has not got: kept
+            c.setCurrentIndex(max(0, c.findData(v)))
+            self.cine[k] = c
+        cups.addRow(_("Cinematics"), row(QLabel(_("Cup")), self.cine["cup"], QLabel(_("Super cup")),
+                                         self.cine["super_cup"], helpmark(
+            "The scenes of the league's finals -- the entrance, the stadium dressing, the trophy ceremony -- "
+            "from a folder of the game's cinematics packs (SiderAddons\\content\\cinematics: LIB, UEFA Champions "
+            "League F ...). The cup: its final; the super cup, the playoffs' finals and the grand final: every "
+            "match. (the game's): the scenes the game gives it.")))
+        cups.addRow("", row(QLabel(_("Apertura final")), self.cine["final_apertura"], QLabel(_("Clausura final")),
+                            self.cine["final_clausura"], QLabel(_("Grand final")), self.cine["grand_final"]))
         self.cups_note = hint(_("Domestic cups require an eligible playable division."))
         cups.addRow(self.cups_note)
 
@@ -2217,6 +2335,11 @@ class LeagueDialog(Dialog):
                                 (self.split_heading, split), (self.group_count, split), (self.split_feedback, split),
                                 (self.glegs, split), (self.tournaments_heading, apertura),
                                 (self.po, apertura), (self.alegs, apertura),
+                                (self.po_fmt_row, apertura), (self.po_names_row, apertura),
+                                (self.final_names_row, apertura), (self.final_names_hint, apertura),
+                                (self.gf_row, apertura),
+                                (self.porder_row, self.playable()), (self.noabroad_row, self.playable()),
+                                (self.caldays_row, self.playable()),
                                 (self.format_warning, split or apertura),
                                 (self.season, self.playable())):
             form.setRowVisible(widget, visible)
@@ -2461,6 +2584,8 @@ class LeagueDialog(Dialog):
             (self.po_logo, self.playable() and (self.ap.isChecked() and bool(self.po.currentData()) or
                            self.above.currentData() is not None and bool(self.promo_kind.currentData()))),
         )
+        for w in (self.cer, *self.cine.values()):
+            w.setEnabled(not self.is_others())
         for field, active in availability:
             field.setEnabled(not self.is_others())
             field.view.setEnabled(active)
@@ -2534,6 +2659,63 @@ class LeagueDialog(Dialog):
             field.setFocus()
             self.stack.currentWidget().ensureWidgetVisible(field)
 
+    def playoff_state(self):
+        """two groups of four is a playoff of 8 clubs, and only it has finals of its own to name"""
+        eight = self.po.currentData() == B.PLAYOFF_SIZES[0]
+        self.po_fmt.setEnabled(eight and self.po.isEnabled())
+        groups = eight and self.po_fmt.currentData() == "groups" and self.po.isEnabled()
+        for w in (self.po_names["final_apertura"], self.po_names["final_clausura"], self.fa_logo, self.fc_logo,
+                  self.gf):
+            w.setEnabled(groups)
+        for w in (self.po_names["grand_final"], self.gf_logo):
+            w.setEnabled(groups and self.gf.currentData() is not None)
+        for k in ("playoff_apertura", "playoff_clausura"):
+            self.po_names[k].setEnabled(self.po.currentData() != 0 and self.po.isEnabled())
+
+
+    def calendar_days_value(self):
+        """the recipe's "calendar_days" from the field: "piece=day,day; ..." (ValueError otherwise)"""
+        out = {}
+        for part in self.caldays.text().replace("\n", ";").split(";"):
+            if not part.strip():
+                continue
+            k, eq, v = part.partition("=")
+            k = k.strip().lower()
+            if not eq or k not in B.CAL_KEYS:
+                raise ValueError(part)
+            out[k] = [int(x) for x in v.replace(" ", "").split(",") if x]
+        return out
+
+    def cine_value(self):
+        """the recipe's "cinematics": each final's folder chosen (typed, or the game's: left out)"""
+        out = {}
+        for k, c in self.cine.items():
+            i = c.findText(c.currentText())
+            v = (c.itemData(i) if i >= 0 else c.currentText()) or ""
+            if v.strip():
+                out[k] = v.strip()
+        return out
+
+    def apertura_value(self):
+        """the recipe's "apertura": the playoff, its format, names and the finals' logos; the
+        playoffs' own logos of a recipe written by hand (the dialog has one for both) kept"""
+        po = self.po.currentData()
+        out = {"playoff": po}
+        if po == B.PLAYOFF_SIZES[0] and self.po_fmt.currentData() == "groups":
+            out["playoff_format"] = "groups"
+            if self.gf.currentData():
+                out["grand_final"] = self.gf.currentData()
+        names = {k: e.text().strip() for k, e in self.po_names.items() if e.text().strip()}
+        if names:
+            out["names"] = names
+        logos = {k: v for k, v in (self.ap_keep.get("logos") or {}).items() if k.startswith("playoff_")}
+        for k, f in (("final_apertura", self.fa_logo), ("final_clausura", self.fc_logo), ("grand_final", self.gf_logo)):
+            if f.path:
+                logos[k] = f.path
+        if logos:
+            out["logos"] = logos
+        return out
+
     def ok(self):
         self.validation_message.hide()
         L = dict(self.league)
@@ -2557,7 +2739,9 @@ class LeagueDialog(Dialog):
         if self.playable() and self.ap.isChecked():
             L.pop("split", None)
             spec = dict(old_ap) if isinstance(old_ap, dict) else {}
-            spec["playoff"] = self.po.currentData()
+            for k in ("playoff_format", "grand_final", "names", "logos"):    # #155: the dialog's now
+                spec.pop(k, None)
+            spec.update(self.apertura_value())
             legs = self.alegs.value()
             if legs != 1 or "legs" in spec:
                 spec["legs"] = legs
@@ -2630,6 +2814,15 @@ class LeagueDialog(Dialog):
         for key in OWN_CUP_FIELDS:
             L.pop(key, None)
         L.update(cups)
+        if self.cer.isChecked():
+            L["ceremony"] = True
+        else:
+            L.pop("ceremony", None)
+        cine = self.cine_value()
+        if cine:
+            L["cinematics"] = cine
+        else:
+            L.pop("cinematics", None)
         if self.cup_join.isChecked() and self.cup_join.isEnabled():
             L["cup_join"] = True
         else:
@@ -2664,18 +2857,51 @@ class LeagueDialog(Dialog):
         if above is not None and (L.get("split") or L.get("apertura")) and self.follows_calendar(above, set()):
             # a division under a February-December league plays that season (Discord, aaron 07.10.)
             self.invalid(self.FORMAT, _("This division plays February to December with the league above it, and "
-                                    "a league playing February to December has no split or Apertura/Clausura yet."))
+                                        "only the top division of such a country can be Apertura/Clausura, and none split."))
             return
         if self.fl27 and L.get("trophy") and self.season.currentData() == "calendar":
             self.invalid(self.CUPS, _("The third cup requires an August to May season."), self.trophy)
             return
         if self.playable() and above is None and self.season.currentData() == "calendar":
-            if L.get("split") or L.get("apertura") or L.get("league_cup"):
-                self.invalid(self.FORMAT, _("A league playing February to December has no split, Apertura/Clausura or league cup yet."))
+            if L.get("split") or L.get("league_cup"):
+                self.invalid(self.FORMAT, _("A league playing February to December has no split or league cup yet."))
+                return
+            ap = L.get("apertura") or {}
+            if ap and (ap.get("playoff_format") != "groups" or not ap.get("grand_final")):
+                self.invalid(self.FORMAT, _("Apertura and Clausura from February to December: playoffs of two groups of "
+                                            "four and a grand final."))
                 return
             L["season"] = "calendar"
         else:
             L.pop("season", None)
+        try:
+            cd = self.calendar_days_value()
+        except ValueError:
+            error(self, "League", _("Days by hand: piece=day,day; ... -- for example final_apertura=157; grand_final=342,345."))
+            return
+        if cd and not (L.get("season") == "calendar" and L.get("apertura")):
+            error(self, "League", _("Days by hand are for Apertura and Clausura from February to December."))
+            return
+        if cd:
+            L["calendar_days"] = cd
+        else:
+            L.pop("calendar_days", None)
+        if self.porder.isChecked():
+            if not (L.get("season") == "calendar" and L.get("apertura")):
+                error(self, "League", _("Continental places in the order of the finals are for Apertura and Clausura "
+                                        "from February to December."))
+                return
+            L["places_order"] = "finals"
+        else:
+            L.pop("places_order", None)
+        if self.noabroad.isChecked():
+            if not (L.get("season") == "calendar" and L.get("apertura")):
+                error(self, "League", _("Nobody abroad in the first season is for Apertura and Clausura from "
+                                        "February to December."))
+                return
+            L["first_season_abroad"] = False
+        else:
+            L.pop("first_season_abroad", None)
         if self.formation.value():
             L["formation"] = self.formation.value()
         else:
@@ -2729,7 +2955,9 @@ class LeagueDialog(Dialog):
             for k in ("above", "cup", "supercup", "league_cup", "split", "apertura", "europe", "season",
                       "exhibition", "legs", "exchange", "logo", "cup_name", "supercup_name", "league_cup_name", "cup_logo",
                       "supercup_logo", "league_cup_logo", "playoff_logo", "trophy", "trophy_name", "trophy_logo",
-                      "trophy_days", "league_cup_days", "relegate", "zone_clubs", "zone_border", "playoff"):
+                      "trophy_days", "league_cup_days", "relegate", "zone_clubs", "zone_border", "playoff",
+                      "ceremony", "cinematics", "calendar_days",
+                      "places_order", "first_season_abroad"):
                 L.pop(k, None)
             L["others"] = self.others.currentData()
         elif self.is_exhibition():
@@ -2737,7 +2965,8 @@ class LeagueDialog(Dialog):
                 self.invalid(self.PYRAMID, _("%s is below this league; an exhibition league has none.") % below[0])
                 return
             for k in ("above", "cup", "supercup", "league_cup", "split", "apertura", "europe", "season", "select_team",
-                      "trophy", "trophy_days", "league_cup_days", "relegate", "zone_clubs", "zone_border", "playoff"):
+                      "trophy", "trophy_days", "league_cup_days", "relegate", "zone_clubs", "zone_border", "playoff",
+                      "ceremony", "cinematics", "calendar_days", "places_order", "first_season_abroad"):
                 L.pop(k, None)
             L["exhibition"] = True
             L.pop("others", None)
@@ -4400,9 +4629,18 @@ class SouthAmericaDialog(Dialog):
         self.modern.setChecked(modern_conmebol(project))
         self.modern.toggled.connect(self.show_places)
         self.v.insertWidget(1, self.modern)
+        self.mdays = QLineEdit("; ".join("%s=%s" % (k, ",".join(str(d) for d in v))
+                                         for k, v in (project.recipe.get("conmebol_days") or {}).items()))
+        self.mdays.setPlaceholderText("sudamericana_playoff=144,161")
+        self.v.insertWidget(2, row(QLabel(_("Days by hand")), self.mdays, helpmark(
+            "The modern competitions' days, any of them: libertadores_1 (phase 1, two legs, default 6,13), "
+            "libertadores_2 (phase 2, two legs, default 18,25), sudamericana_first (the first stage, one match, "
+            "default 40), sudamericana_playoff (the play-off after the groups, two legs, default 146,153). A league "
+            "playing February to December with Apertura and Clausura is laid clear of them; Build notes a day of "
+            "one of them that comes a day or less from a day of such a league.")))
         self.view = QPlainTextEdit()
         self.view.setReadOnly(True)
-        self.v.insertWidget(2, self.view, 1)
+        self.v.insertWidget(3, self.view, 1)
         self.scroll.hide()
         self.show_places()
         self.setMinimumSize(900, 500)
@@ -4502,12 +4740,41 @@ class SouthAmericaDialog(Dialog):
                     lines.append("  %s -> %s" % (where, label))
         return lines
 
+    def days_value(self):
+        """the recipe's "conmebol_days" from the field: "piece=day,day; ..." (ValueError otherwise)"""
+        out = {}
+        for part in self.mdays.text().replace("\n", ";").split(";"):
+            if not part.strip():
+                continue
+            k, eq, v = part.partition("=")
+            k = k.strip().lower()
+            if not eq or k not in B.CONMEBOL_DAYS:
+                raise ValueError(part)
+            out[k] = [int(x) for x in v.replace(" ", "").split(",") if x]
+        return out
+
     def ok(self):
         r = self.project.recipe
         on = self.modern.isChecked()
+        try:
+            days = self.days_value()
+            if days:
+                if not on:
+                    raise B.BuildError("modern")
+                B.conmebol_days({"conmebol_days": days})
+        except (ValueError, B.BuildError) as e:
+            error(self, "South American places", _("Days by hand: %s") % (
+                _("they are the days of the modern CONMEBOL competitions") if str(e) == "modern" else str(e)))
+            return
         changed = set_modern_mode(r, on, lambda n: ask(self, "South American places", _(MODERN_WARNING) % n))
         if changed is None:
             return
+        if days != (r.get("conmebol_days") or {}):
+            if days:
+                r["conmebol_days"] = days
+            else:
+                r.pop("conmebol_days", None)
+            changed = True
         if changed:
             self.project.touch()
         self.accept()
