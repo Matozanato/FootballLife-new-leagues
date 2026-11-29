@@ -85,6 +85,12 @@ released; until then this page only collects what is done and tested.
     change), each player's club looked through every competition's list again. The first player of
     the loop now builds one index of those lists and the rest read from it; the index is thrown
     away when the loop ends, and is used only by the thread running that loop.
+  - `OPT_ML_CREATE_HASH`: while a new Master League is made, every player of the database was
+    looked for in the list of the clubs' players from its start. That list is now indexed once
+    for that run (on that thread only, made again for the next one) and each player is one look.
+  - `OPT_ML_CREATE_DUP_HASH`: in the same step, the check "is this player in this team's list
+    already" made three calls and one player search for every player of the list. It now reads
+    the list straight through and searches for the player once.
 
   Same answers as before. Install the modules again; no new Build needed. Not checked in the game yet.
 

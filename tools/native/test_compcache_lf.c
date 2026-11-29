@@ -122,11 +122,13 @@ typedef struct {
   uint64_t rsp_in;                                                /* 352 */
   uint64_t rbp, orbp;                                             /* 360, 368 */
   uint64_t orsi, key70, rsi, r14w;                                /* 376: out rsi; in: [rsp+70h], rsi, r14 */
+  uint64_t key68, raxin;                                          /* 408: in [rsp+68h], rax */
 } regs_t;
 void cave_run(regs_t* s, void* cave);
 void pad_back(void);
 void pad_empty(void);
 __attribute__((used)) regs_t* volatile g_rs;
+__attribute__((used)) uint64_t volatile g_jt, g_orax;
 __asm__(
   ".intel_syntax noprefix\n"
   ".globl cave_run\n"
@@ -136,14 +138,15 @@ __asm__(
   "  mov [rcx + 352], rsp\n"
   "  mov eax, [rcx + 72]\n mov [rsp + 0x50], eax\n"
   "  mov rax, [rcx + 384]\n mov [rsp + 0x70], rax\n"
+  "  mov rax, [rcx + 408]\n mov [rsp + 0x68], rax\n"
   "  mov rbp, [rcx + 360]\n mov rsi, [rcx + 392]\n mov r14, [rcx + 400]\n"
   "  movdqu xmm0, [rcx + 80]\n movdqu xmm1, [rcx + 96]\n movdqu xmm2, [rcx + 112]\n"
   "  movdqu xmm3, [rcx + 128]\n movdqu xmm4, [rcx + 144]\n movdqu xmm5, [rcx + 160]\n"
   "  mov rdi, [rcx]\n mov r13, [rcx + 8]\n mov r12, [rcx + 16]\n mov r9, [rcx + 24]\n mov r10, [rcx + 32]\n"
-  "  mov r11, [rcx + 40]\n mov r8, [rcx + 48]\n mov rax, rdx\n mov rdx, [rcx + 56]\n"
+  "  mov r11, [rcx + 40]\n mov r8, [rcx + 48]\n mov [rip + g_jt], rdx\n mov rdx, [rcx + 56]\n mov rax, [rcx + 416]\n"
   "  mov [rip + g_rs], rcx\n"
   "  mov rcx, [rcx + 64]\n"
-  "  jmp rax\n"
+  "  jmp qword ptr [rip + g_jt]\n"
   ".globl pad_back\n"
   "pad_back:\n"
   "  push 1\n jmp pad_common\n"
@@ -151,6 +154,7 @@ __asm__(
   "pad_empty:\n"
   "  push 2\n"
   "pad_common:\n"
+  "  mov [rip + g_orax], rax\n"
   "  mov rax, [rip + g_rs]\n"
   "  pop qword ptr [rax + 248]\n"
   "  mov [rax + 176], rbx\n mov [rax + 184], r14\n mov [rax + 192], rcx\n mov [rax + 200], rdx\n"
@@ -503,6 +507,233 @@ static void t_preindex(void)
   g_opts = OPT_ALL;
 }
 
+/* ---- OPT_ML_CREATE_HASH ----
+ * The walk from 0x14126e162 runs for real (its two ends, 0x14126e1a1 and 0x14126e2eb, are pads) on
+ * made-up vectors and keys, with our cave and without; the registers the code after it can read
+ * (rdx, r8, rax, r9-r11, xmm0-5, rsp) must be the game's. */
+static uint64_t m_inits;
+static uint64_t st_init(uint64_t a) { m_inits++; return a; }
+static unsigned char mlc_orig[8], mlc_ours[8];
+static uint64_t m_q, m_yes;
+
+static uint64_t mkey(void)
+{
+  uint64_t k = pool[rnd() % 48];
+  if (rnd() % 3 == 0) k ^= (uint64_t)(rnd() & 0xffff) << 16;
+  return k;
+}
+
+static regs_t m_base;
+static void mrun(regs_t* s, const uint64_t* b, const uint64_t* e, uint64_t key, int ours)
+{
+  memcpy(VA(IMG + MLC_SITE), ours ? mlc_ours : mlc_orig, 8);
+  *s = m_base;                                          /* the same registers in, both runs */
+  s->r12 = (uint64_t)(uintptr_t)b; s->rdi = (uint64_t)(uintptr_t)e; s->raxin = key; s->key68 = key;
+  cave_run(s, VA(IMG + MLC_SITE));
+  s->raxin = g_orax;                                    /* rax as the walk left it */
+}
+
+static void mask(const uint64_t* b, const uint64_t* e, uint64_t key, const char* what)
+{
+  regs_t g, o;
+  regs_fill(&m_base);
+  mrun(&g, b, e, key, 0);
+  mrun(&o, b, e, key, 1);
+  m_q++; m_yes += g.which == 1;
+  CHECK(g.which == o.which && g.odx == o.odx && g.o8 == o.o8 && g.raxin == o.raxin, "ml create %s: key %016llx: %s at %+lld, r8 %llx, rax %llx; the game's %s at %+lld, r8 %llx, rax %llx",
+        what, (unsigned long long)key, o.which == 1 ? "found" : "not found", (long long)((const uint64_t*)(uintptr_t)o.odx - b),
+        (unsigned long long)o.o8, (unsigned long long)o.raxin, g.which == 1 ? "found" : "not found",
+        (long long)((const uint64_t*)(uintptr_t)g.odx - b), (unsigned long long)g.o8, (unsigned long long)g.raxin);
+  CHECK(g.o9 == o.o9 && g.o10 == o.o10 && g.o11 == o.o11 && !memcmp(g.xout, o.xout, 96) && o.rsp == o.rsp_in && o.orbp == o.rbp &&
+        o.rbx == g.rbx && o.r14 == g.r14 && o.orsi == g.orsi,
+        "ml create %s: a register the game keeps is not kept", what);
+}
+
+static DWORD WINAPI mlc_other(void* p)
+{
+  uint64_t** v = (uint64_t**)p;
+  uint64_t f0 = g_mlc_fast;
+  mask(v[0], v[1], mkey(), "on another thread");
+  CHECK(g_mlc_fast == f0, "ml create: the index answered on a thread that did not start the loop");
+  return 0;
+}
+
+static void t_mlc(void)
+{
+  load_sections();
+  for (int i = 0; i < 48; i++)
+    pool[i] = i < 8 ? (uint64_t)(rnd() & 0xffff) : ((uint64_t)(1 + rnd() % 900) << 32) | (rnd() % 7);
+  memcpy(mlc_orig, VA(IMG + MLC_SITE), 8);
+  unsigned char init_orig[5];
+  memcpy(init_orig, VA(IMG + MLC_INIT), 5);
+  g_log_len = 0; g_log[0] = 0;
+  g_opts = OPT_ML_CREATE_HASH;
+  int r = fl26_compcache_install(IMG);
+  CHECK(log_has("OPT_ML_CREATE_HASH: a new Master League"), "ml create: not installed (%d):\n%s", r, g_log);
+  memcpy(mlc_ours, VA(IMG + MLC_SITE), 8);
+  CHECK(mlc_ours[0] == 0xe9 && mlc_ours[5] == 0x90 && mlc_ours[7] == 0x90, "ml create: the site is not our jump");
+  {
+    uint8_t* c = VA(IMG + MLC_INIT);
+    uint8_t* s = c + 5 + *(int32_t*)(c + 1);
+    CHECK(c[0] == 0xe8 && s[0] == 0xff && s[1] == 0x25 && *(uint64_t*)(s + 6) == (uint64_t)(uintptr_t)mlc_begin,
+          "ml create: the call at 0x14126e123 does not go to the loop's start");
+  }
+  put_abs(IMG + MLC_INIT_FN, (void*)st_init);
+  put_abs(IMG + MLC_MISS, (void*)pad_empty);
+  put_abs(IMG + MLC_FOUND, (void*)pad_back);
+  uint64_t* v = malloc(8 * 320000);
+  uint64_t f0 = g_mlc_fast;
+  mask(v, v, mkey(), "an empty vector, before any loop");
+  for (int w = 0; w < 150; w++) {
+    uint32_t n = w % 10 == 0 ? 0 : w % 10 == 1 ? 1 : rnd() % 3000;
+    for (uint32_t i = 0; i < n; i++) v[i] = mkey();
+    /* before the loop's start on this thread: the game's walk */
+    if (w == 0) { mask(v, v + n, mkey(), "before the loop's start"); CHECK(g_mlc_fast == f0, "ml create: the index used before the loop's start"); }
+    uint64_t i0 = m_inits;
+    mlc_begin(0x1234, 0, 0, 0);
+    CHECK(m_inits == i0 + 1, "ml create: the loop's start did not call the game's 0x1414d9a60");
+    f0 = g_mlc_fast;
+    for (int q = 0; q < 40; q++) mask(v, v + n, q < 36 ? mkey() : ((uint64_t)rnd() << 32) | rnd(), "in the loop");
+    CHECK(g_mlc_fast - f0 == (n ? 40 : 0), "ml create: %llu of 40 from the index", (unsigned long long)(g_mlc_fast - f0));
+    /* other bounds in the same loop: a new index */
+    if (n > 2) {
+      uint64_t b0 = g_mlc_builds;
+      for (int q = 0; q < 5; q++) mask(v + 1, v + n - 1, mkey(), "other bounds");
+      CHECK(g_mlc_builds == b0 + 1, "ml create: other bounds, %llu builds", (unsigned long long)(g_mlc_builds - b0));
+    }
+    if (w == 7) {
+      uint64_t* a[2] = { v, v + n };
+      HANDLE h = CreateThread(0, 0, mlc_other, a, 0, 0);
+      WaitForSingleObject(h, INFINITE);
+      CloseHandle(h);
+    }
+  }
+  /* more keys than the index holds: the game's walk */
+  {
+    uint32_t n = 300000;
+    for (uint32_t i = 0; i < n; i++) v[i] = ((uint64_t)(1 + i) << 32) | (rnd() & 0xffff);
+    mlc_begin(0, 0, 0, 0);
+    f0 = g_mlc_fast;
+    for (int q = 0; q < 3; q++) mask(v, v + n, v[rnd() % n], "more keys than the index holds");
+    mask(v, v + n, 5, "more keys than the index holds, a key of high dword 0");
+    CHECK(g_mlc_fast == f0, "ml create: an index past its size used");
+    /* the GigaPack size: 180000 players, the index holds them */
+    n = 180000;
+    mlc_begin(0, 0, 0, 0);
+    f0 = g_mlc_fast;
+    for (int q = 0; q < 20; q++) mask(v, v + n, q & 1 ? v[rnd() % n] : ((uint64_t)(1 + rnd() % 200000) << 32) | rnd(), "GigaPack size");
+    CHECK(g_mlc_fast - f0 == 20, "ml create: GigaPack size, %llu of 20 from the index", (unsigned long long)(g_mlc_fast - f0));
+  }
+  free(v);
+  printf("ml create: %llu questions compared (the game's walk and ours), %llu in the vector, %llu index builds, %llu loop starts\n",
+         (unsigned long long)m_q, (unsigned long long)m_yes, (unsigned long long)g_mlc_builds, (unsigned long long)g_mlc_loops);
+  /* refusals */
+  static const uint32_t BAD[] = { 0x00, 0x05, 0x0b, 0x13, 0x22, 0x31, 0x3e, 0x44, 0x48 };
+  for (size_t k = 0; k < sizeof BAD / sizeof BAD[0] + 2; k++) {
+    load_sections();
+    uint64_t at = k < sizeof BAD / sizeof BAD[0] ? IMG + MLC_CHECK + BAD[k] : k == sizeof BAD / sizeof BAD[0] ? IMG + MLC_FOUND + 1 : IMG + MLC_INIT + 2;
+    VA(at)[0] ^= 0x01;
+    memcpy(mlc_orig, VA(IMG + MLC_SITE), 8);
+    memcpy(init_orig, VA(IMG + MLC_INIT), 5);
+    g_log_len = 0; g_log[0] = 0;
+    fl26_compcache_install(IMG);
+    CHECK(!memcmp(mlc_orig, VA(IMG + MLC_SITE), 8) && !memcmp(init_orig, VA(IMG + MLC_INIT), 5), "ml create: 0x%llx changed, yet written", (unsigned long long)at);
+    CHECK(log_has("OPT_ML_CREATE_HASH left as the game has it (not the bytes expected)"), "ml create: no refusal line for 0x%llx", (unsigned long long)at);
+  }
+  g_opts = OPT_ALL;
+}
+
+/* ---- OPT_ML_CREATE_DUP_HASH ----
+ * The game's 0x1412646d0 and ours on made-up teams; the owner (0x1414b6a60 reads 0x143705e10) is
+ * a made-up one, the player lookup 0x1414bb2a0 a stand-in. */
+#define D_OWNER_VA  0x143705e10ULL
+static uint8_t d_owner[0x60], d_blk[16];
+static uint8_t d_prec[64][0x17c];
+static uint64_t d_calls, d_badblk;
+static uint64_t st_player(uint64_t blk, uint64_t key)
+{
+  d_calls++;
+  if (blk != (uint64_t)(uintptr_t)d_blk) d_badblk++;
+  return (uint64_t)(uintptr_t)d_prec[(key >> 32) % 64];
+}
+typedef uint64_t (*dupf_t)(void*, const uint64_t*, const uint8_t*);
+static unsigned char dup_orig[5], dup_ours[5];
+static uint64_t d_q, d_yes;
+
+static uint32_t dhi(void)
+{
+  uint32_t h = 1 + rnd() % 40;
+  if (rnd() % 3 == 0) h |= 1u << 18;
+  if (rnd() % 4 == 0) h |= (rnd() % 8) << 28;       /* bits 28-30: 0x8fffffff drops them */
+  if (rnd() % 5 == 0) h |= 0x80000000u;
+  return h;
+}
+
+static void dask(uint8_t* team, uint64_t key, uint8_t flag)
+{
+  dupf_t f = (dupf_t)(uintptr_t)VA(IMG + DUP_FN);
+  memcpy(VA(IMG + DUP_FN), dup_orig, 5);
+  uint64_t c0 = d_calls;
+  uint8_t g = (uint8_t)f(team, &key, &flag);
+  uint64_t gc = d_calls - c0;
+  memcpy(VA(IMG + DUP_FN), dup_ours, 5);
+  c0 = d_calls;
+  uint8_t o = (uint8_t)f(team, &key, &flag);
+  uint64_t oc = d_calls - c0;
+  d_q++; d_yes += g;
+  CHECK(o == g, "dup: key %016llx flag %u: %u, the game's %u", (unsigned long long)key, flag, o, g);
+  CHECK((gc == 0) == (oc == 0) && oc <= 1, "dup: the player lookup asked %llu times, the game %llu", (unsigned long long)oc, (unsigned long long)gc);
+}
+
+static void t_dup(void)
+{
+  load_sections();
+  memcpy(dup_orig, VA(IMG + DUP_FN), 5);
+  g_log_len = 0; g_log[0] = 0;
+  g_opts = OPT_ML_CREATE_DUP_HASH;
+  fl26_compcache_install(IMG);
+  CHECK(log_has("OPT_ML_CREATE_DUP_HASH: 0x1412646d0 walks"), "dup: not installed:\n%s", g_log);
+  memcpy(dup_ours, VA(IMG + DUP_FN), 5);
+  CHECK(dup_ours[0] == 0xe9, "dup: the entry is not our jump");
+  put_abs(IMG + DUP_PLAYER, (void*)st_player);
+  *(uint64_t*)VA(D_OWNER_VA) = (uint64_t)(uintptr_t)d_owner;
+  *(uint64_t*)(d_owner + 0x48) = (uint64_t)(uintptr_t)d_blk;
+  for (int i = 0; i < 64; i++) *(uint16_t*)(d_prec[i] + 0x144) = (uint16_t)(rnd() % 3);
+  uint8_t* recs = malloc((size_t)0x17c * 4000);
+  uint8_t team[0x40];
+  for (int w = 0; w < 400; w++) {
+    uint32_t n = w % 8 == 0 ? 0 : w % 8 == 1 ? 1 : rnd() % 1500;
+    for (uint32_t i = 0; i < n; i++) {
+      uint8_t* p = recs + (size_t)i * 0x17c;
+      *(uint64_t*)(p + 0x2c) = ((uint64_t)dhi() << 32) | rnd();
+      *(uint16_t*)(p + 0x144) = (uint16_t)(rnd() % 3);
+    }
+    memset(team, 0, sizeof team);
+    *(uint8_t**)(team + 0x30) = recs;
+    *(uint8_t**)(team + 0x38) = recs + (size_t)n * 0x17c;
+    for (int q = 0; q < 12; q++) {
+      uint64_t key = ((uint64_t)dhi() << 32) | rnd();
+      if (n && q % 3 == 0) key = *(uint64_t*)(recs + (size_t)(rnd() % n) * 0x17c + 0x2c) ^ ((uint64_t)(rnd() % 2) << 50);
+      dask(team, key, (uint8_t)(q % 4 == 0 ? 1 + rnd() % 255 : 0));
+    }
+  }
+  free(recs);
+  CHECK(d_badblk == 0, "dup: the player lookup asked with another block");
+  printf("dup: %llu questions compared (the game's 0x1412646d0 and ours), %llu in the list\n", (unsigned long long)d_q, (unsigned long long)d_yes);
+  /* refusals: the function and each of the three it calls */
+  static const uint64_t BAD[] = { DUP_FN, DUP_FN + 0x20, DUP_FN + 0x9b, DUP_FN + 0xa4, DUP_FN + 0xdc, DUP_MASKID + 2, DUP_BIT18 + 2, DUP_CLR18 + 3 };
+  for (size_t k = 0; k < sizeof BAD / sizeof BAD[0]; k++) {
+    load_sections();
+    VA(IMG + BAD[k])[0] ^= 0x01;
+    memcpy(dup_orig, VA(IMG + DUP_FN), 5);
+    g_log_len = 0; g_log[0] = 0;
+    fl26_compcache_install(IMG);
+    CHECK(!memcmp(dup_orig, VA(IMG + DUP_FN), 5), "dup: +0x%llx changed, yet written", (unsigned long long)BAD[k]);
+    CHECK(log_has("OPT_ML_CREATE_DUP_HASH left as the game has it (not the bytes expected)"), "dup: no refusal line for 0x%llx", (unsigned long long)BAD[k]);
+  }
+  g_opts = OPT_ALL;
+}
+
 static LONG WINAPI on_fault(EXCEPTION_POINTERS* x)
 {
   printf("FAULT 0x%08lx at %p (rbx %llx rdi %llx rsp %llx) after %d checks\n", (unsigned long)x->ExceptionRecord->ExceptionCode,
@@ -528,6 +759,8 @@ int main(int argc, char** argv)
   t_nosleep();
   t_tactics();
   t_preindex();
+  t_mlc();
+  t_dup();
   printf("%d checks, %d differences;\n", checks, diffs);
   return diffs ? 1 : 0;
 }

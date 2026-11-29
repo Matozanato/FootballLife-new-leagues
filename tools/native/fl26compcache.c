@@ -750,11 +750,14 @@ static int jmp_abs(unsigned char* s, int n, uint64_t to)
 #define OPT_DB_NOSLEEP           0x01u
 #define OPT_TACTICS_BSEARCH      0x02u
 #define OPT_PLAYER_LOOP_PREINDEX 0x04u
-#define OPT_ALL                  0x07u
+#define OPT_ML_CREATE_HASH       0x08u
+#define OPT_ML_CREATE_DUP_HASH   0x10u
+#define OPT_ALL                  0x1fu
 static uint32_t g_opts = OPT_ALL;
 static const struct { uint32_t bit; const char* name; } OPT_NAMES[] = {
   { OPT_DB_NOSLEEP, "OPT_DB_NOSLEEP" }, { OPT_TACTICS_BSEARCH, "OPT_TACTICS_BSEARCH" },
-  { OPT_PLAYER_LOOP_PREINDEX, "OPT_PLAYER_LOOP_PREINDEX" },
+  { OPT_PLAYER_LOOP_PREINDEX, "OPT_PLAYER_LOOP_PREINDEX" }, { OPT_ML_CREATE_HASH, "OPT_ML_CREATE_HASH" },
+  { OPT_ML_CREATE_DUP_HASH, "OPT_ML_CREATE_DUP_HASH" },
 };
 
 __declspec(dllexport) void fl26_compcache_opts(uint32_t on);
@@ -872,6 +875,18 @@ static const unsigned char TAC_SORT_B[13] = { 0x4c, 0x8d, 0x4c, 0x24, 0x20, 0x49
 
 typedef struct { uint8_t* b; uint8_t* e; int ok; } tac_seen_t;
 typedef uint64_t (*sort4_t)(uint64_t, uint64_t, uint64_t, uint64_t);
+/* the game's GetLastError stays what it was: TlsGetValue sets it to 0, an allocation may set it */
+static void* tls_get(DWORD i) { DWORD le = GetLastError(); void* v = TlsGetValue(i); SetLastError(le); return v; }
+static void* tls_new(DWORD i, SIZE_T n)
+{
+  DWORD le = GetLastError();
+  void* v = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, n);
+  if (v && !TlsSetValue(i, v)) { HeapFree(GetProcessHeap(), 0, v); v = 0; }
+  SetLastError(le);
+  return v;
+}
+static void* big_alloc(SIZE_T n) { DWORD le = GetLastError(); void* v = VirtualAlloc(0, n, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE); SetLastError(le); return v; }
+
 static DWORD g_tac_tls = TLS_OUT_OF_INDEXES;
 static volatile LONG64 g_tac_sorts, g_tac_unsorted, g_tac_q, g_tac_bs, g_tac_said;
 
@@ -881,11 +896,8 @@ static inline int tac_same(const uint8_t* el) { return tac_key(el) == *(const ui
 static uint64_t tac_sorted(uint64_t b, uint64_t e, uint64_t n, uint64_t pred)
 {
   uint64_t r = ((sort4_t)(uintptr_t)(g_base + TAC_SORT))(b, e, n, pred);
-  tac_seen_t* t = (tac_seen_t*)TlsGetValue(g_tac_tls);
-  if (!t) {
-    t = (tac_seen_t*)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *t);
-    if (!t || !TlsSetValue(g_tac_tls, t)) return r;
-  }
+  tac_seen_t* t = (tac_seen_t*)tls_get(g_tac_tls);
+  if (!t && !(t = (tac_seen_t*)tls_new(g_tac_tls, sizeof *t))) return r;
   int ok = 1;
   uint8_t* p = (uint8_t*)(uintptr_t)b, * end = (uint8_t*)(uintptr_t)e;
   for (uint8_t* q = p; q < end; q += 16)
@@ -900,7 +912,7 @@ static uint8_t* tac_first(uint8_t* b, uint8_t* e, uint32_t key)
 {
   uint64_t n = (uint64_t)(e - b) >> 4;              /* the cave asks only when b != e */
   InterlockedIncrement64(&g_tac_q);
-  tac_seen_t* t = (tac_seen_t*)TlsGetValue(g_tac_tls);
+  tac_seen_t* t = (tac_seen_t*)tls_get(g_tac_tls);
   if (t && t->ok && t->b == b && t->e == e && !((uint64_t)(e - b) & 15)) {
     uint64_t lo = 0, hi = n;
     int good = 1;
@@ -1132,6 +1144,224 @@ static int plb_install(uint64_t exe_base)
   return 0;
 }
 
+/* OPT_ML_CREATE_HASH.  While a Master League is created, the function at 0x14126c640 first collects
+ * the keys of the clubs' players into a vector of its own ([r12, rdi): its heap, filled before
+ * 0x14126e10e, freed after the loop), then for every player of the database (the loop
+ * 0x14126e140 .. 0x14126e2fa) walks that vector for the player's key (0x14126e162 .. 0x14126e19b:
+ * the same high dword and low word, or for a key whose high dword is 0, any key whose high dword
+ * is 0); not in it -> 0x14126e1a1 (the free-agent tests), in it -> 0x14126e2eb (next player).
+ * Inside the loop nothing writes r12, rdi or the vector (no call gets its address), and the loop
+ * is entered only through 0x14126e123..e140 (the one branch into it is its own back edge,
+ * 0x14126e2fa), so the vector is the same for every player of one loop.  The call at 0x14126e123
+ * (once before the loop) now first starts a new generation on its thread; the first question of
+ * a generation indexes the vector (normalised key -> its first position) on that thread, and every
+ * question after it, on that thread, for the same bounds, is one look in the index, with the
+ * game's answer: rdx at the first match (or the end), r8d the key's high dword, rax the key.  A
+ * new loop, other bounds, another thread, or an index too full: the game's walk.  LoadingFix
+ * kept one table for all threads, keyed by the bounds, a date and three of the keys. */
+#define MLC_INIT     0x126e123          /* call 0x1414d9a60, once before the loop */
+#define MLC_INIT_FN  0x14d9a60
+#define MLC_CHECK    0x126e15d          /* mov [rsp+68h], rax .. mov [rsp+68h], rax at 0x14126e1a1 */
+#define MLC_CHECK_N  0x49
+#define MLC_FNV      0x61a0b6e8ae66b6c2ULL
+#define MLC_SITE     0x126e162          /* mov rdx, r12 ; cmp r12, rdi ; je MISS */
+#define MLC_LOOP     0x126e16a
+#define MLC_MISS     0x126e1a1
+#define MLC_FOUND    0x126e2eb          /* inc esi ; mov rcx, [rsp+50h] */
+#define MLC_BITS     19
+#define MLC_SLOTS    (1u << MLC_BITS)
+#define MLC_NONE     0xffffffffu
+typedef uint64_t (*fn4_t)(uint64_t, uint64_t, uint64_t, uint64_t);
+typedef struct { uint64_t key; uint32_t idx; uint32_t gen; } mlc_slot_t;
+typedef struct {
+  uint64_t gen, built;                  /* the thread's loop; the loop the index is of */
+  const uint64_t* b; const uint64_t* e;
+  uint32_t tgen, used, zidx, ok;
+  mlc_slot_t* tab;
+} mlc_t;
+static DWORD g_mlc_tls = TLS_OUT_OF_INDEXES;
+static volatile LONG64 g_mlc_q, g_mlc_fast, g_mlc_builds, g_mlc_loops;
+
+static uint64_t mlc_begin(uint64_t a, uint64_t b, uint64_t c, uint64_t d)
+{
+  mlc_t* m = (mlc_t*)tls_get(g_mlc_tls);
+  if (!m) m = (mlc_t*)tls_new(g_mlc_tls, sizeof *m);
+  if (m) { m->gen++; InterlockedIncrement64(&g_mlc_loops); }
+  return ((fn4_t)(uintptr_t)(g_base + MLC_INIT_FN))(a, b, c, d);
+}
+
+static void mlc_build(mlc_t* m, const uint64_t* b, const uint64_t* e)
+{
+  m->built = m->gen; m->b = b; m->e = e; m->ok = 0;
+  if (!m->tab && !(m->tab = big_alloc(sizeof(mlc_slot_t) * MLC_SLOTS))) return;
+  if (++m->tgen == 0) { memset(m->tab, 0, sizeof(mlc_slot_t) * MLC_SLOTS); m->tgen = 1; }
+  m->used = 0; m->zidx = MLC_NONE;
+  InterlockedIncrement64(&g_mlc_builds);
+  for (uint32_t i = 0; b + i < e; i++) {
+    uint64_t k = plb_norm(b[i]);
+    if (!k) { if (m->zidx == MLC_NONE) m->zidx = i; continue; }
+    for (uint32_t h = plb_hash(k), s = 0; ; s++, h = (h + 1) & (MLC_SLOTS - 1)) {
+      mlc_slot_t* x = &m->tab[h];
+      if (x->gen != m->tgen) {
+        if (++m->used > MLC_SLOTS / 2 || s == MLC_SLOTS) return;   /* too full: the game's walk */
+        x->gen = m->tgen; x->key = k; x->idx = i; break;
+      }
+      if (x->key == k) break;                                       /* the first one stays */
+    }
+  }
+  m->ok = 1;
+}
+
+/* the cave's question: where the game's walk stops (the first match, or e), or 0 for the game's walk */
+static const uint64_t* mlc_find(const uint64_t* b, const uint64_t* e, uint64_t key)
+{
+  mlc_t* m = (mlc_t*)tls_get(g_mlc_tls);
+  if (!m || !m->gen) return 0;
+  InterlockedIncrement64(&g_mlc_q);
+  if (m->built != m->gen || m->b != b || m->e != e) mlc_build(m, b, e);
+  if (!m->ok) return 0;
+  InterlockedIncrement64(&g_mlc_fast);
+  uint64_t k = plb_norm(key);
+  if (!k) return m->zidx == MLC_NONE ? e : b + m->zidx;
+  for (uint32_t h = plb_hash(k), s = 0; s < MLC_SLOTS; s++, h = (h + 1) & (MLC_SLOTS - 1)) {
+    const mlc_slot_t* x = &m->tab[h];
+    if (x->gen != m->tgen) return e;
+    if (x->key == k) return b + x->idx;
+  }
+  return e;
+}
+
+static int mlc_cave(unsigned char* c, uint64_t miss, uint64_t found, uint64_t loop)
+{
+  static const unsigned char A[] = {
+    0x49, 0x8b, 0xd4,                   /* mov rdx, r12 */
+    0x4c, 0x3b, 0xe7,                   /* cmp r12, rdi */
+    0x75, 0x0e };                       /* jne +14: past the jump to MISS */
+  static const unsigned char B[] = {
+    0x51, 0x41, 0x51, 0x41, 0x52, 0x41, 0x53,             /* push rcx, r9, r10, r11 */
+    0x48, 0x81, 0xec, 0x80, 0x00, 0x00, 0x00,             /* sub rsp, 0x80 */
+    0xf3, 0x0f, 0x7f, 0x44, 0x24, 0x20, 0xf3, 0x0f, 0x7f, 0x4c, 0x24, 0x30, 0xf3, 0x0f, 0x7f, 0x54, 0x24, 0x40,
+    0xf3, 0x0f, 0x7f, 0x5c, 0x24, 0x50, 0xf3, 0x0f, 0x7f, 0x64, 0x24, 0x60, 0xf3, 0x0f, 0x7f, 0x6c, 0x24, 0x70,
+    0x4c, 0x89, 0xe1,                   /* mov rcx, r12 */
+    0x48, 0x89, 0xfa,                   /* mov rdx, rdi */
+    0x49, 0x89, 0xc0,                   /* mov r8, rax */
+    0x48, 0xb8 };                       /* mov rax, imm64 */
+  static const unsigned char C[] = {
+    0xff, 0xd0,                         /* call rax */
+    0xf3, 0x0f, 0x6f, 0x44, 0x24, 0x20, 0xf3, 0x0f, 0x6f, 0x4c, 0x24, 0x30, 0xf3, 0x0f, 0x6f, 0x54, 0x24, 0x40,
+    0xf3, 0x0f, 0x6f, 0x5c, 0x24, 0x50, 0xf3, 0x0f, 0x6f, 0x64, 0x24, 0x60, 0xf3, 0x0f, 0x6f, 0x6c, 0x24, 0x70,
+    0x48, 0x81, 0xc4, 0x80, 0x00, 0x00, 0x00,             /* add rsp, 0x80 */
+    0x41, 0x5b, 0x41, 0x5a, 0x41, 0x59, 0x59,             /* pop r11, r10, r9, rcx */
+    0x44, 0x8b, 0x44, 0x24, 0x6c,       /* mov r8d, [rsp+6ch]  as the walk leaves it */
+    0x48, 0x85, 0xc0,                   /* test rax, rax */
+    0x74, 0x29,                         /* jz game: past 13 bytes and two jumps of 14 */
+    0x48, 0x89, 0xc2,                   /* mov rdx, rax */
+    0x48, 0x8b, 0x44, 0x24, 0x68,       /* mov rax, [rsp+68h]  the key */
+    0x48, 0x3b, 0xd7,                   /* cmp rdx, rdi */
+    0x74, 0x0e };                       /* je MISS (past the jump to FOUND) */
+  static const unsigned char G[] = {
+    0x48, 0x8b, 0x44, 0x24, 0x68,       /* game: mov rax, [rsp+68h] */
+    0x49, 0x8b, 0xd4 };                 /*       mov rdx, r12 */
+  int n = 0;
+  memcpy(c + n, A, sizeof A); n += sizeof A;
+  n = jmp_abs(c, n, miss);
+  memcpy(c + n, B, sizeof B); n += sizeof B;
+  *(uint64_t*)(c + n) = (uint64_t)(uintptr_t)mlc_find; n += 8;
+  memcpy(c + n, C, sizeof C); n += sizeof C;
+  n = jmp_abs(c, n, found);
+  n = jmp_abs(c, n, miss);
+  memcpy(c + n, G, sizeof G); n += sizeof G;
+  n = jmp_abs(c, n, loop);
+  return n;
+}
+
+/* 0 done, 2 not the code expected, 3 no page in reach, 4 VirtualProtect / TLS */
+static int mlc_install(uint64_t exe_base)
+{
+  static const unsigned char FOUND_B[7] = { 0xff, 0xc6, 0x48, 0x8b, 0x4c, 0x24, 0x50 };
+  unsigned char* e = (unsigned char*)(uintptr_t)exe_base;
+  if (masked_fnv(exe_base + MLC_CHECK, MLC_CHECK_N, 0, 0) != MLC_FNV || memcmp(e + MLC_FOUND, FOUND_B, 7) ||
+      !is_call_to(exe_base + MLC_INIT, exe_base + MLC_INIT_FN))
+    return 2;
+  if (g_mlc_tls == TLS_OUT_OF_INDEXES && (g_mlc_tls = TlsAlloc()) == TLS_OUT_OF_INDEXES) return 4;
+  unsigned char* c = lf_code(exe_base, 224);
+  unsigned char* s = lf_code(exe_base, 16);
+  if (!c || !s || !in_reach(exe_base + MLC_SITE + 5, c) || !in_reach(exe_base + MLC_INIT + 5, s)) return 3;
+  int n = mlc_cave(c, exe_base + MLC_MISS, exe_base + MLC_FOUND, exe_base + MLC_LOOP);
+  if (n > 224) return 3;
+  jmp_abs(s, 0, (uint64_t)(uintptr_t)mlc_begin);
+  FlushInstructionCache(GetCurrentProcess(), c, 224);
+  FlushInstructionCache(GetCurrentProcess(), s, 16);
+  if (!put_call(exe_base + MLC_INIT, s)) return 4;
+  if (!put_jmp5(exe_base + MLC_SITE, c, 3)) return 4;
+  return 0;
+}
+
+/* OPT_ML_CREATE_DUP_HASH.  0x1412646d0(team, &key, &flag), asked while a Master League is created
+ * (0x14126dcad, 0x14126e385), says whether the team's player list (records of 0x17c from
+ * team+0x30 to team+0x38) already holds the player: a record whose key's high dword, masked as
+ * 0x1414bdac0 does (& 0x8fffffff) and, when flag is 0, with bit 18 cleared (0x141e532b0 tests it,
+ * 0x141e53280 clears it; the key asked for the same way), equals the player's, and whose word
+ * +0x144 equals the word +0x144 of the player's record, 0x1414bb2a0(the block, key).  The game
+ * calls those three for every record and the lookup 0x1414bb2a0 (a search of the players) for
+ * every record as well, with the same arguments each time.  The three are bit operations (checked
+ * here byte for byte), and the lookup only reads; this does the same walk with the bits inline
+ * and asks the lookup once, for a list that is not empty (as the game asks at the first record).
+ * The answer is the game's for every list.  LoadingFix also kept a table of the list between two
+ * calls and added only the records past its old end; that needs every record before it to stay
+ * the same between two calls, which is not shown here, so this keeps no table: every call walks
+ * the list (no lock needed: nothing is kept). */
+#define DUP_FN       0x12646d0
+#define DUP_N        0xdd
+#define DUP_FNV      0x6d27a1045e040064ULL
+#define DUP_MASKID   0x14bdac0          /* and ecx, 0x8fffffff ; mov eax, ecx ; ret */
+#define DUP_BIT18    0x1e532b0          /* shr ecx, 18 ; and ecx, 1 ; movzx eax, cl ; ret */
+#define DUP_CLR18    0x1e53280          /* btr ecx, 18 ; mov eax, ecx ; ret */
+#define DUP_OWNER    0x14b6a60
+#define DUP_PLAYER   0x14bb2a0
+#define DUP_REC      0x17c
+typedef uint64_t (*fn0_t)(void);
+typedef uint64_t (*fn2_t)(uint64_t, uint64_t);
+static volatile LONG64 g_dup_calls, g_dup_recs;
+
+static uint64_t dup_has(uint8_t* team, const uint64_t* key, const uint8_t* flag)
+{
+  uint64_t owner = ((fn0_t)(uintptr_t)(g_base + DUP_OWNER))();
+  uint64_t blk = *(uint64_t*)(uintptr_t)(owner + 0x48);
+  uint32_t mask = *flag ? 0x8fffffffu : 0x8ffbffffu;
+  uint32_t want = (uint32_t)(*key >> 32) & mask;
+  uint8_t* p = *(uint8_t**)(team + 0x30);
+  uint8_t* end = *(uint8_t**)(team + 0x38);
+  InterlockedIncrement64(&g_dup_calls);
+  if (p == end) return 0;
+  const uint8_t* rec = (const uint8_t*)(uintptr_t)((fn2_t)(uintptr_t)(g_base + DUP_PLAYER))(blk, *key);
+  uint64_t n = 0;
+  for (; p != end; p += DUP_REC, n++)
+    if (((uint32_t)(*(uint64_t*)(p + 0x2c) >> 32) & mask) == want && *(uint16_t*)(p + 0x144) == *(const uint16_t*)(rec + 0x144)) {
+      InterlockedAdd64(&g_dup_recs, (LONG64)n + 1);
+      return 1;
+    }
+  InterlockedAdd64(&g_dup_recs, (LONG64)n);
+  return 0;
+}
+
+static int dup_install(uint64_t exe_base)
+{
+  static const unsigned char MASKID_B[9] = { 0x81, 0xe1, 0xff, 0xff, 0xff, 0x8f, 0x8b, 0xc1, 0xc3 };
+  static const unsigned char BIT18_B[10] = { 0xc1, 0xe9, 0x12, 0x83, 0xe1, 0x01, 0x0f, 0xb6, 0xc1, 0xc3 };
+  static const unsigned char CLR18_B[7] = { 0x0f, 0xba, 0xf1, 0x12, 0x8b, 0xc1, 0xc3 };
+  unsigned char* e = (unsigned char*)(uintptr_t)exe_base;
+  if (masked_fnv(exe_base + DUP_FN, DUP_N, 0, 0) != DUP_FNV || memcmp(e + DUP_MASKID, MASKID_B, 9) ||
+      memcmp(e + DUP_BIT18, BIT18_B, 10) || memcmp(e + DUP_CLR18, CLR18_B, 7))
+    return 2;
+  unsigned char* s = lf_code(exe_base, 16);
+  if (!s || !in_reach(exe_base + DUP_FN + 5, s)) return 3;
+  jmp_abs(s, 0, (uint64_t)(uintptr_t)dup_has);
+  FlushInstructionCache(GetCurrentProcess(), s, 16);
+  if (!put_jmp5(exe_base + DUP_FN, s, 0)) return 4;
+  return 0;
+}
+
 static const char* lf_why(int r)
 {
   return r == 2 ? "not the bytes expected" : r == 3 ? "no page in reach" : r == 5 ? "another part it needs is off" : "the page could not be written";
@@ -1148,6 +1378,16 @@ static void lf_install(uint64_t exe_base)
     int r = tac_install(exe_base);
     if (r == 0) logf("fl26compcache: OPT_TACTICS_BSEARCH: the walk at 0x1414f672b searches the sorted vector, its order checked after the game's sort (LoadingFix)");
     else logf("fl26compcache: OPT_TACTICS_BSEARCH left as the game has it (%s)", lf_why(r));
+  }
+  if (g_opts & OPT_ML_CREATE_HASH) {
+    int r = mlc_install(exe_base);
+    if (r == 0) logf("fl26compcache: OPT_ML_CREATE_HASH: a new Master League looks its players up in one index of the clubs' players (0x14126e162, LoadingFix)");
+    else logf("fl26compcache: OPT_ML_CREATE_HASH left as the game has it (%s)", lf_why(r));
+  }
+  if (g_opts & OPT_ML_CREATE_DUP_HASH) {
+    int r = dup_install(exe_base);
+    if (r == 0) logf("fl26compcache: OPT_ML_CREATE_DUP_HASH: 0x1412646d0 walks a team's list without three calls a record (LoadingFix)");
+    else logf("fl26compcache: OPT_ML_CREATE_DUP_HASH left as the game has it (%s)", lf_why(r));
   }
 }
 
