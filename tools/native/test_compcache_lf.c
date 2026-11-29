@@ -121,6 +121,7 @@ typedef struct {
   uint8_t xout[96];                                               /* 256 */
   uint64_t rsp_in;                                                /* 352 */
   uint64_t rbp, orbp;                                             /* 360, 368 */
+  uint64_t orsi, key70, rsi, r14w;                                /* 376: out rsi; in: [rsp+70h], rsi, r14 */
 } regs_t;
 void cave_run(regs_t* s, void* cave);
 void pad_back(void);
@@ -131,10 +132,11 @@ __asm__(
   ".globl cave_run\n"
   "cave_run:\n"
   "  push rbx\n push rbp\n push rdi\n push rsi\n push r12\n push r13\n push r14\n push r15\n"
-  "  sub rsp, 0x68\n"
+  "  sub rsp, 0xa8\n"
   "  mov [rcx + 352], rsp\n"
   "  mov eax, [rcx + 72]\n mov [rsp + 0x50], eax\n"
-  "  mov rbp, [rcx + 360]\n"
+  "  mov rax, [rcx + 384]\n mov [rsp + 0x70], rax\n"
+  "  mov rbp, [rcx + 360]\n mov rsi, [rcx + 392]\n mov r14, [rcx + 400]\n"
   "  movdqu xmm0, [rcx + 80]\n movdqu xmm1, [rcx + 96]\n movdqu xmm2, [rcx + 112]\n"
   "  movdqu xmm3, [rcx + 128]\n movdqu xmm4, [rcx + 144]\n movdqu xmm5, [rcx + 160]\n"
   "  mov rdi, [rcx]\n mov r13, [rcx + 8]\n mov r12, [rcx + 16]\n mov r9, [rcx + 24]\n mov r10, [rcx + 32]\n"
@@ -153,11 +155,11 @@ __asm__(
   "  pop qword ptr [rax + 248]\n"
   "  mov [rax + 176], rbx\n mov [rax + 184], r14\n mov [rax + 192], rcx\n mov [rax + 200], rdx\n"
   "  mov [rax + 208], r8\n mov [rax + 216], r9\n mov [rax + 224], r10\n mov [rax + 232], r11\n mov [rax + 240], rsp\n"
-  "  mov [rax + 368], rbp\n"
+  "  mov [rax + 368], rbp\n mov [rax + 376], rsi\n"
   "  movdqu [rax + 256], xmm0\n movdqu [rax + 272], xmm1\n movdqu [rax + 288], xmm2\n"
   "  movdqu [rax + 304], xmm3\n movdqu [rax + 320], xmm4\n movdqu [rax + 336], xmm5\n"
   "  mov rsp, [rax + 352]\n"
-  "  add rsp, 0x68\n"
+  "  add rsp, 0xa8\n"
   "  pop r15\n pop r14\n pop r13\n pop r12\n pop rsi\n pop rdi\n pop rbp\n pop rbx\n"
   "  ret\n"
   ".att_syntax\n");
@@ -303,11 +305,213 @@ static void t_tactics(void)
   g_opts = OPT_ALL;
 }
 
+/* ---- OPT_PLAYER_LOOP_PREINDEX ----
+ * The walk 0x141568f1d .. 0x141569056 runs for real on a made-up block; the three functions it
+ * calls are stand-ins (entries jumping to C): the lookup (id -> made-up competition or none), the
+ * list (the competition's qwords for the tag asked) and the game's free.  The same three serve our
+ * index, so both answer from the same lists. */
+#define P_BLK     0x1c00000
+#define PN 160
+typedef struct { uint32_t n; uint32_t tag[PN]; uint64_t key[PN]; } pcomp_t;
+static uint8_t* pblk, * pblk2;
+static pcomp_t* pobj[65536];
+static pcomp_t* pcomps;
+static uint64_t p_looks, p_lists, p_frees, p_bad_free, p_mem;
+static uint64_t pool[48];
+static uint64_t st_look(uint64_t id) { p_looks++; return (uint64_t)(uintptr_t)pobj[(uint16_t)id]; }
+static void st_list(uint64_t obj, uint32_t* tag, plb_vec_t* v)
+{
+  p_lists++;
+  pcomp_t* c = (pcomp_t*)(uintptr_t)obj;
+  uint64_t* b = malloc(8 * PN + 8), * e = b;
+  for (uint32_t j = 0; j < c->n; j++) if (c->tag[j] == *tag) *e++ = c->key[j];
+  if (e == b) { free(b); b = e = 0; } else p_mem++;     /* an empty list: no memory, nothing to free */
+  v->b = b; v->e = e; v->cap = e;
+}
+static void st_free(uint32_t* two, void* p) { p_frees++; if (*two != 2) p_bad_free++; free(p); }
+
+static void put_abs(uint64_t va, void* to) { jmp_abs(VA(va), 0, (uint64_t)(uintptr_t)to); }
+
+static int32_t P_COUNT = 0xd0bcf4, P_REGS = 0xc12e9c, P_BLANK = 0xd0b77c;
+static uint32_t P_CAP = 0x12c;
+static uint8_t* prec(uint8_t* blk, uint32_t i) { return i < P_CAP ? blk + P_REGS + (uint64_t)i * REC : blk + P_BLANK; }
+
+static uint64_t pkey(void)
+{
+  uint64_t k = pool[rnd() % 48];
+  if (rnd() % 3 == 0) k ^= (uint64_t)(rnd() & 0xffff) << 16;   /* bits the comparison does not look at */
+  return k;
+}
+
+static void pworld(uint8_t* blk, uint32_t count, int distinct)
+{
+  *(uint32_t*)(blk + P_COUNT) = count;
+  memset(pobj, 0, sizeof pobj);
+  uint32_t nc = 0;
+  for (uint32_t i = 0; i <= P_CAP && i <= count; i++) {
+    uint8_t* r = i < P_CAP ? prec(blk, i) : blk + P_BLANK;
+    uint16_t id = distinct ? (uint16_t)(1 + i) : rnd() % 9 == 0 ? 0xffff : (uint16_t)(1 + rnd() % 4000);
+    uint32_t kinds[6] = { 1, 1, 5, 5, 2, 0 };
+    *(uint16_t*)r = id;
+    *(uint32_t*)(r + 0x84) = distinct ? 5 : kinds[rnd() % 6];
+    *(uint16_t*)(r + 0x76) = rnd() % 3 ? 0xffff : (uint16_t)rnd();
+    if (id != 0xffff && !pobj[id] && (distinct || rnd() % 5)) {
+      pcomp_t* c = &pcomps[nc++];
+      c->n = distinct ? PN : rnd() % 93;
+      for (uint32_t j = 0; j < c->n; j++) {
+        c->tag[j] = rnd() % 4 ? 0 : 1 + rnd() % 3;
+        c->key[j] = distinct ? ((uint64_t)(1 + nc) << 32) | j | ((uint64_t)rnd() << 48) : pkey();
+        if (distinct) c->tag[j] = 0;
+      }
+      pobj[id] = c;
+    }
+  }
+}
+
+static unsigned char plb_orig[15], plb_ours[15];
+static uint64_t p_q;
+static uint32_t pscore(uint8_t* blk, uint64_t key, uint32_t esi, int ours, uint64_t r14)
+{
+  memcpy(VA(IMG + PLB_SITE), ours ? plb_ours : plb_orig, 15);
+  regs_t s; regs_fill(&s);
+  s.rbp = (uint64_t)(uintptr_t)blk; s.key70 = key; s.rsi = esi; s.r14w = r14;
+  cave_run(&s, VA(IMG + PLB_SITE));
+  CHECK(s.which == 1 && s.rsp == s.rsp_in && s.orbp == s.rbp, "preindex: the walk did not end at the score's tail");
+  return (uint32_t)s.orsi;
+}
+
+static void pask(uint8_t* blk, uint64_t key, const char* what)
+{
+  uint32_t esi = rnd() % 4 ? 0 : rnd();
+  uint64_t lists = p_mem, frees = p_frees;
+  uint32_t g = pscore(blk, key, esi, 0, 0);
+  uint64_t f0 = g_plb_fast;
+  uint32_t o = pscore(blk, key, esi, 1, 0);
+  p_q++;
+  CHECK(o == g, "preindex %s: key %016llx: score %u, the game's %u", what, (unsigned long long)key, o, g);
+  CHECK(p_mem - lists == p_frees - frees, "preindex %s: %llu lists with memory, %llu frees", what,
+        (unsigned long long)(p_mem - lists), (unsigned long long)(p_frees - frees));
+  (void)f0;
+}
+
+static void t_preindex(void)
+{
+  load_sections();
+  pblk = VirtualAlloc(0, P_BLK, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+  pblk2 = VirtualAlloc(0, P_BLK, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+  pcomps = calloc(4000, sizeof(pcomp_t));
+  for (int i = 0; i < 48; i++)
+    pool[i] = i < 8 ? (uint64_t)(rnd() & 0xffff) : ((uint64_t)(1 + rnd() % 6) << 32) | (rnd() % 5);
+  memcpy(plb_orig, VA(IMG + PLB_SITE), 15);
+  g_log_len = 0; g_log[0] = 0;
+  g_opts = OPT_PLAYER_LOOP_PREINDEX;
+  int r = fl26_compcache_install(IMG);
+  CHECK(r == 0 && log_has("OPT_PLAYER_LOOP_PREINDEX: in the player loop"), "preindex: not installed (%d):\n%s", r, g_log);
+  memcpy(plb_ours, VA(IMG + PLB_SITE), 15);
+  CHECK(plb_ours[0] == 0xe9 && plb_ours[14] == 0x90, "preindex: the site is not our jump");
+  /* the three calls to stand-ins, the score's tail to the pad */
+  put_abs(IMG + LOOKUP_FN, (void*)st_look);
+  put_abs(IMG + PLB_LIST, (void*)st_list);
+  put_abs(IMG + LOT_FREE, (void*)st_free);
+  put_abs(IMG + PLB_END, (void*)pad_back);
+  /* the lookup's call goes through cached_lookup (installed above): in the loop's scope it keeps answers */
+  for (int w = 0; w < 120; w++) {
+    uint32_t count = w % 6 == 0 ? 0 : w % 6 == 1 ? P_CAP + 1 + rnd() % 5 : rnd() % (P_CAP + 1);
+    pworld(pblk, count, 0);
+    memset(g_ok, 0, sizeof g_ok);
+    /* in the loop's scope, a new loop */
+    g_scope = GetCurrentThreadId();
+    InterlockedIncrement(&g_plb_gen);
+    uint64_t fast0 = g_plb_fast;
+    for (int q = 0; q < 30; q++) pask(pblk, q < 25 ? pkey() : ((uint64_t)rnd() << 32) | rnd(), "in the loop");
+    CHECK(g_plb_fast - fast0 == 30, "preindex: %llu of 30 scores from the index", (unsigned long long)(g_plb_fast - fast0));
+    /* the count changed in the loop, another block: the game's walk (r14 is the function's 0 throughout; the walk breaks without it) */
+    fast0 = g_plb_fast;
+    if (count) {
+      *(uint32_t*)(pblk + P_COUNT) = count - 1;
+      for (int q = 0; q < 5; q++) pask(pblk, pkey(), "the count changed in the loop");
+      *(uint32_t*)(pblk + P_COUNT) = count;
+    }
+    memcpy(pblk2 + P_COUNT, pblk + P_COUNT, 4);
+    for (uint32_t i = 0; i <= P_CAP; i++) memcpy(prec(pblk2, i), prec(pblk, i), REC);
+    *(uint16_t*)prec(pblk2, 0) = 0xffff;
+    for (int q = 0; q < 5; q++) pask(pblk2, pkey(), "another block in the loop");
+    CHECK(g_plb_fast == fast0, "preindex: answered from the index for another block or count");
+    /* outside the loop: the game's walk */
+    g_scope = 0;
+    for (int q = 0; q < 5; q++) pask(pblk, pkey(), "outside the loop");
+    CHECK(g_plb_fast == fast0, "preindex: answered from the index outside the loop");
+    /* the world changes between two loops: the next loop has its own index */
+    pworld(pblk, count, 0);
+    memset(g_ok, 0, sizeof g_ok);
+    g_scope = GetCurrentThreadId();
+    InterlockedIncrement(&g_plb_gen);
+    for (int q = 0; q < 10; q++) pask(pblk, pkey(), "the next loop, another world");
+    g_scope = 0;
+  }
+  /* the layout fl26caps leaves: COUNT, CAP, the blank record and REGS elsewhere (before the install, as in the pack) */
+  load_sections();
+  {
+    uint8_t* e = VA(IMG);
+    P_COUNT = 0x1b00000; P_REGS = 0x100; P_BLANK = 0x1a00000; P_CAP = 2000;
+    *(int32_t*)(e + PLB_SITE + 5) = P_COUNT; *(int32_t*)(e + PLB_SITE + PLB_RECNT) = P_COUNT;
+    *(uint32_t*)(e + 0x1568f34) = P_CAP; *(int32_t*)(e + 0x1568f3d) = P_BLANK; *(int32_t*)(e + 0x1568f4f) = P_REGS;
+    memcpy(plb_orig, VA(IMG + PLB_SITE), 15);
+    g_log_len = 0; g_log[0] = 0;
+    r = fl26_compcache_install(IMG);
+    CHECK(r == 0 && log_has("OPT_PLAYER_LOOP_PREINDEX: in the player loop"), "preindex: not installed on the caps layout:\n%s", g_log);
+    memcpy(plb_ours, VA(IMG + PLB_SITE), 15);
+    put_abs(IMG + LOOKUP_FN, (void*)st_look); put_abs(IMG + PLB_LIST, (void*)st_list);
+    put_abs(IMG + LOT_FREE, (void*)st_free); put_abs(IMG + PLB_END, (void*)pad_back);
+    for (int w = 0; w < 12; w++) {
+      uint32_t count = w % 3 == 0 ? P_CAP + 3 : 1 + rnd() % P_CAP;
+      pworld(pblk, count, 0);
+      memset(g_ok, 0, sizeof g_ok);
+      g_scope = GetCurrentThreadId();
+      InterlockedIncrement(&g_plb_gen);
+      uint64_t fast0 = g_plb_fast;
+      for (int q = 0; q < 20; q++) pask(pblk, pkey(), "caps layout");
+      CHECK(g_plb_fast - fast0 == 20, "preindex: caps layout, %llu of 20 from the index", (unsigned long long)(g_plb_fast - fast0));
+      g_scope = 0;
+    }
+    /* more keys than the index holds: 2000 competitions of 160 different keys and the blank one -> the game's walk */
+    pworld(pblk, P_CAP, 1);
+    memset(g_ok, 0, sizeof g_ok);
+    g_scope = GetCurrentThreadId();
+    InterlockedIncrement(&g_plb_gen);
+    uint64_t fast0 = g_plb_fast;
+    for (int q = 0; q < 4; q++) pask(pblk, pcomps[rnd() % 100].key[rnd() % PN], "more keys than the index holds");
+    printf("preindex: %u keys in 2000 lists, %s\n", g_plb_used, g_plb_ok ? "the index used" : "too many for the index: the game's walk");
+    CHECK(!g_plb_ok && g_plb_fast == fast0, "preindex: an index past its size used");
+    g_scope = 0;
+    P_COUNT = 0xd0bcf4; P_REGS = 0xc12e9c; P_BLANK = 0xd0b77c; P_CAP = 0x12c;
+  }
+  CHECK(p_bad_free == 0, "preindex: a vector freed without the game's pool number 2");
+  printf("preindex: %llu club scores compared (the game's walk and ours), lookups %llu, lists %llu, frees %llu\n",
+         (unsigned long long)p_q, (unsigned long long)p_looks, (unsigned long long)p_lists, (unsigned long long)p_frees);
+  /* refusals */
+  static const uint32_t BAD[] = { 0x00, 0x0b, 0x40, 0x6e, 0x98, 0xd0, 0x110, 0x139 };
+  for (size_t k = 0; k < sizeof BAD / sizeof BAD[0]; k++) {
+    load_sections();
+    VA(IMG + PLB_SITE + BAD[k])[0] ^= 0x01;
+    memcpy(plb_orig, VA(IMG + PLB_SITE), 15);
+    g_log_len = 0; g_log[0] = 0;
+    fl26_compcache_install(IMG);
+    CHECK(!memcmp(plb_orig, VA(IMG + PLB_SITE), 15), "preindex: +0x%x changed, yet written", BAD[k]);
+    CHECK(log_has("OPT_PLAYER_LOOP_PREINDEX left as the game has it (not the bytes expected)"), "preindex: no refusal line for +0x%x", BAD[k]);
+  }
+  g_opts = OPT_ALL;
+}
+
 static LONG WINAPI on_fault(EXCEPTION_POINTERS* x)
 {
   printf("FAULT 0x%08lx at %p (rbx %llx rdi %llx rsp %llx) after %d checks\n", (unsigned long)x->ExceptionRecord->ExceptionCode,
          x->ExceptionRecord->ExceptionAddress, (unsigned long long)x->ContextRecord->Rbx, (unsigned long long)x->ContextRecord->Rdi,
          (unsigned long long)x->ContextRecord->Rsp, checks);
+  { MEMORY_BASIC_INFORMATION mb; VirtualQuery(x->ExceptionRecord->ExceptionAddress, &mb, sizeof mb);
+    printf("  in %p (alloc %p), rax %llx rcx %llx rdx %llx r8 %llx addr %llx, test exe %p\n", mb.BaseAddress, mb.AllocationBase,
+      (unsigned long long)x->ContextRecord->Rax, (unsigned long long)x->ContextRecord->Rcx, (unsigned long long)x->ContextRecord->Rdx,
+      (unsigned long long)x->ContextRecord->R8, (unsigned long long)x->ExceptionRecord->ExceptionInformation[1], (void*)GetModuleHandleA(0)); }
   ExitProcess(5);
   return 0;
 }
@@ -323,6 +527,7 @@ int main(int argc, char** argv)
   g_base = IMG;
   t_nosleep();
   t_tactics();
+  t_preindex();
   printf("%d checks, %d differences;\n", checks, diffs);
   return diffs ? 1 : 0;
 }

@@ -100,7 +100,7 @@
 #include <stdio.h>
 #include <stdarg.h>
 
-static char g_log[2048];
+static char g_log[8192];
 static int g_log_len;
 
 static void logf(const char* fmt, ...)
@@ -142,6 +142,8 @@ static uint64_t g_val[65536];
 static uint8_t g_ok[65536];
 static uint64_t g_calls, g_hits;
 static int g_loops;
+static volatile LONG g_plb_gen;         /* OPT_PLAYER_LOOP_PREINDEX: a new loop, a new index */
+static uint64_t g_plb_q, g_plb_fast, g_plb_regs;
 
 static uint64_t cached_lookup(uint64_t reg)
 {
@@ -162,15 +164,20 @@ static uint64_t loop_wrap(uint64_t self)
   if (InterlockedCompareExchange((volatile LONG*)&g_scope, (LONG)me, 0) != 0) return f(self);
   memset(g_ok, 0, sizeof g_ok);
   g_calls = g_hits = 0;
+  g_plb_q = g_plb_fast = g_plb_regs = 0;
+  InterlockedIncrement(&g_plb_gen);
   DWORD t0 = GetTickCount();
   uint64_t r = f(self);
   DWORD ms = GetTickCount() - t0;
   memset(g_ok, 0, sizeof g_ok);
+  InterlockedIncrement(&g_plb_gen);
   InterlockedExchange((volatile LONG*)&g_scope, 0);
   if (g_loops++ < 400) {
-    char b[200];
-    snprintf(b, sizeof b, "player loop %.1f s, %llu competition lookups, %llu from the cache",
-             ms / 1000.0, (unsigned long long)g_calls, (unsigned long long)g_hits);
+    char b[260];
+    snprintf(b, sizeof b, "player loop %.1f s, %llu competition lookups, %llu from the cache; "
+             "club scores %llu, %llu from the index of %llu competitions",
+             ms / 1000.0, (unsigned long long)g_calls, (unsigned long long)g_hits,
+             (unsigned long long)g_plb_q, (unsigned long long)g_plb_fast, (unsigned long long)g_plb_regs);
     filelog(b);
   }
   return r;
@@ -742,10 +749,12 @@ static int jmp_abs(unsigned char* s, int n, uint64_t to)
  * any of them off, and fl26_compcache_opts() sets them before the install (the tests). */
 #define OPT_DB_NOSLEEP           0x01u
 #define OPT_TACTICS_BSEARCH      0x02u
-#define OPT_ALL                  0x03u
+#define OPT_PLAYER_LOOP_PREINDEX 0x04u
+#define OPT_ALL                  0x07u
 static uint32_t g_opts = OPT_ALL;
 static const struct { uint32_t bit; const char* name; } OPT_NAMES[] = {
   { OPT_DB_NOSLEEP, "OPT_DB_NOSLEEP" }, { OPT_TACTICS_BSEARCH, "OPT_TACTICS_BSEARCH" },
+  { OPT_PLAYER_LOOP_PREINDEX, "OPT_PLAYER_LOOP_PREINDEX" },
 };
 
 __declspec(dllexport) void fl26_compcache_opts(uint32_t on);
@@ -965,6 +974,164 @@ static int tac_install(uint64_t exe_base)
   return 0;
 }
 
+/* OPT_PLAYER_LOOP_PREINDEX.  Inside the player loop (loop_wrap above, the calls at 0x140f687df and
+ * 0x140eeacff) every player's club score ends in a walk of every regulation (0x141568f1d ..
+ * 0x141569056 of 0x141568d00):
+ *     for i < COUNT (re-read each round):  rec = i < CAP ? REGS + i * 0x314 : the blank record
+ *       id 0xffff -> next; kind (dword +0x84) 1 with no parent (word +0x76 = 0xffff), or 5, else next
+ *       obj = 0x14157c6a0(id); none -> next
+ *       the qwords 0x140fc1340(obj, &0) gives (a vector, freed after): each one that is the player's
+ *       key -- the same high dword and low word, or for a key whose high dword is 0, any qword whose
+ *       high dword is 0 -- adds 10 to the score
+ * The answer for a regulation does not depend on the player, and the loop changes no competition
+ * (as cached_lookup already relies on), so on the thread holding the loop the first score builds
+ * one index of the whole walk -- every qword's count, by its normalised key -- and every score
+ * after it is score += 10 x the count of the player's key.  The index is built as the game walks
+ * (COUNT, CAP and both bases read from these instructions, as fl26caps leaves them; COUNT records,
+ * the blank record past CAP as many times as the game reads it), at most once per loop, and used
+ * only on that thread, for that block and that COUNT; any other case, or an index too large for
+ * its table, runs the game's walk.  LoadingFix walked min(COUNT, CAP) records and also took the
+ * career-creation call at 0x1412697db; that call is not taken here (no proof that nothing there
+ * changes the competitions' lists between two players).
+ * The site: 15 bytes at 0x141568f1d become a jump to a cave; the walk's code, with the fields
+ * fl26caps moves left out, must hash to what FL 2027 1.2 carries, and the lookup's call must be the
+ * game's. */
+#define PLB_SITE    0x1568f1d           /* mov ebx, r14d ; cmp [rbp + COUNT], ebx ; jbe END */
+#define PLB_TOP     0x1568f2c
+#define PLB_END     0x1569056           /* mov eax, esi : the score */
+#define PLB_LEN     (PLB_END + 2 - PLB_SITE)
+#define PLB_RECNT   0x120               /* the COUNT of the round's end (0x14156903b cmp ebx, [rbp + COUNT]): our jump covers the first */
+#define PLB_FNV     0x21df654562429fc3ULL
+#define PLB_LIST    0x0fc1340
+#define PLB_BITS    19
+#define PLB_SLOTS   (1u << PLB_BITS)
+typedef struct { uint64_t key; uint32_t n10; uint32_t gen; } plb_slot_t;
+typedef struct { uint64_t* b; uint64_t* e; uint64_t* cap; } plb_vec_t;
+typedef void (*plb_list_t)(uint64_t, uint32_t*, plb_vec_t*);
+typedef void (*plb_free_t)(uint32_t*, void*);
+static plb_slot_t* g_plb;
+static LONG g_plb_built = -1;           /* the loop (g_plb_gen) the index is of; its state below */
+static int g_plb_ok;
+static uint32_t g_plb_tgen, g_plb_zero, g_plb_used, g_plb_count;
+static uint8_t* g_plb_blk;
+
+static inline uint64_t plb_norm(uint64_t k) { return (k >> 32) ? (k & 0xffffffff0000ffffULL) : 0; }
+static inline uint32_t plb_hash(uint64_t k) { k ^= k >> 33; k *= 0xff51afd7ed558ccdULL; k ^= k >> 33; return (uint32_t)k & (PLB_SLOTS - 1); }
+
+static int plb_add(uint64_t raw)
+{
+  uint64_t k = plb_norm(raw);
+  if (!k) { g_plb_zero += 10; return 1; }
+  for (uint32_t h = plb_hash(k), s = 0; s < PLB_SLOTS; s++, h = (h + 1) & (PLB_SLOTS - 1)) {
+    plb_slot_t* e = &g_plb[h];
+    if (e->gen != g_plb_tgen) {
+      if (++g_plb_used > PLB_SLOTS / 2) return 0;            /* too full to stay fast: the game's walk */
+      e->gen = g_plb_tgen; e->key = k; e->n10 = 10; return 1;
+    }
+    if (e->key == k) { e->n10 += 10; return 1; }
+  }
+  return 0;
+}
+
+static void plb_build(uint8_t* blk)
+{
+  uint64_t at = g_base + PLB_SITE;
+  int32_t dcount = *(int32_t*)(uintptr_t)(at + PLB_RECNT);
+  uint32_t cap = *(uint32_t*)(uintptr_t)(g_base + 0x1568f34);
+  int32_t dblank = *(int32_t*)(uintptr_t)(g_base + 0x1568f3d), dregs = *(int32_t*)(uintptr_t)(g_base + 0x1568f4f);
+  uint32_t count = *(uint32_t*)(blk + dcount);
+  fn1_t look = (fn1_t)(uintptr_t)(g_base + LOOKUP_FN);
+  plb_list_t list = (plb_list_t)(uintptr_t)(g_base + PLB_LIST);
+  plb_free_t give = (plb_free_t)(uintptr_t)(g_base + LOT_FREE);
+  if (++g_plb_tgen == 0) { memset(g_plb, 0, sizeof(plb_slot_t) * PLB_SLOTS); g_plb_tgen = 1; }
+  g_plb_zero = g_plb_used = 0;
+  int ok = 1;
+  for (uint32_t i = 0; i < count; i++) {
+    uint8_t* r = i < cap ? blk + dregs + (uint64_t)i * REC : blk + dblank;
+    uint16_t id = *(uint16_t*)r;
+    if (id == 0xffff) continue;
+    uint32_t kind = *(uint32_t*)(r + 0x84);
+    if (!(kind == 1 ? *(uint16_t*)(r + 0x76) == 0xffff : kind == 5)) continue;
+    uint64_t obj = look(id);
+    if (!obj) continue;
+    g_plb_regs++;
+    plb_vec_t v = { 0, 0, 0 };
+    uint32_t zero = 0;
+    list(obj, &zero, &v);
+    for (uint64_t* q = v.b; ok && q && q < v.e; q++) ok = plb_add(*q);
+    if (v.b) { uint32_t two = 2; give(&two, v.b); }
+  }
+  g_plb_ok = ok;
+  g_plb_blk = blk;
+  g_plb_count = count;
+}
+
+/* the cave's question: the score to add, or 0xffffffff for the game's walk (10 x n is never odd) */
+static uint32_t plb_score(uint8_t* blk, uint64_t key)
+{
+  if (g_scope != GetCurrentThreadId() || !g_plb) return 0xffffffffu;
+  g_plb_q++;
+  LONG gen = g_plb_gen;
+  if (g_plb_built != gen) { g_plb_built = gen; plb_build(blk); }
+  if (!g_plb_ok || blk != g_plb_blk || *(uint32_t*)(blk + *(int32_t*)(uintptr_t)(g_base + PLB_SITE + PLB_RECNT)) != g_plb_count)
+    return 0xffffffffu;
+  g_plb_fast++;
+  uint64_t k = plb_norm(key);
+  if (!k) return g_plb_zero;
+  for (uint32_t h = plb_hash(k), s = 0; s < PLB_SLOTS; s++, h = (h + 1) & (PLB_SLOTS - 1)) {
+    const plb_slot_t* e = &g_plb[h];
+    if (e->gen != g_plb_tgen) return 0;
+    if (e->key == k) return e->n10;
+  }
+  return 0;
+}
+
+/* the cave at 0x141568f1d; end: the score's tail (0x141569056), top: the walk's first record */
+static int plb_cave(unsigned char* c, uint64_t end, uint64_t top, const unsigned char* site15)
+{
+  static const unsigned char A[] = {
+    0x4d, 0x85, 0xf6,                   /* test r14, r14   (the walk starts at r14d, always 0) */
+    0x75, 0x31,                         /* jnz game */
+    0x48, 0x89, 0xe9,                   /* mov rcx, rbp */
+    0x48, 0x8b, 0x54, 0x24, 0x70,       /* mov rdx, [rsp+70h]  the player's key */
+    0x48, 0x83, 0xec, 0x20,             /* sub rsp, 0x20 */
+    0x48, 0xb8 };                       /* mov rax, imm64 */
+  static const unsigned char B[] = {
+    0xff, 0xd0,                         /* call rax */
+    0x48, 0x83, 0xc4, 0x20,             /* add rsp, 0x20 */
+    0x83, 0xf8, 0xff,                   /* cmp eax, -1 */
+    0x74, 0x10,                         /* je game */
+    0x01, 0xc6 };                       /* add esi, eax */
+  int n = 0;
+  memcpy(c + n, A, sizeof A); n += sizeof A;
+  *(uint64_t*)(c + n) = (uint64_t)(uintptr_t)plb_score; n += 8;
+  memcpy(c + n, B, sizeof B); n += sizeof B;
+  n = jmp_abs(c, n, end);               /* 16 bytes past `je`: 2 + 14 */
+  /* game: the 15 bytes as they were, the jbe to the tail re-aimed, then on into the walk */
+  memcpy(c + n, site15, 9); n += 9;
+  c[n++] = 0x0f; c[n++] = 0x86;
+  if ((n = rel32_to(c, n, end)) < 0) return -1;
+  n = jmp_abs(c, n, top);
+  return n;
+}
+
+/* 0 done, 2 not the code expected, 3 no page in reach, 4 VirtualProtect */
+static int plb_install(uint64_t exe_base)
+{
+  static const uint32_t MASKS[5] = { 0x05, 0x17, 0x20, 0x32, 0x120 };   /* COUNT, CAP, blank, REGS, COUNT */
+  unsigned char* e = (unsigned char*)(uintptr_t)exe_base;
+  if (masked_fnv(exe_base + PLB_SITE, PLB_LEN, MASKS, 5) != PLB_FNV || !is_call_to(exe_base + LOOKUP_SITE, exe_base + LOOKUP_FN) ||
+      *(int32_t*)(e + PLB_SITE + 5) != *(int32_t*)(e + PLB_SITE + 0x120))
+    return 2;
+  if (!g_plb && !(g_plb = VirtualAlloc(0, sizeof(plb_slot_t) * PLB_SLOTS, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE))) return 4;
+  unsigned char* c = lf_code(exe_base, 96);
+  if (!c || !in_reach(exe_base + PLB_SITE + 5, c)) return 3;
+  if (plb_cave(c, exe_base + PLB_END, exe_base + PLB_TOP, e + PLB_SITE) < 0) return 3;
+  FlushInstructionCache(GetCurrentProcess(), c, 96);
+  if (!put_jmp5(exe_base + PLB_SITE, c, 10)) return 4;
+  return 0;
+}
+
 static const char* lf_why(int r)
 {
   return r == 2 ? "not the bytes expected" : r == 3 ? "no page in reach" : r == 5 ? "another part it needs is off" : "the page could not be written";
@@ -1004,6 +1171,11 @@ __declspec(dllexport) int fl26_compcache_install(uint64_t exe_base)
     logf("fl26compcache: 0x%llx / 0x%llx are not the calls expected -- nothing patched",
          (unsigned long long)(0x140000000ULL + LOOP_SITE), (unsigned long long)(0x140000000ULL + LOOKUP_SITE));
     return 2;
+  }
+  if (g_opts & OPT_PLAYER_LOOP_PREINDEX) {                /* before our own call at 0x141568f86 */
+    int r = plb_install(exe_base);
+    if (r == 0) logf("fl26compcache: OPT_PLAYER_LOOP_PREINDEX: in the player loop a club's score comes from one index of the competitions' lists (LoadingFix)");
+    else logf("fl26compcache: OPT_PLAYER_LOOP_PREINDEX left as the game has it (%s)", lf_why(r));
   }
   unsigned char* t = near_alloc(exe_base);
   if (!t) return 3;

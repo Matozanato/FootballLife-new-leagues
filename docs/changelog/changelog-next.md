@@ -81,6 +81,10 @@ released; until then this page only collects what is done and tested.
   - `OPT_TACTICS_BSEARCH`: the same loading step found its place in a sorted list by reading the
     list from the start, again for every entry; it now searches it, once the list is checked to be
     in order (otherwise it reads it as before).
+  - `OPT_PLAYER_LOOP_PREINDEX`: in the long loop over all players (new Master League, season
+    change), each player's club looked through every competition's list again. The first player of
+    the loop now builds one index of those lists and the rest read from it; the index is thrown
+    away when the loop ends, and is used only by the thread running that loop.
 
   Same answers as before. Install the modules again; no new Build needed. Not checked in the game yet.
 
