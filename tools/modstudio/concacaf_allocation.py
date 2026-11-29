@@ -122,12 +122,12 @@ def generate(recipe, base):
             rows = regional_places(cup, sources, previous, cups)
             config["regional_access"][cup] = recipe_refs(rows)
 
-    after_regions, _ = integrate()
+    after_regions, _report = integrate()
     occupied = {(row["source"], row["rank"]) for cup in C.REGIONAL_TOTALS
                 for row in after_regions["access"].get(cup, {}).get("sources", ())}
     champions = champions_places(sources, after_regions["access"]["champions_cup"], cups, occupied)
     config["champions_access"] = {stage: recipe_refs(rows) for stage, rows in champions.items()}
-    final, _ = integrate()
+    final, _report = integrate()
 
     changes = {}
     for key, branch in Q.CONCACAF_ACCESS.items():

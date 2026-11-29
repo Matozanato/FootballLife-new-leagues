@@ -85,6 +85,20 @@ function m.key_down(ctx, vkey)
   end
 end
 
+-- B294: ctx.sider_dir is UTF-8 and LoadLibraryA reads the system's code page, so a game folder
+-- with a letter outside it did not load the DLL. LoadLibraryW on the UTF-8 path, LoadLibraryA only
+-- as the fallback (as fl26compcache does)
+local function load_dll(path)
+  local n = ffi.C.fl26cwc_MultiByteToWideChar(65001, 0, path, -1, nil, 0)
+  if n > 0 then
+    local w = ffi.new("uint16_t[?]", n)
+    ffi.C.fl26cwc_MultiByteToWideChar(65001, 0, path, -1, w, n)
+    local h = ffi.C.fl26cwc_LoadLibraryW(w)
+    if h ~= nil then return h end
+  end
+  return ffi.C.fl26cwc_LoadLibraryA(path)
+end
+
 function m.init(ctx)
   if ffi == nil then log("fl26cwc: global ffi is nil -- set luajit.ext.enabled = 1"); return end
   -- only in a world built with the Club World Cup of 32 (Mod Studio: Leagues > More > Club World Cup)
@@ -94,6 +108,8 @@ function m.init(ctx)
   end
   ffi.cdef([[
     void* fl26cwc_LoadLibraryA(const char*) __asm__("LoadLibraryA");
+    void* fl26cwc_LoadLibraryW(const uint16_t*) __asm__("LoadLibraryW");
+    int   fl26cwc_MultiByteToWideChar(unsigned int, unsigned long, const char*, int, uint16_t*, int) __asm__("MultiByteToWideChar");
     void* fl26cwc_GetProcAddress(void*, const char*) __asm__("GetProcAddress");
     typedef int (*fl26_cwc_install_t)(int, int);
     typedef int (*fl26_cwc_every_t)(int);
@@ -104,7 +120,8 @@ function m.init(ctx)
   ]])
   local sep = string.char(92)
   local root = ctx.sider_dir:gsub("[/" .. sep .. "]+$", "")
-  local h = ffi.C.fl26cwc_LoadLibraryA(root .. sep .. "modules" .. sep .. "fl26cwc.dll")
+  local dllpath = root .. sep .. "modules" .. sep .. "fl26cwc.dll"
+  local h = load_dll(dllpath)
   if h == nil then log("fl26cwc: cannot load modules\\fl26cwc.dll"); return end
   local function fn(t, name)
     local p = ffi.C.fl26cwc_GetProcAddress(h, name)

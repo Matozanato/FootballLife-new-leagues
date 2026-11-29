@@ -81,7 +81,7 @@ def lua_reader():
             return None
     with open(LUA, encoding="utf-8") as f:
         src = f.read()
-    blk = re.search(r"^local confed = \{\}.*?^  return leagues, splits, uefa, ccups, dlike, qrounds, lpres\nend\n",
+    blk = re.search(r"^local confed = \{\}.*?^  return leagues, splits, uefa, ccups, dlike, qrounds, lpres[^\n]*\nend\n",
                     src, re.S | re.M)
     assert blk, "read_world not found in fl26swiss.lua"
     lua = lj.LuaRuntime()

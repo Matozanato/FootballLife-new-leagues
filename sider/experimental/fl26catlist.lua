@@ -493,7 +493,7 @@ local function install_links(world)
       end
     end
   end
-  -- sider's sandbox has no next(): "attempt to call global 'next'" stopped the module's init in a
+  -- sider's sandbox has no next function: "attempt to call global 'next'" stopped the module's init in a
   -- world with no league above another (redin5ide, ticket 1570443669616730192, 21.11.)
   local any_down = false
   for _ in pairs(down) do any_down = true; break end
