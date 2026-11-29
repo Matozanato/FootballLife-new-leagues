@@ -441,6 +441,8 @@ class ContinentalEditor(QWidget):
             return
         generation, owner, base = self._generation, self.project.recipe, self.project.base
         recipe = C.preview_recipe(owner, self.changes(), self.competitions)
+        from ..project import is_27
+        fl27 = self.confederation.currentData() == 2 and is_27(self.project.app.game)
         self._checking = True
         self.check_plan.setEnabled(False)
         self.plan_note.setText(_("Checking the current competition plan..."))
@@ -456,7 +458,7 @@ class ContinentalEditor(QWidget):
                 self.plan_note.setText(_("Values changed while checking. Check the plan again for current information."))
             self.refresh_information()
 
-        run_job(lambda _progress: C.plan_summary(recipe, base), done,
+        run_job(lambda _progress: C.plan_summary(recipe, base, fl27), done,
                 lambda tb: done({"error": tb.strip().splitlines()[-1]}))
 
     def apply(self, recipe):

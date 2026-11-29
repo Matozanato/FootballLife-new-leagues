@@ -253,3 +253,74 @@ def numbers(paths):
     if what[0] != "done":
         raise ChildError(what[2])
     return what[1]
+
+
+def _uefa_child(conn, recipe, ranked, excluded, base, folder, preferred, recipe_path, lang):
+    """Read-only planner with the game-specific globals of this process."""
+    _low()
+    try:
+        import os
+        import flpaths
+        import idledger
+        import leaguebuilder as B
+        import siderdir
+        from . import filecache, i18n, qualification_data as Q
+        i18n.set_language(lang)
+        siderdir.PREFERRED = preferred
+        sider = siderdir.find(folder)
+        flpaths.use_game(folder, sider)
+        B.use_game(folder)
+        livecpk = os.path.join(sider, "livecpk") if folder else None
+
+        # Use the same ID pins as Build's plan. In particular, do not copy a
+        # discovered ledger into local history during this read-only check.
+        _path, ledger = idledger.find(recipe, recipe_path, livecpk)
+        previous = ledger["plan"] if ledger is not None else None
+        if ledger is None and livecpk and recipe.get("world"):
+            path = os.path.join(livecpk, recipe["world"], "leaguebuilder-plan.json")
+            try:
+                previous = filecache.json_file(path)
+            except (OSError, ValueError):
+                pass
+
+        def plan_recipe(draft):
+            if ledger is not None:
+                draft = idledger.pinned_recipe(idledger.absolute_ledger(draft, recipe_path), ledger)
+            return B.plan(draft, base, previous)
+
+        conn.send(("done", Q.preflight_uefa(recipe, ranked, excluded, base, B.FL27, plan_recipe)))
+    except (Exception, SystemExit) as exc:
+        conn.send(("raise", str(exc) or type(exc).__name__, traceback.format_exc()))
+    finally:
+        conn.close()
+
+
+def uefa_preflight(recipe, ranked, excluded, base, folder, preferred, recipe_path, lang):
+    """Run UEFA planning off the GUI thread and outside its shared builder state."""
+    ctx = multiprocessing.get_context("spawn")
+    here, there = ctx.Pipe(duplex=False)
+    process = ctx.Process(target=_uefa_child,
+                          args=(there, recipe, ranked, excluded, base, folder, preferred, recipe_path, lang),
+                          daemon=True)
+    try:
+        process.start()
+    except Exception:
+        here.close()
+        there.close()
+        raise
+    there.close()
+    try:
+        try:
+            result = here.recv()
+        except EOFError:
+            process.join()
+            raise RuntimeError("the UEFA planner process stopped (exit code %s)" % process.exitcode)
+        if result[0] == "raise":
+            raise RuntimeError(result[1]) from ChildError(result[2])
+        return result[1]
+    finally:
+        here.close()
+        process.join(10)
+        if process.is_alive():
+            process.kill()
+            process.join()

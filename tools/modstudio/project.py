@@ -66,6 +66,13 @@ def rename_in(recipe, old, new):
     # page's list -- its place in the dragged order is under its name ("o<name>")
     if recipe.get("league_order"):
         recipe["league_order"] = ["o" + new if k == "o" + old else k for k in recipe["league_order"]]
+    if not (old.startswith("g") and old[1:].isdigit()):
+        for field in ("uefa_rank", "uefa_off", "uefa_suppressed"):
+            if field in recipe:
+                recipe[field] = [new if key == old else key for key in recipe[field] or []]
+        if "uefa_seed" in recipe:
+            recipe["uefa_seed"] = [[new, *row[1:]] if isinstance(row, (list, tuple)) and row and row[0] == old else row
+                                   for row in recipe["uefa_seed"] or []]
     for p in (recipe.get("packs") or {}).values():
         p["leagues"] = [new if n == old else n for n in p.get("leagues") or []]
         p["players"] = ["%s/%s" % (new, k.rpartition("/")[2]) if k.rpartition("/")[0] == old else k
@@ -772,7 +779,7 @@ class Project(QObject):
                 changes["europe_first"][key] = keep
                 effects["qualification"].append(dict(B.EUROPE_FIRST).get(key, key))
         ranked_leagues = {name for name in names if not (name.startswith("g") and name[1:].isdigit())}
-        for key in ("uefa_rank", "uefa_off", "uefa_seed"):
+        for key in ("uefa_rank", "uefa_off", "uefa_suppressed", "uefa_seed"):
             rows = recipe.get(key) or []
             keep = []
             for entry in rows:

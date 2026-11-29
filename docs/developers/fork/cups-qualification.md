@@ -14,12 +14,12 @@ base path and request generation before updating a widget.
 
 `qualification_data.py` adapts existing backend metadata into immutable `Source`
 records. The identifier is a recipe key, not an assumed country/regulation mapping.
-There is no new persistent qualification schema:
+Qualification uses these recipe fields:
 
 * original leagues: `game_europe[regulation]`;
 * added top divisions: the existing league's `europe`;
 * eligible associations: `conmebol_associations[country-or-existing-alias]`;
-* UEFA ordering: `uefa_rank`, `uefa_off`, `uefa_seed`;
+* UEFA ordering and access: `uefa_rank`, `uefa_off`, `uefa_seed`, `uefa_suppressed`, `uefa_replaced`;
 * first season: `europe_first.ucl/uel/uecl`.
 
 Each small field has a presence/value pair and an original-value fingerprint in
@@ -43,10 +43,53 @@ versus proposed rows. Confirmation changes only the CUPS draft. Cancel is pure.
 The context is rechecked after the modal preview; concurrent edits invalidate the
 proposal rather than overwriting them.
 
-UEFA delegates ranking and assignment to `uefakey.ranked/apply`. The optional
-preloaded candidates parameter avoids another database scan; the access algorithm
-is unchanged. Conference places are not newly assigned while disabled, and saved
-inactive places remain stored.
+### UEFA capacity policy
+
+1. The UEFA key supplies the initial allocations in the displayed ranking
+   order, including its existing redistribution from missing ranks. Keep
+   unrelated allocations and inactive Conference places. They reserve their
+   domestic positions. If a key position is taken, use the first free eligible
+   league position. The key allocates a league position when there is no cup.
+   A retained cup-winner entry keeps position zero and the league reference
+   that the game uses to cascade the place when the winner already qualifies.
+2. Opening the ranking, restoring UEFA's order, or changing the order or
+   inclusion schedules a read-only preflight in a separate process. It uses the
+   selected game's tables, Sider and module capabilities, and the same prior
+   plan or ID ledger pins as Build. A source checkout without a module pack
+   checks FL27 region support against the selected Sider's installed caps.
+   Ordinary capacity comes from the planner's access list, its selected format,
+   and its round and league-phase calculations. Shipped access,
+   titleholders, unrelated allocations and any eligible first-round fallback
+   consume their usual room. The existing Conference-to-Europa transfer rule
+   runs as part of each composition.
+3. When a route is full, reduce ranked entries competing for that route. Prefer
+   removing an additional league position before a domestic cup winner, and
+   remove a champion last. Within each class, reduce the weakest association
+   first and then the highest numeric domestic position. Recompose after every
+   reduction so format changes, redirects and transfers use current data.
+4. Retry the reduced entries in that priority order, champions first, then cup
+   winners, then other positions. Within each class, try the strongest
+   association and lowest numeric position first. Keep a retry only when the whole
+   composed field still fits. This restores eligible key entries as room allows.
+   The ranking introduces no additional quotas. Fixed overflow blocks confirmation.
+5. Review the fitted proposal and apply it to the CUPS draft. The ranking
+   withholds totals and disables Apply while preflight is pending or failed.
+   Reordering or changing inclusion invalidates the previous check. Search
+   filters the view. The Review tab records reductions, transfers, and planned
+   entry routes. Ordinary routes
+   describe capacity before club results. First-season lists and July-round
+   availability can change who enters, so the check reports separate bounds for
+   the saved first-season picks and keeps those settings intact.
+
+Unchecking a source writes its key to `uefa_suppressed`. The access composer
+suppresses its ordinary domestic UEFA entries and the builder skips it when
+adding first-round fallback champions. The `uefa_replaced` field records original
+game leagues managed by Ranking, including included leagues whose assigned
+rows were reduced to zero. Older worlds with an absent or empty game override
+retain its original behavior. Continental titleholders keep their separate
+access. Native runtime reserve top-ups can still draw an excluded league in
+exceptional cases such as vacant or unresolvable places.
+
 
 CONMEBOL now uses the fixed association action documented below. Its toolbar
 never opens the ranking dialog or calls the ranking generator. The older pure
@@ -59,12 +102,10 @@ enlarge a generated field; Check Current Competition Plan remains authoritative.
 
 ## Existing engine limitations
 
-The native `game_europe()` replacement marker is created only when an override
-touches a native destination. Empty or generated-cup-only overrides retain native
-access. The editor explains and counts this; it cannot promise that excluding an
-original source removes native places. No engine behavior was changed to hide this
-limitation. Original Libertadores details include executable-managed access which
-cannot always be represented as fixed league positions.
+Ordinary manual empty or generated-cup-only `game_europe` overrides keep
+native access. Explicit UEFA Ranking suppression uses the access list mechanism
+described above. Original Libertadores details include executable-managed
+access that cannot always be represented as fixed league positions.
 
 Modern mode disables native South American Libertadores access and requires the
 complete package. With modern mode off, the world builds the classic Copa

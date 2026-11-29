@@ -3,14 +3,18 @@ dash for the game's clubs in a league of yours -- Zamora, Deportivo Tachira in t
 as the world holds only the crests Build drew). Looked for as the game does: in the folders
 sider.ini switches on (a crest pack first), then in the game's own .cpk files (download, then
 Data, newest first). What comes out of a .cpk is kept in %APPDATA%\FL26ModStudio\cache\crests,
-so it is read once."""
-import glob, os, re, threading
+so it is read once. Country flags share the archive indexes and use a separate image cache."""
+import glob, hashlib, io, os, re, threading
+
+from . import filecache
 
 FLAG = "common/render/symbol/flag/"
 # licensed, its light version (a club with only light and dark ones: 1600 Spezia, B221), then the game's own
 NAMES = ("e_%06d_r_l.png", "e_%06d_r.png", "e_%06d_r_w_l.png", "e_%06d_r_w.png", "e_%06d_f_l.png", "e_%06d_f.png")
 CACHE = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "FL26ModStudio", "cache", "crests")
 _toc, _lock = {}, threading.Lock()
+_flag_lock = threading.Lock()
+FLAG_CACHE = os.path.join(os.path.dirname(CACHE), "flags")
 
 
 def _roots(sider_dir):
@@ -33,14 +37,15 @@ def _cpks(folder):
 
 
 def _names(cpk):
+    stamp = filecache.stamp(cpk)
     with _lock:
-        if cpk not in _toc:
+        if cpk not in _toc or _toc[cpk][0] != stamp:
             import cpkread
             try:
-                _toc[cpk] = set(cpkread.names(cpk))
+                _toc[cpk] = stamp, set(cpkread.names(cpk))
             except (OSError, ValueError, KeyError, IndexError):
-                _toc[cpk] = set()
-        return _toc[cpk]
+                _toc[cpk] = stamp, set()
+        return _toc[cpk][1]
 
 
 def crest(game, tid, cache=CACHE):
@@ -72,3 +77,100 @@ def crest(game, tid, cache=CACHE):
                 p = os.path.join(cache, *rel.split("/"))
                 return p if os.path.isfile(p) else None
     return None
+
+
+def _flag_rels(fid):
+    return [FLAG + "flag_%s%s.png" % (ident, size)
+            for size in ("", "_l", "_ll") for ident in dict.fromkeys(("%03d" % fid, str(fid)))]
+
+
+def _flag_preview(path):
+    """Small transparent PNG for a GUI icon. This can be decoded off the GUI thread."""
+    from PIL import Image
+
+    def read():
+        with Image.open(path) as source:
+            image = source.convert("RGBA")
+            bounds = image.getchannel("A").getbbox()
+            if not bounds:
+                return None
+            image = image.crop(bounds)
+            image.thumbnail((48, 32), Image.Resampling.LANCZOS)
+            data = io.BytesIO()
+            image.save(data, "PNG")
+            return data.getvalue()
+
+    try:
+        return filecache.by_files("game-flag-preview", [path], read) if os.path.isfile(path) else None
+    except (OSError, ValueError, Image.DecompressionBombError):
+        return None
+
+
+def country_flags(game, base, countries, world="", custom=None, cache=FLAG_CACHE):
+    """Resolve country names to flag icons. Run in a worker. Empty results use the caller's fallback.
+
+    `countries` maps names to known Country.bin IDs, or 0 when the name needs resolving.
+    `custom` supplies source pictures from the current recipe, keyed by country name.
+    """
+    import mkflags
+
+    def read_countries():
+        try:
+            return mkflags.countries(mkflags.table("Country", [base]))
+        except (OSError, ValueError, SystemExit):
+            return {}
+
+    cty = filecache.by_files("flag-countries", [os.path.join(base, "Country.bin")], read_countries) if base else {}
+    folder = getattr(game, "folder", "") or ""
+    sider = getattr(game, "sider_dir", "") or ""
+    livecpk = getattr(game, "livecpk_dir", "") or ""
+    wdir = os.path.join(livecpk, world) if livecpk and world and world == os.path.basename(world) else ""
+    roots = ([wdir] if wdir else []) + (_roots(sider) if sider else []) + ([folder] if folder else [])
+    custom = custom or {}
+    pictures, missing = {}, {}
+    for name, known_id in countries.items():
+        photo = _flag_preview(custom[name]) if custom.get(name) else None
+        if photo:
+            pictures[name] = photo
+            continue
+        fid = mkflags.by_name(cty, name) or known_id
+        if not fid:
+            continue
+        rels = _flag_rels(fid)
+        photo = next((image for root in roots for rel in rels
+                      if (image := _flag_preview(os.path.join(root, *rel.split("/"))))), None)
+        if photo:
+            pictures[name] = photo
+        else:
+            missing[name] = rels
+    if not missing or not folder or not os.path.isdir(folder):
+        return pictures
+
+    archives = _cpks(folder)
+    identity = repr((os.path.normcase(os.path.abspath(folder)), archives, filecache.stamps(archives)))
+    destination = os.path.join(cache, hashlib.sha256(identity.encode()).hexdigest()[:20])
+    # One extraction per archive for the whole batch. Reuse the crest loader's cached TOCs.
+    with _flag_lock:
+        def read_missing():
+            for name, rels in list(missing.items()):
+                image = next((data for rel in rels
+                              if (data := _flag_preview(os.path.join(destination, *rel.split("/"))))), None)
+                if image:
+                    pictures[name] = image
+                    del missing[name]
+
+        read_missing()
+        for archive in archives:
+            if not missing:
+                break
+            names = _names(archive)
+            found = {rel for rels in missing.values()
+                     if (rel := next((path for path in rels if path in names), None))}
+            if found:
+                import cpkread
+                try:
+                    cpkread.extract(archive, destination, sorted(found))
+                except (OSError, ValueError, KeyError, IndexError):
+                    continue
+                read_missing()
+    return pictures

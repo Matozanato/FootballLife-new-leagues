@@ -174,7 +174,8 @@ def caps_wide(path):
     """does the caps set at `path` (fl26caps*.lua) carry this step? The league builder hands out
     regions past 127 only when it does."""
     try:
-        src = open(path, encoding="utf-8", errors="replace").read()
+        with open(path, encoding="utf-8", errors="replace") as caps:
+            src = caps.read()
     except OSError:
         return False
     want = '{va=0x%x, old="%s", new="%s"' % (PARSER, PARSER_OLD, PARSER_NEW)
