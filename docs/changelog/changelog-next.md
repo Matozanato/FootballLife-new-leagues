@@ -27,7 +27,9 @@ released; until then this page only collects what is done and tested.
   hold Windows paths (`_FL26Megapack\League\Club`), and on a Mac Mod Studio looked for that whole
   text as one folder name. Every real kit and every scoreboard was "no folder, skipped", their
   lines went, and the Build then deleted the real kits' folders. Those paths now take the Mac's
-  separator; on Windows nothing changes. Unit-tested (a Mac's paths emulated), not on a Mac.
+  separator; on Windows nothing changes. The same for home stadiums (Stadium Server): on a Mac
+  every stadium of the library was "no folder ..., skipped". Unit-tested (a Mac's paths emulated),
+  not on a Mac.
 
 - **Club World Cup of 32: no more national-team matches in the middle of the cup.** The cup was
   always played on the same June days, and the June international window fell among them: in

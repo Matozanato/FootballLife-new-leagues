@@ -33,6 +33,22 @@ EDITS = "fl26stadiums.json"                  # livecpk\<world>\: the stadiums pi
 LINE = re.compile(r"^\s*(#\s*)?(\d+)\s*,")
 
 
+def disk_path(*parts):
+    r"""os.path.join for a stadium folder of a map line ("Region\Stadium", as Stadium Server reads it,
+    also in CrossOver): on a system whose separator is "/" a backslash is part of a file name, and a
+    Mac (cicciopoli 29.11.2026, Mod Studio from source, FL 2027 in CrossOver) found no stadium of the
+    library -- "no folder Serbia\Gradski Stadion Novi Pazar in the stadium-server library, skipped".
+    lbservers.disk_path, here too (lbservers imports this module). On Windows os.path.join"""
+    if os.sep == "\\":
+        return os.path.join(*parts)
+    return os.path.join(*[str(p).replace("\\", os.sep) for p in parts])
+
+
+def last_part(rel):
+    """the stadium's own folder name of a line's folder, "\\" or "/" between its parts, on any system"""
+    return str(rel).replace("/", "\\").rstrip("\\").rsplit("\\", 1)[-1]
+
+
 def _ids(d, pat):
     try:
         return sorted({m.group(1) for n in os.listdir(d) for m in [re.fullmatch(pat, n, re.I)] if m})
@@ -67,9 +83,9 @@ def find(lib, folder):
     then plays where the game puts it, as without Mod Studio (0.2.4: a modpack's 502 home
     stadiums are of the maker's stadium pack, a player may have another one)"""
     folder = folder.strip().strip("\\/")
-    if folder and os.path.isdir(os.path.join(lib, folder)):
+    if folder and os.path.isdir(disk_path(lib, folder)):
         return folder
-    base = os.path.basename(folder.replace("/", "\\")).lower()
+    base = last_part(folder).lower()
     if not base or not os.path.isdir(lib):
         return None
     for region in sorted(os.listdir(lib)):
@@ -273,7 +289,7 @@ def suggest(pl, lib, edits=None):
     def one(found):
         # the same stadium in two regions (England\Anfield, Konami\Anfield) is one: the first
         found = sorted(found, key=str.lower)
-        return found[0] if found and len({os.path.basename(r).lower() for r in found}) == 1 else None
+        return found[0] if found and len({last_part(r).lower() for r in found}) == 1 else None
 
     want = wanted(pl, edits)
     edits = edits or {}
@@ -286,7 +302,7 @@ def suggest(pl, lib, edits=None):
             continue                                   # this PC has it already
         rel = how = None
         if st:
-            for n in (st.get("name"), os.path.basename(str(st.get("folder") or "").replace("/", "\\"))):
+            for n in (st.get("name"), last_part(st.get("folder") or "")):
                 k = stadium_key(n) if n else ""
                 rel = one(by_key.get(k, [])) if k else None
                 if rel:
@@ -297,8 +313,8 @@ def suggest(pl, lib, edits=None):
             rel = one([r for c, r in by_club if c == cw])
             how = "club" if rel else None
         if rel:
-            out[tid] = ({"folder": rel, "slot": stadium_slot(os.path.join(lib, rel)),
-                         "name": (how == "name" and (st or {}).get("name")) or os.path.basename(rel)}, how)
+            out[tid] = ({"folder": rel, "slot": stadium_slot(disk_path(lib, rel)),
+                         "name": (how == "name" and (st or {}).get("name")) or last_part(rel)}, how)
     return out
 
 
@@ -377,7 +393,7 @@ def write(pl, sider, log=print, edits=None):
             continue
         # the slot of the folder on this PC first: the recipe's was read from the maker's folder
         # (or not at all), and a wrong one makes the stadium dark
-        own = stadium_slot(os.path.join(lib, folder))
+        own = stadium_slot(disk_path(lib, folder))
         slot = own or str(st.get("slot") or "").strip()
         if not slot:
             # nothing in the folder names its stadium: Stadium Server's usual slot, said in the log
@@ -386,7 +402,7 @@ def write(pl, sider, log=print, edits=None):
                 "model folder), served as 009" % (tid, club, folder))
         if own and str(st.get("slot") or "").strip() and int(own) != int(st["slot"]):
             log("  home stadium of club %d (%s): %s is stadium %s, not %s" % (tid, club, folder, own, st["slot"]))
-        name = str(st.get("name") or "").strip() or os.path.basename(folder)
+        name = str(st.get("name") or "").strip() or last_part(folder)
         mine.append((tid, "%d, %03d, %s, %s   %s %s" % (tid, int(slot), name, folder, TAG, club)))
     taken = {tid for tid, _l in mine}
     for l in rows:
