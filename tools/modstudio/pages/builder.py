@@ -5208,7 +5208,7 @@ class NewLeagues(BuilderPage):
                 self.nl_rel = r
                 self.refill_newlife(name, start)
 
-            run_job(lambda progress: N.Release(folder), done=done,
+            run_job(lambda progress: N.Release(folder, self.app.game.folder if self.app.game else None), done=done,
                     failed=lambda tb: (self.app.busy(False), self.nl_missing(name, places)))
             return
         if rel is None or self.project.base is None:
@@ -5704,7 +5704,7 @@ class NewClubs(BuilderPage):
                 self.nl_rel = r
                 self.newlife_club()
 
-            run_job(lambda progress: N.Release(folder), done=done,
+            run_job(lambda progress: N.Release(folder, self.app.game.folder if self.app.game else None), done=done,
                     failed=lambda tb: (self.app.busy(False), error(self, "NewLife club", tb.strip().splitlines()[-1])))
             return
         used = {str(int(i)) for x in self.project.recipe["leagues"] for i in (x.get("newlife") or {}).get("clubs") or []
@@ -5728,6 +5728,7 @@ class NewClubs(BuilderPage):
             return
         put = elsewhere = 0
         try:
+            rel.require_runtime(d.picked)
             for j, cid in enumerate(d.picked):
                 elsewhere += N.put_club(self.project.recipe, rel, L, k + j, cid, game)[1]
                 put += 1
@@ -5739,7 +5740,9 @@ class NewClubs(BuilderPage):
         text = _("%d NewLife clubs put in %s.") % (put, L["name"])
         if elsewhere:
             text += " " + _("%d of their players stay out: another of your leagues has them.") % elsewhere
-        self.say(text + " " + _("Build again and start a new career."), "ok")
+        skipped = N.Runtime.notices(self.project.recipe)
+        self.say(text + " " + _("Build again and start a new career.")
+                 + ("\n" + "\n".join(skipped) if skipped else ""), "ok")
 
     def can_new_here(self):
         """New club here only on a place a club of the game holds (B58: on a new club's place it did

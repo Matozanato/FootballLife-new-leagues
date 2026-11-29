@@ -385,6 +385,8 @@ cpk.root in sider.ini (siderroot.py) and the world file copied to modules\. chec
 sider.log after a start and says, module by module, whether the world file was taken.
 """
 import bigjson
+import newlife_catalog as Catalog
+import newlife_runtime as NewLifeRuntime
 import contextlib, copy, glob, io, json, os, re, shutil, struct, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -1099,10 +1101,13 @@ def id_mask_clash(have):
     """the ids of the new-club block whose id & ID_MASK is a game club's: a new club never gets one"""
     seen = {t & ID_MASK for t in have}
     return {t for t in range(max(have) + 1 if have else 1, CLUB_ID_MAX + 1) if t & ID_MASK in seen}
-# a club from the NewLife Database (the league's "newlife": {"clubs": [id, ...]}, which Mod
-# Studio's NewLife page writes) keeps its NewLife id, one id in every mod that uses the database;
-# kits for them are named <id & 0x23fff>_SDN_ (mkkits.kit_key)
-NEWLIFE_TEAMS = (98304, 114687)
+# These are Studio catalog keys. Only allocated world IDs reach game tables.
+NEWLIFE_TEAMS = Catalog.CLUBS
+
+
+def newlife_key_kind(value):
+    return Catalog.kind(value, CLUB_ID_MAX)
+
 MARK = "fl26world.txt"                   # a folder holding one was built by this; nothing else is replaced
 
 # the modules that read the world file, and the line each logs when it does (sider.log)
@@ -1764,7 +1769,7 @@ def game_others(base, leagues):
 # world made editable again builds the same (0.2.4, editing a ready world)
 RECIPE_SETTINGS = ("game_europe", "uefa_seed", "uefa_rank", "uefa_off", "uefa_suppressed", "uefa_replaced", "europe_first", "game_cups", "preseason_cups",
                    "ccup_names", "ccup_logos", "caf_super_cup", "caf_super_cup_logo", "cup_draw",
-                   "country_order", "game_seasons", "saudi_august", "newlife_ids", "newlife_game",
+                   "country_order", "game_seasons", "saudi_august", "newlife_ids", "newlife_game", "newlife_requirements", "newlife_safety",
                    "league_order", "packs", "conmebol", "conmebol_associations", "samerica_super_cup",
                    "samerica_super_cup_logo", "samerica_super_cup_first", "sudamericana_calendar",
                    "conmebol_days",
@@ -2243,12 +2248,9 @@ def recipe_from_plan(pl, base):
         rec["in_game_league_navigation"] = "classic"
     # every NewLife club keeps the world id it was built with, whatever is added or taken out
     # in front of it (newlife_tids); a pin of a club no longer in the world stays as it was
-    nlt = next((p["newlife_tid"] for p in (pl.get("leagues") or []) + (pl.get("others") or [])
-                if p.get("newlife_tid")), None) or {}
+    nlt = previous_newlife_pins(pl)
     if nlt:
-        pins = dict(rec.get("newlife_ids") or {})
-        pins.update({str(k): int(v) for k, v in nlt.items()})
-        rec["newlife_ids"] = pins
+        rec["newlife_ids"] = dict(nlt, **(rec.get("newlife_ids") or {}))
     return rec
 
 
@@ -3841,6 +3843,7 @@ def group_world_lines(pl):
 def plan(recipe, base, prev=None):
     """the plan of `recipe`; `prev` is the plan of the world's last Build, whose ids the
     leagues built then keep (prev_pins)"""
+    check_newlife_runtime(recipe, base)
     if "concacaf" in recipe:
         try:
             if recipe["concacaf"] is None:
@@ -4570,11 +4573,7 @@ def plan(recipe, base, prev=None):
     # review 18.11.2026: a NewLife club the last Build had keeps that id when the recipe has no pin of
     # it (a Build from the command line writes none); a club new to the recipe steps round every id
     # an earlier Build gave (new_avoid), so it never takes the id of a club that left
-    nl_pins = {}
-    for q in (prev or {}).get("leagues") or []:
-        for k, v in ((q or {}).get("newlife_tid") or {}).items() if isinstance(q, dict) else ():
-            if str(k).strip().isdigit() and isinstance(v, int):
-                nl_pins.setdefault(str(k).strip(), v)
+    nl_pins = previous_newlife_pins(prev)
     nl_pins.update({str(k): v for k, v in (full.get("newlife_ids") or {}).items()})
     nlt, free_ids = newlife_tids(full.get("leagues") or [], base, nl_pins, new_avoid=used_tids(prev))   # #90 / #88
     for p in out + others:
@@ -5039,6 +5038,27 @@ def game_club_checks(out, base, errs=None):
             g["swap"] = sid
 
 
+def previous_newlife_pins(prev):
+    """Recover pins by catalog identity, including swaps built by an older reader."""
+    explicit, migrated = {}, {}
+    for q in (prev or {}).get("leagues") or []:
+        if not isinstance(q, dict):
+            continue
+        for key, tid in (q.get("newlife_tid") or {}).items():
+            cid = Catalog.decimal(key)
+            if newlife_key_kind(cid) is not None and type(tid) is int:
+                explicit.setdefault(str(cid), tid)
+        for value, tid in zip((q.get("newlife") or {}).get("clubs") or [], q.get("teams") or []):
+            cid = Catalog.decimal(value)
+            category = newlife_key_kind(cid)
+            if category in ("swap", "legacy_game") and type(tid) is int and cid != tid:
+                key = str(cid)
+                prior = migrated.setdefault(key, tid)
+                if prior != tid:
+                    raise BuildError(f"Conflicting previous world IDs for swapped NewLife club {key}.")
+    return dict(migrated, **explicit)
+
+
 def newlife_tids(leagues, base, pins=None, avoid=(), new_avoid=()):
     """({NewLife club id: world id}, free ids left in the new-club block) for every NewLife club
     of the recipe's leagues that is built as a new club. Counting up after the ids the builder
@@ -5056,6 +5076,11 @@ def newlife_tids(leagues, base, pins=None, avoid=(), new_avoid=()):
     taken = set(have)
     clash = id_mask_clash(have)
     rows = []
+    catalog_seen = set()
+    native_clubs = {int.from_bytes(raw[o + W.T_ID:o + W.T_ID + 4], "little")
+                    for o in range(0, len(raw), W.T_REC) if not raw[o + T_NATIONAL] & 0x80}
+    known_pins = {Catalog.decimal(k) for k in (pins or {})}
+    explicit_world = {}
     for L in leagues:
         n = int(L.get("clubs") or 0)
         gc = set()
@@ -5065,17 +5090,39 @@ def newlife_tids(leagues, base, pins=None, avoid=(), new_avoid=()):
             except (TypeError, ValueError, AttributeError):
                 pass
         ids = [int(x) if str(x or "").strip().isdigit() else None for x in (L.get("club_ids") or [])][:n]
-        nl = [int(x) if str(x or "").strip().isdigit() else None
-              for x in ((L.get("newlife") or {}).get("clubs") or [])][:n]
+        nl = []
+        for k, value in enumerate(((L.get("newlife") or {}).get("clubs") or [])[:n]):
+            if value in (None, "", 0, "0") and not isinstance(value, bool):
+                nl.append(None)
+                continue
+            cid = Catalog.decimal(value)
+            category = newlife_key_kind(cid)
+            if category is None:
+                raise BuildError(f"Unsupported NewLife club ID {value!r} in {L.get('name', 'league')}.")
+            if category == "swap" and cid - Catalog.SWAP_KEY not in native_clubs and cid not in known_pins:
+                raise BuildError(f"Unrecognized swapped NewLife club ID {cid} in {L.get('name', 'league')}.")
+            if category == "legacy_game" and k in gc:
+                # Legacy recipes can repeat the native club ID in this slot.
+                nl.append(None)
+                continue
+            if category:
+                if cid in catalog_seen:
+                    raise BuildError(f"Duplicate NewLife catalog club ID {cid} in this world.")
+                if k in gc:
+                    raise BuildError(f"NewLife catalog club ID {cid} also has a native club at its slot.")
+                catalog_seen.add(cid)
+                if k < len(ids) and ids[k]:
+                    explicit_world[cid] = ids[k]
+            nl.append(cid)
         rows.append((n, gc, ids + [None] * (n - len(ids)), nl + [None] * (n - len(nl))))
         taken |= {t for t in ids if t}
     top = max(have) if have else 0
     nxt = top + 1
-    present = {x for _n, _gc, _ids, nl in rows for x in nl if x is not None}
-    pinned = {}                                 # NewLife id -> its pinned world id, one club per id
+    present = catalog_seen
+    pinned = dict(explicit_world)               # explicitly assigned world IDs take priority
     for k, v in sorted((pins or {}).items(), key=lambda kv: str(kv[0])):
         k, v = int(k) if str(k).isdigit() else None, int(v) if str(v).isdigit() else None
-        if k in present and v and top < v <= CLUB_ID_MAX and v not in taken and v not in pinned.values():
+        if k in present and k not in pinned and v and top < v <= CLUB_ID_MAX and v not in taken and v not in pinned.values():
             pinned[k] = v
     taken |= set(pinned.values())
     # ids that belonged to another club: a pin of a club not in the recipe now, an id of an
@@ -5113,7 +5160,7 @@ def newlife_tids(leagues, base, pins=None, avoid=(), new_avoid=()):
         return v
 
     def is_newlife(nl, k):
-        return k < len(nl) and nl[k] is not None and NEWLIFE_TEAMS[0] <= nl[k] <= NEWLIFE_TEAMS[1]
+        return k < len(nl) and newlife_key_kind(nl[k]) is not None
 
     for n, gc, ids, nl in rows:                 # the builder's own clubs first
         for k in range(n):
@@ -7871,8 +7918,36 @@ def write_managers(pl, base, db, raw, min_id, game, world, log=print):
     return bytearray(teams)
 
 
+def check_newlife_runtime(recipe, base):
+    if not NewLifeRuntime.expected_policy(recipe):
+        return
+    import mkflags
+    import lbplayers
+    countries = {str(fid) for fid in mkflags.countries(mkflags.table("Country", [base]))}
+    db = lbplayers.Squads(base)
+    def native_matches(target, name):
+        pid = int(target)
+        return pid in db.index and lbplayers.same_player(name, db.name(pid))
+    try:
+        NewLifeRuntime.check_recipe(recipe, valid_countries=countries, native_matches=native_matches)
+    except ValueError as e:
+        raise BuildError(str(e)) from e
+
+
 def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=None, keep_old=None,
           before_swap=None):
+    settings = pl.get("settings") or {}
+    runtime_recipe = {k: v for k, v in settings.items() if k in ("newlife_safety", "newlife_requirements", "newlife_game")}
+    runtime_recipe.update({k: pl.get(k) for k in ("leagues", "others", "players")})
+    check_newlife_runtime(runtime_recipe, base)
+    for notice in NewLifeRuntime.notices(runtime_recipe):
+        log(notice)
+    required =((pl.get("settings") or {}).get("newlife_requirements") or {}).get("min_game")
+    if required:
+        try:
+            Catalog.check_game(game, required)
+        except ValueError as e:
+            raise BuildError(str(e)) from e
     require_competition_runtime(pl)
     check_concacaf_runtime(pl)
     flpaths.use_game(game, siderdir.find(game))   # the exe readers (caltab, region headings) look here
@@ -8072,15 +8147,21 @@ def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=
         r = bytearray(proto)
         ids = p.get("club_ids") or []
         nl = (p.get("newlife") or {}).get("clubs") or []
+        key = nl[k] if k < len(nl) else None
+        category = newlife_key_kind(key)
+        if category is None and (isinstance(key, bool) or key not in (None, "", 0, "0")):
+            raise BuildError(f"Unsupported NewLife club ID {key!r} in {p['name']}.")
         if k < len(ids) and ids[k]:
             tid = ids[k]                   # checked by plan(): free, in the block
-        elif k < len(nl) and nl[k] is not None and NEWLIFE_TEAMS[0] <= nl[k] <= NEWLIFE_TEAMS[1] and nl[k] not in have:
+        elif category is not None:
+            cid = Catalog.decimal(key)
             # 0.1.8 (#90 / #88): a NewLife Database club gets a world id of its own, the one
             # plan() gave it; the NewLife id is only how the recipe names the club
-            tid = (p.get("newlife_tid") or {}).get(nl[k])
+            mapping = p.get("newlife_tid") or {}
+            tid = mapping.get(cid, mapping.get(str(cid)))
             if tid is None:
                 raise BuildError("%s, club %d: no world id for the NewLife club %d"
-                                 % (p["name"], k + 1, nl[k]))
+                                 % (p["name"], k + 1, cid))
         elif pinned_tid(p, k):
             tid = pinned_tid(p, k)
         else:

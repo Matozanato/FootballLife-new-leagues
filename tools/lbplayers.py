@@ -1138,6 +1138,9 @@ def check_edit(ch):
         elif k == "id":
             if not (v.isdigit() and 1 <= int(v) <= PID_MAX):
                 err.append("player id %r is not 1-%d" % (v, PID_MAX))
+        elif k in ("newlife_runtime", "newlife_native", "newlife_identity_name"):
+            # Validated with the Format 2 recipe admission data before planning or Build.
+            continue
         elif k in ("newlife_id", "birth_date"):        # who he is (IDENT): Build keeps his id by it
             if len(v) > 32:
                 err.append("%s %r is too long" % (k, v))

@@ -10,9 +10,12 @@ anywhere but the recipe the person builds -- and the crests and league logos a r
 carry (crests/<club id>.png, logos/*.png named in newlife.json's league_logos, 1.2 on), which
 are unpacked to %APPDATA%\\FL26ModStudio\\newlife\\<version> for the recipe to point at.
 """
-import collections, csv, glob, io, json, os, re, zipfile
+import collections, contextlib, csv, glob, io, json, os, re, zipfile
 
 import crestmatch
+import newlife_catalog as Catalog
+import newlife_runtime as Runtime
+from . import VERSION
 import leaguebuilder as B
 import lbplayers as P
 
@@ -20,7 +23,7 @@ FILES = ("players.csv", "clubs.csv", "newlife.json")
 PART = "NewLife-*.zip"
 # the key a club of the release goes by while a swapped twin has its id (Release._swap): the
 # NewLife id plus this, above any NewLife id, and the same every time (a world keeps it)
-SWAP_KEY = 900000
+SWAP_KEY = Catalog.SWAP_KEY
 CACHE = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "FL26ModStudio", "newlife")
 
 
@@ -29,13 +32,26 @@ class Error(Exception):
 
 
 def parts_in(folder):
-    return sorted(glob.glob(os.path.join(folder, PART)))
+    return sorted(path for pattern in (PART, "NewLife-*.newlife")
+                  for path in glob.glob(os.path.join(folder, pattern)))
+
+
+def manifest_name(names):
+    found = [n for n in ("newlife.json", Catalog.V2_MANIFEST) if n in names]
+    if len(found) != 1:
+        raise Error("A NewLife part must have exactly one supported manifest.")
+    return found[0]
+
+
+def plain_release(folder):
+    return (all(os.path.isfile(os.path.join(folder, f)) for f in FILES[:2])
+            and any(os.path.isfile(os.path.join(folder, f)) for f in (FILES[2], Catalog.V2_MANIFEST)))
 
 
 def find(folder):
     """the folder in or under `folder` (a download is often unpacked one level deeper) with a
     whole release or with parts"""
-    ok = lambda d: all(os.path.exists(os.path.join(d, f)) for f in FILES) or parts_in(d)
+    ok = lambda d: plain_release(d) or parts_in(d)
     if ok(folder):
         return folder
     for d in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
@@ -48,28 +64,39 @@ def find(folder):
 def _sources(where):
     """[(label, open(name) -> text file, [picture names], read(name) -> bytes)] -- the whole
     release, or every part"""
-    if all(os.path.exists(os.path.join(where, f)) for f in FILES):
+    if plain_release(where):
         pics = ["%s/%s" % (d, f) for d in ("crests", "logos") if os.path.isdir(os.path.join(where, d))
                 for f in sorted(os.listdir(os.path.join(where, d))) if f.lower().endswith(".png")]
-        return [("", lambda n: open(os.path.join(where, n), encoding="utf-8", newline=""), pics,
+        return [("", manifest_name(os.listdir(where)), lambda n: open(os.path.join(where, n), encoding="utf-8", newline=""), pics,
                  lambda n: open(os.path.join(where, n), "rb").read())]
+    @contextlib.contextmanager
+    def open_part(path, name):
+        with zipfile.ZipFile(path) as archive, io.TextIOWrapper(
+                archive.open(name), encoding="utf-8", newline="") as stream:
+            yield stream
+
+    def read_picture(path, name):
+        with zipfile.ZipFile(path) as archive:
+            return archive.read(name)
+
     out = []
     for zp in parts_in(where):
         try:
-            z = zipfile.ZipFile(zp)
-            missing = [f for f in FILES if f not in z.namelist()]
+            with zipfile.ZipFile(zp) as archive:
+                names = archive.namelist()
         except (zipfile.BadZipFile, OSError) as e:
-            raise Error("%s is not a NewLife part (%s) -- download it again" % (os.path.basename(zp), e))
+            raise Error(f"{os.path.basename(zp)} is not a NewLife part: {e}") from e
+        missing = [f for f in FILES[:2] if f not in names]
         if missing:
-            raise Error("%s is not a NewLife part: no %s" % (os.path.basename(zp), ", ".join(missing)))
-        pics = [n for n in z.namelist() if n.split("/")[0] in ("crests", "logos") and n.lower().endswith(".png")]
-        out.append((os.path.basename(zp), lambda n, z=z: io.TextIOWrapper(z.open(n), encoding="utf-8", newline=""),
-                    pics, lambda n, z=z: z.read(n)))
+            raise Error(f"{os.path.basename(zp)} is not a NewLife part: no {', '.join(missing)}")
+        pics = [n for n in names if n.split("/")[0] in ("crests", "logos") and n.lower().endswith(".png")]
+        out.append((os.path.basename(zp), manifest_name(names),
+                    lambda n, path=zp: open_part(path, n), pics, lambda n, path=zp: read_picture(path, n)))
     return out
 
 
 class Release:
-    def __init__(self, folder):
+    def __init__(self, folder, game=None):
         where = find(folder)
         if not where:
             raise Error("no NewLife Database here: put the NewLife-....zip parts you downloaded in one folder "
@@ -90,9 +117,40 @@ class Release:
         self.held = set()                         # twins the world has as new clubs already (use_recipe)
         self.gone = set()                         # game clubs whose place the world gave away (use_recipe)
         versions = set()
-        for label, opener, pics, read in _sources(where):
-            with opener("newlife.json") as f:
+        self.requirements = None
+        self.runtime_policy = None
+        self.runtime_players = {}
+        self.runtime_clubs = {}
+        self.native_claims = {}
+        self._runtime_ids = set()
+        self._claimed_native = set()
+        first = True
+        for label, manifest, opener, pics, read in _sources(where):
+            with opener(manifest) as f:
                 m = json.load(f)
+            try:
+                required = Catalog.compatibility(m, manifest, VERSION)
+                if required and game is not None:
+                    Catalog.check_game(game, required["min_game"])
+            except ValueError as e:
+                raise Error(str(e)) from e
+            if not first and self.requirements != required:
+                raise Error("NewLife parts declare different compatibility requirements.")
+            policy = m.get("runtime_safety")
+            if policy is not None and (not required or type(policy) is not int or policy != Runtime.VERSION
+                                       or Catalog.version(required["min_reader"]) < Catalog.version(Runtime.MIN_READER)):
+                raise Error("Invalid NewLife runtime safeguard declaration.")
+            if not first and self.runtime_policy != policy:
+                raise Error("NewLife parts declare different runtime safeguard revisions.")
+            self.runtime_policy = policy
+            self.requirements, first = required, False
+            legacy_ids = m.get("legacy_club_ids", [])
+            if required and (not isinstance(legacy_ids, list)
+                             or any(type(i) is not int or B.newlife_key_kind(i) != "legacy_game" for i in legacy_ids)
+                             or len(set(legacy_ids)) != len(legacy_ids)):
+                raise Error("Invalid historical native club IDs in the NewLife manifest.")
+            legacy_ids = set(legacy_ids) if required else set()
+            declared_legacy = set()
             versions.add(m.get("version", "?"))
             self.meta = self.meta or m
             if m.get("part"):
@@ -107,16 +165,114 @@ class Release:
                         lambda n=e["file"], read=read: read(n)
             with opener("clubs.csv") as f:
                 for r in csv.DictReader(f):
-                    self.clubs[r["newlife_id"]] = r
+                    cid = Catalog.decimal(r["newlife_id"])
+                    category = Catalog.kind(cid, B.CLUB_ID_MAX, Catalog.CLUBS if required else Catalog.LEGACY_CLUBS)
+                    if category not in ("catalog", "legacy_game"):
+                        raise Error(f"Unsupported NewLife catalog club ID {r['newlife_id']!r}.")
+                    key = str(cid)
+                    if key in self.clubs:
+                        raise Error(f"Duplicate NewLife catalog club ID {key}.")
+                    if required:
+                        flag = r.get("in_game")
+                        historical = category == "legacy_game" and flag == "0" and cid in legacy_ids
+                        if flag not in ("0", "1") or ((flag == "1") != (category == "legacy_game") and not historical):
+                            raise Error(f"NewLife club {key} is in the wrong ID namespace.")
+                        if historical:
+                            r["legacy_native_identity"] = "1"
+                            declared_legacy.add(cid)
+                    game_id = str(r.get("game_id") or "").strip()
+                    if required and game_id and B.newlife_key_kind(game_id) != "legacy_game":
+                        raise Error(f"NewLife club {key} has invalid native game ID {game_id!r}.")
+                    r["newlife_id"] = key
+                    if self.runtime_policy:
+                        why = Runtime.hold(r, "country")
+                        if why:
+                            self.runtime_clubs[key] = why
+                    self.clubs[key] = r
+            if declared_legacy != legacy_ids:
+                raise Error("Historical native club declarations do not match this part.")
             with opener("players.csv") as f:
                 for r in csv.DictReader(f):
+                    if self.runtime_policy:
+                        why = Runtime.hold(r, "Nationality")
+                        pid = str(r.get("newlife_id") or "").strip()
+                        catalog_key = pid or str(r.get("catalog_hold_key") or "").strip()
+                        if (not catalog_key or catalog_key in self._runtime_ids or
+                            (pid and (Catalog.decimal(pid) is None or int(pid) <= 0 or str(int(pid)) != pid)) or
+                            (not pid and not why)):
+                            raise Error("Missing, invalid or duplicate NewLife player identity.")
+                        self._runtime_ids.add(catalog_key)
+                        if why:
+                            self.runtime_players[catalog_key] = why
+                        game_id = str(r.get("game_id") or "").strip()
+                        if game_id:
+                            if (why or not game_id.isdecimal() or int(game_id) <= 0
+                                or str(int(game_id)) != game_id or game_id in self._claimed_native):
+                                raise Error(f"Held, invalid or duplicate native claim for {r['name']}.")
+                            self.native_claims[pid] = game_id
+                            self._claimed_native.add(game_id)
                     if r.get("club_id"):
+                        cid = Catalog.decimal(r["club_id"])
+                        if Catalog.kind(cid, B.CLUB_ID_MAX, Catalog.CLUBS if required else Catalog.LEGACY_CLUBS) not in ("catalog", "legacy_game"):
+                            raise Error(f"Unsupported NewLife player club ID {r['club_id']!r}.")
+                        r["club_id"] = str(cid)
                         self.squads.setdefault(r["club_id"], []).append(r)
+        del self._runtime_ids, self._claimed_native
         if len(versions) > 1:
             raise Error("the parts in this folder are of different versions (%s): keep one version's parts "
                         "only" % ", ".join(sorted(versions)))
         self._find_twins()
         self._settle()
+
+    def require_runtime(self, clubs=(), league=""):
+        if not self.requirements:
+            return
+        if not self.runtime_policy:
+            raise Error("Open a Format 2 NewLife catalog with runtime admission data before importing.")
+        blocked = {i for i in map(str, clubs) if Runtime.hold(self.clubs.get(i, {}), "country")
+                   and i in self.clubs}
+        if league:
+            blocked.update(i for i, c in self.clubs.items()
+                           if c.get("league", "").strip().casefold() == league.strip().casefold()
+                           and Runtime.hold(c, "country") and not Runtime.country(c.get("country")))
+        if blocked:
+            details = "; ".join(f"{self.clubs[i]['name']} ({Runtime.hold(self.clubs[i], 'country')})"
+                                for i in sorted(blocked))
+            raise Error(f"{league or 'NewLife placement'}: held clubs prevent importing the complete line-up: {details}")
+
+    def eligible(self, row):
+        return not self.runtime_policy or not Runtime.hold(row, "Nationality")
+
+    def skipped(self, cid):
+        return [[r["name"], Runtime.hold(r, "Nationality")] for r in self.squads.get(cid, [])
+                if not self.eligible(r)]
+
+    def runtime_entry(self, entry, cid, skipped):
+        if self.runtime_policy:
+            entry["newlife_club"] = str(cid)
+            entry["newlife_country"] = self.clubs[str(cid)]["country"]
+            if skipped:
+                entry["newlife_skipped"] = skipped
+
+    def runtime_player(self, ch, row):
+        if self.runtime_policy:
+            ch["newlife_runtime"] = "1"
+            ch["newlife_identity_name"] = row["name"]
+            ch["newlife_native"] = str(row.get("game_id") or "").strip()
+
+    def apply_requirements(self, recipe):
+        if self.requirements:
+            self.require_runtime()
+            previous = recipe.get("newlife_requirements") or {}
+            recipe["newlife_requirements"] = {key: max(value, previous.get(key, value), key=Catalog.version)
+                                              for key, value in self.requirements.items()}
+            safety = recipe.setdefault("newlife_safety", {"version": Runtime.VERSION, "players": {},
+                                                           "clubs": {}, "native": {}})
+            safety["players"].update(self.runtime_players)
+            safety["clubs"].update(self.runtime_clubs)
+            safety["clubs"].update({i: Runtime.hold(c, "country") for i, c in self.clubs.items()
+                                    if Runtime.hold(c, "country")})
+            safety["native"].update(self.native_claims)
 
     def _find_twins(self):
         """the clubs clubs.csv's game_id says are the game's (B56: 1.0 made Avai Futebol Clube a new
@@ -135,7 +291,7 @@ class Release:
                 elif cid.isdigit():
                     cand[cid] = str(int(g))
                     self._renum.add(cid)
-            elif g.isdigit() and str(int(g)) != cid and c.get("in_game") != "1" and _game_names(c)                     and self.clubs[str(int(g))].get("in_game") == "1" and _game_names(self.clubs[str(int(g))]):
+            elif g.isdigit() and str(int(g)) != cid and c.get("in_game") != "1" and _game_names(c)                     and (self.clubs[str(int(g))].get("in_game") == "1" or self.clubs[str(int(g))].get("legacy_native_identity")) and _game_names(self.clubs[str(int(g))]):
                 # the game id is a club of the release too, and the names say which one the tables have
                 k = str(SWAP_KEY + int(g))
                 if k not in self.clubs:
@@ -306,16 +462,20 @@ class Release:
                         "strength": round(sum(top) / float(len(top))) if top else 0})
         return sorted(out, key=lambda L: (L["country"], -L["strength"], L["name"]))
 
-    def squad(self, cid, pick=None):
+    def squad(self, cid, pick=None, *, runtime=False):
         """the club's best P.SQUAD players, best first: goalkeepers kept to three. pick: the
         newlife_ids of the players the person chose for it (NewLife > Choose the players, mato
         27.10.), those of them the release still has, best first; none of them left -> the best"""
+        candidates = self.squads.get(cid, [])
+        if runtime:
+            candidates = [r for r in candidates if self.eligible(r)]
         if pick:
             want = {str(i).strip() for i in pick}
-            mine = [r for r in self.squads.get(cid, []) if str(r.get("newlife_id", "")).strip() in want]
-            if mine:
+            mine = [r for r in candidates if str(r.get("newlife_id", "")).strip() in want]
+            if mine or (runtime and any(str(r.get("newlife_id") or r.get("catalog_hold_key") or "") in want
+                                       for r in self.squads.get(cid, []) if not self.eligible(r))):
                 return sorted(mine, key=lambda r: -P.level(r))[:P.SQUAD]
-        rows = sorted(self.squads.get(cid, []), key=lambda r: -P.level(r))
+        rows = sorted(candidates, key=lambda r: -P.level(r))
         gk = [r for r in rows if r.get("Registered Position") == "GK"][:3]
         out = gk + [r for r in rows if r.get("Registered Position") != "GK"]
         return sorted(out[:P.SQUAD], key=lambda r: -P.level(r))
@@ -390,6 +550,8 @@ def game_twin(rel, db, national=()):
         leaves alone (national: the national teams' ids -- without them only a player whose
         every team the release has);
     again one player of the game and one row of the release so."""
+    if rel.requirements:
+        return lambda row: ""  # Format 2 uses producer-corroborated explicit claims only.
     national = frozenset(national or ())
     key = (id(rel), hash(bytes(db.players)), national)   # one release and one set of tables: read once
     if key in _GAME_IDS and _GAME_IDS[key][0] is rel:
@@ -623,10 +785,12 @@ def add_league(recipe, rel, L, legs=2, info=None, custom=False, name=None, more=
         L = regroup(rel, L)
     elif rel.twins:
         L = regroup(rel, L)
+    rel.require_runtime([*L["clubs"], *L.get("in_game", ())], L["name"])
     game = game_clubs(L, info)
     if not B.CLUBS_MIN <= len(L["clubs"]) + len(game) + more <= B.CLUBS_MAX:
         raise Error("%s has %d clubs; a league takes %d to %d" % (L["name"], len(L["clubs"]) + len(game) + more,
                                                                   B.CLUBS_MIN, B.CLUBS_MAX))
+    rel.apply_requirements(recipe)
     name = name or unique_name(recipe, L["name"])
     clubs = sorted(L["clubs"], key=lambda i: rel.clubs[i]["name"].lower())
     taken = set()
@@ -659,7 +823,7 @@ def add_league(recipe, rel, L, legs=2, info=None, custom=False, name=None, more=
     pl = recipe.setdefault("players", {})
     mover, db = _movers(recipe, info, rel)
     proto = db.proto() if db is not None else []
-    league_ovr = [P.level(r) for i in clubs for r in rel.squad(i, picks.get(str(int(i))))]
+    league_ovr = [P.level(r) for i in clubs for r in rel.squad(i, picks.get(str(int(i))), runtime=True)]
     stayed = elsewhere = 0
     for k, i in enumerate(clubs):
         c, s, e = _club_players(rel, i, mover, proto, league_ovr, picks.get(str(int(i))))
@@ -723,7 +887,13 @@ def _movers(recipe, info, rel=None):
         that is kept is left out of the NewLife club: copying him would put the same man at two
         clubs, which is the thing the move exists to prevent. The third value says whether a
         kept player is somebody another league already has."""
+        if rel is not None and not rel.eligible(r):
+            return "keep", None, False
         g = str(r.get("game_id", "")).strip()
+        if rel is not None and rel.runtime_policy and g and (
+            db is None or not g.isdigit() or int(g) not in db.index or not P.same_player(r["name"], db.name(int(g)))
+        ):
+            return "skip", g, False
         if db is not None and not (g.isdigit() and int(g) in db.index and P.same_player(r["name"], db.name(int(g)))):
             g = twin(r)                       # B102: the release has no id for him, the game has him
         if db is None or not g.isdigit() or int(g) not in db.index:
@@ -735,7 +905,7 @@ def _movers(recipe, info, rel=None):
             # a legend of the Classic Teams (or an ML default player) is not the namesake playing
             # in a lower league today: Marcelo, Fernandinho and Nene left Monsters / Titans
             # Classics for Brazilian Serie C/D clubs in the Megapack (08.11.)
-            return "copy", None, False
+            return ("skip", g, False) if rel is not None and rel.runtime_policy else ("copy", None, False)
         if g in taken:
             return "keep", g, True            # an earlier league already has him
         old = [t for t in db.clubs_of.get(int(g), []) if t not in national]
@@ -760,7 +930,7 @@ def stand_in_name(rel, i, n):
     key = (id(rel), league)
     if key not in _NAMES:
         names = [r.get("name", "").split() for j in sorted(rel.clubs, key=str)
-                 if (rel.clubs[j].get("league") or "") == league for r in rel.squad(j)]
+                 if (rel.clubs[j].get("league") or "") == league for r in rel.squad(j, runtime=True)]
         _NAMES[key] = ([x[0] for x in names if len(x) >= 2], [x[-1] for x in names if len(x) >= 2],
                        {" ".join(x) for x in names})
     firsts, lasts, real = _NAMES[key]
@@ -777,12 +947,16 @@ def stand_in_name(rel, i, n):
 SKILLS = [n for n, _b in P.E.SKILLS]
 
 
-def release_fields(r):
-    """the release's values of P.FIELDS for a player row. A row with no skill at all leaves the
-    skills alone: NewLife up to 1.5b6 has all 48 at 0, and written as they were they took every
-    skill from the game's own players (ZZ 17.10.: Messi with none in a NewLife world)"""
+def release_fields(r, *, explicit_skills=False):
+    """Read player edits. Format 2 treats supplied skill zeroes as explicit edits."""
     ch = {f: r[f] for f in P.FIELDS if r.get(f, "") != ""}
-    if all(str(ch.get(s, "0")).strip() in ("0", "") for s in SKILLS):
+    if explicit_skills:
+        for s in SKILLS:
+            value = ch.get(s)
+            if value is None or not str(value).strip():
+                ch.pop(s, None)
+    elif all(str(ch.get(s, "0")).strip() in ("0", "") for s in SKILLS):
+        # Some format 1 releases used all-zero vectors to mean no skill edits.
         for s in SKILLS:
             ch.pop(s, None)
     # Megapack (mato 06.11.): a release with a "shirt" column gives each player his club number
@@ -798,18 +972,23 @@ def _club_players(rel, i, mover, proto, league_ovr, pick=None):
     """(the recipe's players entry for NewLife club i, players kept at their game club, players
     left out because another league has them): its squad from the release (the players picked
     for it, when pick), see add_league"""
-    sq = rel.squad(i, pick)
+    rel.require_runtime([i])
+    skipped = rel.skipped(i)
+    sq = rel.squad(i, pick, runtime=True)
     ed, join = {}, []
     stayed = elsewhere = 0
     for r in sq:
         ch = {"name": r["name"]}              # no order: Build picks the best eleven
-        ch.update(release_fields(r))
+        ch.update(release_fields(r, explicit_skills=rel.requirements is not None))
         ch.update(who(r))
+        rel.runtime_player(ch, r)
         how, g, other = mover(r)
         if how == "move":
             del ch["name"]                    # the game's spelling stays
             join.append(g)
             ed[g] = ch
+        elif how == "skip":
+            skipped.append([r["name"], "stale native claim in selected game tables"])
         elif how == "keep":
             # left out: he is somebody the game already has, at a club that cannot spare
             # him or at a NewLife club of an earlier league. The place stays with the
@@ -827,10 +1006,11 @@ def _club_players(rel, i, mover, proto, league_ovr, pick=None):
     for n in range(len(ed) - len(join), keep):              # prototype players who stay
         if n < len(proto) and want is not None and str(n) not in ed:
             ed[str(n)] = P.at_level(proto[n], want)
-            name = stand_in_name(rel, i, n)
+            name = None if skipped else stand_in_name(rel, i, n)
             if name:
                 ed[str(n)]["name"] = name
     c = {"edits": ed}
+    rel.runtime_entry(c, i, skipped)
     if join:
         c["join"] = join
     if keep < P.SQUAD:
@@ -852,11 +1032,14 @@ def put_club(recipe, rel, x, k, cid, info=None):
     if cid not in rel.clubs and cid in rel.twins:
         raise Error("%s is a club of the game: use Club of the game for it" % rel._twin_rows[cid]["name"])
     c = rel.clubs[cid]
+    rel.require_runtime([cid])
     n = int(x.get("clubs") or 0)
     if not 0 <= k < n:
         raise Error("%s has no club %d" % (x["name"], k + 1))
     if c.get("in_game") == "1":
         raise Error("%s is a club of the game: use Club of the game for it" % c["name"])
+
+    rel.apply_requirements(recipe)
 
     def at(key, v, blank=""):
         lst = list(x.get(key) or [])[:n]
@@ -920,6 +1103,8 @@ def repick(recipe, rel, x, k, pick, info=None):
     cid = rel.now(str(nl["clubs"][k]))
     if cid not in rel.clubs or rel.clubs[cid].get("in_game") == "1":
         raise Error("%s: only a new club's players can be chosen" % x["club_names"][k])
+    rel.require_runtime([cid])
+    rel.apply_requirements(recipe)
     own = str(int(nl["clubs"][k]))
     picks = dict(nl.get("picks") or {})
     if pick:
@@ -1093,7 +1278,7 @@ def lost(recipe, rel, info):
                     and rel.clubs[str(e["id"])].get("in_game") != "1" for e in x.get("game_clubs") or [])]
 
 
-RELEASE_FIELDS = set(P.FIELDS) | {"name"} | set(P.IDENT)   # what a squad from the release sets: the rest is by hand
+RELEASE_FIELDS = set(P.FIELDS) | {"name", "newlife_runtime", "newlife_native", "newlife_identity_name"} | set(P.IDENT)   # what a squad from the release sets: the rest is by hand
 
 
 def _keep_by_hand(c, mine):
@@ -1132,6 +1317,8 @@ def update_league(recipe, rel, x, rows, info=None, keep=None):
     gc_old = {str(e["id"]): e for e in x.get("game_clubs") or []}
     notes = []
     _L, E = lineup(rel, x, rows, keep)
+    rel.require_runtime([*E["clubs"], *E.get("in_game", ())], _L["name"])
+    rel.apply_requirements(recipe)
     keep = keeps_lineup(x) if keep is None else keep
     others = {str(i) for y in recipe["leagues"] if y is not x for i in (y.get("newlife") or {}).get("clubs") or []}
     others |= {str(e["id"]) for y in recipe["leagues"] if y is not x for e in y.get("game_clubs") or []}
@@ -1148,7 +1335,7 @@ def update_league(recipe, rel, x, rows, info=None, keep=None):
     for j in range(old_n):
         g = next((i for i, e in gc_old.items() if int(e.get("at", -1)) == j), None)
         i = old_nl[j] if j < len(old_nl) else ""
-        is_nl = i in rel.clubs or (i.isdigit() and B.NEWLIFE_TEAMS[0] <= int(i) <= B.NEWLIFE_TEAMS[1])
+        is_nl = i in rel.clubs or B.newlife_key_kind(i) in ("catalog", "swap")
         who[j] = ("g", g) if g else ("n", i) if is_nl else ("o", j)
     own = [j for j in range(old_n) if who[j][0] == "o"]
     total = len(E["clubs"]) + len(game_clubs(E, info)) + len(own)
@@ -1403,7 +1590,7 @@ def _game_league_plan(recipe, rel, info):
     return out
 
 
-BRING_KEYS = ("edits", "players", "newlife_game")      # what Bring the game's leagues changes in a recipe
+BRING_KEYS = ("edits", "players", "newlife_game", "newlife_requirements", "newlife_safety")      # what Bring the game's leagues changes in a recipe
 
 
 def bring_start(recipe):
@@ -1421,7 +1608,15 @@ def take_bring(recipe, work, start):
     was put in the recipe after bring_start (start) and that Bring did not set itself stays."""
     for k in BRING_KEYS:
         cur, new = recipe.get(k), work.get(k)
-        if k == "players" and cur:
+        if k == "newlife_safety" and cur:
+            new = cur if new is None else {
+                "version": Runtime.VERSION,
+                **{name: {**cur[name], **new[name]} for name in ("players", "clubs", "native")},
+            }
+        elif k == "newlife_requirements" and cur:
+            new = {key: max(value, (new or {}).get(key, value), key=Catalog.version)
+                   for key, value in cur.items()}
+        elif k == "players" and cur:
             new = {} if new is None else new
             for key, v in cur.items():
                 if key not in start["players"] and key not in new:
@@ -1489,6 +1684,11 @@ def refresh_game_leagues(recipe, rel, info, cids, new_players=True):
     plan then skipped the place as changed by hand, and the game's old club came back under the
     other club's crest (the Worldpack's 44 crests of B126). The change is kept aside, the place
     planned as the game's, and the change put back when the same club comes into it again."""
+    selected = set(cids)
+    for cid, league in _game_targets(rel, info)[0].items():
+        if cid in selected:
+            rel.require_runtime([*league["clubs"], *league["in_game"]], league["name"])
+    rel.apply_requirements(recipe)
     prev = _refresh_record(recipe)["replaced"]
     edc = (recipe.get("edits") or {}).get("clubs") or {}
     aside = {}                                    # team id -> (the club it held, what the person set)
@@ -1508,7 +1708,7 @@ def refresh_game_leagues(recipe, rel, info, cids, new_players=True):
             edc.pop(str(t))
     if "clubs" in (recipe.get("edits") or {}) and not recipe["edits"]["clubs"]:
         recipe["edits"].pop("clubs")
-    plan = [p for p in game_league_plan(recipe, rel, info) if p["cid"] in set(cids)]
+    plan = [p for p in game_league_plan(recipe, rel, info) if p["cid"] in selected]
     ed = recipe.setdefault("edits", {})
     rec = {"version": str(rel.meta.get("version", "")), "swaps": [], "replaced": {}, "clubs": []}
     for p in plan:
@@ -1623,6 +1823,8 @@ def game_scale(rel, db, clubs):
 def _game_squads(recipe, rel, info, squads, new_players=True):
     """the release's squad (rel.squad) for each game club, squads: {team id: release club id};
     new_players=False: see refresh_game_leagues"""
+    rel.require_runtime(squads.values())
+    rel.apply_requirements(recipe)
     db = P.Squads(info["base"])
     national = info.get("national") or set()
     pl = recipe.setdefault("players", {})
@@ -1640,29 +1842,36 @@ def _game_squads(recipe, rel, info, squads, new_players=True):
     cut = {}                                       # game id -> (rating in the release, release club)
     for c, rows in sorted(rel.squads.items()):
         ours = [(int(g), r) for g, r in ((str(r.get("game_id", "")).strip(), r) for r in rows)
-                if g.isdigit() and int(g) in mine]
-        top = {id(r) for r in rel.squad(c)} if ours else ()
+                if g.isdigit() and int(g) in mine and rel.eligible(r)]
+        top = {id(r) for r in rel.squad(c, runtime=True)} if ours else ()
         for g, r in ours:
             if id(r) not in top and P.same_player(r["name"], db.name(g)):
                 cut[str(g)] = (P.level(r), c)
     for t, c in sorted(squads.items()):
         have = [pid for _o, pid, _s, _x in db.by_club.get(t, []) if pid in db.index]
         keep, join, add, ed = [], [], [], {}
-        for r in rel.squad(c):
-            ch = release_fields(r)
+        skipped = rel.skipped(c)
+        for r in rel.squad(c, runtime=True):
+            ch = release_fields(r, explicit_skills=rel.requirements is not None)
             ch.update(who(r))
+            rel.runtime_player(ch, r)
             o = P.level(r)
             if o and level(o) != o:
                 ch.update(P.at_level(r, level(o)))
             g = str(r.get("game_id", "")).strip()
-            if not g.isdigit():                   # no id in the release: one of his club's by name
+            if rel.runtime_policy and g and (
+                not g.isdigit() or int(g) not in db.index or not P.same_player(r["name"], db.name(int(g)))
+            ):
+                skipped.append([r["name"], "stale native claim in selected game tables"])
+                continue
+            if not rel.runtime_policy and not g.isdigit():                   # no id in the release: one of his club's by name
                 g = next((str(p) for p in have if p not in keep and P.same_name(r["name"], db.name(p))), "")
-            if not g and len(r["name"].split()) == 1:  # "Gabriel": the one player of the club so called
+            if not rel.runtime_policy and not g and len(r["name"].split()) == 1:  # "Gabriel": the one player of the club so called
                 one = [p for p in have if p not in keep and P._letters(r["name"]) in map(P._letters, P._words(db.name(p)))]
                 g = str(one[0]) if len(one) == 1 else ""
                 if g:
                     r = dict(r, name=db.name(one[0]))
-            if not g:
+            if not rel.runtime_policy and not g:
                 # B421: the one player of the club with a looser fit of the name ("Robson Fernandes"
                 # and the game's "Robson", "Santiago Sosa Yung" and "Santiago Sosa") who is of his
                 # nationality, age and height: him, under the game's name
@@ -1688,9 +1897,9 @@ def _game_squads(recipe, rel, info, squads, new_players=True):
                 continue
             ch["name"] = r["name"]
             add.append(ch)
-        plan[t] = (have, keep, join, add, ed)
+        plan[t] = (have, keep, join, add, ed, skipped)
     joining = {g for x in plan.values() for g in x[2]}
-    for t, (have, keep, join, add, ed) in plan.items():
+    for t, (have, keep, join, add, ed, skipped) in plan.items():
         out = sum(1 for p in have if str(p) in joining)          # signed by another club
         left = [p for p in have if p not in keep and str(p) not in joining]
         if not new_players and squads[t] == str(t):
@@ -1717,6 +1926,8 @@ def _game_squads(recipe, rel, info, squads, new_players=True):
             n["no_room"] += len(full)
         like = str(keep[0] if keep else have[0]) if have else ""
         c = pl.setdefault(str(t), {})
+        rel.runtime_entry(c, squads[t], skipped)
+        n["held"] += len(skipped)
         if ed:
             c["edits"] = ed
         if join:

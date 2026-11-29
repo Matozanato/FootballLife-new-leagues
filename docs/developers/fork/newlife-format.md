@@ -1,5 +1,50 @@
 # The NewLife release format
 
+## Expanded catalog (format 2)
+
+NewLife 1.7 requires **Mod Studio 0.5.0** and **Football Life 2027 1.2**
+(`version.ini` reports `27.1.2`) or later in the FL27 series. FL27 1.2 is the
+reference database. Studio continues to read existing format 1 releases,
+including their FL26 mappings.
+
+A format 2 part is a ZIP container named `NewLife-<version>-<part>.newlife`,
+with `clubs.csv`, `players.csv`, and `newlife-v2.json` at the root. For
+unpacked format 2 input the same manifest basename is required.
+
+```json
+{
+  "format": 2,
+  "min_reader": "0.4.1",
+  "min_game": "27.1.2",
+  "blocks": {"players": [400000, 999999], "teams": [98304, 199999]}
+}
+```
+
+All parts must agree on version and compatibility. Release rows use their
+full catalog key. The former high boundary remains valid, and IDs up to
+199999 may be allocated by the private registry. Native club claims use the
+game ID namespace. When a previously native historical ID has lost its
+original native identity, list it in that part's optional
+`legacy_club_ids` array and keep the CSV row under the same ID with
+`in_game=0`. An alias in `game_id` describes the current native claim. A displaced club's `900000 + game_id` lookup key exists
+only inside Studio and recipes. It is never issued by the registry or
+written in a club CSV.
+
+Distribute native `.newlife` parts with an explicit Studio upgrade notice.
+Older readers may ignore minimum-version fields, so format 2 uses both a
+distinct file extension and a distinct manifest basename. Keep parts intact
+and do not wrap their extracted files in legacy packages. Recipe exports
+containing format 2 clubs also require 0.4.1 or newer. The outer release
+archive can contain the original `.newlife` parts for transport.
+
+Only selected clubs become world entries. `newlife_ids` keeps a stable map
+from full catalog key to allocated runtime ID. On rebuild, a historical
+swapped club without a pin recovers its ID from the previous plan's matching
+catalog slot. Existing explicit world pins take priority. Runtime allocation,
+club limits, kit masks, and game binary formats are shared with legacy releases.
+
+
+
 This page describes a NewLife release as Mod Studio reads it: which files it opens, which
 columns and keys it uses, and how the ids work. The code is `tools/modstudio/newlife.py` (the
 release as leagues), `pages/newlife.py` (the page) and `leaguebuilder.newlife_tids` /
@@ -78,6 +123,12 @@ UTF-8, with a header row, one player per row:
 | everything after | the 97 fields of `tools/playeredit.py` (`FIELDS`), by their names and in its CSV texts: `Registered Position`, the position ratings (`GK` ... `CF`), `Height (cm)`, `Weight (kg)`, `Age`, `Nationality`, `Stronger Foot`, the abilities, `Playing Style`, the skills and the AI styles |
 | `shirt` | optional: the player's number at his club, 1-99. Build keeps each number once in the squad (whoever else wore it takes a free one); a release without the column is numbered by position. Contract and loan columns are not read: the game's tables have no place for them ([player-record.md](../../research/player-record.md)) |
 
+For Player Skills and COM Playing Styles, format 2 applies each populated
+flag. Explicit zero clears a flag and one sets it. Missing or blank flags
+inherit the native or template value. This allows a complete 48-zero vector
+to clear all flags. Format 1 retains the historical behavior of omitting
+all skill edits when no flag is enabled.
+
 A field left empty keeps the value of the placeholder player whose place the player takes.
 Values are checked at Build, like any `players` edit in a recipe ([recipe-keys.md](recipe-keys.md)).
 
@@ -98,7 +149,7 @@ Values are checked at Build, like any `players` edit in a recipe ([recipe-keys.m
   fields. If his old club would drop below 18 players, or an earlier league already took him,
   he stays where he is and is left out of the new club. Any other row becomes a new player.
 - **Club ids.**
-  - NewLife ids of new clubs (98304..114687, `NEWLIFE_TEAMS`) only identify the club, in
+  - NewLife ids of new clubs (98304..114687 in format 1, 98304..199999 in format 2) only identify the club, in
     the recipe's `newlife.clubs`.
   - The club's id in the world is given out at Build by `newlife_tids`, after the builder's
     own clubs and at most `CLUB_ID_MAX` = 81919.
@@ -121,3 +172,30 @@ Values are checked at Build, like any `players` edit in a recipe ([recipe-keys.m
 - Keep `country` as `Country.bin` ids and the shirt words in the form above.
 - A crest goes in `crests/` under the club's `newlife_id`. A league logo goes in `logos/` and
   must be listed in `league_logos`, or it is not found.
+
+### Production runtime admission
+
+NewLife 1.7 production parts declare `"runtime_safety": 1` in
+`newlife-v2.json` and require Mod Studio **0.5.0** and FL27 **1.2**.
+The part metadata must agree across the whole catalog. Format 1 is unchanged.
+Earlier Format 2 development parts remain readable. Refresh saved recipes
+from a guarded catalog before building them.
+
+- A nonblank `runtime_hold` is a human-readable reason on a player or club.
+  A held record remains in the catalog. Its runtime fields are never applied.
+  For a held player without a permanent ID, leave `newlife_id` blank and
+  provide a unique opaque `catalog_hold_key`.
+- Player nationalities and club countries used at runtime must be present
+  in the target Country.bin. Codes 0, 118 and 260 cannot substitute for
+  verified values. The builder checks this before writing a world.
+- Only a producer-corroborated, explicit player `game_id` may match a native
+  player in a guarded catalog. It must be unique and match the target game's
+  player name. Do not derive it from a historical catalog ID. Strip absent
+  aliases from the game-facing fields and keep that evidence privately.
+- Mixed squads skip held players and report their names and reasons. A held
+  club blocks the entire affected imported league. A countryless held
+  club with the same league label also blocks that label, since the reader
+  cannot resolve its country group safely.
+- Recipes persist release admission data along with the squad edits. Plan
+  and Build both validate held IDs, native overrides and country codes.
+  Runtime binary records and club pins keep their existing representations.

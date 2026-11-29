@@ -430,7 +430,7 @@ class NewLife(BuilderPage):
             error(self, "NewLife Database", tb.strip().splitlines()[-1])
 
         def job(progress):
-            rel = N.Release(folder)
+            rel = N.Release(folder, self.app.game.folder if self.app.game else None)
             # B303: B102's look-up of the game's players runs here, off the GUI thread; at the first
             # Add to your world it held the window ten seconds (cold test 31.10.)
             info = self.info()
@@ -591,7 +591,8 @@ class NewLife(BuilderPage):
                 text += "\n" + _("%d players stay at their game club (their club would have too few players).") % st
             if el:
                 text += "\n" + _("%d players are not added: another league already has them.") % el
-            self.say(text, "ok")
+            skipped = N.Runtime.notices(self.project.recipe)
+            self.say(text + ("\n" + "\n".join(skipped) if skipped else ""), "ok")
         cur = self.clubs.currentItem()
         sel = cur.data(0, Qt.UserRole) if cur else None
         self.show_league()
@@ -729,6 +730,12 @@ class NewLife(BuilderPage):
                 seen[i] = E["name"]
         names, swap, added = [], [], []
         stayed = elsewhere = 0
+        try:
+            for L in sel:
+                self.rel.require_runtime([*L["clubs"], *L.get("in_game", ())], L["name"])
+        except N.Error as e:
+            error(self, "NewLife Database", str(e))
+            return
         for L in sel:
             if not L["country"]:
                 error(self, "NewLife Database", _("%s has no country the game knows.") % L["name"])
@@ -762,6 +769,9 @@ class NewLife(BuilderPage):
             if swap:
                 text += "\n" + _("%s also play in a competition of the game: on Clubs pick each one and use "
                                  "Club of the game to choose the club that takes its place there.") % ", ".join(swap)
+            skipped = N.Runtime.notices(self.project.recipe)
+            if skipped:
+                text += "\n" + "\n".join(skipped)
             if stayed:
                 text += "\n" + _("%d players stay at their game club (their club would have too few players).") % stayed
             if elsewhere:
@@ -780,7 +790,7 @@ class NewLife(BuilderPage):
         d = GameLeaguesDialog(self, rel, plan, info, (recipe.get("newlife_game") or {}).get("version"))
         if not d.finish() or not d.cids:
             return
-        work = {k: copy.deepcopy(recipe[k]) for k in ("leagues", "edits", "players", "newlife_game") if k in recipe}
+        work = {k: copy.deepcopy(recipe[k]) for k in ("leagues", *N.BRING_KEYS) if k in recipe}
         start = N.bring_start(recipe)
         self.app.busy(True)
         self.bringing = True                     # B260: this page's buttons wait for it
@@ -796,7 +806,8 @@ class NewLife(BuilderPage):
                        "again and start a new career.") % (rel.version, 2 * n["swaps"], n["replaced"], n["clubs"],
                                                           n["join"], n["add"], n["remove"])
                      + ("\n" + _("%d players of this season the game does not have were left out.") % n["skipped"]
-                        if n.get("skipped") else ""), "ok")
+                        if n.get("skipped") else "")
+                     + ("\n" + "\n".join(N.Runtime.notices(recipe)) if n.get("held") else ""), "ok")
             self.read_rows()                     # B79: a club whose place went is a new club now
             self.fill()
             self.count()
