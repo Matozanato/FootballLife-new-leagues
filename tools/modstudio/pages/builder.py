@@ -5,7 +5,7 @@ Every page edits app.project.recipe (modstudio/project.py); leaguebuilder.py doe
 import csv, html, io, json, os, re
 from collections import defaultdict
 
-from PySide6.QtCore import Qt, QObject, QSize, QTimer, Signal
+from PySide6.QtCore import Qt, QObject, QSignalBlocker, QSize, QTimer, Signal
 from PySide6.QtGui import QPixmap, QImage, QColor, QBrush, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QFrame,
                                QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
@@ -318,9 +318,14 @@ def apply_league_removal(project, changes):
     project.touch(separate_undo=True)
 
 
-def europe_text(L):
-    return ", ".join((_("cup winner") if int(pos) == B.CUP_WINNER else str(pos)) + " " + SHORT.get(comp, comp)
-                     for pos, comp in sorted(L.get("europe") or [], key=lambda e: (int(e[0]) == B.CUP_WINNER, e[0])))
+def europe_text(L, fl27=False):
+    marks = Q.preliminary_index(L.get("europe_pre")) if fl27 else {}
+    parts = []
+    for pos, comp in sorted(L.get("europe") or [], key=lambda e: (int(e[0]) == B.CUP_WINNER, e[0])):
+        destination = Q.qualify_destination(int(pos), int(comp), marks)
+        label = _(Q.QUALIFYING_NAMES[destination[0]]) if isinstance(destination, tuple) else SHORT.get(comp, comp)
+        parts.append("%s %s" % (_("cup winner") if int(pos) == B.CUP_WINNER else pos, label))
+    return ", ".join(parts)
 
 
 def world_dir(g, world):
@@ -931,11 +936,14 @@ class EuropeTable(QWidget):
     that removes the row. tall: the table takes the height it is given (a dialog of its own)"""
 
     def __init__(self, places, clubs, tall=False, competitions=None, cup_winner=True,
-                 position_label="League position", modern=False, preserve_legacy=False):
+                 position_label="League position", modern=False, preserve_legacy=False,
+                 preliminary=(), qualifying=(), saved_preliminary=()):
         super().__init__()
         self.clubs = clubs
         self.modern = modern
         self.preserve_legacy = preserve_legacy
+        self.qualifying = set(qualifying)
+        self.saved_seeds = Q.preliminary_index(saved_preliminary or preliminary)
         self.changed = None             # called when a place changes (the European places counter)
         self.competitions = continental_place_choices(competitions or fl26world.COMPETITIONS, modern)
         self.cup_winner = bool(cup_winner)
@@ -969,9 +977,10 @@ class EuropeTable(QWidget):
         clr = QPushButton(_("Clear"))
         clr.clicked.connect(lambda: self.set_places([]))
         v.addWidget(row(add, self.preset, "stretch", clr, stretch=False))
-        self.set_places(places or [])
+        self.set_places(places or [], preliminary)
+        self.allocation_changed = False
 
-    def _row(self, pos, comp):
+    def _row(self, pos, comp, marks=None):
         r = self.table.rowCount()
         self.table.insertRow(r)
         sp = QSpinBox()
@@ -989,22 +998,11 @@ class EuropeTable(QWidget):
                           if self.position_label == "Association rank" else _("League position"))
         sp.setValue(int(pos) if self.preserve_legacy else min(max(int(pos), low), max(self.clubs, 1)))
         cb = QComboBox()
-        for c, name in self.competitions:
-            cb.addItem(_(name), c)
-        i = cb.findData(int(comp))
-        if i < 0:
-            # a place the list does not offer (Libertadores qualifying with the modern CONMEBOL
-            # competitions on) is shown as it is, so OK keeps it: it became the first entry, a
-            # Champions League place, without a word (review of #146). Build says what is wrong
-            name = dict(fl26world.COMPETITIONS).get(int(comp))
-            cb.addItem(_(name) if name else _("Competition %d") % int(comp), int(comp))
-            i = cb.count() - 1
-            if self.preserve_legacy:
-                # Keep a legacy destination selected and serializable, but do not offer
-                # it for a new assignment (including switching away and back in this row).
-                cb.model().item(i).setEnabled(False)
-                cb.setToolTip(_("Stored destination is retained, but unavailable for new assignments in this mode."))
-        cb.setCurrentIndex(i)
+        marks = marks or {}
+        pos = int(pos)
+        mark = marks.get((pos, comp), self.saved_seeds.get((pos, comp)))
+        cb.preliminary_seeds = {comp: mark[2:]} if mark is not None else {}
+        self.fill_destinations(cb, Q.qualify_destination(pos, comp, marks))
         x = QPushButton("✕")
         x.setToolTip(_("Remove this place"))
         x.setFixedWidth(34)
@@ -1014,9 +1012,37 @@ class EuropeTable(QWidget):
         self.table.setCellWidget(r, 2, x)
         cb.currentIndexChanged.connect(lambda *_a: self._changed())
         sp.valueChanged.connect(lambda *_a: self._changed())
-        self._changed()
+    def fill_destinations(self, combo, destination):
+        combo.clear()
+        combo.setToolTip("")
+        for cup, name in self.competitions:
+            combo.addItem(_(name), cup)
+            if cup in self.qualifying:
+                combo.addItem(_(Q.QUALIFYING_NAMES[cup]), (cup, True))
+        index = next((i for i in range(combo.count()) if combo.itemData(i) == destination), -1)
+        if index < 0:
+            # Keep stored legacy choices visible even when unavailable for new assignments.
+            preliminary = isinstance(destination, tuple)
+            cup = destination[0] if preliminary else destination
+            name = Q.QUALIFYING_NAMES[cup] if preliminary else dict(fl26world.COMPETITIONS).get(cup)
+            combo.addItem(_(name) if name else _("Competition %d") % cup, destination)
+            index = combo.count() - 1
+            if self.preserve_legacy or preliminary:
+                combo.model().item(index).setEnabled(False)
+                combo.setToolTip(_("Stored destination is retained, but unavailable for new assignments in this mode."))
+        combo.setCurrentIndex(index)
+
+    def set_qualifying(self, cups):
+        if self.qualifying == cups:
+            return
+        self.qualifying = cups
+        for r in range(self.table.rowCount()):
+            combo = self.table.cellWidget(r, 1)
+            with QSignalBlocker(combo):
+                self.fill_destinations(combo, combo.currentData())
 
     def _changed(self):
+        self.allocation_changed = True
         if self.changed:
             self.changed()
 
@@ -1027,11 +1053,12 @@ class EuropeTable(QWidget):
                 self._changed()
                 return
 
-    def set_places(self, places):
+    def set_places(self, places, preliminary=None):
+        marks = Q.preliminary_index(self.preliminary_marks() if preliminary is None else preliminary)
         self.table.setRowCount(0)
         # by position, the cup winner's place last
         for pos, comp in sorted(places, key=lambda e: (int(e[0]) == B.CUP_WINNER, int(e[0]))):
-            self._row(pos, comp)
+            self._row(pos, int(comp), marks)
         self._changed()
 
     def add(self):
@@ -1042,9 +1069,11 @@ class EuropeTable(QWidget):
                 available.append(0)
             if available and self.competitions:
                 self._row(available[0], self.competitions[0][0])
+                self._changed()
             return
         pos = next((k for k in range(1, self.clubs + 1) if k not in taken), 1)
         self._row(pos, 1 if pos > 1 else 0)
+        self._changed()
 
     def remove(self):
         rows = sorted({i.row() for i in self.table.selectionModel().selectedRows()}, reverse=True)
@@ -1071,9 +1100,25 @@ class EuropeTable(QWidget):
     def set_top(self, top):
         self.preset.setEnabled(top)
 
+    def place_rows(self):
+        for r in range(self.table.rowCount()):
+            yield self.table.cellWidget(r, 0).value(), self.table.cellWidget(r, 1)
+
     def places(self):
-        return [[self.table.cellWidget(r, 0).value(), self.table.cellWidget(r, 1).currentData()]
-                for r in range(self.table.rowCount())]
+        result = []
+        for pos, combo in self.place_rows():
+            destination = combo.currentData()
+            result.append([pos, destination[0] if isinstance(destination, tuple) else destination])
+        return result
+
+    def preliminary_marks(self):
+        marks = []
+        for pos, combo in self.place_rows():
+            destination = combo.currentData()
+            if isinstance(destination, tuple):
+                cup = destination[0]
+                marks.append([pos, cup, *combo.preliminary_seeds.get(cup, ())])
+        return marks
 
 
 class Dialog(QDialog):
@@ -1506,7 +1551,8 @@ class LeagueDialog(Dialog):
         self.form.addRow(_("Formation"), self.formation)
         self.form.addRow("", hint(_("how the league's clubs line up: a copy of the tactics of a club of the "
                                     "game with that formation; a club can have its own (Edit club)")))
-        self.europe = EuropeTable(L.get("europe"), self.clubs.value(), modern=modern_conmebol(project))
+        self.europe = EuropeTable(L.get("europe"), self.clubs.value(), modern=modern_conmebol(project),
+                                  preliminary=L.get("europe_pre") or [])
         self.form.addRow(_("Europe"), self.europe)
         self.form.addRow("", hint(_("league position -> European competition, for a top division; "
                                     "leave it empty for lower tiers. The country's cup winner: take the "
@@ -1527,12 +1573,20 @@ class LeagueDialog(Dialog):
         self.lcup.toggled.connect(lambda _on: self.new_cups_state())
         self.trophy.toggled.connect(lambda _on: self.new_cups_state())
         self.above.currentIndexChanged.connect(lambda _i: self.season_follows())
-        self.europe.set_confed(project.confeds.get(self.country_name()))
-        self.country.currentTextChanged.connect(
-            lambda t: self.europe.set_confed(project.confeds.get(B.country_of(t, project.countries))))
+        self.country.currentTextChanged.connect(self.qualification_options)
+        self.above.currentIndexChanged.connect(self.qualification_options)
+        self.exhibition.toggled.connect(self.qualification_options)
+        self.others.currentIndexChanged.connect(self.qualification_options)
+        self.qualification_options()
         self.exhibition.toggled.connect(lambda _on: self.exhibition_state())
         self.others.currentIndexChanged.connect(lambda _i: self.exhibition_state())
         self.exhibition_state()
+
+    def qualification_options(self, *_args):
+        conf = self.project.confeds.get(self.country_name())
+        self.europe.set_confed(conf)
+        eligible = self.above.currentData() is None and not self.exhibition.isChecked() and not self.is_others()
+        self.europe.set_qualifying(Q.qualifying_cups(conf, self.fl27 and eligible))
 
     def new_cups_state(self):
         """the third cup is a lower division's, the cups' days need their cup; all FL 2027's"""
@@ -1801,6 +1855,13 @@ class LeagueDialog(Dialog):
         else:
             L.pop("exhibition", None)
             L.pop("others", None)
+        if self.europe.allocation_changed or (places and not L.get("europe")):
+            qualifying = self.europe.preliminary_marks() if L.get("europe") else []
+            marks = Q.merge_preliminary(L.get("europe_pre"), qualifying, Q.QUALIFYING_NAMES)
+            if marks:
+                L["europe_pre"] = marks
+            else:
+                L.pop("europe_pre", None)
         self.accept()
 
 
@@ -3863,7 +3924,7 @@ class NewLeagues(BuilderPage):
                 seen += "  *"                 # the order changed since: the next Build may move it
             it = QTreeWidgetItem([L["name"], cid,
                                   L.get("country", ""), str(L.get("clubs", "")), fmt, div,
-                                  str(L.get("exchange", 3)) if up not in (None, "") else "", europe_text(L),
+                                  str(L.get("exchange", 3)) if up not in (None, "") else "", europe_text(L, is_27(self.app.game)),
                                   str(n) if n else "", num, seen])
             if seen.endswith("*"):
                 it.setToolTip(10, _("The order changed since the last Build: Build again to see where it goes."))

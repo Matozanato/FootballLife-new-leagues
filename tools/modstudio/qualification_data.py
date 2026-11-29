@@ -21,6 +21,59 @@ TARGETS = {2: (0, 10, 1, 11, 2, 12), 4: (3, 17, 16, 9, 19),
 MODERN_TOTALS = {3: 26, 17: 13, 16: 6, 18: 0, 9: 12, 19: 32}
 
 
+# These generated cups consume europe_pre in ccup_plan. CONCACAF keeps its
+# current editor; native AFC access and CONMEBOL stages have their own targets.
+QUALIFYING_NAMES = {
+    6: "CAF Champions League qualifying",
+    7: "CAF Confederation Cup qualifying",
+    8: "AFC Champions League Two qualifying",
+    15: "AFC Challenge League qualifying",
+    14: "OFC Champions League qualifying",
+}
+
+
+def qualifying_cups(conf, fl27):
+    return {c for c, _name, _code, continent, _fill in W.CCUPS
+            if fl27 and continent == conf and c in QUALIFYING_NAMES}
+
+
+def place_key(row):
+    if not isinstance(row, (tuple, list)):
+        return None
+    try:
+        return int(row[0]), int(row[1])
+    except (TypeError, ValueError, IndexError, KeyError, OverflowError):
+        return None
+
+
+def preliminary_index(marks):
+    return {key: list(mark) for mark in marks or [] if (key := place_key(mark)) is not None}
+
+
+def merge_preliminary(marks, replacements, cups):
+    """Replace only marks for these cups, keeping record order and unrelated data."""
+    pending = {key: mark for key, mark in preliminary_index(replacements).items() if key[1] in cups}
+    result = []
+    for mark in marks or []:
+        key = place_key(mark)
+        if key is None or key[1] not in cups:
+            result.append(mark)
+        elif key in pending:
+            result.append(pending.pop(key))
+    return result + list(pending.values())
+
+
+def qualify_destination(pos, cup, marks):
+    # The tuple exists only in the UI. The builder still receives integer cup IDs.
+    return (cup, True) if cup in QUALIFYING_NAMES and (pos, cup) in marks else cup
+
+
+def source_preliminary(source, recipe):
+    if source.kind != "league":
+        return []
+    return state(recipe, ("qualification", "pre", source.key))[0][1] or []
+
+
 @dataclass(frozen=True)
 class Source:
     kind: str
@@ -299,16 +352,18 @@ def row_errors(source, rows, recipe):
     return errors
 
 
-def allocation_counts(all_sources, recipe, conf):
+def allocation_counts(all_sources, recipe, conf, fl27=False):
     counts = Counter()
     notes = []
     allowed = dict(destinations(conf, recipe))
     seen_sources = {}
+    qualifying = qualifying_cups(conf, fl27)
     for source in all_sources:
         seen = seen_sources.setdefault(source.linked_to or source.draft_key, set())
         if source.invalid_link:
             notes.append(_("%s: stored association data conflicts with playable top divisions; the backend requires explicit review/removal.") % source.country)
             continue
+        marks = preliminary_index(source_preliminary(source, recipe)) if qualifying else {}
         # Count effective rows from all sources, even historically cross-confed
         # allocations; warn about their location rather than hiding them.
         for row in effective(source, recipe):
@@ -318,15 +373,15 @@ def allocation_counts(all_sources, recipe, conf):
                     if p in seen or p < 0 or p > source.clubs or (p == 0 and not source.cup):
                         notes.append(_("%s: an allocation cannot resolve to an eligible club.") % source.name)
                     else:
-                        counts[c] += 1
+                        counts[qualify_destination(p, c, marks)] += 1
                     seen.add(p)
             except (TypeError, ValueError):
                 notes.append(_("%s: malformed qualification row retained.") % source.name)
     return counts, notes
 
 
-def overview(all_sources, recipe, conf):
-    counts, notes = allocation_counts(all_sources, recipe, conf)
+def overview(all_sources, recipe, conf, fl27=False):
+    counts, notes = allocation_counts(all_sources, recipe, conf, fl27)
     allowed = dict(destinations(conf, recipe))
     names = dict(W.COMPETITIONS)
     if conf == 4 and modern(recipe):
@@ -341,7 +396,12 @@ def overview(all_sources, recipe, conf):
         lines += [_('%s: %d configured entries; seeding resolves their qualifying rounds.') % (_(names[c]), counts[c])
                   for c in (10, 11, 12) if c in allowed]
     else:
-        lines = ["%s: %d" % (_(names[c]), counts[c]) for c in allowed]
+        lines = []
+        qualifying = qualifying_cups(conf, fl27)
+        for c in allowed:
+            lines.append("%s: %d" % (_(names[c]), counts[c]))
+            if c in qualifying:
+                lines.append("%s: %d" % (_(QUALIFYING_NAMES[c]), counts[c, True]))
         for c, _n, _code, cup_conf, fill in W.CCUPS:
             if cup_conf == conf and c in allowed:
                 sizes = [n for n in B.CCUP_SIZES if c not in W.CCUP_KNOCKOUT or n <= B.CCUP_KNOCKOUT_MAX]
@@ -449,6 +509,17 @@ def generate(recipe, all_sources, conf, ranked, excluded, sizes=None, fl27=False
                 notes.append(_("%s: shortage of %d eligible source positions.") % (_(dict(W.COMPETITIONS)[target]), needed))
         if conf == 3:
             notes.append(_("Native AFC Champions League places are retained; only the generated AFC cups are proposed."))
+    managed = qualifying_cups(conf, True)
+    if managed:
+        for source in ranked + excluded:
+            if source.kind == "league":
+                pairs = {place_key(row) for row in effective(source, proposed)}
+                marks = source_preliminary(source, recipe)
+                kept = [mark for key, mark in preliminary_index(marks).items() if key in pairs]
+                updated = merge_preliminary(marks, kept, managed & targets.keys())
+                if updated != marks:
+                    write(proposed, ("qualification", "pre", source.key), (bool(updated), updated))
+
     fatal = []
     changed_sources = ranked + excluded
     for s in changed_sources:
@@ -554,6 +625,18 @@ def validate_changes(original, recipe, changes, available, aliases=None):
         for p in rows or []:
             if len(p) == 2 and int(p[1]) not in allowed and p not in old:
                 errors.append(_("%s: a new allocation uses an unavailable destination.") % source.name)
+    for key in changes:
+        if key[:2] != ("qualification", "pre"):
+            continue
+        name = key[2]
+        original_marks = preliminary_index(state(original, key)[0][1])
+        updated = preliminary_index(state(recipe, key)[0][1])
+        league = next((L for L in recipe.get("leagues") or [] if L.get("name") == name), None)
+        rows = {place_key(row) for row in league.get("europe") or []} if league and eligible(league) else set()
+        for pair, mark in updated.items():
+            if pair[1] in QUALIFYING_NAMES and original_marks.get(pair) != mark and pair not in rows:
+                errors.append(_("%s: a qualifying destination needs a matching league place.") % name)
+                break
     for source in available:
         if source.linked_to and not source.invalid_link and (source.draft_key in changes or source.linked_to in changes):
             parent = by_key.get(source.linked_to)

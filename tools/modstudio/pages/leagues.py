@@ -14,7 +14,7 @@ import fl26world
 import leaguebuilder as B
 
 from ..i18n import _
-from ..project import OTHERS
+from ..project import OTHERS, is_27
 from ..ui import hint, row, in_steps, next_turn
 from .. import anim, theme
 from .builder import (BuilderPage, GameLeagues, fmt_text, europe_text, tier_of, pixmap, others_labels,
@@ -909,7 +909,7 @@ class Leagues(BuilderPage):
         vals = {"Country": L.get("country", ""), "Clubs": str(L.get("clubs", "")), "Format": fmt_text(L),
                 "Division": ("%d  (%s)" % (t, div)) if t else div,
                 "Up / down": updown_text(r, L, names),
-                "Europe": europe_text(L) or "—",
+                "Europe": europe_text(L, is_27(self.app.game)) or "—",
                 "League ID": str(b["cid"]) if b.get("cid") is not None else
                 (_("not built yet") if plan else "—")}
         # B54: a group of clubs in no league (plan["others"], e.g. Other Africa teams) never gets a

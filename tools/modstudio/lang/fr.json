@@ -1,5 +1,11 @@
 {
  "text": {
+  "CAF Champions League qualifying": "Qualifications de la Ligue des champions de la CAF",
+  "CAF Confederation Cup qualifying": "Qualifications de la Coupe de la confédération de la CAF",
+  "AFC Champions League Two qualifying": "Qualifications de la Ligue des champions Deux de l’AFC",
+  "AFC Challenge League qualifying": "Qualifications de l’AFC Challenge League",
+  "OFC Champions League qualifying": "Qualifications de la Ligue des champions de l’OFC",
+  "%s: a qualifying destination needs a matching league place.": "%s : une destination en qualifications nécessite une place correspondante dans la ligue.",
   "Remove leagues": "Supprimer des ligues",
   "Division could not be resolved": "Impossible de déterminer la division",
   "Lower-division trophies removed": "Troph?es de divisions inf?rieures ? supprimer",

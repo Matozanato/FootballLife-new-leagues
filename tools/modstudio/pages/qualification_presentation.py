@@ -14,6 +14,8 @@ CHANGE_COLOR = "#f5ad40"
 
 
 def destination_name(target, recipe):
+    if isinstance(target, tuple):
+        return _(Q.QUALIFYING_NAMES[target[0]])
     names = dict(W.COMPETITIONS)
     if target in (3, 9) and Q.modern(recipe):
         return _("%s — group stage") % _(names[target])
@@ -33,16 +35,16 @@ def position_name(position, association=False):
 
 @dataclass(frozen=True)
 class AllocationRow:
-    target: int
+    target: int | tuple
     name: str
     places: str
     status: str
     problem: bool = False
 
 
-def allocation_rows(sources, recipe, conf):
+def allocation_rows(sources, recipe, conf, fl27=False):
     """Render the shared counter and actual UEFA direct-room calculation unchanged."""
-    counts, _notes = Q.allocation_counts(sources, recipe, conf)
+    counts, _notes = Q.allocation_counts(sources, recipe, conf, fl27)
     allowed = dict(Q.destinations(conf, recipe))
     rows = []
     if conf == 2:
@@ -64,6 +66,7 @@ def allocation_rows(sources, recipe, conf):
                       if n < capacity else _("%d above capacity") % (n - capacity))
             rows.append(AllocationRow(c, destination_name(c, recipe), "%d / %d" % (n, capacity), status, n != capacity))
     else:
+        qualifying = Q.qualifying_cups(conf, fl27)
         for c in allowed:
             status = _("Check plan for final field")
             places = str(counts[c])
@@ -73,6 +76,9 @@ def allocation_rows(sources, recipe, conf):
             elif c == 5:
                 status = _("Native access retained; check plan")
             rows.append(AllocationRow(c, destination_name(c, recipe), places, status))
+            if c in qualifying:
+                target = (c, True)
+                rows.append(AllocationRow(target, destination_name(target, recipe), str(counts[target]), status))
     return rows
 
 
@@ -145,15 +151,17 @@ class PresetPreview(QWidget):
         layout.addWidget(self.details)
         self._data = None
 
-    def display(self, sources, included, before, after, conf, changes, notes, complete, all_sources=None, warning_count=None):
+    def display(self, sources, included, before, after, conf, changes, notes, complete, all_sources=None, warning_count=None, fl27=False):
         self._data = sources, before, after, conf, changes
+        self._fl27 = fl27
+        qualifying = bool(Q.qualifying_cups(conf, fl27))
         self._all_sources = sources if all_sources is None else all_sources
         changed_places = sum(sum(old.get(p) != new.get(p) for p in old.keys() | new.keys())
-                             for s in sources for old, new in [(self.assignments(s, before), self.assignments(s, after))])
+                             for s in sources for old, new in [(self.assignments(s, before, qualifying), self.assignments(s, after, qualifying))])
         conf_name = {2: "UEFA", 3: "AFC", 4: "CONMEBOL", 5: "CAF", 6: "CONCACAF", 7: "OFC"}[conf]
         status = (_("Ranking validated for the CUPS draft") if self.uefa_ranking else _("Ready for draft")) if complete else _("Review required — proposal cannot be confirmed")
         warnings = len(notes) if warning_count is None else warning_count
-        problems = [r.name + ": " + r.status for r in allocation_rows(self._all_sources, after, conf) if r.problem]
+        problems = [r.name + ": " + r.status for r in allocation_rows(self._all_sources, after, conf, fl27) if r.problem]
         summary = (_("UEFA ranking · %d included associations · %d qualification changes") % (included, changed_places) if self.uefa_ranking else
                    _("%s · %d included sources · %d changed places") % (conf_name, included, changed_places))
         self.summary.setText(summary + "\n" + status + ("\n" + "; ".join(problems) if problems else "")
@@ -163,7 +171,7 @@ class PresetPreview(QWidget):
         raw = []
         for source in sources:
             raw.extend([source.name, "Current: %r" % Q.effective(source, before), "Proposed: %r" % Q.effective(source, after)])
-        raw += Q.overview(self._all_sources, after, conf) + notes
+        raw += Q.overview(self._all_sources, after, conf, fl27) + notes
         if self.uefa_ranking:
             for key, label in (("uefa_rank", _("UEFA association order")), ("uefa_off", _("Excluded UEFA associations")), ("uefa_seed", _("UEFA seeding"))):
                 raw.extend([label, _("Current: %s") % repr(before.get(key)), _("Proposed: %s") % repr(after.get(key))])
@@ -171,12 +179,13 @@ class PresetPreview(QWidget):
         self.populate()
 
     @staticmethod
-    def assignments(source, recipe):
+    def assignments(source, recipe, qualifying=False):
         result = {}
+        marks = Q.preliminary_index(Q.source_preliminary(source, recipe)) if qualifying else {}
         for row in Q.effective(source, recipe):
             try:
                 p, target = map(int, row)
-                result.setdefault(p, []).append(target)
+                result.setdefault(p, []).append(Q.qualify_destination(p, target, marks))
             except (TypeError, ValueError):
                 continue
         return result
@@ -185,10 +194,12 @@ class PresetPreview(QWidget):
         if self._data is None:
             return
         sources, before, after, conf, changes = self._data
+        fl27 = self._fl27
+        qualifying = bool(Q.qualifying_cups(conf, fl27))
         self.tree.clear()
         totals = QTreeWidgetItem([_("Allocation overview"), _("Current"), _("Proposed")])
-        old_totals = {r.target: r for r in allocation_rows(self._all_sources, before, conf)}
-        for row in allocation_rows(self._all_sources, after, conf):
+        old_totals = {r.target: r for r in allocation_rows(self._all_sources, before, conf, fl27)}
+        for row in allocation_rows(self._all_sources, after, conf, fl27):
             old = old_totals.get(row.target)
             values = [row.name, (old.places + " · " + old.status) if old else _("No place"), row.places + " · " + row.status]
             child = QTreeWidgetItem(values)
@@ -199,7 +210,7 @@ class PresetPreview(QWidget):
         totals.setExpanded(True)
         groups = []
         for source in sources:
-            old, new = self.assignments(source, before), self.assignments(source, after)
+            old, new = self.assignments(source, before, qualifying), self.assignments(source, after, qualifying)
             changed = old != new or source.draft_key in changes
             if not changed and not self.show_unchanged.isChecked():
                 continue

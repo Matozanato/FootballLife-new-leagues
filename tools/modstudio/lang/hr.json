@@ -1,5 +1,11 @@
 {
  "text": {
+  "CAF Champions League qualifying": "Kvalifikacije za CAF Ligu prvaka",
+  "CAF Confederation Cup qualifying": "Kvalifikacije za CAF Konfederacijski kup",
+  "AFC Champions League Two qualifying": "Kvalifikacije za AFC Ligu prvaka 2",
+  "AFC Challenge League qualifying": "Kvalifikacije za AFC Challenge League",
+  "OFC Champions League qualifying": "Kvalifikacije za OFC Ligu prvaka",
+  "%s: a qualifying destination needs a matching league place.": "%s: odredište u kvalifikacijama mora imati odgovarajuće mjesto u ligi.",
   "Remove leagues": "Ukloni lige",
   "Division could not be resolved": "Nije moguće odrediti rang",
   "Lower-division trophies removed": "Trofeji ni?ih liga koji ?e se ukloniti",

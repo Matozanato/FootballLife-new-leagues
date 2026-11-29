@@ -1,4 +1,5 @@
 """One integrated qualification view and ranking-preview workflow for all confederations."""
+from collections import Counter
 from copy import deepcopy
 from shiboken6 import isValid
 from PySide6.QtCore import Qt
@@ -25,17 +26,17 @@ def game_is_27(editor):
     return is_27(getattr(getattr(project, "app", None), "game", None))
 
 
-# the cups whose places can play a preliminary round first (leaguebuilder "europe_pre", FL 2027;
-# the Copa Sudamericana has its modern first stage instead)
-PRE_CUPS = tuple(c for c, *_rest in W.CCUPS if c != B.SUDAM)
+# Keep the shipped CONCACAF preliminary controls. A new backend cup or access
+# target stays out of the checkbox panel until it explicitly supports this path.
+PRE_CUPS = frozenset(Q.QUALIFYING_NAMES) | {13}
 
 
-def pre_places(rows, marks):
+def pre_places(rows, marks, cups=PRE_CUPS):
     """the places of rows a preliminary round can take, each [position, cup, ticked]; marks: the
     league's "europe_pre" ([position, cup] or [position, cup, seed])"""
-    ticked = {(int(m[0]), int(m[1])) for m in marks or []}
+    ticked = Q.preliminary_index(marks)
     return [[int(p), int(c), (int(p), int(c)) in ticked] for p, c in (r[:2] for r in rows or [])
-            if int(c) in PRE_CUPS]
+            if int(c) in cups]
 
 
 def pre_marks(places, marks):
@@ -168,7 +169,7 @@ class RankingPreviewDialog(QDialog):
         elif self.conf not in (2, 4):
             notes.append(_("Selected fields specify explicit allocations. Existing fill and the current plan may change the final field; review before Build."))
         self.preview.display(on + off, len(on), self.recipe, after, self.conf, self.proposal, notes, self.complete,
-                             all_sources=self.sources, warning_count=len(self.notes))
+                             all_sources=self.sources, warning_count=len(self.notes), fl27=self.fl27)
         self.buttons.button(QDialogButtonBox.Ok).setEnabled(self.complete and bool(self.proposal))
 
     def confirm(self):
@@ -442,6 +443,7 @@ class QualificationEditor(QWidget):
             self.own.hide()
             self.legacy_association.hide()
             self.table_host.hide()
+            self.pre_box.hide()
             self.empty_state.hide()
             self.warning.clear()
         self.refresh_summary()
@@ -516,11 +518,15 @@ class QualificationEditor(QWidget):
             self.table.deleteLater()
         rows = Q.editable_rows(source, recipe)
         choices = Q.destinations(source.confederation, recipe)
+        unified = source.kind == "league" and Q.qualifying_cups(source.confederation, True)
         try:
             self.table = EuropeTable(rows, source.clubs, competitions=choices,
                                      cup_winner=source.cup,
                                      position_label="Association rank" if source.kind == "association" else "League position",
-                                     modern=Q.modern(recipe), preserve_legacy=True)
+                                     modern=Q.modern(recipe), preserve_legacy=True,
+                                     preliminary=Q.source_preliminary(source, recipe) if unified else (),
+                                     qualifying=unified if self.fl27 else (),
+                                     saved_preliminary=Q.source_preliminary(source, self.owner.project.recipe) if unified else ())
         except (ValueError, TypeError, IndexError):
             self.table = EuropeTable([], source.clubs, competitions=choices, cup_winner=source.cup, preserve_legacy=True)
             self.warning.setText(_("Malformed stored rows are retained. Remove or replace them explicitly before applying this source."))
@@ -547,7 +553,10 @@ class QualificationEditor(QWidget):
                 w.deleteLater()
         rows = self.table.places() if self.table is not None and source.kind == "league" else []
         key = ("qualification", "pre", source.draft_key[2])
-        places = pre_places(rows, Q.state(self.recipe(), key)[0][1]) if self.fl27 else []
+        cups = set(PRE_CUPS)
+        if Q.qualifying_cups(source.confederation, True):
+            cups.difference_update(Q.QUALIFYING_NAMES)
+        places = pre_places(rows, Q.state(self.recipe(), key)[0][1], cups) if self.fl27 else []
         names = dict(W.COMPETITIONS)
         for i, (p, c, on) in enumerate(places):
             box = QCheckBox("%s → %s" % (_("Cup winner") if p == B.CUP_WINNER else _("Position %d") % p,
@@ -566,7 +575,10 @@ class QualificationEditor(QWidget):
         key = ("qualification", "pre", source.draft_key[2])
         # a seed the saved recipe gives a mark stays, ticked off and on again in the draft
         saved = Q.state(self.owner.project.recipe, key)[0][1] or []
-        marks = pre_marks(self._pre, saved + (Q.state(self.recipe(), key)[0][1] or []))
+        current = Q.state(self.recipe(), key)[0][1] or []
+        marks = pre_marks(self._pre, saved + current)
+        if Q.qualifying_cups(source.confederation, True):
+            marks = Q.merge_preliminary(current, marks, set(PRE_CUPS) - Q.QUALIFYING_NAMES.keys())
         self.owner.set_qualification(key, (bool(marks), marks or None))
 
     def review_linked_association(self):
@@ -607,7 +619,38 @@ class QualificationEditor(QWidget):
         if source is None or (source.kind != "league" and not self.own.isChecked()):
             return
         rows = self.table.places()
-        self.owner.set_qualification(source.draft_key, (True, rows))
+        if source.kind == "league" and Q.qualifying_cups(source.confederation, True):
+            recipe = self.recipe()
+            changes = {}
+            previous = Q.editable_rows(source, recipe)
+            pairs = Counter(Q.place_key(row) for row in rows)
+            if pairs != Counter(Q.place_key(row) for row in previous):
+                saved = Q.state(self.owner.project.recipe, source.draft_key)[0]
+                if pairs == Counter(Q.place_key(row) for row in saved[1] or []):
+                    changes[source.draft_key] = saved
+                else:
+                    # Keep surviving rows in recipe order, including imported destinations.
+                    retained = []
+                    for row in previous:
+                        pair = Q.place_key(row)
+                        if pairs[pair]:
+                            retained.append(row)
+                            pairs[pair] -= 1
+                    for row in rows:
+                        pair = Q.place_key(row)
+                        if pairs[pair]:
+                            retained.append(row)
+                            pairs[pair] -= 1
+                    changes[source.draft_key] = (True, retained)
+            key = ("qualification", "pre", source.key)
+            current = Q.source_preliminary(source, recipe)
+            marks = Q.merge_preliminary(current, self.table.preliminary_marks(), Q.QUALIFYING_NAMES)
+            if current != marks:
+                changes[key] = (bool(marks), marks or None)
+            if changes:
+                self.owner.set_qualification_batch(changes)
+        else:
+            self.owner.set_qualification(source.draft_key, (True, rows))
         if source.kind == "league":
             self.mount_pre(source)
         self.resize_table()
@@ -631,9 +674,9 @@ class QualificationEditor(QWidget):
                                     % ", ".join(sorted(str(k[2]) for k in removed)) if removed else "")
         self.removed_notice.setVisible(bool(removed))
         self.discard_removed.setVisible(bool(removed))
-        self.summary.display(allocation_rows(self.sources, recipe, self.conf))
+        self.summary.display(allocation_rows(self.sources, recipe, self.conf, self.fl27))
         explanation = Q.inherited_text(self.current_source(), recipe) if self.current_source() else ""
-        self.explanation_text.setText(explanation + "\n\n" + "\n".join(Q.overview(self.sources, recipe, self.conf)))
+        self.explanation_text.setText(explanation + "\n\n" + "\n".join(Q.overview(self.sources, recipe, self.conf, self.fl27)))
         source = self.current_source()
         if source:
             warnings = Q.row_errors(source, Q.effective(source, recipe), recipe)
@@ -665,6 +708,11 @@ class QualificationEditor(QWidget):
             now = Q.state(recipe, s.draft_key)[0]
             if (bool(now[0]), list(now[1] or []) if now[0] else None) != (want[0], want[1]):
                 out[s.draft_key] = want
+            if s.kind == "league" and Q.qualifying_cups(self.conf, True):
+                marks = Q.source_preliminary(s, recipe)
+                kept = Q.merge_preliminary(marks, [], Q.QUALIFYING_NAMES)
+                if marks != kept:
+                    out[("qualification", "pre", s.key)] = (bool(kept), kept or None)
         return out
 
     def clear_all(self):
@@ -674,9 +722,10 @@ class QualificationEditor(QWidget):
         if not changes:
             return
         name = self.owner.confederation.currentText()
+        sources = {("league" if kind == "pre" else kind, key) for _, kind, key in changes}
         q = _("Clear every continental place of %s?\n\n%d leagues and associations change: your leagues and the "
               "associations get no places, the game's leagues go back to the game's own places. Nothing changes "
-              "in your world until you press Apply; Discard changes brings the places back.") % (name, len(changes))
+              "in your world until you press Apply; Discard changes brings the places back.") % (name, len(sources))
         if not ask(self, "Clear all places", q):
             return
         self.owner.set_qualification_batch(changes)
