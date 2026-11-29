@@ -8,6 +8,13 @@ released; until then this page only collects what is done and tested.
 - **Build of a world made editable no longer copies the whole world first when only pictures or
   kits changed.** The safety copy (Restore points) is made only before a full Build, and its
   progress is written in the Build log as it goes.
+- **A kit added to the library no longer has the Build draw every kit of an editable GigaPack
+  again** (bjama82: "kits drawn from colours and crests: 900 so far (of at most 2484)" for 18
+  minutes and more). On a PC where no kit lends its numbers to the kits Mod Studio draws, that
+  choice of none was not written down; the first kit added or copied into the library after
+  *Make it editable* then lent its numbers and every drawn kit (3894 in GigaPack 1.0) was drawn
+  again. A choice of none is now kept like any other. Checked on the test PC with 0.4.1 (a clean
+  Build drew 0 kits, one kit copied in made all 3894 due); the fix is unit-tested, not yet in the game.
 
 - **Club World Cup of 32: no more national-team matches in the middle of the cup.** The cup was
   always played on the same June days, and the June international window fell among them: in

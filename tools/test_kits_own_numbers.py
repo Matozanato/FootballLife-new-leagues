@@ -53,6 +53,9 @@ try:
     ok(S.yours_folders(sider, klib, set()) == set(), "no clubs of your own: nothing skipped")
 
     kit(lib, os.path.join("Other pack", "Some Club"), 5001)
+    ok(S.numbers_kits(lib, "_FL26Megapack", skip=mine) == [],
+       "a kit added after a pick of none changes nothing (bjama82, 29.11.)")
+    os.remove(os.path.join(lib, "_FL26Megapack", S.NUMBERS_KEPT))
     got = S.numbers_kits(lib, "_FL26Megapack", skip=mine)
     ok(len(got) == 1 and got[0].endswith(os.path.join("Other pack", "Some Club")),
        "a kit of another pack still lends numbers")

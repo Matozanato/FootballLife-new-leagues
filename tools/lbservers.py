@@ -254,10 +254,13 @@ def numbers_kits(lib, ours, made=False, skip=()):
     the added kits it was 10 minutes once more). So the kits a world's made kits took their numbers from are kept in its
     folder (NUMBERS_KEPT) and lend them again while they are all still in the library as kits
     that can lend: a kit added to the library changes nothing, a lending kit taken out of it
-    (or changed so it lends no more) has them picked anew. made: the walk alone, as before."""
+    (or changed so it lends no more) has them picked anew. made: the walk alone, as before.
+    A pick of none is kept too (NUMBERS_NONE): FL Testovi 29.11.2026, GigaPack 1.0 on a clean PC
+    lends none, and one kit copied into the library after Make it editable changed the stamp of all
+    3894 made kits (bjama82 again, 0.4.1: the Build drew them all, 18 minutes and more)."""
     if not made:
         kept = _kept_numbers(lib, ours, skip)
-        if kept:
+        if kept is not None:
             return kept
     out = _walk_numbers(lib, ours, made, skip)
     if not made:
@@ -268,6 +271,7 @@ def numbers_kits(lib, ours, made=False, skip=()):
 # the kits a world's made kits took their numbers from (numbers_kits), in the world's folder of the
 # kit library: one path inside the library a line, "/" between folders
 NUMBERS_KEPT = "numbers-kits.txt"
+NUMBERS_NONE = "# none"                     # its only line when the world's made kits lend from no kit
 
 
 def _lends(lib, ours, k, skip=()):
@@ -291,12 +295,16 @@ def _lends(lib, ours, k, skip=()):
 
 
 def _kept_numbers(lib, ours, skip=()):
-    """the kits NUMBERS_KEPT names, when every one of them can still lend (_lends); else None"""
+    """the kits NUMBERS_KEPT names, when every one of them can still lend (_lends); [] when it
+    keeps a pick of none (NUMBERS_NONE); else None"""
     try:
         with open(os.path.join(lib, ours, NUMBERS_KEPT), encoding="utf-8") as f:
-            rels = [l.strip() for l in f if l.strip() and not l.startswith("#")]
+            lines = [l.strip() for l in f if l.strip()]
     except (OSError, UnicodeDecodeError):
         return None
+    rels = [l for l in lines if not l.startswith("#")]
+    if not rels and NUMBERS_NONE in lines:
+        return []
     out = [os.path.join(lib, *r.split("/")) for r in rels]
     if not out or not all(_lends(lib, ours, k, skip) for k in out):
         return None
@@ -304,11 +312,12 @@ def _kept_numbers(lib, ours, skip=()):
 
 
 def _keep_numbers(lib, ours, kits):
-    """NUMBERS_KEPT written with kits (numbers_kits' pick), when the world has its folder in lib"""
+    """NUMBERS_KEPT written with kits (numbers_kits' pick; NUMBERS_NONE for a pick of none), when
+    the world has its folder in lib"""
     folder = os.path.join(lib, ours)
-    if not kits or not os.path.isdir(folder):
+    if not os.path.isdir(folder):
         return
-    text = "".join(os.path.relpath(k, lib).replace(os.sep, "/") + "\n" for k in kits)
+    text = "".join(os.path.relpath(k, lib).replace(os.sep, "/") + "\n" for k in kits) or NUMBERS_NONE + "\n"
     path = os.path.join(folder, NUMBERS_KEPT)
     try:
         if os.path.isfile(path) and open(path, encoding="utf-8").read() == text:

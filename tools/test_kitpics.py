@@ -139,6 +139,21 @@ def main():
         ok("numbers_kits: the first by name, then a light and a dark one (the first is dark already)",
            lbservers.numbers_kits(lib14, "Ours") == [dark, light])
         ok("numbers_kits: an empty library lends none", lbservers.numbers_kits(os.path.join(t, "pics"), "x") == [])
+        # FL Testovi 29.11. (bjama82, 0.4.1): a world that lends from no kit keeps that too, so one
+        # kit added to the library later does not change the stamp of all its made kits
+        lib0 = os.path.join(t, "lib0")
+        os.makedirs(os.path.join(lib0, "Empty"))
+        kept0 = os.path.join(lib0, "Empty", lbservers.NUMBERS_KEPT)
+        ok("numbers_kits: a pick of none is kept",
+           lbservers.numbers_kits(lib0, "Empty") == [] and open(kept0, encoding="utf-8").read() == "# none\n")
+        shutil.copytree(dark, os.path.join(lib0, "League", "A Dark"))
+        ok("numbers_kits: a kit that lends added after a pick of none changes nothing",
+           lbservers.numbers_kits(lib0, "Empty") == [])
+        ok("numbers_kits: made=True still walks to it",
+           lbservers.numbers_kits(lib0, "Empty", made=True) == [os.path.join(lib0, "League", "A Dark")])
+        os.remove(kept0)
+        ok("numbers_kits: without the kept file it lends again",
+           lbservers.numbers_kits(lib0, "Empty") == [os.path.join(lib0, "League", "A Dark")])
         # bjama82 (25.11.): kits added to the library must not change the kits a world lends from
         os.makedirs(os.path.join(lib14, "Ours"))
         kept = os.path.join(lib14, "Ours", lbservers.NUMBERS_KEPT)
