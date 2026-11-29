@@ -255,7 +255,15 @@ def numbers(paths):
     return what[1]
 
 
-def _uefa_child(conn, recipe, ranked, excluded, base, folder, preferred, recipe_path, lang):
+def planning_context(project):
+    """Capture the selected game and recipe before starting a read-only check."""
+    import siderdir
+    from . import i18n
+    game = getattr(getattr(project, "app", None), "game", None)
+    return (getattr(game, "folder", None), siderdir.PREFERRED, getattr(project, "path", None), i18n.CODE)
+
+
+def _uefa_plan_child(conn, recipe, base, context, ranking):
     """Read-only planner with the game-specific globals of this process."""
     _low()
     try:
@@ -264,7 +272,8 @@ def _uefa_child(conn, recipe, ranked, excluded, base, folder, preferred, recipe_
         import idledger
         import leaguebuilder as B
         import siderdir
-        from . import filecache, i18n, qualification_data as Q
+        from . import filecache, i18n
+        folder, preferred, recipe_path, lang = context
         i18n.set_language(lang)
         siderdir.PREFERRED = preferred
         sider = siderdir.find(folder)
@@ -288,19 +297,26 @@ def _uefa_child(conn, recipe, ranked, excluded, base, folder, preferred, recipe_
                 draft = idledger.pinned_recipe(idledger.absolute_ledger(draft, recipe_path), ledger)
             return B.plan(draft, base, previous)
 
-        conn.send(("done", Q.preflight_uefa(recipe, ranked, excluded, base, B.FL27, plan_recipe)))
+        if ranking is None:
+            from . import competition_catalog as C
+            result = C.plan_summary(recipe, base, B.FL27, plan_recipe=plan_recipe)
+        else:
+            from . import qualification_data as Q
+            ranked, excluded = ranking
+            result = Q.preflight_uefa(recipe, ranked, excluded, base, B.FL27, plan_recipe)
+        conn.send(("done", result))
     except (Exception, SystemExit) as exc:
         conn.send(("raise", str(exc) or type(exc).__name__, traceback.format_exc()))
     finally:
         conn.close()
 
 
-def uefa_preflight(recipe, ranked, excluded, base, folder, preferred, recipe_path, lang):
-    """Run UEFA planning off the GUI thread and outside its shared builder state."""
+def _read_only_uefa_plan(recipe, base, context, ranking=None):
+    """Run planning outside the GUI process and its shared builder state."""
     ctx = multiprocessing.get_context("spawn")
     here, there = ctx.Pipe(duplex=False)
-    process = ctx.Process(target=_uefa_child,
-                          args=(there, recipe, ranked, excluded, base, folder, preferred, recipe_path, lang),
+    process = ctx.Process(target=_uefa_plan_child,
+                          args=(there, recipe, base, context, ranking),
                           daemon=True)
     try:
         process.start()
@@ -314,7 +330,7 @@ def uefa_preflight(recipe, ranked, excluded, base, folder, preferred, recipe_pat
             result = here.recv()
         except EOFError:
             process.join()
-            raise RuntimeError("the UEFA planner process stopped (exit code %s)" % process.exitcode)
+            raise RuntimeError("the planner process stopped (exit code %s)" % process.exitcode)
         if result[0] == "raise":
             raise RuntimeError(result[1]) from ChildError(result[2])
         return result[1]
@@ -324,3 +340,12 @@ def uefa_preflight(recipe, ranked, excluded, base, folder, preferred, recipe_pat
         if process.is_alive():
             process.kill()
             process.join()
+
+
+def uefa_preflight(recipe, ranked, excluded, base, folder, preferred, recipe_path, lang):
+    context = (folder, preferred, recipe_path, lang)
+    return _read_only_uefa_plan(recipe, base, context, ranking=(ranked, excluded))
+
+
+def uefa_plan_summary(recipe, base, *context):
+    return _read_only_uefa_plan(recipe, base, context)

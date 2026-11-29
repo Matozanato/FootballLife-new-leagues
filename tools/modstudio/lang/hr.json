@@ -1,11 +1,11 @@
 {
+ "text": {
   "Effective entry routes": "Stvarni putovi ulaska",
   "Entry routes depend on the current competition plan.": "Putovi ulaska ovise o trenutačnom planu natjecanja.",
   "%(phase)d league-phase entries, %(qualifying)d qualifying entries": "%(phase)d ulazaka u ligašku fazu, %(qualifying)d u kvalifikacije",
   "%d without a planner slot": "%d bez mjesta u planu",
   "Configured places describe domestic destinations. Check the current competition plan for effective entry routes. These routes are estimates before season results and first-season rules.": "Postavljena mjesta označavaju domaća odredišta. Provjerite trenutačni plan natjecanja za stvarne putove ulaska. To su procjene prije rezultata i pravila prve sezone.",
   "%s: %d configured places": "%s: %d postavljenih mjesta",
- "text": {
   "Confederation logos": "Logotipi konfederacija",
   "Default emblem": "Zadani amblem",
   "Dark variant": "Varijanta za tamnu pozadinu",

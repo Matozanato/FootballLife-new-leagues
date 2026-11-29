@@ -359,10 +359,10 @@ def information(c, recipe, plan=None):
     return details
 
 
-def plan_summary(recipe, base, fl27=False):
+def plan_summary(recipe, base, fl27=False, *, plan_recipe=None):
     """Use the actual builder on demand, retaining only a tiny display summary."""
     try:
-        plan = B.plan(recipe, base)
+        plan = plan_recipe(recipe) if plan_recipe is not None else B.plan(recipe, base)
         summary = {"cups": {c["number"]: {"participants": len(c.get("entry") or []), "groups": c.get("groups", 0)}
                             for c in plan.get("ccups") or []},
                    "uefa_rounds": sorted(B.qual_rounds(plan))}

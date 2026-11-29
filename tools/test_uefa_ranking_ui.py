@@ -15,7 +15,7 @@ from test_uefa_capacity import normalized_plan, world
 import test_conmebol_auto_allocation as Auto
 from test_qualification_ux import text_items
 from test_cups_layout import rect, settle
-from modstudio.pages import qualification_presentation as P
+from modstudio.pages import continental as Continental, qualification_presentation as P
 from modstudio import gamecrest, i18n, theme
 import cpkread
 import mkflags
@@ -284,6 +284,14 @@ def cups_uefa_allocations():
         ok("applied Bundesliga allocations are present in storage and in the table",
            app.project.recipe["game_europe"][rid] == expected["game_europe"][rid]
            and sorted(q.table.places()) == sorted(expected["game_europe"][rid]))
+        editor = T.editor(page)
+        with patch.object(Continental, "run_job", side_effect=T.inline), \
+                patch.object(UI.apart, "uefa_plan_summary", return_value={"uefa_routes": {
+                    0: (28, 16, 0), 1: (12, 40, 0), 2: (0, 74, 0)}}) as planner:
+            editor.request_plan()
+        ok("the UEFA overview uses the isolated read-only planner on the current recipe",
+           planner.call_args.args == (editor.preview(), app.project.base, *UI.apart.planning_context(app.project))
+           and "12 league-phase entries" in q.summary.topLevelItem(1).text(2))
         page.close()
 
     recipe, ranked, excluded = world(53)
@@ -480,6 +488,35 @@ def localized_ranking():
         i18n.set_language("en")
 
 
+def localized_allocation_overview():
+    header = "Effective entry routes"
+    pending = "Entry routes depend on the current competition plan."
+    checked = "%(phase)d league-phase entries, %(qualifying)d qualifying entries"
+    overflow = "%d without a planner slot"
+    explanation = ("Configured places describe domestic destinations. Check the current competition plan for "
+                   "effective entry routes. These routes are estimates before season results and first-season rules.")
+    totals = "%s: %d configured places"
+    try:
+        for code, _name in i18n.LANGUAGES[1:]:
+            i18n.set_language(code)
+            tr = i18n._
+            table = P.AllocationOverview()
+            table.display(P.allocation_rows([], {}, 2, True), uefa_routes=True)
+            pending_text = table.topLevelItem(0).text(2)
+            table.display(P.allocation_rows([], {}, 2, True, {c: (17, 23, 1) for c in (0, 1, 2)}),
+                          uefa_routes=True)
+            notes = Q.overview([], {}, 2, True)
+            ok("all six Allocation Overview messages load and format in %s" % code,
+               all(tr(key) != key for key in (header, pending, checked, overflow, explanation, totals))
+               and table.headerItem().text(2) == tr(header) and pending_text == tr(pending)
+               and table.topLevelItem(0).text(2) == (tr(checked) % dict(phase=17, qualifying=23)
+                                                    + " / " + tr(overflow) % 1)
+               and notes[:2] == [tr(explanation), tr(totals) % (tr("Champions League"), 0)])
+            table.close()
+    finally:
+        i18n.set_language("en")
+
+
 def conmebol_label():
     app, page, e, q = T.page_for(Auto.world(), 4)
     checkbox = e.settings["conmebol"]
@@ -535,5 +572,6 @@ if __name__ == "__main__":
         flags()
         review_changes()
         localized_ranking()
+        localized_allocation_overview()
         conmebol_label()
     print("test_uefa_ranking_ui: ok (%d)" % N)

@@ -1,11 +1,11 @@
 {
+ "text": {
   "Effective entry routes": "Rotas efetivas de entrada",
   "Entry routes depend on the current competition plan.": "As rotas de entrada dependem do plano atual de competições.",
   "%(phase)d league-phase entries, %(qualifying)d qualifying entries": "%(phase)d entradas na fase de liga, %(qualifying)d nas eliminatórias",
   "%d without a planner slot": "%d sem vaga no plano",
   "Configured places describe domestic destinations. Check the current competition plan for effective entry routes. These routes are estimates before season results and first-season rules.": "As vagas configuradas indicam os destinos nacionais. Consulte o plano atual de competições para ver as rotas efetivas de entrada. São estimativas anteriores aos resultados e às regras da primeira temporada.",
   "%s: %d configured places": "%s: %d vagas configuradas",
- "text": {
   "Confederation logos": "Logotipos das confederações",
   "Default emblem": "Emblema padrão",
   "Dark variant": "Variante para fundo escuro",

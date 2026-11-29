@@ -336,11 +336,8 @@ class UefaRankingDialog(RankingPreviewDialog):
         self.retry.clicked.connect(self.refresh)
         self.preview.layout().addWidget(self.retry, 0, Qt.AlignLeft)
         project = getattr(getattr(parent, "owner", None), "project", None)
-        game = getattr(getattr(project, "app", None), "game", None)
         self._base = getattr(project, "base", None)
-        import siderdir
-        self._planner_context = (getattr(game, "folder", None), siderdir.PREFERRED,
-                                 getattr(project, "path", None), i18n.CODE)
+        self._planner_context = apart.planning_context(project)
         self.tabs.addTab(self.preview, _("Review changes"))
         self.buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         self.buttons.button(QDialogButtonBox.Ok).setText(_(self.confirm_text))

@@ -1,4 +1,5 @@
 """Offline UEFA capacity tests using normalized plan fixtures and the real access composer."""
+from collections import Counter
 from copy import deepcopy
 import json
 import os
@@ -9,6 +10,7 @@ import unittest
 from unittest.mock import patch
 
 import fl26world as W
+import idledger
 import leaguebuilder as B
 import mkflags
 import regions
@@ -152,6 +154,33 @@ class CapacityTests(unittest.TestCase):
                                      encoding="utf-8")
                 with self.assertRaisesRegex(RuntimeError, "on regulation ids 920..1022"):
                     apart.uefa_preflight(*args)
+                context = args[3:]
+                overview = apart.uefa_plan_summary(recipe, *context)
+                self.assertIn("on regulation ids 920..1022", overview["error"])
+
+                # An exported world's explicit ledger takes precedence over
+                # that incompatible local plan for both read-only checks.
+                ledger_path = root / "export.fl26ids"
+                ledger = idledger.make({"leagues": [{"name": source.name, "rid": 321}]}, {},
+                                       recipe["world"], "fixture")
+                idledger.save(ledger, str(ledger_path))
+                pinned = dict(recipe, id_ledger=ledger_path.name)
+                pinned_context = (*context[:3], str(root / "world.fl26"), context[-1])
+                ranking = apart.uefa_preflight(pinned, [source], excluded, *pinned_context)
+                self.assertTrue(ranking["complete"], ranking["overflow"])
+                fitted = Q.preview(pinned, ranking["changes"])
+                overview = apart.uefa_plan_summary(fitted, *pinned_context)
+                self.assertNotIn("error", overview)
+                self.assertEqual(overview["uefa_rounds"], sorted(ranking["rounds"]))
+                domestic = Counter((cup, stage is None) for _, _pos, _target, cup, stage in ranking["routes"])
+                holders = Counter(row[2] for row in W.HOLDERS)
+                self.assertEqual(overview["uefa_routes"], {
+                    cup: (domestic[cup, True] + holders[cup], domestic[cup, False], 0)
+                    for cup in (0, 1, 2)
+                })
+                self.assertEqual(pinned, dict(before, id_ledger=ledger_path.name))
+                self.assertEqual(json.loads(ledger_path.read_text(encoding="utf-8")), ledger)
+                self.assertFalse((root / "ledgers").exists())
                 last_plan.write_text("{}", encoding="utf-8")
 
                 caps.write_text("-- narrow", encoding="utf-8")
