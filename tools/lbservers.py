@@ -73,7 +73,7 @@ def _reads(sider, base):
                     rel = s.split("=", 1)[1].split(";")[0].strip().strip('"')
                     n = os.path.basename(rel.replace("\\", "/")).lower()
                     if (n[:-4] if n.endswith(".lua") else n) == base:
-                        with open(os.path.join(sider, "modules", rel), encoding="utf-8", errors="replace") as m:
+                        with open(disk_path(sider, "modules", rel), encoding="utf-8", errors="replace") as m:
                             hit = ROOT_LINE.search(m.read())
                         return hit.group(1).lower() if hit else None
     except OSError:
@@ -119,6 +119,19 @@ def safe(name):
 def is_kit_folder(d):
     return os.path.isdir(d) and any(re.fullmatch(r"[pg]\d", n, re.I) and os.path.isdir(os.path.join(d, n))
                                     for n in os.listdir(d))
+
+
+def disk_path(*parts):
+    r"""os.path.join for a folder of a map line: the lines hold Windows paths ("<world>\<league>\<club>",
+    as Sider reads them, also in CrossOver), and on a system whose separator is "/" a backslash is part
+    of a file name. 29.11.2026 (cicciopoli, Mod Studio 0.4.1 run from source on a Mac, FL 2027 in
+    CrossOver, GigaPack 1.0): every Switch on and Build looked for <lib>/"_FL26Megapack\Liga\Club" --
+    one name, never there -- so all 600 real kits were "no folder, skipped", their lines went, the
+    Build's prune took their folders out ("1396 kit folder(s) ... taken out"), every scoreboard was
+    skipped, and each made kit was drawn into a folder of that one long name. On Windows nothing changes"""
+    if os.sep == "\\":
+        return os.path.join(*parts)
+    return os.path.join(*[str(p).replace("\\", os.sep) for p in parts])
 
 
 def wanted(pl):
@@ -230,8 +243,8 @@ LIGHT, DARK, LOOK = 0.6, 0.05, 40      # B214: numbers this light / this dark; k
 
 def _inside(rel, folder):
     """rel (a path inside the kit library) is folder or under it"""
-    a = os.path.normcase(os.path.normpath(rel))
-    b = os.path.normcase(os.path.normpath(folder))
+    a = os.path.normcase(os.path.normpath(disk_path(rel)))
+    b = os.path.normcase(os.path.normpath(disk_path(folder)))
     return a == b or a.startswith(b + os.sep)
 
 
@@ -1021,13 +1034,13 @@ def _adopt(sider, lib, rel, what, log=None):
     from colours, and took the zip's lines out of the other map (B129). The folder is moved into
     lib instead (the same disk: a rename), so its line stays and nothing is drawn again. Only a
     folder of the world (rel is <world>\...) is moved, and only when lib has none. -> True: moved"""
-    dst = os.path.join(sider, lib, rel)
+    dst = disk_path(sider, lib, rel)
     if os.path.isdir(dst):
         return False
     for o in OTHER_LIBS.get(what, ()):
         if os.path.normcase(o) == os.path.normcase(lib):
             continue
-        src = os.path.join(sider, o, rel)
+        src = disk_path(sider, o, rel)
         if not (is_kit_folder(src) if what == "kits" else os.path.isdir(src)):
             continue
         try:
@@ -1076,7 +1089,7 @@ def _lost_kit(sider, lib, world, rel, cname, taken, memo, log=None):
     backups (Make it editable keeps one of all its folders), newest first. It goes to rel: moved
     out of a library, copied out of a backup. taken: the library folders (lower case) that clubs
     of the plan have; memo: {} kept for one write(). -> True when the kit is at rel now"""
-    dst = os.path.join(sider, lib, rel)
+    dst = disk_path(sider, lib, rel)
     club = safe(cname).lower() if cname else ""
     if "clubs" not in memo:               # club name -> its kit folders under <world>, walked once
         memo["clubs"] = {}
@@ -1093,8 +1106,8 @@ def _lost_kit(sider, lib, world, rel, cname, taken, memo, log=None):
                     continue
                 for c in clubs:
                     memo["clubs"].setdefault(c.lower(), []).append((o, "%s\\%s\\%s" % (world, lg, c)))
-    found = [os.path.join(sider, o, r) for o, r in memo["clubs"].get(club, [])
-             if club and r.lower() not in taken and is_kit_folder(os.path.join(sider, o, r))]
+    found = [disk_path(sider, o, r) for o, r in memo["clubs"].get(club, [])
+             if club and r.lower() not in taken and is_kit_folder(disk_path(sider, o, r))]
     how = None
     if len(found) == 1:                   # two of that name: which one was this club's is not known
         src, how = found[0], "moved"
@@ -1104,8 +1117,8 @@ def _lost_kit(sider, lib, world, rel, cname, taken, memo, log=None):
             memo["backups"] = _backups_newest(sider, world)
         for b in memo["backups"]:
             for o in dict.fromkeys((lib,) + OTHER_LIBS["kits"]):
-                if is_kit_folder(os.path.join(b, o, rel)):
-                    src, how = os.path.join(b, o, rel), "copied"
+                if is_kit_folder(disk_path(b, o, rel)):
+                    src, how = disk_path(b, o, rel), "copied"
                     break
             if src:
                 break
@@ -1153,7 +1166,7 @@ def restamp(pl, sider, root, log=print):
     numbers = numbers_kits(lib, world, skip=yours_folders(sider, klib, yours))
     n = 0
     for tid, league, k, words, away, crest, seed, third in to_make(pl, root):
-        stamp = os.path.join(lib, made_rel(pl, world, league, k), "kitmaker.txt")
+        stamp = disk_path(lib, made_rel(pl, world, league, k), "kitmaker.txt")
         try:
             had = open(stamp, encoding="utf-8").read().strip()
         except OSError:
@@ -1452,7 +1465,7 @@ def write(pl, sider, log=print, root=None, redraw=False):
         for l in lbstadiums.read(os.path.join(root, file))[0]:
             m = LINE.match(l)
             f = m.group(3).strip() if m else ""
-            if f.lower().startswith(world.lower() + "\\") and os.path.isdir(os.path.join(root, f)):
+            if f.lower().startswith(world.lower() + "\\") and os.path.isdir(disk_path(root, f)):
                 before.setdefault(int(m.group(2)), f)
         for key, name, src in items:
             if what == "kits":
@@ -1465,14 +1478,14 @@ def write(pl, sider, log=print, root=None, redraw=False):
             else:
                 rel = "%s\\%s" % (world, safe(name))
                 text = "%d, %s   %s %s" % (key, rel, TAG, name)
-            if not os.path.isdir(os.path.join(root, rel)) and _adopt(sider, lib, rel, what, log):
+            if not os.path.isdir(disk_path(root, rel)) and _adopt(sider, lib, rel, what, log):
                 adopted += 1
             if os.path.isdir(src):
-                _copy(src, os.path.join(root, rel), log)
-            elif not os.path.isdir(os.path.join(root, rel)) and before.get(key) \
+                _copy(src, disk_path(root, rel), log)
+            elif not os.path.isdir(disk_path(root, rel)) and before.get(key) \
                     and before[key].lower() != rel.lower():
-                _copy(os.path.join(root, before[key]), os.path.join(root, rel), log)   # renamed: B259
-            elif not os.path.isdir(os.path.join(root, rel)) and not (
+                _copy(disk_path(root, before[key]), disk_path(root, rel), log)   # renamed: B259
+            elif not os.path.isdir(disk_path(root, rel)) and not (
                     what == "kits" and _lost_kit(sider, lib, world, rel, cname, taken, lost, log)):
                 log("  %s of %s: no folder %s, skipped" % (what, name, src))
                 if what == "kits":
@@ -1495,16 +1508,16 @@ def write(pl, sider, log=print, root=None, redraw=False):
             _load_index(index)
             for tid, league, k, words, away, crest, seed, third in make:
                 rel = made_rel(pl, world, league, k)
-                if not os.path.isdir(os.path.join(root, rel)) and _adopt(sider, lib, rel, what, log):
+                if not os.path.isdir(disk_path(root, rel)) and _adopt(sider, lib, rel, what, log):
                     adopted += 1             # the kit the zip brought, not one drawn again
-                if crest is None and not redraw and not os.path.isdir(os.path.join(root, rel)):
+                if crest is None and not redraw and not os.path.isdir(disk_path(root, rel)):
                     # a club with no colours of its own, its kit never drawn (a world from before
                     # the pattern library, or a zip's): drawn at the next Build, not at a Switch on,
                     # which must stay quick (B104); till then it wears the kit Build lent it
                     later += 1
                     continue
                 try:
-                    drawn = _made(tid, words, away, crest, os.path.join(root, rel), numbers, log,
+                    drawn = _made(tid, words, away, crest, disk_path(root, rel), numbers, log,
                                   lib=root, ready=ready, redraw=redraw, seed=seed, third=third)
                 except Exception as e:               # one bad crest picture must not stop the Build
                     log("  kit of %s: not made (%s)" % (rel, e))
@@ -1535,7 +1548,7 @@ def write(pl, sider, log=print, root=None, redraw=False):
     if own and os.path.isdir(os.path.join(sider, klib)):
         for tid, rel in sorted(yours_by_tid(sider, klib, set(own)).items()):
             try:
-                added = fill_kit(os.path.join(sider, klib, rel), os.path.join(sider, klib, own[tid]))
+                added = fill_kit(disk_path(sider, klib, rel), disk_path(sider, klib, own[tid]))
             except OSError as e:
                 log("kits: %s: the world's kits not added (%s)" % (rel, e))
                 continue
@@ -1730,13 +1743,13 @@ def collect(recipe, pl, sider, names=None):
                     fs.append(own[k])
                     continue
                 rel = kmap.get(int(tid)) if tid is not None else None
-                d = os.path.join(sider, klib, rel) if rel else ""
+                d = disk_path(sider, klib, rel) if rel else ""
                 fs.append(d if d and is_kit_folder(d) else "")
                 nk += 1 if fs[-1] else 0
             L["kit_folders"] = fs
         if not (L.get("scoreboard") and os.path.isdir(L["scoreboard"])) and p.get("rid") is not None:
             rel = bmap.get(int(p["rid"]))
-            d = os.path.join(sider, blib, rel) if rel else ""
+            d = disk_path(sider, blib, rel) if rel else ""
             if d and os.path.isdir(d):
                 L["scoreboard"] = d
                 nb += 1

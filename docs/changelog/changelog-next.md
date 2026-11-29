@@ -22,6 +22,12 @@ released; until then this page only collects what is done and tested.
   missing kit back from it, and a Build no longer deletes the kit folder of a club that has a real
   kit. A real kit that cannot be found anywhere is now named in a WARNING at the end of the Build
   log, with what to do. Unit-tested, not yet in the game.
+- **Mod Studio run from source on a Mac (the game in CrossOver): real kits and scoreboards are found
+  again** (cicciopoli, the cause of the item above in his case). The kit and scoreboard map lines
+  hold Windows paths (`_FL26Megapack\League\Club`), and on a Mac Mod Studio looked for that whole
+  text as one folder name. Every real kit and every scoreboard was "no folder, skipped", their
+  lines went, and the Build then deleted the real kits' folders. Those paths now take the Mac's
+  separator; on Windows nothing changes. Unit-tested (a Mac's paths emulated), not on a Mac.
 
 - **Club World Cup of 32: no more national-team matches in the middle of the cup.** The cup was
   always played on the same June days, and the June international window fell among them: in
