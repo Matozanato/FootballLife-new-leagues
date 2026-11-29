@@ -1065,7 +1065,8 @@ class EuropeTable(QWidget):
             # Keep stored legacy choices visible even when unavailable for new assignments.
             preliminary = isinstance(destination, tuple)
             cup = destination[0] if preliminary else destination
-            name = Q.QUALIFYING_NAMES[cup] if preliminary else dict(fl26world.COMPETITIONS).get(cup)
+            name = Q.QUALIFYING_NAMES[cup] if preliminary else (B.concacaf.CUP_NAMES.get(cup)
+                                                                or dict(fl26world.COMPETITIONS).get(cup))
             combo.addItem(_(name) if name else _("Competition %d") % cup, destination)
             index = combo.count() - 1
             if self.preserve_legacy or preliminary:
@@ -2105,6 +2106,8 @@ class LeagueDialog(Dialog):
         self.confederation_note.setText(_("Confederation: %s") % name if name else _("Confederation unavailable"))
         eligible = self.playable() and self.above.currentData() is None
         choices = Q.destinations(conf, self.project.recipe) if eligible and conf in Q.TARGETS else []
+        # #172: CONCACAF places are the world's CONCACAF access (Qualification), not the league's own
+        choices = [(c, n) for c, n in choices if c not in B.concacaf.ACCESS_TARGETS]
         self.europe.set_destinations(choices, Q.qualifying_cups(conf, self.fl27 and eligible))
         self.europe.set_confed(conf)
         self.europe.preset.setText(_("Preset"))

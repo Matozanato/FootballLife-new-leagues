@@ -201,9 +201,12 @@ def workflow():
         return [q.toolbar.layout().itemAt(i).widget().text() for i in range(q.toolbar.layout().count())
                 if isinstance(q.toolbar.layout().itemAt(i).widget(), QPushButton) and not q.toolbar.layout().itemAt(i).widget().isHidden()]
     ok("UEFA has exactly ranking and first-season clubs in that order", toolbar() == ["UEFA ranking...", "First-season clubs...", "Clear all places..."] and q.generate_button.isHidden())
-    for conf in (3, 5, 6, 7):
+    for conf in (3, 5, 7):
         e.confederation.setCurrentIndex(e.confederation.findData(conf))
         ok("other confederation %d retains the generic preset toolbar" % conf, toolbar() == ["Generate preset...", "Clear all places..."])
+    e.confederation.setCurrentIndex(e.confederation.findData(6))
+    ok("CONCACAF uses automatic allocation without the generic preset",
+       toolbar() == ["Auto-assign qualification places", "Clear all places..."])
     e.confederation.setCurrentIndex(e.confederation.findData(4))
     ok("CONMEBOL has only automatic qualification allocation", toolbar() == ["Auto-assign qualification places", "Clear all places..."])
     ok("Competitions retains its connected plan button", e.check_plan.text() == "Check current competition plan"

@@ -19,6 +19,7 @@ def destination_name(target, recipe):
     if isinstance(target, tuple):
         return _(Q.QUALIFYING_NAMES[target[0]])
     names = dict(W.COMPETITIONS)
+    names.update(Q.concacaf_destinations(recipe))
     if target in (3, 9) and Q.modern(recipe):
         return _("%s — group stage") % _(names[target])
     return _(names[target]) if target in names else _("Unavailable destination")
@@ -44,11 +45,23 @@ class AllocationRow:
     problem: bool = False
 
 
-def allocation_rows(sources, recipe, conf, fl27=False, routes=None):
-    counts, _notes = Q.allocation_counts(sources, recipe, conf, fl27)
+def allocation_rows(sources, recipe, conf, fl27=False, routes=None, concacaf_access=None, pending=False):
+    counts = {} if conf == 6 else Q.allocation_counts(sources, recipe, conf, fl27)[0]
     allowed = dict(Q.destinations(conf, recipe))
     rows = []
-    if conf == 2 and fl27:
+    if conf == 6:
+        totals = Q.concacaf_totals(concacaf_access or {})
+        for target, name in allowed.items():
+            key = Q.B.concacaf.ACCESS_TARGETS[target]
+            if key not in totals:
+                status = _("Checking the current competition plan...") if pending else _("Plan unavailable")
+                rows.append(AllocationRow(target, name, "?", status))
+                continue
+            n, capacity = totals[key]
+            status = (_("Complete") if n == capacity else _("%d still to assign") % (capacity - n)
+                      if n < capacity else _("%d above capacity") % (n - capacity))
+            rows.append(AllocationRow(target, name, "%d / %d" % (n, capacity), status, n != capacity))
+    elif conf == 2 and fl27:
         for c in UEFA_COMPETITIONS:
             if c not in allowed:
                 continue
