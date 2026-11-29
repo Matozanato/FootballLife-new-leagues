@@ -3,6 +3,7 @@
 Every page edits app.project.recipe (modstudio/project.py); leaguebuilder.py does the work.
 """
 import csv, html, io, json, os, re
+from collections import defaultdict
 
 from PySide6.QtCore import Qt, QObject, QSize, QTimer, Signal
 from PySide6.QtGui import QPixmap, QImage, QColor, QBrush, QKeySequence, QShortcut
@@ -187,28 +188,134 @@ def _pixmap(path, size, kit, st=None):
         return None
 
 
-def drop_zone_borders(leagues, gone):
-    """B537 (28.11.2026, rc0411c D3b): Remove of NB II took "above" off the NB III groups but left
-    their zone_border, and Build stopped on "zone_border is for a group of a division" until each
-    group was put right by hand. After a Remove a zone_border goes where it can no longer be one:
-    on a league that is no group of a division any more (no league above, or none other under it),
-    and the entries that send a club to a league that was removed."""
-    gone = {str(n).strip().lower() for n in gone}
+def division_groups(leagues):
+    """Leagues whose parent divisions lead to the same root at the same depth."""
+    parents = {L["name"].strip().lower(): str(L.get("above") or "").strip().lower() for L in leagues}
+    divisions = defaultdict(list)
+    for name, above in parents.items():
+        if not above:
+            continue
+        root, depth, seen = above, 1, {name}
+        while parents.get(root) and root not in seen and not root.isdigit():
+            seen.add(root)
+            root = parents[root]
+            depth += 1
+        if root not in seen:
+            divisions[root, depth].append(name)
+    groups = {}
+    for members in divisions.values():
+        group = frozenset(members)
+        groups.update((name, group) for name in group)
+    return groups
+
+
+def drop_zone_borders(leagues, gone, groups, before):
+    """Clean border targets that disappeared or left the survivor's division."""
     for L in leagues:
-        zb = L.get("zone_border")
-        if not zb:
+        borders = L.get("zone_border")
+        if not borders:
             continue
-        up = L.get("above")
-        if up in (None, "") or not any(q is not L and q.get("above") == up for q in leagues):
+        name = L["name"].strip().lower()
+        group = groups.get(name, frozenset())
+        old_group = before.get(name, frozenset())
+        if len(group) < 2 and group != old_group:
             L.pop("zone_border")
-            continue
-        if isinstance(zb, list):
-            keep = [e for e in zb if not (isinstance(e, dict) and str(e.get("to", "")).strip().lower() in gone)]
-            if len(keep) != len(zb):
+        elif isinstance(borders, list):
+            separated = old_group - group
+
+            def lost(entry):
+                if not isinstance(entry, dict):
+                    return False
+                target = str(entry.get("to", "")).strip().lower()
+                return target in gone or target in separated
+
+            keep = [entry for entry in borders if not lost(entry)]
+            if len(keep) != len(borders):
                 if keep:
                     L["zone_border"] = keep
                 else:
                     L.pop("zone_border")
+
+
+def plan_league_removal(project, names):
+    """Prepare the shared removal path for the Leagues page and its legacy Remove action."""
+    leagues = project.recipe["leagues"]
+    names = set(names)
+    removed = [L for L in leagues if L["name"] in names]
+    if not removed:
+        return removed, {}, {}
+    names = {L["name"] for L in removed}
+    gone = {name.strip().lower() for name in names}
+    remaining = [dict(L) for L in leagues if L["name"] not in names]
+    detached = set()
+    for L in remaining:
+        above = L.get("above")
+        if isinstance(above, str) and not above.isdigit() and above.strip().lower() in gone:
+            L.pop("above")
+            detached.add(L["name"])
+
+    before, after = division_groups(leagues), division_groups(remaining)
+    drop_zone_borders(remaining, gone, after, before)
+    changes, effects = project.league_removal_cleanup(removed, remaining)
+    originals = {L["name"]: L for L in leagues}
+    changed_children = set()
+    effects.update(divisions=[], playoffs=[], borders=[], relegation=[], trophies=[])
+    game_names = dict(project.parents)
+    for L in leagues:
+        name, above = L["name"], L.get("above")
+        if above in (None, ""):
+            continue
+        key = name.strip().lower()
+        if name in names and isinstance(L.get("playoff"), dict) and L["playoff"].get("with"):
+            effects["playoffs"].append(name)
+        if name in names or name in detached:
+            label = game_names.get(int(above), above) if str(above).isdigit() else above
+            effects["divisions"].append(f"{name} ? {label}")
+        if before.get(key) != after.get(key):
+            changed_children.add(str(above).strip().lower())
+
+    for L in remaining:
+        name = L["name"]
+        key = name.strip().lower()
+        playoff = L.get("playoff")
+        if isinstance(playoff, dict) and playoff:
+            partners = {str(p).strip().lower() for p in playoff.get("with") or []}
+            separated = before.get(key, frozenset()) - after.get(key, frozenset())
+            if name in detached or partners & gone or partners & separated:
+                L.pop("playoff")
+                L.pop("playoff_name", None)
+                # Apertura/Clausura uses the same logo field for its own playoffs.
+                if not L.get("apertura"):
+                    L.pop("playoff_logo", None)
+                effects["playoffs"].append(name)
+        if name in detached and L.get("trophy"):
+            effects["trophies"].append(L.get("trophy_name") or name)
+            # A trophy is attached to a lower tier and cannot move with it to the top tier.
+            L.pop("trophy")
+        if L.get("zone_border") != originals[name].get("zone_border"):
+            effects["borders"].append(name)
+        if key in changed_children and "relegate" in L:
+            L.pop("relegate")
+            effects["relegation"].append(name)
+
+    effects["qualification"].extend(L["name"] for L in removed if L.get("europe") or L.get("europe_pre"))
+    changes["leagues"] = [originals[L["name"]] if L == originals[L["name"]] else L for L in remaining]
+    return removed, changes, effects
+
+
+def apply_league_removal(project, changes):
+    if not changes:
+        return
+    for key, replacement in changes.items():
+        current = project.recipe.get(key)
+        if isinstance(current, dict) and isinstance(replacement, dict):
+            current.clear()
+            current.update(replacement)
+        elif isinstance(current, list) and isinstance(replacement, list):
+            current[:] = replacement
+        else:
+            project.recipe[key] = replacement
+    project.touch(separate_undo=True)
 
 
 def europe_text(L):
@@ -1087,20 +1194,28 @@ _RELEASE = frozenset(N.RELEASE_FIELDS)
 
 
 def tier_of(project, up, seen=()):
-    """the division a league below `up` becomes: 1 at the top, the game's own leagues by
-    their rank field, new ones by following their chain up"""
+    """The division immediately below `up`, or None for an unresolved hierarchy."""
     if up in (None, ""):
         return 1
-    if isinstance(up, int):
-        t = project.parent_tiers.get(up)
-        return t + 1 if t else None
-    if up in seen:
+    if len(seen) >= 7 or isinstance(up, bool):
         return None
-    for x in project.recipe["leagues"]:
-        if x["name"] == up:
-            t = tier_of(project, x.get("above"), seen + (up,))
-            return t + 1 if t else None
-    return None
+    if isinstance(up, str) and up.isdecimal():
+        up = int(up)
+    if isinstance(up, int):
+        if project.parents and not any(rid == up for rid, _name in project.parents):
+            return None
+        tier = project.parent_tiers.get(up)
+        return tier + 1 if tier is not None and 1 <= tier < 7 else None
+    if not isinstance(up, str):
+        return None
+    name = up.strip().lower()
+    if not name or name in seen:
+        return None
+    matches = [L for L in project.recipe["leagues"] if L["name"].strip().lower() == name]
+    if len(matches) != 1 or matches[0].get("others") or matches[0].get("exhibition"):
+        return None
+    tier = tier_of(project, matches[0].get("above"), seen + (name,))
+    return tier + 1 if tier is not None and tier < 7 else None
 
 
 class LeagueDialog(Dialog):
@@ -3907,15 +4022,8 @@ class NewLeagues(BuilderPage):
              # 86 names made the box 1594 px tall, Yes and No below the screen (test_dialogs_fit, 17.10.)
              + ("\n" + _("... and %d more") % (len(names) - 12) if len(names) > 12 else ""))
         if ask(self, "Remove", q):
-            for i in reversed(rows):
-                del leagues[i]
-            for L in leagues:
-                if L.get("above") in names:
-                    L.pop("above")
-            drop_zone_borders(leagues, names)
-            for name in names:
-                self.project.drop_league(name)
-            self.project.touch()
+            _removed, changes, _effects = plan_league_removal(self.project, names)
+            apply_league_removal(self.project, changes)
 
     def preseason(self):
         if not self.project.recipe["leagues"]:
