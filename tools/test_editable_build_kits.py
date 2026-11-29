@@ -198,6 +198,70 @@ def main():
            read(os.path.join(lib, W, "Serie B", "Sampdoria", "p1", "u0p1.ftex")) == "the kit of Sampdoria")
         ok("lbservers looks for the backups where modstudio.worlds keeps them",
            os.path.normcase(os.path.join(sd, getattr(S, "WORLD_BACKUPS", "?"))) == os.path.normcase(WL.worlds_home(sd)))
+
+        # ---- cicciopoli 29.11.2026 (GigaPack 1.0 made editable, 0.4.1): all 600 real kits gone
+        # after a Build. The copies were gone from content\kits and every backup that had them was
+        # pruned by the Builds' own "built" backups (3 kept). Make it editable's backup stays now ----
+        g, sd, lib, root, pl = installed(os.path.join(tmp, "e"))
+        S.write(pl, sd, log=lambda *_: None, root=root)
+        WL.make_editable(Game(g), W)
+        for lg, names in REAL.items():                 # an earlier Build took the copies out
+            for n in names:
+                shutil.rmtree(os.path.join(lib, W, lg, n))
+        for _i in range(3):                            # three Builds, each with its backup
+            WL.backup(Game(g), W, "built")
+        home = os.path.join(WL.worlds_home(sd), W)
+        kinds = sorted(json.load(open(os.path.join(home, d, "world.json"), encoding="utf-8"))["kind"]
+                       for d in os.listdir(home))
+        ok("three Builds' backups later Make it editable's is still there (%s)" % ", ".join(kinds),
+           kinds == ["built", "built", "built", "edited"])
+        new = with_league(pl)
+        for t in (71900, 71901):
+            put(os.path.join(root, "common", "render", "symbol", "flag", "e_%06d_r_ll.png" % t))
+        said = []
+        S.write(new, sd, log=said.append, root=root, redraw=True)
+        check_all_real(lib, new, "copies gone, three Builds since Make it editable")
+        ok("no warning when every real kit was found", not any(l.startswith("WARNING:") for l in said))
+        WL.backup(Game(g), W, "built")
+        WL.backup(Game(g), W, "edited")                # made editable again: the newer one stays
+        WL.backup(Game(g), W, "built")
+        kinds = sorted(json.load(open(os.path.join(home, d, "world.json"), encoding="utf-8"))["kind"]
+                       for d in os.listdir(home))
+        ok("of two Make it editable backups the newer stays, three others beside it (%s)" % ", ".join(kinds),
+           kinds == ["built", "built", "built", "edited"])
+
+        # ---- a real kit found nowhere: a WARNING at the end, with the count and the clubs ----
+        g, sd, lib, root, pl = installed(os.path.join(tmp, "f"))
+        S.write(pl, sd, log=lambda *_: None, root=root)
+        WL.make_editable(Game(g), W)
+        shutil.rmtree(WL.worlds_home(sd))
+        for lg, names in REAL.items():
+            for n in names:
+                shutil.rmtree(os.path.join(lib, W, lg, n))
+        said = []
+        S.write(pl, sd, log=said.append, root=root, redraw=True)
+        ok("the last line is a WARNING with the count and the first clubs",
+           said and said[-1].startswith("WARNING: 5 real kit(s) were not found and were left out: ")
+           and "EFL League One/Leicester City" in said[-1] and " ..." not in said[-1]
+           and os.path.join(lib, W) in said[-1])
+        from modstudio import i18n
+        for code in ("hr", "es", "fr", "pt"):
+            i18n.set_language(code)
+            t = i18n.tr(said[-1]) if hasattr(i18n, "tr") else said[-1]
+            ok("the WARNING is translated (%s)" % code, t != said[-1] and "5" in t and os.path.join(lib, W) in t)
+        i18n.set_language("en")
+
+        # ---- the Build's prune never takes out the copy of a club with a real kit of the plan,
+        # even in a Build that leaves its line out (here: the club has no team id this time) ----
+        g, sd, lib, root, pl = installed(os.path.join(tmp, "g"))
+        S.write(pl, sd, log=lambda *_: None, root=root)
+        new = json.loads(json.dumps(pl))
+        lg1 = [p for p in new["leagues"] if p["name"] == "Serie B"][0]
+        lg1["teams"][0] = None                         # Palermo: no line this Build
+        S.write(new, sd, log=lambda *_: None, root=root, redraw=True)
+        ok("prune keeps the copy of a club with kit_folders that got no line",
+           S.is_kit_folder(os.path.join(lib, W, "Serie B", "Palermo"))
+           and not any('"%s\\Serie B\\Palermo"' % W in l for l in read(os.path.join(lib, "map.txt")).splitlines()))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     print("%d cases passed" % N)

@@ -127,6 +127,7 @@
   ["^built (.+): (\\d+) leagues, (\\d+) clubs$", "izgrađeno \\1: liga \\2, klubova \\3"],
   ["^kits drawn from colours and crests: (\\d+) so far \\(of at most (\\d+)\\)$", "dresovi nacrtani iz boja i grbova: dosad \\1 (najviše \\2)"],
   ["^kits made from colours and crests: (\\d+) \\((\\d+) new or changed\\)", "dresovi napravljeni iz boja i grbova: \\1 (\\2 novih ili promijenjenih)"],
+  ["^WARNING: (\\d+) real kit\\(s\\) were not found and were left out: (.+) -- those clubs wear a kit Build lends\\. Install the world's zip again, or put the kit folders back into (.+), then Build again$", "UPOZORENJE: \\1 pravih dresova nije nađeno i izostavljeni su: \\2 -- ti klubovi nose dres koji Build posudi. Instaliraj zip svijeta ponovo ili vrati mape dresova u \\3, pa ponovo Build"],
   ["^world file -> ", "datoteka svijeta -> "],
   ["^NOTE: sider.ini does not load (.+) -- those parts of the world will not work$", "PAZI: sider.ini ne učitava \\1 -- ti dijelovi svijeta neće raditi"],
   ["not loaded$", "nije učitan"],

@@ -15,6 +15,13 @@ released; until then this page only collects what is done and tested.
   *Make it editable* then lent its numbers and every drawn kit (3894 in GigaPack 1.0) was drawn
   again. A choice of none is now kept like any other. Checked on the test PC with 0.4.1 (a clean
   Build drew 0 kits, one kit copied in made all 3894 due); the fix is unit-tested, not yet in the game.
+- **A Build of a world made editable no longer loses its real kits for good** (cicciopoli: after
+  *Make it editable*, new leagues and *Build and install*, all 600 real kits of GigaPack 1.0 were
+  gone -- Leicester City in Real Sociedad's kit). A real kit that a world zip brings has only one
+  copy on your PC. The backup *Make it editable* makes is now always kept, so a Build can take a
+  missing kit back from it, and a Build no longer deletes the kit folder of a club that has a real
+  kit. A real kit that cannot be found anywhere is now named in a WARNING at the end of the Build
+  log, with what to do. Unit-tested, not yet in the game.
 
 - **Club World Cup of 32: no more national-team matches in the middle of the cup.** The cup was
   always played on the same June days, and the June international window fell among them: in

@@ -127,6 +127,7 @@
   ["^built (.+): (\\d+) leagues, (\\d+) clubs$", "construit \\1 : \\2 ligues, \\3 clubs"],
   ["^kits drawn from colours and crests: (\\d+) so far \\(of at most (\\d+)\\)$", "maillots dessinés depuis couleurs et écussons : \\1 pour l'instant (au plus \\2)"],
   ["^kits made from colours and crests: (\\d+) \\((\\d+) new or changed\\)", "maillots faits depuis couleurs et écussons : \\1 (\\2 nouveaux ou changés)"],
+  ["^WARNING: (\\d+) real kit\\(s\\) were not found and were left out: (.+) -- those clubs wear a kit Build lends\\. Install the world's zip again, or put the kit folders back into (.+), then Build again$", "ATTENTION : \\1 vrais maillots introuvables, laissés de côté : \\2 -- ces clubs portent un maillot que Build prête. Installe à nouveau le zip du monde ou remets les dossiers des maillots dans \\3, puis refais Build"],
   ["^world file -> ", "fichier du monde -> "],
   ["^NOTE: sider.ini does not load (.+) -- those parts of the world will not work$", "ATTENTION : sider.ini ne charge pas \\1 -- ces parties du monde ne fonctionneront pas"],
   ["not loaded$", "non chargé"],

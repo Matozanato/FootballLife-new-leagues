@@ -301,7 +301,12 @@ def prune(sider_dir, world, keep=KEEP, but=None):
     """only the newest `keep` backups of one world stay. Newest by the time in world.json to the
     fraction of a second: a folder name can come again in the same minute once the older one of
     that name is gone, so the name alone does not say which is newer. `but` (the backup just
-    made) always stays"""
+    made) always stays.
+    The newest "edited" backup (Make it editable's) always stays too, beside the newest `keep`:
+    it is the only copy of the real kits a world zip brought (their sources are on the PC that
+    built the world), and lbservers._lost_kit takes a kit that went missing from it. cicciopoli
+    29.11.2026 (GigaPack 1.0 made editable, 0.4.1): all 600 real kits gone after a Build, every
+    backup that had them pruned by the Builds' own "built" backups"""
     base = os.path.join(worlds_home(sider_dir), world)
 
     def when(d):
@@ -318,6 +323,15 @@ def prune(sider_dir, world, keep=KEEP, but=None):
     # B534: a backup left pending by a Build that never finished (the program closed): no backup, it goes
     stale = [d for d in dirs if _load_info(os.path.join(base, d)).get("pending")]
     dirs = [d for d in dirs if d not in stale]
+    # the newest Make it editable's (when `but` is not one newer): kept apart from the newest `keep`
+    def kind(folder):
+        try:
+            return _load_info(folder).get("kind")
+        except (OSError, ValueError):
+            return None
+    if not (but is not None and kind(but) == "edited"):
+        edited = next((d for d in dirs if kind(os.path.join(base, d)) == "edited"), None)
+        dirs = [d for d in dirs if d != edited]
     gone = stale + dirs[max(keep, 0):]
     for d in gone:
         shutil.rmtree(long_path(os.path.join(base, d)), ignore_errors=True)

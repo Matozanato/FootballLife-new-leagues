@@ -1427,6 +1427,11 @@ def write(pl, sider, log=print, root=None, redraw=False):
             if f:
                 taken.add(("%s\\%s\\%s" % (world, safe(p["name"]), safe(cn[k] if k < len(cn) and cn[k]
                                                                          else "club %s" % k))).lower())
+    # cicciopoli 29.11.2026 (GigaPack 1.0 made editable, 0.4.1): the folders of the clubs with a real
+    # kit of the plan (kit_folders) are never taken out by the Build's prune -- a Build that could
+    # not use one this time must not lose the only copy of it for good
+    real_world = {r for r in taken if r not in {made_rel(pl, world, x[1], x[2]).lower() for x in make}}
+    missing = []                         # the real kits not found anywhere: said at the end
     lost = {}                            # _lost_kit's walk of the libraries and backups, once
     for lib, file, items, what in ((klib, "map.txt", kits, "kits"),
                                    (blib, "map_competitions.txt", boards, "scoreboards")):
@@ -1470,6 +1475,8 @@ def write(pl, sider, log=print, root=None, redraw=False):
             elif not os.path.isdir(os.path.join(root, rel)) and not (
                     what == "kits" and _lost_kit(sider, lib, world, rel, cname, taken, lost, log)):
                 log("  %s of %s: no folder %s, skipped" % (what, name, src))
+                if what == "kits":
+                    missing.append("%s/%s" % (league, cname or "club %s" % k))
                 continue
             # else: the source is on the PC the world was built on, and the world's zip brought
             # the copy under <world>: the line stays (Install mods, whose Switch on dropped it)
@@ -1522,7 +1529,7 @@ def write(pl, sider, log=print, root=None, redraw=False):
         done.append(_map(os.path.join(root, file), mine, log, what, world, sider,
                          teams if what == "kits" else comps))
         if what == "kits" and redraw:              # a Build's, not a Switch on's (which stays quick)
-            prune(root, world, file, log, keep=own_world)
+            prune(root, world, file, log, keep=own_world | real_world)
     # after the map: a line of yours that a Switch on put on again counts, and the world's folders
     # the loop above copied or drew are there
     if own and os.path.isdir(os.path.join(sider, klib)):
@@ -1550,6 +1557,13 @@ def write(pl, sider, log=print, root=None, redraw=False):
     menus(sider, world, log)
     helper_servers(pl, sider, world, log)
     sleeves(pl, sider, world, wroot, log)
+    if missing:
+        # last, so it is the line the player reads (cicciopoli 29.11.2026: 600 real kits gone, the
+        # only word of it 600 "skipped" lines in the middle of the Build's log)
+        log("WARNING: %d real kit(s) were not found and were left out: %s%s -- those clubs wear a kit "
+            "Build lends. Install the world's zip again, or put the kit folders back into %s, then Build again"
+            % (len(missing), ", ".join(missing[:5]), " ..." if len(missing) > 5 else "",
+               os.path.join(sider, klib, world)))
     return tuple(done)
 
 
