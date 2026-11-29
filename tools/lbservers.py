@@ -1433,7 +1433,8 @@ def write(pl, sider, log=print, root=None, redraw=False):
     mine_folders = yours_folders(sider, klib, set(kept))
     done = []
     # the library folders the plan's clubs have (_lost_kit takes none of them for another club)
-    taken = {made_rel(pl, world, x[1], x[2]).lower() for x in make}
+    made = {made_rel(pl, world, x[1], x[2]).lower() for x in make}
+    taken = set(made)
     for p in (pl.get("leagues") or []) + (pl.get("others") or []):
         cn = p.get("club_names") or []
         for k, f in enumerate(p.get("kit_folders") or []):
@@ -1443,7 +1444,9 @@ def write(pl, sider, log=print, root=None, redraw=False):
     # cicciopoli 29.11.2026 (GigaPack 1.0 made editable, 0.4.1): the folders of the clubs with a real
     # kit of the plan (kit_folders) are never taken out by the Build's prune -- a Build that could
     # not use one this time must not lose the only copy of it for good
-    real_world = {r for r in taken if r not in {made_rel(pl, world, x[1], x[2]).lower() for x in make}}
+    # the made folders worked out once: the set built again for each taken folder made a Build
+    # of the editable GigaPack hang 20+ min here (B-perf 30.11.2026)
+    real_world = taken - made
     missing = []                         # the real kits not found anywhere: said at the end
     lost = {}                            # _lost_kit's walk of the libraries and backups, once
     for lib, file, items, what in ((klib, "map.txt", kits, "kits"),
