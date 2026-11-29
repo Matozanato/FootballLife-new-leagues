@@ -3,17 +3,18 @@
 Every page edits app.project.recipe (modstudio/project.py); leaguebuilder.py does the work.
 """
 import csv, html, io, json, os, re
-from collections import defaultdict
+from collections import Counter, defaultdict
+from shiboken6 import isValid
 
 from PySide6.QtCore import Qt, QObject, QSignalBlocker, QSize, QTimer, Signal
-from PySide6.QtGui import QPixmap, QImage, QColor, QBrush, QKeySequence, QShortcut
+from PySide6.QtGui import QPixmap, QImage, QIcon, QColor, QBrush, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QFrame,
                                QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
                                QPlainTextEdit, QPushButton, QRadioButton, QSpinBox, QSplitter,
                                QTableWidget, QTableWidgetItem, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
                                QFileDialog, QButtonGroup, QHeaderView, QAbstractItemView,
                                QMessageBox, QScrollArea, QApplication, QCompleter, QToolButton, QMenu,
-                               QColorDialog, QGridLayout, QSizePolicy)
+                               QColorDialog, QGridLayout, QSizePolicy, QStackedWidget)
 
 import leaguebuilder as B
 import lbplayers
@@ -25,9 +26,9 @@ from .. import servers as S
 from .. import newlife as N
 from .. import access
 from .. import apart
-from .. import filecache
+from .. import filecache, gamecrest
 from ..i18n import _, tr
-from ..competition_catalog import set_modern_mode, MODERN_WARNING
+from ..competition_catalog import CONFEDERATIONS, set_modern_mode, MODERN_WARNING
 from .. import qualification_data as Q
 from ..backups import snapshot
 from ..ui import Fold, Page, section, hint, row, ask, error, info, run_job, helpmark, helped, can_write, denied_box, denied
@@ -719,12 +720,18 @@ class PictureField(QWidget):
     """a picture file: a preview, Pick and Clear. compact: one line for a table cell -- the buttons
     side by side and an empty preview that says what it means in its tooltip"""
 
-    def __init__(self, value=None, size=72, empty="(made for you)", compact=False, kept=None, project=None):
+    preview_changed = Signal()
+
+    def __init__(self, value=None, size=72, empty="(made for you)", compact=False, kept=None, project=None,
+                 asset_sources=False):
         super().__init__()
         self.path, self.size, self.empty, self.compact = value or None, size, empty, compact
         # project: the world's copy is found by itself (world_copy), on every page with a picture
         # of a world from a zip, not on Leagues alone (antonimus 26.11., mato: "intuitivnije")
         self.project = project
+        self.asset_sources = asset_sources
+        self.default_preview = None
+        self.asset_active = True
         if kept is None and project is not None:
             kept = world_copy(project, self.path, then=self._found)
         # the copy the built world has of the picture (world_logo): a world from a zip names its
@@ -744,7 +751,15 @@ class PictureField(QWidget):
         if not QApplication.instance().styleSheet():           # a dialog of a test, no theme
             self.view.setStyleSheet("border: 1px solid %s; background: %s;" % (theme.BORDER, theme.PANEL))
         self.note = None
-        if compact:
+        if asset_sources:
+            h.addWidget(self.view, 0, Qt.AlignTop)
+            actions = QVBoxLayout()
+            actions.setSpacing(4)
+            self.note = hint("")
+            self.note.setTextFormat(Qt.PlainText)
+            actions.addWidget(self.note)
+            h.addLayout(actions, 1)
+        elif compact:
             h.addWidget(self.view)
         else:                                # under the preview: whose picture it shows
             pv = QVBoxLayout()
@@ -758,7 +773,7 @@ class PictureField(QWidget):
             pv.addWidget(self.note)
             pv.addStretch(1)
             h.addLayout(pv)
-        v = QHBoxLayout() if compact else QVBoxLayout()
+        v = QHBoxLayout() if compact or asset_sources else QVBoxLayout()
         b1 = QPushButton(_("Pick picture..."))
         b1.clicked.connect(self.pick)
         b2 = QPushButton(_("Clear"))
@@ -772,8 +787,11 @@ class PictureField(QWidget):
             v.addWidget(b)
         if not compact:
             v.addStretch(1)
-        h.addLayout(v)
-        h.addStretch(1)
+        if asset_sources:
+            actions.insertLayout(0, v)
+        else:
+            h.addLayout(v)
+            h.addStretch(1)
         self.show_it()
 
     def pick(self):
@@ -815,8 +833,26 @@ class PictureField(QWidget):
             self.note.setVisible(bool(text))
         self.view.setToolTip(tip)
 
-    def show_it(self):
+    def show_it(self, notify=True):
         pm = pixmap(self.path, self.size)
+        if self.asset_sources:
+            status, tip = _(self.empty), ""
+            if self.path and pm:
+                status, tip = _("Custom picture"), self.path
+            elif self.path:
+                tip = _("Picture file not available on this PC: %s") % self.path
+                if self.kept and self.path == self.was and not os.path.exists(self.path):
+                    pm = pixmap(self.kept, self.size)
+                status = _("Picture from the installed world") if pm else _("Picture file unavailable")
+            else:
+                pm = self.default_preview
+            if not self.asset_active:
+                status += " / " + _("Inactive with the current settings")
+            self.view.setPixmap(pm or QPixmap())
+            self.say(status, tip or status)
+            if notify:
+                self.preview_changed.emit()
+            return
         if not pm and self.kept and self.path and self.path == self.was and not os.path.exists(self.path):
             pm = pixmap(self.kept, self.size)
             if pm:
@@ -824,6 +860,7 @@ class PictureField(QWidget):
                 self.say(_("the world's own"),
                          _("The world's own picture. Its original file (%s) is not on this PC; Build keeps "
                            "this picture. Pick picture... to use another one.") % self.path)
+                self.preview_changed.emit()
                 return
         self.say("", "")
         if pm:
@@ -840,6 +877,7 @@ class PictureField(QWidget):
             self.view.setText("" if self.compact else say)
             self.view.setToolTip((tip or say) if self.compact else tip)
             self.view.setWordWrap(True)
+        self.preview_changed.emit()
 
 
 class CompetitionLogoVariant(PictureField):
@@ -945,7 +983,8 @@ class EuropeTable(QWidget):
         self.qualifying = set(qualifying)
         self.saved_seeds = Q.preliminary_index(saved_preliminary or preliminary)
         self.changed = None             # called when a place changes (the European places counter)
-        self.competitions = continental_place_choices(competitions or fl26world.COMPETITIONS, modern)
+        items = fl26world.COMPETITIONS if competitions is None else competitions
+        self.competitions = continental_place_choices(items, modern)
         self.cup_winner = bool(cup_winner)
         self.position_label = position_label
         v = QVBoxLayout(self)
@@ -972,11 +1011,12 @@ class EuropeTable(QWidget):
         self.preset_places = TOP_FLIGHT
         self.set_confed(None)
         self.preset.clicked.connect(lambda: self.set_places(self.preset_places))
-        add = QPushButton(_("Add place"))
-        add.clicked.connect(self.add)
+        self.add_button = QPushButton(_("Add place"))
+        self.add_button.setEnabled(bool(self.competitions))
+        self.add_button.clicked.connect(self.add)
         clr = QPushButton(_("Clear"))
         clr.clicked.connect(lambda: self.set_places([]))
-        v.addWidget(row(add, self.preset, "stretch", clr, stretch=False))
+        v.addWidget(row(self.add_button, self.preset, "stretch", clr, stretch=False))
         self.set_places(places or [], preliminary)
         self.allocation_changed = False
 
@@ -987,9 +1027,9 @@ class EuropeTable(QWidget):
         low = B.CUP_WINNER if self.cup_winner else 1
         sp.setRange(min(low, int(pos)) if self.preserve_legacy else low,
                     max(self.clubs, int(pos), 1) if self.preserve_legacy else max(self.clubs, 1))
-        if self.cup_winner:
-            if sp.minimum() == B.CUP_WINNER:
-                sp.setSpecialValueText(_("Cup winner"))
+        if sp.minimum() == B.CUP_WINNER:
+            sp.setSpecialValueText(_("Cup winner"))
+        if self.cup_winner or int(pos) == B.CUP_WINNER:
             sp.setToolTip(_("The league position, or Cup winner (below 1): the winner of the country's cup. "
                             "When the winner already has a continental place, the place cascades to the "
                             "next eligible club of the same domestic source."))
@@ -1002,6 +1042,7 @@ class EuropeTable(QWidget):
         pos = int(pos)
         mark = marks.get((pos, comp), self.saved_seeds.get((pos, comp)))
         cb.preliminary_seeds = {comp: mark[2:]} if mark is not None else {}
+        cb.legacy_preliminary = (comp, mark[2:]) if mark is not None and (pos, comp) in marks and comp not in Q.QUALIFYING_NAMES else None
         self.fill_destinations(cb, Q.qualify_destination(pos, comp, marks))
         x = QPushButton("✕")
         x.setToolTip(_("Remove this place"))
@@ -1032,10 +1073,12 @@ class EuropeTable(QWidget):
                 combo.setToolTip(_("Stored destination is retained, but unavailable for new assignments in this mode."))
         combo.setCurrentIndex(index)
 
-    def set_qualifying(self, cups):
-        if self.qualifying == cups:
+    def set_destinations(self, competitions, qualifying):
+        choices = continental_place_choices(competitions, self.modern)
+        if self.competitions == choices and self.qualifying == qualifying:
             return
-        self.qualifying = cups
+        self.competitions, self.qualifying = choices, set(qualifying)
+        self.add_button.setEnabled(bool(choices))
         for r in range(self.table.rowCount()):
             combo = self.table.cellWidget(r, 1)
             with QSignalBlocker(combo):
@@ -1054,7 +1097,8 @@ class EuropeTable(QWidget):
                 return
 
     def set_places(self, places, preliminary=None):
-        marks = Q.preliminary_index(self.preliminary_marks() if preliminary is None else preliminary)
+        marks = Q.preliminary_index(self.preliminary_marks() + self.legacy_preliminary_marks()
+                                    if preliminary is None else preliminary)
         self.table.setRowCount(0)
         # by position, the cup winner's place last
         for pos, comp in sorted(places, key=lambda e: (int(e[0]) == B.CUP_WINNER, int(e[0]))):
@@ -1082,11 +1126,21 @@ class EuropeTable(QWidget):
         for r in rows:
             self.table.removeRow(r)
 
+    def set_cup_winner(self, enabled):
+        self.cup_winner = enabled
+        for r in range(self.table.rowCount()):
+            spin = self.table.cellWidget(r, 0)
+            keeps_cup = self.preserve_legacy and spin.value() == B.CUP_WINNER
+            spin.setMinimum(B.CUP_WINNER if enabled or keeps_cup else 1)
+            if not spin.minimum():
+                spin.setSpecialValueText(_("Cup winner"))
+
     def set_clubs(self, n):
         """the league's club count changed: positions go up to it"""
         self.clubs = n
         for r in range(self.table.rowCount()):
-            self.table.cellWidget(r, 0).setMaximum(max(n, 1))
+            spin = self.table.cellWidget(r, 0)
+            spin.setMaximum(max(n, spin.value(), 1) if self.preserve_legacy else max(n, 1))
 
     def set_confed(self, conf):
         """the country changed: the preset follows its confederation. The modern CONMEBOL
@@ -1119,6 +1173,15 @@ class EuropeTable(QWidget):
                 cup = destination[0]
                 marks.append([pos, cup, *combo.preliminary_seeds.get(cup, ())])
         return marks
+
+    def legacy_preliminary_marks(self):
+        marks = []
+        for pos, combo in self.place_rows():
+            mark = combo.legacy_preliminary
+            if mark is not None and combo.currentData() == mark[0]:
+                marks.append([pos, mark[0], *mark[1]])
+        return marks
+
 
 
 class Dialog(QDialog):
@@ -1263,180 +1326,471 @@ def tier_of(project, up, seen=()):
     return tier + 1 if tier is not None and tier < 7 else None
 
 
+class LeagueAboveSelector(QComboBox):
+    """Keep the selected regulation/name while offering a bounded, searchable picker."""
+
+    def __init__(self, project, country, league, above):
+        super().__init__()
+        self.project, self.country = project, country
+        self.candidates = {}
+        self.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.setMinimumContentsLength(16)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.addItem(_("(top division)"), None)
+        origin = (league or {}).get("name", "").strip().lower()
+        seen = (origin,) if origin else ()
+        for source in project.recipe["leagues"]:
+            key = source["name"]
+            tier = tier_of(project, key, seen)
+            if source is not league and tier is not None:
+                country_name = source.get("country", "")
+                country_name = B.country_of(country_name, project.countries) or country_name
+                self.add_candidate(key, key, country_name, tier - 1)
+        for rid, name in project.parents:
+            tier = tier_of(project, rid)
+            if tier is not None:
+                self.add_candidate(rid, name, "", tier - 1)
+        current = int(above) if isinstance(above, str) and above.isdigit() else above
+        index = self.findData(current)
+        if index < 0 and above not in (None, ""):
+            self.addItem(_("Unavailable league: %s") % above, above)
+            index = self.count() - 1
+        self.setCurrentIndex(max(0, index))
+
+    def add_candidate(self, key, name, country, tier):
+        self.candidates[key] = (name, country, tier)
+        self.addItem(name, key)
+
+    def showPopup(self):
+        self.open_picker()
+
+    def open_picker(self, query=""):
+        dialog = LeagueAboveDialog(self, query)
+        if dialog.exec() == QDialog.Accepted:
+            self.setCurrentIndex(self.findData(dialog.choice))
+        dialog.deleteLater()
+
+    def wheelEvent(self, event):
+        event.ignore()
+
+    def keyPressEvent(self, event):
+        key = event.key()
+        if key in (Qt.Key_Space, Qt.Key_F4, Qt.Key_Up, Qt.Key_Down, Qt.Key_Home, Qt.Key_End,
+                   Qt.Key_PageUp, Qt.Key_PageDown):
+            self.open_picker()
+        elif event.text().isprintable() and event.text().strip() and not event.modifiers() & (Qt.ControlModifier | Qt.AltModifier):
+            self.open_picker(event.text())
+        else:
+            super().keyPressEvent(event)
+
+
+class LeagueAboveDialog(QDialog):
+    """Choose a valid parent without changing the editor until confirmation."""
+
+    def __init__(self, selector, query=""):
+        super().__init__(selector)
+        self.project = selector.project
+        self.candidates = selector.candidates
+        self.country = selector.country()
+        self.current = selector.currentData()
+        self.choice = None
+        self.setObjectName("adddialog")
+        self.setWindowTitle(_("Choose league above"))
+        room = self.screen().availableGeometry()
+        self.resize(min(650, int(room.width() * .90)), min(460, int(room.height() * .84)))
+
+        layout = QVBoxLayout(self)
+        self.top = QPushButton(_("Set as top division"))
+        self.top.clicked.connect(self.choose_top)
+        self.top.setAutoDefault(False)
+        layout.addWidget(self.top, 0, Qt.AlignLeft)
+        self.search = QLineEdit(query)
+        self.search.setPlaceholderText(_("Find a country or league..."))
+        self.search.setAccessibleName(self.search.placeholderText())
+        self.search.setClearButtonEnabled(True)
+        layout.addWidget(self.search)
+        self.other = QCheckBox(_("Show leagues from other countries"))
+        layout.addWidget(self.other)
+        self.table = QTreeWidget()
+        self.table.setHeaderLabels([_("Country flag"), _("League"), _("Country"), _("Division")])
+        self.table.header().setSectionResizeMode(0, QHeaderView.Fixed)
+        self.table.header().setSectionResizeMode(1, QHeaderView.Stretch)
+        self.table.header().setSectionResizeMode(2, QHeaderView.Stretch)
+        self.table.header().setSectionResizeMode(3, QHeaderView.ResizeToContents)
+        self.table.header().resizeSection(0, 36)
+        self.table.headerItem().setText(0, "")
+        self.table.headerItem().setToolTip(0, _("Country flag"))
+        self.table.setRootIsDecorated(False)
+        self.table.setUniformRowHeights(True)
+        self.table.setIconSize(QSize(25, 16))
+        self.table.setMinimumHeight(75)
+        layout.addWidget(self.table, 1)
+        self.status = hint("")
+        layout.addWidget(self.status)
+        self.buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        self.buttons.button(QDialogButtonBox.Ok).setText(_("Select league"))
+        self.buttons.button(QDialogButtonBox.Cancel).setText(_("Cancel"))
+        self.buttons.accepted.connect(self.choose)
+        self.buttons.rejected.connect(self.reject)
+        layout.addWidget(self.buttons)
+
+        self.original_countries = {}
+        self.flags = {}
+        self.flags_requested = set()
+        self.loading = bool(self.project.base and any(isinstance(k, int) for k in self.candidates))
+        self.search.textChanged.connect(self.filter_rows)
+        self.other.toggled.connect(self.other_countries_changed)
+        self.table.currentItemChanged.connect(self.selection_changed)
+        self.table.itemDoubleClicked.connect(self.choose)
+        self.populate()
+        self.search.setFocus()
+        if self.loading:
+            self.load_original_countries()
+        else:
+            self.load_flags()
+
+    def choose_top(self):
+        self.choice = None
+        self.accept()
+
+    def choose(self, *_args):
+        current = self.table.currentItem()
+        if current is not None and not current.isHidden():
+            self.choice = current.data(0, Qt.UserRole)
+            self.accept()
+
+    def selection_changed(self, *_args):
+        item = self.table.currentItem()
+        self.buttons.button(QDialogButtonBox.Ok).setEnabled(item is not None and not item.isHidden())
+
+    def load_original_countries(self):
+        base, leagues = self.project.base, self.project.game_lgs
+        paths = [os.path.join(base, name + ".bin") for name in
+                 ("Country", "Team", "Competition", "CompetitionRegulation", "CompetitionEntry")]
+
+        def read(_progress):
+            return filecache.by_files("league-parent-countries", paths, lambda: B.game_league_countries(base, leagues))
+
+        def ready(countries):
+            if isValid(self):
+                self.original_countries = countries
+                self.loading = False
+                self.populate()
+                self.load_flags()
+
+        run_job(read, ready, lambda _trace: ready({}))
+
+    def populate(self):
+        from .leagues import fold
+        current = self.table.currentItem()
+        selected = current.data(0, Qt.UserRole) if current else self.current
+        self.table.clear()
+        native = self.original_countries
+        rows = [(key, name, (native.get(self.project.split_of.get(key, key)) or native.get(key, "")) if
+                 isinstance(key, int) else country, tier) for key, (name, country, tier) in self.candidates.items()]
+        self.rows = []
+        for key, name, country, tier in sorted(rows, key=lambda r: (fold(r[2]), r[3], fold(r[1]))):
+            item = QTreeWidgetItem(["", name, country, "D%d" % tier])
+            item.setData(0, Qt.UserRole, key)
+            item.setToolTip(1, name)
+            item.setToolTip(2, country)
+            if country in self.flags:
+                item.setIcon(0, self.flags[country])
+            self.table.addTopLevelItem(item)
+            self.rows.append((item, country, fold(name + " " + country)))
+            if key == selected:
+                self.table.setCurrentItem(item)
+        self.filter_rows()
+
+    def filter_rows(self, *_args):
+        from .leagues import fold
+        tokens = fold(self.search.text()).split()
+        include_others = self.other.isChecked()
+        first = None
+        for item, country, searchable in self.rows:
+            inside = include_others or (bool(self.country) and country == self.country) or item.data(0, Qt.UserRole) == self.current
+            visible = inside and all(token in searchable for token in tokens)
+            item.setHidden(not visible)
+            if visible and first is None:
+                first = item
+        current = self.table.currentItem()
+        if current is None or current.isHidden():
+            self.table.setCurrentItem(first)
+        self.selection_changed()
+        self.status.setText(_("Loading original league countries...") if self.loading else
+                            _("No matching leagues.") if first is None else "")
+        self.status.setVisible(bool(self.status.text()))
+
+    def other_countries_changed(self):
+        self.filter_rows()
+        self.load_flags()
+
+    def load_flags(self):
+        project = self.project
+        game = getattr(getattr(project, "app", None), "game", None)
+        if not project.base or not getattr(game, "folder", None):
+            return
+        include_others = self.other.isChecked()
+        countries = {country for item, country, _match in self.rows if country and
+                     (include_others or country == self.country or item.data(0, Qt.UserRole) == self.current)}
+        countries -= self.flags_requested
+        if not countries:
+            return
+        self.flags_requested.update(countries)
+        custom = {L["country"]: L["flag"] for L in project.recipe["leagues"]
+                  if L.get("flag") and L.get("country") in countries}
+        base, world = project.base, project.recipe.get("world", "")
+
+        def ready(images):
+            if not isValid(self):
+                return
+            for country, data in images.items():
+                picture = QPixmap()
+                if picture.loadFromData(data):
+                    self.flags[country] = QIcon(picture)
+            for item, country, _match in self.rows:
+                if country in self.flags:
+                    item.setIcon(0, self.flags[country])
+
+        run_job(lambda _progress: gamecrest.country_flags(game, base, dict.fromkeys(countries, 0), world, custom),
+                ready, lambda _trace: None)
+
+
 class LeagueDialog(Dialog):
-    """one new league: name, country, clubs, format, division, logo"""
-    help = ("Everything about one new league:\n"
-            "- Clubs: how many. They are made for you, with full squads and a manager.\n"
-            "- Format: everyone plays everyone 1 or more times; or a Scottish split (after the first rounds "
-            "the table splits into a top and a bottom group); or Apertura and Clausura (two short tournaments "
-            "a season, then playoffs).\n"
-            "- Division: the league one level up. (top division) = the best league of its country. Up / down "
-            "is how many clubs go up and down between the two.\n"
-            "- Season: August to May, or February to December like Brazil or Japan.\n"
-            "- Cup, Super cup, League cup: the country's cups, for a top division only.\n"
-            "- Formation: how the league's clubs line up.\n"
-            "- Europe: which table positions go to which continental competition (top division only).")
+    """Edit one league in a form whose sections share the same unsaved values."""
+
+    SECTIONS = ("General", "League format", "Promotion & relegation", "Domestic cups",
+                "Appearance", "Formation", "Continental qualification")
+    GENERAL, FORMAT, PYRAMID, CUPS, APPEARANCE, FORMATION, QUALIFICATION = range(len(SECTIONS))
 
     def __init__(self, parent, project, league=None, title="League", new=None):
-        super().__init__(parent, title)
+        QDialog.__init__(self, parent)
+        self.setObjectName("adddialog")
+        self.title_en = title
+        self.setWindowTitle(_(title))
         self.project = project
         L = dict(league or new or {"clubs": 12, "legs": 2})
         self.league, self.orig = L, league
+        self.fl27 = is_27(getattr(getattr(project, "app", None), "game", None))
+        self.initial_country = L.get("country", "")
+        self.own_season = str(L.get("season") or "august")
+
+        self.v = QVBoxLayout(self)
+        self.summary_logo = QLabel()
+        self.summary_logo.setObjectName("picview")
+        self.summary_logo.setFixedSize(56, 56)
+        self.summary_logo.setAlignment(Qt.AlignCenter)
+        self.summary_name = QLabel()
+        self.summary_name.setTextFormat(Qt.PlainText)
+        font = self.summary_name.font()
+        font.setBold(True)
+        font.setPointSize(font.pointSize() + 3)
+        self.summary_name.setFont(font)
+        self.summary_name.setWordWrap(True)
+        self.summary_name.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.summary_details = hint("")
+        self.summary_details.setTextFormat(Qt.PlainText)
+        identity = QVBoxLayout()
+        identity.addWidget(self.summary_name)
+        self.summary_flag = QLabel()
+        self.summary_flag.setFixedSize(30, 18)
+        self.summary_flag.hide()
+        identity.addWidget(row(self.summary_flag, self.summary_details, stretch=False))
+        header = QHBoxLayout()
+        header.addWidget(self.summary_logo, 0, Qt.AlignTop)
+        header.addLayout(identity, 1)
+        self.v.addLayout(header)
+
+        self.navigation = QListWidget()
+        self.navigation.setAccessibleName(_("League settings sections"))
+        self.navigation.setWordWrap(True)
+        self.navigation.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.navigation.setMinimumWidth(145)
+        self.navigation.setMaximumWidth(195)
+        self.stack = QStackedWidget()
+        self.forms = []
+        for section in self.SECTIONS:
+            self.navigation.addItem(_(section))
+            page = QWidget()
+            layout = QFormLayout(page)
+            layout.setRowWrapPolicy(QFormLayout.WrapLongRows)
+            layout.setFieldGrowthPolicy(QFormLayout.ExpandingFieldsGrow)
+            layout.setContentsMargins(14, 10, 14, 12)
+            layout.setHorizontalSpacing(12)
+            layout.setVerticalSpacing(8)
+            scroll = QScrollArea()
+            scroll.setAccessibleName(_(section))
+            scroll.setWidgetResizable(True)
+            scroll.setFrameShape(QFrame.NoFrame)
+            scroll.setWidget(page)
+            self.stack.addWidget(scroll)
+            self.forms.append(layout)
+        self.navigation.setFixedWidth(min(195, max(145, self.navigation.sizeHintForColumn(0) + 22)))
+        self.navigation.currentRowChanged.connect(self.stack.setCurrentIndex)
+        self.navigation.setCurrentRow(self.GENERAL)
+        self.v.addWidget(row(self.navigation, self.stack, stretch=False), 1)
+        self.validation_message = hint("")
+        self.validation_message.setProperty("state", "err")
+        self.validation_message.hide()
+        self.v.addWidget(self.validation_message)
+
+        general, fmt, pyramid, cups, appearance, formation, qualification = self.forms
+        self.heading(general, "League identity")
+        general.addRow(hint(_("The name and country identify the league across Mod Studio and in the game.")))
         self.name = QLineEdit(L.get("name", ""))
-        self.form.addRow(_("Name"), self.name)
-        # _jibibi01 26.11.2026: a 48-character name was blank in Kick Off's list, and only Check said so
+        general.addRow(_("Name"), self.name)
         self.name_length = hint("")
-        self.form.addRow("", self.name_length)
-        self.name.textChanged.connect(self.name_length_state)
+        general.addRow("", self.name_length)
         self.country = QComboBox()
         self.country.setEditable(True)
         for label, _n in B.country_choices(project.countries):
             self.country.addItem(label)
         self.country.setCurrentText(L.get("country", ""))
         self.country.setInsertPolicy(QComboBox.NoInsert)
-        self.country.completer().setFilterMode(Qt.MatchContains)      # "korea" finds both
-        self.form.addRow(_("Country"), self.country)
+        self.country.completer().setFilterMode(Qt.MatchContains)
+        general.addRow(_("Country"), self.country)
         self.clubs = QSpinBox()
         self.clubs.setRange(1 if L.get("others") else B.CLUBS_MIN, B.OTHERS_MAX if L.get("others") else B.CLUBS_MAX)
         self.clubs.setValue(L.get("clubs", 12))
-        self.form.addRow(_("Clubs"), self.clubs)
-        self.form.addRow("", hint(_("up to 28 clubs meet up to 4 times (54 rounds at most); 29 to 32 clubs "
-                                    "meet once")))
+        general.addRow(_("Clubs"), self.clubs)
+        self.heading(general, "How this league is used")
+        self.competition_type = QComboBox()
+        self.competition_type.addItem(_("Playable domestic league"), "league")
+        self.competition_type.addItem(_("Exhibition-only league"), "exhibition")
+        self.competition_type.addItem(_("Clubs in no league"), "others")
+        general.addRow(_("Competition type"), self.competition_type)
+        self.type_note = hint("")
+        general.addRow(self.type_note)
         self.others = QComboBox()
         self.others.addItem(_("(no -- a league)"), None)
         for k, t in others_labels().items():
             self.others.addItem(t, k)
         self.others.setCurrentIndex(max(0, self.others.findData(L.get("others"))))
-        self.form.addRow(_("Clubs in no league"), row(self.others, helpmark(
-            "For one club, or a few, without a league around them: say only BATE Borisov from Belarus. They "
-            "go in the game's Other ... teams in Select Team, where the game keeps its own clubs that play in "
-            "no league (Dynamo Kyiv, Wydad Casablanca ...). They get names, crests, kits, a manager and players "
-            "like any new club; the name above is only how Mod Studio lists them.")))
-        self.form.addRow("", hint(_("one club or a few without a league: they go in the game's Other ... teams, "
-                                    "next to its own clubs that play in no league; 1 to %d clubs") % B.OTHERS_MAX))
-        # B167: Cup mode fills the Champions League's last places from Other European teams
-        self.others_cupmode = hint(_("Cup mode can put these clubs in the Champions League: it fills the "
-                                     "last places from Other European teams. For small clubs, choose "
-                                     "Classic Teams."))
-        self.form.addRow("", self.others_cupmode)
+        general.addRow(_("Select Team group"), self.others)
+        self.others.model().item(0).setEnabled(False)
+        self.others_cupmode = hint(_("Cup mode can fill its Champions League field with clubs from Other European teams."))
+        general.addRow(self.others_cupmode)
+        self.competition_type.setCurrentIndex(2 if L.get("others") else 1 if L.get("exhibition") else 0)
 
         sp = L.get("split") or {}
-        self.rr = QRadioButton(_("everyone plays everyone, times:"))
-        self.split = QRadioButton(_("splits in two (Scottish style)"))
-        g = QButtonGroup(self)
-        g.addButton(self.rr)
-        g.addButton(self.split)
-        self.ap = QRadioButton(_("Apertura and Clausura, then playoffs of:"))
-        g.addButton(self.ap)
+        self.format_heading = self.heading(fmt, "Competition format")
+        self.rr = QRadioButton(_("Round-robin"))
+        self.split = QRadioButton(_("Split league"))
+        self.ap = QRadioButton(_("Apertura & Clausura").replace("&", "&&"))
+        formats = QButtonGroup(self)
+        self.format_descriptions = {
+            self.rr: _("Every club plays every other club in one league table."),
+            self.split: _("Clubs play a regular season, then play extra matches within their split group."),
+            self.ap: _("Two tournaments with separate standings. The combined table decides promotion and relegation."),
+        }
+        for button, description in self.format_descriptions.items():
+            formats.addButton(button)
+            button.setToolTip(description)
+            fmt.addRow(button)
+        self.format_description = hint("")
+        fmt.addRow(self.format_description)
+        self.regular_heading = self.heading(fmt, "Regular season")
         (self.ap if L.get("apertura") else self.split if sp else self.rr).setChecked(True)
         self.legs = QSpinBox()
         self.legs.setRange(1, B.LEGS_MAX)
         self.legs.setValue(L.get("legs", 2))
-        self.form.addRow(_("Format"), row(self.rr, self.legs))
+        fmt.addRow(_("Meetings per opponent"), self.legs)
         self.slegs = QSpinBox()
         self.slegs.setRange(1, B.LEGS_MAX)
         self.slegs.setValue(sp.get("legs", 2))
-        self.groups = QLineEdit("/".join(map(str, sp.get("groups", []))) or "6/6")
-        self.groups.setFixedWidth(70)
+        fmt.addRow(_("Meetings before the split"), self.slegs)
+        self.split_heading = self.heading(fmt, "Split stage")
+        self.group_count = QComboBox()
+        for count in (2, 3):
+            self.group_count.addItem(str(count), count)
+        try:
+            saved_groups = [int(size) for size in sp.get("groups", [])]
+        except (TypeError, ValueError):
+            saved_groups = []
+        self.split_group_drafts = {}
+        if len(saved_groups) in (2, 3):
+            self.split_group_drafts[len(saved_groups)] = saved_groups
+            self.group_count.setCurrentIndex(self.group_count.findData(len(saved_groups)))
+        elif sp:
+            self.group_count.addItem(_("Choose two or three groups"), None)
+            self.group_count.setCurrentIndex(2)
+            self.group_count.model().item(2).setEnabled(False)
+        fmt.addRow(_("Number of groups"), self.group_count)
+        self.group_sizes = []
+        for index in range(3):
+            size = QSpinBox()
+            fmt.addRow(_("Group %d clubs") % (index + 1), size)
+            self.group_sizes.append(size)
+        self.split_feedback = hint("")
+        fmt.addRow(self.split_feedback)
         self.glegs = QSpinBox()
         self.glegs.setRange(1, B.LEGS_MAX)
         gl = sp.get("group_legs", 2)
-        self.glegs_list = gl if isinstance(gl, list) else None     # each group's own (a recipe's), kept unless changed
+        self.glegs_list = gl if isinstance(gl, list) else None
         self.glegs.setValue(max(gl) if isinstance(gl, list) else gl)
-        self.form.addRow("", self.split)
-        self.form.addRow("", row(QLabel(_("first")), self.slegs, QLabel(_("x, then groups")), self.groups,
-                                 self.glegs, QLabel("x")))
+        fmt.addRow(_("Meetings after the split"), self.glegs)
+        self.tournaments_heading = self.heading(fmt, "Tournament settings")
         self.po = QComboBox()
-        for n, t in ((8, _("8 clubs")), (4, _("4 clubs")), (0, _("no playoffs"))):
+        for n, t in ((8, _("8 clubs")), (4, _("4 clubs")), (0, _("No play-off"))):
             self.po.addItem(t, n)
-        ap = L.get("apertura")
+        ap = L.get("apertura") or {}
         self.po.setCurrentIndex(max(0, self.po.findData(int(ap.get("playoff", 8)) if isinstance(ap, dict) else 8)))
-        self.form.addRow("", row(self.ap, self.po))
-        self.form.addRow("", hint(_("two tournaments a season, September to early January and January to May, "
-                                    "everyone meeting once in each and starting from zero points; the whole "
-                                    "season's table decides promotion and relegation. 18 clubs at most")))
-        # 0.2.4 (Vicentico, mato 18.10.): the two formats with the most open reports say so
-        exp = hint(_("Experimental: the split and Apertura and Clausura work, but still have more bugs than "
-                     "everyone plays everyone, the fully tested format. Report what you find."))
-        exp.setStyleSheet("color: %s" % theme.WARN)
-        self.form.addRow("", exp)
-
-        self.above = QComboBox()
-        self.above.addItem(_("(top division)"), None)
-        # a league another league already sits under says so: picking it makes the two groups of
-        # one division (GitHub #98: three Serie C groups under Serie B), fl26chain moves them
-        taken = {}
-        for x in project.recipe["leagues"]:
-            a = x.get("above")
-            if x is not league and a not in (None, ""):
-                taken.setdefault(int(a) if isinstance(a, str) and a.isdigit() else a, x["name"])
-
-        def add(text, data):
-            self.above.addItem(text if data not in taken else "%s  -- %s" % (text, _("under it: %s") % taken[data]),
-                               data)
-        for x in project.recipe["leagues"]:
-            if x is not league and not x.get("others"):
-                add(x["name"], x["name"])
-        # two clubs of each: a patch that put another country in a slot keeps the slot's old name
-        # in the tables (LaraCroft, 10.10.: Greece in Smoke Patch's "Switzerland" slot read as a
-        # second Switzerland); the clubs say which league it really is
-        clubs_of = {g[0]: g[3] for g in project.game_lgs}
-        for r, n in project.parents:
-            two = [project.game_cl.get(t, ("",))[0]
-                   for t in clubs_of.get(getattr(project, "split_of", {}).get(r, r), [])[:2]]
-            two = ", ".join(c for c in two if c)
-            add("%s  [%d]%s" % (n, r, "  (%s ...)" % two if two else ""), r)
-        cur = L.get("above")
-        i = self.above.findData(int(cur) if isinstance(cur, str) and cur.isdigit() else cur)
-        self.above.setCurrentIndex(max(0, i))
-        self.tier_lab = QLabel("")
-        self.form.addRow(_("Division"), row(self.above, self.tier_lab))
-        self.form.addRow("", hint(_("the league one division up: one of the game's, or one of your new leagues "
-                                    "(they are at the top of the list -- add the higher one first)")))
-        self.form.addRow("", hint(_("Two or more leagues under the same league are groups of one division, like "
-                                    "three Serie C groups under Serie B: the league above sends down what the "
-                                    "groups send up, and every group keeps its size. Name them so they read as "
-                                    "groups (Serie C Girone A, B, C).")))
-        self.above.currentIndexChanged.connect(lambda _i: self.show_tier())
-        self.show_tier()
-        self.exhibition = QCheckBox(_("Exhibition only -- not in Master League"))
-        self.exhibition.setChecked(bool(L.get("exhibition")))
-        self.form.addRow("", helped(self.exhibition, "On: the league is only for Kick Off and exhibition matches "
-                                    "(legends, a historic season ...). Its clubs never play a Master League "
-                                    "season, so it has no division above or below, no cups and no European "
-                                    "places."))
-        self.form.addRow("", hint(_("for Kick Off and exhibition matches: a historical league, legends ... Its "
-                                    "clubs never play a Master League season. It stands alone: no division "
-                                    "above or below, no European places, no cups")))
+        fmt.addRow(_("Play-off"), self.po)
+        self.alegs = QSpinBox()
+        self.alegs.setRange(1, 2 if self.fl27 or isinstance(ap, dict) and ap.get("legs") == 2 else 1)
+        self.alegs.setValue(ap.get("legs", 1) if isinstance(ap, dict) else 1)
+        fmt.addRow(_("Meetings per opponent in each tournament"), self.alegs)
+        self.season_heading = self.heading(fmt, "Season summary")
+        self.format_note = hint("")
+        fmt.addRow(self.format_note)
+        self.format_warning = hint(_("Split leagues and Apertura & Clausura are experimental."))
+        self.format_warning.setStyleSheet("color: %s" % theme.WARN)
+        fmt.addRow(self.format_warning)
+        self.heading(fmt, "Season calendar")
         self.season = QComboBox()
         for k, t in (("august", _("August to May")), ("calendar", _("February to December"))):
             self.season.addItem(t, k)
-        self.season.setCurrentIndex(max(0, self.season.findData(str(L.get("season") or "august"))))
-        self.form.addRow(_("Season"), self.season)
-        self.form.addRow("", hint(_("a top division of a new country: February to December plays like Brazil, Japan or "
-                                    "Saudi Arabia, clubs going up and down at New Year; the divisions "
-                                    "below it follow it. Not with a split, Apertura/Clausura or a league cup "
-                                    "yet")))
-        self.form.addRow("", hint(_("Careful: the game has one team list for Kick Off and Master League, so its "
-                                    "clubs still show when you pick your club for a new career. Do not start a "
-                                    "career with one: its league never plays.")))
+        self.season.setCurrentIndex(max(0, self.season.findData(self.own_season)))
+        fmt.addRow(_("Season"), self.season)
+        self.calendar_note = hint("")
+        fmt.addRow(self.calendar_note)
+
+        self.heading(pyramid, "Division links")
+        self.above = LeagueAboveSelector(project, self.country_name, league, L.get("above"))
+        pyramid.addRow(_("League above"), self.above)
+        self.tier_lab = hint("")
+        self.tier_lab.setTextFormat(Qt.RichText)
+        self.tier_lab.setStyleSheet("background: %s; border: 1px solid %s; padding: 7px;" % (theme.PANEL2, theme.BORDER))
+        pyramid.addRow(self.tier_lab)
+        self.parallel_help = hint(_("Leagues linked to the same parent are parallel groups of one division.")
+                                  + "\n" + _("To create parallel groups, give both leagues the same league above. For example, link Third Division North and Third Division South to Second Division."))
+        pyramid.addRow(self.parallel_help)
+        self.exchange_heading = self.heading(pyramid, "Promotion and relegation places")
         self.exchange = QSpinBox()
         self.exchange.setRange(0, 6)
         self.exchange.setValue(L.get("exchange", 3))
-        self.form.addRow(_("Up / down"), row(self.exchange, QLabel(_("clubs, with the league above"))))
+        self.exchange.setToolTip(_("Clubs exchanged with the league above."))
+        pyramid.addRow(_("Promotion places"), self.exchange)
+        self.exchange_note = hint("")
+        self.exchange_note.setTextFormat(Qt.PlainText)
+        pyramid.addRow(self.exchange_note)
         self.relegate = QSpinBox()
         self.relegate.setRange(0, 12)
-        self.relegate.setSpecialValueText(_("shared out"))
+        self.relegate.setSpecialValueText(_("Automatic"))
         self.relegate.setValue(int(L.get("relegate") or 0))
-        self.form.addRow(_("Sends down"), row(self.relegate, QLabel(_("clubs, to the groups below it"))))
-        self.form.addRow("", hint(_("Only for one of several leagues with groups below them (three Serie C groups "
-                                    "over nine Serie D groups): how many clubs this one sends down. Shared out: "
-                                    "what the groups send up, split evenly.")))
+        self.relegate.setToolTip(_("Clubs sent down to the groups below this league."))
+        pyramid.addRow(_("Relegation places"), self.relegate)
+        self.relegation_note = hint("")
+        pyramid.addRow(self.relegation_note)
+        self.playoff_heading = self.heading(pyramid, "Promotion play-off")
         po = L.get("playoff") if isinstance(L.get("playoff"), dict) else {}
         self.promo_kind = QComboBox()
-        for k, t in (("", _("none")), ("places", _("places, for the last place up")),
-                     ("tie", _("against the league above"))):
+        for k, t in (("", _("No play-off")), ("places", _("Knockout for the last promotion place")),
+                     ("tie", _("Two-club tie against the upper league"))):
             self.promo_kind.addItem(t, k)
+        self.promo_kind.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.promo_kind.setMinimumContentsLength(21)
+        self.promo_kind.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.promo_kind.setCurrentIndex(max(0, self.promo_kind.findData(
             "tie" if po.get("tie") else "places" if po.get("places") else "")))
         self.promo_from, self.promo_to = QSpinBox(), QSpinBox()
@@ -1445,194 +1799,720 @@ class LeagueDialog(Dialog):
             w.setRange(1, B.CLUBS_MAX)
             w.setValue(int(v))
         self.promo_with = QLineEdit(", ".join(str(x) for x in po.get("with") or []))
-        self.promo_with.setPlaceholderText(_("and the same places of groups (names)"))
-        # wide enough for its own placeholder in every language (beta chat 17.11.: "and the same p...")
-        self.promo_with.setMinimumWidth(
-            self.promo_with.fontMetrics().horizontalAdvance(self.promo_with.placeholderText()) + 28)
-        self.promo_with.setToolTip(self.promo_with.placeholderText())
-        self.form.addRow(_("Play-off"), row(self.promo_kind, self.promo_from, QLabel("-"), self.promo_to,
-                                            self.promo_with))
-        self.form.addRow("", hint(_("A knockout after the last round for a place in the league above. Places: "
-                                    "the clubs from the first to the last place play for the place of the last "
-                                    "club going up (3 to 6 with 3 up, as the EFL); with other groups named, "
-                                    "their same places play too (group winners for one place). Against the "
-                                    "league above: its first club going down plays this league's last club "
-                                    "going up (16th v 3rd).")))
+        self.promo_with.setToolTip(_("Enter the league names of groups sharing this play-off, separated by commas."))
+        pyramid.addRow(_("Play-off mode"), self.promo_kind)
+        self.promo_positions = QWidget()
+        position_layout = QHBoxLayout(self.promo_positions)
+        position_layout.setContentsMargins(0, 0, 0, 0)
+        for label, control in (("First eligible position", self.promo_from), ("Last eligible position", self.promo_to)):
+            column = QVBoxLayout()
+            caption = QLabel(_(label))
+            caption.setWordWrap(True)
+            caption.setBuddy(control)
+            column.addWidget(caption)
+            column.addWidget(control, 0, Qt.AlignLeft)
+            position_layout.addLayout(column, 1)
+        pyramid.addRow(self.promo_positions)
+        pyramid.addRow(_("Additional groups"), self.promo_with)
+        self.playoff_note = hint("")
+        self.playoff_note.setTextFormat(Qt.PlainText)
+        pyramid.addRow(self.playoff_note)
+        self.playoff_preview = QTableWidget(0, 2)
+        self.playoff_preview.setHorizontalHeaderLabels([_("Position"), _("Outcome")])
+        self.playoff_preview.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
+        self.playoff_preview.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
+        self.playoff_preview.verticalHeader().hide()
+        self.playoff_preview.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.playoff_preview.setSelectionMode(QAbstractItemView.NoSelection)
+        self.playoff_preview.setFocusPolicy(Qt.NoFocus)
+        self.playoff_preview.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.playoff_preview.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.playoff_preview.horizontalHeader().sectionResized.connect(self.fit_playoff_preview)
+        pyramid.addRow(self.playoff_preview)
 
-        def promo_state(_i=None):
-            k = self.promo_kind.currentData()
-            for w in (self.promo_from, self.promo_to, self.promo_with):
-                w.setEnabled(k == "places")
-        self.promo_kind.currentIndexChanged.connect(promo_state)
-        promo_state()
-        self.logo = PictureField(L.get("logo"), kept=built_logo(project, league), project=project)
-        self.form.addRow(_("Logo"), self.logo)
-        self.flag = PictureField(L.get("flag"), 72, "(the game's own)", project=project)
-        self.flag.setToolTip(_("Your own picture of the country's flag. It replaces the game's flag of that "
-                               "country everywhere (Select Team, players' nationality) while the world is on; "
-                               "leave it empty to keep the game's own."))
-        self.form.addRow(_("Country flag"), self.flag)
-        self.cup = QCheckBox(_("National cup"))
+        self.national_heading = self.heading(cups, "National cup")
+        self.national_admin = hint(_("The top division manages the national cup. Original game cups are managed by the game."))
+        cups.addRow(self.national_admin)
+        self.cup = QCheckBox(_("Enable national cup"))
         self.cup.setChecked(bool(L.get("cup")))
         self.cup_name = QLineEdit(L.get("cup_name", ""))
         self.cup_name.setPlaceholderText(_("(the league's name + Cup)"))
-        self.form.addRow(_("Cup"), row(self.cup, self.cup_name, helpmark(
-            "A knockout cup like the FA Cup for the clubs of this league and the division below it, played "
-            "inside the country's season. Any number of clubs works: when the field is not 16, 32 ..., some clubs get a "
-            "bye into the next round. Top division only. Empty name = the league's name + Cup.")))
-        self.supercup = QCheckBox(_("Super cup (champion v cup winner)"))
+        self.national_note = hint(_("Knockout cup for the top division and eligible lower divisions."))
+        cups.addRow(self.national_note)
+        cups.addRow(self.cup)
+        cups.addRow(_("Name"), self.cup_name)
+        self.supercup_heading = self.heading(cups, "Super cup")
+        self.supercup = QCheckBox(_("Enable super cup"))
         self.supercup.setChecked(bool(L.get("supercup")))
         self.supercup_name = QLineEdit(L.get("supercup_name", ""))
         self.supercup_name.setPlaceholderText(_("(the league's name + Super Cup)"))
-        self.form.addRow("", row(helped(self.supercup, "One match shortly before the season: the league champion against the "
-                                        "cup winner. It needs the national cup."), self.supercup_name))
-        self.cup.toggled.connect(lambda on: self.supercup.setEnabled(on and self.cup.isEnabled()))
-        self.cup_join = QCheckBox(_("Its best clubs play the country's cup too"))
+        self.supercup_note = hint(_("One match before the season between the league champion and national cup winner."))
+        cups.addRow(self.supercup_note)
+        self.supercup_dependency = hint(_("Enable the national cup to use the super cup."))
+        cups.addRow(self.supercup_dependency)
+        cups.addRow(self.supercup)
+        cups.addRow(_("Name"), self.supercup_name)
+        self.cup_join = QCheckBox(_("Send the best clubs to the national cup"))
         self.cup_join.setChecked(bool(L.get("cup_join")))
-        self.form.addRow("", helped(self.cup_join,
-            "For a third division under the game's second one, like National under Ligue 2: the game's cup "
-            "takes its two divisions and the first clubs of this league, up to 44 clubs in all, as the real "
-            "Coupe de France takes the lower leagues. Start a new career after the Build."))
-        self.fl27 = is_27(getattr(getattr(project, "app", None), "game", None))
-        if self.fl27:
-            self.form.addRow("", hint(_("FL 2027: a third division of a new country too -- its first clubs join "
-                                        "the national cup of the two divisions above it, up to 44 clubs")))
-        self.form.addRow("", hint(_("a top division of a new country: a national cup for it and the division "
-                                    "below, any number of clubs (byes when the field is not 16, 32 ...)")))
-        self.lcup = QCheckBox(_("League cup"))
+        self.cup_join.setToolTip(_("Eligible third divisions can send clubs to the national cup, up to 44 in the field."))
+        cups.insertRow(cups.getWidgetPosition(self.supercup_heading)[0], self.cup_join)
+        self.lcup_heading = self.heading(cups, "League cup")
+        self.lcup = QCheckBox(_("Enable league cup"))
         self.lcup.setChecked(bool(L.get("league_cup")))
         self.lcup_name = QLineEdit(L.get("league_cup_name", ""))
         self.lcup_name.setPlaceholderText(_("(the league's name + League Cup)"))
-        self.form.addRow("", row(self.lcup, self.lcup_name, helpmark(
-            "A second knockout cup, like England's Carabao Cup: this league and the one below it, up to 44 "
-            "clubs, one match a round from late August to mid-March (a calendar-year league: September to "
-            "December), the semi-final and the final too. "
-            "The draw is random; when the field is not 16, 32 ... the clubs of this league get the byes and "
-            "start in the second round. Top division only.")))
-        self.form.addRow("", hint(_("a single-match knockout of this division and the one below (up to 44 clubs), "
-                                    "late August to mid-March (a calendar-year league: September to December); "
-                                    "this division's clubs get the byes")))
-        # request #4 (06.11., FL 2027 only): a third cup for a lower division, its cups' own days and
-        # a new country's third division in its national cup (self.fl27 above)
-        self.trophy = QCheckBox(_("Third cup (like the EFL Trophy)"))
+        self.lcup_note = hint(_("Single-match knockout for this division and the one below, up to 44 clubs.")
+                              + " " + _("Default cup dates follow the domestic season."))
+        self.lcup_days = QLineEdit(days_text(L.get("league_cup_days")))
+        cups.addRow(self.lcup_note)
+        cups.addRow(self.lcup)
+        cups.addRow(_("Name"), self.lcup_name)
+        cups.addRow(_("Cup days"), self.lcup_days)
+        self.trophy_heading = self.heading(cups, "Third cup")
+        self.trophy = QCheckBox(_("Enable third cup"))
         self.trophy.setChecked(bool(L.get("trophy")))
         self.trophy_name = QLineEdit(L.get("trophy_name", ""))
         self.trophy_name.setPlaceholderText(_("(the league's name + Trophy)"))
-        self.form.addRow("", row(self.trophy, self.trophy_name, helpmark(
-            "A third knockout cup for the lower divisions, like the EFL Trophy, the FA Trophy or the Copa "
-            "RFEF: this division and the one below it, up to 44 clubs, one match a round from October to a "
-            "final in April, on Tuesdays clear of the league cup and the country's cup. This division's "
-            "clubs get the byes. For a division below the top one, August to May; FL 2027 only.")))
-        self.lcup_days = QLineEdit(days_text(L.get("league_cup_days")))
+        self.trophy_note = hint(_("August-season knockout for this lower division and the one below, up to 44 clubs."))
         self.trophy_days = QLineEdit(days_text(L.get("trophy_days")))
-        for w, d in ((self.lcup_days, B.LEAGUE_KO_DAYS), (self.trophy_days, B.TROPHY_DAYS)):
-            w.setPlaceholderText(days_text([B.day_md(x) for x in d]))
-        self.form.addRow(_("Cup days"), row(QLabel(_("League cup")), self.lcup_days, QLabel(_("Third cup")),
-                                            self.trophy_days, helpmark(
-            "Your own dates for the league cup or the third cup, day.month: six of them, for the first, second "
-            "and third round, the quarter-final, the semi-final and the final, in the season's order, three "
-            "days apart at least. A smaller field skips the first rounds. Not on a European night or next to a "
-            "round of the country's cup. Empty = the dates shown. FL 2027 only.")))
-        self.fl27_note = hint(_("The third cup, the cups' own days and a third division of a new country in its "
-                                "national cup are new in FL 2027; FL26 keeps its cups as they are."))
-        self.form.addRow("", self.fl27_note)
-        self.cup_logo = PictureField(L.get("cup_logo"), 48, project=project)
-        self.supercup_logo = PictureField(L.get("supercup_logo"), 48, project=project)
-        self.lcup_logo = PictureField(L.get("league_cup_logo"), 48, project=project)
-        self.trophy_logo = PictureField(L.get("trophy_logo"), 48, project=project)
-        self.po_logo = PictureField(L.get("playoff_logo"), 48, project=project)
-        self.form.addRow(_("Cup logos"), row(QLabel(_("Cup")), self.cup_logo, QLabel(_("Super cup")),
-                                             self.supercup_logo, QLabel(_("League cup")), self.lcup_logo,
-                                             QLabel(_("Third cup")), self.trophy_logo,
-                                             QLabel(_("Playoffs")), self.po_logo))
+        cups.addRow(self.trophy_note)
+        cups.addRow(self.trophy)
+        cups.addRow(_("Name"), self.trophy_name)
+        cups.addRow(_("Cup days"), self.trophy_days)
+        for w, days in ((self.lcup_days, B.LEAGUE_KO_DAYS), (self.trophy_days, B.TROPHY_DAYS)):
+            w.setPlaceholderText(days_text([B.day_md(x) for x in days]))
+            w.setToolTip(_("Enter six day.month dates in season order, or clear the field to use the dates shown."))
+        self.fl27_note = hint(_("Custom cup dates and the third cup require FL 2027."))
+        cups.addRow("", self.fl27_note)
+        self.cups_note = hint(_("Domestic cups require an eligible playable division."))
+        cups.addRow(self.cups_note)
+
+        self.heading(appearance, "League identity")
+        self.logo = PictureField(L.get("logo"), 52, "Generated at build time", kept=built_logo(project, league),
+                                 project=project, asset_sources=True)
+        appearance.addRow(_("Logo"), self.logo)
+        self.flag = PictureField(L.get("flag"), 52, "Default game flag", project=project, asset_sources=True)
+        self.flag.setToolTip(_("A custom picture replaces the game's flag for this country while the world is active."))
+        appearance.addRow(_("Country flag"), self.flag)
+        self.heading(appearance, "Competition graphics")
+        for attr, key, label in (("cup_logo", "cup_logo", "National cup"), ("supercup_logo", "supercup_logo", "Super cup"),
+                                 ("lcup_logo", "league_cup_logo", "League cup"),
+                                 ("trophy_logo", "trophy_logo", "Third cup"), ("po_logo", "playoff_logo", "Play-offs")):
+            field = PictureField(L.get(key), 52, "Generated at build time", project=project, asset_sources=True)
+            appearance.addRow(_(label), field)
+            setattr(self, attr, field)
+
         from ..pitch import FormationPick
-        self.formation = FormationPick(project.formations(), L.get("formation", ""))
-        self.formation.pitch.setFixedHeight(190)
-        self.form.addRow(_("Formation"), self.formation)
-        self.form.addRow("", hint(_("how the league's clubs line up: a copy of the tactics of a club of the "
-                                    "game with that formation; a club can have its own (Edit club)")))
-        self.europe = EuropeTable(L.get("europe"), self.clubs.value(), modern=modern_conmebol(project),
+        self.heading(formation, "League default")
+        formation.addRow(hint(_("Individual clubs can override the league default.")))
+        self.formation = FormationPick(project.formations(), L.get("formation", ""), first=_("Automatic from each club's squad"))
+        self.formation.pitch.setFixedHeight(246)
+        self.formation.pitch.setMaximumWidth(450)
+        self.formation.layout().setAlignment(self.formation.pitch, Qt.AlignHCenter)
+        formation.addRow(self.formation)
+        self.formation_note = hint("")
+        self.formation.layout().insertWidget(1, self.formation_note)
+        self.formation.combo.currentIndexChanged.connect(self.formation_state)
+        self.formation_state()
+
+        self.heading(qualification, "Domestic access")
+        self.confederation_note = hint("")
+        self.confederation_note.setTextFormat(Qt.PlainText)
+        qualification.addRow(self.confederation_note)
+        self.qualification_note = hint("")
+        qualification.addRow(self.qualification_note)
+        self.qualification_warning = hint("")
+        self.qualification_warning.setStyleSheet("color: %s" % theme.WARN)
+        qualification.addRow(self.qualification_warning)
+        self.keep_legacy_places = QCheckBox(_("Keep saved places"))
+        self.keep_legacy_places.setToolTip(_("Keep the existing unavailable destinations"))
+        qualification.addRow(self.keep_legacy_places)
+        self.europe = EuropeTable(L.get("europe"), self.clubs.value(), modern=Q.modern(project.recipe),
+                                  competitions=(), preserve_legacy=True, cup_winner=self.cup.isChecked(),
                                   preliminary=L.get("europe_pre") or [])
-        self.form.addRow(_("Europe"), self.europe)
-        self.form.addRow("", hint(_("league position -> European competition, for a top division; "
-                                    "leave it empty for lower tiers. The country's cup winner: take the "
-                                    "position below 1 (it shows Cup winner)")))
+        self.europe.table.setColumnWidth(0, 108)
+        qualification.addRow(self.europe)
+        self.heading(qualification, "Configured allocations")
+        self.qualification_totals = hint("")
+        self.qualification_totals.setTextFormat(Qt.PlainText)
+        qualification.addRow(self.qualification_totals)
+        qualification.addRow(hint(_("The competition plan can route clubs to a different stage from their configured destination.")))
+        self.europe.changed = self.qualification_warning_state
+
+        self.name.textChanged.connect(self.name_length_state)
+        self.name.textChanged.connect(self.pyramid_state)
+        self.country.currentTextChanged.connect(self.country_changed)
+        self.logo.preview_changed.connect(self.update_header)
+        self.flag_timer = QTimer(self)
+        self.flag_timer.setSingleShot(True)
+        self.flag_timer.setInterval(250)
+        self.flag_timer.timeout.connect(self.load_country_flag)
+        self.flag.preview_changed.connect(self.refresh_country_flag)
         self.clubs.valueChanged.connect(self.europe.set_clubs)
-        self.above.currentIndexChanged.connect(lambda _i: self.europe.set_top(self.above.currentData() is None))
-        self.europe.set_top(self.above.currentData() is None)
-        self.above.currentIndexChanged.connect(lambda _i: self.cup.setEnabled(self.above.currentData() is None))
-        self.cup.setEnabled(self.above.currentData() is None)
-        self.above.currentIndexChanged.connect(lambda _i: self.lcup.setEnabled(self.above.currentData() is None))
-        self.lcup.setEnabled(self.above.currentData() is None)
-        self.above.currentIndexChanged.connect(
-            lambda _i: self.supercup.setEnabled(self.cup.isEnabled() and self.cup.isChecked()))
-        self.supercup.setEnabled(self.cup.isEnabled() and self.cup.isChecked())
-        self.above.currentIndexChanged.connect(lambda _i: self.cup_join.setEnabled(self.joins_cup()))
-        self.cup_join.setEnabled(self.joins_cup())
-        self.above.currentIndexChanged.connect(lambda _i: self.new_cups_state())
-        self.lcup.toggled.connect(lambda _on: self.new_cups_state())
-        self.trophy.toggled.connect(lambda _on: self.new_cups_state())
-        self.above.currentIndexChanged.connect(lambda _i: self.season_follows())
-        self.country.currentTextChanged.connect(self.qualification_options)
-        self.above.currentIndexChanged.connect(self.qualification_options)
-        self.exhibition.toggled.connect(self.qualification_options)
-        self.others.currentIndexChanged.connect(self.qualification_options)
-        self.qualification_options()
-        self.exhibition.toggled.connect(lambda _on: self.exhibition_state())
-        self.others.currentIndexChanged.connect(lambda _i: self.exhibition_state())
-        self.exhibition_state()
+        for widget in (self.legs, self.slegs, self.glegs, self.alegs):
+            widget.valueChanged.connect(self.format_state)
+        self.clubs.valueChanged.connect(self.refresh_split_groups)
+        self.group_count.currentIndexChanged.connect(self.refresh_split_groups)
+        for size in self.group_sizes:
+            size.valueChanged.connect(self.split_group_edited)
+        self.po.currentIndexChanged.connect(self.format_state)
+        self.po.currentIndexChanged.connect(self.appearance_state)
+        for button in (self.rr, self.split, self.ap):
+            button.toggled.connect(self.format_state)
+        self.ap.toggled.connect(self.appearance_state)
+        self.above.currentIndexChanged.connect(self.context_state)
+        self.competition_type.currentIndexChanged.connect(self.type_changed)
+        self.others.currentIndexChanged.connect(self.other_group_changed)
+        self.season.currentIndexChanged.connect(self.season_changed)
+        self.promo_kind.currentIndexChanged.connect(self.pyramid_state)
+        self.promo_kind.currentIndexChanged.connect(self.appearance_state)
+        for widget in (self.exchange, self.relegate, self.promo_from, self.promo_to, self.clubs):
+            widget.valueChanged.connect(self.pyramid_state)
+        self.promo_with.textChanged.connect(self.pyramid_state)
+        for button in (self.cup, self.supercup, self.lcup, self.trophy):
+            button.toggled.connect(self.cup_state)
+        self.refresh_split_groups()
+        self.context_state()
+        self.name.setFocus()
 
-    def qualification_options(self, *_args):
-        conf = self.project.confeds.get(self.country_name())
-        self.europe.set_confed(conf)
-        eligible = self.above.currentData() is None and not self.exhibition.isChecked() and not self.is_others()
-        self.europe.set_qualifying(Q.qualifying_cups(conf, self.fl27 and eligible))
+    @staticmethod
+    def heading(form, text):
+        label = QLabel(_(text))
+        label.setObjectName("section")
+        label.setWordWrap(True)
+        label.setContentsMargins(0, 8, 0, 2)
+        form.addRow(label)
+        return label
 
-    def new_cups_state(self):
-        """the third cup is a lower division's, the cups' days need their cup; all FL 2027's"""
-        loose = self.exhibition.isChecked() or self.is_others()
-        low = self.above.currentData() is not None and not loose
-        self.trophy.setEnabled(self.fl27 and low)
-        self.trophy_name.setEnabled(self.fl27 and low)
-        self.trophy_days.setEnabled(self.fl27 and low and self.trophy.isChecked())
-        self.lcup_days.setEnabled(self.fl27 and self.lcup.isEnabled() and self.lcup.isChecked())
-        self.trophy_logo.setEnabled(not loose)
-        self.form.setRowVisible(self.fl27_note, not self.fl27)
+    def fit(self):
+        room = self.screen().availableGeometry()
+        w, h = min(850, int(room.width() * .94)), min(640, int(room.height() * .88))
+        self.resize(w, h)
+        parent = self.parentWidget()
+        center = parent.window().frameGeometry().center() if parent else room.center()
+        self.move(max(room.left(), min(center.x() - w // 2, room.right() - w)),
+                  max(room.top() + 30, min(center.y() - h // 2, room.bottom() - h)))
+
+    def update_header(self, *_args):
+        preview = self.logo.view.pixmap()
+        if preview is not None and not preview.isNull():
+            self.summary_logo.setPixmap(preview.scaled(48, 48, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        else:
+            self.summary_logo.setText(_("Logo"))
+        self.summary_name.setText(self.name.text().strip() or _("League"))
+        details = [self.country_name() or self.country.currentText().strip()]
+        if self.is_others() or self.is_exhibition():
+            details.append(self.competition_type.currentText())
+        else:
+            tier = self.division()
+            details.append(_("Division %d") % tier if tier else _("Unresolved division"))
+        details.append(_("%d clubs") % self.clubs.value())
+        self.summary_details.setText("  \u00b7  ".join(t for t in details if t))
+
+    def type_changed(self, *_args):
+        if self.is_others():
+            with QSignalBlocker(self.others):
+                self.others.setCurrentIndex(max(1, self.others.currentIndex()))
+        self.context_state()
+
+    def other_group_changed(self, *_args):
+        if self.is_others() and self.others.currentData() is None:
+            self.competition_type.setCurrentIndex(0)
+        elif not self.is_others() and self.others.currentData() is not None:
+            self.competition_type.setCurrentIndex(2)
+        else:
+            self.context_state()
 
     def is_others(self):
-        return self.others.currentData() is not None
+        return self.competition_type.currentData() == "others"
+
+    def is_exhibition(self):
+        return self.competition_type.currentData() == "exhibition"
+
+    def playable(self):
+        return not (self.is_others() or self.is_exhibition())
+
+    def division(self):
+        name = (self.orig or {}).get("name", "").strip().lower()
+        return tier_of(self.project, self.above.currentData(), (name,) if name else ())
+
+    def context_state(self, *_args):
+        loose = self.is_others()
+        general = self.forms[self.GENERAL]
+        general.setRowVisible(self.others, loose)
+        general.setRowVisible(self.others_cupmode, loose and self.others.currentData() == "europe")
+        kind = self.competition_type.currentData()
+        self.type_note.setText({
+            "league": _("Plays a domestic season and can enter cups and the league pyramid."),
+            "exhibition": _("For Kick Off only. These clubs still appear in Master League's team picker. Choose a playable club for a career."),
+            "others": _("Clubs appear in a Select Team group and do not play a domestic league season."),
+        }[kind])
+        self.clubs.setRange(1 if loose else B.CLUBS_MIN, B.OTHERS_MAX if loose else B.CLUBS_MAX)
+        self.name_length_state()
+        self.season_follows()
+        self.format_state()
+        self.pyramid_state()
+        self.cup_state()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.refresh_country_flag()
+
+    def refresh_country_flag(self):
+        self.summary_flag.hide()
+        if self.flag.default_preview is not None:
+            self.flag.default_preview = None
+            self.flag.show_it(notify=False)
+        if self.isVisible():
+            self.flag_timer.start()
+
+    def load_country_flag(self):
+        game = getattr(getattr(self.project, "app", None), "game", None)
+        country, base = self.country_name(), self.project.base
+        if not self.isVisible() or not base or not country or not getattr(game, "folder", None):
+            return
+        world = self.project.recipe.get("world", "")
+        path = self.flag.path
+        custom = (path if path and os.path.isfile(path) else self.flag.kept
+                  if path and path == self.flag.was else None)
+
+        def ready(images):
+            if not isValid(self) or not self.isVisible() or self.country_name() != country or self.flag.path != path:
+                return
+            icon = QPixmap()
+            if country in images and icon.loadFromData(images[country]):
+                self.summary_flag.setPixmap(icon.scaled(30, 18, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+                self.summary_flag.setToolTip(country)
+                self.summary_flag.show()
+                if not path:
+                    self.flag.default_preview = icon.scaled(self.flag.size, self.flag.size, Qt.KeepAspectRatio,
+                                                            Qt.SmoothTransformation)
+                    self.flag.show_it(notify=False)
+
+        run_job(lambda _progress: gamecrest.country_flags(game, base, {country: 0}, world, {country: custom},
+                                                         include_world=bool(path)),
+                ready, lambda _trace: None)
+
+    def country_changed(self, *_args):
+        self.keep_legacy_places.setChecked(False)
+        self.update_header()
+        self.qualification_options()
+        self.refresh_country_flag()
+
+    def qualification_options(self):
+        conf = self.project.confeds.get(self.country_name())
+        name = dict(CONFEDERATIONS).get(conf)
+        self.confederation_note.setText(_("Confederation: %s") % name if name else _("Confederation unavailable"))
+        eligible = self.playable() and self.above.currentData() is None
+        choices = Q.destinations(conf, self.project.recipe) if eligible and conf in Q.TARGETS else []
+        self.europe.set_destinations(choices, Q.qualifying_cups(conf, self.fl27 and eligible))
+        self.europe.set_confed(conf)
+        self.europe.preset.setText(_("Preset"))
+        allowed = dict(self.europe.competitions)
+        self.europe.preset_places = [p for p in self.europe.preset_places if p[1] in allowed and p[0] <= self.clubs.value()]
+        self.europe.preset.setEnabled(bool(self.europe.preset_places and allowed))
+        self.europe.set_cup_winner(eligible and self.cup.isChecked())
+        self.qualification_note.setText(
+            _("Choose the destinations for league positions or the national cup winner.") if choices else
+            _("Continental places are available to playable top divisions with a recognized confederation."))
+        self.qualification_warning_state()
+
+    def incompatible_places(self):
+        return [combo.currentText() for _pos, combo in self.europe.place_rows()
+                if not combo.model().item(combo.currentIndex()).isEnabled()]
+
+    def qualification_warning_state(self):
+        incompatible = self.incompatible_places()
+        self.qualification_warning.setText(
+            _("Unavailable destinations are kept: %s") % ", ".join(dict.fromkeys(incompatible)) if incompatible else "")
+        self.qualification_warning.setVisible(bool(incompatible))
+        labels = Counter(combo.currentText() for _pos, combo in self.europe.place_rows())
+        self.qualification_totals.setText("\n".join("%s: %d" % (label, count) for label, count in labels.items())
+                                          if labels else _("No continental places configured."))
+        changed_country = self.country_name() != B.country_of(self.initial_country, self.project.countries)
+        self.keep_legacy_places.setVisible(bool(incompatible) and changed_country and self.playable()
+                                          and self.above.currentData() is None)
+
+    def refresh_split_groups(self, *_args):
+        count = self.group_count.currentData()
+        if count:
+            clubs, extra = divmod(max(count, self.clubs.value()), count)
+            sizes = self.split_group_drafts.get(count, [clubs + (i < extra) for i in range(count)])
+            for field, size in zip(self.group_sizes, sizes):
+                with QSignalBlocker(field):
+                    # Show saved out-of-range values so the user can correct them.
+                    field.setRange(min(1, size), max(B.CLUBS_MAX, size))
+                    field.setValue(size)
+        self.format_state()
+
+    def split_group_edited(self, *_args):
+        count = self.group_count.currentData()
+        if count:
+            self.split_group_drafts[count] = self.split_sizes()
+        self.format_state()
+
+    def split_sizes(self):
+        count = self.group_count.currentData() or 0
+        return [size.value() for size in self.group_sizes[:count]]
+
+    def split_format(self):
+        groups = self.split_sizes()
+        legs = self.glegs.value()
+        if self.glegs_list and len(self.glegs_list) == len(groups) and max(self.glegs_list) == legs:
+            legs = list(self.glegs_list)
+        return {"legs": self.slegs.value(), "groups": groups, "group_legs": legs}
+
+    def split_groups_valid(self, groups):
+        return len(groups) in (2, 3) and min(groups) >= 1 and sum(groups) == self.clubs.value()
+
+    def split_problem(self, spec):
+        groups = spec["groups"]
+        if not groups:
+            return _("Choose two or three groups.")
+        if min(groups) < 1:
+            return _("Each group needs at least one club.")
+        if not self.split_groups_valid(groups):
+            return _("All clubs must be assigned before saving.")
+        rounds = spec["legs"] * B.rounds_of(self.clubs.value()) + B.group_rounds(spec)
+        if rounds > B.SPLIT_MAX_ROUNDS:
+            return _("The split needs %d matchdays. This format supports at most %d.") % (rounds, B.SPLIT_MAX_ROUNDS)
+        if isinstance(spec["group_legs"], list) and not self.fl27:
+            return _("Different meetings per split group require FL 2027.")
+        return ""
+
+    def update_split_feedback(self, spec):
+        assigned = sum(spec["groups"])
+        clubs = self.clubs.value()
+        lines = [_("%(assigned)d of %(clubs)d clubs assigned") % dict(assigned=assigned, clubs=clubs)]
+        difference = clubs - assigned
+        if difference > 0:
+            remaining = _("One club remaining") if difference == 1 else _("%d clubs remaining") % difference
+            lines[0] += "  /  " + remaining
+        elif difference < 0:
+            excess = _("One excess club") if difference == -1 else _("%d excess clubs") % -difference
+            lines[0] += "  /  " + excess
+        problem = self.split_problem(spec)
+        if problem:
+            lines.append(problem)
+        self.split_feedback.setText("\n".join(lines))
+        self.split_feedback.setStyleSheet("color: %s" % theme.WARN if problem else "")
+
+    def format_state(self, *_args):
+        form = self.forms[self.FORMAT]
+        loose = self.is_others()
+        split = self.playable() and self.split.isChecked()
+        apertura = self.playable() and self.ap.isChecked()
+        self.split.setEnabled(self.playable())
+        self.ap.setEnabled(self.playable())
+        spec = self.split_format() if split else None
+        for i, size in enumerate(self.group_sizes):
+            form.setRowVisible(size, split and i < len(spec["groups"]))
+        for widget in (self.format_heading, self.rr, self.split, self.ap, self.format_description, self.season_heading):
+            form.setRowVisible(widget, not loose)
+        for widget, visible in ((self.regular_heading, not loose and not apertura),
+                                (self.legs, not loose and not split and not apertura), (self.slegs, split),
+                                (self.split_heading, split), (self.group_count, split), (self.split_feedback, split),
+                                (self.glegs, split), (self.tournaments_heading, apertura),
+                                (self.po, apertura), (self.alegs, apertura),
+                                (self.format_warning, split or apertura),
+                                (self.season, self.playable())):
+            form.setRowVisible(widget, visible)
+        selected = self.ap if apertura else self.split if split else self.rr
+        self.format_description.setText(self.format_descriptions[selected])
+        n = self.clubs.value()
+        if loose:
+            lines = [_("This group has no league fixtures.")]
+        elif split:
+            self.update_split_feedback(spec)
+            lines = []
+            groups = spec["groups"]
+            if self.split_groups_valid(groups):
+                regular = spec["legs"] * (n - 1)
+                regular_days = spec["legs"] * B.rounds_of(n)
+                additional = [(g - 1) * legs for g, legs in zip(groups, B.group_legs_of(spec))]
+                split_days = B.group_rounds(spec)
+                lines = [
+                    _("Regular season: %(matches)d matches per club, %(days)d matchdays") % {
+                        "matches": regular, "days": regular_days},
+                    _("Split stage: %(matches)s extra matches per club, up to %(days)d matchdays") % {
+                        "matches": " / ".join(map(str, additional)), "days": split_days},
+                    _("Total: %(matches)s matches per club, %(days)d matchdays") % {
+                        "matches": " / ".join(str(regular + matches) for matches in additional),
+                        "days": regular_days + split_days},
+                ]
+        elif apertura:
+            legs = self.alegs.value()
+            matches, days = legs * (n - 1), legs * B.rounds_of(n)
+            lines = [
+                _("Each tournament: %(matches)d matches per club, %(days)d matchdays") % {
+                    "matches": matches, "days": days},
+                _("Total: %(matches)s matches per club, %(days)d matchdays") % {
+                    "matches": str(2 * matches), "days": 2 * days},
+            ]
+            if self.po.currentData():
+                lines.append(_("Play-offs add matches for clubs that qualify."))
+        else:
+            legs = self.legs.value()
+            lines = [_("%(matches)d matches per club, %(days)d matchdays") % {
+                "matches": legs * (n - 1), "days": legs * B.rounds_of(n)}]
+        self.format_note.setText("\n".join(lines))
+        form.setRowVisible(self.season_heading, not loose and bool(lines))
+        form.setRowVisible(self.format_note, bool(lines))
+        self.update_header()
+        self.qualification_options()
+
+    def pyramid_state(self, *_args):
+        form = self.forms[self.PYRAMID]
+        up = self.above.currentData()
+        playable = self.playable()
+        lower = playable and up is not None
+        mode = self.promo_kind.currentData()
+        places = lower and mode == "places"
+        exchange = self.exchange.value()
+        def parent_key(value):
+            text = str(value or "").strip().casefold()
+            return int(text) if text.isdecimal() else text
+
+        own_name = parent_key(self.orig["name"]) if self.orig else None
+        parent = parent_key(up)
+        linked_below = [L for L in self.project.recipe["leagues"] if self.orig is not None
+                        and parent_key(L.get("above")) == own_name and L is not self.orig]
+        siblings = [L["name"] for L in self.project.recipe["leagues"] if lower and L is not self.orig
+                    and L.get("above") is not None and parent_key(L["above"]) == parent
+                    and not L.get("exhibition") and not L.get("others")]
+        relegation = playable and (bool(linked_below) or self.relegate.value() > 0)
+        for field, visible in ((self.above, playable), (self.exchange_heading, lower or relegation),
+                               (self.exchange, lower), (self.exchange_note, lower),
+                               (self.relegate, relegation), (self.relegation_note, relegation),
+                               (self.playoff_heading, lower), (self.promo_kind, lower),
+                               (self.promo_positions, places), (self.promo_with, places),
+                               (self.playoff_note, lower and bool(mode))):
+            form.setRowVisible(field, visible)
+        self.above.setToolTip(self.above.currentText())
+        self.promo_kind.setToolTip(self.promo_kind.currentText())
+        form.setRowVisible(self.parallel_help, playable)
+        if playable:
+            self.tier_lab.setText(self.hierarchy_preview(up, siblings, linked_below))
+        else:
+            self.tier_lab.setText(_("Only playable domestic leagues participate in the league pyramid."))
+
+        if siblings:
+            movement = (_("This group contributes one promotion place. The upper league exchanges clubs with all its lower groups.")
+                        if exchange == 1 else
+                        _("This group contributes %d promotion places. The upper league exchanges clubs with all its lower groups.") % exchange)
+        else:
+            movement = (_("Promotion and relegation are paired. This link sets one place for the exchange.")
+                        if exchange == 1 else
+                        _("Promotion and relegation are paired. This link sets %d places for the exchange.") % exchange)
+        self.exchange_note.setText(movement)
+        if self.relegate.value():
+            places_down = self.relegate.value()
+            text = (_("When lower divisions have parallel groups, this league supplies one relegation place.")
+                    if places_down == 1 else
+                    _("When lower divisions have parallel groups, this league supplies %d relegation places.") % places_down)
+            self.relegation_note.setText(text)
+        else:
+            self.relegation_note.setText(_("Automatic follows the promotions from the linked lower groups. If those counts conflict with fixed relegation settings, the planner tries to divide the remaining places evenly."))
+        if relegation and len(linked_below) == 1:
+            self.relegation_note.setText(self.relegation_note.text() + "\n" +
+                _("For a single league-to-league link, the lower league's promotion count sets the exchange."))
+        self.show_playoff_preview(form, mode if lower else "", exchange)
+
+    def hierarchy_preview(self, up, siblings, linked_below):
+        """Preview the proposed parent alongside the project's existing domestic links."""
+        tier = self.division()
+        lines = []
+        indent = ""
+        if up is not None:
+            name = up if isinstance(up, str) else dict(self.project.parents).get(up, str(up))
+            lines.append(html.escape(_("Upper division: %s") % name))
+            indent = "&nbsp;&nbsp;&nbsp;"
+        name = self.name.text().strip() or _("League")
+        division = _("Division %d") % tier if tier else _("Unresolved division")
+        current = _("This league: %(name)s (%(division)s)") % dict(name=name, division=division)
+        lines.append(indent + '<b style="color: %s">%s</b>' % (theme.ACCENT, html.escape(current)))
+        if siblings:
+            label = _("Parallel groups under the same upper league: %s") % ", ".join(siblings)
+            lines.append(indent + html.escape(label))
+
+        if linked_below:
+            children = defaultdict(list)
+            for league in self.project.recipe["leagues"]:
+                parent = league.get("above")
+                if isinstance(parent, str):
+                    children[parent.strip().casefold()].append(league)
+            seen = {(self.orig or {}).get("name", "").strip().casefold()}
+            level = 1
+            lower = linked_below
+            while lower:
+                names = [L["name"] for L in lower if L["name"].strip().casefold() not in seen]
+                if not names:
+                    break
+                seen.update(name.strip().casefold() for name in names)
+                division = (_("Division %d") % (tier + level) if tier and tier + level <= 7 else
+                            _("Unresolved division"))
+                label = _("Linked below: %(name)s (%(division)s)") % dict(name=", ".join(names), division=division)
+                lines.append(indent + "&nbsp;&nbsp;&nbsp;" + html.escape(label))
+                lower = [L for name in names for L in children[name.strip().casefold()]]
+                level += 1
+        return "<br>".join(lines)
+
+    def show_playoff_preview(self, form, mode, exchange):
+        n, first, last = self.clubs.value(), self.promo_from.value(), self.promo_to.value()
+        valid = exchange > 0 and exchange < n and (mode == "tie" or mode == "places" and 1 <= first <= exchange <= last <= n)
+        form.setRowVisible(self.playoff_preview, bool(mode) and valid)
+        if not mode:
+            result = (_("The league table decides the single promotion place.") if exchange == 1 else
+                      _("No clubs go up from this league.") if exchange == 0 else
+                      _("All %d promotion places are decided by the league table.") % exchange)
+            self.exchange_note.setText(self.exchange_note.text() + "\n" + result)
+            return
+        if not valid:
+            self.playoff_note.setText(_("Set a valid promotion count and, for a knockout, a position range that includes the last promotion place."))
+            return
+        direct = exchange - 1
+        if mode == "tie":
+            first = last = exchange
+            note = _("Two clubs play for the upper-division place: this league's last promotion position and the first upper-league club due to go down. The winner plays in the upper division.")
+        else:
+            others = [name.strip() for name in self.promo_with.text().split(",") if name.strip()]
+            entrants = (last - first + 1) * (1 + len(others))
+            note = (_("The field has only one club. A play-off needs at least two.") if entrants == 1 else
+                    _("%d clubs contest the last promotion place. The winner takes the place held by the club in the last promotion position.") % entrants)
+            if others:
+                note += "\n" + _("Each named group supplies clubs from the same position range.")
+        automatic = _("One direct promotion place") if direct == 1 else _("Direct promotion places: %d") % direct
+        self.playoff_note.setText(automatic + "\n" + note)
+
+        # Some knockout ranges overlap the direct places. Show both statuses
+        # for those rows, as the planner includes the entire configured range.
+        spans = []
+        for pos in range(1, max(direct, last) + 1):
+            status = (pos <= direct, first <= pos <= last)
+            if not spans or spans[-1][2] != status:
+                spans.append([pos, pos, status])
+            else:
+                spans[-1][1] = pos
+        outcomes = {(True, False): _("Direct promotion"), (False, True): _("Play-off"),
+                    (True, True): _("Direct promotion and play-off eligibility"),
+                    (False, False): _("Outside the play-off range")}
+        table = self.playoff_preview
+        table.setRowCount(len(spans))
+        for row_index, (start, end, status) in enumerate(spans):
+            position = str(start) if start == end else "%d–%d" % (start, end)
+            for column, value in enumerate((position, outcomes[status])):
+                item = QTableWidgetItem(value)
+                item.setToolTip(value)
+                if status[1]:
+                    item.setForeground(QColor(theme.ACCENT))
+                    font = item.font()
+                    font.setBold(True)
+                    item.setFont(font)
+                table.setItem(row_index, column, item)
+        self.fit_playoff_preview()
+
+    def fit_playoff_preview(self, *_args):
+        table = self.playoff_preview
+        table.resizeRowsToContents()
+        table.setFixedHeight(table.horizontalHeader().sizeHint().height() + 2 * table.frameWidth()
+                             + sum(table.rowHeight(r) for r in range(table.rowCount())))
+
+    def cup_state(self, *_args):
+        form = self.forms[self.CUPS]
+        top = self.playable() and self.above.currentData() is None
+        joins = self.playable() and self.joins_cup()
+        third = self.playable() and self.fl27 and not top
+        self.cup.setEnabled(top)
+        self.supercup.setEnabled(top and self.cup.isChecked())
+        self.lcup.setEnabled(top)
+        self.cup_join.setEnabled(joins)
+        self.trophy.setEnabled(third)
+        for widgets, visible in (
+            ((self.national_heading,), self.playable()),
+            ((self.national_admin,), self.playable() and not top),
+            ((self.cup, self.national_note, self.supercup_heading, self.supercup, self.supercup_note,
+              self.lcup_heading, self.lcup, self.lcup_note), top),
+            ((self.supercup_dependency,), top and not self.cup.isChecked()),
+            ((self.cup_join,), joins),
+            ((self.trophy_heading, self.trophy, self.trophy_note), third),
+            ((self.fl27_note,), self.playable() and not self.fl27),
+            ((self.cups_note,), not self.playable()),
+        ):
+            for widget in widgets:
+                form.setRowVisible(widget, visible)
+        for button, field in ((self.cup, self.cup_name), (self.supercup, self.supercup_name),
+                              (self.lcup, self.lcup_name), (self.trophy, self.trophy_name)):
+            form.setRowVisible(field, button.isEnabled() and button.isChecked())
+        form.setRowVisible(self.lcup_days, top and self.fl27 and self.lcup.isChecked())
+        form.setRowVisible(self.trophy_days, third and self.trophy.isChecked())
+        self.appearance_state()
+        self.qualification_options()
+
+    def appearance_state(self, *_args):
+        availability = (
+            (self.logo, not self.is_others()),
+            (self.cup_logo, self.cup.isEnabled() and self.cup.isChecked()),
+            (self.supercup_logo, self.supercup.isEnabled() and self.supercup.isChecked()),
+            (self.lcup_logo, self.lcup.isEnabled() and self.lcup.isChecked()),
+            (self.trophy_logo, self.trophy.isEnabled() and self.trophy.isChecked()),
+            (self.po_logo, self.playable() and (self.ap.isChecked() and bool(self.po.currentData()) or
+                           self.above.currentData() is not None and bool(self.promo_kind.currentData()))),
+        )
+        for field, active in availability:
+            field.setEnabled(not self.is_others())
+            field.view.setEnabled(active)
+            if field.asset_active != active:
+                field.asset_active = active
+                field.show_it(notify=False)
+
+    def formation_state(self, *_args):
+        selected = self.formation.value()
+        preview = any(row["label"] == selected and row["places"] for row in self.formation.formations)
+        self.formation.pitch.setVisible(not selected or preview)
+        if not selected:
+            self.formation_note.setText(_("Illustrative formation. Automatic selection varies by club squad."))
+        elif not preview:
+            self.formation_note.setText(_("This saved formation is kept. A pitch preview is unavailable in the current game tables."))
+        self.formation_note.setVisible(not selected or not preview)
+
+    def season_changed(self, *_args):
+        if self.playable() and self.above.currentData() is None:
+            self.own_season = self.season.currentData()
 
     def season_follows(self):
-        """the season box of a division below another shows the season it really gets, the one of
-        the league above: a division under the Saudi Pro League or the J1 League plays February
-        to December with it (GitHub #86), whatever the box said before"""
-        top = self.above.currentData() is None
-        self.season.setEnabled(top and not self.exhibition.isChecked() and not self.is_others())
-        if top:
-            own = str(self.league.get("season") or "august")
-        else:
-            own = "calendar" if self.follows_calendar(self.above.currentData(), set()) else "august"
-        self.season.setCurrentIndex(max(0, self.season.findData(own)))
+        up = self.above.currentData()
+        self.season.setEnabled(self.playable() and up is None)
+        reason = ""
+        if self.is_others():
+            reason = _("Groups without a league have no season calendar.")
+        elif self.is_exhibition():
+            reason = _("Exhibition leagues do not play a season.")
+        elif up is not None:
+            reason = _("Lower divisions follow the calendar of the league above.")
+        self.season.setToolTip(reason)
+        self.calendar_note.setText(reason)
+        self.forms[self.FORMAT].setRowVisible(self.calendar_note, bool(reason))
+        value = self.own_season if up is None else "calendar" if self.follows_calendar(up, set()) else "august"
+        with QSignalBlocker(self.season):
+            self.season.setCurrentIndex(max(0, self.season.findData(value)))
 
     def follows_calendar(self, up, seen):
+        if isinstance(up, str) and up.isdigit():
+            up = int(up)
         if isinstance(up, int):
-            return up in getattr(self.project, "calendar_parents", set())                 and up not in B.august_leagues(self.project.recipe)
+            return up in getattr(self.project, "calendar_parents", set()) and up not in B.august_leagues(self.project.recipe)
         x = next((x for x in self.project.recipe["leagues"] if x["name"] == up), None)
         if x is None or up in seen:
             return False
         seen.add(up)
         if x.get("above") in (None, ""):
             return str(x.get("season") or "") == "calendar"
-        a = x["above"]
-        return self.follows_calendar(int(a) if isinstance(a, str) and a.isdigit() else a, seen)
+        return self.follows_calendar(x["above"], seen)
 
     def country_name(self):
-        """the game's name of the country picked or typed ("South Korea" -> "Republic of Korea")"""
         return B.country_of(self.country.currentText(), self.project.countries)
 
-    def name_length_state(self, *_a):
-        """how many characters of the name Kick Off's league list shows (B.LONGEST_NAME); clubs in no
-        league have no list of their own, so nothing is said for them"""
+    def name_length_state(self, *_args):
         n = len(self.name.text().strip())
         long = n > B.LONGEST_NAME
         self.name_length.setText((_("%d characters: Kick Off shows at most %d, a longer name is blank there")
@@ -1640,90 +2520,101 @@ class LeagueDialog(Dialog):
         self.name_length.setProperty("state", "err" if long else "")
         self.name_length.style().unpolish(self.name_length)
         self.name_length.style().polish(self.name_length)
-        self.form.setRowVisible(self.name_length, not self.is_others())
+        self.forms[self.GENERAL].setRowVisible(self.name_length, not self.is_others())
+        self.update_header()
 
-    def exhibition_state(self):
-        """an exhibition league stands alone: the division, the cups, Europe and a split go grey;
-        clubs in no league have none of a league's things at all"""
-        loose = self.is_others()
-        if loose:
-            self.exhibition.setChecked(False)
-        self.name_length_state()
-        self.form.setRowVisible(self.others_cupmode, self.others.currentData() == "europe")
-        for w in (self.exhibition, self.rr, self.legs, self.slegs, self.groups, self.glegs, self.exchange,
-                  self.relegate, self.promo_kind, self.logo, self.cup_name, self.supercup_name, self.lcup_name, self.cup_logo, self.supercup_logo,
-                  self.lcup_logo, self.po_logo):
-            w.setEnabled(not loose)
-        n = self.clubs.value()
-        self.clubs.setRange(1 if loose else B.CLUBS_MIN, B.OTHERS_MAX if loose else B.CLUBS_MAX)
-        self.clubs.setValue(n)
-        on = self.exhibition.isChecked() or loose
-        if on:
-            self.above.setCurrentIndex(0)
-            self.rr.setChecked(True)
-        top = self.above.currentData() is None
-        self.above.setEnabled(not on)
-        self.split.setEnabled(not on)
-        self.ap.setEnabled(not on)
-        self.po.setEnabled(not on)
-        self.europe.setEnabled(not on)
-        self.cup.setEnabled(top and not on)
-        self.lcup.setEnabled(top and not on)
-        self.supercup.setEnabled(top and not on and self.cup.isChecked())
-        self.new_cups_state()
-        self.season_follows()
+    def invalid(self, section, text, field=None):
+        self.navigation.setCurrentRow(section)
+        self.validation_message.setText(text)
+        self.validation_message.show()
+        if field is not None:
+            field.setFocus()
+            self.stack.currentWidget().ensureWidgetVisible(field)
 
     def ok(self):
-        L = self.league
+        self.validation_message.hide()
+        L = dict(self.league)
         L["name"] = self.name.text().strip()
         L["country"] = self.country_name()
         L["clubs"] = self.clubs.value()
+        if not L["name"] or not L["country"]:
+            self.invalid(self.GENERAL, _("A league needs a name and a country."), self.name if not L["name"] else self.country)
+            return
+        if L["country"] not in self.project.countries:
+            self.invalid(self.GENERAL, _("Pick the country from the list."), self.country)
+            return
+        if any(x is not self.orig and x["name"].lower() == L["name"].lower() for x in self.project.recipe["leagues"]):
+            self.invalid(self.GENERAL, _("There is already a league called %s.") % L["name"], self.name)
+            return
+        above = self.above.currentData() if self.playable() else None
+        if above is not None and self.division() is None:
+            self.invalid(self.PYRAMID, _("Choose a valid league above this division."), self.above)
+            return
         old_ap = L.pop("apertura", None)
-        if self.ap.isChecked():
+        if self.playable() and self.ap.isChecked():
             L.pop("split", None)
-            L["apertura"] = {"playoff": self.po.currentData()}
-            if isinstance(old_ap, dict) and old_ap.get("legs", 1) != 1:
-                L["apertura"]["legs"] = old_ap["legs"]
-            L["legs"] = self.legs.value()
-        elif self.split.isChecked():
-            try:
-                groups = [int(x) for x in self.groups.text().replace(",", "/").split("/") if x.strip()]
-            except ValueError:
-                error(self, "League", _("Clubs, times and groups must be numbers."))
+            spec = dict(old_ap) if isinstance(old_ap, dict) else {}
+            spec["playoff"] = self.po.currentData()
+            legs = self.alegs.value()
+            if legs != 1 or "legs" in spec:
+                spec["legs"] = legs
+            rounds = 2 * legs * B.rounds_of(L["clubs"])
+            if rounds > B.SPLIT_MAX_ROUNDS or legs > 1 and not self.fl27:
+                self.invalid(self.FORMAT, _("Apertura & Clausura needs at most %d matchdays; FL26 supports one meeting per opponent in each tournament.")
+                             % B.SPLIT_MAX_ROUNDS, self.alegs)
                 return
-            gl = self.glegs.value()
-            if self.glegs_list and len(self.glegs_list) == len(groups) and max(self.glegs_list) == gl:
-                gl = list(self.glegs_list)
-            L["split"] = {"legs": self.slegs.value(), "groups": groups, "group_legs": gl}
+            L["apertura"] = spec
+            L["legs"] = self.legs.value()
+        elif self.playable() and self.split.isChecked():
+            split = self.split_format()
+            if self.split_problem(split):
+                self.navigation.setCurrentRow(self.FORMAT)
+                self.update_split_feedback(split)
+                self.stack.currentWidget().ensureWidgetVisible(self.split_feedback)
+                return
+            L["split"] = dict(L.get("split") or {}, **split)
             L["legs"] = self.slegs.value()
         else:
             L.pop("split", None)
             L["legs"] = self.legs.value()
-        if not self.is_others() and not L.get("split") and not L.get("apertura")                 and L["legs"] > B.max_legs(L["clubs"]):
+        if not self.is_others() and not L.get("split") and not L.get("apertura") and L["legs"] > B.max_legs(L["clubs"]):
             # #7 (06.11.): the round list holds 54 rounds the game was seen to play (B.ROUNDS_MAX)
-            error(self, "League", _("%d clubs meet %d times at most: a league plays %d rounds at most.")
+            self.invalid(self.FORMAT, _("%d clubs meet %d times at most: a league plays %d rounds at most.")
                   % (L["clubs"], B.max_legs(L["clubs"]), B.ROUNDS_MAX))
             return
         L["exchange"] = self.exchange.value()
-        same = [x for x in self.project.recipe["leagues"] if x is not self.orig and self.above.currentData() is not None
-                and x.get("above") == self.above.currentData()]
-        if not L["exchange"] and self.above.currentData() is not None and not same:
-            error(self, "League", _("Only a group of a division can send no club up: set Up / down to 1 or more."))
+        same = [x for x in self.project.recipe["leagues"] if x is not self.orig and x.get("above") is not None
+                and str(x["above"]) == str(above)]
+        if above is not None and not L["exchange"] and not same:
+            self.invalid(self.PYRAMID, _("Only a group of a division can send no club up: set Up / down to 1 or more."))
+            return
+        if above is not None and L["exchange"] >= L["clubs"]:
+            self.invalid(self.PYRAMID, _("Promotion must leave at least one club in this division."), self.exchange)
             return
         if self.relegate.value():
             L["relegate"] = self.relegate.value()
         else:
             L.pop("relegate", None)
         k = self.promo_kind.currentData()
-        if k and self.above.currentData() is not None:
+        if k and above is not None:
             if k == "tie":
+                if not L["exchange"]:
+                    self.invalid(self.PYRAMID, _("A tie play-off needs at least one promotion place."), self.exchange)
+                    return
                 L["playoff"] = {"tie": True}
             else:
                 if self.promo_from.value() > self.promo_to.value():
-                    error(self, "League", _("Play-off: the first place is after the last."))
+                    self.invalid(self.PYRAMID, _("Play-off: the first place is after the last."))
                     return
-                L["playoff"] = {"places": [self.promo_from.value(), self.promo_to.value()]}
+                first, last = self.promo_from.value(), self.promo_to.value()
+                if last > L["clubs"] or not first <= L["exchange"] <= last:
+                    self.invalid(self.PYRAMID, _("Play-off positions must exist and include the last promotion place."), self.promo_from)
+                    return
                 w = [x.strip() for x in self.promo_with.text().split(",") if x.strip()]
+                if (last - first + 1) * (1 + len(w)) not in B.PROMO_SIZES:
+                    self.invalid(self.PYRAMID, _("A play-off needs 2, 4, 8, 16 or 32 clubs."), self.promo_from)
+                    return
+                L["playoff"] = {"places": [first, last]}
                 if w:
                     L["playoff"]["with"] = w
         else:
@@ -1732,46 +2623,52 @@ class LeagueDialog(Dialog):
             (self.cup.isChecked(), self.cup_name.text(), self.cup_logo.path),
             (self.supercup.isChecked(), self.supercup_name.text(), self.supercup_logo.path),
             (self.lcup.isChecked(), self.lcup_name.text(), self.lcup_logo.path),
-        ], top=self.above.currentData() is None)
+        ], top=self.playable() and above is None)
         for key in OWN_CUP_FIELDS:
             L.pop(key, None)
         L.update(cups)
-        if self.cup_join.isChecked() and self.joins_cup():
+        if self.cup_join.isChecked() and self.cup_join.isEnabled():
             L["cup_join"] = True
         else:
             L.pop("cup_join", None)
-        if self.trophy.isChecked() and self.trophy.isEnabled():
-            L["trophy"] = True
-        else:
-            L.pop("trophy", None)
+        if self.fl27:
+            if self.trophy.isChecked() and self.trophy.isEnabled():
+                L["trophy"] = True
+            else:
+                L.pop("trophy", None)
         if self.trophy_name.text().strip():
             L["trophy_name"] = self.trophy_name.text().strip()
         else:
             L.pop("trophy_name", None)
         for key, w, on, what in (("league_cup_days", self.lcup_days, L.get("league_cup"), _("League cup")),
                                  ("trophy_days", self.trophy_days, L.get("trophy"), _("Third cup"))):
+            if not self.fl27:
+                continue
             try:
-                days = parse_days(w.text()) if on and self.fl27 else []
-            except ValueError as e:
-                error(self, "League", _("%s days: %s is not a day.month date.") % (what, e))
+                days = parse_days(w.text()) if on else []
+                if days:
+                    B.cup_days(days, L["name"], what, self.season.currentData() == "calendar")
+            except ValueError as exc:
+                self.invalid(self.CUPS, _("%s days: %s is not a day.month date.") % (what, exc), w)
                 return
-            if days and len(days) != B.CUP_DAY_SLOTS:
-                error(self, "League", _("%s days: six dates, or none for the dates shown.") % what)
+            except B.BuildError as exc:
+                self.invalid(self.CUPS, tr(str(exc)), w)
                 return
             if days:
                 L[key] = days
             else:
                 L.pop(key, None)
-        if self.above.currentData() is not None and (L.get("split") or L.get("apertura")) \
-                and self.follows_calendar(self.above.currentData(), set()):
+        if above is not None and (L.get("split") or L.get("apertura")) and self.follows_calendar(above, set()):
             # a division under a February-December league plays that season (Discord, aaron 07.10.)
-            error(self, "League", _("This division plays February to December with the league above it, and "
+            self.invalid(self.FORMAT, _("This division plays February to December with the league above it, and "
                                     "a league playing February to December has no split or Apertura/Clausura yet."))
             return
-        if self.season.currentData() == "calendar" and self.above.currentData() is None \
-                and not self.exhibition.isChecked():
+        if self.fl27 and L.get("trophy") and self.season.currentData() == "calendar":
+            self.invalid(self.CUPS, _("The third cup requires an August to May season."), self.trophy)
+            return
+        if self.playable() and above is None and self.season.currentData() == "calendar":
             if L.get("split") or L.get("apertura") or L.get("league_cup"):
-                error(self, "League", _("A league playing February to December has no split, Apertura/Clausura or league cup yet."))
+                self.invalid(self.FORMAT, _("A league playing February to December has no split, Apertura/Clausura or league cup yet."))
                 return
             L["season"] = "calendar"
         else:
@@ -1780,11 +2677,10 @@ class LeagueDialog(Dialog):
             L["formation"] = self.formation.value()
         else:
             L.pop("formation", None)
-        a = self.above.currentData()
-        if a is None:
+        if above is None:
             L.pop("above", None)
-        else:
-            L["above"] = a
+        elif str(above) != str(L.get("above")):
+            L["above"] = above
         for key, f in (("logo", self.logo), ("trophy_logo", self.trophy_logo), ("playoff_logo", self.po_logo)):
             if f.path:
                 L[key] = f.path
@@ -1799,42 +2695,32 @@ class LeagueDialog(Dialog):
             if not L["game_clubs"]:
                 L.pop("game_clubs")
         places = self.europe.places()
-        if places and self.above.currentData() is not None:
-            error(self, "League", _("European places are for the country's top division only: this league is "
-                                    "under another one. Press Clear at Europe, or set Division to (top division)."))
+        if places and (above is not None or not self.playable()):
+            self.invalid(self.QUALIFICATION, _("Remove the continental places before saving a league that is no longer a playable top division."))
+            return
+        initial_country = B.country_of(self.initial_country, self.project.countries)
+        if (places and L["country"] != initial_country and self.incompatible_places()
+                and not self.keep_legacy_places.isChecked()):
+            self.invalid(self.QUALIFICATION, _("Review unavailable destinations. Replace or remove them, or choose to keep them."))
             return
         bad = B.europe_problems(L["clubs"], places, bool(L.get("cup")))
         if bad:
-            error(self, "League", _("European places: %s") % "; ".join(tr(b) for b in bad))
+            self.invalid(self.QUALIFICATION, _("Continental places: %s") % "; ".join(tr(b) for b in bad))
             return
         if places:
-            # B480 round 3 (18.11.2026): the same places keep the recipe's order. OK with nothing
-            # changed sorted them ([[1, 10], [0, 12], [2, 12]] became [[0, 12], [1, 10], [2, 12]] on
-            # the GigaPack's Kategoria Superiore) and wrote the recipe; the order of one
-            # competition's places is the order they are handed out in (fl26world.uefa_places)
-            was = [[int(a), int(b)] for a, b in (self.orig or {}).get("europe") or []]
-            new = [[int(a), int(b)] for a, b in places]
-            L["europe"] = self.orig["europe"] if was and sorted(was) == sorted(new) else sorted(places)
+            old = L.get("europe") or []
+            # Keep the original recipe order: it can affect access-list priority.
+            L["europe"] = L["europe"] if sorted(pair for row in old if (pair := Q.place_key(row)) is not None) == sorted(map(tuple, places)) else sorted(places)
         else:
             L.pop("europe", None)
-        if not L["name"] or not L["country"]:
-            error(self, "League", _("A league needs a name and a country."))
-            return
-        if L["country"] not in self.project.countries:
-            error(self, "League", _("Pick the country from the list."))
-            return
-        clash = [x for x in self.project.recipe["leagues"] if x is not self.orig and x["name"].lower() == L["name"].lower()]
-        if clash:
-            error(self, "League", _("There is already a league called %s.") % L["name"])
-            return
         below = [x["name"] for x in self.project.recipe["leagues"]
                  if x is not self.orig and self.orig is not None and x.get("above") == self.orig.get("name")]
         if self.is_others():
             if below:
-                error(self, "League", _("%s is below this league; clubs in no league have none.") % below[0])
+                self.invalid(self.PYRAMID, _("%s is below this league; clubs in no league have none.") % below[0])
                 return
             if L.get("game_clubs"):
-                error(self, "League", _("Clubs in no league are all new clubs: take the clubs of the game "
+                self.invalid(self.GENERAL, _("Clubs in no league are all new clubs: take the clubs of the game "
                                         "out first (Edit club)."))
                 return
             for k in ("above", "cup", "supercup", "league_cup", "split", "apertura", "europe", "season",
@@ -1843,9 +2729,9 @@ class LeagueDialog(Dialog):
                       "trophy_days", "league_cup_days", "relegate", "zone_clubs", "zone_border", "playoff"):
                 L.pop(k, None)
             L["others"] = self.others.currentData()
-        elif self.exhibition.isChecked():
+        elif self.is_exhibition():
             if below:
-                error(self, "League", _("%s is below this league; an exhibition league has none.") % below[0])
+                self.invalid(self.PYRAMID, _("%s is below this league; an exhibition league has none.") % below[0])
                 return
             for k in ("above", "cup", "supercup", "league_cup", "split", "apertura", "europe", "season", "select_team",
                       "trophy", "trophy_days", "league_cup_days", "relegate", "zone_clubs", "zone_border", "playoff"):
@@ -1855,13 +2741,20 @@ class LeagueDialog(Dialog):
         else:
             L.pop("exhibition", None)
             L.pop("others", None)
-        if self.europe.allocation_changed or (places and not L.get("europe")):
-            qualifying = self.europe.preliminary_marks() if L.get("europe") else []
-            marks = Q.merge_preliminary(L.get("europe_pre"), qualifying, Q.QUALIFYING_NAMES)
+        if self.europe.allocation_changed:
+            previous = self.league.get("europe_pre") or []
+            old_pairs = {Q.place_key(row) for row in self.league.get("europe") or []}
+            marks = self.europe.preliminary_marks() + self.europe.legacy_preliminary_marks()
+            # Keep unrelated legacy records, but remove a mark when its allocation
+            # was removed or moved. Keep the existing CONCACAF destinations.
+            marks += [m for m in previous if Q.place_key(m) not in old_pairs]
+            cups = {pair[1] for mark in previous + marks if (pair := Q.place_key(mark)) is not None}
+            marks = Q.merge_preliminary(previous, marks, cups)
             if marks:
                 L["europe_pre"] = marks
             else:
                 L.pop("europe_pre", None)
+        self.league = L
         self.accept()
 
 
@@ -1870,12 +2763,8 @@ class LeagueDialog(Dialog):
         also a third division of a new country, under a second division of the recipe (#4)"""
         a = self.above.currentData()
         if isinstance(a, int):
-            return tier_of(self.project, a) == 3
-        return self.fl27 and a is not None and tier_of(self.project, a) == 3
-
-    def show_tier(self):
-        t = tier_of(self.project, self.above.currentData())
-        self.tier_lab.setText(_("= division %d") % t if t else "")
+            return self.division() == 3
+        return self.fl27 and a is not None and self.division() == 3
 
 
 def days_text(days):

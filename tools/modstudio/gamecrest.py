@@ -106,11 +106,12 @@ def _flag_preview(path):
         return None
 
 
-def country_flags(game, base, countries, world="", custom=None, cache=FLAG_CACHE):
+def country_flags(game, base, countries, world="", custom=None, cache=FLAG_CACHE, *, include_world=True):
     """Resolve country names to flag icons. Run in a worker. Empty results use the caller's fallback.
 
     `countries` maps names to known Country.bin IDs, or 0 when the name needs resolving.
     `custom` supplies source pictures from the current recipe, keyed by country name.
+    With `include_world=False`, the named world's layer is excluded from the default lookup.
     """
     import mkflags
 
@@ -125,7 +126,14 @@ def country_flags(game, base, countries, world="", custom=None, cache=FLAG_CACHE
     sider = getattr(game, "sider_dir", "") or ""
     livecpk = getattr(game, "livecpk_dir", "") or ""
     wdir = os.path.join(livecpk, world) if livecpk and world and world == os.path.basename(world) else ""
-    roots = ([wdir] if wdir else []) + (_roots(sider) if sider else []) + ([folder] if folder else [])
+    roots = _roots(sider) if sider else []
+    if wdir and include_world:
+        roots.insert(0, wdir)
+    elif wdir:
+        world_path = os.path.normcase(os.path.abspath(wdir))
+        roots = [root for root in roots if os.path.normcase(os.path.abspath(root)) != world_path]
+    if folder:
+        roots.append(folder)
     custom = custom or {}
     pictures, missing = {}, {}
     for name, known_id in countries.items():

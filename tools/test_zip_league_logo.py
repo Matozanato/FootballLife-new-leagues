@@ -88,7 +88,7 @@ def main():
 
         def finish(d):                           # Edit league...: look at the dialog, then press OK
             v = d.logo.view
-            seen[d.league["name"]] = (not v.pixmap().isNull(), v.text(), v.toolTip(), d.logo.path)
+            seen[d.league["name"]] = (not v.pixmap().isNull(), d.logo.note.text(), v.toolTip(), d.logo.path)
             d.ok()
             return d.result() == PB.QDialog.Accepted
         PB.LeagueDialog.finish = finish
@@ -97,7 +97,7 @@ def main():
             page.edit()
             pic, text, tip, path = seen["Kategoria e Parë"]
             ok("the logo shows: the world's own copy (emb_0323)", pic and "moved or deleted" not in text)
-            ok("its tooltip says the recipe's picture is not on this PC", LOGO in tip and "not on this PC" in tip)
+            ok("its tooltip says the recipe's picture is not on this PC", LOGO in tip and "not available on this PC" in tip)
             ok("the field keeps the recipe's path", path == LOGO)
             ok("OK unchanged: the recipe byte for byte as it was", dump(p.recipe) == before)
             ok("the path still relative", p.recipe["leagues"][1]["logo"] == LOGO)
@@ -106,7 +106,7 @@ def main():
             page.selected = lambda: 0
             page.edit()
             pic, text, tip, path = seen["Kategoria Superiore"]
-            ok("no built copy: (not on this PC)", not pic and text == "(not on this PC)")
+            ok("no built copy: (not on this PC)", not pic and text == "Picture file unavailable")
             ok("... and OK keeps its path as it was", p.recipe["leagues"][0]["logo"] == TOP_LOGO)
             # (the dialog's OK writes Up / down's 3 into a top league that had none, and the cups'
             # fields after the rest: the same league, as before this change)
@@ -119,8 +119,8 @@ def main():
         d = PB.LeagueDialog(None, p, p.recipe["leagues"][1])
         ok("the dialog on its own shows the copy too", not d.logo.view.pixmap().isNull())
         d.logo.clear()
-        ok("Clear: empty, the made-for-you words, no copy's tooltip",
-           d.logo.view.pixmap().isNull() and d.logo.view.text() == "(made for you)"
+        ok("Clear returns to the generated asset and clears the imported source tooltip",
+           d.logo.view.pixmap().isNull() and d.logo.note.text() == "Generated at build time"
            and "not on this PC" not in d.logo.view.toolTip())
         d.ok()
         ok("... and OK with it cleared takes the logo out", "logo" not in d.league)
