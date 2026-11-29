@@ -15,7 +15,7 @@ import collections, contextlib, csv, glob, io, json, os, re, zipfile
 import crestmatch
 import newlife_catalog as Catalog
 import newlife_runtime as Runtime
-from . import VERSION
+from modstudio import VERSION     # absolute: the tests import newlife from tools/modstudio, not as the package
 import leaguebuilder as B
 import lbplayers as P
 

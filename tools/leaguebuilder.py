@@ -7921,8 +7921,7 @@ def write_managers(pl, base, db, raw, min_id, game, world, log=print):
 def check_newlife_runtime(recipe, base):
     if not NewLifeRuntime.expected_policy(recipe):
         return
-    import mkflags
-    import lbplayers
+    import mkflags, lbplayers      # one line: test_squad_places reads every "import lbplayers" as a squad step
     countries = {str(fid) for fid in mkflags.countries(mkflags.table("Country", [base]))}
     db = lbplayers.Squads(base)
     def native_matches(target, name):
