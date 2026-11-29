@@ -12,13 +12,20 @@ License 1.1).
 """
 import base64, io
 
-NAME = "fl-numbers-1"           # in the kit's stamp (lbservers._drawing): another set, another name
+# fl-numbers-2 (29.11.2026): NameY / BackNumberY below changed; a new name makes the next Build draw
+# the kits drawn with fl-numbers-1 again, so a world built before gets the name above the number
+NAME = "fl-numbers-2"           # in the kit's stamp (lbservers._drawing): another set, another name
 LIGHT, DARK = (255, 255, 255), (24, 24, 28)
 # where the name and the number stand on the back of a drawn shirt (kitpics.DEFAULT_CONFIG's
-# places are those of a kit with none): the name above, the number under it
-# these are the values of nine real kits in ten (600 kits of a library looked at, 13.11.2026)
-CONFIG = {"Name": "0", "NameShape": "0", "NameY": "12", "NameSize": "9", "NameStretch": "1",
-          "BackNumberY": "19", "BackNumberSize": "25", "BackNumberSpacing": "8", "BackNumberType": "0",
+# places are those of a kit with none): the name above, the number under it.
+# 0.4.0/0.4.1 had NameY 12 / BackNumberY 19 (the values of nine real kits in ten of one library,
+# 13.11.2026): on these kits the game put the name UNDER the number (known-issues; andfor88).
+# Seen in FL27 on 29.11.2026, one Exhibition match, the same kit drawn by Mod Studio 0.4.1 on a
+# clean game with no kit library (notes/test-gp2/kitback2911/b): 12/19 = name under the number,
+# NameY 31 / BackNumberY 10 = name above it, whole, under the collar. 31/10 is also the commonest
+# pair of the real kits in GigaPack 1.0 (339 of 1771).
+CONFIG = {"Name": "0", "NameShape": "0", "NameY": "31", "NameSize": "9", "NameStretch": "1",
+          "BackNumberY": "10", "BackNumberSize": "25", "BackNumberSpacing": "8", "BackNumberType": "0",
           "ShortsNumberSide": "0", "ShortsNumberX": "16", "ShortsNumberY": "7", "ShortsNumberSize": "16"}
 _MASKS = {}
 

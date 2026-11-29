@@ -4,7 +4,7 @@ Tests for tools/kitpics.py (a kit-server club folder from kit pictures) and the 
 of modstudio/pages/kits.py's place. Builds pictures and a fake library kit under
 tempfile.mkdtemp(); needs Pillow. Plain asserts, one "ok" line each.
 """
-import os, shutil, struct, sys, tempfile, zlib
+import os, re, shutil, struct, sys, tempfile, zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -166,9 +166,16 @@ def main():
         import kitnumbers
         ok("make_kit without a donor: our own numbers and name font, named in the config",
            "KitFile=u72002p1" in cfg and "BackNumbersFile=u72002p1_back" in cfg and "NameFontFile=u72002p1_name" in cfg
-           and "LegNumbersFile=u72002p1_leg" in cfg and "NameY=12" in cfg and "BackNumberSize=25" in cfg
+           and "LegNumbersFile=u72002p1_leg" in cfg and "BackNumberSize=25" in cfg
            and sorted(os.listdir(os.path.join(bare, "p1"))) == ["config.txt", "u72002p1.ftex", "u72002p1_back.ftex",
                                                                  "u72002p1_leg.ftex", "u72002p1_name.ftex"])
+        # mato 29.11. (known-issues 0.4.1, andfor88): with NameY 12 / BackNumberY 19 the game put the name
+        # under the number on these kits; 31 / 10 puts it above (FL27, Exhibition, kitback2911/b)
+        ok("make_kit without a donor: the name above the back number (NameY 31, BackNumberY 10), once each",
+           re.search(r"(?m)^NameY=31$", cfg) and re.search(r"(?m)^BackNumberY=10$", cfg)
+           and len(re.findall(r"(?m)^NameY=", cfg)) == 1 and len(re.findall(r"(?m)^BackNumberY=", cfg)) == 1)
+        ok("our numbers' stamp name is a new one, so a Build draws the kits of fl-numbers-1 again",
+           kitnumbers.NAME != "fl-numbers-1")
         back = K.ftex_image(os.path.join(bare, "p1", "u72002p1_back.ftex"))
         name = K.ftex_image(os.path.join(bare, "p1", "u72002p1_name.ftex"))
         ok("its numbers are 2048 x 256, the name font 2048 x 512, ten digits and the letters to Z",
