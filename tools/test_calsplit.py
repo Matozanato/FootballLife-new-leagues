@@ -127,7 +127,7 @@ def dialog():
     assert said and "Days by hand" in said[-1], said
     d = PB.LeagueDialog(None, Project(), dict(L, apertura={"playoff": 8, "playoff_format": "groups"}))
     d.ok()
-    assert "grand final" in said[-1], said
+    assert "grand final" in d.validation_message.text(), d.validation_message.text()   # #174: said in the window
     print("league window: the league and its days by hand in, a bad field and no grand final refused")
 
 
