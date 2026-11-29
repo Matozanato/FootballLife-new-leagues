@@ -234,7 +234,7 @@ until you drag a league to put it somewhere else. Filters **All**, **Ours** and 
 a search box. Pick one: a league of yours gets **Edit league...**, **Add lower tier**, **Clubs and
 names**, **Players** and **Remove**; a league of the game gets its name, logo and clubs (section
 8, "The game's leagues"). **Add league** makes a new one. **Places in Select Team** shows where
-the last Build put each of your leagues; its **Select Team** column is a list: *Automatic* (the order decides) or *in place of* one of the game's groups (Other European Leagues, Other Latin American Teams, Other Clubs (Africa), Other). A league picked there takes that group's place at the next Build, whatever the order, and the group's own clubs are then not in Select Team (one league a group; a South American world has no use for the Other Latin American Teams, vmican). In a Master League started after that Build the league's clubs take the group's place as well: Team Info lists them under the league, and they are the clubs the Libertadores or the Club World Cup fill up with from that group; the group's own clubs are left without a league. A world with CONMEBOL associations keeps the Other Latin American Teams' place. **More ▾** has **Pre-season cups**, **Competition names**, **Competition IDs**, **League order**, **Seasons of the game's leagues**, **World name and file...**. That last one opens the page with the world's name and the list of your
+the last Build put each of your leagues; its **Select Team** column is a list: *Automatic* (the order decides) or *in place of* one of the game's groups (Other European Leagues, Other Latin American Teams, Other Clubs (Africa), Other). A league picked there takes that group's place at the next Build, whatever the order, and the group's own clubs are then not in Select Team (one league a group; a South American world has no use for the Other Latin American Teams, vmican). In a Master League started after that Build the league's clubs take the group's place as well: Team Info lists them under the league, and they are the clubs the Libertadores or the Club World Cup fill up with from that group; the group's own clubs are left without a league. A world with CONMEBOL associations keeps the Other Latin American Teams' place. **More ▾** has **Pre-season cups**, **Competition names**, **Competition IDs**, **League order**, **Seasons of the game's leagues**, **Confederation logos**, **World name and file...**. That last one opens the page with the world's name and the list of your
 leagues (older guides call it *New leagues*).
 
 ## 4. Import your world
@@ -403,30 +403,65 @@ The League Builder adds new leagues to the game and changes the game's own. What
 **world**: a content folder named `_FL26...` that the game reads while it is in the game. You
 work on the tabs of **2. My world**.
 
-**Remove** (Leagues) deletes the selected league with its clubs. To delete several at once, open
-**More → World name and file...**, pick them with Ctrl+click, Shift+click or Ctrl+A, then
-**Remove** or the Delete key.
+### Add, edit, and remove leagues
 
-**Leagues → Add league**
+**Remove** on a selected custom league removes that league and its clubs.
+Use **Remove leagues** beside **Add league** to remove several at once.
+Search by country or league name, select individual leagues or a whole continent,
+or choose **Select visible**. Searching and collapsing continents keep your
+selections. The review shows affected clubs and dependencies such as linked
+divisions, play-offs, zone borders, qualification, and pre-season cups. The
+game's original leagues are protected. Cancel leaves the world unchanged.
+One Undo restores the entire removal.
 
-| Field | What it means |
-|---|---|
-| **Name** | The league's name in the game. No two the same. |
-| **Country** | Gives the flag and where the league is listed. A country the game has no league for gets a heading of its own. |
-| **Clubs** | 10 to 32 (8 to 32 in Football Life 2027; 1 to 24 for clubs in no league). |
-| **Clubs in no league** | For one club, or a few, without a league around them (0.1.8): say only BATE Borisov from Belarus. Pick the group they go in: *Other European teams*, *Other Latin American teams*, *Other Asia-Oceania teams*, *Other Africa teams* or *Classic Teams* -- where the game keeps its own clubs that play in no league (Dynamo Kyiv, Wydad Casablanca ...). In Select Team they show under that group. They get names, crests, kits, a manager, a formation, players and a home stadium like any new club (**Edit club**, **Players**); the name above is only how Mod Studio lists them. They play no league, no cup and no European competition, and everything else in this dialog goes grey. On *Leagues* such a group shows *no league (...)* instead of a league ID. |
-| **Format** | *Everyone plays everyone*, 1 to 4 times, *splits in two (Scottish style)*, or *Apertura and Clausura*: two tournaments a season (September to early January, January to May), each from zero points, then playoffs of 8 or 4 clubs (or none). The whole season's table decides promotion and relegation. 18 clubs at most. A split is 46 rounds at most, before and after the split together (16 clubs twice is 30, so its biggest group twice can be 8 clubs, 14 rounds). One league per country can be split or Apertura/Clausura for now. **The split and Apertura and Clausura are experimental**: they work, but still have more open bugs than everyone plays everyone, the fully tested format. The window says so under the formats. Please keep reporting what you find. |
-| **Division** | *(top division)*, or the league above it: another new league, or one of the game's. The list has the game's split leagues too (Scottish Premiership, 3F Superliga, Jupiler Pro League): the league under one goes up and down with its regular phase, as in the Modpack. To put a new league under another new league in one step: select it and press **Add lower tier** (it takes the country, club count, format and up/down of the league above; only the name is left). A league another new league is already under is grey (0.1.9): the game follows one link down from a league, so groups of one division (three Serie C groups under Serie B) are not possible yet. |
-| **Up / down** | How many clubs change places with the league above at the end of the season. |
-| **Season** | Top division of a new country only: *August to May* (the default) or *February to December*, like Brazil, Japan or Saudi Arabia: clubs go up and down at New Year, and the divisions below it follow it. Not with a split, Apertura/Clausura or a league cup yet -- nor a split or Apertura/Clausura on a division under a February-to-December league, the game's Liga BetPlay or J1 League included. |
-| **Europe** | Top division only: which league position goes to which European competition. **Top flight: 1st UCL qualifying, 2nd UEL, 3rd UECL** fills the usual three (*... qualifying* are the August play-offs, see 8.2); **Add place**, the ✕ on a row and **Clear** for anything else. Each position once, and only positions the league has. Below 1 the position reads **Cup winner** (0.1.7): the winner of the country's cup (a new country needs **National cup**) -- and when the winner already has a European place through the league, the place goes down the league to its next club, as UEFA does it. The cup winner can also go to the cups Mod Studio builds (Copa Sudamericana, CAF Confederation Cup, AFC Champions League Two ...); in a new career, before anyone has won the cup, that place goes to the league's next club too. A league of the game can have one too (*European places of the game's leagues*). Leave it empty for a lower tier. The preset follows the country: Asia gets the AFC Champions League and AFC Champions League Two, South America the Libertadores and the Copa Sudamericana, Africa the CAF Champions League and CAF Confederation Cup, North and Central America the CONCACAF Champions Cup, Oceania the OFC Champions League. The **AFC Challenge League** is the AFC's third cup, below the AFC Champions League Two as the Conference League is in Europe; pick it with **Add place** (*AFC CHL* in the Leagues list). Those seven cups the game does not have are built with the world (section 8.2). A *Libertadores qualifying* place takes the place of a club of the game in the qualifying round (the last one of the country with the most clubs in it), at most six of its eight places; **Check the plan** says which leagues are left out past that. |
-| **Logo** | Any picture (PNG with a transparent background looks best). Empty: one is drawn for you. |
-| **Country flag** | Your own picture of the country's flag, stretched into the game's flag frame. It replaces the game's flag of that country everywhere (Select Team, players' nationality, the country's heading in Database > Competition Info) while the world is on. Empty: the game's own flag. |
-| **Cup** | Top division only. **National cup**: the country gets its own cup, with the name you give (empty: `<league> Cup`). The game fills a country's cup from its top division and the division below it, and the cup's size follows the National cup row of the Limits (8.3): the largest size the cup screen draws that fits, so a field of 22 gives a cup of 20, the top division first. Past 44 clubs the cup keeps the top division alone. A new second division under a country the game already has (Germany, Russia ...) goes into that country's cup too, after the top division's clubs, when the cup's rounds fit the field. A new third division or lower (League One under the Championship) leaves the country's cup to the game's top two divisions, as in the game. **Super cup (champion v cup winner)**: also a one-match super cup before the season. It needs the national cup. |
-| **League cup** | Top division only. A knockout of this league and the one below it, the way the Carabao Cup is played: one match a round, the semi-final and the final too, on the Carabao Cup's weeks: 27 August, 23 September, 28 October, the quarter-final 23 December, the semi-final 14 January and the final on Sunday 15 March, on days of its own, never on a national cup or European day. The field is as many clubs of the two divisions as the cup screen draws, up to 44 (20 + 24: the whole Premier League and Championship); where that is not 16 or 32, this league's clubs get the byes and start in the second round. Every tie is drawn at random. Give it a name or leave it empty (`<league> League Cup`). A world built with a much older Mod Studio keeps its old league cup until you build it again. |
-| **Cup logos** | A picture for the national cup, the super cup, the league cup and the Apertura/Clausura playoffs, each on its own. Empty: an emblem with the cup's initials is drawn for it. |
-| **Exhibition only -- not in Master League** | For Kick Off and exhibition matches: a historical league, legends and the like. Its clubs never play a Master League season, so the league stands alone: no division above or below, no European places, no cups. It still shows in Master League's team list; pick your own club from another league. |
-| **Formation** | How the league's clubs line up. Pick one of the formations the game's clubs use (4-2-3-1, 4-1-2-3, 4-3-3, 5-3-2 ...; the list says how many clubs of the game play it): each new club gets a copy of the tactics of a club of the game with that formation, and its best eleven is lined up for it at Build. Empty: Build picks for each club the formation its squad fits best: two strong strikers play two up front, good wingers three forwards, three centre backs three or five at the back. The Build log says which formations were picked. A single club can have its own (**Edit club**). |
+**Add league**, **Edit league**, and **Add lower tier** open the same editor.
+The header tracks the league's emblem, country, division, and club count.
+Choose a section on the left. Edits carry across sections, and **OK** checks
+the whole editor and takes you to any setting that needs attention.
+
+- **General** sets the name, country, and club count. A playable domestic
+  league has fixtures and can participate in a pyramid and eligible cups.
+  An exhibition-only league is a stand-alone league for exhibition matches.
+  A group of clubs without a league adds clubs to the game's Other or Classic
+  Teams lists without creating fixtures or qualification places.
+- **League format** offers **Round-robin** (all clubs meet in one table),
+  **Split league** (a regular season followed by matches in two or three
+  groups), and **Apertura & Clausura** (two tournaments, with optional
+  play-offs). Set each split group's size independently and assign every
+  club. The season summary shows matches per club and matchdays for each
+  applicable stage. The calendar explains when the league inherits its
+  dates or the format requires a particular season. Split league and
+  Apertura & Clausura remain experimental.
+- **Promotion & relegation** shows the current division, its parent, sibling
+  groups, and linked divisions below. **League above** searches by league or
+  country and starts with the current country. Choose **Show leagues from
+  other countries** to find other supported links, or **Set as top division**
+  to clear the parent. To make parallel groups, give each group the same
+  parent. For example, link Serie C Groups A, B, and C to Serie B. The editor
+  shows how many clubs are exchanged and previews play-off positions.
+- **Domestic cups** lists the competitions available to the division.
+  A new country's top division administers its national cup and dependent
+  super cup. Original national cups follow the game's rules. Lower
+  divisions can join eligible national cups under their
+  participation rules. A league cup is a separate knockout for its division
+  and the one below. In eligible FL27 pyramids, a third cup gives lower
+  divisions their own knockout. Each cup shows its available options.
+- **Appearance** groups the league emblem and country flag separately from
+  cup and play-off emblems. It can preview defaults, custom pictures, and
+  available assets from an imported world. A custom flag replaces the
+  game's flag for that country while the world is active. Inactive
+  competitions can retain saved pictures for later use.
+- **Formation** lets you use automatic squad-based selection or set a
+  league default. The automatic pitch is illustrative. Custom mode previews
+  the selected formation when its data is available. Individual clubs can
+  override the league default in **Edit club**.
+- **Continental qualification** shows the selected country's confederation
+  and its available destinations for an eligible playable top division.
+  **Add place**, **Preset**, and **Clear** work on the table. Where a national
+  cup exists, its winner can have a place. If that winner already qualifies,
+  the place cascades to the next eligible league club. Changing the country
+  identifies unavailable saved destinations and asks you to keep or edit them.
+  See [Continental qualification](#continental-qualification) for entry routes.
 
 **World name** (Leagues → More → **World name and file...**) must start with `_FL26`. That page also lists your leagues: after **Build** its **League ID** column
 shows each league's competition id in the game, the one its logo file carries. The **#** column is the
@@ -440,25 +475,49 @@ order changed since: Build again to see where it goes. A drag on the **Leagues**
 
 **Cups of the game's countries** (My world → Cups → Game Countries): a league cup -- the Carabao Cup, say -- for leagues of the game. Tick **League cup** next to a league: it and the league below it, up to 44 clubs, one match a round from late August to the final in mid-March, drawn at random, the league's own clubs with the byes into the second round (the same cup as a new league's), on days the game's league and cup calendar leaves free. **Super cup**, the champion against the cup winner, only where the game has none (Brazil, Chile, Scotland, Greece, the USA). It is a one-match super cup of two clubs. It is played in late July; in a February-to-December country (the Supercopa de Chile, the Supercopa Rei) it is played at the end of January, between the champion and the cup winner of the season just ended. When there is no cup winner yet (a new career's first summer), or the champion won the cup as well, the league's runner-up plays. Empty name: the league's name and *League Cup* / *Super Cup*. **Logo** next to each name: a picture for that cup; none, an emblem with the cup's initials. Changes here need **Install the modules** (or Build and install), a new Build and a new career.
 
-**European places of the game's leagues** (My world → Cups → Continental → Qualification): which positions of the Premier League, LaLiga, Serie A ... go to which European competition. The list shows the game's own places; tick **Own places for this league** to change them. A league not ticked keeps the game's places, an empty or generated-cup-only override may retain native access, as explained in the editor. The line under the list counts every European place of the world, the new leagues' and the title holders' too, against the clubs each league phase takes straight in (*Champions League 29/28 (1 over)*): fewer, and the game fills the rest with the next clubs of England, Spain, Italy, Germany and France; more, and the last go to the competition's qualifying, or get none. **Check the plan** prints the same line.
+### Continental qualification
 
+Open **Cups > Continental > Qualification** to edit league positions and
+eligible domestic cup-winner places for original and custom leagues.
+**Edit League > Continental qualification** uses the same destination rules
+for the selected country. Availability follows the game version, enabled
+competitions, and source eligibility. In the FL27 UEFA **Competitions** tab,
+choose **Check current competition plan** to see estimated league-phase and
+qualifying entries in the **Qualification** overview.
 
-**UEFA ranking** (My world → Cups → Continental → UEFA → Qualification → UEFA Ranking..., 0.1.7): every European league of the world -- the game's and your
-new top divisions -- in one list, strongest country first. Drag a league (or **Up** / **Down**)
-to change the order, untick one to give it no European place, **UEFA's order** puts the list back
-to UEFA's association ranking for 2026-27. The right side shows what each league gets, and
-**APPLY UEFA RANKING TO DRAFT** adds the result to the unsaved draft; use the shared **Apply** to store it: the places of UEFA's key for 2024-27 -- rank 1 has five Champions League
-places, rank 6 two and a play-off place, rank 30 one place in the Champions League's second
-qualifying round and three in the Conference League's, and so on, the cup winner's Europa League place included. A world never has all 55 of UEFA's countries, so
-the places of the ranks it does not have go to the next clubs of the strongest leagues in turn,
-one round at a time, and every competition stays full: with twelve leagues England's 6th, 7th
-and 8th go to the Champions League qualifying, say. Past the 31st league there is no place left, and
-the list says so. Each qualifying round holds sixteen clubs: with all 31 ranks in a world, the
-lowest ranks' places past those sixteen get none (the notes say which; ranks 26 and below really
-start in the first qualifying round, which Mod Studio does not have). The qualifying places go to the rounds in the key's order, the strongest
-country to the round nearest the league phase. Afterwards you can still change any league's
-places by hand (*Europe* on the league, *European places of the game's leagues*): Build takes
-the places, not the ranking.
+In FL27, qualifying is a separate dropdown choice for **CAF Champions League**,
+**CAF Confederation Cup**, **AFC Champions League Two**, **AFC Challenge League**,
+and **OFC Champions League**. Existing preliminary places and seeds are retained
+when opened. CONCACAF keeps its existing preliminary-round controls.
+
+An original league inherits game access unless it has an applicable override.
+Use **Set custom qualification places** to edit eligible positions. An empty
+manual override can still inherit game access. UEFA Ranking has a separate
+control for excluding ordinary domestic access.
+
+**UEFA Ranking** is under **Cups > Continental > UEFA > Qualification**.
+Search by country or league, reorder associations by dragging or with **Up**
+and **Down**, or restore the default with **UEFA's order**. Searching keeps
+the order and inclusion settings. The table shows configured places using
+notation such as `3 + 1Q`. The breakdown lists the selected association's
+configured places. **Review Changes** shows the planner's effective routes,
+reductions, transfers, and warnings.
+
+The proposal starts from UEFA's access key. A background check uses the
+selected game's competition formats and the world's composed access list.
+It reserves titleholder places, preserves eligible cup-winner places and
+their league fallback, and removes extra entries before reducing cup-winner
+or champion access when capacity requires it. Conference League qualifying
+places can move to Europa League qualifying where the format has room.
+Pending or failed checks keep the proposal unavailable.
+Choose **Apply UEFA ranking to draft** after review, then use **Apply** in
+CUPS to save or **Discard** to abandon the draft.
+
+Unchecking an association suppresses ordinary domestic UEFA access, including
+for original leagues. Continental titleholders retain independently earned
+access. Native reserve top-ups can still draw from an excluded original league
+when places cannot be resolved. Career results, first-season picks, and the
+availability of July qualifying rounds can change the entrants seen in game.
 
 **South American places** (My world → Cups → Continental → CONMEBOL → Qualification, 0.1.7): Qualification edits original and added South American top divisions together. Supported associations without playable leagues remain available manually. **Auto-assign qualification places** requires modern mode and all ten playable top divisions; fixed association quotas enter only the CUPS draft. Colombia’s places use its annual aggregate table. Without modern mode, the classic Copa Sudamericana is built from the Sudamericana places; there is no Recopa.
 
@@ -478,6 +537,20 @@ Sudamericana group places, 32 in its first stage). Off: the original Libertadore
 **Competition IDs** (Leagues → More): every competition of the world in the game, leagues and cups, with its id. A new league or cup takes a free id from 130 up: competition ids go up to 255 in FL26, and up to 1023 in FL27 once 0.4.0's modules are installed (**1. Home → Install now**). My world shows how many are used.
 
 **League order** (Leagues → More): the order of the countries in Master League's Select Team and in the Kick Off / Edit team list. *By continent* is the game's order (Europe, the Americas, Asia, then Africa, each A-Z). *Every country A-Z* puts all of them in one alphabetical run, and *My own order* lets you put them any way you like (drag, or Up / Down). A country's leagues stay together, top division first, and the club competitions, the "Other" groups and Classic Teams come after the countries. Germany, the USA and Japan sit in the "Other" groups of Select Team, so they move only in Kick Off. Build the world again afterwards.
+
+**Confederation logos** (Leagues > More) previews, changes, and resets the default
+picture and optional dark and light variants for all six confederations. The
+emblems appear on FL27 Select Team confederation rows when grouped navigation
+is active. An unset variant uses the default emblem. Imported worlds can use
+their built pictures when the source files are unavailable.
+
+**In-game league navigation** (Build > World options) previews both grouped and
+classic navigation. FL27 defaults to grouping Select Team by confederation and
+country and Competition Info by confederation where grouping is available.
+Select **Classic league list** for the game's classic lists. The setting applies
+to Select Team in Kick Off, Edit and new Master League, plus Competition Info.
+FL26 uses the classic lists. Build the world again to apply a different mode.
+
 
 **Seasons of the game's leagues** (Leagues → More, experimental): Japan, China, Brazil, Chile and Saudi Arabia play February to December in the game. Tick one and its leagues play August to May like Europe: the season starts in August, promotion and relegation happen in summer, its cups move to August-May dates and its continental places come from the table that ended in May. A division of yours under one of those leagues follows it. Colombia and the USA play Apertura and Clausura and cannot move. Build the world again and start a new career.
 
@@ -761,7 +834,7 @@ European cups...** too.
 > League's. The league-phase draw follows UEFA's rules: no club meets a club from its own
 > country, and at most two of its opponents come from any one other country.
 >
-> **The August qualifying.** A *qualifying* place puts the club in the August qualifying of
+> **FL26 August qualifying.** A *qualifying* place puts the club in the August qualifying of
 > that competition: up to three rounds (0.1.7) -- the second qualifying round (days 220 and 225),
 > the third (229 and 236) and the play-off (243 and 250; the Champions League's 244 and 251) --
 > each of 16 clubs over two legs, the eight strongest squads seeded (second leg at home), two
@@ -778,6 +851,12 @@ European cups...** too.
 > all three, the Champions League takes 28 clubs directly, the Europa League and the Conference
 > League 20 each. A place past those is played in that competition's qualifying. Your leagues'
 > qualifying places come before the game's (Portugal, Scotland, Greece, Denmark ...).
+>
+> **FL27 entry stages.** FL27 has additional qualifying formats, including July
+> rounds. A place configured for the league phase can enter a play-off or
+> qualifying. Certain formats can transfer places between the Europa League
+> and Conference League. Use **Check current competition plan** to see the
+> active format and effective routes for your world.
 
 Then **start a new Master League** (or Become a Legend) career. The new leagues are under their
 country in Select Team and Kick Off. In the Kick Off and Edit lists a new Asian country comes
@@ -1091,7 +1170,7 @@ window without them) and **Open the program's settings folder**.
 | The goalkeeper is the captain of every new club | The world was built before 0.2.4: Build it again and start a new career. |
 | The crest on the shorts of a drawn kit stands sideways | The kit was drawn before 0.2.4. Delete the `kitmaker.txt` files in `SiderAddons\content\kit-server\<your world>` and press **Build and install** again: the kits are drawn again with the crest the right way. |
 | Club names are the game's | An Edit file overrides them (section 8). |
-| *your leagues send nobody to Europe* | Leagues → pick the top division → **Edit league...** → Europe (the **Top flight** button fills the usual three), then Build again. |
+| *your leagues send nobody to Europe* | Leagues → pick the top division → **Edit league...** → **Continental qualification** (use **Preset** for supported standard places), then Build again. |
 | *the Conference League is on, but its tables are missing* | Build the world again: it was built before the option, or with it off. |
 | The Build steps are greyed out | A ready world from a zip is in the game. **Activate** your own world first, or **Make it editable...** (section 8.2). |
 | A face does not show | The folder must hold `#Win\face.fpk`; Build again after choosing it. |

@@ -1,0 +1,522 @@
+"""Offline League Editor regressions with small in-memory worlds."""
+from copy import deepcopy
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QImage
+from PySide6.QtWidgets import QDialog, QDialogButtonBox, QWidget
+
+from test_qualification import qa
+from modstudio import gamecrest, i18n, qualification_data as Q, theme
+from modstudio.pitch import default_places
+from modstudio.pages import builder as UI
+from modstudio.project import Project
+
+
+class LeagueEditorTests(unittest.TestCase):
+    def setUp(self):
+        self.project = Project(None)
+        self.project.recipe["leagues"] = []
+        self.project.countries = ["Chile", "England", "Japan", "Nigeria", "Canada", "New Zealand"]
+        self.project.confeds = dict(zip(self.project.countries, (4, 2, 3, 5, 6, 7)))
+
+    def dialog(self, league=None, fl27=True, **kwargs):
+        with patch.object(UI, "is_27", return_value=fl27), patch.object(self.project, "formations", return_value=[
+            {"label": "4-4-2", "clubs": 1, "places": [(p, role, depth + 1, width)
+                                                       for p, role, depth, width in default_places()]}]):
+            dialog = UI.LeagueDialog(None, self.project, league, **kwargs)
+        self.addCleanup(dialog.close)
+        return dialog
+
+    def league(self, **changes):
+        return dict({"name": "Test League", "country": "England", "clubs": 12, "legs": 2, "exchange": 3}, **changes)
+
+    def targets(self, dialog):
+        dialog.europe.add()
+        box = list(dialog.europe.place_rows())[-1][1]
+        return {box.itemData(i) for i in range(box.count()) if box.model().item(i).isEnabled()}
+
+    def test_navigation_header_and_cancel_on_a_small_screen(self):
+        league = self.league()
+        self.project.recipe["leagues"] = [league]
+        before = deepcopy(self.project.recipe)
+        d = self.dialog(league)
+        d.setStyleSheet(theme.qss())
+        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        d.add_buttons(buttons)
+        d.resize(640, 385)
+        d.show()
+        qa.processEvents()
+        self.assertEqual([d.navigation.item(i).text() for i in range(d.navigation.count())], list(d.SECTIONS))
+        d.name.setText("New name")
+        d.clubs.setValue(13)
+        for i in range(7):
+            d.navigation.setCurrentRow(i)
+            qa.processEvents()
+            self.assertEqual(d.stack.currentIndex(), i)
+            self.assertTrue(buttons.button(QDialogButtonBox.Ok).isVisible())
+            self.assertLessEqual(d.height(), 385)
+            self.assertLessEqual(d.width(), 640)
+            self.assertEqual(d.stack.currentWidget().horizontalScrollBar().maximum(), 0, d.SECTIONS[i])
+        self.assertEqual(d.summary_name.text(), "New name")
+        self.assertIn("Division 1", d.summary_details.text())
+        self.assertIn("13 clubs", d.summary_details.text())
+        d.navigation.setCurrentRow(d.GENERAL)
+        self.assertEqual(d.name.text(), "New name")
+        d.reject()
+        self.assertEqual(self.project.recipe, before)
+
+    def test_header_uses_shared_flag_resolver_and_ignores_stale_results(self):
+        self.project.app = SimpleNamespace(game=SimpleNamespace(folder="offline-fixture"))
+        self.project.base = "offline-tables"
+        d = self.dialog(self.league())
+        requests = []
+        with TemporaryDirectory() as tmp:
+            png = Path(tmp) / "flag.png"
+            picture = QImage(24, 15, QImage.Format_RGB32)
+            picture.fill(Qt.green)
+            self.assertTrue(picture.save(str(png)))
+            with patch.object(UI, "run_job", side_effect=lambda job, ready, failed: requests.append((job, ready))), \
+                    patch.object(UI.gamecrest, "country_flags", return_value={"England": png.read_bytes()}) as flags:
+                d.show()
+                d.flag_timer.stop()
+                d.load_country_flag()
+                job, ready = requests[-1]
+                data = job(None)
+                self.assertEqual(flags.call_args.args[2], {"England": 0})
+                d.country.setCurrentText("Chile")
+                ready(data)
+                self.assertTrue(d.summary_flag.isHidden())
+                d.country.setCurrentText("England")
+                d.flag_timer.stop()
+                d.load_country_flag()
+                job, ready = requests[-1]
+                ready(job(None))
+                self.assertFalse(d.summary_flag.pixmap().isNull())
+                self.assertFalse(d.flag.view.pixmap().isNull())
+                self.assertEqual(d.flag.note.text(), "Default game flag")
+                self.assertFalse(flags.call_args.kwargs["include_world"])
+
+    def test_default_flag_excludes_the_current_world_layer(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sider = root / "SiderAddons"
+            world = sider / "livecpk" / "_FL26World"
+            rel = Path(gamecrest.FLAG) / "flag_001.png"
+            for folder, color in ((root, Qt.blue), (world, Qt.red)):
+                (folder / rel.parent).mkdir(parents=True)
+                image = QImage(24, 15, QImage.Format_RGB32)
+                image.fill(color)
+                self.assertTrue(image.save(str(folder / rel)))
+            (sider / "sider.ini").write_text('cpk.root = "./livecpk/_FL26World"\n', encoding="utf-8")
+            game = SimpleNamespace(folder=str(root), sider_dir=str(sider), livecpk_dir=str(world.parent))
+            args = (game, None, {"England": 1}, world.name)
+            installed = gamecrest.country_flags(*args)["England"]
+            default = gamecrest.country_flags(*args, include_world=False)["England"]
+            self.assertNotEqual(installed, default)
+            self.assertEqual(QImage.fromData(default).pixelColor(0, 0), QImage(str(root / rel)).pixelColor(0, 0))
+
+    def test_upper_league_picker_filters_searches_and_protects_hierarchy(self):
+        england = self.league(name="English Premier")
+        chile = self.league(name="División Primera", country="Chile")
+        current = self.league(name="English Second", above=chile["name"])
+        child = self.league(name="Direct child", above=current["name"])
+        grandchild = self.league(name="Grandchild", above=child["name"])
+        invalid = self.league(name="Invalid cycle", above="Invalid cycle")
+        loose = self.league(name="Group only", others="europe")
+        exhibition = self.league(name="Exhibition only", exhibition=True)
+        self.project.recipe["leagues"] = [england, chile, current, child, grandchild, invalid, loose, exhibition]
+        d = self.dialog(current)
+        self.assertEqual(d.above.currentData(), chile["name"])
+        self.assertEqual(set(d.above.candidates), {england["name"], chile["name"]})
+        picker = UI.LeagueAboveDialog(d.above)
+        self.addCleanup(picker.close)
+        def visible():
+            return {item.text(1) for item, _country, _key in picker.rows if not item.isHidden()}
+        self.assertEqual(visible(), {england["name"], chile["name"]})   # saved cross-country link
+        picker.search.setText("chile division")
+        self.assertEqual(visible(), {chile["name"]})
+        picker.search.setText("no matches")
+        self.assertFalse(picker.buttons.button(QDialogButtonBox.Ok).isEnabled())
+        self.assertFalse(picker.top.isHidden())
+        picker.reject()
+        self.assertEqual(d.above.currentData(), chile["name"])
+
+        d.country.setCurrentText("Chile")
+        picker = UI.LeagueAboveDialog(d.above)
+        self.addCleanup(picker.close)
+        self.assertEqual(visible(), {chile["name"]})
+        picker.other.setChecked(True)
+        self.assertEqual(visible(), {chile["name"], england["name"]})
+        picker.search.setText("england premier")
+        self.assertEqual(visible(), {england["name"]})
+        picker.choose()
+        self.assertEqual(picker.choice, england["name"])
+        with patch.object(UI.LeagueAboveDialog, "exec", lambda dialog: (dialog.choose_top(), dialog.result())[1]):
+            d.above.showPopup()
+        self.assertIsNone(d.above.currentData())
+
+    def test_upper_league_picker_uses_native_country_tiers_and_flags(self):
+        self.project.parents = [(17, "Original Championship")]
+        self.project.parent_tiers = {17: 2}
+        self.project.split_of = {17: 41}
+        self.project.base = "offline-tables"
+        self.project.app = SimpleNamespace(game=SimpleNamespace(folder="offline-game"))
+        d = self.dialog(new=self.league())
+        with TemporaryDirectory() as tmp:
+            flag = Path(tmp) / "flag.png"
+            image = QImage(25, 16, QImage.Format_RGB32)
+            image.fill(Qt.green)
+            self.assertTrue(image.save(str(flag)))
+            def inline(job, ready, failed):
+                ready(job(None))
+            with patch.object(UI, "run_job", side_effect=inline), \
+                    patch.object(UI.B, "game_league_countries", return_value={41: "England"}), \
+                    patch.object(UI.gamecrest, "country_flags", return_value={"England": flag.read_bytes()}):
+                picker = UI.LeagueAboveDialog(d.above)
+        self.addCleanup(picker.close)
+        item = picker.table.topLevelItem(0)
+        self.assertFalse(item.isHidden())
+        self.assertEqual([item.text(i) for i in (1, 2, 3)], ["Original Championship", "England", "D2"])
+        self.assertFalse(item.icon(0).isNull())
+        picker.choose()
+        self.assertEqual(picker.choice, 17)
+
+    def test_promotion_preview_and_pyramid_fit(self):
+        up = self.league(name="An original-looking league with a long name for the upper division" * 3)
+        sibling = self.league(name="Group B", above=up["name"])
+        lower = self.league(name="Local Division", above="Group A", exchange=2)
+        current = self.league(name="Group A", above=up["name"], exchange=3)
+        self.project.recipe["leagues"] = [up, sibling, current, lower]
+        d = self.dialog(current)
+        d.setStyleSheet(theme.qss())
+        d.resize(640, 385)
+        d.show()
+        d.navigation.setCurrentRow(d.PYRAMID)
+        d.promo_kind.setCurrentIndex(d.promo_kind.findData("places"))
+        d.promo_from.setValue(2)
+        d.promo_to.setValue(5)
+        d.promo_with.setText("Group B")
+        qa.processEvents()
+        self.assertEqual(d.stack.currentWidget().horizontalScrollBar().maximum(), 0)
+        self.assertIn("Division 2", d.tier_lab.text())
+        self.assertIn("Local Division", d.tier_lab.text())
+        self.assertIn("Parallel groups", d.tier_lab.text())
+        self.assertIn("remaining places evenly", d.relegation_note.text())
+        self.assertIn("8 clubs contest", d.playoff_note.text())
+        self.assertIn("Direct promotion places: 2", d.playoff_note.text())
+        self.assertIn("play-off eligibility", d.playoff_preview.item(1, 1).text())
+        self.assertIn("Play-off", d.playoff_preview.item(2, 1).text())
+        d.promo_kind.setCurrentIndex(d.promo_kind.findData("tie"))
+        self.assertIn("Two clubs play", d.playoff_note.text())
+        self.assertFalse(d.promo_from.isVisibleTo(d))
+        self.assertEqual(d.playoff_preview.item(1, 0).text(), "3")
+        d.promo_kind.setCurrentIndex(0)
+        self.assertIn("All 3 promotion places", d.exchange_note.text())
+        self.assertTrue(d.playoff_preview.isHidden())
+        d.exchange.setValue(1)
+        d.relegate.setValue(1)
+        self.assertIn("contributes one promotion place", d.exchange_note.text())
+        self.assertIn("single promotion place", d.exchange_note.text())
+        self.assertIn("one relegation place", d.relegation_note.text())
+
+    def test_parallel_groups_preview_updates_with_the_parent_and_name(self):
+        first = self.league(name="Second Division")
+        other = self.league(name="Other Second Division")
+        edited = self.league(name="Third North", above=first["name"])
+        sibling = self.league(name="Third South", above=first["name"])
+        child = self.league(name="Fourth North", above=edited["name"])
+        deeper = self.league(name="Local North", above=child["name"])
+        self.project.recipe["leagues"] = [first, other, edited, sibling, child, deeper]
+        d = self.dialog(edited)
+        preview = d.tier_lab.text()
+        for name in ("Second Division", "Third North", "Third South", "Fourth North", "Local North"):
+            self.assertIn(name, preview)
+        self.assertIn("Division 4", preview)
+        self.assertIn("Third North (Division 2)</b>", preview)
+        d.above.setCurrentIndex(d.above.findData(other["name"]))
+        self.assertNotIn("Third South", d.tier_lab.text())
+        self.assertIn("Upper division: Other Second Division", d.tier_lab.text())
+        self.assertIn("Fourth North", d.tier_lab.text())
+        self.assertFalse(d.parallel_help.isHidden())
+        self.assertIn("Third Division North and Third Division South", d.parallel_help.text())
+        d.name.setText("New name")
+        self.assertIn("New name (Division 2)</b>", d.tier_lab.text())
+        self.assertEqual(edited["above"], first["name"])
+        d.above.setCurrentIndex(0)
+        self.assertNotIn("Upper division:", d.tier_lab.text())
+        self.assertIn("New name (Division 1)</b>", d.tier_lab.text())
+
+    def test_localized_sections_and_qualification_labels(self):
+        try:
+            for code in ("es", "fr", "hr", "pt"):
+                with self.subTest(language=code):
+                    i18n.set_language(code)
+                    d = self.dialog(self.league(country="Nigeria"))
+                    d.setStyleSheet(theme.qss())
+                    d.resize(640, 385)
+                    d.show()
+                    d.navigation.setCurrentRow(d.QUALIFICATION)
+                    qa.processEvents()
+                    self.assertEqual(d.stack.currentWidget().horizontalScrollBar().maximum(), 0)
+                    self.assertNotEqual(d.navigation.item(d.FORMAT).text(), "League format")
+                    self.assertNotEqual(d.navigation.item(d.QUALIFICATION).text(), "Continental qualification")
+                    self.assertNotEqual(d.format_note.text(), "22 matches per club, 22 matchdays")
+        finally:
+            i18n.set_language("en")
+
+    def test_round_robin_split_and_apertura(self):
+        d = self.dialog(self.league(clubs=13))
+        self.assertIn("24 matches per club, 26 matchdays", d.format_note.text())
+        d.split.setChecked(True)
+        d.group_sizes[0].setValue(6)
+        d.ok()
+        self.assertEqual(d.navigation.currentRow(), d.FORMAT)
+        self.assertIn("One club remaining", d.split_feedback.text())
+        d.group_sizes[1].setValue(7)
+        self.assertIn("Regular season: 24 matches per club, 26 matchdays", d.format_note.text())
+        self.assertIn("Split stage: 10 / 12 extra matches per club, up to 14 matchdays", d.format_note.text())
+        self.assertIn("Total: 34 / 36 matches per club, 40 matchdays", d.format_note.text())
+        d.ok()
+        self.assertEqual(d.league["split"], dict(legs=2, groups=[6, 7], group_legs=2))
+        spec = {"legs": 1, "groups": [6, 6], "group_legs": [2, 1]}
+        split = self.dialog(self.league(legs=1, split=spec))
+        split.ok()
+        self.assertEqual(split.league["split"], spec)
+        apertura = self.dialog(self.league(clubs=10))
+        self.assertEqual(apertura.ap.text(), "Apertura && Clausura")
+        apertura.ap.setChecked(True)
+        apertura.alegs.setValue(2)
+        apertura.po.setCurrentIndex(apertura.po.findData(4))
+        self.assertIn("36 matchdays", apertura.format_note.text())
+        apertura.ok()
+        self.assertEqual(apertura.league["apertura"], {"playoff": 4, "legs": 2})
+        self.assertEqual(self.dialog(self.league(), fl27=False).alegs.maximum(), 1)
+
+    def test_default_split_groups_follow_club_count_and_keep_manual_drafts(self):
+        d = self.dialog(new=self.league(clubs=16))
+        d.split.setChecked(True)
+        self.assertEqual(d.split_sizes(), [8, 8])
+        self.assertIn("16 of 16 clubs assigned", d.split_feedback.text())
+        d.clubs.setValue(17)
+        self.assertEqual(d.split_sizes(), [9, 8])
+        d.group_sizes[0].setValue(10)
+        self.assertIn("One excess club", d.split_feedback.text())
+        d.group_count.setCurrentIndex(d.group_count.findData(3))
+        self.assertEqual(d.split_sizes(), [6, 6, 5])
+        d.group_count.setCurrentIndex(d.group_count.findData(2))
+        self.assertEqual(d.split_sizes(), [10, 8])
+        d.group_sizes[1].setValue(7)
+        self.assertIn("at most", d.split_feedback.text())
+        d.slegs.setValue(1)
+        d.ok()
+        self.assertEqual(d.league["split"]["groups"], [10, 7])
+
+    def test_existing_unbalanced_split_stays_visible_until_corrected(self):
+        league = self.league(clubs=16, split={"legs": 1, "groups": [6, 6], "group_legs": [2, 1]})
+        before = deepcopy(league)
+        d = self.dialog(league)
+        self.assertEqual(d.split_sizes(), [6, 6])
+        d.ok()
+        self.assertEqual(d.navigation.currentRow(), d.FORMAT)
+        self.assertIn("4 clubs remaining", d.split_feedback.text())
+        self.assertIn("before saving", d.split_feedback.text())
+        self.assertNotEqual(d.result(), QDialog.Accepted)
+        self.assertEqual(d.league, before)
+        d.group_sizes[1].setValue(10)
+        d.ok()
+        self.assertEqual(d.result(), QDialog.Accepted)
+        self.assertEqual(d.league["split"]["groups"], [6, 10])
+        self.assertEqual(d.league["split"]["group_legs"], [2, 1])
+        self.assertEqual(league, before)
+
+    def test_calendar_feedback_explains_disabled_control(self):
+        parent = self.league(name="Upper League", season="calendar")
+        self.project.recipe["leagues"] = [parent]
+        d = self.dialog(new=self.league(above=parent["name"]))
+        self.assertFalse(d.season.isEnabled())
+        self.assertEqual(d.season.currentData(), "calendar")
+        self.assertIn("league above", d.calendar_note.text())
+        d.above.setCurrentIndex(0)
+        self.assertTrue(d.season.isEnabled())
+        self.assertTrue(d.calendar_note.isHidden())
+        d.competition_type.setCurrentIndex(d.competition_type.findData("exhibition"))
+        self.assertFalse(d.season.isEnabled())
+        self.assertIn("do not play a season", d.calendar_note.text())
+        d.competition_type.setCurrentIndex(d.competition_type.findData("others"))
+        self.assertFalse(d.season.isEnabled())
+        self.assertIn("no season calendar", d.calendar_note.text())
+
+    def test_native_parent_parallel_groups_and_preselected_lower_tier(self):
+        upper = self.league(name="Premier")
+        group_a = self.league(name="Group A", above="Premier", exchange=2)
+        self.project.recipe["leagues"] = [upper, group_a]
+        d = self.dialog(new=self.league(name="Group B", above="Premier", exchange=3))
+        self.assertEqual(d.division(), 2)
+        d.promo_kind.setCurrentIndex(d.promo_kind.findData("places"))
+        d.promo_from.setValue(7)
+        d.promo_to.setValue(3)
+        d.ok()
+        self.assertEqual(d.navigation.currentRow(), d.PYRAMID)
+        d.promo_from.setValue(3)
+        d.promo_to.setValue(4)
+        d.promo_with.setText("Group A")
+        d.ok()
+        self.assertEqual(d.league["playoff"], {"places": [3, 4], "with": ["Group A"]})
+        self.assertEqual(d.league["above"], "Premier")
+        self.project.parents = [(17, "Original Second Division")]
+        self.project.parent_tiers = {17: 2}
+        lower = self.dialog(new=self.league(above="17"))
+        self.assertEqual(lower.division(), 3)
+        self.assertTrue(lower.cup_join.isEnabled())
+        lower.cup_join.setChecked(True)
+        lower.trophy.setChecked(True)
+        lower.trophy_name.setText("Third cup name")
+        lower.trophy_days.setText(UI.days_text([UI.B.day_md(day) for day in UI.B.TROPHY_DAYS]))
+        lower.ok()
+        self.assertTrue(lower.league["cup_join"], lower.validation_message.text())
+        self.assertTrue(lower.league["trophy"])
+        self.assertEqual(lower.league["above"], "17")
+
+    def test_add_edit_lower_tier_and_undo_via_existing_actions(self):
+        self.project.adopt({"world": "_FL26TestLeagueEditor", "leagues": []}, None)
+        view = QWidget()
+        view.project = self.project
+        view.need_tables = lambda _need: False
+        view.selected = lambda: 0
+        view._under = lambda _row, _name: False
+        view.tree = SimpleNamespace(setCurrentItem=lambda _item: None, topLevelItem=lambda i: i)
+        name = ["First"]
+        def accept(dialog):
+            dialog.name.setText(name[0])
+            dialog.country.setCurrentText("England")
+            dialog.ok()
+            self.assertEqual(dialog.result(), QDialog.Accepted, dialog.validation_message.text())
+            return True
+
+        with patch.object(UI.LeagueDialog, "finish", accept):
+            UI.NewLeagues.add(view)
+            self.project._snap_at = 0
+            name[0] = "Second tier"
+            UI.NewLeagues.add_lower(view)
+            self.project._snap_at = 0
+            name[0] = "Renamed"
+            UI.NewLeagues.edit(view)
+        self.assertEqual(self.project.recipe["leagues"][1]["above"], "Renamed")
+        self.assertTrue(self.project.undo())
+        self.assertEqual(self.project.recipe["leagues"][1]["above"], "First")
+        self.assertTrue(self.project.redo())
+        self.assertEqual(self.project.recipe["leagues"][1]["above"], "Renamed")
+
+    def test_cup_state_dates_and_picture_round_trip(self):
+        d = self.dialog(self.league())
+        d.cup.setChecked(True)
+        d.cup_name.setText("National")
+        d.supercup.setChecked(True)
+        d.cup.setChecked(False)
+        self.assertFalse(d.supercup.isEnabled())
+        d.cup.setChecked(True)
+        self.assertTrue(d.supercup.isChecked())
+        d.lcup.setChecked(True)
+        d.lcup_days.setText("not a date")
+        d.ok()
+        self.assertEqual(d.navigation.currentRow(), d.CUPS)
+        self.assertNotIn("cup", d.league)
+        d.lcup_days.setText(UI.days_text([UI.B.day_md(day) for day in UI.B.LEAGUE_KO_DAYS]))
+        with TemporaryDirectory() as tmp:
+            name = str(Path(tmp) / "logo.png")
+            logo = QImage(16, 16, QImage.Format_RGB32)
+            logo.fill(Qt.green)
+            self.assertTrue(logo.save(name))
+            with patch.object(UI.QFileDialog, "getOpenFileName", return_value=(name, "")):
+                for field in (d.logo, d.flag, d.cup_logo, d.supercup_logo, d.lcup_logo, d.po_logo):
+                    field.pick()
+            self.assertFalse(d.summary_logo.pixmap().isNull())
+            self.assertIn("Inactive", d.po_logo.note.text())
+            self.assertEqual(d.po_logo.path, name)
+            d.ok()
+            self.assertEqual(d.result(), QDialog.Accepted, d.validation_message.text())
+            self.assertEqual({d.league[k] for k in ("logo", "flag", "cup_logo", "supercup_logo",
+                                                   "league_cup_logo", "playoff_logo")}, {name})
+        self.assertTrue(d.league["supercup"])
+        self.assertEqual(d.league["cup_name"], "National")
+
+    def test_formation_selection_and_competition_type(self):
+        d = self.dialog(self.league())
+        self.assertEqual(d.formation.value(), "")
+        self.assertIn("Automatic", d.formation.combo.currentText())
+        self.assertFalse(d.formation.pitch.isHidden())
+        self.assertIn("Illustrative formation", d.formation_note.text())
+        self.assertEqual(d.formation.pitch.places, default_places())
+        d.formation.combo.setCurrentIndex(1)
+        self.assertFalse(d.formation.pitch.isHidden())
+        self.assertTrue(d.formation_note.isHidden())
+        self.assertEqual(d.formation.pitch.places, d.formation.formations[0]["places"])
+        d.formation.combo.setCurrentIndex(0)
+        self.assertEqual(d.formation.pitch.places, default_places())
+        d.formation.combo.setCurrentIndex(1)
+        d.competition_type.setCurrentIndex(d.competition_type.findData("exhibition"))
+        self.assertFalse(d.split.isEnabled())
+        d.competition_type.setCurrentIndex(d.competition_type.findData("others"))
+        self.assertIn("no league fixtures", d.format_note.text())
+        d.clubs.setValue(1)
+        d.others.setCurrentIndex(d.others.findData("classic"))
+        d.ok()
+        self.assertEqual(d.league["others"], "classic")
+        self.assertEqual(d.league["formation"], "4-4-2")
+        self.assertNotIn("legs", d.league)
+        imported = self.dialog(self.league(formation="Imported formation"))
+        self.assertTrue(imported.formation.pitch.isHidden())
+        self.assertIn("unavailable", imported.formation_note.text())
+        imported.ok()
+        self.assertEqual(imported.league["formation"], "Imported formation")
+
+    def test_destinations_match_cups_and_game_edition(self):
+        for country, conf in self.project.confeds.items():
+            for fl27 in (False, True):
+                with self.subTest(country=country, fl27=fl27):
+                    d = self.dialog(self.league(country=country), fl27=fl27)
+                    expected = {c for c, _ in Q.destinations(conf, self.project.recipe)}
+                    expected |= {(c, True) for c in Q.qualifying_cups(conf, fl27)}
+                    self.assertEqual(self.targets(d), expected)
+                    self.assertIn("Confederation", d.confederation_note.text())
+                    self.assertEqual(d.europe.preset.text(), "Preset")
+                    self.assertIn(": 1", d.qualification_totals.text())
+        self.project.recipe["conmebol"] = "modern"
+        self.assertEqual(self.targets(self.dialog(self.league(country="Chile"))), {3, 9, 16, 17, 19})
+        self.project.recipe["uecl"] = False
+        self.assertEqual(self.targets(self.dialog(self.league())), {0, 1, 10, 11})
+
+    def test_legacy_places_and_seeds_require_explicit_country_change_decision(self):
+        league = self.league(country="Nigeria", cup=True, europe=[[1, 6], [0, 7], [2, 13]],
+                             europe_pre=[[1, 6, 42], [2, 13, 17]], untouched={"keep": True})
+        d = self.dialog(league)
+        self.assertIn("CONCACAF", d.qualification_warning.text())
+        d.country.setCurrentText("Chile")
+        d.ok()
+        self.assertEqual(d.navigation.currentRow(), d.QUALIFICATION)
+        self.assertEqual(d.league, league)
+        d.keep_legacy_places.setChecked(True)
+        d.ok()
+        self.assertEqual(d.result(), QDialog.Accepted, d.validation_message.text())
+        self.assertEqual(d.league["europe"], league["europe"])
+        self.assertEqual(d.league["europe_pre"], league["europe_pre"])
+        self.assertEqual(d.league["untouched"], {"keep": True})
+        d = self.dialog(league)
+        d.competition_type.setCurrentIndex(d.competition_type.findData("exhibition"))
+        d.ok()
+        self.assertEqual(d.navigation.currentRow(), d.QUALIFICATION)
+        self.assertFalse(d.europe.add_button.isEnabled())
+        d.europe.set_places([])
+        d.ok()
+        self.assertTrue(d.league["exhibition"])
+        self.assertNotIn("europe", d.league)
+        self.assertNotIn("europe_pre", d.league)
+
+
+if __name__ == "__main__":
+    unittest.main()

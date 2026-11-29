@@ -1,20 +1,26 @@
 """One integrated qualification view and ranking-preview workflow for all confederations."""
+from collections import Counter
 from copy import deepcopy
+from types import SimpleNamespace
 from shiboken6 import isValid
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize, QSignalBlocker, QTimer, Qt, Signal
+from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLineEdit, QTreeWidget,
                               QTreeWidgetItem, QLabel, QPushButton, QCheckBox, QScrollArea,
                               QSplitter, QDialog, QDialogButtonBox,
                               QListWidget, QListWidgetItem, QAbstractItemView,
-                              QComboBox, QSizePolicy)
+                              QComboBox, QHeaderView, QPlainTextEdit, QSizePolicy, QTabWidget)
 import leaguebuilder as B
 import fl26world as W
-from .. import qualification_data as Q
+from .. import apart, gamecrest, i18n, qualification_data as Q, theme
 from .. import conmebol_allocation as A
 from ..editor_containers import EditorStack
 from ..i18n import _
 from ..ui import hint, row, run_job, Fold, error, ask
-from .qualification_presentation import PresetPreview, AllocationOverview, allocation_rows
+from .qualification_presentation import (PresetPreview, UefaReview, AllocationOverview, allocation_rows,
+                                         UEFA_COMPETITIONS, compact_uefa, configured_uefa,
+                                         configured_uefa_totals, destination_name, uefa_breakdown)
+from .leagues import fold
 from .builder import EuropeTable
 
 
@@ -25,17 +31,17 @@ def game_is_27(editor):
     return is_27(getattr(getattr(project, "app", None), "game", None))
 
 
-# the cups whose places can play a preliminary round first (leaguebuilder "europe_pre", FL 2027;
-# the Copa Sudamericana has its modern first stage instead)
-PRE_CUPS = tuple(c for c, *_rest in W.CCUPS if c != B.SUDAM)
+# Keep the shipped CONCACAF preliminary controls. A new backend cup or access
+# target stays out of the checkbox panel until it explicitly supports this path.
+PRE_CUPS = frozenset(Q.QUALIFYING_NAMES) | {13}
 
 
-def pre_places(rows, marks):
+def pre_places(rows, marks, cups=PRE_CUPS):
     """the places of rows a preliminary round can take, each [position, cup, ticked]; marks: the
     league's "europe_pre" ([position, cup] or [position, cup, seed])"""
-    ticked = {(int(m[0]), int(m[1])) for m in marks or []}
+    ticked = Q.preliminary_index(marks)
     return [[int(p), int(c), (int(p), int(c)) in ticked] for p, c in (r[:2] for r in rows or [])
-            if int(c) in PRE_CUPS]
+            if int(c) in cups]
 
 
 def pre_marks(places, marks):
@@ -107,7 +113,7 @@ class RankingPreviewDialog(QDialog):
                 label.setWordWrap(True)
                 lv.addWidget(row(label, field, stretch=False))
         splitter.addWidget(left)
-        self.preview = PresetPreview(uefa_ranking=self.uefa_ranking)
+        self.preview = PresetPreview()
         splitter.addWidget(self.preview)
         splitter.setStretchFactor(0, 1)
         splitter.setStretchFactor(1, 2)
@@ -151,9 +157,7 @@ class RankingPreviewDialog(QDialog):
         self.list.blockSignals(False)
         self.refresh()
 
-    def refresh(self, *_args):
-        if not hasattr(self, "buttons"):
-            return
+    def calculate_proposal(self):
         on, off = self.ranking()
         try:
             self.proposal, self.notes, self.complete = Q.generate(
@@ -161,14 +165,19 @@ class RankingPreviewDialog(QDialog):
                 fl27=self.fl27)
         except (B.BuildError, TypeError, ValueError, IndexError) as exc:
             self.proposal, self.notes, self.complete = {}, [str(exc)], False
-        after = Q.preview(self.recipe, self.proposal)
+        return on, off, Q.preview(self.recipe, self.proposal)
+
+    def refresh(self, *_args):
+        if not hasattr(self, "buttons"):
+            return
+        on, off, after = self.calculate_proposal()
         notes = list(self.notes)
         if self.conf == 2:
             notes.append(_("UEFA association order, exclusions and qualifying seeding are included in this proposal."))
         elif self.conf not in (2, 4):
             notes.append(_("Selected fields specify explicit allocations. Existing fill and the current plan may change the final field; review before Build."))
         self.preview.display(on + off, len(on), self.recipe, after, self.conf, self.proposal, notes, self.complete,
-                             all_sources=self.sources, warning_count=len(self.notes))
+                             all_sources=self.sources, warning_count=len(self.notes), fl27=self.fl27)
         self.buttons.button(QDialogButtonBox.Ok).setEnabled(self.complete and bool(self.proposal))
 
     def confirm(self):
@@ -181,16 +190,404 @@ class PresetDialog(RankingPreviewDialog):
     """Existing generic tool for confederations that retain ranking presets."""
 
 
+class UefaRankingTable(QTreeWidget):
+    """The visual order is the ranking; every association stays in the tree when filtering."""
+    reordered = Signal()
+
+    def rows(self):
+        return [self.topLevelItem(i) for i in range(self.topLevelItemCount())]
+
+    def replace_order(self, items):
+        selected, current = self.selectedItems(), self.currentItem()
+        with QSignalBlocker(self):
+            while self.topLevelItemCount():
+                self.takeTopLevelItem(self.topLevelItemCount() - 1)
+            self.addTopLevelItems(items)
+            if current is not None:
+                self.setCurrentItem(current)
+            for item in items:
+                item.setSelected(item in selected)
+
+    def dropEvent(self, event):
+        if event.source() is not self or self.dragDropMode() != QAbstractItemView.InternalMove:
+            event.ignore()
+            return
+        point = event.position().toPoint()
+        target = self.itemAt(point)
+        before = self.indexOfTopLevelItem(target) if target is not None else self.topLevelItemCount()
+        if target is not None and point.y() > self.visualItemRect(target).center().y():
+            before += 1
+        items = self.rows()
+        picked = [item for item in items if item.isSelected()]
+        at = sum(not item.isSelected() for item in items[:before])
+        remaining = [item for item in items if not item.isSelected()]
+        self.replace_order(remaining[:at] + picked + remaining[at:])
+        # The rows are already moved. A MoveAction would remove the dragged rows again.
+        event.setDropAction(Qt.CopyAction)
+        event.accept()
+        self.reordered.emit()
+
+
 class UefaRankingDialog(RankingPreviewDialog):
     title_text = "UEFA Ranking"
-    intro_text = "Arrange the UEFA associations to determine their qualification priority. Drag or use Up/Down; untick associations to exclude them. Ranking changes may update qualification places and seeding. Review the changes before applying them to your unsaved CUPS draft."
     confirm_text = "Apply UEFA ranking to draft"
     uefa_ranking = True
 
     def __init__(self, parent, recipe, sources, conf=2):
         if conf != 2:
             raise ValueError("UEFA Ranking requires UEFA sources")
-        super().__init__(parent, recipe, sources, 2)
+        QDialog.__init__(self, parent)
+        self.setObjectName("adddialog")
+        self.setWindowTitle(_(self.title_text))
+        self.recipe, self.sources, self.conf = recipe, sources, conf
+        self.fl27 = game_is_27(parent)
+        self.sizes = {}
+        self.setMinimumSize(590, 340)
+        screen = self.screen().availableGeometry()
+        self.resize(min(860, int(screen.width() * 0.94)), min(570, int(screen.height() * 0.9)))
+
+        layout = QVBoxLayout(self)
+        self.tabs = QTabWidget()
+        layout.addWidget(self.tabs, 1)
+        ranking = QWidget()
+        panel = QVBoxLayout(ranking)
+        self.instructions = hint(_("Rank associations by priority. Clear a checkbox to exclude an association. "
+                                   "Confirmation updates qualification and seeding in the unsaved CUPS draft."))
+        panel.addWidget(self.instructions)
+        self.search = QLineEdit()
+        self.search.setPlaceholderText(_("Find a country or league..."))
+        self.search.setAccessibleName(self.search.placeholderText())
+        self.search.setClearButtonEnabled(True)
+        panel.addWidget(self.search)
+
+        self.list = UefaRankingTable()
+        self.list.setHeaderLabels([_("Rank"), "", _("Country"), _("League"), "CL", "EL", "ECL"])
+        self.list.setRootIsDecorated(False)
+        self.list.setUniformRowHeights(True)
+        self.list.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        self.list.setDragDropMode(QAbstractItemView.InternalMove)
+        self.list.setDefaultDropAction(Qt.MoveAction)
+        self.list.setIconSize(QSize(28, 18))
+        self.list.setMinimumHeight(75)
+        header = self.list.header()
+        header.setStretchLastSection(False)
+        header.setSectionsMovable(False)
+        for col, width in ((0, 66), (1, 38), (4, 62), (5, 62), (6, 62)):
+            header.setSectionResizeMode(col, QHeaderView.Fixed)
+            header.resizeSection(col, width)
+        for col in (2, 3):
+            header.setSectionResizeMode(col, QHeaderView.Stretch)
+        self.list.headerItem().setToolTip(1, _("Country flag"))
+        for col, c in enumerate(UEFA_COMPETITIONS, 4):
+            self.list.headerItem().setToolTip(col, destination_name(c, recipe))
+
+        placeholder = QPixmap(28, 18)
+        placeholder.fill(QColor(theme.PANEL2))
+        painter = QPainter(placeholder)
+        painter.setPen(QColor(theme.SUBTLE))
+        painter.drawRect(3, 3, 21, 11)
+        painter.drawLine(8, 9, 19, 9)
+        painter.end()
+        neutral = QIcon(placeholder)
+        on, off = Q.ranked_sources(sources, recipe, conf)
+        for source, enabled in [(s, True) for s in on] + [(s, False) for s in off]:
+            item = QTreeWidgetItem(["", "", source.country, source.name])
+            item.setData(0, Qt.UserRole, source)
+            item.setFlags((item.flags() | Qt.ItemIsUserCheckable) & ~Qt.ItemIsDropEnabled)
+            item.setCheckState(0, Qt.Checked if enabled else Qt.Unchecked)
+            item.setIcon(1, neutral)
+            item.setToolTip(1, _("Flag unavailable"))
+            item.setForeground(3, QColor(theme.SUBTLE))
+            item.setToolTip(2, source.country)
+            item.setToolTip(3, source.name)
+            self.list.addTopLevelItem(item)
+        panel.addWidget(self.list, 1)
+
+        self.up, self.down = QPushButton(_("Up")), QPushButton(_("Down"))
+        self.up.clicked.connect(lambda: self.move(-1))
+        self.down.clicked.connect(lambda: self.move(1))
+        reset = QPushButton(_("UEFA's order"))
+        reset.clicked.connect(self.reset_uefa)
+        self.details = QPushButton(_("Allocation breakdown") + "...")
+        self.details.clicked.connect(self.show_breakdown)
+        panel.addWidget(row(self.up, self.down, reset, "stretch", self.details, stretch=False))
+        self.legend = hint(_("Configured places: 3 + 1Q means three league-phase places and one qualifying place. "
+                             "Final entry stages depend on the world plan."))
+        self.legend.setText(self.legend.text() + "\n" + "  /  ".join(
+            "%s = %s" % (label, destination_name(c, recipe))
+            for label, c in zip(("CL", "EL", "ECL"), UEFA_COMPETITIONS)))
+        panel.addWidget(self.legend)
+        self.total = hint("")
+        panel.addWidget(self.total)
+        self.tabs.addTab(ranking, _("Ranking"))
+
+        self.preview = UefaReview(neutral)
+        self.preflight_panel, self.preflight_text = self.preview.add_fold(self.preview.layout(), "Planner preflight")
+        self._preflight_running = False
+        self._verified = None
+        self._revision = 0
+        self._closed = False
+        self._validation_timer = QTimer(self)
+        self._validation_timer.setSingleShot(True)
+        self._validation_timer.setInterval(300)
+        self._validation_timer.timeout.connect(self.start_preflight)
+        self.finished.connect(self.stop_preflight)
+        self.retry = QPushButton(_("Retry planner validation"))
+        self.retry.clicked.connect(self.refresh)
+        self.preview.layout().addWidget(self.retry, 0, Qt.AlignLeft)
+        project = getattr(getattr(parent, "owner", None), "project", None)
+        self._base = getattr(project, "base", None)
+        self._planner_context = apart.planning_context(project)
+        self.tabs.addTab(self.preview, _("Review changes"))
+        self.buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        self.buttons.button(QDialogButtonBox.Ok).setText(_(self.confirm_text))
+        self.buttons.accepted.connect(self.confirm)
+        self.buttons.rejected.connect(self.reject)
+        layout.addWidget(self.buttons)
+
+        self.search.textChanged.connect(self.filter_ranking)
+        self.list.itemSelectionChanged.connect(self.update_controls)
+        self.list.itemChanged.connect(self.refresh)
+        self.list.reordered.connect(self.refresh)
+        self.refresh()
+        if self.list.topLevelItemCount():
+            self.list.setCurrentItem(self.list.topLevelItem(0))
+        self.update_controls()
+        self.load_flags(project)
+
+    def ranking(self):
+        items = self.list.rows()
+        return ([it.data(0, Qt.UserRole) for it in items if it.checkState(0) == Qt.Checked],
+                [it.data(0, Qt.UserRole) for it in items if it.checkState(0) != Qt.Checked])
+
+    def filter_ranking(self, text):
+        query = fold(text.strip())
+        for item in self.list.rows():
+            item.setHidden(bool(query) and not any(query in fold(item.text(c)) for c in (2, 3)))
+        self.list.setDragDropMode(QAbstractItemView.NoDragDrop if query else QAbstractItemView.InternalMove)
+        self.update_controls()
+
+    def update_controls(self):
+        current = self.list.currentItem()
+        self.details.setEnabled(self.complete and current is not None and not current.isHidden())
+        moving = not self.search.text().strip() and bool(self.list.selectedItems())
+        for button in (self.up, self.down):
+            button.setEnabled(moving)
+            button.setToolTip(_("Clear the search to reorder associations.") if self.search.text().strip() else "")
+
+    def move(self, direction):
+        if self.search.text().strip():
+            return
+        items = self.list.rows()
+        selected = [i for i, item in enumerate(items) if item.isSelected()]
+        for i in selected if direction < 0 else reversed(selected):
+            j = i + direction
+            if 0 <= j < len(items) and not items[j].isSelected():
+                items[i], items[j] = items[j], items[i]
+        self.list.replace_order(items)
+        self.refresh()
+
+    def reset_uefa(self):
+        recipe = {k: v for k, v in self.recipe.items() if k not in ("uefa_rank", "uefa_off")}
+        on, off = Q.ranked_sources(self.sources, recipe, 2)
+        items = {item.data(0, Qt.UserRole).draft_key: item for item in self.list.rows()}
+        with QSignalBlocker(self.list):
+            for source in on + off:
+                items[source.draft_key].setCheckState(0, Qt.Checked if source in on else Qt.Unchecked)
+        self.list.replace_order([items[source.draft_key] for source in on + off])
+        self.filter_ranking(self.search.text())
+        self.refresh()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if not self._closed and self._verified is None:
+            self._validation_timer.start()
+
+    def refresh(self, *_args):
+        self._revision += 1
+        self._verified = None
+        self.proposed, self.notes, self.proposal = self.recipe, [], {}
+        self.complete = False
+        self.retry.hide()
+        self.preflight_text.setPlainText(_("Checking and fitting the UEFA access list..."))
+        self.preflight_panel.set_open(False)
+        self.render_proposal(*self.ranking(), status=_("Planner validation pending"))
+        if self.isVisible():
+            self._validation_timer.start()
+
+    def render_proposal(self, on, off, status=""):
+        ranks = {source.draft_key: str(i) for i, source in enumerate(on, 1)}
+        with QSignalBlocker(self.list):
+            for item in self.list.rows():
+                source = item.data(0, Qt.UserRole)
+                rank = ranks.get(source.draft_key)
+                item.setText(0, rank or "—")
+                item.setToolTip(0, rank or _("Excluded from ranking"))
+                counts = configured_uefa(source, self.proposed) if self.complete else {}
+                for col, c in enumerate(UEFA_COMPETITIONS, 4):
+                    value = "—"
+                    if self.complete:
+                        value = compact_uefa(counts, c) if c != 2 or self.proposed.get("uecl", True) else _("Inactive")
+                    item.setText(col, value)
+                    item.setTextAlignment(col, Qt.AlignCenter)
+                    item.setToolTip(col, status or "%s — %s" % (destination_name(c, self.proposed), value))
+        if self.complete:
+            totals = configured_uefa_totals(on + off, self.proposed)
+            status = _("Configured totals for listed associations: %s") % "  ·  ".join(
+                "%s %s" % (label, total.places) for label, total in zip(("CL", "EL", "ECL"), totals))
+        self.total.setText(status)
+        if self._verified is None:
+            self.preview.clear_proposal(status)
+            self.tabs.setTabText(1, _("Review changes"))
+        else:
+            self.preview.display(on + off, len(on), self.recipe, self.proposed, self.notes, self.complete, self.fl27)
+            self.tabs.setTabText(1, _("Review changes (%d associations)") % self.preview.changed_associations)
+        self.buttons.button(QDialogButtonBox.Ok).setEnabled(self.complete and bool(self.proposal))
+        self.update_controls()
+
+    def confirm(self):
+        if self.complete and self.proposal:
+            if self.tabs.currentWidget() is self.preview:
+                self.accept()
+            else:
+                self.tabs.setCurrentWidget(self.preview)
+
+    def stop_preflight(self, _result):
+        self._closed = True
+        self._validation_timer.stop()
+
+    def start_preflight(self):
+        if self._preflight_running or self._closed:
+            return
+        self._validation_timer.stop()
+        on, off = self.ranking()
+        revision = self._revision
+        recipe, base, context = self.recipe, self._base, self._planner_context
+        self._preflight_running = True
+
+        def current():
+            if not isValid(self) or self._closed:
+                return False
+            self._preflight_running = False
+            if self._revision == revision:
+                return True
+            if not self._validation_timer.isActive():
+                self._validation_timer.start()
+            return False
+
+        def ready(result):
+            if not current():
+                return
+            self._verified = result
+            self.complete = result["complete"]
+            self.proposal = result["changes"] if self.complete else {}
+            self.notes = list(result["notes"])
+            if result["overflow"]:
+                self.notes.append(_("Some fixed access entries still exceed capacity. Review them before retrying."))
+            self.proposed = Q.preview(recipe, result["changes"])
+            self.render_proposal(on, off, _("The proposal still exceeds planner capacity."))
+            self.preflight_text.setPlainText("\n".join(self.preflight_lines(result)))
+            self.preflight_panel.set_open(True)
+
+        def failed(trace):
+            if not current():
+                return
+            self.preflight_text.setPlainText(_("Planner check failed: %s") % trace.strip().splitlines()[-1])
+            self.preflight_panel.set_open(True)
+            self.retry.show()
+            self.render_proposal(on, off, _("Planner validation failed. See Review changes for details."))
+
+        run_job(lambda _progress: apart.uefa_preflight(recipe, on, off, base, *context), ready, failed)
+
+    def preflight_lines(self, plan):
+        from .qualification_presentation import position_name
+        lines = [_("Planner routes are capacity estimates. Season results and first-season rules can change the actual entrants."),
+                 _("The proposal still exceeds planner capacity.") if not plan["complete"] else
+                 _("Checked. Review the routes, then apply the fitted proposal to the draft.") if plan["changes"] else
+                 _("The ranking already matches this draft."),
+                 _("League-phase capacity includes reserved titleholders and inherited access.")]
+        for cup in UEFA_COMPETITIONS:
+            if cup != 2 or self.proposed.get("uecl", True):
+                lines.append(_("%(cup)s: %(direct)d phase places, %(qualifying)d qualifying entrants.")
+                             % dict(cup=destination_name(cup, self.proposed), direct=plan["phase_room"][cup],
+                                    qualifying=plan["qual_room"][cup + W.UCLQ]))
+        for cup, count, phase, spill, overflow in plan["first"]:
+            lines.append(_("%(cup)s first-season list: %(count)d picks, up to %(phase)d in the league phase "
+                           "and up to %(spill)d in qualifying when July rounds are inactive.")
+                         % dict(cup=destination_name(cup, self.proposed), count=count, phase=phase, spill=spill))
+            if overflow:
+                lines.append(_("%d first-season picks exceed the available slots in this scenario.") % overflow)
+        for entries, label in ((plan["reduced"], _("Reduced for capacity")), (plan["overflow"], _("Unresolved access"))):
+            if entries:
+                lines.extend(("", label))
+                lines.extend("%s / %s / %s" % (name, position_name(pos), destination_name(c, self.proposed))
+                             for name, pos, c in entries)
+        transfers = [row for row in plan["routes"] if (row[2] if row[2] < W.UCLQ else row[2] - W.UCLQ) != row[3]]
+        for entries, label in ((transfers, _("Transfers between competitions")), (plan["routes"], _("Planner entry routes"))):
+            if entries:
+                lines.extend(("", label))
+            for name, pos, target, cup, stage in entries:
+                lines.append("%s / %s / %s → %s (%s)" % (
+                    name, position_name(pos), destination_name(target, self.proposed),
+                    destination_name(cup, self.proposed), _("League phase") if stage is None else _(W.QSTAGES[stage])))
+        return lines
+
+
+    def show_breakdown(self):
+        item = self.list.currentItem()
+        if not self.complete or item is None or item.isHidden():
+            return
+        source = item.data(0, Qt.UserRole)
+        dialog = QDialog(self)
+        dialog.setWindowTitle(_("Allocation breakdown"))
+        layout = QVBoxLayout(dialog)
+        title = hint("%s — %s" % (source.country, source.name))
+        title.setTextFormat(Qt.PlainText)
+        layout.addWidget(title)
+        text = QPlainTextEdit()
+        text.setReadOnly(True)
+        text.setAccessibleName(_("Allocation breakdown"))
+        text.setPlainText("\n".join(uefa_breakdown(source, self.proposed, self.fl27)))
+        layout.addWidget(text, 1)
+        buttons = QDialogButtonBox(QDialogButtonBox.Close)
+        buttons.button(QDialogButtonBox.Close).setText(_("Close"))
+        buttons.rejected.connect(dialog.reject)
+        layout.addWidget(buttons)
+        dialog.resize(min(520, self.width()), min(410, self.height()))
+        dialog.exec()
+        dialog.deleteLater()
+
+    def load_flags(self, project):
+        if project is None:
+            return
+        game = getattr(getattr(project, "app", None), "game", None)
+        context = SimpleNamespace(**{key: getattr(game, key, "") for key in ("folder", "sider_dir", "livecpk_dir")})
+        base, world = project.base, self.recipe.get("world", "")
+        countries = {s.country: s.country_id for s in self.sources if s.confederation == 2}
+        custom = {}
+        for league in self.recipe.get("leagues") or []:
+            if league.get("flag") and league.get("country") in countries:
+                custom.setdefault(league["country"], league["flag"])
+
+        def ready(images):
+            if not isValid(self):
+                return
+            icons = {}
+            for name, data in images.items():
+                image = QPixmap()
+                if image.loadFromData(data):
+                    icons[name] = QIcon(image)
+            with QSignalBlocker(self.list):
+                for item in self.list.rows():
+                    name = item.data(0, Qt.UserRole).country
+                    if name in icons:
+                        item.setIcon(1, icons[name])
+                        item.setToolTip(1, name)
+            self.preview.set_flags(icons)
+
+        if countries:
+            run_job(lambda _progress: gamecrest.country_flags(context, base, countries, world, custom),
+                    ready, lambda _trace: None)
 
 
 class QualificationEditor(QWidget):
@@ -442,6 +839,7 @@ class QualificationEditor(QWidget):
             self.own.hide()
             self.legacy_association.hide()
             self.table_host.hide()
+            self.pre_box.hide()
             self.empty_state.hide()
             self.warning.clear()
         self.refresh_summary()
@@ -516,11 +914,15 @@ class QualificationEditor(QWidget):
             self.table.deleteLater()
         rows = Q.editable_rows(source, recipe)
         choices = Q.destinations(source.confederation, recipe)
+        unified = Q.qualifying_cups(source.confederation, True) if source.kind == "league" else ()
         try:
             self.table = EuropeTable(rows, source.clubs, competitions=choices,
                                      cup_winner=source.cup,
                                      position_label="Association rank" if source.kind == "association" else "League position",
-                                     modern=Q.modern(recipe), preserve_legacy=True)
+                                     modern=Q.modern(recipe), preserve_legacy=True,
+                                     preliminary=Q.source_preliminary(source, recipe) if unified else (),
+                                     qualifying=unified if self.fl27 else (),
+                                     saved_preliminary=Q.source_preliminary(source, self.owner.project.recipe) if unified else ())
         except (ValueError, TypeError, IndexError):
             self.table = EuropeTable([], source.clubs, competitions=choices, cup_winner=source.cup, preserve_legacy=True)
             self.warning.setText(_("Malformed stored rows are retained. Remove or replace them explicitly before applying this source."))
@@ -547,7 +949,10 @@ class QualificationEditor(QWidget):
                 w.deleteLater()
         rows = self.table.places() if self.table is not None and source.kind == "league" else []
         key = ("qualification", "pre", source.draft_key[2])
-        places = pre_places(rows, Q.state(self.recipe(), key)[0][1]) if self.fl27 else []
+        cups = set(PRE_CUPS)
+        if Q.qualifying_cups(source.confederation, True):
+            cups.difference_update(Q.QUALIFYING_NAMES)
+        places = pre_places(rows, Q.state(self.recipe(), key)[0][1], cups) if self.fl27 else []
         names = dict(W.COMPETITIONS)
         for i, (p, c, on) in enumerate(places):
             box = QCheckBox("%s → %s" % (_("Cup winner") if p == B.CUP_WINNER else _("Position %d") % p,
@@ -566,7 +971,10 @@ class QualificationEditor(QWidget):
         key = ("qualification", "pre", source.draft_key[2])
         # a seed the saved recipe gives a mark stays, ticked off and on again in the draft
         saved = Q.state(self.owner.project.recipe, key)[0][1] or []
-        marks = pre_marks(self._pre, saved + (Q.state(self.recipe(), key)[0][1] or []))
+        current = Q.state(self.recipe(), key)[0][1] or []
+        marks = pre_marks(self._pre, saved + current)
+        if Q.qualifying_cups(source.confederation, True):
+            marks = Q.merge_preliminary(current, marks, set(PRE_CUPS) - Q.QUALIFYING_NAMES.keys())
         self.owner.set_qualification(key, (bool(marks), marks or None))
 
     def review_linked_association(self):
@@ -607,7 +1015,38 @@ class QualificationEditor(QWidget):
         if source is None or (source.kind != "league" and not self.own.isChecked()):
             return
         rows = self.table.places()
-        self.owner.set_qualification(source.draft_key, (True, rows))
+        if source.kind == "league" and Q.qualifying_cups(source.confederation, True):
+            recipe = self.recipe()
+            changes = {}
+            previous = Q.editable_rows(source, recipe)
+            pairs = Counter(Q.place_key(row) for row in rows)
+            if pairs != Counter(Q.place_key(row) for row in previous):
+                saved = Q.state(self.owner.project.recipe, source.draft_key)[0]
+                if pairs == Counter(Q.place_key(row) for row in saved[1] or []):
+                    changes[source.draft_key] = saved
+                else:
+                    # Keep surviving rows in recipe order, including imported destinations.
+                    retained = []
+                    for row in previous:
+                        pair = Q.place_key(row)
+                        if pairs[pair]:
+                            retained.append(row)
+                            pairs[pair] -= 1
+                    for row in rows:
+                        pair = Q.place_key(row)
+                        if pairs[pair]:
+                            retained.append(row)
+                            pairs[pair] -= 1
+                    changes[source.draft_key] = (True, retained)
+            key = ("qualification", "pre", source.key)
+            current = Q.source_preliminary(source, recipe)
+            marks = Q.merge_preliminary(current, self.table.preliminary_marks(), Q.QUALIFYING_NAMES)
+            if current != marks:
+                changes[key] = (bool(marks), marks or None)
+            if changes:
+                self.owner.set_qualification_batch(changes)
+        else:
+            self.owner.set_qualification(source.draft_key, (True, rows))
         if source.kind == "league":
             self.mount_pre(source)
         self.resize_table()
@@ -631,9 +1070,11 @@ class QualificationEditor(QWidget):
                                     % ", ".join(sorted(str(k[2]) for k in removed)) if removed else "")
         self.removed_notice.setVisible(bool(removed))
         self.discard_removed.setVisible(bool(removed))
-        self.summary.display(allocation_rows(self.sources, recipe, self.conf))
+        routes = (self.owner._plan or {}).get("uefa_routes")
+        self.summary.display(allocation_rows(self.sources, recipe, self.conf, self.fl27, routes),
+                             uefa_routes=self.conf == 2 and self.fl27)
         explanation = Q.inherited_text(self.current_source(), recipe) if self.current_source() else ""
-        self.explanation_text.setText(explanation + "\n\n" + "\n".join(Q.overview(self.sources, recipe, self.conf)))
+        self.explanation_text.setText(explanation + "\n\n" + "\n".join(Q.overview(self.sources, recipe, self.conf, self.fl27)))
         source = self.current_source()
         if source:
             warnings = Q.row_errors(source, Q.effective(source, recipe), recipe)
@@ -665,6 +1106,11 @@ class QualificationEditor(QWidget):
             now = Q.state(recipe, s.draft_key)[0]
             if (bool(now[0]), list(now[1] or []) if now[0] else None) != (want[0], want[1]):
                 out[s.draft_key] = want
+            if s.kind == "league" and Q.qualifying_cups(self.conf, True):
+                marks = Q.source_preliminary(s, recipe)
+                kept = Q.merge_preliminary(marks, [], Q.QUALIFYING_NAMES)
+                if marks != kept:
+                    out[("qualification", "pre", s.key)] = (bool(kept), kept or None)
         return out
 
     def clear_all(self):
@@ -674,9 +1120,10 @@ class QualificationEditor(QWidget):
         if not changes:
             return
         name = self.owner.confederation.currentText()
+        sources = {("league" if kind == "pre" else kind, key) for _, kind, key in changes}
         q = _("Clear every continental place of %s?\n\n%d leagues and associations change: your leagues and the "
               "associations get no places, the game's leagues go back to the game's own places. Nothing changes "
-              "in your world until you press Apply; Discard changes brings the places back.") % (name, len(changes))
+              "in your world until you press Apply; Discard changes brings the places back.") % (name, len(sources))
         if not ask(self, "Clear all places", q):
             return
         self.owner.set_qualification_batch(changes)

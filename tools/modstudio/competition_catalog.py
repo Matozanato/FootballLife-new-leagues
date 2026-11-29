@@ -359,12 +359,24 @@ def information(c, recipe, plan=None):
     return details
 
 
-def plan_summary(recipe, base):
+def plan_summary(recipe, base, fl27=False, *, plan_recipe=None):
     """Use the actual builder on demand, retaining only a tiny display summary."""
     try:
-        plan = B.plan(recipe, base)
-        return {"cups": {c["number"]: {"participants": len(c.get("entry") or []), "groups": c.get("groups", 0)}
-                         for c in plan.get("ccups") or []},
-                "uefa_rounds": sorted(B.qual_rounds(plan))}
+        plan = plan_recipe(recipe) if plan_recipe is not None else B.plan(recipe, base)
+        summary = {"cups": {c["number"]: {"participants": len(c.get("entry") or []), "groups": c.get("groups", 0)}
+                            for c in plan.get("ccups") or []},
+                   "uefa_rounds": sorted(B.qual_rounds(plan))}
+        if fl27:
+            # Fit no rows: inspect the composed access list without changing
+            # any accepted, transferred or overflowing domestic destinations.
+            _retained, access = B.fit_uefa_access(plan, base, fl27, set())
+            summary["uefa_rounds"] = sorted(access["rounds"])
+            summary["uefa_routes"] = {
+                cup: (sum(c == cup and stage is None for _entry, (c, stage) in access["accepted"]),
+                      sum(c == cup and stage is not None for _entry, (c, stage) in access["accepted"]),
+                      sum(c == cup for _entry, (c, _route) in access["overflow"]))
+                for cup in (0, 1, 2)
+            }
+        return summary
     except (B.BuildError, OSError, ValueError, SystemExit) as exc:
         return {"error": str(exc)}

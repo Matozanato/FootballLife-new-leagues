@@ -417,11 +417,12 @@ def q_size(rounds, r):
     return 2 * PLAYOFF if s == 3 or (s == 2 and (c, 3) in rounds) else PLAYOFF
 
 
-def q_room(rounds, r):
+def q_room(rounds, r, active=None):
     """round r's new clubs: its size (sixteen), less half the size of every round that feeds it
     (eight; sixteen from a round of 32)"""
-    return q_size(rounds, r) - sum(q_size(rounds, j) // 2 for j in rounds
-                                   if j != r and (q_up(rounds, j) == r or q_down(rounds, j) == r))
+    active = rounds if active is None else active
+    return max(0, q_size(rounds, r) - sum(q_size(rounds, j) // 2 for j in active
+                                         if j != r and (q_up(active, j) == r or q_down(active, j) == r)))
 
 
 def qual_room(rounds):
@@ -647,7 +648,8 @@ def place_league(e):
     return e[0] if e[1] else e[3]
 
 
-def uefa_places(own, replace=(), uecl=True, rank=None, alias=None, extra=(), rounds=None):
+def uefa_places(own, replace=(), uecl=True, rank=None, alias=None, extra=(), rounds=None,
+                suppress=(), replace_uefa=()):
     """the uefa lines of a world whose own leagues have places: the shipped list and the world's
     places, competition by competition (Champions League first, as fl26swiss hands them out in
     list order), each competition's shipped places before the world's -- except the play-off,
@@ -676,13 +678,23 @@ def uefa_places(own, replace=(), uecl=True, rank=None, alias=None, extra=(), rou
     own = [tuple(int(x) for x in e) for e in own]
     extra = [tuple(int(x) for x in e) for e in extra]
     replace = set(replace)
-    if not own and not replace and not alias and not extra:
+    suppress, replace_uefa = set(suppress), set(replace_uefa)
+    european = set(PLAYOFFS) | {c for c, _ in PLAYOFFS.values()}
+
+    def allowed(entry, blocked):
+        return entry[2] not in european or entry in HOLDERS or place_league(entry) not in blocked
+
+    own = [e for e in own if allowed(e, suppress)]
+    extra = [e for e in extra if allowed(e, suppress)]
+    if not own and not replace and not alias and not extra and not suppress and not replace_uefa:
         return [], {}
     out = []
+    shipped_list = [e for e in shipped_access(alias) if e[0] not in replace
+                    and allowed(e, suppress | replace_uefa)]
     for c, _n in COMPETITIONS:
         if c in UEFA_LINE:
             mine = [e for e in own if e[2] == c]
-            shipped = [e for e in shipped_access(alias) if e[2] == c and e[0] not in replace]
+            shipped = [e for e in shipped_list if e[2] == c]
             if c in PLAYOFFS and rank:
                 out += sorted(mine + shipped, key=lambda e: rank.get(place_league(e), UNRANKED))
             else:

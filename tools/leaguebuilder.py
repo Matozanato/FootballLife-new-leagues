@@ -561,9 +561,9 @@ def use_top_band(game):
 
 
 def use_regions(game, caps=None):
-    """REGION_LAST for this game: 255 when the FL 2027 caps set Install modules puts in it (the
-    pack's fl26caps.fl27.lua, or `caps`) carries the regions step (tools/regions.py), else
-    fl26reg128's 127. A region past 127 under a set without the step would read as region - 128."""
+    """Use the caps set that the planner's game will run. A module pack supplies
+    the set Build installs. A source checkout without a pack uses the set
+    already in the selected Sider. Only the regions parser step permits >127."""
     global REGION_LAST
     REGION_LAST = M.REGION_MAX
     if not (game and is_fl27(game)):
@@ -571,9 +571,11 @@ def use_regions(game, caps=None):
     import regions
     if caps is None:
         try:
-            caps = os.path.join(pack_dir(), "modules", "fl26caps.fl27.lua")
+            modules = os.path.join(pack_dir(), "modules")
         except BuildError:
-            return REGION_LAST
+            caps = os.path.join(siderdir.find(game), "modules", "fl26caps.lua")
+        else:
+            caps = shipped_source(modules, "fl26caps.lua", game)
     if regions.caps_wide(caps):
         REGION_LAST = M.REGION_WIDE
     return REGION_LAST
@@ -1494,13 +1496,14 @@ def has_edits(r):
     lbplayers.SQUAD = SQUAD                # a new club's places: the squads Build makes
     return bool(e.get("leagues") or e.get("clubs") or e.get("competitions") or e.get("swaps")) \
         or lbplayers.has_players(r) \
-        or bool(r.get("game_cups") or r.get("game_europe") or r.get("conmebol_associations") or r.get("uefa_seed")
+        or bool(r.get("game_cups") or r.get("game_europe") or r.get("conmebol_associations") or r.get("uefa_seed") or r.get("uefa_suppressed") or r.get("uefa_replaced")
                 or r.get("preseason_cups") or r.get("ccup_names") or r.get("ccup_logos")
                 or any((r.get("europe_first") or {}).values())
                 or r.get("uecl_name") or r.get("uecl_logo") or r.get("caf_super_cup_logo")
                 or r.get("samerica_super_cup_logo") or r.get("samerica_super_cup_first")
                 or r.get("saudi_august") or r.get("game_seasons") or r.get("editable_kits") or r.get("squad") or r.get("country_order")
                 or r.get("conmebol") or r.get("continental_emblems") or r.get("confederation_logos")) \
+        or league_navigation(r) == "classic" \
         or r.get("uecl") is False or r.get("caf_super_cup") is False or r.get("samerica_super_cup") is False
 
 
@@ -1635,12 +1638,12 @@ def game_others(base, leagues):
 # order of the League list, NewLife's bookkeeping, what came from which league package): the plan
 # keeps them as the recipe had them ("settings"), so recipe_from_plan gives them back exactly and a
 # world made editable again builds the same (0.2.4, editing a ready world)
-RECIPE_SETTINGS = ("game_europe", "uefa_seed", "uefa_rank", "europe_first", "game_cups", "preseason_cups",
+RECIPE_SETTINGS = ("game_europe", "uefa_seed", "uefa_rank", "uefa_off", "uefa_suppressed", "uefa_replaced", "europe_first", "game_cups", "preseason_cups",
                    "ccup_names", "ccup_logos", "caf_super_cup", "caf_super_cup_logo", "cup_draw",
                    "country_order", "game_seasons", "saudi_august", "newlife_ids", "newlife_game",
                    "league_order", "packs", "conmebol", "conmebol_associations", "samerica_super_cup",
                    "samerica_super_cup_logo", "samerica_super_cup_first", "sudamericana_calendar",
-                   "continental_emblems", "confederation_logos",
+                   "continental_emblems", "confederation_logos", "in_game_league_navigation",
                    "id_retire", "pack_version", "id_lineage",    # idledger.py: the ids that may go, the version name
                    "id_not_lineages", "id_ledger",   # id_ledger: absolute (idledger.absolute_ledger), review 3
                    "id_tables",       # the zip of the version shared last, for its rows (rowkeep.prev_rows)
@@ -1815,6 +1818,12 @@ def recipe_from_plan(pl, base):
             rec.pop(idledger.TABLES_KEY)      # the same for the zip of the version before (export: source/...)
     else:
         rec.update(settings_from_plan(pl, base))
+    # Older or hand-edited plans can carry the original emblem maps at the top level.
+    for key in ("confederation_logos", "continental_emblems"):
+        if key not in rec and pl.get(key):
+            rec[key] = copy.deepcopy(pl[key])
+    if "in_game_league_navigation" not in rec and league_navigation(pl) == "classic":
+        rec["in_game_league_navigation"] = "classic"
     # every NewLife club keeps the world id it was built with, whatever is added or taken out
     # in front of it (newlife_tids); a pin of a club no longer in the world stays as it was
     nlt = next((p["newlife_tid"] for p in (pl.get("leagues") or []) + (pl.get("others") or [])
@@ -4158,6 +4167,7 @@ def plan(recipe, base, prev=None):
             "uecl_logo": recipe.get("uecl_logo") or None,
             "continental_emblems": copy.deepcopy(recipe.get("continental_emblems") or {}),
             "confederation_logos": dict(recipe.get("confederation_logos") or {}),   # FL 2027 (confgroups)
+            "in_game_league_navigation": league_navigation(recipe),
             "uecl_name": (recipe.get("uecl_name") or "").strip() or None,
             "game_europe": ge, "game_replace": gr, "game_names": gn, "season_sums": ssums,
             "association_access": aaccess,
@@ -4167,6 +4177,7 @@ def plan(recipe, base, prev=None):
             "modern_libertadores_access": access_recipe.get("_modern_libertadores_access"),
             "suda_first": suda_first,
             "uefa_seed": uefa_seed(recipe, out, regrow, region_of_cid),
+            **uefa_access_sources(recipe, out, regrow, region_of_cid),
             "assoc_rank": assoc_rank(out, base, access_alias(regrow)),
             "access_alias": access_alias(regrow),
             "away_leagues": away_leagues(prev, names + sorted(used)),   # a renamed league's old name is its own
@@ -5175,6 +5186,27 @@ def assoc_rank(leagues, base, alias=None):
         if p.get("europe") and p.get("rid"):
             rank[p["rid"]] = uefakey.default_rank(mkflags.title((cty.get(p.get("country")) or ("", None))[0] or ""))
     return {str(r): n for r, n in rank.items()}
+
+
+def uefa_access_sources(recipe, leagues, regrow, regions):
+    """Map ranking source keys to the same access regulations used by game_europe."""
+    ids = {str(L["name"]): L["rid"] for L in leagues}
+    for field in ("uefa_rank", "uefa_off", "uefa_suppressed", "uefa_replaced"):
+        for key in recipe.get(field) or []:
+            if isinstance(key, str) and key.startswith("g") and key[1:].isdecimal():
+                rid = int(key[1:])
+                if rid in regrow:
+                    ids[key] = access_reg(rid, regrow, regions)
+    result = {}
+    if "uefa_suppressed" in recipe or "uefa_replaced" in recipe:
+        result["uefa_sources"] = {k: ids[k] for k in (recipe.get("uefa_rank") or []) if k in ids}
+        for field in ("uefa_suppressed", "uefa_replaced"):
+            result[field] = sorted({ids[k] for k in recipe.get(field) or [] if k in ids})
+    return result
+
+
+def uefa_access_options(pl):
+    return {"suppress": pl.get("uefa_suppressed") or (), "replace_uefa": pl.get("uefa_replaced") or ()}
 
 
 def place_rank(pl):
@@ -6276,7 +6308,7 @@ def describe(pl, base=None, game=None):
         lines.append("  %s qualifying: %s" % ("July and August" if july else "August", fl26world.rounds_text(rounds)))
     listed, over = fl26world.uefa_places(all_places(pl), pl.get("game_replace") or [], bool(pl.get("uecl")),
                                          place_rank(pl), pl.get("access_alias"),
-                                         **({"extra": q1extra, "rounds": rounds} if july else {}))
+                                         **({"extra": q1extra, "rounds": rounds} if july else {}), **uefa_access_options(pl))
     # the counter (pepponeee 29.10.): each league phase's places against the clubs it takes
     count = fl26world.europe_count([e[2] for e in listed or fl26world.SHIPPED_ACCESS], bool(pl.get("uecl")),
                                    rounds if july else None)
@@ -7629,7 +7661,7 @@ def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=
     uefa, over = fl26world.uefa_places(all_places(pl),
                                        pl.get("game_replace") or [], bool(pl.get("uecl")), place_rank(pl),
                                        pl.get("access_alias"),
-                                       **({"extra": q1extra, "rounds": rounds} if (0, 3) in rounds else {}))
+                                       **({"extra": q1extra, "rounds": rounds} if (0, 3) in rounds else {}), **uefa_access_options(pl))
     names = dict(fl26world.COMPETITIONS)
     for c, (n, room) in sorted(over.items()):
         log("  NOTE: %s has %d places listed for %d clubs; the last %d get none"
@@ -7990,7 +8022,7 @@ def input_keys(pl, base, game):
     it. A kit key inside a club's edits counts in all three keys (a full Build, never fewer)."""
     import hashlib
     skip = ("prev_teams", "prev_names", "prev_cup_ids", "prev_clubs", "retired_tids", "prev_club_keys", "id_spent",
-            "id_notes", "prev_swaps", "id_check")
+            "id_notes", "prev_swaps", "id_check", CONF_KEPT)
 
     def strip(v, sk):
         if isinstance(v, dict):
@@ -8139,6 +8171,7 @@ def pictures_only(pl, base, game, out, key, log=print, key_nokits=None, key_nost
         stads = True                       # 27.11.2026: stadiums changed, kits maybe too
         kits = not same_kits(pl, built)
     carry_pictures(pl, built)              # the same plan but for its pictures: the last Build's ids
+    conf_logos_kept(built, out)
     if kits and not carry_kits(pl, built):
         return full("the leagues are not the last Build's")
     if stads:
@@ -8899,16 +8932,26 @@ def libertadores_qualifying(pl, root, db, log=print):
 
     return lines
 
-def qual_rounds(pl):
+def uefa_country_table(base):
+    import mkflags
+    if not base:
+        return {}
+    try:
+        return mkflags.countries(mkflags.table("Country", [base]))
+    except (OSError, ValueError, SystemExit):
+        return {}
+
+
+def qual_rounds(pl, own=None):
     """the August qualifying rounds the world gets (fl26world.pick_rounds): as many as the European
     places it lists fill -- the play-offs alone with the game's own places"""
-    uefa, _over = fl26world.uefa_places(all_places(pl),
+    uefa, _over = fl26world.uefa_places(all_places(pl) if own is None else own,
                                         pl.get("game_replace") or [], bool(pl.get("uecl")), place_rank(pl),
-                                        pl.get("access_alias"))
+                                        pl.get("access_alias"), **uefa_access_options(pl))
     return fl26world.pick_rounds(uefa, bool(pl.get("uecl")))
 
 
-def q1_tail(pl, base, uefa):
+def q1_tail(pl, base, uefa, countries=None):
     """FL 2027's first qualifying round (mato 06.11., notes/uefa-q1-srpanj.md): every UEFA
     association in (mato: "svi savezi"). The champions of the world's new top divisions in UEFA
     countries (uefakey.DEFAULT_ORDER: Russia left out) that have no European place in the uefa
@@ -8916,10 +8959,7 @@ def q1_tail(pl, base, uefa):
     qualifying places (regulation, 1, 10, 0) for uefa_places' extra"""
     import mkflags
     import uefakey
-    try:
-        cty = mkflags.countries(mkflags.table("Country", [base]))
-    except SystemExit:
-        return []
+    cty = uefa_country_table(base) if countries is None else countries
     name = lambda c: mkflags.title((cty.get(c) or ("", None))[0] or "")
     country = {p["rid"]: name(p.get("country")) for p in pl["leagues"] if p.get("rid")}
     country.update(fl26world.ACCESS_COUNTRY)
@@ -8927,7 +8967,7 @@ def q1_tail(pl, base, uefa):
     tail, seen = [], set()
     for p in pl["leagues"]:
         n = country.get(p.get("rid"))
-        if (not p.get("rid") or p.get("above") or p.get("exhibition") or n not in uefakey.DEFAULT_ORDER
+        if (not p.get("rid") or p["rid"] in (pl.get("uefa_suppressed") or ()) or p.get("above") or p.get("exhibition") or n not in uefakey.DEFAULT_ORDER
                 or n in placed or n in seen):
             continue
         seen.add(n)
@@ -8935,7 +8975,7 @@ def q1_tail(pl, base, uefa):
     return [(rid, 1, fl26world.UCLQ, 0) for _n, rid in sorted(tail)]
 
 
-def europe_rounds(pl, base, game):
+def europe_rounds(pl, base, game, *, fl27=None, countries=None, own=None):
     """the qualifying rounds of the world being built and the Champions League qualifying places
     added for them: (rounds, extra). FL 2027: Prijedlog C with the wide Conference League
     (fl26world.CW_CONFIG) when the world's places with q1_tail fill it, else Prijedlog C
@@ -8945,23 +8985,60 @@ def europe_rounds(pl, base, game):
     access list's regulations the tables do not have in their places (access_alias: FL 2027's
     Belgium, 115 for 155) -- counted without, Belgium's shipped places stood next to the recipe's
     own for 115 and C looked filled by three Champions League places more than it was"""
-    if game and is_fl27(game) and pl.get("uecl"):
-        args = (all_places(pl), pl.get("game_replace") or [], True, place_rank(pl), pl.get("access_alias"))
-        uefa, _over = fl26world.uefa_places(*args)
-        extra = q1_tail(pl, base, uefa or fl26world.SHIPPED_ACCESS)
+    if (bool(game and is_fl27(game)) if fl27 is None else fl27) and pl.get("uecl"):
+        args = (all_places(pl) if own is None else own, pl.get("game_replace") or [],
+                True, place_rank(pl), pl.get("access_alias"))
+        opts = uefa_access_options(pl)
+        uefa, _over = fl26world.uefa_places(*args, **opts)
+        extra = (q1_tail(pl, base, uefa or fl26world.SHIPPED_ACCESS) if countries is None else
+                 q1_tail(pl, base, uefa or fl26world.SHIPPED_ACCESS, countries))
         qw = fl26world.CW_CONFIG
-        with_tail, _over = fl26world.uefa_places(*args, extra=extra, rounds=qw)
+        with_tail, _over = fl26world.uefa_places(*args, extra=extra, rounds=qw, **opts)
         if fl26world.pick_rounds_cw(with_tail):
             return list(qw), extra
         qc = fl26world.C_CONFIG
-        with_tail, _over = fl26world.uefa_places(*args, extra=extra, rounds=qc)
+        with_tail, _over = fl26world.uefa_places(*args, extra=extra, rounds=qc, **opts)
         if fl26world.pick_rounds_c(with_tail):
             return list(qc), extra
         q1 = fl26world.Q1_CONFIG
-        with_tail, _over = fl26world.uefa_places(*args, extra=extra, rounds=q1)
+        with_tail, _over = fl26world.uefa_places(*args, extra=extra, rounds=q1, **opts)
         if fl26world.pick_rounds_q1(with_tail):
             return list(q1), extra
-    return qual_rounds(pl), []
+    return qual_rounds(pl, own), []
+
+
+def fit_uefa_access(pl, base, fl27, managed):
+    """Read-only capacity fitting over this plan's UEFA rows and actual format selector.
+
+    `managed` contains the (regulation, position, destination) generated by the
+    ranking. Everything else stays in the access list as a fixed reservation.
+    """
+    import uefakey
+    W = fl26world
+    countries = uefa_country_table(base) if fl27 else {}
+    order = list(pl.get("uefa_sources", {}).values())
+    seeded = all_places(pl)
+    key = lambda e: (W.place_league(e), e[1])
+    mutable = {key(e): e[2] for e in seeded if (*key(e), e[2]) in managed}
+    if len(mutable) != len(managed):
+        raise BuildError("A ranked UEFA place could not be resolved to a unique planner entry")
+    initial = set(mutable)
+    uecl = bool(pl.get("uecl"))
+
+    def compose(rows):
+        own = [e for e in seeded if key(e) not in initial or e[2] != mutable[key(e)] or key(e) in rows]
+        rounds, extra = europe_rounds(pl, base, None, fl27=fl27, countries=countries, own=own)
+        args = (own, pl.get("game_replace") or [], uecl, place_rank(pl), pl.get("access_alias"))
+        options = uefa_access_options(pl)
+        effective, _ = W.uefa_places(*args, extra=extra, rounds=rounds, **options)
+        if not effective:
+            effective = W.SHIPPED_ACCESS
+        accepted, overflow = uefakey.capacity_routes(effective, rounds, uecl)
+        return {"rounds": rounds, "accepted": accepted, "overflow": overflow,
+                "phase_room": W.direct_room(effective, rounds), "qual_room": W.qual_room(rounds)}
+
+    fitted, routes = uefakey.fit_capacity(mutable, order, compose)
+    return fitted, routes
 
 
 def europe(root, db, log=print, uecl=True, name=None, rounds=(), avoid=()):
@@ -9292,14 +9369,45 @@ CONFNAME_UPPER = {"usa", "us", "dpr", "dr"}   # country_ids' title case: "Usa" i
 CONF_EMBLEM_CID = 9900
 
 
-def conf_logos(pl):
-    """{group: picture} of the recipe's confederation logos whose file is there, or whose emblem
-    the world built before has (conf_logos_kept), FL 2027 only"""
+def league_navigation(recipe):
+    """Classic is opt-in. Omitted and older settings use the grouped view."""
+    return "classic" if recipe.get("in_game_league_navigation") == "classic" else "grouped"
+
+
+def conf_logo_defaults():
+    """Optional pack artwork. Custom worlds and builds work without this folder."""
+    try:
+        root = os.path.join(pack_dir(), "confederation-logos")
+    except BuildError:
+        return {}
+    defaults = {}
+    for name in CONF_GROUP_NAMES:
+        path = os.path.join(root, name + ".png")
+        if os.path.isfile(path):
+            defaults[name] = {"default": path}
+            for mode in ("dark", "light"):
+                variant = os.path.join(root, "%s_%s.png" % (name, mode))
+                if os.path.isfile(variant):
+                    defaults[name][mode] = variant
+    return defaults
+
+
+def conf_logos(pl, defaults=None):
+    """{group: source} for FL27. A saved override may refer to the world's built copy."""
     if not FL27:
         return {}
+    if defaults is None:
+        defaults = conf_logo_defaults()
     have, kept = pl.get("confederation_logos") or {}, pl.get(CONF_KEPT) or ()
-    return {g: have[nm] for g, nm in enumerate(CONF_GROUP_NAMES)
-            if have.get(nm) and (os.path.isfile(have[nm]) or nm in kept)}
+    logos = {}
+    for g, name in enumerate(CONF_GROUP_NAMES):
+        path = have.get(name)
+        if path:
+            if os.path.isfile(path) or name in kept:
+                logos[g] = path
+        elif name in defaults:
+            logos[g] = defaults[name]["default"]
+    return logos
 
 
 CONF_KEPT = "_confederation_logos_kept"
@@ -9331,7 +9439,7 @@ def confgroups_lines(pl, base, confed):
     group). `cups` are a group's continental cups and the Club World Cup, what Competition Info
     shows on the confederation's right side (mato 08.11.: "za europu ... ucl, uel ... i klupski
     spk"), not the game's International Champions Cups."""
-    if not FL27:
+    if not FL27 or league_navigation(pl) == "classic":
         return []
     fids = dict(country_ids(base))
     named = {nm: c for _r, nm, c in SHIPPED_REGIONS if nm}
@@ -10085,15 +10193,23 @@ def picture_jobs(pl, base, log=print, gone=None, missing=None):
             continue
         job("league_logo", logo_files(cid), cid, name, have_picture(logo, name, log, "logo", "drawn emblem",
                                                                     gone, logo_files(cid)))
-    for g, logo in sorted(conf_logos(pl).items()):
+    conf_defaults = conf_logo_defaults() if FL27 else {}
+    conf_sources = conf_logos(pl, conf_defaults)
+    for g, logo in sorted(conf_sources.items()):
         cid = CONF_EMBLEM_CID + g
         job("league_logo", logo_files(cid), cid, CONF_GROUP_NAMES[g],
             have_picture(logo, CONF_GROUP_NAMES[g], log, "logo", "drawn emblem", gone, logo_files(cid)))
     # Background-specific overlays run after default emblems, including generated helpers.
     import continental_emblems as E
-    variants = pl.get(E.ROOT) or {}
+    variants = dict(pl.get(E.ROOT) or {})
+    for g in conf_sources:
+        name = CONF_GROUP_NAMES[g]
+        if name in conf_defaults and not (pl.get("confederation_logos") or {}).get(name):
+            source = E.key("conf", name)
+            variants[source] = {**{m: conf_defaults[name][m] for m in E.MODES if m in conf_defaults[name]},
+                                **(variants.get(source) or {})}
     if variants:
-        native = E.native_ids(base)
+        native = E.native_ids(base) if any(k.startswith("game:") for k in variants) else ()
         targets = {E.key("game", cid): [cid] for cid in native}
         targets.update({E.key("generated", c["number"]): [c["cid"]]
                         for c in pl.get("ccups") or [] if c.get("cid")})
@@ -10101,7 +10217,7 @@ def picture_jobs(pl, base, log=print, gone=None, missing=None):
             targets["uecl"] = [UECL_CID]
         # the confederation rows of Select Team (fl26confgroups, FL 2027): their logos too, black
         # lettering (UEFA, AFC, Concacaf) was gone on the dark background (Vicentico 10.11.)
-        targets.update({E.key("conf", CONF_GROUP_NAMES[g]): [CONF_EMBLEM_CID + g] for g in conf_logos(pl)})
+        targets.update({E.key("conf", CONF_GROUP_NAMES[g]): [CONF_EMBLEM_CID + g] for g in conf_sources})
         for code, source in ((SAM_FIRST_CODE, E.key("generated", SUDAM)),
                              (SPO_CODE, E.key("generated", SUDAM)),
                              (LIBQ_CODE, E.key("game", GAME_LIBERTADORES))):

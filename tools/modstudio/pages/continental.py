@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QComboBox,
                               QLayout)
 
 import leaguebuilder as B
+from .. import apart
 from .. import competition_catalog as C
 from .. import competition_guides as G
 from .. import qualification_data as Q
@@ -441,6 +442,8 @@ class ContinentalEditor(QWidget):
             return
         generation, owner, base = self._generation, self.project.recipe, self.project.base
         recipe = C.preview_recipe(owner, self.changes(), self.competitions)
+        context = apart.planning_context(self.project)
+        uefa = self.confederation.currentData() == 2
         self._checking = True
         self.check_plan.setEnabled(False)
         self.plan_note.setText(_("Checking the current competition plan..."))
@@ -449,14 +452,20 @@ class ContinentalEditor(QWidget):
             if not isValid(self):
                 return
             self._checking = False
-            if owner is self.project.recipe and base == self.project.base and generation == self._generation:
+            if (owner is self.project.recipe and base == self.project.base and generation == self._generation
+                    and context == apart.planning_context(self.project)):
                 self._plan = result
                 self.plan_note.setText(_("Plan checked for the current values. Nothing was built or saved."))
             else:
                 self.plan_note.setText(_("Values changed while checking. Check the plan again for current information."))
             self.refresh_information()
 
-        run_job(lambda _progress: C.plan_summary(recipe, base), done,
+        def check(_progress):
+            if uefa:
+                return apart.uefa_plan_summary(recipe, base, *context)
+            return C.plan_summary(recipe, base)
+
+        run_job(check, done,
                 lambda tb: done({"error": tb.strip().splitlines()[-1]}))
 
     def apply(self, recipe):

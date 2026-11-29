@@ -316,3 +316,95 @@ if __name__ == "__main__":
     print("\n".join(table(Ls, tiers)))
     print(collections.Counter(c for v in pl.values() for _p, c in v))
     print("\n".join(notes))
+
+
+def capacity_routes(entries, rounds, uecl):
+    """Static access-order slots for an ordinary summer, before clubs/results are known.
+
+    Routes are (competition, stage), with None as the league-phase stage.
+    A missing stage for a rejected row is expressed separately, in the overflow list.
+    """
+    import fl26world as W
+    direct = W.direct_room(entries, rounds)
+    qualifying = {r: W.q_room(rounds, r) for r in rounds}
+    european = set(W.PLAYOFFS) | set(direct)
+    accepted, overflow = [], []
+    for entry in entries:
+        target = entry[2]
+        if target not in european or (not uecl and target in (2, W.UECLQ)):
+            continue
+        explicit = target in W.PLAYOFFS
+        competition = W.PLAYOFFS[target][0] if explicit else target
+        if not explicit and direct[competition]:
+            direct[competition] -= 1
+            accepted.append((entry, (competition, None)))
+            continue
+        destinations = [competition]
+        if explicit and competition == 1 and (2, 3) in qualifying and not W.c_world(rounds):
+            destinations.append(2)
+        actual = next(((c, stage) for c in destinations for stage in range(len(W.QSTAGES))
+                       if qualifying.get((c, stage), 0)), None)
+        if actual is None:
+            # A Q1-mode Europa entry with no slot left competes for Conference room.
+            overflow.append((entry, (destinations[-1], "qualifying" if explicit or any(
+                c == competition for c, _ in qualifying) else "phase")))
+        else:
+            qualifying[actual] -= 1
+            accepted.append((entry, actual))
+    return accepted, overflow
+
+
+def fit_capacity(rows, source_order, compose):
+    """Fit ranked rows using a caller that recomposes the real planner list.
+
+    Delete additional league entries first, then cup winners, then champions.
+    Recompose after every removal, as participation can change the format.
+    Finally retry the removed rows strongest-first, retaining only feasible additions.
+    `rows` maps (source regulation, domestic position) to a configured target.
+    """
+    import fl26world as W
+    rank = {rid: i for i, rid in enumerate(source_order)}
+    def priority(key):
+        rid, pos = key
+        # The cup winner (position zero) is an independent domestic entry.
+        return (0 if pos == 1 else 1 if pos == 0 else 2, rank[rid], pos)
+
+    initial = dict(rows)
+    active = dict(rows)
+    dropped = []
+    routes = compose(active)
+    while routes["overflow"]:
+        crowded = {slot for _, slot in routes["overflow"]}
+        contenders = {(W.place_league(e), e[1]) for e, _ in routes["overflow"] if e not in W.HOLDERS}
+        contenders.update((W.place_league(e), e[1]) for e, (c, stage) in routes["accepted"]
+                          if e not in W.HOLDERS and
+                          (c, "phase" if stage is None else "qualifying") in crowded)
+        mutable = contenders & active.keys()
+        if not mutable:
+            break
+        key = max(mutable, key=priority)
+        dropped.append(key)
+        del active[key]
+        routes = compose(active)
+    if not routes["overflow"]:
+        for key in sorted(dropped, key=priority):
+            test = dict(active)
+            test[key] = initial[key]
+            result = compose(test)
+            if not result["overflow"]:
+                active, routes = test, result
+    return active, routes
+
+
+def first_season_slots(picks, rounds, direct, uecl):
+    """Upper bounds for valid first-season picks with July rounds inactive."""
+    import fl26world as W
+    active = [r for r in rounds if r[1] < len(W.QSTAGES) - 1]
+    room = {c: sum(W.q_room(rounds, r, active) for r in active if r[0] == c) for c in direct}
+    result = []
+    for c, refs in enumerate(picks[:3]):
+        if refs and (c != 2 or uecl):
+            phase = min(len(refs), direct[c])
+            qualifying = min(len(refs) - phase, room[c])
+            result.append((c, len(refs), phase, qualifying, len(refs) - phase - qualifying))
+    return result

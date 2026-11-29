@@ -3,9 +3,10 @@ in the order they are dragged into.  The one picked is edited on the right: a le
 in the game's leagues panel, a league of ours with the league window."""
 import unicodedata
 
-from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtCore import QSignalBlocker, Qt, QTimer, Signal
 from PySide6.QtGui import QBrush, QColor, QPixmap
-from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QHBoxLayout, QLabel, QLineEdit, QMenu,
+from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QDialog, QDialogButtonBox, QHeaderView,
+                               QHBoxLayout, QLabel, QLineEdit, QMenu, QPlainTextEdit,
                                QPushButton, QSplitter, QStackedWidget, QToolButton, QTreeWidget,
                                QTreeWidgetItem, QVBoxLayout, QWidget, QFormLayout, QGridLayout, QScrollArea,
                                QTableWidget, QTableWidgetItem)
@@ -13,11 +14,12 @@ import fl26world
 import leaguebuilder as B
 
 from ..i18n import _
-from ..project import OTHERS
+from ..project import OTHERS, is_27
 from ..ui import hint, row, in_steps, next_turn
 from .. import anim, theme
 from .builder import (BuilderPage, GameLeagues, fmt_text, europe_text, tier_of, pixmap, others_labels,
-                      built_plan, built_league, select_team_text, place_box)
+                      built_plan, built_league, select_team_text, place_box,
+                      apply_league_removal, plan_league_removal)
 
 CONTINENTS = ((2, "Europe"), (3, "Asia"), (4, "South America"), (5, "Africa"),
               (6, "North and Central America"), (7, "Oceania"), (0, "Other"))
@@ -126,6 +128,240 @@ class LeagueTree(QTreeWidget):
         self.moved.emit()
 
 
+class RemoveLeaguesDialog(QDialog):
+    """Select custom leagues and review the proposed recipe changes before committing."""
+    def __init__(self, page):
+        super().__init__(page)
+        self.project = page.project
+        self.country_search = page.country_search
+        self.selected = set()
+        self.changes = {}
+        self.expanded_before_search = None
+        self.setWindowTitle(_("Remove leagues..."))
+
+        self.steps = QStackedWidget()
+        layout = QVBoxLayout(self)
+        layout.addWidget(self.steps, 1)
+        picker = QWidget()
+        pick_layout = QVBoxLayout(picker)
+        pick_layout.setContentsMargins(0, 0, 0, 0)
+        self.steps.addWidget(picker)
+        self.search = QLineEdit()
+        self.search.setPlaceholderText(_("Find a league or country..."))
+        self.search.setAccessibleName(self.search.placeholderText())
+        self.search.setClearButtonEnabled(True)
+        pick_layout.addWidget(self.search)
+
+        self.tree = QTreeWidget()
+        labels = [label.upper() for label in (_("League"), _("Division"), _("Country"))]
+        self.tree.setHeaderLabels(labels)
+        self.tree.setHeaderHidden(True)
+        self.tree.setUniformRowHeights(True)
+        self.tree.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
+
+        # The labels are the first row so they leave the viewport with the leagues.
+        columns = QTreeWidgetItem(self.tree, labels)
+        columns.setFlags(Qt.ItemIsEnabled)
+        for col in range(3):
+            columns.setBackground(col, QBrush(QColor(theme.HEAD_BG)))
+            columns.setForeground(col, QBrush(QColor(theme.HEAD_FG)))
+        columns.setTextAlignment(1, Qt.AlignCenter)
+
+        widths = self.tree.header()
+        widths.setSectionResizeMode(0, QHeaderView.Stretch)
+        widths.setSectionResizeMode(1, QHeaderView.Fixed)
+        widths.setSectionResizeMode(2, QHeaderView.Fixed)
+        widths.setStretchLastSection(False)
+        widths.resizeSection(1, max(54, self.tree.fontMetrics().horizontalAdvance(columns.text(1)) + 16))
+        widths.resizeSection(2, 170)
+        pick_layout.addWidget(self.tree, 1)
+        self.select_visible = QPushButton(_("Select visible"))
+        self.deselect_all = QPushButton(_("Deselect all"))
+        self.counter = QLabel()
+        pick_layout.addWidget(row(self.select_visible, self.deselect_all, "stretch", self.counter, stretch=False))
+        groups = {}
+        continent_names = dict(CONTINENTS)
+        for L in sorted(self.project.recipe["leagues"], key=lambda L: (fold(L.get("country")), fold(L["name"]))):
+            if not L.get("others"):
+                country = L.get("country", "")
+                continent = self.project.confeds.get(country, 0)
+                tier = tier_of(self.project, L.get("above"))
+                division = f"D{tier}" if tier is not None else "—"
+                groups.setdefault(continent if continent in continent_names else 0, []).append(
+                    (L["name"], division, country))
+        self.groups = []
+        for code, label in CONTINENTS:
+            if code not in groups:
+                continue
+            group = QTreeWidgetItem(self.tree, [_(label)])
+            group.setFirstColumnSpanned(True)
+            group.setToolTip(0, _("Select matching leagues in this continent"))
+            group.setCheckState(0, Qt.Unchecked)
+            group.setExpanded(True)
+            self.groups.append(group)
+            for name, division, country in groups[code]:
+                item = QTreeWidgetItem(group, [name, division, country])
+                item.setTextAlignment(1, Qt.AlignCenter)
+                if division == "—":
+                    item.setToolTip(1, _("Division could not be resolved"))
+                item.setToolTip(0, name)
+                item.setToolTip(2, country)
+                item.setCheckState(0, Qt.Unchecked)
+        self.empty = hint("")
+        pick_layout.insertWidget(1, self.empty)
+
+        review = QWidget()
+        review_layout = QVBoxLayout(review)
+        review_layout.setContentsMargins(0, 0, 0, 0)
+        self.summary = hint("")
+        self.details = QPlainTextEdit()
+        self.details.setReadOnly(True)
+        self.details.setAccessibleName(_("Removal details"))
+        review_layout.addWidget(self.summary)
+        review_layout.addWidget(self.details, 1)
+        self.steps.addWidget(review)
+
+        buttons = QDialogButtonBox(QDialogButtonBox.Cancel)
+        buttons.button(QDialogButtonBox.Cancel).setText(_("Cancel"))
+        self.review = buttons.addButton(_("Review removal"), QDialogButtonBox.ActionRole)
+        self.review.setObjectName("primary")
+        self.back = buttons.addButton(_("Back"), QDialogButtonBox.ActionRole)
+        self.confirm = buttons.addButton(_("Remove"), QDialogButtonBox.DestructiveRole)
+        self.confirm.setObjectName("danger")
+        for button in (self.select_visible, self.deselect_all, self.review, self.back, self.confirm):
+            button.setAutoDefault(False)
+        buttons.rejected.connect(self.reject)
+        self.confirm.clicked.connect(self.accept)
+        self.review.clicked.connect(self.show_review)
+        self.back.clicked.connect(lambda: self.show_step(picker))
+        layout.addWidget(buttons)
+
+        self.search.textChanged.connect(self.filter)
+        self.tree.itemChanged.connect(self.check)
+        self.tree.itemExpanded.connect(lambda _: self.update_selection())
+        self.tree.itemCollapsed.connect(lambda _: self.update_selection())
+        self.select_visible.clicked.connect(self.check_visible)
+        self.deselect_all.clicked.connect(self.clear_selection)
+        self.show_step(picker)
+        self.filter("")
+        room = self.screen().availableGeometry()
+        self.resize(min(660, int(room.width() * 0.92)), min(540, int(room.height() * 0.88)))
+        self.search.setFocus()
+
+    @staticmethod
+    def matching(group):
+        return [group.child(i) for i in range(group.childCount()) if not group.child(i).isHidden()]
+
+    def filter(self, text):
+        query = fold(text.strip())
+        matches_country = self.country_search(query) if query else None
+        with QSignalBlocker(self.tree):
+            if query and self.expanded_before_search is None:
+                self.expanded_before_search = [group.isExpanded() for group in self.groups]
+            for index, group in enumerate(self.groups):
+                shown = False
+                for i in range(group.childCount()):
+                    item = group.child(i)
+                    matches = not query or query in fold(item.text(0)) or matches_country(item.text(2))
+                    item.setHidden(not matches)
+                    shown |= matches
+                group.setHidden(not shown)
+                if query and shown:
+                    group.setExpanded(True)
+                elif not query and self.expanded_before_search is not None:
+                    group.setExpanded(self.expanded_before_search[index])
+            if not query:
+                self.expanded_before_search = None
+        self.empty.setText(_("No matching leagues.") if self.groups else _("No custom leagues to remove."))
+        self.empty.setVisible(all(group.isHidden() for group in self.groups))
+        self.update_selection()
+
+    def check(self, item, column):
+        if column != 0:
+            return
+        names = {child.text(0) for child in self.matching(item)} if item.parent() is None else {item.text(0)}
+        if item.checkState(0) == Qt.Unchecked:
+            self.selected.difference_update(names)
+        else:
+            self.selected.update(names)
+        self.update_selection()
+
+    def check_visible(self):
+        self.selected.update(item.text(0) for group in self.groups if group.isExpanded() and not group.isHidden()
+                             for item in self.matching(group))
+        self.update_selection()
+
+    def clear_selection(self):
+        self.selected.clear()
+        self.update_selection()
+
+    def update_selection(self):
+        unchecked_visible = False
+        with QSignalBlocker(self.tree):
+            for group in self.groups:
+                checked = visible = 0
+                for i in range(group.childCount()):
+                    item = group.child(i)
+                    on = item.text(0) in self.selected
+                    item.setCheckState(0, Qt.Checked if on else Qt.Unchecked)
+                    if not item.isHidden():
+                        visible += 1
+                        checked += on
+                state = Qt.Unchecked if not checked else Qt.Checked if checked == visible else Qt.PartiallyChecked
+                group.setCheckState(0, state)
+                unchecked_visible |= group.isExpanded() and not group.isHidden() and checked < visible
+        self.counter.setText(_("%d selected") % len(self.selected))
+        self.select_visible.setEnabled(unchecked_visible)
+        self.deselect_all.setEnabled(bool(self.selected))
+        self.review.setEnabled(bool(self.selected))
+
+    def show_step(self, widget):
+        self.steps.setCurrentWidget(widget)
+        reviewing = self.steps.currentIndex() == 1
+        self.review.setVisible(not reviewing)
+        self.back.setVisible(reviewing)
+        self.confirm.setVisible(reviewing)
+        if not reviewing:
+            self.changes = {}
+
+    def show_review(self):
+        removed, self.changes, effects = plan_league_removal(self.project, self.selected)
+        if not removed:
+            return
+        count = sum(int(L.get("clubs", 0)) for L in removed)
+        self.summary.setText(_("Remove %(leagues)d league(s) with %(clubs)d club places and their custom data? "
+                               "You can undo this in one step.") % {"leagues": len(removed), "clubs": count})
+        lines = []
+        for key, label in (("divisions", _("Promotion and relegation links removed")),
+                           ("relegation", _("Relegation overrides cleared")),
+                           ("playoffs", _("Promotion playoffs removed")),
+                           ("borders", _("Zone borders updated")),
+                           ("qualification", _("Continental qualification references removed")),
+                           ("cups", _("Pre-season cups removed")),
+                           ("trophies", _("Lower-division trophies removed")),
+                           ("player_links", _("Squads with player references removed"))):
+            if effects[key]:
+                lines.extend([label, *sorted(set(effects[key]), key=fold), ""])
+        lines.extend([_("Leagues and affected clubs"), ""])
+        for L in removed:
+            country = L.get("country")
+            lines.append(f'{L["name"]} ({country})' if country else L["name"])
+            game_clubs = {int(club["at"]): int(club["id"]) for club in L.get("game_clubs") or []}
+            names = {"name": L["name"], "club_names": L.get("club_names") or []}
+            for i in range(int(L.get("clubs", 0))):
+                tid = game_clubs.get(i)
+                if tid is None:
+                    label = B.club_name(names, i)
+                else:
+                    label = _("%s (game club)") % (self.project.game_cl.get(tid) or (str(tid),))[0]
+                lines.append("  ? " + label)
+            lines.append("")
+        self.details.setPlainText("\n".join(lines))
+        self.show_step(self.steps.widget(1))
+        self.details.verticalScrollBar().setValue(0)
+        self.details.setFocus()
+
+
 class Leagues(BuilderPage):
     title = "Leagues"
     hint = ("Every league: the game's own and the ones you add. Drag a league to put it in order; pick one "
@@ -139,7 +375,7 @@ class Leagues(BuilderPage):
             "Cups > Continental > Competitions manages continental competitions; Qualification edits their places.\n"
             "UEFA Ranking and First-season clubs are in Cups > Continental > UEFA > Qualification.\n"
             "Game content > Trophies manages trophy assignments.\n"
-            "The More menu keeps only Pre-season cups, Competition names, Competition IDs, League order, Seasons of the game's leagues, and World name and file...\n"
+            "Use Remove leagues to select and review custom leagues before removing them together.\n"
             "Nothing reaches the game until Build and install.")
 
     zip_notice = True       # B487c: Make it editable... does not carry these changes (ui.Page)
@@ -147,6 +383,7 @@ class Leagues(BuilderPage):
     def __init__(self, app):
         super().__init__(app)
         self.action("Add league", self.add, "primary")
+        self.action("Remove leagues", self.remove_leagues, "danger")
         more = QToolButton()
         more.setText(_("More") + "  ▾")
         more.setPopupMode(QToolButton.InstantPopup)
@@ -159,6 +396,7 @@ class Leagues(BuilderPage):
                             ("League order", "league_order"),
                             ("Seasons of the game's leagues", "game_seasons")):
             m.addAction(_(label)).triggered.connect(lambda _c=False, n=name: getattr(self.nl(), n)())
+        m.addAction(_("Confederation logos")).triggered.connect(self.confederation_logos)
         m.addSeparator()
         m.addAction(_("World name and file...")).triggered.connect(lambda: self.app.open_page("NewLeagues"))
         more.setMenu(m)
@@ -303,6 +541,12 @@ class Leagues(BuilderPage):
         self.project.changed.connect(self.on_change(self.fill))
         self._countries = (None, {})        # (tables, {game league's regulation id: country})
         self._list_filtered = False
+
+    def confederation_logos(self):
+        from .world_presentation import ConfederationLogosDialog
+        dialog = ConfederationLogosDialog(self, self.project)
+        if dialog.finish():
+            dialog.apply()
 
     def nl(self):
         """the New leagues page, whose tools the More menu and the buttons use"""
@@ -672,7 +916,7 @@ class Leagues(BuilderPage):
         vals = {"Country": L.get("country", ""), "Clubs": str(L.get("clubs", "")), "Format": fmt_text(L),
                 "Division": ("%d  (%s)" % (t, div)) if t else div,
                 "Up / down": updown_text(r, L, names),
-                "Europe": europe_text(L) or "—",
+                "Europe": europe_text(L, is_27(self.app.game)) or "—",
                 "League ID": str(b["cid"]) if b.get("cid") is not None else
                 (_("not built yet") if plan else "—")}
         # B54: a group of clubs in no league (plan["others"], e.g. Other Africa teams) never gets a
@@ -785,6 +1029,17 @@ class Leagues(BuilderPage):
             getattr(nl, what)()
         finally:
             nl._pick = None
+
+    def remove_leagues(self):
+        dialog = RemoveLeaguesDialog(self)
+        self.project.changed.connect(dialog.reject)
+        try:
+            confirmed = dialog.exec() == QDialog.Accepted
+        finally:
+            self.project.changed.disconnect(dialog.reject)
+            dialog.deleteLater()
+        if confirmed:
+            apply_league_removal(self.project, dialog.changes)
 
     def add(self):
         self.nl().add()

@@ -66,6 +66,13 @@ def rename_in(recipe, old, new):
     # page's list -- its place in the dragged order is under its name ("o<name>")
     if recipe.get("league_order"):
         recipe["league_order"] = ["o" + new if k == "o" + old else k for k in recipe["league_order"]]
+    if not (old.startswith("g") and old[1:].isdigit()):
+        for field in ("uefa_rank", "uefa_off", "uefa_suppressed"):
+            if field in recipe:
+                recipe[field] = [new if key == old else key for key in recipe[field] or []]
+        if "uefa_seed" in recipe:
+            recipe["uefa_seed"] = [[new, *row[1:]] if isinstance(row, (list, tuple)) and row and row[0] == old else row
+                                   for row in recipe["uefa_seed"] or []]
     for p in (recipe.get("packs") or {}).values():
         p["leagues"] = [new if n == old else n for n in p.get("leagues") or []]
         p["players"] = ["%s/%s" % (new, k.rpartition("/")[2]) if k.rpartition("/")[0] == old else k
@@ -369,8 +376,10 @@ class Project(QObject):
         return ""
 
     # ---- recipe ----
-    def touch(self):
-        self._remember()
+    def touch(self, *, separate_undo=False):
+        self._remember(separate=separate_undo)
+        if separate_undo:
+            self._snap_at = 0.0
         self.dirty = True
         self._gen = getattr(self, "_gen", 0) + 1
         self.changed.emit()
@@ -477,14 +486,14 @@ class Project(QObject):
                 else:
                     kept.pop(k2, None)
 
-    def _remember(self, where=None):
+    def _remember(self, where=None, *, separate=False):
         """keep the recipe as it was before this change (one step for touches close together);
         where: the one place it touched (mark)"""
         places = self._changes(where)
         if not places:
             return
         now = time.monotonic()
-        if now - self._snap_at > 0.3 or not self._undo:
+        if separate or now - self._snap_at > 0.3 or not self._undo:
             self._undo.append(self._pack(places))
             del self._undo[:-30]
         else:                                   # the same step: what it holds stays the oldest
@@ -669,27 +678,134 @@ class Project(QObject):
         league, so a club got the money of another or the estimate"""
         return [d for s, d in self.recipe.items() if s != "players" and isinstance(d, dict)]
 
+    @staticmethod
+    def _league_club_ref(ref, limits):
+        if not isinstance(ref, str):
+            return False
+        name, _, place = ref.strip().rpartition("/")
+        keep = limits.get(name.strip().lower())
+        return keep is not None and place.strip().isdigit() and int(place) >= keep
+
+    def _league_club_keys(self, limits, leagues, retained_game_ids=()):
+        """Find the recipe's club-keyed data and imported squads to drop in one pass."""
+        drops = {}
+        for section, entries in self.recipe.items():
+            if isinstance(entries, dict):
+                keys = {k for k in entries if self._league_club_ref(k, limits)}
+                if keys:
+                    drops[section] = keys
+        players = self.recipe.get("players") or {}
+        for L in leagues:
+            keep = limits[L["name"].strip().lower()]
+            for club in L.get("game_clubs") or []:
+                tid = str(club["id"])
+                if (int(club.get("at", 0)) >= keep and tid not in retained_game_ids
+                        and (players.get(tid) or {}).get("newlife_game")):
+                    drops.setdefault("players", set()).add(tid)
+        return drops
+
     def drop_league(self, name, keep=0):
-        """forget player changes of a league's clubs from place `keep` on (all when 0)"""
-        for pl in [self.players()] + self.club_keyed():
-            for k in list(pl):
-                lg, _s, n = k.rpartition("/") if isinstance(k, str) else ("", "", "")
-                if lg == name and n.isdigit() and int(n) >= keep:
-                    pl.pop(k)
-        pl = self.players()
-        for c in self.recipe.get("preseason_cups") or []:      # its clubs leave the pre-season cups
-            c["clubs"] = [x for x in c.get("clubs") or [] if not (
-                isinstance(x, str) and x.rpartition("/")[0] == name
-                and x.rpartition("/")[2].isdigit() and int(x.rpartition("/")[2]) >= keep)]
+        """Forget club data from place `keep` on when editing the size of a league."""
         L = self.league(name)
-        if L and L.get("game_clubs"):                          # and so do its clubs of the game
-            for e in L["game_clubs"]:                          # with the release's squads they got
-                if int(e.get("at", 0)) >= keep and (pl.get(str(e["id"])) or {}).get("newlife_game"):
-                    pl.pop(str(e["id"]))
+        limits = {name.strip().lower(): keep}
+        for section, keys in self._league_club_keys(limits, [L] if L else []).items():
+            for key in keys:
+                self.recipe[section].pop(key)
+        for cup in self.recipe.get("preseason_cups") or []:
+            cup["clubs"] = [ref for ref in cup.get("clubs") or [] if not self._league_club_ref(ref, limits)]
         if L and keep and L.get("game_clubs"):
             L["game_clubs"] = [e for e in L["game_clubs"] if int(e.get("at", 0)) < keep]
             if not L["game_clubs"]:
                 L.pop("game_clubs")
+
+    def league_removal_cleanup(self, removed, remaining):
+        """Prepare replacements for the club data and references of removed leagues."""
+        from .i18n import _
+
+        recipe = self.recipe
+        names = {L["name"] for L in removed}
+        limits = {name.strip().lower(): 0 for name in names}
+        retained_ids = {str(c["id"]) for L in remaining for c in L.get("game_clubs") or []}
+        drops = self._league_club_keys(limits, removed, retained_ids)
+        changes = {section: {k: v for k, v in recipe[section].items() if k not in keys}
+                   for section, keys in drops.items()}
+        effects = {"cups": [], "qualification": [], "player_links": []}
+
+        def points_to_removed(ref):
+            return self._league_club_ref(ref, limits)
+
+        def lost_player(ref):
+            club, slash, _ = str(ref).rpartition("/")
+            return bool(slash) and points_to_removed(club)
+
+        # Player references in surviving squads use "<league>/<club place>/<player place>".
+        for key, squad in (changes.get("players", recipe.get("players")) or {}).items():
+            updates = {}
+            for field in ("join", "edits", "roles"):
+                refs = squad.get(field)
+                if isinstance(refs, dict):
+                    keep = {k: v for k, v in refs.items() if not lost_player(v if field == "roles" else k)}
+                elif refs:
+                    keep = [ref for ref in refs if not lost_player(ref)]
+                else:
+                    continue
+                if len(keep) != len(refs):
+                    updates[field] = keep
+            if updates:
+                if "players" not in changes:
+                    changes["players"] = dict(recipe["players"])
+                players = changes["players"]
+                players[key] = dict(squad, **updates)
+                effects["player_links"].append(key)
+
+        cups = recipe.get("preseason_cups") or []
+        kept_cups = []
+        for i, cup in enumerate(cups, 1):
+            if any(points_to_removed(ref) for ref in cup.get("clubs") or []):
+                # The field must have exactly 4 or 8 clubs, including a custom host. Retire the
+                # affected cup rather than changing its format or substituting invitees.
+                effects["cups"].append(cup.get("name") or _("Pre-season Cup %d") % i)
+            else:
+                kept_cups.append(cup)
+        if len(kept_cups) != len(cups):
+            changes["preseason_cups"] = kept_cups
+
+        first = recipe.get("europe_first") or {}
+        for key, refs in first.items():
+            keep = [ref for ref in refs or [] if not points_to_removed(ref)]
+            if len(keep) != len(refs or []):
+                if "europe_first" not in changes:
+                    changes["europe_first"] = dict(first)
+                changes["europe_first"][key] = keep
+                effects["qualification"].append(dict(B.EUROPE_FIRST).get(key, key))
+        ranked_leagues = {name for name in names if not (name.startswith("g") and name[1:].isdigit())}
+        for key in ("uefa_rank", "uefa_off", "uefa_suppressed", "uefa_seed"):
+            rows = recipe.get(key) or []
+            keep = []
+            for entry in rows:
+                source = entry[0] if key == "uefa_seed" and isinstance(entry, (list, tuple)) and entry else entry
+                name = str(source)
+                if name in ranked_leagues:
+                    effects["qualification"].append(name)
+                else:
+                    keep.append(entry)
+            if len(keep) != len(rows):
+                changes[key] = keep
+
+        order = recipe.get("league_order") or []
+        order_keys = {"o" + name for name in names}
+        keep = [key for key in order if key not in order_keys]
+        if len(keep) != len(order):
+            changes["league_order"] = keep
+        for tag, pack in (recipe.get("packs") or {}).items():
+            leagues, players = pack.get("leagues") or [], pack.get("players") or []
+            keep_leagues = [name for name in leagues if name not in names]
+            keep_players = [ref for ref in players if not points_to_removed(ref)]
+            if len(keep_leagues) != len(leagues) or len(keep_players) != len(players):
+                if "packs" not in changes:
+                    changes["packs"] = dict(recipe["packs"])
+                changes["packs"][tag] = dict(pack, leagues=keep_leagues, players=keep_players)
+        return changes, effects
 
     # the lists that hold one value per club of a new league, and what an empty place holds
     # (a league package's Kit Server folders too: they stayed by place, so after Remove club the

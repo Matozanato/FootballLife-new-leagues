@@ -9,6 +9,7 @@ import copy, os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from modstudio.pages import builder as P
+from modstudio.project import Project
 
 N = 0
 
@@ -31,13 +32,11 @@ ZB = lambda *to: [{"club": "Club %d" % i, "to": t} for i, t in enumerate(to, 1)]
 
 
 def removed(leagues, names):
-    """what Remove does to the leagues that stay (pages/builder.py LeaguesPage.remove)"""
-    out = [L for L in leagues if L["name"] not in names]
-    for L in out:
-        if L.get("above") in names:
-            L.pop("above")
-    P.drop_zone_borders(out, names)
-    return out
+    project = Project(None)
+    project.recipe["leagues"] = leagues
+    _, changes, _ = P.plan_league_removal(project, names)
+    P.apply_league_removal(project, changes)
+    return project.recipe["leagues"]
 
 
 nb3 = [{"name": "NB II", "country": "Hungary", "above": 26}] + [
@@ -66,9 +65,15 @@ keep = [grp("Grp A", 163, ZB("Grp B")), grp("Grp B", 163, ZB("Grp A")), {"name":
 out = removed(copy.deepcopy(keep), ["Other"])
 ok("a Remove that touches no group leaves every zone_border alone", out == keep[:2])
 
-src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "modstudio", "pages", "builder.py"),
-           encoding="utf-8").read()
-body = src[src.index("    def remove(self):"):src.index("    def preseason(self):")]
-ok("Remove calls drop_zone_borders after it takes the above off",
-   body.index('L.pop("above")') < body.index("drop_zone_borders(leagues, names)"))
+cross_parent = [grp("Top", None), grp("Upper A", "Top"), grp("Upper B", "Top"),
+                grp("Lower A", "Upper A", ZB("Lower B")), grp("Lower B", "Upper B", ZB("Lower A")),
+                grp("Elsewhere", None)]
+out = removed(copy.deepcopy(cross_parent), ["Elsewhere"])
+ok("related groups under different upper groups keep their zone borders", out == cross_parent[:-1])
+out = removed(copy.deepcopy(cross_parent), ["Upper A"])
+by = {L["name"]: L for L in out}
+ok("the detached group loses its border and the other group keeps its own parent",
+   "zone_border" not in by["Lower A"] and by["Lower B"]["above"] == "Upper B")
+ok("the group still in the division loses the border to the detached group",
+   "zone_border" not in by["Lower B"])
 print("all %d ok" % N)
