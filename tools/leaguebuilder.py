@@ -1503,6 +1503,7 @@ def has_edits(r):
                 or r.get("samerica_super_cup_logo") or r.get("samerica_super_cup_first")
                 or r.get("saudi_august") or r.get("game_seasons") or r.get("editable_kits") or r.get("squad") or r.get("country_order")
                 or r.get("conmebol") or r.get("continental_emblems") or r.get("confederation_logos")) \
+        or league_navigation(r) == "classic" \
         or r.get("uecl") is False or r.get("caf_super_cup") is False or r.get("samerica_super_cup") is False
 
 
@@ -1642,7 +1643,7 @@ RECIPE_SETTINGS = ("game_europe", "uefa_seed", "uefa_rank", "uefa_off", "uefa_su
                    "country_order", "game_seasons", "saudi_august", "newlife_ids", "newlife_game",
                    "league_order", "packs", "conmebol", "conmebol_associations", "samerica_super_cup",
                    "samerica_super_cup_logo", "samerica_super_cup_first", "sudamericana_calendar",
-                   "continental_emblems", "confederation_logos",
+                   "continental_emblems", "confederation_logos", "in_game_league_navigation",
                    "id_retire", "pack_version", "id_lineage",    # idledger.py: the ids that may go, the version name
                    "id_not_lineages", "id_ledger",   # id_ledger: absolute (idledger.absolute_ledger), review 3
                    "id_tables",       # the zip of the version shared last, for its rows (rowkeep.prev_rows)
@@ -1817,6 +1818,12 @@ def recipe_from_plan(pl, base):
             rec.pop(idledger.TABLES_KEY)      # the same for the zip of the version before (export: source/...)
     else:
         rec.update(settings_from_plan(pl, base))
+    # Older or hand-edited plans can carry the original emblem maps at the top level.
+    for key in ("confederation_logos", "continental_emblems"):
+        if key not in rec and pl.get(key):
+            rec[key] = copy.deepcopy(pl[key])
+    if "in_game_league_navigation" not in rec and league_navigation(pl) == "classic":
+        rec["in_game_league_navigation"] = "classic"
     # every NewLife club keeps the world id it was built with, whatever is added or taken out
     # in front of it (newlife_tids); a pin of a club no longer in the world stays as it was
     nlt = next((p["newlife_tid"] for p in (pl.get("leagues") or []) + (pl.get("others") or [])
@@ -4160,6 +4167,7 @@ def plan(recipe, base, prev=None):
             "uecl_logo": recipe.get("uecl_logo") or None,
             "continental_emblems": copy.deepcopy(recipe.get("continental_emblems") or {}),
             "confederation_logos": dict(recipe.get("confederation_logos") or {}),   # FL 2027 (confgroups)
+            "in_game_league_navigation": league_navigation(recipe),
             "uecl_name": (recipe.get("uecl_name") or "").strip() or None,
             "game_europe": ge, "game_replace": gr, "game_names": gn, "season_sums": ssums,
             "association_access": aaccess,
@@ -8014,7 +8022,7 @@ def input_keys(pl, base, game):
     it. A kit key inside a club's edits counts in all three keys (a full Build, never fewer)."""
     import hashlib
     skip = ("prev_teams", "prev_names", "prev_cup_ids", "prev_clubs", "retired_tids", "prev_club_keys", "id_spent",
-            "id_notes", "prev_swaps", "id_check")
+            "id_notes", "prev_swaps", "id_check", CONF_KEPT)
 
     def strip(v, sk):
         if isinstance(v, dict):
@@ -8163,6 +8171,7 @@ def pictures_only(pl, base, game, out, key, log=print, key_nokits=None, key_nost
         stads = True                       # 27.11.2026: stadiums changed, kits maybe too
         kits = not same_kits(pl, built)
     carry_pictures(pl, built)              # the same plan but for its pictures: the last Build's ids
+    conf_logos_kept(built, out)
     if kits and not carry_kits(pl, built):
         return full("the leagues are not the last Build's")
     if stads:
@@ -9360,14 +9369,45 @@ CONFNAME_UPPER = {"usa", "us", "dpr", "dr"}   # country_ids' title case: "Usa" i
 CONF_EMBLEM_CID = 9900
 
 
-def conf_logos(pl):
-    """{group: picture} of the recipe's confederation logos whose file is there, or whose emblem
-    the world built before has (conf_logos_kept), FL 2027 only"""
+def league_navigation(recipe):
+    """Classic is opt-in. Omitted and older settings use the grouped view."""
+    return "classic" if recipe.get("in_game_league_navigation") == "classic" else "grouped"
+
+
+def conf_logo_defaults():
+    """Optional pack artwork. Custom worlds and builds work without this folder."""
+    try:
+        root = os.path.join(pack_dir(), "confederation-logos")
+    except BuildError:
+        return {}
+    defaults = {}
+    for name in CONF_GROUP_NAMES:
+        path = os.path.join(root, name + ".png")
+        if os.path.isfile(path):
+            defaults[name] = {"default": path}
+            for mode in ("dark", "light"):
+                variant = os.path.join(root, "%s_%s.png" % (name, mode))
+                if os.path.isfile(variant):
+                    defaults[name][mode] = variant
+    return defaults
+
+
+def conf_logos(pl, defaults=None):
+    """{group: source} for FL27. A saved override may refer to the world's built copy."""
     if not FL27:
         return {}
+    if defaults is None:
+        defaults = conf_logo_defaults()
     have, kept = pl.get("confederation_logos") or {}, pl.get(CONF_KEPT) or ()
-    return {g: have[nm] for g, nm in enumerate(CONF_GROUP_NAMES)
-            if have.get(nm) and (os.path.isfile(have[nm]) or nm in kept)}
+    logos = {}
+    for g, name in enumerate(CONF_GROUP_NAMES):
+        path = have.get(name)
+        if path:
+            if os.path.isfile(path) or name in kept:
+                logos[g] = path
+        elif name in defaults:
+            logos[g] = defaults[name]["default"]
+    return logos
 
 
 CONF_KEPT = "_confederation_logos_kept"
@@ -9399,7 +9439,7 @@ def confgroups_lines(pl, base, confed):
     group). `cups` are a group's continental cups and the Club World Cup, what Competition Info
     shows on the confederation's right side (mato 08.11.: "za europu ... ucl, uel ... i klupski
     spk"), not the game's International Champions Cups."""
-    if not FL27:
+    if not FL27 or league_navigation(pl) == "classic":
         return []
     fids = dict(country_ids(base))
     named = {nm: c for _r, nm, c in SHIPPED_REGIONS if nm}
@@ -10153,15 +10193,23 @@ def picture_jobs(pl, base, log=print, gone=None, missing=None):
             continue
         job("league_logo", logo_files(cid), cid, name, have_picture(logo, name, log, "logo", "drawn emblem",
                                                                     gone, logo_files(cid)))
-    for g, logo in sorted(conf_logos(pl).items()):
+    conf_defaults = conf_logo_defaults() if FL27 else {}
+    conf_sources = conf_logos(pl, conf_defaults)
+    for g, logo in sorted(conf_sources.items()):
         cid = CONF_EMBLEM_CID + g
         job("league_logo", logo_files(cid), cid, CONF_GROUP_NAMES[g],
             have_picture(logo, CONF_GROUP_NAMES[g], log, "logo", "drawn emblem", gone, logo_files(cid)))
     # Background-specific overlays run after default emblems, including generated helpers.
     import continental_emblems as E
-    variants = pl.get(E.ROOT) or {}
+    variants = dict(pl.get(E.ROOT) or {})
+    for g in conf_sources:
+        name = CONF_GROUP_NAMES[g]
+        if name in conf_defaults and not (pl.get("confederation_logos") or {}).get(name):
+            source = E.key("conf", name)
+            variants[source] = {**{m: conf_defaults[name][m] for m in E.MODES if m in conf_defaults[name]},
+                                **(variants.get(source) or {})}
     if variants:
-        native = E.native_ids(base)
+        native = E.native_ids(base) if any(k.startswith("game:") for k in variants) else ()
         targets = {E.key("game", cid): [cid] for cid in native}
         targets.update({E.key("generated", c["number"]): [c["cid"]]
                         for c in pl.get("ccups") or [] if c.get("cid")})
@@ -10169,7 +10217,7 @@ def picture_jobs(pl, base, log=print, gone=None, missing=None):
             targets["uecl"] = [UECL_CID]
         # the confederation rows of Select Team (fl26confgroups, FL 2027): their logos too, black
         # lettering (UEFA, AFC, Concacaf) was gone on the dark background (Vicentico 10.11.)
-        targets.update({E.key("conf", CONF_GROUP_NAMES[g]): [CONF_EMBLEM_CID + g] for g in conf_logos(pl)})
+        targets.update({E.key("conf", CONF_GROUP_NAMES[g]): [CONF_EMBLEM_CID + g] for g in conf_sources})
         for code, source in ((SAM_FIRST_CODE, E.key("generated", SUDAM)),
                              (SPO_CODE, E.key("generated", SUDAM)),
                              (LIBQ_CODE, E.key("game", GAME_LIBERTADORES))):

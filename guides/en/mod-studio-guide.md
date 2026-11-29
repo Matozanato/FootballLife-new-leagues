@@ -234,7 +234,7 @@ until you drag a league to put it somewhere else. Filters **All**, **Ours** and 
 a search box. Pick one: a league of yours gets **Edit league...**, **Add lower tier**, **Clubs and
 names**, **Players** and **Remove**; a league of the game gets its name, logo and clubs (section
 8, "The game's leagues"). **Add league** makes a new one. **Places in Select Team** shows where
-the last Build put each of your leagues; its **Select Team** column is a list: *Automatic* (the order decides) or *in place of* one of the game's groups (Other European Leagues, Other Latin American Teams, Other Clubs (Africa), Other). A league picked there takes that group's place at the next Build, whatever the order, and the group's own clubs are then not in Select Team (one league a group; a South American world has no use for the Other Latin American Teams, vmican). In a Master League started after that Build the league's clubs take the group's place as well: Team Info lists them under the league, and they are the clubs the Libertadores or the Club World Cup fill up with from that group; the group's own clubs are left without a league. A world with CONMEBOL associations keeps the Other Latin American Teams' place. **More ▾** has **Pre-season cups**, **Competition names**, **Competition IDs**, **League order**, **Seasons of the game's leagues**, **World name and file...**. That last one opens the page with the world's name and the list of your
+the last Build put each of your leagues; its **Select Team** column is a list: *Automatic* (the order decides) or *in place of* one of the game's groups (Other European Leagues, Other Latin American Teams, Other Clubs (Africa), Other). A league picked there takes that group's place at the next Build, whatever the order, and the group's own clubs are then not in Select Team (one league a group; a South American world has no use for the Other Latin American Teams, vmican). In a Master League started after that Build the league's clubs take the group's place as well: Team Info lists them under the league, and they are the clubs the Libertadores or the Club World Cup fill up with from that group; the group's own clubs are left without a league. A world with CONMEBOL associations keeps the Other Latin American Teams' place. **More ▾** has **Pre-season cups**, **Competition names**, **Competition IDs**, **League order**, **Seasons of the game's leagues**, **Confederation logos**, **World name and file...**. That last one opens the page with the world's name and the list of your
 leagues (older guides call it *New leagues*).
 
 ## 4. Import your world
@@ -478,6 +478,18 @@ Sudamericana group places, 32 in its first stage). Off: the original Libertadore
 **Competition IDs** (Leagues → More): every competition of the world in the game, leagues and cups, with its id. A new league or cup takes a free id from 130 up: competition ids go up to 255 in FL26, and up to 1023 in FL27 once 0.4.0's modules are installed (**1. Home → Install now**). My world shows how many are used.
 
 **League order** (Leagues → More): the order of the countries in Master League's Select Team and in the Kick Off / Edit team list. *By continent* is the game's order (Europe, the Americas, Asia, then Africa, each A-Z). *Every country A-Z* puts all of them in one alphabetical run, and *My own order* lets you put them any way you like (drag, or Up / Down). A country's leagues stay together, top division first, and the club competitions, the "Other" groups and Classic Teams come after the countries. Germany, the USA and Japan sit in the "Other" groups of Select Team, so they move only in Kick Off. Build the world again afterwards.
+
+**Confederation logos** (Leagues > More) assigns a default picture and optional dark
+and light variants to each confederation row in FL27 Select Team. If a variant is
+unset, the default emblem is used. These pictures appear when grouped navigation is active.
+
+**In-game league navigation** (Build > World options) previews both grouped and
+classic navigation. FL27 defaults to grouping Select Team by confederation and
+country and Competition Info by confederation where grouping is available.
+Select **Classic league list** for the game's classic lists. The setting applies
+to Select Team in Kick Off, Edit and new Master League, plus Competition Info.
+FL26 uses the classic lists. Build the world again to apply a different mode.
+
 
 **Seasons of the game's leagues** (Leagues → More, experimental): Japan, China, Brazil, Chile and Saudi Arabia play February to December in the game. Tick one and its leagues play August to May like Europe: the season starts in August, promotion and relegation happen in summer, its cups move to August-May dates and its continental places come from the table that ended in May. A division of yours under one of those leagues follows it. Colombia and the USA play Apertura and Clausura and cannot move. Build the world again and start a new career.
 

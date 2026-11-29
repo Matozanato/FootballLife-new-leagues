@@ -723,7 +723,7 @@ class PictureField(QWidget):
     preview_changed = Signal()
 
     def __init__(self, value=None, size=72, empty="(made for you)", compact=False, kept=None, project=None,
-                 asset_sources=False):
+                 asset_sources=False, buttons=("Pick picture...", "Clear")):
         super().__init__()
         self.path, self.size, self.empty, self.compact = value or None, size, empty, compact
         # project: the world's copy is found by itself (world_copy), on every page with a picture
@@ -774,9 +774,9 @@ class PictureField(QWidget):
             pv.addStretch(1)
             h.addLayout(pv)
         v = QHBoxLayout() if compact or asset_sources else QVBoxLayout()
-        b1 = QPushButton(_("Pick picture..."))
+        b1 = QPushButton(_(buttons[0]))
         b1.clicked.connect(self.pick)
-        b2 = QPushButton(_("Clear"))
+        b2 = QPushButton(_(buttons[1]))
         b2.clicked.connect(self.clear)
         for b in (b1, b2):
             if compact:
@@ -6634,6 +6634,9 @@ class Build(BuilderPage):
                                 hint(_("the national cups of your leagues; seeded also spreads the top "
                                        "clubs over both halves of the bracket")))
         self.opts.body.insertWidget(0, self.cupdraw_row)
+        from .world_presentation import LeagueNavigation
+        self.league_navigation = LeagueNavigation(self.project)
+        self.opts.body.insertWidget(1, self.league_navigation)
         self.mkits = QCheckBox(_("Kits made in the clubs' colours"))
         tip = ("On (with Kit Server installed): every new club without kits of its own gets home, away, third and "
                "goalkeeper kits made in its shirt colours (or its crest's), with its crest on the chest, when the "
@@ -6841,6 +6844,7 @@ class Build(BuilderPage):
         self.cupdraw.blockSignals(True)
         self.cupdraw.setCurrentIndex(max(0, self.cupdraw.findData(self.project.recipe.get("cup_draw") or "seeded")))
         self.cupdraw.blockSignals(False)
+        self.league_navigation.refresh()
         self.ekits.blockSignals(True)
         self.ekits.setChecked(bool(self.project.recipe.get("editable_kits")))
         self.ekits.blockSignals(False)

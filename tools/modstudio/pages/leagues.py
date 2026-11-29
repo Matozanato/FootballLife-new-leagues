@@ -396,6 +396,7 @@ class Leagues(BuilderPage):
                             ("League order", "league_order"),
                             ("Seasons of the game's leagues", "game_seasons")):
             m.addAction(_(label)).triggered.connect(lambda _c=False, n=name: getattr(self.nl(), n)())
+        m.addAction(_("Confederation logos")).triggered.connect(self.confederation_logos)
         m.addSeparator()
         m.addAction(_("World name and file...")).triggered.connect(lambda: self.app.open_page("NewLeagues"))
         more.setMenu(m)
@@ -540,6 +541,12 @@ class Leagues(BuilderPage):
         self.project.changed.connect(self.on_change(self.fill))
         self._countries = (None, {})        # (tables, {game league's regulation id: country})
         self._list_filtered = False
+
+    def confederation_logos(self):
+        from .world_presentation import ConfederationLogosDialog
+        dialog = ConfederationLogosDialog(self, self.project)
+        if dialog.finish():
+            dialog.apply()
 
     def nl(self):
         """the New leagues page, whose tools the More menu and the buttons use"""

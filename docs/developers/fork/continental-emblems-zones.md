@@ -12,9 +12,36 @@ Edit the variants in MY WORLD > CUPS > CONTINENTAL > COMPETITIONS or in
 LEAGUES > MORE > Competition names. Both locations share the optional
 `continental_emblems` recipe data; older worlds retain their single-logo behavior.
 
-The confederation rows of Select Team (FL 2027, `confederation_logos`) take a pair too: the
-recipe key is `conf:<UEFA|CONMEBOL|CONCACAF|AFC|CAF|OFC>`. There is no editor for it yet; it is
-set in the recipe and only applies where the confederation has a logo.
+### Confederation logos and league navigation
+
+**Leagues > More > Confederation logos** edits the six FL27 Select Team row emblems.
+The default pictures use `confederation_logos`. The Dark and Light overlays use
+`continental_emblems["conf:<name>"]`. An unset variant uses its default emblem.
+A variant needs an active default emblem. The editor previews the corresponding
+built assets when a portable recipe names source files that are unavailable locally.
+These emblems target Select Team confederation rows.
+
+The optional module pack directory `pack/confederation-logos/` can hold approved
+defaults named `<CONFEDERATION>.png` with optional `<CONFEDERATION>_dark.png` and
+`<CONFEDERATION>_light.png` files. The default PNG activates the bundled set for that
+confederation. A custom default takes precedence and uses its own variant fallbacks.
+The current distribution ships no GigaPack artwork.
+
+**Build > World options > In-game league navigation** defaults to grouped for recipes
+without the optional `in_game_league_navigation` setting. In FL27, the existing
+grouping applies to Select Team in Kick Off, Edit and new Master League, and to
+Competition Info categories. The `classic` setting omits the `confgroups` and
+`confnames` records. The Lua loader still runs its independent FL27 Select Team
+ratings fix. FL26 always uses the game's classic lists. Grouping requires at least
+two confederations.
+
+An artwork replacement with the same output files can use the picture-only build
+path. Changes to which emblems or variants are generated, and changes to navigation
+mode, invalidate that path and take effect through the normal build. Export carries
+the built records and images, and Make it editable recovers the settings from the
+exported plan. Beta testing should confirm the background variants and the affected
+FL27 screens in both navigation modes.
+
 
 ## Standings
 
