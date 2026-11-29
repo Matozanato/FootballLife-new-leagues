@@ -1995,14 +1995,15 @@ class LeagueDialog(Dialog):
                 c.addItem(v, v)                       # a folder this game has not got: kept
             c.setCurrentIndex(max(0, c.findData(v)))
             self.cine[k] = c
-        cups.addRow(_("Cinematics"), row(QLabel(_("Cup")), self.cine["cup"], QLabel(_("Super cup")),
-                                         self.cine["super_cup"], helpmark(
+        # one final a row: #174's sections are as wide as the dialog, no sideways scroll
+        cups.addRow(_("Cinematics"), row(QLabel(_("Cup")), self.cine["cup"], helpmark(
             "The scenes of the league's finals -- the entrance, the stadium dressing, the trophy ceremony -- "
             "from a folder of the game's cinematics packs (SiderAddons\\content\\cinematics: LIB, UEFA Champions "
             "League F ...). The cup: its final; the super cup, the playoffs' finals and the grand final: every "
             "match. (the game's): the scenes the game gives it.")))
-        cups.addRow("", row(QLabel(_("Apertura final")), self.cine["final_apertura"], QLabel(_("Clausura final")),
-                            self.cine["final_clausura"], QLabel(_("Grand final")), self.cine["grand_final"]))
+        for k, label in (("super_cup", "Super cup"), ("final_apertura", "Apertura final"),
+                         ("final_clausura", "Clausura final"), ("grand_final", "Grand final")):
+            cups.addRow("", row(QLabel(_(label)), self.cine[k]))
         self.cups_note = hint(_("Domestic cups require an eligible playable division."))
         cups.addRow(self.cups_note)
 
@@ -2224,8 +2225,8 @@ class LeagueDialog(Dialog):
         self.confederation_note.setText(_("Confederation: %s") % name if name else _("Confederation unavailable"))
         eligible = self.playable() and self.above.currentData() is None
         choices = Q.destinations(conf, self.project.recipe) if eligible and conf in Q.TARGETS else []
-        # #172: CONCACAF places are the world's CONCACAF access (Qualification), not the league's own
-        choices = [(c, n) for c, n in choices if c not in B.concacaf.ACCESS_TARGETS]
+        # #172 (as its league dialog): Round One is filled by the CONCACAF access (Qualification page)
+        choices = [(c, n) for c, n in choices if c != B.concacaf.TARGET]
         self.europe.set_destinations(choices, Q.qualifying_cups(conf, self.fl27 and eligible))
         self.europe.set_confed(conf)
         self.europe.preset.setText(_("Preset"))

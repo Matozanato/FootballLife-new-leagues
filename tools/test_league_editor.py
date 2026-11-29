@@ -480,7 +480,8 @@ class LeagueEditorTests(unittest.TestCase):
             for fl27 in (False, True):
                 with self.subTest(country=country, fl27=fl27):
                     d = self.dialog(self.league(country=country), fl27=fl27)
-                    expected = {c for c, _ in Q.destinations(conf, self.project.recipe)}
+                    expected = {c for c, _ in Q.destinations(conf, self.project.recipe)
+                                if c != UI.B.concacaf.TARGET}   # #172: Round One by the CONCACAF access
                     expected |= {(c, True) for c in Q.qualifying_cups(conf, fl27)}
                     self.assertEqual(self.targets(d), expected)
                     self.assertIn("Confederation", d.confederation_note.text())

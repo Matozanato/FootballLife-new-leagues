@@ -36,7 +36,8 @@ try:
         os.makedirs(d)
     open(os.path.join(pack, "modules.txt"), "w").write("")
     seen = []
-    saved = {k: getattr(B, k) for k in ("pack_dir", "ini_lines", "world_modules", "ensure_modules", "use_game")}
+    saved = {k: getattr(B, k) for k in ("pack_dir", "ini_lines", "world_modules", "ensure_modules", "use_game",
+                                    "install_playoff_display")}
     saved_find = B.siderdir.find
     try:
         B.pack_dir = lambda: pack
@@ -45,6 +46,7 @@ try:
         B.ensure_modules = lambda *a, **k: None
         B.siderdir.find = lambda g: sider
         B.use_game = lambda g: seen.append(g)
+        B.install_playoff_display = lambda *a, **k: None   # #166: its own test
         B.install_modules(game, log=lambda t: None, settle=0)
     finally:
         for k, v in saved.items():
