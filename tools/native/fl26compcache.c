@@ -87,6 +87,12 @@
  *     about 9 s on a 20-day Forward Time.
  *   - their third, "fl26compcache.dll+0x1790 0.6 s per call", is loop_wrap above: the time is the
  *     game's own player loop inside it, and fl26compcache.log times every such loop.
+ *
+ * Loading speed-ups based on LoadingFix by BobZ96 (Megapack Brasil) (0.5.0, 30.11.2026): the
+ * parts of his fl26perf.c that give the game's own answers, each re-checked against FL 2027 1.2
+ * and taken with a stricter guard where his could answer differently (see each OPT_ below).
+ * Every one is its own option: a line with its name (OPT_DB_NOSLEEP ...) in fl26compcache.off
+ * beside the dll switches it off, and each checks its bytes first and says in the log what it did.
  */
 #include <windows.h>
 #include <stdint.h>
@@ -731,6 +737,88 @@ static int jmp_abs(unsigned char* s, int n, uint64_t to)
   return n;
 }
 
+/* ---- loading speed-ups based on LoadingFix by BobZ96 (Megapack Brasil) ----
+ * Each one is an option (g_opts); fl26compcache.off beside the dll, one name a line, switches
+ * any of them off, and fl26_compcache_opts() sets them before the install (the tests). */
+#define OPT_DB_NOSLEEP           0x01u
+#define OPT_ALL                  0x01u
+static uint32_t g_opts = OPT_ALL;
+static const struct { uint32_t bit; const char* name; } OPT_NAMES[] = {
+  { OPT_DB_NOSLEEP, "OPT_DB_NOSLEEP" },
+};
+
+__declspec(dllexport) void fl26_compcache_opts(uint32_t on);
+__declspec(dllexport) void fl26_compcache_opts(uint32_t on) { g_opts = on & OPT_ALL; }
+
+static void opts_read(void)
+{
+  if (!g_file[0]) return;
+  char path[MAX_PATH + 8];
+  snprintf(path, sizeof path, "%s", g_file);
+  char* dot = strrchr(path, '.');
+  if (!dot) return;
+  strcpy(dot, ".off");
+  FILE* f = fopen(path, "rb");
+  if (!f) return;
+  char line[128];
+  while (fgets(line, sizeof line, f)) {
+    for (size_t i = 0; i < sizeof OPT_NAMES / sizeof OPT_NAMES[0]; i++) {
+      size_t n = strlen(OPT_NAMES[i].name);
+      char* p = strstr(line, OPT_NAMES[i].name);
+      if (p && (p == line || p[-1] == ' ' || p[-1] == '\t') && (p[n] == 0 || p[n] == '\r' || p[n] == '\n' || p[n] == ' '))
+        if (g_opts & OPT_NAMES[i].bit) { g_opts &= ~OPT_NAMES[i].bit; logf("fl26compcache: %s off (fl26compcache.off)", OPT_NAMES[i].name); }
+    }
+  }
+  fclose(f);
+}
+
+static int write_code(uint64_t va, const void* b, int n)
+{
+  unsigned char* at = (unsigned char*)(uintptr_t)va;
+  DWORD old;
+  if (!VirtualProtect(at, n, PAGE_EXECUTE_READWRITE, &old)) return 0;
+  memcpy(at, b, n);
+  VirtualProtect(at, n, old, &old);
+  FlushInstructionCache(GetCurrentProcess(), at, n);
+  return 1;
+}
+
+/* OPT_DB_NOSLEEP.  0x1414f5120 (a database load step run on the loading screen) sleeps 1 ms in
+ * each of two record loops, `mov ecx, 1 ; call [Sleep]` at 0x1414f6213 and 0x1414f6494, about
+ * 5800 times each with a large world (his measurement).  Nothing waits on another thread there:
+ * the code after each call reloads what it uses (rdx from [rbp-0x10], r12 from the stack) and the
+ * call's volatile registers are dead, so both become 11 nops.  Both sites must be those exact
+ * 11 bytes (the same import slot), or neither is touched.  The third Sleep(1) of the function,
+ * 0x1414f57f3, LoadingFix leaves alone and so do we. */
+#define NOSLEEP1   0x14f6213
+#define NOSLEEP2   0x14f6494
+static const unsigned char NOSLEEP1_B[11] = { 0xb9, 0x01, 0x00, 0x00, 0x00, 0xff, 0x15, 0x72, 0x91, 0x03, 0x01 };
+static const unsigned char NOSLEEP2_B[11] = { 0xb9, 0x01, 0x00, 0x00, 0x00, 0xff, 0x15, 0xf1, 0x8e, 0x03, 0x01 };
+
+/* 0 done, 2 not the bytes expected, 4 VirtualProtect */
+static int nosleep_install(uint64_t exe_base)
+{
+  static const unsigned char NOP11[11] = { 0x66, 0x0f, 0x1f, 0x84, 0x00, 0x00, 0x00, 0x00, 0x00, 0x66, 0x90 };
+  unsigned char* e = (unsigned char*)(uintptr_t)exe_base;
+  if (memcmp(e + NOSLEEP1, NOSLEEP1_B, 11) || memcmp(e + NOSLEEP2, NOSLEEP2_B, 11)) return 2;
+  if (!write_code(exe_base + NOSLEEP1, NOP11, 11) || !write_code(exe_base + NOSLEEP2, NOP11, 11)) return 4;
+  return 0;
+}
+
+static const char* lf_why(int r)
+{
+  return r == 2 ? "not the bytes expected" : r == 3 ? "no page in reach" : r == 5 ? "another part it needs is off" : "the page could not be written";
+}
+
+static void lf_install(uint64_t exe_base)
+{
+  if (g_opts & OPT_DB_NOSLEEP) {
+    int r = nosleep_install(exe_base);
+    if (r == 0) logf("fl26compcache: OPT_DB_NOSLEEP: the two Sleep(1) of the record loops (0x1414f6213, 0x1414f6494) taken out (LoadingFix)");
+    else logf("fl26compcache: OPT_DB_NOSLEEP left as the game has it (%s)", lf_why(r));
+  }
+}
+
 /* 0 ok; 2 a site is not the one expected (nothing patched); 3 no page in reach; 4 VirtualProtect */
 __declspec(dllexport) int fl26_compcache_install(uint64_t exe_base);
 __declspec(dllexport) int fl26_compcache_install(uint64_t exe_base)
@@ -744,6 +832,8 @@ __declspec(dllexport) int fl26_compcache_install(uint64_t exe_base)
     char* dot = k ? strrchr(g_file, '.') : 0;
     if (dot) strcpy(dot, ".log"); else g_file[0] = 0;
   }
+  opts_read();
+  lf_install(exe_base);
   if (!is_call_to(exe_base + LOOP_SITE, exe_base + LOOP_FN) ||
       !is_call_to(exe_base + LOOKUP_SITE, exe_base + LOOKUP_FN)) {
     logf("fl26compcache: 0x%llx / 0x%llx are not the calls expected -- nothing patched",

@@ -70,6 +70,16 @@ released; until then this page only collects what is done and tested.
   squads do not change. Where the game's code is not the expected one (another version, FL26, or
   another mod's change at the same spot), it is left as it is and `sider.log` says so. Install the
   modules again; no new Build needed. Not checked in the game yet.
+- **Loading speed-ups based on LoadingFix by BobZ96 (Megapack Brasil).** Thanks to BobZ96, who
+  found where the loading screen and Forward Time spend their time and shared his fixes.
+  `fl26compcache` now has the parts of them that give the game's own answers, each one checked
+  again on FL 2027 1.2 and with a stricter check where needed. Each one checks the game's code
+  before it changes anything, leaves it alone when the code is not the expected one (and says so in
+  `sider.log`), and can be switched off on its own: put its name on a line of
+  `SiderAddons\modules\fl26compcache.off`. In it now:
+  - `OPT_DB_NOSLEEP`: two 1 ms sleeps in a database loading loop, about 5,800 times each, are gone.
+
+  Same answers as before. Install the modules again; no new Build needed. Not checked in the game yet.
 
 ## New
 
