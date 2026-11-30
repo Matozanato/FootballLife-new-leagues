@@ -391,7 +391,7 @@ def _stamps(words, away, crest, numbers, lib=None, drawing=DRAWING, seed=None, t
     the window not answering. The others are the stamps written before, with this PC's path.
     drawing 1: the stamps of the drawing before B213, which did not name it. numbers: a folder,
     or numbers_kits' list -- drawing 3 names them all, the drawings before it the first (B214)."""
-    import hashlib, kitmaker
+    import hashlib
     names, drawn = _drawing(words, away, numbers, lib, drawing, seed, third)
     pic = open(crest, "rb").read() if crest else b""
     if drawing >= 4:
@@ -399,7 +399,7 @@ def _stamps(words, away, crest, numbers, lib=None, drawing=DRAWING, seed=None, t
     out = []
     for n in names:
         h = hashlib.md5()
-        for x in (words, away or "", n or "", os.path.getsize(kitmaker.MASK)) + \
+        for x in (words, away or "", n or "", _mask_size()) + \
                  (("drawing %d" % drawing,) if drawing > 1 else ()) + drawn + \
                  (("third %s" % third,) if third else ()):         # only a recipe's own third kit
             h.update(str(x).encode("utf-8") + b"\0")
@@ -409,8 +409,35 @@ def _stamps(words, away, crest, numbers, lib=None, drawing=DRAWING, seed=None, t
     return out
 
 
+_MASK_SIZE = []
+_DRAWN = {}                               # _drawing's answers, made again at each write() (B-perf 30.11.2026)
+
+
+def _mask_size():
+    """the size of kitmaker.MASK, a file of the program: asked once (B-perf 30.11.2026: asked for each of
+    the GigaPack's 4345 kits, twice, at every Build and Switch on)"""
+    if not _MASK_SIZE:
+        import kitmaker
+        _MASK_SIZE.append(os.path.getsize(kitmaker.MASK))
+    return _MASK_SIZE[0]
+
+
 def _drawing(words, away, numbers, lib=None, drawing=DRAWING, seed=None, third=None):
-    """(the numbers kit's names, the kits planned in words) of _stamps"""
+    """(the numbers kit's names, the kits planned in words) of _stamps. B-perf 30.11.2026: _made asked it
+    twice for each kit (_env, then _stamps), kitmaker.plan worked out each time; the same question
+    is answered once while one write() goes on (_DRAWN; the answer depends on nothing else)"""
+    try:
+        key = (words, away, tuple(numbers) if isinstance(numbers, list) else numbers, lib, drawing, seed, third)
+        hash(key)
+    except TypeError:
+        return _drawing_now(words, away, numbers, lib, drawing, seed, third)
+    if key not in _DRAWN:
+        _DRAWN[key] = _drawing_now(words, away, numbers, lib, drawing, seed, third)
+    names, drawn = _DRAWN[key]
+    return list(names), drawn
+
+
+def _drawing_now(words, away, numbers, lib=None, drawing=DRAWING, seed=None, third=None):
     import kitmaker
 
     def inside(k):
@@ -446,10 +473,10 @@ def _env(words, away, numbers, lib=None, seed=None, third=None):
     """the fourth line of kitmaker.txt: what the stamp is made of besides what the second line
     says (the numbers kit, the mask, the drawing, the kits planned). With both lines as they
     were when the kit was drawn, its stamp is the same: the crest is not read again for it"""
-    import hashlib, kitmaker
+    import hashlib
     names, drawn = _drawing(words, away, numbers, lib, DRAWING, seed, third)
     h = hashlib.md5()
-    for x in (names[0] or "", os.path.getsize(kitmaker.MASK), "drawing %d" % DRAWING) + drawn:
+    for x in (names[0] or "", _mask_size(), "drawing %d" % DRAWING) + drawn:
         h.update(str(x).encode("utf-8") + b"\0")
     return h.hexdigest()
 
@@ -1380,6 +1407,7 @@ def write(pl, sider, log=print, root=None, redraw=False):
     """the plan's kits and scoreboards into Kit Server and Scoreboard Server, and a kit made for
     every other new club with colours or a crest (root: the world's folder, for the crests);
     (kits, scoreboards) written. redraw: a Build's, kits of an older drawing drawn again (B213)"""
+    _DRAWN.clear()                       # the kits planned are worked out again for this write
     kits, boards = wanted(pl)
     world = safe(pl.get("world") or "FL26 world")
     wroot = root                         # the loop below takes the name `root` for a library's folder

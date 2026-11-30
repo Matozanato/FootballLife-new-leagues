@@ -8555,8 +8555,9 @@ def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=
             "direct entrants 28 / 12 / 4, 112 clubs in the qualifying rounds")
     uecl, qlines = europe(tmp, db, log, bool(pl.get("uecl")), pl.get("uecl_name"), rounds,
                           cup_regs(pl.get("prev_cup_ids")))
-    national_cups(pl, tmp, db, log)
-    game_super_cups(pl, tmp, db, log)
+    with M.held():                   # B-perf 30.11.2026: one mkcup a cup, the tables packed once at the end
+        national_cups(pl, tmp, db, log)
+        game_super_cups(pl, tmp, db, log)
     cwc_lines = club_world_cup(pl, tmp, db, log)
     if cwc_lines:
         # fl26contrank's ranking buttons and screens: the menu flows and the texts, in this world
@@ -9136,14 +9137,65 @@ def input_keys(pl, base, game):
             digest(head + [rest_nk, pk_ns, tail]))
 
 
+# B-perf 30.11.2026: {(path, size, mtime_ns): sha1} of the pictures the jobs are drawn from. Every Build
+# and every pictures_only read each of them whole to sign its job (the GigaPack's thousands of crests and
+# logos, twice a Build); a picture of the same size and time as when it was read is not read again --
+# within this process, and from the last Build's record (INPUT's "src", taken only with the same code)
+_PIC_SHA = {}
+
+
+def _pic_key(path):
+    st = os.stat(path)
+    return os.path.normcase(os.path.abspath(path)), st.st_size, st.st_mtime_ns
+
+
+def pic_hash(path):
+    """file_hash(path), not read again while the file keeps its size and time (_PIC_SHA)"""
+    k = _pic_key(path)
+    h = _PIC_SHA.get(k)
+    if h is None:
+        h = _PIC_SHA[k] = file_hash(path)
+    return h
+
+
+def learn_pic_hashes(last):
+    """the picture hashes of a last Build's INPUT record into _PIC_SHA -- only when it was made by this
+    code (B244: another exe never takes the last one's work)"""
+    if not isinstance(last, dict) or last.get("code") != code_stamp():
+        return
+    for row in last.get("src") or []:
+        try:
+            path, size, mtime, h = row
+            _PIC_SHA[(os.path.normcase(os.path.abspath(path)), int(size), int(mtime))] = str(h)
+        except (TypeError, ValueError):
+            continue
+
+
 def job_signature(job):
     """a picture job (picture_jobs) with its picture's content in place of its path"""
     fn, args, rels = job
     a = list(args)
     i = PIC_ARG[fn]
     if i is not None and a[i]:
-        a[i] = "sha1:" + file_hash(a[i])
+        a[i] = "sha1:" + pic_hash(a[i])
     return json.loads(json.dumps([fn, a, list(rels)], default=str))
+
+
+def _job_sources(jobs):
+    """[[path, size, mtime_ns, sha1]] of the pictures the jobs are drawn from, as _PIC_SHA has them"""
+    out, seen = [], set()
+    for fn, args, _rels in jobs:
+        i = PIC_ARG[fn]
+        if i is None or not args[i] or args[i] in seen:
+            continue
+        seen.add(args[i])
+        try:
+            k = _pic_key(args[i])
+        except OSError:
+            continue
+        if k in _PIC_SHA:
+            out.append([args[i], k[1], k[2], _PIC_SHA[k]])
+    return out
 
 
 def write_input(root, key, pl, base, key_nokits=None, key_nostadiums=None):
@@ -9162,10 +9214,11 @@ def write_input(root, key, pl, base, key_nokits=None, key_nostadiums=None):
             stats[rel] = list(stat_of(os.path.join(root, rel)))
         except OSError:
             pass
+    sigs = [job_signature(j) for j in jobs]
     with open(os.path.join(root, INPUT), "w", encoding="utf-8", newline="\n") as f:
         json.dump({"format": INPUT_FORMAT, "key": key, "key_nokits": key_nokits,
                    "key_nostadiums": key_nostadiums, "code": code_stamp(),
-                   "jobs": [job_signature(j) for j in jobs], "gone": sorted(gone), "stats": stats}, f)
+                   "jobs": sigs, "gone": sorted(gone), "stats": stats, "src": _job_sources(jobs)}, f)
 
 
 def carry_pictures(src, dst):
@@ -9212,6 +9265,7 @@ def pictures_only(pl, base, game, out, key, log=print, key_nokits=None, key_nost
         return False
     if last.get("format") != INPUT_FORMAT:
         return full("the last Build was made by another version of Mod Studio")
+    learn_pic_hashes(last)
     kits = last.get("key") != key
     stads = None
     if kits and not (key_nokits and last.get("key_nokits") == key_nokits):
@@ -9461,6 +9515,11 @@ def _put_kits(kw, out, ours):
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         os.replace(os.path.join(kw, rel), dst)
         ours[rel] = file_hash(dst) if picture(rel) else ""     # as write_manifest records it
+    # the record of the kit files (B-perf 30.11.2026): a move keeps each file's size and time, so it holds
+    # for the world as it is now
+    if os.path.isfile(os.path.join(kw, mkkits.KITS_MANIFEST)):
+        os.replace(os.path.join(kw, mkkits.KITS_MANIFEST), os.path.join(out, mkkits.KITS_MANIFEST))
+        ours.setdefault(mkkits.KITS_MANIFEST, "")
     return len(new), len(same)
 
 
@@ -9494,7 +9553,8 @@ def keep_added(old, new, log=print, gone=(), hashes=None, same=()):
     # it is not one any more, and kept it would switch Build off for the world just built (0.2.4)
     # fl26ids-ledger.json: the id ledger of the zip the world came from (idledger.LEDGER), not a file
     # someone added; export writes the world's own (review 17.11.2026)
-    for rel in sorted(built_files(old) - {MANIFEST, ".modstudio", EDITED, "fl26ids-ledger.json"}):
+    # SWITCHED: the last Build's Switch on record, never a file of the next world (B-perf 30.11.2026)
+    for rel in sorted(built_files(old) - {MANIFEST, ".modstudio", EDITED, "fl26ids-ledger.json", SWITCHED}):
         src, dst = os.path.join(old, rel), os.path.join(new, rel)
         if rel not in made:
             if (rel not in ours) if known else picture(rel):
@@ -11805,6 +11865,7 @@ def drawn_before(jobs, old, gone):
         return {}
     if last.get("format") != INPUT_FORMAT or last.get("code") != code_stamp():
         return {}
+    learn_pic_hashes(last)
 
     import collections
 
@@ -11961,6 +12022,7 @@ def build_kits(pl, root, base, game=None, log=print, team_bin=None, same=None):
                 "them, untick Plain kits on the Build page and Build again (B120)"
                 % (len(dressed), ", ".join(map(str, dressed[:8])) + (" ..." if len(dressed) > 8 else "")))
         return True
+    args += ["--stamp", code_stamp()]     # the kit files' record (mkkits.KITS_MANIFEST), B-perf 30.11.2026
     colours = kit_colours(pl, game)
     if colours:
         cj = os.path.join(root, "kit-colours.json.tmp")
@@ -12945,7 +13007,10 @@ def install_modules(game, log=print, settle=2.0):
     install_playoff_display(game, log, pack)
     dlls = sorted(f for f in os.listdir(src) if f.lower().endswith(".dll"))
     if dlls:
-        if settle:
+        # B-perf 30.11.2026: the antivirus is given its moment only after a file was written -- with every
+        # module already in place byte for byte (a Build again) nothing new is there to scan; the DLLs are
+        # checked all the same
+        if settle and changed:
             import time
             time.sleep(settle)                 # an antivirus scans a new file a moment after it is written
         bad = check_dlls(dst, dlls, src)
@@ -13028,15 +13093,36 @@ def install_playoff_display(game, log=print, pack=None):
             f.write("\n".join(lines) + "\n")
 
 
+def _same_tree(a, b):
+    """True when folder b has the files of folder a, byte for byte, and no others"""
+    if not os.path.isdir(b):
+        return False
+    fa, fb = built_files(a), built_files(b)
+    if fa != fb:
+        return False
+    for rel in fa:
+        x, y = os.path.join(a, rel), os.path.join(b, rel)
+        try:
+            if os.path.getsize(x) != os.path.getsize(y):
+                return False
+            with open(x, "rb") as f, open(y, "rb") as g:
+                if f.read() != g.read():
+                    return False
+        except OSError:
+            return False
+    return True
+
+
 def install_root(game, src, log=print):
     """a livecpk root of the pack (the regen portraits): copied into the Sider folder's livecpk,
     replacing an older copy, and loaded by a cpk.root line of its own. The line goes above the
     first cpk.root there is; its name has no _FL26, so switching worlds (siderroot) leaves it."""
     name = os.path.basename(src)
     dst = os.path.join(siderdir.find(game), "livecpk", name)
-    if os.path.exists(dst):
-        shutil.rmtree(dst)
-    shutil.copytree(src, dst)
+    if not _same_tree(src, dst):          # B-perf 30.11.2026: the same files byte for byte stay as they are
+        if os.path.exists(dst):
+            shutil.rmtree(dst)
+        shutil.copytree(src, dst)
     n = sum(len(fs) for _, _, fs in os.walk(dst))
     ini, lines = ini_lines(game)
     want = r'cpk.root = ".\livecpk\%s"' % name
@@ -13066,6 +13152,72 @@ def world_cids(root):
     except OSError:
         return set()
     return {M.comp_cid(comp, i) for i in range(0, len(comp) - M.COMP + 1, M.COMP)}
+
+
+SWITCHED = "leaguebuilder-switched.json"   # what a Build's Switch on left (_note_switched)
+SWITCHED_FOR = 600                          # seconds: only the Switch on right after the Build takes it
+
+
+def _switched_key(root, game):
+    """one hash of what lbstadiums.write and lbservers.write read and write at a Switch on: the Build's
+    code (B244), the world's plan (its size and time: every Build writes it anew) and its stadium
+    picks, sider.ini (the modules on), and every map file of the content servers' libraries"""
+    import hashlib
+    h = hashlib.md5()
+    h.update(("%s\0%s\0" % (code_stamp(), os.path.normcase(os.path.abspath(root)))).encode("utf-8"))
+    try:
+        st = os.stat(os.path.join(root, "leaguebuilder-plan.json"))
+        h.update(("plan %d %d\0" % (st.st_size, st.st_mtime_ns)).encode())
+    except OSError:
+        h.update(b"no plan\0")
+    sider = siderdir.find(game)
+    h.update(b"ready\0" if os.path.exists(os.path.join(root, ".modstudio")) else b"built\0")
+    files = [os.path.join(root, "fl26stadiums.json"), os.path.join(sider, "sider.ini")]
+    content = os.path.join(sider, "content")
+    for lib in sorted(os.listdir(content)) if os.path.isdir(content) else []:
+        d = os.path.join(content, lib)
+        if os.path.isdir(d):
+            files += [os.path.join(d, f) for f in sorted(os.listdir(d)) if f.lower().endswith(".txt")]
+    for p in files:
+        h.update(os.path.relpath(p, sider).encode("utf-8", "replace") + b"\0")
+        try:
+            with open(p, "rb") as f:
+                h.update(f.read())
+        except OSError:
+            h.update(b"-")
+        h.update(b"\0")
+    return h.hexdigest()
+
+
+def _note_switched(root, game):
+    """the Build's Switch on (redraw) is done: the key of what it left, for the one right after it"""
+    import time
+    try:
+        with open(os.path.join(root, SWITCHED), "w", encoding="utf-8") as f:
+            json.dump({"key": _switched_key(root, game), "t": time.time()}, f)
+    except OSError:
+        pass
+
+
+def _just_switched(root, game):
+    """True when the Build's Switch on of this world was a moment ago and nothing it reads or writes
+    changed since: its maps stand. The record is taken once (a later Switch on does all its work)"""
+    import time
+    p = os.path.join(root, SWITCHED)
+    try:
+        with open(p, encoding="utf-8") as f:
+            rec = json.load(f)
+    except (OSError, ValueError):
+        return False
+    try:
+        os.remove(p)
+    except OSError:
+        return False                       # not taken away: never trusted twice
+    try:
+        fresh = 0 <= time.time() - float(rec.get("t")) <= SWITCHED_FOR
+    except (TypeError, ValueError):
+        return False
+    return fresh and rec.get("key") == _switched_key(root, game)
 
 
 def switch_on(world, game, log=print, redraw=False):
@@ -13114,15 +13266,23 @@ def switch_on(world, game, log=print, redraw=False):
     keep_before(dst, "Switch on %s: the world file" % world, siderdir.find(game))    # was fl26world.txt.prev
     shutil.copy2(wf, dst)
     log("world file -> %s" % dst)
-    try:                                               # Edit club > Home stadium (Stadium Server)
-        with open(os.path.join(root, "leaguebuilder-plan.json"), encoding="utf-8") as f:
-            built = bigjson.load(f)
-    except (OSError, ValueError):
-        built = None
-    if built is not None:
-        import lbstadiums, lbservers
-        lbstadiums.write(built, siderdir.find(game), log, lbstadiums.load_edits(root))
-        lbservers.write(built, siderdir.find(game), log, root, redraw=redraw)
+    # B-perf 30.11.2026: Build and install switched the world on twice -- the Build's own (redraw, it draws
+    # the kits) and the window's right after it, which read the 286 MB plan again to write the same maps.
+    # The second one, when nothing it reads changed since the first (SWITCHED), leaves them as they are
+    noted = False
+    if not redraw and _just_switched(root, game):
+        log("kits, scoreboards and home stadiums: as the Build wrote them a moment ago (nothing changed since)")
+    else:
+        try:                                               # Edit club > Home stadium (Stadium Server)
+            with open(os.path.join(root, "leaguebuilder-plan.json"), encoding="utf-8") as f:
+                built = bigjson.load(f)
+        except (OSError, ValueError):
+            built = None
+        if built is not None:
+            import lbstadiums, lbservers
+            lbstadiums.write(built, siderdir.find(game), log, lbstadiums.load_edits(root))
+            lbservers.write(built, siderdir.find(game), log, root, redraw=redraw)
+            noted = redraw
     mods = os.path.join(root, "modules")
     regnames_for_exe(root, game, log)
     regioncats_for_exe(root, game, log)
@@ -13147,6 +13307,8 @@ def switch_on(world, game, log=print, redraw=False):
     if missing:
         log("NOTE: sider.ini does not load %s -- those parts of the world will not work"
             % ", ".join(missing))
+    if noted:
+        _note_switched(root, game)       # what this Switch on left, all of it done
 
 
 COMMONLIB_TAG = "-- FL26 world"

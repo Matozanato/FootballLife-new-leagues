@@ -78,6 +78,12 @@ def copy_ignore(folder, names):
     return {n for n in names if gzs_leftover(folder, n)}
 
 
+def _copytree(src, dst):
+    """shutil.copytree(src, dst, ignore=copy_ignore), its files a few at a time (pcopy, B-perf 30.11.2026)"""
+    import pcopy
+    pcopy.copy_tree(src, dst, ignore=copy_ignore)
+
+
 def files_in(folder):
     return sum(len(fs) for _d, _s, fs in os.walk(folder))
 
@@ -204,7 +210,7 @@ def build_variants(pl, tmp, db, index, regs, log=print, sider=None, prev=None):
     copies = {}
     for i, b in enumerate(bases):
         dst = os.path.join(tmp, FOLDER, BASES, str(i))
-        shutil.copytree(b, dst, ignore=copy_ignore)
+        _copytree(b, dst)
         copies[b] = ("%s\\%d" % (BASES, i), phases(dst))
     jobs, kept = [], 0
     for cid, spec in sorted(specs.items()):
@@ -215,7 +221,7 @@ def build_variants(pl, tmp, db, index, regs, log=print, sider=None, prev=None):
         here = os.path.join(prev, FOLDER, str(cid)) if prev else None
         own = None
         if here and was.get("look") == look and os.path.isdir(here) and was.get("own"):
-            shutil.copytree(here, dst, ignore=copy_ignore)
+            _copytree(here, dst)
             own = was["own"]
             kept += 1
         else:
@@ -265,7 +271,7 @@ def carry(pl, tmp, index, regs, prev, log=print):
     except (OSError, ValueError, TypeError):
         return 0
     own_bases = bool(bases_of(pl))
-    n, bases = 0, set()
+    n, bases, trees = 0, set(), []
     for cid, e in sorted(old.items(), key=lambda kv: str(kv[0])):
         if not str(cid).isdigit() or str(cid) in index or not isinstance(e, dict):
             continue
@@ -277,17 +283,19 @@ def carry(pl, tmp, index, regs, prev, log=print):
         src = os.path.join(prev, FOLDER, str(cid))
         rel = e.get("base")
         if os.path.isdir(src):
-            shutil.copytree(src, os.path.join(tmp, FOLDER, str(cid)), ignore=copy_ignore)
+            trees.append((src, os.path.join(tmp, FOLDER, str(cid))))
         elif not rel:
             continue                    # nothing of it is there
         if rel:
             bases.add(rel)
         index[str(cid)] = dict(e, rids=rids)
         n += 1
+    import pcopy                        # B-perf 30.11.2026: the trophies' files in one pool, not 679 copytrees
+    pcopy.copy_trees(trees, ignore=copy_ignore)
     for rel in sorted(bases):
         src, dst = os.path.join(prev, FOLDER, rel), os.path.join(tmp, FOLDER, rel)
         if os.path.isdir(src) and not os.path.exists(dst):
-            shutil.copytree(src, dst, ignore=copy_ignore)
+            _copytree(src, dst)
     if n:
         log("  trophies: %d competition(s) keep the trophy the world came with" % n)
     return n
@@ -309,7 +317,7 @@ def build(pl, tmp, db, log=print, sider=None, prev=None):
             log("  warning: trophy of competition %s -- the world has no such competition, left out" % cid)
             continue
         dst = os.path.join(tmp, FOLDER, str(cid))
-        shutil.copytree(folder, dst, ignore=copy_ignore)    # B400: not GzsTool's unpacked copies
+        _copytree(folder, dst)    # B400: not GzsTool's unpacked copies
         match, final = phases(dst)
         index[str(cid)] = {"rids": rids, "match": match, "final": final, "from": folder}
     paired = len(index)

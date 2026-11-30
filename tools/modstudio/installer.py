@@ -266,6 +266,9 @@ def own_crests(root):
 # the same n, so two files of one name from two folders stay two). The world on the maker's own
 # disk keeps its files as they are.
 LOCAL_PATH_FILES = ("leaguebuilder-plan.json", "leaguebuilder-input.json", "trophies/trophies.json")
+# B-perf 30.11.2026: the kit files' record (mkkits.KITS_MANIFEST: this PC's paths, sizes and times) and the
+# last Switch on's (leaguebuilder.SWITCHED) are of this PC alone: not in a world's zip
+THIS_PC_ONLY = ("leaguebuilder-kits.json", "leaguebuilder-switched.json")
 _BS = chr(92)
 # a JSON string that starts as a path of a disk ("D:/", "D:" and a backslash) or of a share (two backslashes)
 _LOCAL_PATH = re.compile('"((?:[A-Za-z]:(?:/|' + _BS * 4 + ')|' + _BS * 8 + ')(?:[^"' + _BS * 2 + ']|' + _BS * 2 + '.)*)"')
@@ -568,6 +571,8 @@ def export_world(sider_dir, world, out, log=lambda t: None, menus=False, version
                 rel = os.path.relpath(p, top).replace(os.sep, "/")
                 if rel in (".modstudio", ".modstudio-edited"):
                     continue
+                if rel in THIS_PC_ONLY:
+                    continue                      # this PC's records of the Build (paths and times of its files)
                 if rel == idledger.LEDGER:
                     continue                      # the ledger of the zip it came from: this one's went above
                 if rel == WORLD_FILE and wtext is not None:
