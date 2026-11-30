@@ -9292,6 +9292,7 @@ static void ccup_fill_days(void)
  * and a split group's final table when its last round is (the group's progression), both in
  * g_cupwin / g_final, which fl26swiss-state.bin carries over a save. fl26chain asks for them
  * (fl26_swiss_kept_winner, fl26_swiss_kept_table) when the game has nothing any more. */
+static int g_keep_batch = 0;   /* 1: season_end_keep's look, which writes once; 2: and something was kept */
 static void ccup_keep_national_winner(uint16_t r)
 {
   if (r <= 175) return;
@@ -9306,6 +9307,11 @@ static void ccup_keep_national_winner(uint16_t r)
     if (!cw) { if (g_ncupwin >= CUPWIN_N) return; cw = &g_cupwin[g_ncupwin++]; cw->reg = r; }
     cw->day = ad; cw->club = w;
     logf("fl26swiss: cup %u won by %08x (day %d), kept for the season end", (unsigned)r, w, today());
+    /* written now (01.12.2026): before, the next store came with some other keep, and a save of
+       25 June could go without the play-offs of 13-19 June. season_end_keep, which may keep 90
+       of them on one day, writes once after its look (the file is ~2 MB on a GigaPack). */
+    if (g_keep_batch) g_keep_batch = 2;
+    else state_store();
     return;
   }
 }
@@ -19325,6 +19331,7 @@ static void season_end_keep(int after)
     if (all[r] < 0xffff) all[r]++;
     if ((m[7] & 0x40) && played[r] < 0xffff) played[r]++;
   }
+  g_keep_batch = 1;                    /* one write for the day's look, after the loop */
   for (int r = 1; r < 4096; r++) {
     if (!want[r] || !all[r] || played[r] != all[r]) continue;
     if (want[r] == 1) {
@@ -19333,11 +19340,25 @@ static void season_end_keep(int after)
         logf("fl26swiss: reg %d -- split group's final table kept for the season end (day %d, %d clubs): %08x first, %08x last",
              r, d, n, final_of((uint16_t)r)->club[0], final_of((uint16_t)r)->club[n - 1]);
     } else {
+      /* 01.12.2026 (k050i season test): a winner read back from the save folder may be another
+         career's -- a career of the same club started again in that folder, whose records carry
+         the same dates (state_sync keeps the newest of a club and a date). After the load on 25
+         June the kept winners of 28 of the 42 promotion play-offs were the earlier career's, and
+         fl26chain found them among neither entrant ("no winner") or sent up the club that had
+         lost. While the cup's matches are all there and played, they say who won: a kept winner
+         they do not name is replaced. */
       cupwin_t* cw = cupwin_of((uint16_t)r);
-      if (cw && ad >= cw->day && ad - cw->day < 60) continue;
+      if (cw && ad >= cw->day && ad - cw->day < 60) {
+        uint32_t live = ccup_ko_winner((uint16_t)r);
+        if (!live || same_club(live, cw->club)) continue;
+        logf("fl26swiss: cup %u -- the winner kept (%08x, day %d) is not the one its played matches name (%08x): "
+             "the played one is kept", (unsigned)r, cw->club, cw->day, live);
+      }
       ccup_keep_national_winner((uint16_t)r);
     }
   }
+  if (g_keep_batch == 2) state_store();
+  g_keep_batch = 0;
 }
 
 /* B-FUTVE: a jump of the calendar over a day a cup of ours needs. The day loop is where the DLL

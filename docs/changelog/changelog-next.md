@@ -5,6 +5,14 @@ released; until then this page only collects what is done and tested.
 
 ## Fixed
 
+- **A promotion play-off's winner goes up after a load, also with an earlier career of the same
+  club in the save folder.** The winner of each play-off is kept for the season end and written
+  next to your saves; a career of the same club started again there wrote its own winners with the
+  same dates, and after a load in late June the earlier career's were read back. At the season end
+  the play-off's real winner then stayed down and the club it beat went up (in our season test 28
+  of 42 play-offs had "no winner" in `sider.log`, 6 more sent up the wrong club). While a
+  play-off's matches are still there they now decide who won, and each winner is written at once.
+  Install the modules again; no new Build needed.
 - **New clubs wear their own drawn kit in the Master League menus too** (Team info, Player info,
   player search), not another club's until their first match (Michele Buonocunto, GigaPack). The
   Build now names the files of the kit Mod Studio drew for the club, and the new part

@@ -1299,6 +1299,7 @@ static void groups_pre(void* ctx)
       uint32_t k = kept_winner(p->ko);
       for (int e = 0; e < p->ne && k; e++) if (same_club(ent[e], k)) { w = ent[e]; break; }
       if (w) logf("play-off %u: its matches gone (%s) -- won by %08x as fl26swiss kept it", p->ko, why, w);
+      else if (k) logf("play-off %u: the winner fl26swiss kept (%08x) is none of its entrants", p->ko, k);
     }
     if (!w) { logf("play-off %u: no winner (%s) -- the counts stand", p->ko, why); continue; }
     uint32_t c = 0;
