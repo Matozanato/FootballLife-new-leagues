@@ -72,8 +72,10 @@ released; until then this page only collects what is done and tested.
 - **Export of a big world.** Pictures (.png) and other files that are packed already go into the
   zip as they are, and textures (.ftex) and tables (.bin) at the fastest packing level; packing
   them harder made the GigaPack's export take 16.5 minutes for a zip only about 10 % smaller.
-  While the kits and scoreboards go in, the window now counts the files. Install reads these
-  zips as before.
+  The files are also read several at a time: the virus scanner looks at each file the first time it
+  is read, and one by one that was most of the time. On our test PC the GigaPack's export went from
+  726 s to 313 s. While the kits and scoreboards go in, the window now counts the files. Install
+  reads these zips as before.
 - **Install mods of a big world zip.** The zip is now unpacked on the game's own disk when there
   is room there, and its files are moved into the game instead of copied. With GigaPack 1.0
   (159,674 files) on our test PC, putting the files in place took 85 s instead of 239 s, and
