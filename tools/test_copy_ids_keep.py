@@ -83,6 +83,48 @@ def main():
             ok("%s, %s out, then +0 again: the rest still keep theirs" % (label, gone),
                all(d["+%d" % now] == b["+%d" % (now + 1)] for now in range(len(left) - 1)))
 
+    # FL Testovi 30.11.2026 (k050e, GigaPack made editable): a Build pinned to an id ledger of the
+    # version before the copies were added read only the ledger -- keep_id found nothing, and after
+    # +0 went out the copies left took the next free ids in order (173230, 173231 for 173231, 173232)
+    import leaguebuilder as LB
+    pl = plan([{"like": "1000", "name": "Kopija Test %s" % c} for c in "ABC"])
+    _db, ids_a, _log = H.build(pl, retired=set())
+    a = ids_a["clubs"][CLUB]
+    led = copy.deepcopy({k: v for k, v in ids_a.items() if k != "world"})
+    for k in ("clubs", "names", "people"):                   # the version shared before the copies
+        if CLUB in (led.get(k) or {}):
+            led[k][CLUB] = {p: v for p, v in led[k][CLUB].items() if not p.startswith("+")}
+    led["retired"] = list(ids_a.get("retired") or [])
+    pl_b = remove(pl, ids_a, [0])
+    only_led, _n = LB.with_local_ids(led, {})
+    _db, ids_x, _log = H.build(pl_b, only_led, retired=set(only_led["retired"]))
+    ok("pinned, the ledger alone (as k050e): the copies do not keep their ids (the bug seen)",
+       ids_x["clubs"][CLUB].get("+0") != a["+1"])
+    merged, n = LB.with_local_ids(led, ids_a)
+    ok("pinned: the last Build's copies go into the ledger's part (3 places)", n == 3
+       and all(merged["clubs"][CLUB]["+%d" % k] == a["+%d" % k] for k in range(3)))
+    _db, ids_b, log_b = H.build(pl_b, merged, retired=set(merged["retired"]))
+    b = ids_b["clubs"][CLUB]
+    ok("pinned, A out, Build again: B and C keep their ids (%s -> %s)" % (a, b),
+       b.get("+0") == a["+1"] and b.get("+1") == a["+2"])
+    ok("pinned, A out: A's id goes to nobody", a["+0"] not in set(b.values())
+       and a["+0"] in set(ids_b["retired"]))
+    # and the Build after that one: A's id stays retired though the ledger never knew it
+    merged2, _n = LB.with_local_ids(led, ids_b)
+    _db, ids_c, _log = H.build(pl_b, merged2, retired=set(merged2["retired"]))
+    ok("pinned, a third Build: the same ids, A's still retired",
+       ids_c["clubs"][CLUB] == b and a["+0"] in set(ids_c["retired"]))
+    # the ledger wins: a place it lists, or an id it gives, is never taken from the last Build
+    led2 = copy.deepcopy(led)
+    led2["clubs"][CLUB]["+0"] = 4321
+    led2["clubs"][CLUB]["+7"] = some = 5555              # an id the ledger gives another place
+    mine = copy.deepcopy(ids_a)
+    mine["clubs"][CLUB]["+1"] = some
+    m2, _n = LB.with_local_ids(led2, mine)
+    ok("pinned: the ledger's place and ids win over the last Build's",
+       m2["clubs"][CLUB]["+0"] == 4321 and m2["clubs"][CLUB].get("+1") != some
+       and m2["clubs"][CLUB]["+2"] == a["+2"])
+
     # a recipe with no keep_id: _keep_ids hands the added players their places' ids as before
     players, assigns, index = H_tables()
     prev = {CLUB: {"+0": 2007, "+1": 2008}}

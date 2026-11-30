@@ -2811,6 +2811,53 @@ def last_build_ids(game, world):
         return {}
 
 
+def with_local_ids(led, mine):
+    """the players' part of a pinned id ledger (`led`) with what the last Build on this PC (`mine`,
+    last_build_ids) gave players the ledger does not know: a copy or player added since that version
+    keeps his id from Build to Build, and the ids of the ones taken out since stay retired. FL Testovi
+    30.11.2026 (k050e, GigaPack made editable): three copies added to Aarhus GF got 173230-173232; the
+    first taken out, the other two got 173230 and 173231 -- a pinned Build read only the ledger, so
+    keep_id found nothing and the next free ids went out in order. The ledger wins wherever it says
+    something: a place it lists, or an id it gives or retires, is never taken from `mine`.
+    Returns (players part, how many places taken from `mine`)"""
+    if not isinstance(mine, dict) or not isinstance(mine.get("clubs"), dict):
+        return led, 0
+    out = dict(led)
+    clubs = {c: dict(ks) for c, ks in (led.get("clubs") or {}).items() if isinstance(ks, dict)}
+    used = set()
+    for ks in clubs.values():
+        used.update(v for v in ks.values() if isinstance(v, int))
+    for x in led.get("retired") or []:
+        if str(x).isdigit():
+            used.add(int(x))
+    extra = {k: {c: dict(v) for c, v in (led.get(k) or {}).items() if isinstance(v, dict)}
+             for k in ("names", "people")}
+    n = 0
+    for club, ks in mine["clubs"].items():
+        if not isinstance(ks, dict):
+            continue
+        have = clubs.get(club) or {}
+        for key, pid in ks.items():
+            if str(club).isdigit() and not str(key).startswith("+"):
+                continue                               # a game club's own player (keyed by his id)
+            if key in have or not isinstance(pid, int) or pid in used:
+                continue
+            clubs.setdefault(club, {})[key] = pid
+            used.add(pid)
+            n += 1
+            for k in ("names", "people"):
+                v = ((mine.get(k) or {}).get(club) or {}).get(key) if isinstance(mine.get(k), dict) else None
+                if v is not None:
+                    extra[k].setdefault(club, {})[key] = v
+    retired = list(led.get("retired") or [])
+    retired += [x for x in mine.get("retired") or [] if str(x).isdigit() and int(x) not in used]
+    out["clubs"], out["retired"] = clubs, retired
+    for k in ("names", "people"):
+        if extra[k] or k in led:
+            out[k] = extra[k]
+    return out, n
+
+
 TWIN_SHARE = 0.9      # twin_build_ids: the share of new clubs two worlds must have in common
 
 
@@ -8361,6 +8408,10 @@ def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=
     if ledger is not None:
         last = dict(ledger.get("players") or {})
         log("  ids: pinned to the id ledger of %s (%s)" % (ledger.get("version"), pl["id_ledger"]))
+        last, local = with_local_ids(last, last_build_ids(game, pl["world"]))
+        if local:
+            log("  ids: %d players added since %s keep the id the last Build on this PC gave them"
+                % (local, ledger.get("version")))
     else:
         last = last_build_ids(game, pl["world"])
         own = bool(last)
