@@ -2,10 +2,10 @@
 from dataclasses import dataclass
 import unicodedata
 
-from PySide6.QtCore import QAbstractTableModel, QEvent, QPoint, QSignalBlocker, QSize, Qt, Signal
+from PySide6.QtCore import QAbstractTableModel, QEvent, QPoint, QSignalBlocker, QSize, QStringListModel, Qt, Signal
 from PySide6.QtGui import QBrush, QColor, QIcon, QPixmap
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QDialog, QDialogButtonBox, QFrame,
-                               QHeaderView, QHBoxLayout, QLabel, QLineEdit, QTableView, QToolButton,
+                               QHeaderView, QHBoxLayout, QLabel, QLineEdit, QListView, QTableView, QToolButton,
                                QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 from shiboken6 import isValid
 
@@ -59,6 +59,13 @@ class ClubChoice:
     country: str = ""
     league: str = ""
     league_key: object = None
+
+
+@dataclass(frozen=True, slots=True)
+class FilterChoice:
+    key: object
+    name: str
+    aliases: str = ""
 
 
 def source_text(choice):
@@ -233,12 +240,13 @@ class LeagueResults(Results):
 
 
 class ClubTable(QAbstractTableModel):
-    def __init__(self, global_mode, parent):
+    FIELDS = ("Club", "Short name", "Team ID", "Source", "Country", "League")
+
+    def __init__(self, global_mode, parent, columns=None):
         super().__init__(parent)
         self.rows = []
-        self.headers = ["Club", "Short name", "Team ID", "Source"]
-        if global_mode:
-            self.headers += ["Country", "League"]
+        self.headers = columns or self.FIELDS[:6 if global_mode else 4]
+        self.columns = [self.FIELDS.index(name) for name in self.headers]
 
     def rowCount(self, parent=None):
         return 0 if parent is not None and parent.isValid() else len(self.rows)
@@ -256,7 +264,7 @@ class ClubTable(QAbstractTableModel):
         choice = self.rows[index.row()]
         values = (choice.name, choice.short_name, str(choice.team_id or ""), source_text(choice),
                   choice.country, choice.league)
-        return values[index.column()]
+        return values[self.columns[index.column()]]
 
     def replace(self, rows):
         self.beginResetModel()
@@ -267,8 +275,10 @@ class ClubTable(QAbstractTableModel):
 class ClubResults(Results):
     filtered = Signal()
 
-    def __init__(self, global_mode=False, pick_on_click=False):
+    def __init__(self, global_mode=False, pick_on_click=False, *, columns=None, require_selection=False):
         super().__init__("Find a club...")
+        self.require_selection = require_selection
+        self.global_mode = global_mode
         self.country = self.league = None
         if global_mode:
             filters = QHBoxLayout()
@@ -284,7 +294,7 @@ class ClubResults(Results):
                 setattr(self, attribute, field)
             self.layout_.addLayout(filters)
         self.view = QTableView()
-        self.model = ClubTable(global_mode, self.view)
+        self.model = ClubTable(global_mode, self.view, columns)
         self.view.setModel(self.model)
         self.view.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.view.setSelectionMode(QAbstractItemView.SingleSelection)
@@ -292,12 +302,11 @@ class ClubResults(Results):
         self.view.verticalHeader().hide()
         header = self.view.horizontalHeader()
         header.setSectionResizeMode(0, QHeaderView.Stretch)
-        for column in range(1, self.model.columnCount()):
-            header.setSectionResizeMode(column, QHeaderView.Interactive if column >= 4 else QHeaderView.Fixed)
-        for column, width in enumerate([65, 66, 77, 104, 150], 1):
-            if column < self.model.columnCount():
-                caption = self.model.headerData(column, Qt.Horizontal)
-                self.view.setColumnWidth(column, max(width, header.fontMetrics().horizontalAdvance(caption) + 18))
+        widths = {"Short name": 65, "Team ID": 70, "Source": 75, "Country": 108, "League": 145}
+        for column, field in enumerate(self.model.headers[1:], 1):
+            header.setSectionResizeMode(column, QHeaderView.Interactive if global_mode else QHeaderView.Fixed)
+            caption = self.model.headerData(column, Qt.Horizontal)
+            self.view.setColumnWidth(column, max(widths[field], header.fontMetrics().horizontalAdvance(caption) + 18))
         self.layout_.addWidget(self.view)
         self.layout_.addWidget(self.empty)
         self.view.activated.connect(lambda index: self.choose_current())
@@ -323,7 +332,8 @@ class ClubResults(Results):
         country = search_text(self.country.text()) if self.country is not None else ""
         league = search_text(self.league.text()) if self.league is not None else ""
         rows = [choice for choice, name, short, tid, aliases, league_name in self.entries
-                if (query in name or query in short or bool(team_id and team_id in tid))
+                if (query in name or query in short or bool(team_id and team_id in tid)
+                    or self.global_mode and (query in aliases or query in league_name))
                 and country in aliases and league in league_name]
         self.model.replace(rows)
         self.show_matches(len(rows))
@@ -333,14 +343,19 @@ class ClubResults(Results):
     def select(self, choice=None, key=None):
         if self.model.rows:
             at = next((i for i, row in enumerate(self.model.rows) if row == choice), None)
+            if at is None and (key is not None or not self.require_selection):
+                at = next((i for i, row in enumerate(self.model.rows) if row.key == key),
+                          None if self.require_selection else 0)
             if at is None:
-                at = next((i for i, row in enumerate(self.model.rows) if row.key == key), 0)
+                return
             index = self.model.index(at, 0)
             self.view.setCurrentIndex(index)
             self.view.scrollTo(index)
 
     def current_choice(self):
         index = self.view.currentIndex()
+        if self.require_selection and not self.view.selectionModel().isSelected(index):
+            return None
         return self.model.rows[index.row()] if index.isValid() else None
 
 
@@ -423,6 +438,56 @@ class PopupPicker(QComboBox):
 
     def wheelEvent(self, event):
         event.ignore()
+
+
+class FilterResults(Results):
+    """Text-only searchable options for filters whose identifiers need to stay intact."""
+
+    def __init__(self, name):
+        super().__init__(name)
+        self.model = QStringListModel(self)
+        self.view = QListView()
+        self.view.setModel(self.model)
+        self.view.setUniformItemSizes(True)
+        self.view.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.view.clicked.connect(lambda _index: self.choose_current())
+        self.view.activated.connect(lambda _index: self.choose_current())
+        self.layout_.addWidget(self.view)
+        self.layout_.addWidget(self.empty)
+        self.search.textChanged.connect(lambda: self.filter())
+        self.entries, self.matches = [], []
+        self.selected = None
+
+    def set_entries(self, entries, selected):
+        self.selected = selected
+        self.entries = [(choice, search_text(choice.name + " " + choice.aliases)) for choice in entries]
+        self.filter()
+
+    def filter(self):
+        query = search_text(self.search.text())
+        self.matches = [choice for choice, words in self.entries if query in words]
+        self.model.setStringList([choice.name for choice in self.matches])
+        self.show_matches(len(self.matches))
+        if self.matches:
+            row = next((i for i, choice in enumerate(self.matches) if choice.key == self.selected), 0)
+            self.view.setCurrentIndex(self.model.index(row, 0))
+
+    def current_choice(self):
+        index = self.view.currentIndex()
+        return self.matches[index.row()] if index.isValid() else None
+
+
+class FilterPicker(PopupPicker):
+    def __init__(self, name):
+        super().__init__(FilterResults(name), name, 305, 300)
+        self.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.setMinimumContentsLength(12)
+
+    def showPopup(self):
+        self.panel.selected = self.currentData()
+        self.panel.search.clear()
+        self.panel.filter()
+        super().showPopup()
 
 
 class LeaguePicker(PopupPicker):
@@ -574,19 +639,20 @@ class ClubPicker(PopupPicker):
 class ClubPickerDialog(QDialog):
     """Global mode for any caller that can supply eligible clubs and their IDs."""
 
-    def __init__(self, parent, entries, selected=None, title="Select club"):
+    def __init__(self, parent, entries, selected=None, title="Select club", *, columns=None,
+                 require_selection=False, confirmation="OK"):
         super().__init__(parent)
         self.setWindowTitle(_(title))
         self.choice = None
-        self.panel = ClubResults(global_mode=True)
+        self.panel = ClubResults(global_mode=True, columns=columns, require_selection=require_selection)
         self.panel.set_entries(entries, selected)
         self.panel.chosen.connect(self.choose)
         buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        buttons.button(QDialogButtonBox.Ok).setText(_("OK"))
+        self.confirm = buttons.button(QDialogButtonBox.Ok)
+        self.confirm.setText(_(confirmation))
         buttons.button(QDialogButtonBox.Cancel).setText(_("Cancel"))
-        ok = buttons.button(QDialogButtonBox.Ok)
-        ok.setEnabled(self.panel.current_choice() is not None)
-        self.panel.filtered.connect(lambda: ok.setEnabled(bool(self.panel.model.rows)))
+        self.panel.filtered.connect(self.update_confirmation)
+        self.panel.view.selectionModel().selectionChanged.connect(self.update_confirmation)
         buttons.accepted.connect(self.panel.choose_current)
         buttons.rejected.connect(self.reject)
         layout = QVBoxLayout(self)
@@ -595,6 +661,10 @@ class ClubPickerDialog(QDialog):
         room = self.screen().availableGeometry()
         self.resize(min(860, int(room.width() * .90)), min(550, int(room.height() * .85)))
         self.panel.search.setFocus()
+        self.update_confirmation()
+
+    def update_confirmation(self, *_args):
+        self.confirm.setEnabled(self.panel.current_choice() is not None)
 
     def choose(self, choice):
         self.choice = choice

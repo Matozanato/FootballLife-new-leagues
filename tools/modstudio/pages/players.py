@@ -1090,23 +1090,25 @@ class Players(BuilderPage):
             self.project.touch(separate_undo=True)
         dialog.deleteLater()
 
-    def update_club_crest(self):
-        path = kit = None
-        tid = None
-        key = self.club
+    def club_artwork(self, key):
+        """Local crest or generated shield for a club referenced by an editor."""
         if key and key.isdigit():
-            tid = int(key)
-            edits = self.project.edits("clubs").get(key, {})
-            path, kit = edits.get("crest"), edits.get("kit")
-        elif key:
+            edits = ((self.project.recipe.get("edits") or {}).get("clubs") or {}).get(key, {})
+            return edits.get("crest"), edits.get("kit")
+        if key:
             name, _, place = key.rpartition("/")
-            league = self.project.league(name) or {}
-            k = int(place)
-            crests, kits = league.get("club_crests") or [], league.get("club_kits") or []
-            path = crests[k] if k < len(crests) else None
-            kit = kits[k] if k < len(kits) else None
-            choice = self._club_choices.get(key)
-            tid = choice.team_id if choice else None
+            if place.isdigit():
+                league = self.project.league(name) or {}
+                k = int(place)
+                crests, kits = league.get("club_crests") or [], league.get("club_kits") or []
+                return (crests[k] if k < len(crests) else None, kits[k] if k < len(kits) else None)
+        return None, None
+
+    def update_club_crest(self):
+        key = self.club
+        path, kit = self.club_artwork(key)
+        choice = self._club_choices.get(key)
+        tid = int(key) if key and key.isdigit() else choice.team_id if choice else None
         game = self.app.game
         world = self.project.recipe.get("world")
         signature = (key, tid, path, kit, getattr(game, "folder", ""), world)
@@ -1940,8 +1942,10 @@ class Players(BuilderPage):
     def sign_players(self):
         """players of other clubs join this one: a national team calls them up, a club signs them"""
         from .playerpick import PickPlayers
+        commit_player_fields(self)
         if not self.club or self.project.squads() is None:
             return
+        recipe, club = self.project.recipe, self.club
         national = self.is_national()
         here = {self.ref_of(k) for k, m, ch, g in self.view() if not g}
         country = None
@@ -1951,11 +1955,12 @@ class Players(BuilderPage):
                 self._teams_for = self.project.base
             country = self._teams.get(int(self.club), (True, None))[1]
         title = _("Call up players...") if national else _("Sign players...")
-        dlg = PickPlayers(self, self.project, title, country, skip=here)
-        dlg.show_free(national)
-        if not dlg.exec():
+        dlg = PickPlayers(self, self.project, title, country, skip=here, national=national)
+        accepted = dlg.exec()
+        refs = [r for r in dlg.picked() if r not in here] if accepted else []
+        dlg.deleteLater()
+        if not refs or self.project.recipe is not recipe or self.club != club:
             return
-        refs = [r for r in dlg.picked() if r not in here]
         moves = self.moves()
         back = [r for r in refs if not national and self.home_of(r) == self.club]
         for r in back:                                # one leaving here: his transfer is called off
@@ -1991,29 +1996,49 @@ class Players(BuilderPage):
         self.say((_("%d players called up; they stay at their clubs.") if national else
                   _("%d players join this club; their old clubs lose them.")) % len(refs), "ok")
 
+    def transfer_destinations(self):
+        teams = {str(t) for _rid, _cid, _name, ts in self.project.game_lgs for t in ts}
+        teams.update(map(str, self.project.game_other))
+        choices = {}
+        for choice in self.global_club_choices():
+            if choice.key != self.club and (not choice.original or choice.key in teams):
+                # One stable destination per club. Prefer the added-league placement when shown twice.
+                choices.setdefault(choice.key, choice)
+        return list(choices.values())
+
     def transfer(self):
         """the selected player moves to another club"""
         from .playerpick import PickClub
+        commit_player_fields(self)
         if not self.club or not self.cur or self.is_national() or self.cur.startswith(NEW):
             if self.cur and self.cur.startswith(NEW):
                 self.say(_("A player added here has no club to leave: remove him instead."), "err")
             return
-        ref = self.ref_of(self.cur)
-        clubs = []
-        for L in self.project.recipe["leagues"]:
-            for k, n in enumerate(self.new_names(L)):
-                clubs.append(("%s  —  %s" % (n, L["name"]), P.new_key(L["name"], k)))
-        teams = {t for r, c, n, ts in self.project.game_lgs for t in ts} | set(self.project.game_other)
-        for tid in sorted(teams, key=lambda t: self.game_name(t)):
-            if tid in self.project.game_cl:
-                clubs.append(("%s  —  #%d" % (self.game_name(tid), tid), str(tid)))
-        name = (self.current_view() or (0, {}))[1].get("name") or _("(numbered name)")
-        dlg = PickClub(self, _("Transfer to..."), _("%s moves to:") % name,
-                       [x for x in clubs if x[1] != self.club])
-        if not dlg.exec():
+        current = self.current_view()
+        if current is None:
             return
-        dest = dlg.club()
-        if not dest:
+        recipe, club, player_key = self.project.recipe, self.club, self.cur
+        ref = self.ref_of(player_key)
+        _key, values, changes, gone = current
+        name = values.get("name") or _("(numbered name)")
+        player = {"name": name, "position": values.get("Registered Position"), "age": values.get("Age"),
+                  "rating": P.rating(values), "id": self.player_id(player_key, changes)}
+        source = self._club_choices.get(club)
+        if source is None:
+            source = ClubChoice(club, self.club_label(club), team_id=int(club) if club.isdigit() else None,
+                                original=club.isdigit())
+        entries = self.transfer_destinations()
+        pending = self.moves().get(ref)
+        if pending and pending != club:
+            source = next((entry for entry in entries if entry.key == pending), source)
+        elif gone and player_key in (self.changes().get("remove") or ()):
+            source = ClubChoice(None, _("no club"))
+        dlg = PickClub(self, player, source, entries)
+        accepted = dlg.exec()
+        dest = dlg.choice.key if accepted and dlg.choice is not None else None
+        dlg.deleteLater()
+        if (not dest or dest == source.key or dest not in {entry.key for entry in entries}
+                or self.project.recipe is not recipe or self.club != club or self.cur != player_key):
             return
         c = self.changes()
         if self.cur in (c.get("join") or []):          # he was coming here: he goes there instead
