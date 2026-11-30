@@ -1,5 +1,11 @@
 {
  "text": {
+  "Configuration summary": "Sažetak postavki",
+  "Previous": "Prethodna",
+  "Save changes before opening the previous league.": "Sprema promjene prije otvaranja prethodne lige.",
+  "Save changes before opening the next league.": "Sprema promjene prije otvaranja sljedeće lige.",
+  "Custom pictures: %d": "Prilagođene slike: %d",
+  "Continental places: %d": "Kontinentalna mjesta: %d",
   "Effective entry routes": "Stvarni putovi ulaska",
   "Entry routes depend on the current competition plan.": "Putovi ulaska ovise o trenutačnom planu natjecanja.",
   "%(phase)d league-phase entries, %(qualifying)d qualifying entries": "%(phase)d ulazaka u ligašku fazu, %(qualifying)d u kvalifikacije",

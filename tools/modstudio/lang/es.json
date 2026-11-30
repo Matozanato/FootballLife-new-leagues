@@ -1,5 +1,11 @@
 {
  "text": {
+  "Configuration summary": "Resumen de la configuración",
+  "Previous": "Anterior",
+  "Save changes before opening the previous league.": "Guarda los cambios antes de abrir la liga anterior.",
+  "Save changes before opening the next league.": "Guarda los cambios antes de abrir la liga siguiente.",
+  "Custom pictures: %d": "Imágenes personalizadas: %d",
+  "Continental places: %d": "Plazas continentales: %d",
   "Effective entry routes": "Vías de entrada efectivas",
   "Entry routes depend on the current competition plan.": "Las vías de entrada dependen del plan actual de competiciones.",
   "%(phase)d league-phase entries, %(qualifying)d qualifying entries": "%(phase)d entradas a la fase de liga, %(qualifying)d a la fase previa",

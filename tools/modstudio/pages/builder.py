@@ -6,7 +6,7 @@ import csv, html, io, json, os, re
 from collections import Counter, defaultdict
 from shiboken6 import isValid
 
-from PySide6.QtCore import Qt, QObject, QSignalBlocker, QSize, QTimer, Signal
+from PySide6.QtCore import Qt, QEventLoop, QObject, QSignalBlocker, QSize, QTimer, Signal
 from PySide6.QtGui import QPixmap, QImage, QIcon, QColor, QBrush, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QFrame,
                                QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
@@ -1556,12 +1556,31 @@ class LeagueAboveDialog(QDialog):
                 ready, lambda _trace: None)
 
 
+class LeagueLogoField(PictureField):
+    """A view of a league logo path shared by two sections."""
+
+    def __init__(self, paths, key, project):
+        self.paths, self.key = paths, key
+        super().__init__(paths[key], 52, "Generated at build time", project=project, asset_sources=True)
+
+    @property
+    def path(self):
+        return self.paths[self.key]
+
+    @path.setter
+    def path(self, value):
+        self.paths[self.key] = value
+
+
 class LeagueDialog(Dialog):
     """Edit one league in a form whose sections share the same unsaved values."""
 
     SECTIONS = ("General", "League format", "Promotion & relegation", "Domestic cups",
                 "Appearance", "Formation", "Continental qualification")
     GENERAL, FORMAT, PYRAMID, CUPS, APPEARANCE, FORMATION, QUALIFICATION = range(len(SECTIONS))
+    SECTION_SETTING = "league_editor_section"
+    league_steps = (None, None)
+    next_league = None
 
     def __init__(self, parent, project, league=None, title="League", new=None):
         QDialog.__init__(self, parent)
@@ -1569,6 +1588,7 @@ class LeagueDialog(Dialog):
         self.title_en = title
         self.setWindowTitle(_(title))
         self.project = project
+        self.app = getattr(project, "app", None) or getattr(parent, "app", None)
         L = dict(league or new or {"clubs": 12, "legs": 2})
         self.league, self.orig = L, league
         self.fl27 = is_27(getattr(getattr(project, "app", None), "game", None))
@@ -1626,7 +1646,6 @@ class LeagueDialog(Dialog):
             self.stack.addWidget(scroll)
             self.forms.append(layout)
         self.navigation.setFixedWidth(min(195, max(145, self.navigation.sizeHintForColumn(0) + 22)))
-        self.navigation.currentRowChanged.connect(self.stack.setCurrentIndex)
         self.navigation.setCurrentRow(self.GENERAL)
         self.v.addWidget(row(self.navigation, self.stack, stretch=False), 1)
         self.validation_message = hint("")
@@ -1895,11 +1914,23 @@ class LeagueDialog(Dialog):
         self.flag.setToolTip(_("A custom picture replaces the game's flag for this country while the world is active."))
         appearance.addRow(_("Country flag"), self.flag)
         self.heading(appearance, "Competition graphics")
-        for attr, key, label in (("cup_logo", "cup_logo", "National cup"), ("supercup_logo", "supercup_logo", "Super cup"),
-                                 ("lcup_logo", "league_cup_logo", "League cup"),
-                                 ("trophy_logo", "trophy_logo", "Third cup"), ("po_logo", "playoff_logo", "Play-offs")):
-            field = PictureField(L.get(key), 52, "Generated at build time", project=project, asset_sources=True)
+        self.competition_logos = {}
+        self.logo_paths = {}
+        for attr, key, label, form, after in (
+            ("cup_logo", "cup_logo", "National cup", cups, self.cup_name),
+            ("supercup_logo", "supercup_logo", "Super cup", cups, self.supercup_name),
+            ("lcup_logo", "league_cup_logo", "League cup", cups, self.lcup_days),
+            ("trophy_logo", "trophy_logo", "Third cup", cups, self.trophy_days),
+            ("po_logo", "playoff_logo", "Play-offs", pyramid, self.playoff_preview),
+        ):
+            self.logo_paths[key] = L.get(key)
+            field = LeagueLogoField(self.logo_paths, key, project)
+            duplicate = LeagueLogoField(self.logo_paths, key, project)
             appearance.addRow(_(label), field)
+            form.insertRow(form.getWidgetPosition(after)[0] + 1, _("Logo"), duplicate)
+            field.preview_changed.connect(lambda other=duplicate: other.show_it(notify=False))
+            duplicate.preview_changed.connect(lambda other=field: other.show_it(notify=False))
+            self.competition_logos[field] = duplicate
             setattr(self, attr, field)
 
         from ..pitch import FormationPick
@@ -1913,7 +1944,6 @@ class LeagueDialog(Dialog):
         self.formation_note = hint("")
         self.formation.layout().insertWidget(1, self.formation_note)
         self.formation.combo.currentIndexChanged.connect(self.formation_state)
-        self.formation_state()
 
         self.heading(qualification, "Domestic access")
         self.confederation_note = hint("")
@@ -1938,6 +1968,20 @@ class LeagueDialog(Dialog):
         qualification.addRow(self.qualification_totals)
         qualification.addRow(hint(_("The competition plan can route clubs to a different stage from their configured destination.")))
         self.europe.changed = self.qualification_warning_state
+
+        self.heading(general, "Configuration summary")
+        self.configuration = {}
+        for index in range(self.FORMAT, len(self.SECTIONS)):
+            shortcut = QPushButton(_(self.SECTIONS[index]).replace("&", "&&"))
+            shortcut.clicked.connect(lambda checked=False, i=index: self.navigation.setCurrentRow(i))
+            value = hint("")
+            value.setTextFormat(Qt.PlainText)
+            general.addRow(shortcut, value)
+            self.configuration[index] = value
+        for field in (self.logo, self.flag, *self.competition_logos, *self.competition_logos.values()):
+            field.preview_changed.connect(self.update_configuration)
+        self.cup_join.toggled.connect(self.update_configuration)
+        self.formation_state()
 
         self.name.textChanged.connect(self.name_length_state)
         self.name.textChanged.connect(self.pyramid_state)
@@ -1973,7 +2017,95 @@ class LeagueDialog(Dialog):
             button.toggled.connect(self.cup_state)
         self.refresh_split_groups()
         self.context_state()
-        self.name.setFocus()
+        self.initial_values = self.editor_values()
+        settings = getattr(self.app, "settings", {})
+        remembered = settings.get(self.SECTION_SETTING) if league is not None else None
+        index = self.SECTIONS.index(remembered) if remembered in self.SECTIONS else self.GENERAL
+        if self.navigation.item(index).isHidden():
+            index = self.GENERAL
+        self.stack.setCurrentIndex(index)
+        self.navigation.setCurrentRow(index)
+        self.navigation.currentRowChanged.connect(self.section_changed)
+        (self.name if index == self.GENERAL else self.navigation).setFocus()
+
+    def section_changed(self, index):
+        if index < 0:
+            return
+        self.stack.setCurrentIndex(index)
+        settings = getattr(self.app, "settings", {})
+        section = self.SECTIONS[index]
+        if settings.get(self.SECTION_SETTING) != section:
+            settings[self.SECTION_SETTING] = section
+            save = getattr(self.app, "save_settings", None)
+            if save is not None:
+                save()
+
+    def add_buttons(self, bb):
+        if self.orig is None:
+            super().add_buttons(bb)
+            return
+        previous, following = self.league_steps
+        self.previous_button = QPushButton(_("Previous"))
+        self.next_button = QPushButton(_("Next"))
+        for button, target, tip in (
+            (self.previous_button, previous, "Save changes before opening the previous league."),
+            (self.next_button, following, "Save changes before opening the next league."),
+        ):
+            button.setAutoDefault(False)
+            button.setEnabled(target is not None)
+            button.setToolTip(_(tip))
+            button.clicked.connect(lambda checked=False, i=target: self.ok(i))
+        bb.button(QDialogButtonBox.Ok).setDefault(True)
+        self.v.addWidget(row(self.previous_button, self.next_button, "stretch", bb, stretch=False))
+
+    def update_configuration(self, *_args):
+        dot = "  \u00b7  "
+        playable = self.playable()
+        lower = playable and self.above.currentData() is not None
+        selected = self.ap if playable and self.ap.isChecked() else self.split if playable and self.split.isChecked() else self.rr
+        format_text = self.competition_type.currentText()
+        if playable:
+            format_text = dot.join((selected.text().replace("&&", "&"), self.season.currentText()))
+        elif self.is_exhibition():
+            format_text = selected.text()
+        movement = _("None")
+        if lower:
+            movement = dot.join((self.above.currentText(), _("Promotion places") + " %d" % self.exchange.value(),
+                                 self.promo_kind.currentText()))
+        elif playable:
+            movement = self.above.currentText()
+        cups = [_(label) for label, check in (
+            ("National cup", self.cup), ("Super cup", self.supercup),
+            ("League cup", self.lcup), ("Third cup", self.trophy),
+        ) if check.isEnabled() and check.isChecked()]
+        if self.cup_join.isEnabled() and self.cup_join.isChecked():
+            cups.append(self.cup_join.text())
+        custom = sum(bool(path) for path in (self.logo.path, self.flag.path, *self.logo_paths.values()))
+        allocations = self.europe.table.rowCount()
+        values = (
+            format_text, movement, dot.join(cups) or _("None"),
+            _("Custom pictures: %d") % custom if custom else _("Default"),
+            self.formation.value() or _("Automatic"),
+            _("Continental places: %d") % allocations if allocations else _("None"),
+        )
+        for field, value in zip(self.configuration.values(), values):
+            field.setText(value)
+
+    def editor_values(self):
+        """Compare draft values so unchanged legacy recipes keep their original representation."""
+        return (
+            self.name.text().strip(), self.country_name(), self.clubs.value(), self.competition_type.currentData(),
+            self.others.currentData(), self.split.isChecked(), self.ap.isChecked(), self.legs.value(),
+            self.split_format(), self.po.currentData(), self.alegs.value(), self.own_season,
+            self.above.currentData(), self.exchange.value(), self.relegate.value(), self.promo_kind.currentData(),
+            self.promo_from.value(), self.promo_to.value(), self.promo_with.text().strip(),
+            self.cup.isChecked(), self.supercup.isChecked(), self.lcup.isChecked(), self.trophy.isChecked(),
+            self.cup_join.isChecked(), self.cup_name.text().strip(), self.supercup_name.text().strip(),
+            self.lcup_name.text().strip(), self.trophy_name.text().strip(),
+            self.lcup_days.text().strip(), self.trophy_days.text().strip(),
+            self.logo.path, self.flag.path, tuple(self.logo_paths.values()), self.formation.value(),
+            self.europe.places(), self.europe.preliminary_marks(), self.europe.legacy_preliminary_marks(),
+        )
 
     @staticmethod
     def heading(form, text):
@@ -2132,6 +2264,7 @@ class LeagueDialog(Dialog):
         changed_country = self.country_name() != B.country_of(self.initial_country, self.project.countries)
         self.keep_legacy_places.setVisible(bool(incompatible) and changed_country and self.playable()
                                           and self.above.currentData() is None)
+        self.update_configuration()
 
     def refresh_split_groups(self, *_args):
         count = self.group_count.currentData()
@@ -2317,6 +2450,7 @@ class LeagueDialog(Dialog):
             self.relegation_note.setText(self.relegation_note.text() + "\n" +
                 _("For a single league-to-league link, the lower league's promotion count sets the exchange."))
         self.show_playoff_preview(form, mode if lower else "", exchange)
+        self.update_configuration()
 
     def hierarchy_preview(self, up, siblings, linked_below):
         """Preview the proposed parent alongside the project's existing domestic links."""
@@ -2449,21 +2583,33 @@ class LeagueDialog(Dialog):
         self.qualification_options()
 
     def appearance_state(self, *_args):
+        top = self.cup.isEnabled()
+        lower = self.playable() and self.above.currentData() is not None
+        tournaments = self.playable() and self.ap.isChecked()
         availability = (
-            (self.logo, not self.is_others()),
-            (self.cup_logo, self.cup.isEnabled() and self.cup.isChecked()),
-            (self.supercup_logo, self.supercup.isEnabled() and self.supercup.isChecked()),
-            (self.lcup_logo, self.lcup.isEnabled() and self.lcup.isChecked()),
-            (self.trophy_logo, self.trophy.isEnabled() and self.trophy.isChecked()),
-            (self.po_logo, self.playable() and (self.ap.isChecked() and bool(self.po.currentData()) or
-                           self.above.currentData() is not None and bool(self.promo_kind.currentData()))),
+            (self.logo, not self.is_others(), False),
+            (self.cup_logo, top and self.cup.isChecked(), top),
+            (self.supercup_logo, self.supercup.isEnabled() and self.supercup.isChecked(), top),
+            (self.lcup_logo, top and self.lcup.isChecked(), top),
+            (self.trophy_logo, self.trophy.isEnabled() and self.trophy.isChecked(), self.trophy.isEnabled()),
+            (self.po_logo, (tournaments and bool(self.po.currentData())) or
+                           (lower and bool(self.promo_kind.currentData())), lower or tournaments),
         )
-        for field, active in availability:
+        for field, active, contextual in availability:
             field.setEnabled(not self.is_others())
             field.view.setEnabled(active)
             if field.asset_active != active:
                 field.asset_active = active
                 field.show_it(notify=False)
+            duplicate = self.competition_logos.get(field)
+            if duplicate is not None:
+                duplicate.view.setEnabled(active)
+                if duplicate.asset_active != active:
+                    duplicate.asset_active = active
+                    duplicate.show_it(notify=False)
+                form = duplicate.parentWidget().layout()
+                form.setRowVisible(duplicate, contextual)
+        self.update_configuration()
 
     def formation_state(self, *_args):
         selected = self.formation.value()
@@ -2474,10 +2620,12 @@ class LeagueDialog(Dialog):
         elif not preview:
             self.formation_note.setText(_("This saved formation is kept. A pitch preview is unavailable in the current game tables."))
         self.formation_note.setVisible(not selected or not preview)
+        self.update_configuration()
 
     def season_changed(self, *_args):
         if self.playable() and self.above.currentData() is None:
             self.own_season = self.season.currentData()
+        self.update_configuration()
 
     def season_follows(self):
         up = self.above.currentData()
@@ -2531,7 +2679,7 @@ class LeagueDialog(Dialog):
             field.setFocus()
             self.stack.currentWidget().ensureWidgetVisible(field)
 
-    def ok(self):
+    def ok(self, next_league=None):
         self.validation_message.hide()
         L = dict(self.league)
         L["name"] = self.name.text().strip()
@@ -2754,7 +2902,8 @@ class LeagueDialog(Dialog):
                 L["europe_pre"] = marks
             else:
                 L.pop("europe_pre", None)
-        self.league = L
+        self.league = self.orig if self.orig is not None and self.editor_values() == self.initial_values else L
+        self.next_league = next_league
         self.accept()
 
 
@@ -4897,47 +5046,85 @@ class NewLeagues(BuilderPage):
                 return self._under(x, name, seen + (up,))
         return False
 
-    def edit(self):
+    def edit(self, visible_order=None, select=None):
         i = self.selected()
-        if i is None:
-            return
-        L = self.project.recipe["leagues"][i]
-        old, n_old = L["name"], L.get("clubs", 0)
-        d = LeagueDialog(self, self.project, L)
-        if d.finish():
-            if d.league == L:
-                # B480 round 3: OK with nothing changed leaves the recipe as it was: no step
-                # remembered, nothing saved (the compare of the whole recipe for Undo and the
-                # save were 6.2-6.6 s of a stopped window with the GigaPack, beta4r)
+        section = None
+        while i is not None:
+            leagues = self.project.recipe["leagues"]
+            original = leagues[i]
+            dialog = LeagueDialog(self, self.project, original)
+            if visible_order is not None:
+                order = visible_order()
+            elif isinstance(getattr(self, "tree", None), QTreeWidget):
+                order = [item.data(0, Qt.UserRole) for n in range(self.tree.topLevelItemCount())
+                         if not (item := self.tree.topLevelItem(n)).isHidden()]
+            else:
+                order = []
+            dialog.league_steps = (None, None)
+            if i in order:
+                pos = order.index(i)
+                dialog.league_steps = (order[pos - 1] if pos else None,
+                                       order[pos + 1] if pos + 1 < len(order) else None)
+            if section is not None and not dialog.navigation.item(section).isHidden():
+                dialog.navigation.setCurrentRow(section)
+            accepted = dialog.finish()
+            target = getattr(dialog, "next_league", None)
+            if target is not None:
+                section = dialog.navigation.currentRow()
+            if isinstance(dialog, QDialog):
+                dialog.deleteLater()
+            if not accepted or self.project.recipe["leagues"] is not leagues or i >= len(leagues) or leagues[i] is not original:
                 return
-            self.project.recipe["leagues"][i] = d.league
-            self.project.rename_league(old, d.league["name"])
-            if d.league["clubs"] < n_old:
-                self.project.drop_league(d.league["name"], d.league["clubs"])
-            self.project.touch()
-            if d.league["clubs"] > n_old:
-                self.refill_newlife(d.league["name"], n_old)
+            updated = dialog.league
+            if updated != original:
+                old, n_old = original["name"], original.get("clubs", 0)
+                places = N.emptied(self.project.recipe, dict(updated, name=old), n_old)
+                release = self.newlife_release() if places else None
+                if self.project.recipe["leagues"] is not leagues or i >= len(leagues) or leagues[i] is not original:
+                    return
+                leagues[i] = updated
+                self.project.rename_league(old, updated["name"])
+                if updated["clubs"] < n_old:
+                    self.project.drop_league(updated["name"], updated["clubs"])
+                if places:
+                    self.refill_newlife(updated, places, release)
+                self.project.touch(separate_undo=True)
+            i = target
+            if i is not None and select is not None:
+                if i not in visible_order():
+                    return
+                select(i)
+            elif i is not None and isinstance(getattr(self, "tree", None), QTreeWidget):
+                for n in range(self.tree.topLevelItemCount()):
+                    item = self.tree.topLevelItem(n)
+                    if item.data(0, Qt.UserRole) == i:
+                        self.tree.setCurrentItem(item)
+                        self.tree.scrollToItem(item)
+                        break
 
-    def refill_newlife(self, name, start):
-        """B249 (jibibi 26.10.): a NewLife league made smaller and then bigger again got its clubs
-        back without their squads (Build gave them numbered players); the release puts them in again"""
-        L = self.project.league(name)
-        places = N.emptied(self.project.recipe, L, start) if L else []
-        if not places:
-            return
+    def newlife_release(self):
         rel = getattr(self.app.pages.get("NewLife"), "rel", None) or getattr(self, "nl_rel", None)
         folder = self.app.settings.get("newlife")
         if rel is None and folder and os.path.isdir(folder) and self.project.base is not None:
+            # Load before changing the recipe so the resized league and restored squads share one Undo step.
+            loop = QEventLoop()
             self.app.busy(True)
 
             def done(r):
-                self.app.busy(False)
-                self.nl_rel = r
-                self.refill_newlife(name, start)
+                nonlocal rel
+                self.nl_rel = rel = r
+                loop.quit()
 
-            run_job(lambda progress: N.Release(folder), done=done,
-                    failed=lambda tb: (self.app.busy(False), self.nl_missing(name, places)))
-            return
+            try:
+                run_job(lambda progress: N.Release(folder), done=done, failed=lambda _tb: loop.quit())
+                loop.exec(QEventLoop.ExcludeUserInputEvents)
+            finally:
+                self.app.busy(False)
+        return rel
+
+    def refill_newlife(self, L, places, rel):
+        """Restore squads for NewLife clubs brought back by increasing the league size."""
+        name = L["name"]
         if rel is None or self.project.base is None:
             self.nl_missing(name, places)
             return
@@ -4947,7 +5134,6 @@ class NewLeagues(BuilderPage):
             info = None
         got = N.refill(self.project.recipe, rel, L, places, info)
         if got:
-            self.project.touch()
             self.say(_("%d clubs of %s have their NewLife squads again: %s.") % (len(got), name, ", ".join(got)), "ok")
         if len(got) < len(places):
             self.nl_missing(name, N.emptied(self.project.recipe, L, start))

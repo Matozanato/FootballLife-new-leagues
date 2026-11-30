@@ -13,7 +13,7 @@ from PySide6.QtWidgets import QDialog, QDialogButtonBox, QWidget
 from test_qualification import qa
 from modstudio import gamecrest, i18n, qualification_data as Q, theme
 from modstudio.pitch import default_places
-from modstudio.pages import builder as UI
+from modstudio.pages import builder as UI, leagues as league_page
 from modstudio.project import Project
 
 
@@ -39,6 +39,186 @@ class LeagueEditorTests(unittest.TestCase):
         dialog.europe.add()
         box = list(dialog.europe.place_rows())[-1][1]
         return {box.itemData(i) for i in range(box.count()) if box.model().item(i).isEnabled()}
+
+    def test_configuration_summary_tracks_draft_and_opens_sections(self):
+        d = self.dialog(self.league())
+        general = d.forms[d.GENERAL]
+        for index, value in d.configuration.items():
+            general.labelForField(value).click()
+            self.assertEqual(d.navigation.currentRow(), index)
+        d.season.setCurrentIndex(d.season.findData("calendar"))
+        self.assertIn("February to December", d.configuration[d.FORMAT].text())
+        d.cup.setChecked(True)
+        d.supercup.setChecked(True)
+        self.assertIn("Super cup", d.configuration[d.CUPS].text())
+        d.cup.setChecked(False)
+        self.assertEqual(d.configuration[d.CUPS].text(), "None")
+        d.formation.combo.setCurrentIndex(1)
+        self.assertEqual(d.configuration[d.FORMATION].text(), "4-4-2")
+        d.europe.set_places([[1, 0]])
+        self.assertEqual(d.configuration[d.QUALIFICATION].text(), "Continental places: 1")
+
+    def test_logo_pick_and_clear_update_both_sections(self):
+        parent = self.league()
+        self.project.recipe["leagues"] = [parent]
+        top = self.dialog(self.league(name="Top draft", cup=True, supercup=True, league_cup=True))
+        lower = self.dialog(self.league(name="Lower draft", above=parent["name"],
+                                        trophy=True, playoff={"places": [3, 6]}))
+        fl26 = self.dialog(lower.orig, fl27=False)
+        self.assertTrue(fl26.competition_logos[fl26.trophy_logo].isHidden())
+        with TemporaryDirectory() as tmp:
+            path = str(Path(tmp) / "logo.png")
+            image = QImage(16, 16, QImage.Format_RGB32)
+            image.fill(Qt.green)
+            self.assertTrue(image.save(path))
+            for d, fields in ((top, (top.cup_logo, top.supercup_logo, top.lcup_logo)),
+                              (lower, (lower.trophy_logo, lower.po_logo))):
+                for field in fields:
+                    peer = d.competition_logos[field]
+                    self.assertFalse(peer.isHidden())
+                    for source, other in ((field, peer), (peer, field)):
+                        with patch.object(UI.QFileDialog, "getOpenFileName", return_value=(path, "")):
+                            source.pick()
+                        self.assertEqual(other.path, path)
+                        self.assertFalse(other.view.pixmap().isNull())
+                        other.clear()
+                        self.assertIsNone(source.path)
+                        self.assertTrue(source.view.pixmap().isNull())
+                    with patch.object(UI.QFileDialog, "getOpenFileName", return_value=(path, "")):
+                        peer.pick()
+                d.ok()
+                self.assertEqual(d.result(), QDialog.Accepted, d.validation_message.text())
+                self.assertTrue(all(d.league[field.key] == path for field in fields))
+        self.assertEqual(self.project.recipe["leagues"], [parent])
+
+    def test_section_is_global_and_persisted_as_an_application_setting(self):
+        from modstudio import app as studio
+
+        with TemporaryDirectory() as tmp, patch.object(studio, "APPDIR", tmp), \
+                patch.object(studio, "SETTINGS", str(Path(tmp) / "settings.json")):
+            app = SimpleNamespace(settings=studio.load_settings())
+            app.save_settings = lambda: studio.save_settings(app.settings)
+            self.project.app = app
+            d = self.dialog(self.league())
+            d.navigation.setCurrentRow(d.APPEARANCE)
+            d.reject()
+            app.settings = studio.load_settings()
+            self.assertEqual(app.settings[d.SECTION_SETTING], "Appearance")
+            self.project = Project(app)
+            self.project.countries = ["England"]
+            self.project.confeds = {"England": 2}
+            self.assertEqual(self.dialog(self.league(name="Different league")).navigation.currentRow(), d.APPEARANCE)
+            new = self.dialog(new=self.league())
+            new.add_buttons(QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel))
+            self.assertEqual(new.navigation.currentRow(), d.GENERAL)
+            self.assertFalse(hasattr(new, "previous_button"))
+            self.assertEqual(studio.load_settings()[d.SECTION_SETTING], "Appearance")
+            app.settings[d.SECTION_SETTING] = "Former section"
+            self.assertEqual(self.dialog(self.league()).navigation.currentRow(), d.GENERAL)
+            self.assertNotIn(d.SECTION_SETTING, self.project.recipe)
+
+    def test_filtered_editor_navigation_validates_and_saves_individual_undo_steps(self):
+        self.project.recipe["leagues"] = [
+            self.league(name="Visible A"), self.league(name="Hidden"),
+            self.league(name="Visible B", clubs=20), self.league(name="Visible C", season="august"),
+        ]
+        self.project.recipe["league_order"] = ["oVisible B", "oHidden", "oVisible A", "oVisible C"]
+        self.project._forget()
+        game = SimpleNamespace(folder="", ok=lambda: False)
+        pages = {}
+        app = SimpleNamespace(project=self.project, game=game, settings={}, say=lambda *a: None,
+                              pages=pages, page=pages.get, open_page=lambda _page: None)
+        self.project.app = app
+        pages["NewLeagues"] = new_leagues = UI.NewLeagues(app)
+        page = league_page.Leagues(app)
+        self.addCleanup(new_leagues.close)
+        self.addCleanup(page.close)
+        page.show()
+        page.search.setText("Visible")
+        page._find.stop()
+        page.fill()
+        self.assertEqual(page.visible_edit_order(), [2, 0, 3])
+        self.assertTrue(page.show_key("oVisible B"))
+        visits = []
+
+        def visit(d):
+            visits.append(d.orig["name"])
+            if len(visits) == 1:
+                self.assertFalse(d.previous_button.isEnabled())
+                self.assertTrue(d.next_button.isEnabled())
+                self.assertIn("Save changes", d.next_button.toolTip())
+                d.navigation.setCurrentRow(d.APPEARANCE)
+                d.legs.setValue(UI.B.LEGS_MAX)
+                d.next_button.click()
+                self.assertEqual(d.result(), QDialog.Rejected)
+                self.assertEqual(d.navigation.currentRow(), d.FORMAT)
+                self.assertFalse(self.project.can_undo())
+                d.legs.setValue(2)
+                d.name.setText("No longer matches")
+                d.navigation.setCurrentRow(d.CUPS)
+                d.next_button.click()
+            elif len(visits) == 2:
+                self.assertEqual(d.navigation.currentRow(), d.CUPS)
+                self.assertEqual(page.visible_edit_order(), [0, 3])
+                self.assertFalse(d.previous_button.isEnabled())
+                d.cup.setChecked(True)
+                d.next_button.click()
+            elif len(visits) == 3:
+                self.assertFalse(d.next_button.isEnabled())
+                d.previous_button.click()
+            else:
+                self.assertTrue(d.cup.isChecked())
+                d.cup.setChecked(False)
+                d.reject()
+            return d.result()
+
+        with patch.object(UI.LeagueDialog, "exec", visit):
+            page.on_ours("edit")
+        self.assertEqual(visits, ["Visible B", "Visible A", "Visible C", "Visible A"])
+        self.assertTrue(self.project.recipe["leagues"][0]["cup"])
+        self.assertEqual(self.project.recipe["leagues"][3]["season"], "august")
+        self.assertTrue(self.project.undo())
+        self.assertNotIn("cup", self.project.recipe["leagues"][0])
+        self.assertEqual(self.project.recipe["leagues"][2]["name"], "No longer matches")
+        self.assertTrue(self.project.undo())
+        self.assertEqual(self.project.recipe["leagues"][2]["name"], "Visible B")
+        self.assertFalse(self.project.can_undo())
+
+    def test_resize_and_uncached_newlife_refill_share_an_undo_step(self):
+        league = self.league(newlife={"clubs": [0] * 12 + [123]})
+        self.project.recipe["leagues"] = [league]
+        self.project.base = "offline-tables"
+        self.project._forget()
+        app = SimpleNamespace(project=self.project, game=SimpleNamespace(folder="", ok=lambda: False),
+                              settings={}, pages={}, page=lambda _page: None, busy=lambda *_: None,
+                              say=lambda *_: None, open_page=lambda _page: None)
+        page = UI.NewLeagues(app)
+        self.addCleanup(page.close)
+        page.refresh()
+        page.tree.setCurrentItem(page.tree.topLevelItem(0))
+
+        def grow(d):
+            d.clubs.setValue(13)
+            d.ok()
+            return d.result()
+
+        def refill(recipe, _release, source, places, _info):
+            self.assertEqual(places, [12])
+            recipe["players"][source["name"] + "/12"] = {"name": "Restored squad"}
+            return ["Restored club"]
+
+        with TemporaryDirectory() as tmp, patch.object(UI.LeagueDialog, "exec", grow), \
+                patch.object(UI.N, "Release", return_value=object()) as load, \
+                patch.object(UI.N, "refill", side_effect=refill), patch.object(UI.B, "game_info"):
+            app.settings["newlife"] = tmp
+            page.edit()
+        load.assert_called_once()
+        self.assertEqual(self.project.recipe["leagues"][0]["clubs"], 13)
+        self.assertIn(league["name"] + "/12", self.project.recipe["players"])
+        self.assertTrue(self.project.undo())
+        self.assertEqual(self.project.recipe["leagues"][0]["clubs"], 12)
+        self.assertNotIn(league["name"] + "/12", self.project.recipe["players"])
+        self.assertFalse(self.project.can_undo())
 
     def test_navigation_header_and_cancel_on_a_small_screen(self):
         league = self.league()
