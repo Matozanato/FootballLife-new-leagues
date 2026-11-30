@@ -1,5 +1,11 @@
 {
  "text": {
+  "Manager & formation": "Trener i formacija",
+  "Copy Team ID": "Kopiraj ID kluba",
+  "Preview of configured shirt colours": "Pregled postavljenih boja dresa",
+  "Club %d of %d": "Klub %d od %d",
+  "Save changes before opening the previous club.": "Sprema promjene prije otvaranja prethodnog kluba.",
+  "Save changes before opening the next club.": "Sprema promjene prije otvaranja sljedećeg kluba.",
   "Original": "Izvorno",
   "Others": "Ostalo",
   "Unknown country": "Nepoznata zemlja",

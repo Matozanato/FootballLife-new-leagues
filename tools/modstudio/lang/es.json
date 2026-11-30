@@ -1,5 +1,11 @@
 {
  "text": {
+  "Manager & formation": "Mánager y formación",
+  "Copy Team ID": "Copiar ID del club",
+  "Preview of configured shirt colours": "Vista previa de los colores configurados",
+  "Club %d of %d": "Club %d de %d",
+  "Save changes before opening the previous club.": "Guarda los cambios antes de abrir el club anterior.",
+  "Save changes before opening the next club.": "Guarda los cambios antes de abrir el club siguiente.",
   "Original": "Original",
   "Others": "Otros",
   "Unknown country": "País desconocido",

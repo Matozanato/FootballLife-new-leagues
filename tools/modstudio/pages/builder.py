@@ -6,9 +6,9 @@ import csv, html, io, json, os, re
 from collections import Counter, defaultdict
 from shiboken6 import isValid
 
-from PySide6.QtCore import Qt, QEventLoop, QObject, QSignalBlocker, QSize, QTimer, Signal
-from PySide6.QtGui import QPixmap, QImage, QIcon, QColor, QBrush, QKeySequence, QShortcut
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QFrame,
+from PySide6.QtCore import Qt, QEvent, QEventLoop, QObject, QSignalBlocker, QSize, QTimer, Signal
+from PySide6.QtGui import QPixmap, QImage, QIcon, QColor, QBrush, QKeySequence, QShortcut, QPainter, QPainterPath
+from PySide6.QtWidgets import (QBoxLayout, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QFrame,
                                QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
                                QPlainTextEdit, QPushButton, QRadioButton, QSpinBox, QSplitter,
                                QTableWidget, QTableWidgetItem, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
@@ -28,7 +28,7 @@ from .. import access
 from .. import apart
 from .. import filecache, gamecrest
 from ..i18n import _, tr
-from ..pickers import LeaguePicker, recipe_league_choices
+from ..pickers import LeaguePicker, recipe_league_choices, search_text
 from ..competition_catalog import CONFEDERATIONS, set_modern_mode, MODERN_WARNING
 from .. import qualification_data as Q
 from ..backups import snapshot
@@ -3199,10 +3199,14 @@ class ShirtColours(QWidget):
         self.words, self.first = words or "", list(self.cols)
         h = QHBoxLayout(self)
         h.setContentsMargins(0, 0, 0, 0)
+        self.preview = QLabel()
+        self.preview.setFixedSize(51, 43)
+        self.preview.setToolTip(_("Preview of configured shirt colours"))
+        h.addWidget(self.preview)
         self.btn = []
         for i, tip in enumerate((_("shirt"), _("second colour"))):
             b = QPushButton()
-            b.setFixedSize(54, 24)
+            b.setFixedSize(32, 24)
             b.setToolTip(tip)
             b.clicked.connect(lambda _c=False, i=i: self.pick(i))
             h.addWidget(b)
@@ -3220,6 +3224,33 @@ class ShirtColours(QWidget):
             b.setStyleSheet("background:%s; border:1px solid #888;" % c if c else "")
             b.setText("" if c else "?")
         self.clear.setEnabled(bool(self.cols))
+        self.draw_preview()
+
+    def draw_preview(self):
+        picture = QPixmap(self.preview.size())
+        picture.fill(Qt.transparent)
+        shirt = QPainterPath()
+        shirt.moveTo(5, 13)
+        for x, y in ((16, 5), (21, 5), (25, 10), (29, 10), (33, 5), (36, 5), (46, 13),
+                     (41, 23), (35, 20), (35, 39), (16, 39), (16, 20), (10, 23)):
+            shirt.lineTo(x, y)
+        shirt.closeSubpath()
+        body = QColor(self.cols[0] if self.cols else theme.PANEL2)
+        second = QColor(self.cols[1]) if len(self.cols) > 1 else body
+        words = self.value().split()
+        trim = QColor(words[3]) if len(words) > 3 and QColor(words[3]).isValid() else second
+        painter = QPainter(picture)
+        painter.setRenderHint(QPainter.Antialiasing)
+        painter.fillPath(shirt, body)
+        painter.setClipPath(shirt)
+        painter.fillRect(1, 4, 15, 21, second)
+        painter.fillRect(35, 4, 15, 21, second)
+        painter.fillRect(16, 36, 20, 3, trim)
+        painter.setClipping(False)
+        painter.setPen(QColor(theme.SUBTLE))
+        painter.drawPath(shirt)
+        painter.end()
+        self.preview.setPixmap(picture)
 
     def pick(self, i):
         start = QColor(self.cols[i] if i < len(self.cols) else (self.cols[0] if self.cols else "#ffffff"))
@@ -3250,97 +3281,280 @@ class ClubDialog(Dialog):
 
     def __init__(self, parent, name, short, crest, was=None, coach=None, formation=None, formations=(),
                  league_formation="", portrait=None, stadium=None, stadium_lib=None, tid=None, kits=None,
-                 game_stadium=None):
+                 game_stadium=None, context=None):
         super().__init__(parent, "Club")
+        self.setObjectName("adddialog")
+        self.context = context or {}
+        self.club_steps = (None, None)
+        self.next_club = None
+        self.crest_fallback = pixmap(None, 54, self.context.get("crest_kit"))
+        self.original_id = tid if was else None
+        self.crest_requested = False
+        self.header_crest = QLabel()
+        self.header_crest.setObjectName("picview")
+        self.header_crest.setFixedSize(62, 62)
+        self.header_crest.setAlignment(Qt.AlignCenter)
+        self.header_name = QLabel()
+        self.header_name.setTextFormat(Qt.PlainText)
+        font = self.header_name.font()
+        font.setPointSize(font.pointSize() + 3)
+        font.setBold(True)
+        self.header_name.setFont(font)
+        self.header_name.setWordWrap(True)
+        self.header_name.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.header_details = hint(self.context_text())
+        self.header_details.setTextFormat(Qt.PlainText)
+        identity = QVBoxLayout()
+        identity.addWidget(self.header_name)
+        identity.addWidget(self.header_details)
+        header = QHBoxLayout()
+        header.addWidget(self.header_crest, 0, Qt.AlignTop)
+        header.addLayout(identity, 1)
+        header.addWidget(helpmark(self.help, self.title_en), 0, Qt.AlignTop)
+        self.v.insertLayout(0, header)
+
+        self.form.setLabelAlignment(Qt.AlignLeft)
+        self.form.setFieldGrowthPolicy(QFormLayout.ExpandingFieldsGrow)
+        self.form.setRowWrapPolicy(QFormLayout.WrapLongRows)
+        self.form.setVerticalSpacing(6)
+        LeagueDialog.heading(self.form, "General")
         self.name = QLineEdit(name or "")
-        self.name.setMinimumWidth(280)
-        self.form.addRow(_("Name"), self.name)
         self.short = QLineEdit(short or "")
         self.short.setMaxLength(3)
         self.short.setFixedWidth(60)
-        self.form.addRow(_("Short name"), self.short)
-        self.form.addRow("", hint(_("three letters or digits; Č, Ž, Đ ... become C, Z, D (the game's short "
-                                    "names have no marks); empty = made from the name")))
-        self.crest = PictureField(crest, project=getattr(parent, "project", None))
+        short_label = QLabel(_("Short name"))
+        short_label.setBuddy(self.short)
+        self.short.setToolTip(_("three letters or digits; Č, Ž, Đ ... become C, Z, D (the game's short "
+                                "names have no marks); empty = made from the name"))
+        self.form.addRow(_("Name"), row(self.name, short_label, self.short, stretch=False))
+        self.crest = PictureField(crest, 54, "(the game's own)" if was else "(made for you)",
+                                  project=getattr(parent, "project", None), asset_sources=True)
+        self.crest.default_preview = self.crest_fallback
+        self.crest.show_it(notify=False)
         self.form.addRow(_("Crest"), self.crest)
+        if was:
+            self.name.setToolTip(_("In the game: %s (%s)") % was)
+
         self.stadium, self.stadium_value = None, stadium
-        if stadium is not None:            # its home stadium (Stadium Server)
-            self.stadium = StadiumField(stadium_lib, stadium, tid)
-            self.form.addRow(_("Home stadium"), self.stadium)
-            self.form.addRow("", hint(_("%d stadiums in your stadium pack; the choice is written to its "
-                                        "map_teams.txt at Build") % len(S.library(stadium_lib, "folder")) if stadium_lib else
-                                      _("install Stadium Server (Stadiums page) to give the club a home stadium")))
         self.game_stadium, self.game_stadium_value = None, game_stadium
-        if game_stadium is not None:       # a new club: its stadium of the game (Team.bin, lbgamestadiums)
-            self.game_stadium = game_stadium_box(game_stadium)
-            self.form.addRow(_("Game stadium"), self.game_stadium)
-            self.form.addRow("", hint(_("the stadium of the game the club plays at; a home stadium of your "
-                                        "stadium pack above, when it has one, is shown in its place")))
-        self.coach = None
+        self.coach = self.portrait = self.formation = None
+        self.coach_name, self.portrait_path, self.formation_value = coach, portrait, formation
+        self.manager_layout = None
+        if coach is not None or portrait is not None or formation is not None:
+            LeagueDialog.heading(self.form, "Manager & formation")
+            panel = QWidget()
+            self.manager_layout = QBoxLayout(QBoxLayout.LeftToRight, panel)
+            self.manager_layout.setContentsMargins(0, 0, 0, 0)
+            self.manager_layout.setSpacing(14)
+            self.form.addRow(panel)
+            fields = QWidget()
+            manager = QFormLayout(fields)
+            manager.setContentsMargins(0, 0, 0, 0)
+            manager.setRowWrapPolicy(QFormLayout.WrapLongRows)
+            manager.setFieldGrowthPolicy(QFormLayout.ExpandingFieldsGrow)
+            self.manager_layout.addWidget(fields, 1, Qt.AlignTop)
         if coach is not None:
             self.coach = QLineEdit(coach)
             self.coach.setMaxLength(45)
             self.coach.setPlaceholderText(_("(the game's own)" if was else "(made up from players of the club's country)"))
-            self.form.addRow(_("Manager"), self.coach)
-            self.form.addRow("", hint(_("empty = the game's original manager name" if was else
-                                       "the manager's name in the game; empty = a numbered one")))
-        self.coach_name = coach
-        self.portrait = None
-        if portrait is not None:           # the manager's portrait (the recipe's "coach_portrait")
-            self.portrait = PictureField(portrait, 64, "(the game's own)" if was else "(none)")
-            self.form.addRow(_("Manager picture"), self.portrait)
-            self.form.addRow("", hint(_("PNG or JPG, made 256 x 256 at Build; the game shows it in Edit mode "
-                                        "and the Master League")))
-        self.portrait_path = portrait
-        self.formation, self.formation_value = None, formation
-        if formation is not None:          # a new club: its formation, or the league's
+            self.coach.setToolTip(_("empty = the game's original manager name" if was else
+                                    "the manager's name in the game; empty = a numbered one"))
+            manager.addRow(_("Manager"), self.coach)
+        if portrait is not None:
+            self.portrait = PictureField(portrait, 46, "(the game's own)" if was else "(none)", asset_sources=True)
+            self.portrait.setToolTip(_("PNG or JPG, made 256 x 256 at Build; the game shows it in Edit mode "
+                                       "and the Master League"))
+            manager.addRow(_("Manager picture"), self.portrait)
+        if formation is not None:
             from ..pitch import FormationPick, places_of
             first = (_("As the league (%s)") % league_formation if league_formation
                      else _("As the league (picked from the club's squad)"))
             self.formation = FormationPick(formations, formation, first, places_of(formations, league_formation))
-            self.form.addRow(_("Formation"), self.formation)
+            self.formation.combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+            self.formation.combo.setMinimumContentsLength(16)
+            self.formation.combo.setToolTip(self.formation.combo.currentText())
+            self.formation.combo.currentTextChanged.connect(self.formation.combo.setToolTip)
+            self.formation.pitch.setFixedHeight(230)
+            caption = QLabel(_("Formation"))
+            caption.setBuddy(self.formation.combo)
+            self.formation.layout().insertWidget(0, caption)
+            self.manager_layout.addWidget(self.formation, 1, Qt.AlignTop)
+
         self.kits, self.kits_value = None, kits
-        if kits is not None:               # a new club: its shirt colours (club_kits, club_away_kits)
+        self.kit_layout = None
+        if kits is not None:
+            LeagueDialog.heading(self.form, "Kit colours")
             self.kits = (ShirtColours(kits[0]), ShirtColours(kits[1]))
-            self.form.addRow(_("Home kit colours"), self.kits[0])
-            self.form.addRow(_("Away kit colours"), self.kits[1])
-            self.form.addRow("", hint(_("Build gives the club the game's kit nearest these colours, and the "
-                                        "colours themselves to the menus and scoreboards; None = Build picks a "
-                                        "kit by itself")))
-        if was:
-            self.form.addRow("", hint(_("In the game: %s (%s)") % was))
+            panel = QWidget()
+            self.kit_layout = QBoxLayout(QBoxLayout.LeftToRight, panel)
+            self.kit_layout.setContentsMargins(0, 0, 0, 0)
+            self.kit_layout.setSpacing(14)
+            self.form.addRow(panel)
+            for label, shirt in zip(("Home kit colours", "Away kit colours"), self.kits):
+                card = QVBoxLayout()
+                card.setSpacing(2)
+                caption = QLabel(_(label))
+                caption.setWordWrap(True)
+                card.addWidget(caption)
+                card.addWidget(shirt)
+                self.kit_layout.addLayout(card, 1)
+                shirt.setToolTip(_("Build gives the club the game's kit nearest these colours, and the colours "
+                                    "themselves to the menus and scoreboards; None = Build picks a kit by itself"))
+
+        if stadium is not None or game_stadium is not None:
+            LeagueDialog.heading(self.form, "Stadium")
+        if stadium is not None:
+            self.stadium = StadiumField(stadium_lib, stadium, tid)
+            self.stadium.shown.setMinimumWidth(0)
+            self.stadium.setToolTip(_("%d stadiums in your stadium pack; the choice is written to its "
+                                      "map_teams.txt at Build") % len(S.library(stadium_lib, "folder")) if stadium_lib else
+                                    _("install Stadium Server (Stadiums page) to give the club a home stadium"))
+            self.form.addRow(_("Home stadium"), self.stadium)
+        if game_stadium is not None:
+            self.game_stadium = game_stadium_box(game_stadium)
+            self.game_stadium.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+            self.game_stadium.setMinimumContentsLength(17)
+            self.game_stadium.setToolTip(_("the stadium of the game the club plays at; a home stadium of your "
+                                          "stadium pack above, when it has one, is shown in its place"))
+            self.form.addRow(_("Game stadium"), self.game_stadium)
+
+        self.validation_message = hint("")
+        self.validation_message.setProperty("state", "err")
+        self.validation_message.setTextFormat(Qt.PlainText)
+        self.validation_message.hide()
+        self.v.addWidget(self.validation_message)
+        self.scroll.viewport().installEventFilter(self)
+        self.name.textChanged.connect(self.update_header)
+        self.crest.preview_changed.connect(self.update_header)
+        self.update_header()
+        self.initial_values = self.editor_values()
         self.result = None
 
-    def ok(self):
+    def context_text(self):
+        c = self.context
+        bits = [c.get("country"), c.get("league")]
+        if c.get("division"):
+            bits.append(_("Division %d") % c["division"])
+        if c.get("team_id") is not None:
+            bits.append(_("Team ID: %s") % c["team_id"])
+        if c.get("position"):
+            bits.append(_("Club %d of %d") % c["position"])
+        return "  ·  ".join(bit for bit in bits if bit)
+
+    def update_header(self, *_args):
+        self.header_name.setText(self.name.text().strip() or self.context.get("fallback_name") or _("Club"))
+        preview = self.crest.view.pixmap()
+        if not self.crest.path:
+            preview = self.crest_fallback
+        if preview is not None and not preview.isNull():
+            self.header_crest.setPixmap(preview.scaled(54, 54, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        else:
+            self.header_crest.setText(_("Crest"))
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        game = getattr(getattr(self.parentWidget(), "app", None), "game", None)
+        if self.crest_requested or self.original_id is None or not getattr(game, "folder", None):
+            return
+        self.crest_requested = True
+        tid = self.original_id
+
+        def ready(path):
+            if isValid(self) and self.crest_fallback is None:
+                self.crest_fallback = pixmap(path, 54)
+                self.crest.default_preview = self.crest_fallback
+                self.crest.show_it()
+
+        run_job(lambda _progress: gamecrest.crest(game, tid), ready, lambda _trace: None)
+
+    def fit(self):
+        room = self.screen().availableGeometry()
+        full = self.formation is not None or self.kits is not None
+        w = min(880 if full else 760, int(room.width() * .94))
+        h = min(670 if full else 510, int(room.height() * .90))
+        self.resize(w, h)
+        parent = self.parentWidget()
+        center = parent.window().frameGeometry().center() if parent else room.center()
+        self.move(max(room.left(), min(center.x() - w // 2, room.right() - w)),
+                  max(room.top(), min(center.y() - h // 2, room.bottom() - h)))
+
+    def eventFilter(self, watched, event):
+        if event.type() == QEvent.Resize and watched is self.scroll.viewport():
+            width = event.size().width()
+            for layout in (self.manager_layout, self.kit_layout):
+                if layout is not None:
+                    needed = sum(layout.itemAt(i).minimumSize().width() for i in range(layout.count()))
+                    needed += layout.spacing() * (layout.count() - 1)
+                    layout.setDirection(QBoxLayout.LeftToRight if width >= needed else QBoxLayout.TopToBottom)
+        return super().eventFilter(watched, event)
+
+    def add_buttons(self, bb):
+        previous, following = self.club_steps
+        self.previous_button = QPushButton(_("Previous"))
+        self.next_button = QPushButton(_("Next"))
+        for button, target, tip in (
+            (self.previous_button, previous, "Save changes before opening the previous club."),
+            (self.next_button, following, "Save changes before opening the next club."),
+        ):
+            button.setAutoDefault(False)
+            button.setEnabled(target is not None)
+            button.setToolTip(_(tip))
+            button.clicked.connect(lambda checked=False, key=target: self.ok(key))
+        bb.button(QDialogButtonBox.Ok).setDefault(True)
+        self.v.addWidget(row(self.previous_button, self.next_button, "stretch", bb, stretch=False))
+
+    def editor_values(self):
+        return {
+            "name": self.name.text().strip(), "abbr": self.short.text().strip(), "crest": self.crest.path,
+            "coach": self.coach.text().strip() if self.coach is not None else None,
+            "portrait": self.portrait.path if self.portrait is not None else None,
+            "formation": self.formation.value() if self.formation is not None else None,
+            "stadium": (self.stadium.folder, self.stadium.slot_v, self.stadium.name.text().strip())
+            if self.stadium is not None else None,
+            "game_stadium": self.game_stadium.currentData() if self.game_stadium is not None else None,
+            "kits": tuple(shirt.value() for shirt in self.kits) if self.kits is not None else None,
+        }
+
+    def invalid(self, message, field):
+        self.validation_message.setText(message)
+        self.validation_message.show()
+        self.scroll.ensureWidgetVisible(field)
+        field.setFocus()
+
+    def ok(self, next_club=None):
+        self.validation_message.hide()
+        values = self.editor_values()
         short = self.short.text().strip()
         if short and (not all(c.isalnum() for c in short) or not B.short_name(short)):
-            error(self, "Club", _("The short name takes letters and digits only."))
+            self.invalid(_("The short name takes letters and digits only."), self.short)
             return
         if self.coach is not None:
             problem = B.mkcoaches.name_problem(self.coach.text().strip())
             if problem:
-                error(self, "Club", _(problem))
+                self.invalid(_(problem), self.coach)
                 return
         if self.stadium is not None:
             try:
                 self.stadium_value = self.stadium.value()
             except ValueError as e:
-                error(self, "Club", str(e))
+                self.invalid(str(e), self.stadium.name if self.stadium.name.isVisible() else self.stadium)
                 return
+        if values["portrait"] and (problem := lbplayers.portrait_problem(values["portrait"])):
+            self.invalid(problem, self.portrait)
+            return
         self.result = (self.name.text().strip(), B.short_name(short), self.crest.path)
         if self.game_stadium is not None:
             self.game_stadium_value = self.game_stadium.currentData() or 0
         if self.coach is not None:
             self.coach_name = self.coach.text().strip()
         if self.portrait is not None:
-            if self.portrait.path and lbplayers.portrait_problem(self.portrait.path):
-                error(self, "Club", lbplayers.portrait_problem(self.portrait.path))
-                return
             self.portrait_path = self.portrait.path or ""
         if self.formation is not None:
             self.formation_value = self.formation.value()
         if self.kits is not None:
-            self.kits_value = (self.kits[0].value(), self.kits[1].value())
+            self.kits_value = values["kits"]
+        self.changed_fields = {key for key, value in values.items() if value != self.initial_values[key]}
+        self.next_club = next_club
         self.accept()
 
 
@@ -5336,13 +5550,13 @@ class NewClubs(BuilderPage):
             "FL 2027 only.")
 
     zip_notice = True       # B487c: Make it editable... does not carry these changes (ui.Page)
+    LEAGUE_SETTING = "clubs_last_league"
 
     def __init__(self, app):
         super().__init__(app)
         self.action("Edit club", self.edit, "primary")
-        # 0.2.4: one button in sight, the rest in More
-        self.more_btn = self.more([("Players", self.players, "Change this club's squad"),
-                   ("Club of the game...", self.game_club,
+        self.action("Players", self.players, tip="Change this club's squad")
+        self.more_btn = self.more([("Club of the game...", self.game_club,
                     "Put a club the game already has in this place, instead of a new club"),
                    ("NewLife club...", self.newlife_club,
                     "Put clubs of the NewLife Database in this place and the ones after it"), None,
@@ -5361,23 +5575,33 @@ class NewClubs(BuilderPage):
         top.addWidget(QLabel(_("League")))
         self.combo = LeaguePicker()
         self.combo.setMinimumWidth(260)
-        self.combo.currentIndexChanged.connect(lambda *_a: self.show_clubs())
+        self.combo.currentIndexChanged.connect(self.league_changed)
         top.addLayout(self.combo.navigation_layout())
+        self.club_search = QLineEdit()
+        self.club_search.setPlaceholderText(_("Find a club..."))
+        self.club_search.setAccessibleName(_("Find a club..."))
+        self.club_search.setClearButtonEnabled(True)
+        self.club_search.textChanged.connect(self.filter_table)
+        top.addWidget(self.club_search, 1)
         top.addStretch(1)
         self.outer.addLayout(top)
         self.tree = QTreeWidget()
         self.tree.setRootIsDecorated(False)
         self.tree.setAlternatingRowColors(True)
         self.tree.setIconSize(QSize(28, 28))
-        self.tree.setHeaderLabels(["#", _("Name"), _("Short name"), _("Team ID"), _("Crest"), _("Players changed")])
+        self.tree.setHeaderLabels(["#", _("Name"), _("Short name"), _("Team ID"), _("Crest"),
+                                   _("Players changed"), _("Manager")])
         self.tree.headerItem().setToolTip(3, _("The club's id in the game, from the last Build"))
-        for c, w in enumerate((40, 320, 90, 80, 260)):
+        for c, w in enumerate((40, 265, 90, 85, 190, 125, 175)):
             self.tree.setColumnWidth(c, w)
+        self.tree.header().moveSection(6, 5)
         # the crest's file name is for modders (in the name's tooltip); the Team ID stays in sight,
         # people map kits and edits by it (0.2.4 hid it too, testers asked where the ids went)
         self.tree.setColumnHidden(4, True)
         self.tree.itemDoubleClicked.connect(lambda *a: self.edit())
         self.tree.currentItemChanged.connect(lambda *a: self.can_new_here())
+        self.tree.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.tree.customContextMenuRequested.connect(lambda point: copy_team_id_menu(self.tree, point, 3))
         self.outer.addWidget(self.tree, 1)
         self.project.changed.connect(self.on_change(self.refresh))
 
@@ -5387,8 +5611,15 @@ class NewClubs(BuilderPage):
 
     def refresh(self):
         leagues = recipe_league_choices(self.project, lambda name: name)
-        self.combo.set_choices(leagues)
+        settings = getattr(self.app, "settings", {})
+        previous = self.combo.currentData()
+        requested = previous or settings.get(self.LEAGUE_SETTING)
+        self.combo.set_choices(leagues, requested)
         self.combo.set_flag_source(self.app.game, self.project, leagues)
+        selected = self.combo.currentData()
+        match = next((choice for choice in leagues if choice.key == selected), None)
+        if selected is not None and (requested is None or (match and requested in match.former_keys)):
+            self.remember_league()
         self.show_clubs()
         if not leagues:
             self.say(_("No new leagues yet: add one on the Leagues page."), "warn")
@@ -5398,13 +5629,32 @@ class NewClubs(BuilderPage):
     def league(self):
         return self.project.league(self.combo.currentText())
 
+    def remember_league(self):
+        settings = getattr(self.app, "settings", None)
+        name = self.combo.currentData()
+        if settings is not None and name is not None and settings.get(self.LEAGUE_SETTING) != name:
+            settings[self.LEAGUE_SETTING] = name
+            if save := getattr(self.app, "save_settings", None):
+                save()
+
+    def league_changed(self, *_args):
+        self.remember_league()
+        self.show_clubs()
+
+    def filter_table(self, *_args):
+        filter_clubs(self.tree, self.club_search.text(), (1, 2, 3))
+
     @staticmethod
-    def lists(L):
+    def lists(L, *, prepare=True):
         n = L.get("clubs", 0)
+        result = []
         for k in ("club_names", "club_abbrs", "club_crests"):
             v = list(L.get(k) or [])[:n]
-            L[k] = v + [None if k == "club_crests" else ""] * (n - len(v))
-        return L["club_names"], L["club_abbrs"], L["club_crests"]
+            v += [None if k == "club_crests" else ""] * (n - len(v))
+            if prepare:
+                L[k] = v
+            result.append(v)
+        return tuple(result)
 
     def built_ids(self, L):
         """the team ids a build gave this league's clubs, or []: ids are handed out at Build,
@@ -5412,27 +5662,28 @@ class NewClubs(BuilderPage):
         from ..project import built_team_ids
         got = built_team_ids(built_league(self.app.game, self.project.recipe.get("world"), L),
                              list(L.get("club_names") or []), L.get("clubs"))     # B305: by name, not by place
-        if got:
+        if got and all(got):
             return got
-        return self.plan_ids(L)
+        planned = self.plan_ids(L)
+        return [(got[k] if k < len(got) else None) or tid for k, tid in enumerate(planned)]
 
     def plan_ids(self, L):
         """the ids plan() would give this league's clubs (a NewLife club's world id is fixed
         before a build, so a Kit Server's map.txt can be made for it), or []"""
-        if self.project.base is None:
-            return []
-        try:
-            m, _free = B.newlife_tids(self.project.recipe.get("leagues") or [], self.project.base,
-                                         self.project.recipe.get("newlife_ids"))
-        except Exception:
-            return []
         ids = list(L.get("club_ids") or [])
         nl = list((L.get("newlife") or {}).get("clubs") or [])
+        pins = self.project.recipe.get("newlife_ids") or {}
+        m = {}
+        if self.project.base and any(nl):
+            try:
+                m, _free = B.newlife_tids(self.project.recipe.get("leagues") or [], self.project.base, pins)
+            except (OSError, ValueError, B.BuildError):
+                pass
         out = []
         for k in range(int(L.get("clubs") or 0)):
             tid = ids[k] if k < len(ids) and ids[k] else None
-            if tid is None and k < len(nl) and nl[k]:
-                tid = m.get(int(nl[k]))
+            if tid is None and k < len(nl) and str(nl[k]).isdigit():
+                tid = m.get(int(nl[k])) or pins.get(str(nl[k]))
             out.append(tid)
         return out
 
@@ -5444,17 +5695,19 @@ class NewClubs(BuilderPage):
         L = self.league()
         if not L:
             return
-        names, abbrs, crests = self.lists(L)
+        names, abbrs, crests = self.lists(L, prepare=False)
+        coaches = L.get("club_coaches") or []
         pl = self.project.players()
         ids = self.built_ids(L)
         game = self.game_places(L)
+        managers = club_managers(self.project) if game else {}
         # the crests wait while the page is behind another one: a world opened meanwhile (Put in the
         # game) read 15 pictures of its first league here, 0.2-0.5 s of a window standing still
         # (11.11.). shown() fills the page again when it is opened
         pictures = self.isVisible() or not self.window().isVisible()
         for k in range(L["clubs"]):
             if k in game:
-                it = self.game_row(k, game[k], pl)
+                it = self.game_row(k, game[k], pl, managers)
                 self.tree.addTopLevelItem(it)
                 if k == cur:
                     self.tree.setCurrentItem(it)
@@ -5463,7 +5716,8 @@ class NewClubs(BuilderPage):
             it = QTreeWidgetItem([str(k + 1), names[k] or "%s %02d" % (L["name"], k + 1), abbrs[k] or "",
                                   # an id is handed out at Build; until then there is none to show
                                   str(ids[k]) if k < len(ids) and ids[k] is not None else _("at Build"),
-                                  os.path.basename(crests[k]) if crests[k] else "", str(n) if n else ""])
+                                  os.path.basename(crests[k]) if crests[k] else "", str(n) if n else "",
+                                  (coaches[k] or "") if k < len(coaches) else ""])
             if not names[k]:
                 it.setForeground(1, QBrush(QColor(theme.SUBTLE)))
             it.setToolTip(1, _("Team ID: %s") % it.text(3) + ("   " + _("Crest: %s") % it.text(4) if it.text(4) else ""))
@@ -5475,20 +5729,22 @@ class NewClubs(BuilderPage):
             self.tree.addTopLevelItem(it)
             if k == cur:
                 self.tree.setCurrentItem(it)
+        self.filter_table()
 
     @staticmethod
     def game_places(L):
         """{place: {"at", "id", "swap"}} of the league's clubs of the game"""
         return {int(e.get("at", -1)): e for e in L.get("game_clubs") or []}
 
-    def game_row(self, k, e, pl):
+    def game_row(self, k, e, pl, managers=None):
         tid = int(e["id"])
         name, short = self.project.game_cl.get(tid, (str(tid), ""))
-        ed = self.project.edits("clubs").get(str(tid), {})       # Edit club: a new name, crest ...
+        ed = (self.project.recipe.get("edits", {}).get("clubs") or {}).get(str(tid), {})
+        managers = {} if managers is None else managers
         n = changed_players(pl.get(str(tid)), False)
         it = QTreeWidgetItem([str(k + 1), ed.get("name") or name, ed.get("abbr") or short, str(tid),
                               _("(new crest)") if ed.get("crest") or "kit" in ed else _("(the game's)"),
-                              str(n) if n else ""])
+                              str(n) if n else "", ed.get("coach") or managers.get(tid, "")])
         sw = e.get("swap")
         if isinstance(sw, dict):
             tip = _("A club of the game. A new club, %s, takes its place in the game.") % sw.get("name", "")
@@ -5506,7 +5762,7 @@ class NewClubs(BuilderPage):
             tip = _("This game has no club %d (FL27 dropped 60 clubs of FL26). In a league from the NewLife "
                     "Database, NewLife Database > Update my leagues makes it a new club. Otherwise put another "
                     "club here.") % tid
-        for c in range(6):
+        for c in range(self.tree.columnCount()):
             it.setToolTip(c, tip)
         it.setForeground(4, QBrush(QColor(theme.SUBTLE)))
         pm = pixmap(ed.get("crest"), 28, ed.get("kit") or None)
@@ -5517,13 +5773,15 @@ class NewClubs(BuilderPage):
 
     def current(self):
         it = self.tree.currentItem()
-        return it.data(0, Qt.UserRole) if it else None
+        return it.data(0, Qt.UserRole) if it and not it.isHidden() else None
 
     def select_place(self, k):
         """the club at place k of the league shown (Build's Go there)"""
         for i in range(self.tree.topLevelItemCount()):
             it = self.tree.topLevelItem(i)
             if it.data(0, Qt.UserRole) == k:
+                if it.isHidden():
+                    self.club_search.clear()
                 self.tree.setCurrentItem(it)
                 self.tree.scrollToItem(it)
                 return True
@@ -5775,40 +6033,73 @@ class NewClubs(BuilderPage):
         L, k = self.league(), self.current()
         if not L or k is None:
             return
-        if k in self.game_places(L):
-            tid = self.game_places(L)[k]["id"]
-            if tid in self.project.game_cl and edit_game_club(self, tid):
-                self.refresh()
-            return
-        names, abbrs, crests = self.lists(L)
-        coaches = list(L.get("club_coaches") or [])[:L["clubs"]]
-        coaches += [""] * (L["clubs"] - len(coaches))
-        forms = list(L.get("club_formations") or [])[:L["clubs"]]
-        forms += [""] * (L["clubs"] - len(forms))
+        original = {place: int(entry["id"]) for place, entry in self.game_places(L).items()}
+        managers = club_managers(self.project) if original else {}
+
+        def editor(place):
+            context = self.club_context(L, place)
+            if place in original:
+                return game_club_editor(self, original[place], context, managers)
+            return self.new_club_editor(L, place, context)
+
+        club_edit_session(self, k, editor, self.select_place, self.league,
+                          lambda place: place not in original or original[place] in self.project.game_cl)
+
+    def club_context(self, L, k):
+        item = self.tree.currentItem()
+        if item is None or item.data(0, Qt.UserRole) != k:
+            item = next((row for i in range(self.tree.topLevelItemCount())
+                         if (row := self.tree.topLevelItem(i)).data(0, Qt.UserRole) == k), None)
+        tid = item.text(3) if item is not None else ""
+        return {"country": L.get("country"), "league": L["name"],
+                "division": None if L.get("others") else tier_of(self.project, L.get("above")),
+                "team_id": tid if tid.isdigit() else None, "position": (k + 1, L["clubs"]),
+                "fallback_name": "%s %02d" % (L["name"], k + 1)}
+
+    def new_club_editor(self, L, k, context):
+        names, abbrs, crests = self.lists(L, prepare=False)
+        n = L["clubs"]
+        coaches = (list(L.get("club_coaches") or []) + [""] * n)[:n]
+        forms = (list(L.get("club_formations") or []) + [""] * n)[:n]
         key = "%s/%d" % (L["name"], k)
+        portrait = coach_portrait(self.project, key)
+        stadium = club_stadium(self.project, key)
+        game_stadium = club_game_stadium(self.project, key)
+        kits = self.kit_words(L, k)
+        context = dict(context, crest_kit=kits[0])
         d = ClubDialog(self, names[k], abbrs[k], crests[k], coach=coaches[k], formation=forms[k],
                        formations=self.project.formations(), league_formation=L.get("formation", ""),
-                       portrait=coach_portrait(self.project, key), stadium=club_stadium(self.project, key),
-                       stadium_lib=stadium_lib(self.app), kits=self.kit_words(L, k),
-                       game_stadium=club_game_stadium(self.project, key))
-        if d.finish() and d.result:
-            names[k], abbrs[k], crests[k] = d.result
-            self.set_kit_words(L, k, d.kits_value)
-            set_coach_portrait(self.project, key, d.portrait_path)
-            set_club_stadium(self.project, key, d.stadium_value)
-            set_club_game_stadium(self.project, key, d.game_stadium_value)
-            coaches[k] = d.coach_name or ""
-            if any(coaches):
-                L["club_coaches"] = coaches
-            else:
-                L.pop("club_coaches", None)
-            forms[k] = d.formation_value or ""
-            if any(forms):
-                L["club_formations"] = forms
-            else:
-                L.pop("club_formations", None)
-            self.project.touch()
-            self.show_clubs()                # the row shows the new name and crest at once (GitHub #140)
+                       portrait=portrait, stadium=stadium, stadium_lib=stadium_lib(self.app), kits=kits,
+                       game_stadium=game_stadium, context=context)
+
+        def save():
+            name, abbr, crest = d.result
+            columns = (("name", "club_names", names, name), ("abbr", "club_abbrs", abbrs, abbr),
+                       ("crest", "club_crests", crests, crest),
+                       ("coach", "club_coaches", coaches, d.coach_name or ""),
+                       ("formation", "club_formations", forms, d.formation_value or ""))
+            details = (("portrait", portrait, d.portrait_path, set_coach_portrait),
+                       ("stadium", stadium, d.stadium_value, set_club_stadium),
+                       ("game_stadium", game_stadium, d.game_stadium_value, set_club_game_stadium))
+            changed = False
+            for field, column, values, value in columns:
+                if field in d.changed_fields and values[k] != value:
+                    values[k] = value
+                    if field in ("coach", "formation") and not any(values):
+                        L.pop(column, None)
+                    else:
+                        L[column] = values
+                    changed = True
+            for field, old, value, setter in details:
+                if field in d.changed_fields and old != value:
+                    setter(self.project, key, value)
+                    changed = True
+            if "kits" in d.changed_fields and kits != d.kits_value:
+                self.set_kit_words(L, k, d.kits_value)
+                changed = True
+            return changed
+
+        return d, save
 
     @staticmethod
     def kit_words(L, k):
@@ -6033,42 +6324,154 @@ def swap_of(project, tid):
     return None
 
 
-def edit_game_club(page, tid):
-    """the club dialog for club tid of the game: its new name, short name, crest, manager's
-    portrait and stadium go into the recipe's edits.clubs (Game's leagues and clubs, and a club
-    of the game on New clubs). True when something was kept."""
+def club_managers(project):
+    if not project.base:
+        return B.mkcoaches.club_names(None)
+    paths = [os.path.join(project.base, table) for table in ("Coach.bin", "Team.bin")]
+    try:
+        return filecache.by_files("club-managers", paths, lambda: B.mkcoaches.club_names(project.base))
+    except (OSError, ValueError):
+        return {}
+
+
+def original_club_country(project, tid):
+    if not project.base:
+        return ""
+    paths = [os.path.join(project.base, table) for table in ("Team.bin", "Country.bin")]
+
+    def read():
+        countries = {fid: name for name, fid in B.country_ids(project.base)}
+        return {team: countries.get(fid, "") for team, fid in B.club_countries(project.base).items()}
+
+    try:
+        return filecache.by_files("club-countries", paths, read).get(tid, "")
+    except (OSError, ValueError, SystemExit):
+        return ""
+
+
+def visible_clubs(tree):
+    if tree is None:
+        return []
+    return [item.data(0, Qt.UserRole) for i in range(tree.topLevelItemCount())
+            if not (item := tree.topLevelItem(i)).isHidden()]
+
+
+def filter_clubs(tree, text, columns):
+    query = search_text(text).lstrip("#")
+    tree.setUpdatesEnabled(False)
+    try:
+        for i in range(tree.topLevelItemCount()):
+            item = tree.topLevelItem(i)
+            hidden = bool(query) and not any(query in search_text(item.text(c)) for c in columns
+                                             if c != columns[-1] or item.text(c).isdigit())
+            if item.isHidden() != hidden:
+                item.setHidden(hidden)
+        selected = tree.currentItem()
+        if selected is not None and selected.isHidden():
+            tree.setCurrentItem(None)
+    finally:
+        tree.setUpdatesEnabled(True)
+
+
+def copy_team_id_menu(tree, point, column):
+    item = tree.itemAt(point)
+    if item is None or not item.text(column).isdigit():
+        return
+    tid = item.text(column)
+    menu = QMenu(tree)
+    copy = menu.addAction(_("Copy Team ID"))
+    copy.triggered.connect(lambda: QApplication.clipboard().setText(tid))
+    menu.aboutToHide.connect(menu.deleteLater)
+    menu.popup(tree.viewport().mapToGlobal(point))
+
+
+def club_edit_session(page, key, editor, select, list_key, eligible=lambda _key: True):
+    scope = list_key()
+    recipe = page.project.recipe
+    tree = getattr(page, "tree", None)
+    changed = False
+    while key is not None and eligible(key):
+        order = [item for item in visible_clubs(tree) if eligible(item)]
+        dialog, save = editor(key)
+        if key in order:
+            at = order.index(key)
+            dialog.club_steps = (order[at - 1] if at else None,
+                                 order[at + 1] if at + 1 < len(order) else None)
+        accepted = dialog.finish()
+        target = getattr(dialog, "next_club", None)
+        if accepted and dialog.result and page.project.recipe is recipe and list_key() == scope:
+            if save():
+                changed = True
+                page.project.touch(separate_undo=True)
+                refresh = getattr(page, "refresh", None)
+                if refresh is not None and not page.isVisible():
+                    refresh()
+        else:
+            target = None
+        if isinstance(dialog, QDialog):
+            dialog.deleteLater()
+        visible = visible_clubs(tree)
+        if target is None or list_key() != scope or target not in visible:
+            if list_key() == scope and key in visible:
+                select(key)
+            break
+        select(target)
+        key = target
+    return changed
+
+
+def game_club_editor(page, tid, context=None, managers=None):
+    """Use the same original-club fields for Clubs and the game's leagues."""
     project = page.project
     n, a = project.game_cl[tid]
-    original_coach = B.mkcoaches.club_names(project.base).get(tid, "")
-    e = old = project.edits("clubs").get(str(tid), {})
-    d = ClubDialog(page, e.get("name") or n, e.get("abbr") or a, e.get("crest"), was=(n, a),
-                   coach=e.get("coach") or original_coach,
-                   portrait=coach_portrait(project, str(tid)), stadium=club_stadium(project, str(tid)),
-                   stadium_lib=stadium_lib(page.app), tid=tid)
-    if not (d.finish() and d.result):
-        return False
-    set_coach_portrait(project, str(tid), d.portrait_path)
-    set_club_stadium(project, str(tid), d.stadium_value)
-    name, short, crest = d.result
-    e = {}
-    if name and name != n:
-        e["name"] = name
-    if short and short != a:
-        e["abbr"] = short
-    if crest:
-        e["crest"] = crest
-    if d.coach_name and d.coach_name != original_coach:
-        e["coach"] = d.coach_name
-    if "kit" in old:                     # a place NewLife gave another club (B57): its shield stays
-        e["kit"] = old["kit"]
-    if e:
-        project.edits("clubs")[str(tid)] = e
-    else:
-        project.edits("clubs").pop(str(tid), None)
-    # GitHub #140: only marked unsaved, the crest of a club of the game ("Other clubs (no
-    # league)") never reached the world's file: 0.2.4 keeps the world on touch() alone
-    project.touch()
-    return True
+    original_coach = (club_managers(project) if managers is None else managers).get(tid, "")
+    key = str(tid)
+    old = (project.recipe.get("edits", {}).get("clubs") or {}).get(key, {})
+    portrait, stadium = coach_portrait(project, key), club_stadium(project, key)
+    context = dict(context or {}, team_id=tid, fallback_name=n, crest_kit=old.get("kit"))
+    context["country"] = original_club_country(project, tid) or context.get("country")
+    d = ClubDialog(page, old.get("name") or n, old.get("abbr") or a, old.get("crest"), was=(n, a),
+                   coach=old.get("coach") or original_coach, portrait=portrait, stadium=stadium,
+                   stadium_lib=stadium_lib(page.app), tid=tid, context=context)
+
+    def save():
+        name, short, crest = d.result
+        fields = (("name", name, n), ("abbr", short, a), ("crest", crest, None),
+                  ("coach", d.coach_name, original_coach))
+        dirty = getattr(d, "changed_fields", {"name", "abbr", "crest", "coach", "portrait", "stadium"})
+        edits = dict(old)
+        for field, value, default in fields:
+            if field in dirty:
+                if value and value != default:
+                    edits[field] = value
+                else:
+                    edits.pop(field, None)
+        if edits != old:
+            if edits:
+                project.edits("clubs")[key] = edits
+            else:
+                project.edits("clubs").pop(key, None)
+        changed_portrait = "portrait" in dirty and d.portrait_path != portrait
+        changed_stadium = "stadium" in dirty and d.stadium_value != stadium
+        if changed_portrait:
+            set_coach_portrait(project, key, d.portrait_path)
+        if changed_stadium:
+            set_club_stadium(project, key, d.stadium_value)
+        return edits != old or changed_portrait or changed_stadium
+
+    return d, save
+
+
+def edit_game_club(page, tid):
+    managers = club_managers(page.project)
+    context = getattr(page, "club_context", lambda _key: None)
+    select = getattr(page, "select_club", lambda _key: None)
+
+    def scope():
+        current = getattr(page, "current_league", lambda: None)()
+        return current[0] if current else None
+
+    return club_edit_session(page, tid, lambda key: game_club_editor(page, key, context(key), managers), select, scope)
 
 
 PICTURE_EXT = (".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp")
@@ -6336,17 +6739,25 @@ class GameLeagues(BuilderPage):
         self.b_undo.clicked.connect(self.undo_league)
         rv.addWidget(row(self.b_keep, self.b_undo))
         rv.addSpacing(6)
-        rv.addWidget(section("Clubs"))
+        self.club_search = QLineEdit()
+        self.club_search.setPlaceholderText(_("Find a club..."))
+        self.club_search.setAccessibleName(_("Find a club..."))
+        self.club_search.setClearButtonEnabled(True)
+        self.club_search.textChanged.connect(self.filter_table)
+        rv.addWidget(row(section("Clubs"), self.club_search, stretch=False))
         self.tree = QTreeWidget()
         self.tree.setRootIsDecorated(False)
         self.tree.setAlternatingRowColors(True)
         self.tree.setIconSize(QSize(24, 24))
-        self.tree.setHeaderLabels([_("Club id"), _("Name"), _("Short name"), _("Crest"), _("Changed")])
-        for c, w in enumerate((70, 260, 80, 180, 80)):
+        self.tree.setHeaderLabels([_("Club id"), _("Name"), _("Short name"), _("Crest"), _("Changed"), _("Manager")])
+        for c, w in enumerate((70, 245, 80, 180, 145, 170)):
             self.tree.setColumnWidth(c, w)
+        self.tree.header().moveSection(5, 4)
         # the crest's file name in the name's tooltip; the club id stays in sight (as on New clubs)
         self.tree.setColumnHidden(3, True)
         self.tree.itemDoubleClicked.connect(lambda *a: self.edit_club())
+        self.tree.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.tree.customContextMenuRequested.connect(lambda point: copy_team_id_menu(self.tree, point, 0))
         rv.addWidget(self.tree, 1)
         b1 = QPushButton(_("Edit club"))
         b1.clicked.connect(self.edit_club)
@@ -6376,6 +6787,7 @@ class GameLeagues(BuilderPage):
         split.setSizes([300, 900])
         self.outer.addWidget(split, 1)
         self.shown_rows = []
+        self.club_scope = None
         self.project.changed.connect(self.on_change(self.fill))
 
     def shown(self):
@@ -6387,7 +6799,7 @@ class GameLeagues(BuilderPage):
 
     def fill(self):
         q = self.search.text().strip().lower()
-        cur = self.list.currentRow()
+        previous = self.current_league()
         self.list.blockSignals(True)
         self.list.clear()
         P = self.project
@@ -6395,7 +6807,7 @@ class GameLeagues(BuilderPage):
             + [(g, None, name, teams) for g, name, teams in P.game_groups()]
         if q:                        # (all clubs) and the groups stay: the search picks their clubs
             self.shown_rows = [x for x in self.shown_rows if x[0] < 0 or q in x[2].lower()]
-        changed = P.edits("leagues")
+        changed = P.recipe.get("edits", {}).get("leagues") or {}
         for rid, cid, name, teams in self.shown_rows:
             e = changed.get(str(rid), {})
             label = name if rid == ALL_CLUBS else "%s  (%d)" % (e.get("name", name), len(teams))
@@ -6405,7 +6817,8 @@ class GameLeagues(BuilderPage):
             self.list.addItem(it)
         # the row picked with the signals still blocked: shown once, below (B480, 17.11.2026: shown
         # twice, 0.04 s each with a big world -- who signs whom read over 220,000 players)
-        self.list.setCurrentRow(cur if 0 <= cur < self.list.count() else 0)
+        cur = next((i for i, row in enumerate(self.shown_rows) if previous and row[0] == previous[0]), 0)
+        self.list.setCurrentRow(cur)
         self.list.blockSignals(False)
         self.show_league()
 
@@ -6415,6 +6828,9 @@ class GameLeagues(BuilderPage):
 
     def show_league(self):
         g = self.current_league()
+        item = self.tree.currentItem()
+        keep = item.data(0, Qt.UserRole) if item and g and g[0] == self.club_scope else None
+        self.club_scope = g[0] if g else None
         self.tree.clear()
         if self.logo:
             self.logo.setParent(None)
@@ -6423,7 +6839,7 @@ class GameLeagues(BuilderPage):
             return
         rid, cid, name, teams = g
         league = rid >= 0                    # (all clubs) and the "Others" groups are no league
-        e = self.project.edits("leagues").get(str(rid), {})
+        e = (self.project.recipe.get("edits", {}).get("leagues") or {}).get(str(rid), {})
         self.lname.setText(e.get("name", name) if league else "")
         self.lname.setEnabled(league)
         self.b_keep.setEnabled(league)
@@ -6438,6 +6854,7 @@ class GameLeagues(BuilderPage):
             self.logo_box.addWidget(self.logo)
         q = self.search.text().strip().lower()
         cl = self.project.game_cl
+        managers = club_managers(self.project)
         with signed_once(self.project):
             for tid in teams:
                 if tid not in cl:
@@ -6446,12 +6863,19 @@ class GameLeagues(BuilderPage):
                     continue
                 it = QTreeWidgetItem()
                 it.setData(0, Qt.UserRole, tid)
-                self.club_row(it, tid)
+                it.setData(0, Qt.UserRole + 1, self.tree.topLevelItemCount() + 1)
+                self.club_row(it, tid, managers)
                 self.tree.addTopLevelItem(it)
+                if tid == keep:
+                    self.tree.setCurrentItem(it)
+        self.filter_table()
 
-    def club_row(self, it, tid):
+    def filter_table(self, *_args):
+        filter_clubs(self.tree, self.club_search.text(), (1, 2, 0))
+
+    def club_row(self, it, tid, managers=None):
         n, a = self.project.game_cl[tid]
-        e = self.project.edits("clubs").get(str(tid), {})
+        e = (self.project.recipe.get("edits", {}).get("clubs") or {}).get(str(tid), {})
         np = self.project.players().get(str(tid)) or {}
         # B69: the squad as it will be, not the number of changes (a signed player was counted
         # twice, in join and in edits: Kortrijk "51 players" with 30 in the world)
@@ -6463,7 +6887,8 @@ class GameLeagues(BuilderPage):
         if sw is not None:
             marks.append(_("swaps with %s") % self.project.game_cl.get(sw, (str(sw),))[0])
         vals = [str(tid), e.get("name") or n, e.get("abbr") or a,
-                os.path.basename(e["crest"]) if e.get("crest") else "", ", ".join(marks)]
+                os.path.basename(e["crest"]) if e.get("crest") else "", ", ".join(marks),
+                e.get("coach") or (managers if managers is not None else club_managers(self.project)).get(tid, "")]
         for c, v in enumerate(vals):
             it.setText(c, v)
         it.setToolTip(1, _("Team ID: %s") % tid + ("   " + _("Crest: %s") % vals[3] if vals[3] else ""))
@@ -6494,16 +6919,32 @@ class GameLeagues(BuilderPage):
 
     def selected_tid(self):
         it = self.tree.currentItem()
-        if not it:
+        if not it or it.isHidden():
             info(self, "Clubs", _("Pick a club in the list first: click its row, then the button."))
+            return None, None
         return (it.data(0, Qt.UserRole), it) if it else (None, None)
 
     def edit_club(self):
         tid, it = self.selected_tid()
         if tid is None:
             return
-        if edit_game_club(self, tid):        # the world changed: the page is filled again
-            self.select_club(tid)
+        edit_game_club(self, tid)
+
+    def club_context(self, tid):
+        group = self.current_league()
+        league = group if group and group[0] >= 0 else next(
+            (row for row in self.project.game_lgs if tid in row[3]), None)
+        context = {}
+        if league is not None:
+            edits = self.project.recipe.get("edits", {}).get("leagues") or {}
+            context["league"] = edits.get(str(league[0]), {}).get("name", league[2])
+            context["division"] = self.project.parent_tiers.get(league[0])
+        elif group is not None and group[0] != ALL_CLUBS:
+            context["league"] = group[2]
+        item = self.tree.currentItem()
+        if item is not None and item.data(0, Qt.UserRole) == tid:
+            context["position"] = (item.data(0, Qt.UserRole + 1), self.tree.topLevelItemCount())
+        return context
 
     def undo_club(self):
         tids = [it.data(0, Qt.UserRole) for it in self.tree.selectedItems()]
@@ -6518,7 +6959,10 @@ class GameLeagues(BuilderPage):
         for i in range(self.tree.topLevelItemCount()):
             it = self.tree.topLevelItem(i)
             if it.data(0, Qt.UserRole) == tid:
+                if it.isHidden():
+                    self.club_search.clear()
                 self.tree.setCurrentItem(it)
+                self.tree.scrollToItem(it)
                 return
 
     def drop_swap(self, tid):
