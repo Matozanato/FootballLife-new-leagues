@@ -639,9 +639,19 @@ def make_editable(game, world, log=lambda t: None):
     root = os.path.join(game.livecpk_dir, world)
     if not I.ready_world(game, world):
         raise WorldError("%s is not a ready world from a zip." % world)
+    # 0.5.0 (FL Testovi 30.11.2026: 509 s on the rig against 0.4.1's 203 s, and nothing said where the
+    # time went): each step's seconds and what it said go into make-editable.log of the backup
+    t0, said = time.time(), []
+    own_log = log
+
+    def log(t):
+        said.append("%7.1f s  %s" % (time.time() - t0, t))
+        own_log(t)
     with open(os.path.join(root, "leaguebuilder-plan.json"), encoding="utf-8") as f:
         plan = bigjson.load(f)
+    log("the world's plan read")
     folder = backup(game, world, "edited", log)
+    log("the backup made: %s" % folder)
     import lbservers
     lbservers.restamp(plan, game.sider_dir, root, log)
     # B480: the plan freed by a thread of its own, in small steps: freed here, as this returned,
@@ -652,6 +662,11 @@ def make_editable(game, world, log=lambda t: None):
     os.replace(os.path.join(root, ".modstudio"), os.path.join(root, EDITED))
     keep_ledger(root, world, log)
     log("%s: made editable (the backup: %s)" % (world, folder))
+    try:
+        with open(os.path.join(folder, "make-editable.log"), "w", encoding="utf-8") as f:
+            f.write("\n".join(said) + "\n")
+    except OSError:
+        pass
     return folder
 
 

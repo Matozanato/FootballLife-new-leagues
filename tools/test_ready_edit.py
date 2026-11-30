@@ -57,6 +57,9 @@ try:
     check(os.path.isdir(os.path.join(folder, "files", "content", "kit-server", W)), "backup has the kit library folder")
     check(os.path.isfile(os.path.join(folder, "before", "content", "kit-server", "map_teams.txt")), "backup has the map file")
     check(not I.ready_world(g, W) and WL.edited_world(g, W), ".modstudio -> .modstudio-edited")
+    me = open(os.path.join(folder, "make-editable.log"), encoding="utf-8").read()
+    check("the backup made" in me and "made editable" in me and " s  " in me,
+          "make-editable.log in the backup: each step with its seconds (FL Testovi 30.11.)")
     check(os.path.isfile(os.path.join(folder, "files", "livecpk", W, ".modstudio")), "backup keeps .modstudio (it is the ready world)")
     check(WL._load_info(folder)["kind"] == "edited", "backup kind edited")
     check(any(f == folder for f, _i in WL.backups_of(sd)), "Restore points lists it")
