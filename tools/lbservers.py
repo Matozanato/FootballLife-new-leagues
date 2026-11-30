@@ -1243,7 +1243,7 @@ def restamp(pl, sider, root, log=print):
     world = safe(pl.get("world") or "FL26 world")
     yours = _yours(sider, klib, world, {t: v[0] for t, v in replaced_clubs(pl).items()})
     numbers = numbers_kits(lib, world, skip=yours_folders(sider, klib, yours))
-    n = 0
+    n = renumbered = 0
     for tid, league, k, words, away, crest, seed, third in to_make(pl, root):
         stamp = disk_path(lib, made_rel(pl, world, league, k), "kitmaker.txt")
         try:
@@ -1252,10 +1252,20 @@ def restamp(pl, sider, root, log=print):
             continue
         mine = _stamps(words, away, crest, numbers, lib, seed=seed, third=third)[0]
         if had and had != mine:
+            # 0.5.0: a kit drawn with our own numbers of Mod Studio 0.4 gets the new places of the
+            # name and the number (_renumber): stamped as made with the new ones, it kept the old
+            # places for good (the GigaPack 1.0 made editable, 30.11.2026)
+            first = had.splitlines()[0]
+            if not numbers and _renumber(os.path.dirname(stamp), first, _stamps(
+                    words, away, crest, numbers, lib, seed=seed, third=third, own=OWN_BEFORE)):
+                renumbered += 1
             with open(stamp, "w", encoding="utf-8") as f:
                 f.write(mine + "\n")
             n += 1
     log("kits made from colours and crests: %d stamped as made on this PC" % n)
+    if renumbered:
+        log("kits: %d drawn by Mod Studio 0.4 got the new places of the name and the number (name above "
+            "the number), not drawn again" % renumbered)
     return n
 
 

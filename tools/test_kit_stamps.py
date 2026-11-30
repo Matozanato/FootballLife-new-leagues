@@ -292,6 +292,38 @@ try:
     check("a kit of 0.4's numbers that a library kit lends numbers to now: drawn (its numbers change)",
           lbservers._made(71592, words, "", crest, dstL, numA, print, lib=libA, redraw=True)
           and len(drawn) == before + 2)
+
+    # Make it editable (restamp) stamps a zip's kits as made here: one of 0.4's own numbers gets the
+    # new places there too -- else its new stamp kept the old places for good (30.11.2026)
+    def restamp_of(dst, colours, numbers=()):
+        keep = {n: getattr(lbservers, n) for n in ("libs", "_yours", "replaced_clubs", "numbers_kits",
+                                                   "yours_folders", "to_make", "made_rel", "disk_path")}
+        said = []
+        lbservers.libs = lambda sider: (os.path.basename(libA), "")
+        lbservers._yours = lambda *a: set()
+        lbservers.replaced_clubs = lambda pl: {}
+        lbservers.numbers_kits = lambda lib, world, skip=None: list(numbers)
+        lbservers.yours_folders = lambda *a: set()
+        lbservers.to_make = lambda pl, root: [(71594, "Liga", "k", colours, "", crest, None, None)]
+        lbservers.made_rel = lambda pl, world, league, k: "x"
+        lbservers.disk_path = lambda lib, rel, *p: os.path.join(dst, *p)
+        try:
+            n = lbservers.restamp({"world": "_W"}, os.path.dirname(libA), "", said.append)
+        finally:
+            for k_, v in keep.items():
+                setattr(lbservers, k_, v)
+        return n, said, open(os.path.join(dst, "p1", "config.txt"), "rb").read()
+
+    n, said, cfg = restamp_of(kit_of_04("Zip04", words), words)
+    check("Make it editable, a zip's kit of 0.4's own numbers: stamped and given the new places (%s)" % said,
+          n == 1 and b"NameY=%s\r\n" % kitnumbers.CONFIG["NameY"].encode() in cfg
+          and b"KitFile=u71590p1\r\n" in cfg and any("drawn by Mod Studio 0.4" in s for s in said))
+    dstZ = kit_of_04("ZipLent", words)
+    with open(os.path.join(dstZ, "kitmaker.txt"), "w", encoding="utf-8") as f:
+        f.write("a stamp of another PC's numbers kit\n")
+    n, said, cfg = restamp_of(dstZ, words)
+    check("... a zip's kit drawn with another numbers kit (GigaPack 1.0): stamped, its places as they came",
+          n == 1 and b"NameY=12\r\n" in cfg and not any("drawn by Mod Studio 0.4" in s for s in said))
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 print("test_kit_stamps: %d ok" % ok)
