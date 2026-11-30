@@ -220,8 +220,15 @@ def switch_off(game, ini, mode, keep=()):
         off.append([e.key, e.value, "ours" if e.index in ours else "other", e.index])
         gone.add(e.index)
         ini.set_enabled(e, False)
-    PR.save(sd, prof)
-    return {"mode": mode, "time": time.strftime("%Y%m%d-%H%M%S"), "profile": prof["name"],
+    # Play the original game after Take out of the game: the lines Take out put off stay in the note,
+    # so Back to my mods puts the world back too (else the second note took the place of the first)
+    before = load_state(sd) if active(game, ini) else None
+    if before:
+        off = before["off"] + off
+        worlds = before.get("worlds", []) + [x for x in worlds if x not in before.get("worlds", [])]
+    else:
+        PR.save(sd, prof)
+    return {"mode": mode, "time": time.strftime("%Y%m%d-%H%M%S"), "profile": before["profile"] if before else prof["name"],
             "worlds": worlds, "off": off, "kept": [e.value for e in c["others"] if e.index not in gone]}
 
 

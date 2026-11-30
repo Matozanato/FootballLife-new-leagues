@@ -222,6 +222,17 @@ def run(t, fl27):
     ok("%s take out, Put in the game: sider.ini byte for byte as before" % tag, open(game.ini_path, "rb").read() == ini_before)
     ok("%s take out, Put in the game: SiderAddons byte for byte as before" % tag, diff(before, tree(sd)) == [])
 
+    # ---- Take out, then Play the original game on top, then back: all of it at once
+    switch(game, U.TAKE_OUT, save_root=r)
+    st, sw = switch(game, U.ORIGINAL, save_root=r)
+    ini = SiderIni.load(game.ini_path)
+    ok("%s take out + original: the note still has the world, the other mods off too" % tag,
+       st["worlds"] == ["_FL26Live"] and U.active(game, ini) == U.ORIGINAL and ours_on(game, ini) == []
+       and not any(e.enabled for e in ini.find("cpk.root", ".\\livecpk\\TheirBoots")))
+    back(game, save_root=r)
+    ok("%s take out + original, back: sider.ini byte for byte as before" % tag,
+       open(game.ini_path, "rb").read() == ini_before and diff(before, tree(sd)) == [])
+
     # ---- another world went in meanwhile (Activate on another card: Switch on turns ours on) ----
     switch(game, U.ORIGINAL, save_root=r)
     ini = SiderIni.load(game.ini_path)
