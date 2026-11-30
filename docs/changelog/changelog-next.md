@@ -5,6 +5,13 @@ released; until then this page only collects what is done and tested.
 
 ## Fixed
 
+- **Players added to a club keep their ids when one of them is taken out, also in a world made
+  editable from a zip** (the GigaPack). Taking out a copy moved every copy after it onto the id of
+  the one before (faces, portraits and careers on the wrong player). Now each keeps his own id, and
+  the id of the one taken out goes to nobody.
+- **A background job that stops (Make it editable, Build...) writes its whole error into
+  `errors.log`**, not only the last line in the box, so a report with that file says where it
+  stopped (themarber16_46).
 - **A damaged .cpk in the game's `download` or `Data` folder no longer stops the Build.** A .cpk
   whose table is cut short (an unfinished download, a half-copied file) stopped the Build with
   `struct.error: unpack requires a buffer of 8 bytes`; Mod Studio now passes over a .cpk it cannot

@@ -66,6 +66,27 @@ def main():
     hook(*raised(ValueError("late")))
     ok("a window that cannot say it: the error is still written and passed on",
        "late" in open(log, encoding="utf-8").read() and len(before) == 4)
+    # themarber16_46 30.11.2026: a job in the background (Make it editable) that failed showed its
+    # last line in a box and nothing more anywhere: the whole traceback goes into errors.log now
+    from modstudio import ui as U
+    got = []
+
+    def job(progress):
+        def deep_inside(a):
+            return a + "x"
+        return deep_inside(None)
+    U.Job(job, failed=got.append).run()
+    text = open(log, encoding="utf-8").read()
+    ok("a background job that failed: its whole traceback in errors.log",
+       "deep_inside" in text and "unsupported operand type(s) for +: 'NoneType' and 'str'" in text)
+    ok("... and the job's failed() still gets it", len(got) == 1 and "deep_inside" in got[0])
+    n = len(text)
+
+    def stops(progress):
+        raise SystemExit("the builder's own message")
+    U.Job(stops, failed=got.append).run()
+    ok("a builder's SystemExit (its message to the user) is not written as an error",
+       len(open(log, encoding="utf-8").read()) == n and len(got) == 2)
     en = "That did not work (an unexpected error). Send this file with your report: %s"
     for code in ("es", "fr", "pt", "hr"):
         i18n.set_language(code)

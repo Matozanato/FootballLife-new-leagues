@@ -1,5 +1,5 @@
 """small building blocks every page uses: headers, banners, cards, a background runner"""
-import traceback
+import sys, traceback
 from html import escape as _html_escape
 from PySide6.QtCore import Qt, QObject, QPoint, QRect, QRunnable, QSize, QThreadPool, QTimer, Signal
 from PySide6.QtWidgets import (QFrame, QHBoxLayout, QApplication, QLabel, QMessageBox, QPushButton, QToolTip,
@@ -581,6 +581,15 @@ class Job(QRunnable):
         except (Exception, SystemExit):
             # the builder's tools stop with SystemExit("message"); let through a worker thread it
             # ends the whole program with no window (0.2.2: "the app closes on Build")
+            # themarber16_46 30.11.2026 (0.4.1, Make it editable: "TypeError: unsupported operand
+            # type(s) for +: 'NoneType' and 'str'"): the box shows a job's last line only, and the
+            # rest went nowhere -- the whole of it goes into errors.log too
+            if not isinstance(sys.exc_info()[1], SystemExit):
+                try:
+                    from .app import keep_error
+                    keep_error(*sys.exc_info())
+                except Exception:
+                    pass
             self._emit("failed", traceback.format_exc())
             return
         self._emit("done", r)
