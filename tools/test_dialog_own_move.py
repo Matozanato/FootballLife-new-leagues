@@ -48,7 +48,7 @@ for root, _d, files in os.walk(os.path.join(HERE, "modstudio")):
             if isinstance(c, ast.ClassDef) and any(isinstance(b, ast.FunctionDef) and b.name == "move"
                                                    for b in c.body):
                 OWN.add(c.name)
-KNOWN = {"RankingPreviewDialog", "UefaRankDialog", "LeagueOrderDialog", "NewLeagues", "Soundtrack",
+KNOWN = {"RankingPreviewDialog", "UefaRankingDialog", "UefaRankDialog", "LeagueOrderDialog", "NewLeagues", "Soundtrack",
          "SiderIni"}
 ok("the classes with a move() of their own are the known ones (%s)" % ", ".join(sorted(OWN)),
    OWN <= KNOWN)

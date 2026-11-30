@@ -11,6 +11,12 @@ each place in such a cup:
   - the ticks follow the places table (a new CAF place gets a tick, a UEFA one none);
   - FL 2026: no box. The Build's side (the marks -> the cup's preliminary round): test_ccup_pre.py.
 The editor in this process (QT_QPA_PLATFORM=offscreen), no game.
+
+0.5.0 (PR #172, 1abcf932 "unify continental qualification destinations"): for the cups with a
+qualifying round of their own (CAF 6/7, AFC 8/15, OFC 14) the tick moved into the places table --
+each place's destination is the cup or its qualifying round, and the tick box stays hidden. The
+same "europe_pre" is written; checked here on the real tables (k050f test run 30.11.: the old
+tick checks failed on the hidden box). The destinations' own round trips: test_qualification_destinations.py.
 """
 import os, sys, time
 
@@ -85,47 +91,60 @@ def main(tables):
         qe._selected = ("qualification", "league", name)
         qe.mount_source()
         qa.processEvents()
-        return [w for w in qe.pre_box.findChildren(QCheckBox) ]
+        return qe.table
+
+    def row(table, pos):
+        for r in range(table.table.rowCount()):
+            spin = table.table.cellWidget(r, 0)
+            if spin.value() == pos:
+                return table.table.cellWidget(r, 1)
+        raise AssertionError("no place %d" % pos)
+
+    def choose(combo, dest):
+        i = next(i for i in range(combo.count()) if combo.itemData(i) == dest)
+        combo.setCurrentIndex(i)
+        qa.processEvents()
+
+    def pre_of(p):
+        return sorted(map(tuple, p.recipe["leagues"][0].get("europe_pre") or []))
 
     p, ed, qe = editor("FL 2027")
-    boxes = pick(qe, "Afro One")
-    ok("FL 2027: the box shows for an own CAF league", qe.pre_box.isVisibleTo(qe))
-    ok("a tick for each of its 4 cup places (%s)" % [b.text() for b in boxes], len(boxes) == 4)
-    ok("the marked place (2nd, Champions League) is ticked, the rest not",
-       [b.isChecked() for b in boxes] == [False, True, False, False])
-    boxes[2].setChecked(True)                      # 3rd -> Confederation Cup (the table's order)
-    boxes[3].setChecked(True)                      # cup winner -> Confederation Cup
-    boxes[1].setChecked(False)
+    table = pick(qe, "Afro One")
+    ok("FL 2027: no tick box for a CAF league, its places choose the qualifying round instead",
+       not qe.pre_box.isVisibleTo(qe))
+    ok("each CAF cup offers straight in and its qualifying round (%r)"
+       % [row(table, 1).itemData(i) for i in range(row(table, 1).count())],
+       {6, (6, True), 7, (7, True)} <= {row(table, 1).itemData(i) for i in range(row(table, 1).count())})
+    ok("the marked place (2nd, Champions League) shows its qualifying round, the rest straight in",
+       [row(table, k).currentData() for k in (1, 2, 3, B.CUP_WINNER)] == [6, (6, True), 7, 7])
+    choose(row(table, 3), (7, True))               # 3rd -> Confederation Cup qualifying
+    choose(row(table, B.CUP_WINNER), (7, True))    # cup winner -> Confederation Cup qualifying
+    choose(row(table, 2), 6)
     ok("a draft: the recipe is not written yet", p.recipe["leagues"][0]["europe_pre"] == [[2, 6, 4]])
     ok("the draft is dirty", ("qualification", "pre", "Afro One") in ed.dirty_keys())
-    boxes[1].setChecked(True)
+    choose(row(table, 2), (6, True))
     ok("Apply", ed.apply(p.recipe))
     ok("written: the seed of the old mark kept, the new two added (%r)" % p.recipe["leagues"][0]["europe_pre"],
-       p.recipe["leagues"][0]["europe_pre"] == [[2, 6, 4], [3, 7], [0, 7]])
-    ok("its places as they were", p.recipe["leagues"][0]["europe"] == [[1, 6], [2, 6], [0, 7], [3, 7]])
+       pre_of(p) == sorted([(2, 6, 4), (3, 7), (B.CUP_WINNER, 7)]))
+    ok("its places as they were (%r)" % p.recipe["leagues"][0]["europe"],
+       sorted(map(tuple, p.recipe["leagues"][0]["europe"])) == sorted([(1, 6), (2, 6), (B.CUP_WINNER, 7), (3, 7)]))
     ed.close()
 
     p, ed, qe = editor("FL 2027")
-    boxes = pick(qe, "Afro Two")
-    ok("a league with no marks: one tick, off", [b.isChecked() for b in boxes] == [False])
-    qe.table.add()
-    qa.processEvents()
-    boxes = [w for w in qe.pre_box.findChildren(QCheckBox) if not w.isHidden()]
-    ok("a place added in the table: the ticks follow (%d)" % len(boxes), wait(lambda: len(
-        [w for w in qe.pre_box.findChildren(QCheckBox) if not w.isHidden()]) == len(
-        [r for r in qe.table.places() if r[1] in QP.PRE_CUPS])))
-    pick(qe, "Afro One")
-    boxes = pick(qe, "Afro One")
-    for b in boxes:
-        b.setChecked(False)
+    table = pick(qe, "Afro One")
+    for k in (1, 2, 3, B.CUP_WINNER):
+        d = row(table, k).currentData()
+        choose(row(table, k), d[0] if isinstance(d, tuple) else d)
     ed.apply(p.recipe)
-    ok("none ticked: no europe_pre left (%r)" % p.recipe["leagues"][0].get("europe_pre"),
+    ok("none in a qualifying round: no europe_pre left (%r)" % p.recipe["leagues"][0].get("europe_pre"),
        "europe_pre" not in p.recipe["leagues"][0])
     ed.close()
 
     p, ed, qe = editor("FL 2026")
-    pick(qe, "Afro One")
-    ok("FL 2026: no box", not qe.pre_box.isVisibleTo(qe))
+    table = pick(qe, "Afro One")
+    ok("FL 2026: no box and no qualifying round to choose",
+       not qe.pre_box.isVisibleTo(qe) and not any(isinstance(row(table, 1).itemData(i), tuple)
+                                                  for i in range(row(table, 1).count())))
     ed.close()
 
     ok("helpers: a UEFA place gets no tick, the Sudamericana none",

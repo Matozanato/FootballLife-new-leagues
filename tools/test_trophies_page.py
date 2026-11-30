@@ -245,7 +245,7 @@ def production_window():
                 leagues = window.page("Leagues")
                 more = next(b for b in leagues.findChildren(QToolButton) if b.menu() and any(a.text() == "Pre-season cups" for a in b.menu().actions()))
                 actual = [a.text() for a in more.menu().actions() if not a.isSeparator()]
-                expected = ["Pre-season cups", "Competition names", "Competition IDs", "League order", "Seasons of the game's leagues", "World name and file..."]
+                expected = ["Pre-season cups", "Competition names", "Competition IDs", "League order", "Seasons of the game's leagues", "Confederation logos", "World name and file..."]
                 removed = {"UEFA ranking", "Trophies", "Cups of the game's countries", "Cups of our countries", "European places of the game's leagues", "First-season European clubs", "South American places"}
                 ok("obsolete LEAGUES menu entries are absent", not removed.intersection(actual) and actual == expected)
                 callbacks = {"Pre-season cups": "preseason", "Competition names": "competition_names", "Competition IDs": "competition_ids", "League order": "league_order", "Seasons of the game's leagues": "game_seasons"}
