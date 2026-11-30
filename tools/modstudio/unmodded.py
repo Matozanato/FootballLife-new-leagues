@@ -20,10 +20,14 @@ it was, byte for byte (siderini.SiderIni.set_enabled).
     original      the same, and the other people's mods too, but those the player ticks to keep.
     back          the lines one of them switched off, on again; nothing else.
 
-What is the game's own and what is another person's mod: the lines "As found" (profiles.FIRST)
-had on are the game's own setup (FL26 and FL 2027 come with many content folders and modules of
-their own), unless Install mods put them in. A line of the setup as found that is Mod Studio's
-is Mod Studio's all the same -- that is the case safe mode missed.
+What is the game's own and what is another person's mod: FL 2027's own setup is the lines its
+setup puts in sider.ini (FL27_OWN, read off a fresh FL 2027 1.2 install); every other line that is
+not Mod Studio's is another person's mod, also one that was there before Mod Studio first saw the
+game (mato 30.11.2026: those go off by default too; the player ticks the ones to keep). FL26 has no
+such list here (no fresh FL26 install to read it off), so for FL26 the lines "As found"
+(profiles.FIRST) had on stay the game's own setup, unless Install mods put them in. A line of the
+setup as found that is Mod Studio's is Mod Studio's all the same -- that is the case safe mode
+missed.
 
 Before a switch the setup is saved as a profile of its own (PROFILE), so the Profiles page has it
 too, and SiderAddons\ModStudio\unmodded.json says which lines went off: back puts exactly those on.
@@ -42,6 +46,13 @@ PROFILE = {ORIGINAL: "Before the original game", TAKE_OUT: "Before taking the wo
 STATE = "unmodded.json"
 OUR_ROOTS = ("fl26 regen faces", "fl27 playoff indicators")    # lbpack.FACE_ROOT, mkplayoffbitmap.ROOT
 OUR_MODULES = ("fl27playoff",)                                  # mkplayoffbitmap.MODULE; fl26* are all ours
+# the lines a fresh FL 2027 1.2 install has on in sider.ini (its clean copy, 30.11.2026)
+FL27_OWN = [("cpk.root", r".\livecpk\root")] + [("lua.module", m) for m in (
+    r"lib\CommonLib.lua", r"lib\nesalib.lua", r"switcher\SPcolor.lua", r"switcher\SPclassics.lua",
+    r"common\stadiums.lua", r"common\scoreboards.lua", r"common\cinematics.lua", r"common\cinematicsB.lua",
+    r"common\referee.lua", r"common\audio.lua", r"common\omb.lua", r"common\kits.lua",
+    r"common\SleeveBadge.lua", r"common\movieintro.lua", r"common\weather.lua", "camera.lua",
+    "matchset.lua", "nets.lua")]
 
 
 # ---- what is whose ---------------------------------------------------------------------------
@@ -79,6 +90,14 @@ def is_ours(game, key, value, roots=None):
     return name.startswith("_fl26") or name in (roots if roots is not None else _pack_roots())
 
 
+def _own(game, sd, ini):
+    """{(key, norm value)} of the game's own setup: FL 2027's fresh install, else As found"""
+    from .game import is_fl27
+    if is_fl27(game.folder):
+        return {(k, norm(v)) for k, v in FL27_OWN}
+    return _found(sd, ini)
+
+
 def _found(sd, ini):
     """{(key, norm value)} of the lines "As found" had on (saved now when there is none yet)"""
     PR.ensure_first(sd, ini)
@@ -99,10 +118,11 @@ def _installed(sd):
 
 def classify(game, ini):
     """the switched-on lines of sider.ini, in file order, as {"ours": [...], "others": [...],
-    "game": [...]} of siderini Entries: Mod Studio's, other people's mods (put in after Mod Studio
-    first saw the game, or by Install mods), the game's own setup"""
+    "game": [...]} of siderini Entries: Mod Studio's, other people's mods (in FL 2027 every line
+    its fresh install does not have; in FL26 the ones put in after Mod Studio first saw the game,
+    or by Install mods), the game's own setup"""
     sd = game.sider_dir
-    found, inst, roots = _found(sd, ini), _installed(sd), _pack_roots()
+    found, inst, roots = _own(game, sd, ini), _installed(sd), _pack_roots()
     out = {"ours": [], "others": [], "game": []}
     for e in ini.entries():
         if not e.enabled:

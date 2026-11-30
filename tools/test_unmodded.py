@@ -62,6 +62,9 @@ FL27_FOUND = ("\r\n[sider]\r\n\tdebug = 0\r\n\tlivecpk.enabled = 1\r\n\texe.name
               "\tcpk.root = \".\\livecpk\\root\"\r\n\r\n\tlua.enabled = 1\r\n\tluajit.ext.enabled = 1\r\n\r\n"
               "\tlua.module = \"lib\\CommonLib.lua\"\r\n\tlua.module = \"switcher\\SPcolor.lua\"\r\n"
               "\tlua.module = \"common\\kits.lua\"\r\n\tlua.module = \"camera.lua\"\r\n"
+              # a mod of someone else's there before Mod Studio first saw the game: in FL 2027 it is
+              # not the game's own (a fresh install has no such line), so it goes off by default
+              "\tlua.module = \"OldGraphics.lua\"\r\n"
               # Mod Studio was there before it first saw the game (a reinstall): As found has ours
               "\tlua.module = \"fl26caps.lua\"\r\n")
 FL26_FOUND = ("[sider]\ndebug = 1\ncpk.root = \".\\livecpk\\Add-On\\Arm e Thigh\"\n"
@@ -164,7 +167,8 @@ def run(t, fl27):
            + ["fl26gameguard.lua", "fl26joindll.lua", "fl26chain.lua", "fl26swiss.lua", "fl26regions.lua",
               "fl26cine.lua", "fl26probe.lua"]))
     ok("%s classify: other people's mods = the one Install mods put in and the one put in later" % tag,
-       sorted(U.label(e.value) for e in c["others"]) == ["ML_FastForward.lua", "TheirBoots"])
+       sorted(U.label(e.value) for e in c["others"]) == ["ML_FastForward.lua"] + (["OldGraphics.lua"] if fl27 else [])
+       + ["TheirBoots"])
     ok("%s classify: the game's own setup is the rest of As found" % tag,
        all(not U.is_ours(game, e.key, e.value) for e in c["game"]) and len(c["game"]) == (5 if fl27 else 3))
     game_lines = [(e.key, e.value) for e in c["game"]]
@@ -251,7 +255,8 @@ def run(t, fl27):
        not any(e.enabled for e in ini2.find("cpk.root", ".\\livecpk\\_FL26Live")) and any("_FL26Live" in n for n in notes))
     on, notes = U.switch_back(game, ini, only="other")
     ok("%s another world on: only other people's mods back on" % tag,
-       sorted(U.label(v) for v in on) == ["ML_FastForward.lua", "TheirBoots"])
+       sorted(U.label(v) for v in on) == ["ML_FastForward.lua"] + (["OldGraphics.lua"] if fl27 else [])
+       + ["TheirBoots"])
 
 
 def main():
