@@ -451,6 +451,17 @@ class WorldCard(QFrame):
                 t = b.text()
                 if t[:1] in "⏏▶⇪":
                     b.setText(t[1:].lstrip())
+        # FL Testovi k050e fr (30.11.2026): after Retirer the card's "Mettre dans le jeu" showed
+        # "RE DANS LI" -- without its sign still too wide. Then the buttons' sides get narrower,
+        # and last their letters a little smaller, until the row fits
+        for style in ("padding-left: 7px; padding-right: 7px;",
+                      "padding-left: 5px; padding-right: 5px; font-size: 9pt;",
+                      "padding-left: 4px; padding-right: 4px; font-size: 8pt;"):
+            if width() <= CARD_W - 24:
+                break
+            for b in row:
+                b.setStyleSheet(style)
+                b.ensurePolished()
 
     def set_note(self):
         """the dim line in the room the card has: whole, else without the folder name, else cut with

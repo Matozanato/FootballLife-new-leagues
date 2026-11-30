@@ -2118,7 +2118,7 @@
   "settings file %s not copied: %s": "arquivo de configurações %s não copiado: %s",
   "starts with its own (none yet)": "começa com as dele (ainda nenhuma)",
   "switched off: %s": "desligados: %s",
-  "the game without a world": "o jogo sem mundo",
+  "the game without a world": "“o jogo sem mundo”",
   "the save folder before the first world switch": "a pasta de saves antes da primeira troca de mundo",
   "the save folder could not be put back: %s": "não foi possível restaurar a pasta de saves: %s",
   "world deleted (all of it is in this copy)": "mundo apagado (tudo está nesta cópia)",

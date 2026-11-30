@@ -176,6 +176,27 @@ def run():
     ok("words too long for the card: the buttons lose their signs, not their words (%s / %s)"
        % (live.go.text(), live.export.text()),
        live.go.text() == "Retirer du jeu maintenant" and live.export.text() == "Exporter ce monde...")
+    # FL Testovi k050e fr: "Mettre dans le jeu" without its sign still did not fit ("RE DANS LI"):
+    # the sides of the buttons get narrower, then the letters smaller, until the row is in the card
+    live.go.setText("▶  Mettre dans le jeu maintenant")
+    live.export.setText("⇪ Exporter ce monde...")
+    live.rename.setText("Renommer ce monde")
+    row = (live.go, live.export, live.rename, live.delete)
+
+    def wide():
+        for b in row:
+            b.ensurePolished()
+        return sum(b.sizeHint().width() for b in row) + 18
+    before = wide()
+    live.fit_buttons()
+    after = wide()
+    # (offscreen's font is wider than the theme's: the row may still not fit here, it gets narrower)
+    ok("a row still too wide without the signs: the buttons get narrower, words whole (%d -> %d)"
+       % (before, after), after < before - 40 and "padding" in live.go.styleSheet()
+       and live.go.text() == "Mettre dans le jeu maintenant")
+    for b in row:
+        b.setStyleSheet("")
+    live.rename.setText("Rename")
     live.go.setText(was[0])
     live.export.setText(was[1])
     # a press says why (a grey button told a tester nothing, 12.11.2026) and deletes nothing
