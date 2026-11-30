@@ -186,6 +186,7 @@
   ["^(\\S+) is a recipe for (FL26|FL 2027) -- choose (FL26|FL 2027)'s game folder \\(Game\\) and Build there$", "\\1 je recept za \\2 -- odaberi mapu igre \\3 (Igra) i napravi Build tamo"],
   ["^(\\S+) is a world for FL 2027 \\((\\S+) clubs, (\\S+) players; FL26 takes (\\d+) clubs and (\\d+) players\\) -- it would break FL26: install it in FL 2027, or get the FL26 version of the pack$", "\\1 je svijet za FL 2027 (klubova \\2, igrača \\3; FL26 prima \\4 klubova i \\5 igrača) -- pokvario bi FL26: instaliraj ga u FL 2027 ili uzmi FL26 verziju paketa"],
   ["^(\\S+) is a world for FL26 -- FL 2027 has tables of its own: install it in FL26, get the FL 2027 version of the pack, or Build it again with FL 2027 as the game$", "\\1 je svijet za FL26 -- FL 2027 ima svoje tablice: instaliraj ga u FL26, uzmi FL 2027 verziju paketa ili ga ponovno izgradi (Build) s FL 2027 kao igrom"],
-  ["^(.+) could not be replaced: another program has a file of it open -- close it \\(the game, a folder window\\) and Build again$", "\\1 nije moguće zamijeniti: drugi program ima otvorenu njegovu datoteku; zatvori ga (igru, prozor mape) i ponovi Build"]
+  ["^(.+) could not be replaced: another program has a file of it open -- close it \\(the game, a folder window\\) and Build again$", "\\1 nije moguće zamijeniti: drugi program ima otvorenu njegovu datoteku; zatvori ga (igru, prozor mape) i ponovi Build"],
+  ["(.+): a trophy ceremony is for its finals -- a national cup, a super cup, or playoffs of groups", "\\1: ceremonija dodjele trofeja je za njegova finala -- nacionalni kup, superkup ili doigravanje skupina"]
  ]
 }

@@ -186,6 +186,7 @@
   ["^(\\S+) is a recipe for (FL26|FL 2027) -- choose (FL26|FL 2027)'s game folder \\(Game\\) and Build there$", "\\1 est une recette pour \\2 -- choisis le dossier du jeu \\3 (Jeu) et fais Build là"],
   ["^(\\S+) is a world for FL 2027 \\((\\S+) clubs, (\\S+) players; FL26 takes (\\d+) clubs and (\\d+) players\\) -- it would break FL26: install it in FL 2027, or get the FL26 version of the pack$", "\\1 est un monde pour FL 2027 (\\2 clubs, \\3 joueurs ; FL26 accepte \\4 clubs et \\5 joueurs) -- il casserait FL26 : installe-le dans FL 2027 ou prends la version FL26 du pack"],
   ["^(\\S+) is a world for FL26 -- FL 2027 has tables of its own: install it in FL26, get the FL 2027 version of the pack, or Build it again with FL 2027 as the game$", "\\1 est un monde pour FL26 -- FL 2027 a ses propres tables : installe-le dans FL26, prends la version FL 2027 du pack ou refais Build avec FL 2027 comme jeu"],
-  ["^(.+) could not be replaced: another program has a file of it open -- close it \\(the game, a folder window\\) and Build again$", "\\1 n'a pas pu être remplacé : un autre programme a un de ses fichiers ouvert ; fermez-le (le jeu, une fenêtre de dossier) et refaites Build"]
+  ["^(.+) could not be replaced: another program has a file of it open -- close it \\(the game, a folder window\\) and Build again$", "\\1 n'a pas pu être remplacé : un autre programme a un de ses fichiers ouvert ; fermez-le (le jeu, une fenêtre de dossier) et refaites Build"],
+  ["(.+): a trophy ceremony is for its finals -- a national cup, a super cup, or playoffs of groups", "\\1 : une cérémonie de remise du trophée est pour ses finales -- une coupe nationale, une supercoupe ou des playoffs de groupes"]
  ]
 }
