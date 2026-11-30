@@ -128,7 +128,12 @@ def run():
     ok("Take out: no line of ours on, UserMod still on",
        not [e for e in ini.entries() if e.enabled and UM.is_ours(game, e.key, e.value)]
        and any(e.enabled for e in ini.find("cpk.root", ".\\livecpk\\UserMod")))
-    ok("Take out: only sider.ini changed", diff(before, tree(sd)) == ["sider.ini"])
+    changed = diff(before, tree(sd))
+    maps = [f for f in changed if f.startswith("content" + os.sep) and os.path.basename(f).lower().startswith("map")]
+    ok("Take out: only sider.ini and the content maps changed", changed == sorted(["sider.ini"] + maps))
+    ok("Take out: no map line of ours is left (k050a 30.11.: FL 2027's own kits.lua read them)",
+       not [f for f in maps if b"# FL26 Mod Studio:" in open(os.path.join(sd, f), "rb").read()]
+       and UM.load_state(sd) and len(UM.load_state(sd)["maps"]) == len(maps))
     ok("Take out: the careers of _FL26Live went aside", os.path.isfile(os.path.join(kr, "save__FL26Live", "ML00000000")))
     sec.refresh()
     settle(qa)

@@ -107,7 +107,9 @@ released; until then this page only collects what is done and tested.
   on when Mod Studio first saw a game that already had them. **Game → Play the original game (no
   mods)...** now switches off the world, every module and content folder of Mod Studio's and the
   other mods you do not tick (they are listed, none ticked; in FL 2027 also the mods that were
-  there before Mod Studio, while FL 2027's own modules stay on); **Game → Back to my mods...** puts it
+  there before Mod Studio, while FL 2027's own modules stay on), and takes Mod Studio's lines out of
+  the kits, scoreboards and stadiums maps in `SiderAddons\content` (FL 2027's own kit and scoreboard
+  modules read them too); **Game → Back to my mods...** puts it
   all back byte for byte. On **My world**, **Take out** on the card of the world in the game takes
   out only the world and Mod Studio's modules, and **Put in the game** on that card brings them
   back. Nothing is deleted, the world and its careers stay as they were, and the careers switch

@@ -134,6 +134,8 @@ def play_original(parent, app):
     if not _apply(parent, app, ini, sw, "Play the original game"):
         return False
     U.save_state(app.game.sider_dir, st)
+    U.maps_off(app.game, st)
+    U.save_state(app.game.sider_dir, st)
     save_note(parent, sw)
     _done(parent, app)
     info(parent, title, _("The original game is on: start the game as always. %d lines of sider.ini are "
@@ -169,6 +171,8 @@ def take_out(parent, app, world=None):
     if not _apply(parent, app, ini, sw, "Take out of the game"):
         return False
     U.save_state(app.game.sider_dir, st)
+    U.maps_off(app.game, st)
+    U.save_state(app.game.sider_dir, st)
     save_note(parent, sw)
     _done(parent, app)
     app.status(_("%s is out of the game. Put in the game on its card brings it back.") % name)
@@ -203,6 +207,7 @@ def back(parent, app):
     on, notes = U.switch_back(app.game, ini, only)
     if not _apply(parent, app, ini, sw, "Back to my mods"):
         return False
+    notes += U.maps_back(app.game, st, only)
     U.drop_state(app.game.sider_dir)
     save_note(parent, sw)
     _done(parent, app)

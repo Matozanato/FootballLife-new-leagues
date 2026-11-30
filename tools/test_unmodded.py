@@ -67,6 +67,17 @@ FL27_FOUND = ("\r\n[sider]\r\n\tdebug = 0\r\n\tlivecpk.enabled = 1\r\n\texe.name
               "\tlua.module = \"OldGraphics.lua\"\r\n"
               # Mod Studio was there before it first saw the game (a reinstall): As found has ours
               "\tlua.module = \"fl26caps.lua\"\r\n")
+KITS_MAP = ('﻿# kits of the game\r\n101, "Game Club"\r\n'
+            '#702, "My Kits\\Hajduk"  # (switched off by FL26 Mod Studio)\r\n'
+            '702, "_FL26Live\\HNL\\Hajduk"   # FL26 Mod Studio: HNL/1\r\n'
+            '# ---- added by FL26 Mod Studio: GigaPack ----\r\n'
+            '703, "_FL26Live\\_packs\\CHLC\\Club"\r\n'
+            '704 , "My Kits\\Rijeka"\r\n')
+KITS_MAP_ORIGINAL = ('﻿# kits of the game\r\n101, "Game Club"\r\n702, "My Kits\\Hajduk"\r\n'
+                     '# ---- added by FL26 Mod Studio: GigaPack ----\r\n704 , "My Kits\\Rijeka"\r\n')
+BOARDS_MAP = ('11, _FL26Live\\A-League Men\n68, _FL26Live\\_packs\\CHLC\n17, _FL26Live\\HNL   # FL26 Mod Studio: HNL\n'
+              '90, Game Boards\\Cup')
+BOARDS_MAP_ORIGINAL = '90, Game Boards\\Cup'
 FL26_FOUND = ("[sider]\ndebug = 1\ncpk.root = \".\\livecpk\\Add-On\\Arm e Thigh\"\n"
               ";OFF-ctl cpk.root = \".\\livecpk\\boot-root\"\ncpk.root = \".\\livecpk\\Anthems\"\n"
               "lua.module = \"camera.lua\"\n")
@@ -112,6 +123,11 @@ def make_game(t, fl27):
         put(os.path.join(sd, "modules", d), b"MZ" + d.encode())
     put(os.path.join(sd, "modules", "fl26world.txt"), "world _FL26Live\r\nleague 17 HNL\r\n")
     put(os.path.join(sd, "content", "kit-server", "map.txt"), '701, "_FL26Live\\HNL\\Dinamo"   # FL26 Mod Studio: HNL/0\r\n')
+    # the maps FL 2027's own common\kits.lua and common\scoreboards.lua read (k050a 30.11.2026: the
+    # original game wore the world's kits and scoreboards): the game's line, one of yours we switched
+    # off for one of ours, Build's line, the lines a world zip brought (no tag, a folder of the world)
+    put(os.path.join(sd, "content", "kits", "map.txt"), KITS_MAP)
+    put(os.path.join(sd, "content", "scoreboards", "map_competitions.txt"), BOARDS_MAP)
     # TheirBoots came with Install mods (a record), ML_FastForward by hand after Mod Studio
     I._save(sd, [{"name": "boots", "time": "20261120-200000", "parts": [], "created": [], "replaced": [],
                   "ini": [["cpk.root", ".\\livecpk\\TheirBoots"]], "map_added": {}, "map_removed": {}}])
@@ -131,16 +147,20 @@ def switch(game, mode, keep=(), save_root=None):
     sw.go()
     ini.save(reason="test " + mode)
     U.save_state(game.sider_dir, st)
+    U.maps_off(game, st)
+    U.save_state(game.sider_dir, st)
     return st, sw
 
 
 def back(game, only=None, save_root=None):
     ini = SiderIni.load(game.ini_path)
+    st = U.load_state(game.sider_dir)
     on, notes = U.switch_back(game, ini, only)
     now = saves.worlds_on(game, ini)
     sw = saves.Switch({}, game, now[0] if now else None, r=save_root)
     sw.go()
     ini.save(reason="test back")
+    notes += U.maps_back(game, st, only)
     if not only:
         U.drop_state(game.sider_dir)
     return on, notes
@@ -189,8 +209,16 @@ def run(t, fl27):
        any(p["name"] == U.PROFILE[U.ORIGINAL] and PR.differences(SiderIni(ini_before.decode().replace("\r\n", "\n").split("\n")[:-1]), p) == (0, 0, 0)
            for p in PR.listing(sd)))
     after = tree(sd)
-    ok("%s original: only sider.ini changed in SiderAddons (nothing deleted, no world file touched)" % tag,
-       diff(before, after) == ["sider.ini"])
+    maps = sorted(os.path.join("content", *p) for p in (("kit-server", "map.txt"), ("kits", "map.txt"),
+                                                         ("scoreboards", "map_competitions.txt")))
+    ok("%s original: only sider.ini and the content maps changed (nothing deleted, no world file touched)" % tag,
+       diff(before, after) == sorted(["sider.ini"] + maps))
+    ok("%s original: the game's kits map has no line of ours, yours switched off for ours on again" % tag,
+       after[os.path.join("content", "kits", "map.txt")] == KITS_MAP_ORIGINAL.encode("utf-8"))
+    ok("%s original: the scoreboards map has no world line (the game's own competition ids)" % tag,
+       after[os.path.join("content", "scoreboards", "map_competitions.txt")] == BOARDS_MAP_ORIGINAL.encode("utf-8"))
+    ok("%s original: Build's kit-server line out too" % tag, after[os.path.join("content", "kit-server", "map.txt")] == b"")
+    ok("%s original: the state names the 3 maps" % tag, sorted(m[0] for m in U.load_state(sd)["maps"]) == maps)
     ok("%s original: the careers of the world went aside, the game without a world got a new save" % tag,
        os.path.isfile(os.path.join(r, "save__FL26Live", "ML0001")) and not os.path.exists(os.path.join(r, "save", "ML0001"))
        and os.path.isfile(os.path.join(r, "save", "SYSTEM00000000")))
@@ -221,7 +249,8 @@ def run(t, fl27):
        any(e.enabled for e in ini.find("cpk.root", ".\\livecpk\\TheirBoots"))
        and any(e.enabled for e in ini.find("lua.module", "ML_FastForward.lua")))
     ok("%s take out: the state names the world" % tag, st["worlds"] == ["_FL26Live"] and U.active(game, ini) == U.TAKE_OUT)
-    ok("%s take out: nothing of the world deleted or changed" % tag, diff(before, tree(sd)) == ["sider.ini"])
+    ok("%s take out: nothing of the world deleted or changed, only sider.ini and the maps" % tag,
+       diff(before, tree(sd)) == sorted(["sider.ini"] + maps))
     back(game, save_root=r)
     ok("%s take out, Put in the game: sider.ini byte for byte as before" % tag, open(game.ini_path, "rb").read() == ini_before)
     ok("%s take out, Put in the game: SiderAddons byte for byte as before" % tag, diff(before, tree(sd)) == [])
@@ -236,6 +265,20 @@ def run(t, fl27):
     back(game, save_root=r)
     ok("%s take out + original, back: sider.ini byte for byte as before" % tag,
        open(game.ini_path, "rb").read() == ini_before and diff(before, tree(sd)) == [])
+
+    # ---- a map changed meanwhile (the player added a kit line): back leaves it as it is now, and says so
+    switch(game, U.ORIGINAL, save_root=r)
+    kp = os.path.join(sd, "content", "kits", "map.txt")
+    with open(kp, "ab") as f:
+        f.write(b'705, "My Kits\\Osijek"\r\n')
+    mine = open(kp, "rb").read()
+    on, notes = back(game, save_root=r)
+    ok("%s map changed meanwhile: back leaves it as the player has it now, with a note" % tag,
+       open(kp, "rb").read() == mine and any("kits" in n and "map.txt" in n for n in notes))
+    ok("%s map changed meanwhile: the other maps and sider.ini as before" % tag,
+       open(game.ini_path, "rb").read() == ini_before
+       and diff(before, tree(sd)) == [os.path.join("content", "kits", "map.txt")])
+    put(kp, KITS_MAP)
 
     # ---- another world went in meanwhile (Activate on another card: Switch on turns ours on) ----
     switch(game, U.ORIGINAL, save_root=r)

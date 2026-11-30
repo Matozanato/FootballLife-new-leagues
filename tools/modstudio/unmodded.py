@@ -35,7 +35,7 @@ The careers go with the world as at every world switch (saves.Switch): the pages
 
 No Qt here: pages/myworld.py and the GAME menu (app.py) ask.
 """
-import json, os, time
+import json, os, re, shutil, time
 
 from . import backups, profiles as PR
 from .i18n import _
@@ -178,11 +178,13 @@ def save_state(sd, st):
 
 
 def drop_state(sd):
-    """back is done: the note goes (the profile stays on the Profiles page)"""
+    """back is done: the note goes, and the maps' copies with it (the profile stays on the Profiles
+    page)"""
     try:
         os.remove(os.path.join(sd, backups.HOME, STATE))
     except OSError:
         pass
+    shutil.rmtree(os.path.join(sd, backups.HOME, MAPS), ignore_errors=True)
 
 
 def _find_off(ini, key, value, index=None):
@@ -249,7 +251,8 @@ def switch_off(game, ini, mode, keep=()):
     else:
         PR.save(sd, prof)
     return {"mode": mode, "time": time.strftime("%Y%m%d-%H%M%S"), "profile": before["profile"] if before else prof["name"],
-            "worlds": worlds, "off": off, "kept": [e.value for e in c["others"] if e.index not in gone]}
+            "worlds": worlds, "off": off, "kept": [e.value for e in c["others"] if e.index not in gone],
+            "maps": before.get("maps", []) if before else []}
 
 
 def switch_back(game, ini, only=None):
@@ -280,6 +283,99 @@ def switch_back(game, ini, only=None):
         ini.set_enabled(e, True)
         on.append(value)
     return on, notes
+
+
+# ---- the content servers' maps -------------------------------------------------------------------
+# FL 2027's own common\kits.lua and common\scoreboards.lua (and stadiums, SleeveBadge ...) read
+# SiderAddons\content\<server>\map*.txt whatever sider.ini says of the world: with the world's
+# lines in them the original game wore the world's kits and scoreboards (k050a 30.11.2026: 4494 kit
+# lines, 408 scoreboard lines of _FL26Megapack, keyed by the game's own competition ids). So a switch
+# also takes Mod Studio's map lines out -- the lines Build wrote (they end with the tag) and the lines
+# a world zip brought (a folder under a world of ours) -- and puts the lines of yours we switched off
+# for them on again. Each map is kept as it was, byte for byte, and back puts it back.
+MAPS = "unmodded-maps"
+
+
+def _maps_home(sd):
+    return os.path.join(backups.home(sd), MAPS)
+
+
+def _md5(path):
+    import hashlib
+    with open(path, "rb") as f:
+        return hashlib.md5(f.read()).hexdigest()
+
+
+def _map_without_ours(lines, refs):
+    """the map's lines without Mod Studio's, and with the lines of yours it switched off on again"""
+    from . import worlds as W
+    out, changed = [], False
+    for l in lines:
+        b = W._body(l)
+        s = b.lstrip()
+        ours = (W.TAG in b and not s.startswith("#")) or \
+            (not s.startswith("#") and any(r.search(b.split(W.TAG)[0]) for r in refs))
+        if ours:
+            changed = True
+            continue
+        if b.endswith(W.OFF):
+            out.append(re.sub(r"^(\s*)#\s*", r"\1", b[:-len(W.OFF)], count=1) + l[len(b):])
+            changed = True
+            continue
+        out.append(l)
+    return out, changed
+
+
+def maps_off(game, st, log=lambda t: None):
+    """take Mod Studio's lines out of the content servers' maps; each map changed is copied first
+    (byte for byte) and noted in st["maps"] ([path relative to SiderAddons, md5 of what was written])
+    for maps_back. A map a switch before took out already keeps its first copy"""
+    from . import worlds as W
+    import lbservers
+    sd = game.sider_dir
+    names = set(W.worlds(game)) | set(st.get("worlds") or [])
+    refs = [W._ref(n) for n in sorted(names | {lbservers.safe(n) for n in names})]
+    done = {r[0].lower(): r for r in st.get("maps") or []}
+    for rel in W._maps(game):
+        path = os.path.join(sd, rel)
+        try:
+            lines, enc, bom = W._read(path)
+        except OSError:
+            continue
+        new, changed = _map_without_ours(lines, refs)
+        if not changed:
+            continue
+        keep = os.path.join(_maps_home(sd), rel)
+        if rel.lower() not in done:
+            os.makedirs(os.path.dirname(keep), exist_ok=True)
+            shutil.copyfile(path, keep)
+        W._write(path, new, enc, bom)
+        done[rel.lower()] = [rel, _md5(path)]
+        log("  %s: %d line(s) of Mod Studio's out" % (rel, len(lines) - len(new)))
+    st["maps"] = sorted(done.values())
+    return st["maps"]
+
+
+def maps_back(game, st, only=None):
+    """the maps maps_off changed, back as they were, byte for byte: those no one changed since.
+    With only= (another world went in meanwhile, its Switch on wrote its own lines) they stay as they
+    are. Returns notes about the maps that could not come back"""
+    sd = game.sider_dir
+    notes = []
+    for rel, md5 in st.get("maps") or []:
+        path, keep = os.path.join(sd, rel), os.path.join(_maps_home(sd), rel)
+        if only or not os.path.isfile(keep):
+            continue
+        try:
+            now = _md5(path) if os.path.isfile(path) else None
+        except OSError:
+            now = None
+        if now != md5:
+            notes.append(_("%s was changed meanwhile, so it stays as it is now.") % rel)
+            continue
+        shutil.copyfile(keep, path + ".tmp")
+        os.replace(path + ".tmp", path)
+    return notes
 
 
 class _Line:
