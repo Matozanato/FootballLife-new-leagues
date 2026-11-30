@@ -464,44 +464,50 @@ static int __attribute__((noinline)) ctx_site(void)
  * one of them is the lookup's direct caller (the first two return addresses: a wrapper's and its
  * caller's) and only the high twin is dated today (block + 0x1642a24, the dword 0x1415765e0 reads,
  * the form of the record's +8), it is the high twin. A deeper caller is not enough: 0x141546c70 (the
- * slots of a competition), called from them, keeps the slots' own pick. */
+ * slots of a competition), called from them, keeps the slots' own pick.
+ * C4 (30.11.2026, 0.5.0 candidate k050f): seven of those also DATE fixtures -- they call
+ * fixture_dates (0x14157f810) and look up the records they date. Every low record has a live twin,
+ * so on the day a cup's play-offs were filled (day 128) a lookup of a new, undated record gave its
+ * twin played that day: the dates went astray and the ties stayed undated, never played (live: 719,
+ * 725, 769, 772, 779). They are not readers of today's list and are left out: 0xcaee60, 0x135ee70,
+ * 0x1512d70, 0x158f420, 0x2199c00, 0x2199e90, 0x219a130 (test_match_twins.py). With the rule off
+ * altogether (probe ae5f490a) every one of those ties was dated on the days ccup_dates gives. */
 static const fnr_t TODAY_FNS[] = {   /* exe RVAs, sorted */
   {0xadcc40,0xadd194}, {0xaed760,0xaed98d}, {0xaf1fb0,0xaf204a}, {0xaf93f0,0xaf94c0},
   {0xaf94e0,0xaf980c}, {0xafff60,0xb000b3}, {0xb00a60,0xb00d86}, {0xb00ed0,0xb00f8d},
   {0xb01360,0xb0190c}, {0xb02120,0xb02550}, {0xb05840,0xb0592f}, {0xb85170,0xb85a48},
   {0xb85a50,0xb86416}, {0xb95310,0xb95e38}, {0xbbdec0,0xbbe421}, {0xc907f0,0xc929d4},
-  {0xca3e20,0xca3edc}, {0xca7160,0xca73b7}, {0xcae960,0xcaecf7}, {0xcaee60,0xcaff6b},
-  {0xcd3490,0xcd3572}, {0xed9b80,0xed9c00}, {0xf0f9c0,0xf10980}, {0xf6a830,0xf6ab01},
-  {0xfad5f0,0xfad62e}, {0xfad62e,0xfad694}, {0xfad694,0xfad736}, {0xfad736,0xfad838},
-  {0xfad838,0xfad841}, {0xfc4130,0xfc4584}, {0xfc49c0,0xfc4a4c}, {0xfc4a4c,0xfc4bf4},
-  {0xfc4bf4,0xfc4db5}, {0xfc6cb0,0xfc6ce1}, {0xfc6ce1,0xfc6ce9}, {0xfc6ce9,0xfc7039},
-  {0xfc7039,0xfc706a}, {0xfc706a,0xfc7073}, {0xfc7ee0,0xfc800c}, {0xfc93e0,0xfc9eac},
-  {0x12695b0,0x1269ee4}, {0x1275b00,0x1275c22}, {0x12ddc40,0x12de333}, {0x12e0540,0x12e0573},
-  {0x12e0573,0x12e0946}, {0x12e0946,0x12e09d4}, {0x12e09d4,0x12e0a0d}, {0x12e0a0d,0x12e0b25},
-  {0x12e0b25,0x12e0b45}, {0x12e0b45,0x12e0b53}, {0x12e8480,0x12e8b62}, {0x12f1cc0,0x12f1ef7},
-  {0x12f42d0,0x12f514a}, {0x12f5310,0x12f5a08}, {0x12f8e60,0x12f95e3}, {0x13007d0,0x1301901},
-  {0x1304810,0x130692c}, {0x13069c0,0x13069da}, {0x13069da,0x1306a03}, {0x1306a03,0x1306a65},
-  {0x1306a65,0x1306a7b}, {0x1306a7b,0x1306ab1}, {0x1306bf0,0x130714a}, {0x1314fc0,0x13156d4},
-  {0x1318100,0x1318ad1}, {0x1318c70,0x1318d18}, {0x1320710,0x132071b}, {0x132071b,0x13207c7},
-  {0x13207c7,0x13207f8}, {0x13207f8,0x1320974}, {0x1320974,0x1320979}, {0x1320979,0x13209e0},
-  {0x13209e0,0x13209f0}, {0x1321110,0x1321e2f}, {0x13247e0,0x132480d}, {0x132480d,0x1324ce6},
-  {0x1324ce6,0x1324cf1}, {0x1325a80,0x1325cf5}, {0x132e7d0,0x132ef32}, {0x1333ad0,0x1333b49},
-  {0x1333b49,0x1333d7f}, {0x1333d7f,0x1333e03}, {0x133e2c0,0x133e766}, {0x134bc70,0x134be10},
-  {0x13504b0,0x1350646}, {0x1351740,0x13517c5}, {0x1357ad0,0x135822a}, {0x135ee70,0x135f0a1},
-  {0x135fef0,0x1360493}, {0x1361880,0x1361962}, {0x1367010,0x136728c}, {0x13fbf60,0x13fc0b1},
-  {0x14c8fd0,0x14c900e}, {0x14c900e,0x14c90ec}, {0x14c90ec,0x14c90f0}, {0x150c230,0x150c3bd},
-  {0x150fe90,0x150fffd}, {0x1510000,0x1510160}, {0x1510bd0,0x1510c34}, {0x1510c34,0x1510cf5},
-  {0x1510cf5,0x1510d09}, {0x1510d10,0x1510d69}, {0x1510d69,0x1510e1e}, {0x1510e1e,0x1510e2c},
-  {0x15120d0,0x151230b}, {0x1512d70,0x1512f6d}, {0x151c470,0x151c4ce}, {0x151c4ce,0x151c5d4},
-  {0x151c5d4,0x151c5d8}, {0x151e090,0x151e337}, {0x15251e0,0x1526f67}, {0x153d440,0x153dd84},
-  {0x15416b0,0x1542284}, {0x15481b0,0x15481f6}, {0x15481f6,0x1548314}, {0x1548314,0x1548318},
-  {0x157f1a0,0x157f319}, {0x158f420,0x158f86f}, {0x2199c00,0x2199e85}, {0x2199e90,0x219a12c},
-  {0x219a130,0x219a3d0}
+  {0xca3e20,0xca3edc}, {0xca7160,0xca73b7}, {0xcae960,0xcaecf7}, {0xcd3490,0xcd3572},
+  {0xed9b80,0xed9c00}, {0xf0f9c0,0xf10980}, {0xf6a830,0xf6ab01}, {0xfad5f0,0xfad62e},
+  {0xfad62e,0xfad694}, {0xfad694,0xfad736}, {0xfad736,0xfad838}, {0xfad838,0xfad841},
+  {0xfc4130,0xfc4584}, {0xfc49c0,0xfc4a4c}, {0xfc4a4c,0xfc4bf4}, {0xfc4bf4,0xfc4db5},
+  {0xfc6cb0,0xfc6ce1}, {0xfc6ce1,0xfc6ce9}, {0xfc6ce9,0xfc7039}, {0xfc7039,0xfc706a},
+  {0xfc706a,0xfc7073}, {0xfc7ee0,0xfc800c}, {0xfc93e0,0xfc9eac}, {0x12695b0,0x1269ee4},
+  {0x1275b00,0x1275c22}, {0x12ddc40,0x12de333}, {0x12e0540,0x12e0573}, {0x12e0573,0x12e0946},
+  {0x12e0946,0x12e09d4}, {0x12e09d4,0x12e0a0d}, {0x12e0a0d,0x12e0b25}, {0x12e0b25,0x12e0b45},
+  {0x12e0b45,0x12e0b53}, {0x12e8480,0x12e8b62}, {0x12f1cc0,0x12f1ef7}, {0x12f42d0,0x12f514a},
+  {0x12f5310,0x12f5a08}, {0x12f8e60,0x12f95e3}, {0x13007d0,0x1301901}, {0x1304810,0x130692c},
+  {0x13069c0,0x13069da}, {0x13069da,0x1306a03}, {0x1306a03,0x1306a65}, {0x1306a65,0x1306a7b},
+  {0x1306a7b,0x1306ab1}, {0x1306bf0,0x130714a}, {0x1314fc0,0x13156d4}, {0x1318100,0x1318ad1},
+  {0x1318c70,0x1318d18}, {0x1320710,0x132071b}, {0x132071b,0x13207c7}, {0x13207c7,0x13207f8},
+  {0x13207f8,0x1320974}, {0x1320974,0x1320979}, {0x1320979,0x13209e0}, {0x13209e0,0x13209f0},
+  {0x1321110,0x1321e2f}, {0x13247e0,0x132480d}, {0x132480d,0x1324ce6}, {0x1324ce6,0x1324cf1},
+  {0x1325a80,0x1325cf5}, {0x132e7d0,0x132ef32}, {0x1333ad0,0x1333b49}, {0x1333b49,0x1333d7f},
+  {0x1333d7f,0x1333e03}, {0x133e2c0,0x133e766}, {0x134bc70,0x134be10}, {0x13504b0,0x1350646},
+  {0x1351740,0x13517c5}, {0x1357ad0,0x135822a}, {0x135fef0,0x1360493}, {0x1361880,0x1361962},
+  {0x1367010,0x136728c}, {0x13fbf60,0x13fc0b1}, {0x14c8fd0,0x14c900e}, {0x14c900e,0x14c90ec},
+  {0x14c90ec,0x14c90f0}, {0x150c230,0x150c3bd}, {0x150fe90,0x150fffd}, {0x1510000,0x1510160},
+  {0x1510bd0,0x1510c34}, {0x1510c34,0x1510cf5}, {0x1510cf5,0x1510d09}, {0x1510d10,0x1510d69},
+  {0x1510d69,0x1510e1e}, {0x1510e1e,0x1510e2c}, {0x15120d0,0x151230b}, {0x151c470,0x151c4ce},
+  {0x151c4ce,0x151c5d4}, {0x151c5d4,0x151c5d8}, {0x151e090,0x151e337}, {0x15251e0,0x1526f67},
+  {0x153d440,0x153dd84}, {0x15416b0,0x1542284}, {0x15481b0,0x15481f6}, {0x15481f6,0x1548314},
+  {0x1548314,0x1548318}, {0x157f1a0,0x157f319}
 };
 #define TODATE_VA 0x1415765f2ull          /* mov eax, [rdx + today's date] (0x1415765e0) */
 static uint32_t g_todate;                 /* block offset of today's date, 0 = unknown (rule off) */
-static volatile LONG g_today_hi;
-static int __attribute__((noinline)) today_site(void)
+static volatile LONG g_today_hi, g_today_undated;
+static volatile uint32_t g_today_undated_at;  /* the first such caller, exe RVA */
+static uint32_t __attribute__((noinline)) today_site(void)
 {
   void* fr[2] = {0};
   USHORT k = RtlCaptureStackBackTrace(2, 2, fr, 0);   /* past today_site and m_lookup */
@@ -512,7 +518,7 @@ static int __attribute__((noinline)) today_site(void)
     int lo = 0, hi = (int)(sizeof TODAY_FNS / sizeof *TODAY_FNS) - 1;
     while (lo <= hi) {
       int m = (lo + hi) / 2;
-      if (r < TODAY_FNS[m].b) hi = m - 1; else if (r >= TODAY_FNS[m].e) lo = m + 1; else return 1;
+      if (r < TODAY_FNS[m].b) hi = m - 1; else if (r >= TODAY_FNS[m].e) lo = m + 1; else return r;
     }
   }
   return 0;
@@ -674,6 +680,7 @@ static uint8_t* __attribute__((ms_abi, noinline)) m_lookup(uint8_t* blk, uint32_
       if (h && *(uint32_t*)h == t) {             /* both twins live: whole low id, or a cut user one */
         InterlockedIncrement(&g_both);
         int us = user_site(), cs = 0;
+        uint32_t ts = 0;
 #ifdef FL26MATCH_DIAG
         int us0 = us;
 #endif
@@ -714,7 +721,9 @@ static uint8_t* __attribute__((ms_abi, noinline)) m_lookup(uint8_t* blk, uint32_
            * low twin played another day) */
           InterlockedIncrement(cs == 1 ? &g_cur_hi : &g_cur_post); cut_note(); return h;
         } else if (g_todate && *(uint32_t*)(h + 8) == *(uint32_t*)(blk + g_todate) &&
-                   *(uint32_t*)(r + 8) != *(uint32_t*)(blk + g_todate) && today_site()) {
+                   *(uint32_t*)(r + 8) != *(uint32_t*)(blk + g_todate) && (ts = today_site()) != 0) {
+          if (*(uint16_t*)(r + 8) == 0xffff &&       /* an undated low record: what C4 was; logged */
+              InterlockedIncrement(&g_today_undated) == 1) g_today_undated_at = ts;
           InterlockedIncrement(&g_today_hi); cut_note(); return h;   /* today's list: today's twin */
         } else if (g_cur == id) InterlockedIncrement(&g_cur_low);
         else if (g_sched) { uint32_t c = user_club(blk); if (c != 0x3fff && has_club(h, c) && !has_club(r, c)) amb_note(); }
@@ -1581,8 +1590,8 @@ static DWORD WINAPI writer(LPVOID p)
                      g_twins ? "on" : "off", g_sched, g_blk ? (unsigned)g_user_seen : 0, (unsigned)g_both,
                      (unsigned)g_user_hi, (unsigned)g_user_amb, (unsigned)g_user_none);
     if (g_mask == 0xffffffffu)
-      n += wsprintfA(b + n, "current match %u (%s): its low word looked up from the context %u, after-match sites %u, under the post-match thread %u, today's twin from today's list %u (date +0x%x), the low twin itself %u; strip list %s\r\n",
-                     (unsigned)g_cur, g_setctx ? "hooked" : "not hooked", (unsigned)g_cur_hi, (unsigned)g_cur_site, (unsigned)g_cur_post, (unsigned)g_today_hi, g_todate, (unsigned)g_cur_low,
+      n += wsprintfA(b + n, "current match %u (%s): its low word looked up from the context %u, after-match sites %u, under the post-match thread %u, today's twin from today's list %u (date +0x%x; of an undated low record %u, first from %x), the low twin itself %u; strip list %s\r\n",
+                     (unsigned)g_cur, g_setctx ? "hooked" : "not hooked", (unsigned)g_cur_hi, (unsigned)g_cur_site, (unsigned)g_cur_post, (unsigned)g_today_hi, g_todate, (unsigned)g_today_undated, (unsigned)g_today_undated_at, (unsigned)g_cur_low,
                      g_strip ? "hooked" : "not hooked");
     if (g_mask == 0xffffffffu) {
       int wd = 0, ad = 0, sk = 0;

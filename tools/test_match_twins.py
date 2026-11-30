@@ -265,6 +265,12 @@ else:
     for va in (0x14134bd52, 0x141333ba3, 0x1412f8ee0, 0x141304810, 0x1413007d0):
         assert in_today(va), hex(va)
     assert not in_today(0x141546e78), "0x141546c70 (a competition's slots) must keep its own pick"
+    # C4 (30.11.2026): the functions that date fixtures (fixture_dates, 0x14157f810) are no readers
+    # of today's list -- a new, undated record looked up there must stay itself, not its twin played today
+    for call in (0x140caf4fd, 0x140cafd39, 0x14135eed9, 0x14135eefa, 0x14135ef1a, 0x141512e15,
+                 0x14158f4c1, 0x142199cc6, 0x142199f56, 0x14219a1f6):
+        assert call_to(call) == 0x14157f810, hex(call)
+        assert not in_today(call), "%x dates fixtures: not a reader of today's list" % call
     assert read(0x1415765f2, 8) == bytes.fromhex("8b82242a64018903"), "0x1415765e0: mov eax, [rdx+0x1642a24]; mov [rbx], eax"
     print("TODAY_FNS: %d ranges, today's date at 0x1415765f2" % len(today))
 
