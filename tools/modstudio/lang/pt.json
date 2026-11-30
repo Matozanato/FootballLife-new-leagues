@@ -1,5 +1,11 @@
 {
  "text": {
+  "Left": "Esquerdo",
+  "Right": "Direito",
+  "No": "Não",
+  "(Click to copy ID)": "(Clica para copiar o ID)",
+  "Copied!": "Copiado!",
+  "Kept across the goalkeeper change": "Mantido na mudança de posição de guarda-redes",
   "Ctrl+Click to toggle · Shift+Click for a range · Ctrl+A selects visible players": "Ctrl+clique para alternar · Shift+clique para um intervalo · Ctrl+A seleciona os visíveis",
   "Blue text indicates modified fields.": "O texto azul indica campos modificados.",
   "Copy attributes": "Copiar atributos",

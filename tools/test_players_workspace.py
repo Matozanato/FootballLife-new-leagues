@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-from PySide6.QtCore import QPointF, Qt, QMimeData
+from PySide6.QtCore import QPoint, QPointF, Qt, QMimeData
 from PySide6.QtGui import QDropEvent, QFontDatabase, QImage
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QMenu, QScrollArea
@@ -130,7 +130,8 @@ class PlayerWorkspaceTests(unittest.TestCase):
         self.assertIn("4 total changes", page.foot.text())
         self.assertFalse(page.copy_club_id.isEnabled())
         page.tree.setCurrentItem(self.item(page, "4"))
-        self.assertIn("80014", page.i_player_id.text())
+        self.assertEqual(page.ed["id"].text(), "80014")
+        self.assertNotIn("80014", page.i_sub.text())
         self.assertTrue(page.copy_basics_id.isEnabled())
         page.copy_basics_id.click()
         self.assertEqual(qa.clipboard().text(), "80014")
@@ -143,11 +144,37 @@ class PlayerWorkspaceTests(unittest.TestCase):
         page.cl.setCurrentIndex(page.cl.findData("First league/1"))
         self.assertIn("11 active players", page.foot.text())
         self.assertIn("0 modified players", page.foot.text())
-        self.assertEqual(page.i_player_id.text(), "")
+        self.assertEqual(page.ed["id"].text(), "")
+        self.assertEqual(page.ed["id"].placeholderText(), "")
         self.assertFalse(page.copy_basics_id.isEnabled())
         page.lg.setCurrentIndex(page.lg.findData(("game", 7)))
         page.copy_club_id.click()
         self.assertEqual(qa.clipboard().text(), "91")
+
+    def test_basics_shows_numeric_built_id_and_keeps_automatic_id_unpinned(self):
+        page = self.page()
+        with patch.object(page, "built_ids", return_value={"0": 123456}):
+            page.fill_squad()
+            field = page.ed["id"]
+            self.assertEqual(field.text(), "")
+            self.assertEqual(field.placeholderText(), "123456")
+            self.assertIn("at the last Build", field.toolTip())
+            self.assertNotIn("123456", page.i_sub.text())
+            with patch("modstudio.ui.QToolTip.showText") as feedback:
+                page.copy_basics_id.click()
+                self.assertEqual(qa.clipboard().text(), "123456")
+                self.assertEqual(feedback.call_args.args[1], "Copied!")
+            field.insert("80022")
+            page.ed["Age"].setValue(32)
+            self.assertEqual(field.text(), "80022")
+            UI.commit_player_fields(page)
+            self.assertEqual(page.changes()["edits"]["0"]["id"], "80022")
+            field.clear()
+            field.setModified(True)
+            UI.commit_player_fields(page)
+            self.assertEqual(field.text(), "")
+            self.assertEqual(field.placeholderText(), "123456")
+            self.assertNotIn("id", page.changes()["edits"]["0"])
 
     def test_all_rating_bands_render_in_editable_spin_text(self):
         saved_style = qa.styleSheet()
@@ -308,6 +335,23 @@ class PlayerWorkspaceTests(unittest.TestCase):
             i18n.set_language(lang)
             # Allow for the main window's sidebar, margins and banner around the page.
             page = self.page(width=1120, height=605)
+            # First expansion of the initially displayed Basics tab, without a resize or tab change.
+            self.assertEqual(page.tabs.currentIndex(), 0)
+            fields = [page.ed[key] for key in ("Registered Position", "Nationality", "Stronger Foot")]
+            parents = [field.parentWidget() for field in fields]
+            page.toggle_editor()
+            qa.processEvents()
+            self.assertEqual([field.parentWidget() for field in fields], parents)
+            self.assertEqual(len({field.mapTo(page.basics_content, QPoint()).y() for field in fields}), 1)
+            self.assertGreaterEqual(page.change_legend.width(),
+                                    page.change_legend.fontMetrics().horizontalAdvance(page.change_legend.text()))
+            if lang == "en":
+                basics = page.tabs.widget(0)
+                self.assertEqual(basics.verticalScrollBar().maximum(), 0)
+                appearance = page.ed["portrait"]
+                self.assertLess(appearance.mapTo(basics.viewport(), appearance.rect().bottomLeft()).y(),
+                                basics.viewport().height())
+            page.toggle_editor()
             for width, height in ((1120, 605), (1675, 920)):
                 page.resize(width, height)
                 for i in range(page.tabs.count()):

@@ -5,6 +5,7 @@ from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import QGridLayout, QSizePolicy, QTreeWidget, QTreeWidgetItem, QWidget
 
 from .. import theme
+from ..ui import section
 
 
 def rating_colour(value):
@@ -81,18 +82,88 @@ class AdaptiveGrid(QWidget):
             self.grid.setColumnStretch(i, int(i < columns))
         self._layout_columns = columns
 
-    def set_column_limit(self, columns, *, preferred_width=None, fit_all=False):
+    def set_column_limit(self, columns, *, preferred_width=None, fit_all=False, width=None):
         self.max_columns = columns
         self.fit_all = fit_all
         if preferred_width is not None:
             self.preferred_width = preferred_width
-        self.reflow()
+        self.reflow(width)
 
     def set_active(self, active):
         if active != self.active:
             self.active = active
             self.columns = 0
             self.reflow()
+
+
+class BasicInfoGrid(QWidget):
+    """Keep the same Basics fields parented while switching between their two arrangements."""
+
+    def __init__(self, fields, groups):
+        super().__init__()
+        self.fields = fields
+        self.groups = [(section(title), indexes) for title, indexes in groups]
+        self.expanded = False
+        self.arrangement = None
+        self.grid = QGridLayout(self)
+        self.grid.setContentsMargins(0, 0, 0, 0)
+        self.grid.setSpacing(6)
+        for heading, _indexes in self.groups:
+            heading.setParent(self)
+            heading.hide()
+        self.reflow()
+
+    def minimumSizeHint(self):
+        hint = super().minimumSizeHint()
+        width = max(field.minimumSizeHint().width() for field in self.fields)
+        return QSize(width, hint.height())
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.reflow(event.size().width())
+
+    def set_expanded(self, expanded, available_width):
+        self.expanded = expanded
+        self.reflow(available_width)
+
+    def reflow(self, width=None):
+        width = self.width() if width is None else width
+        gap = self.grid.spacing()
+        minimums = [field.minimumSizeHint().width() for field in self.fields]
+        if self.expanded:
+            pair_widths = [sum(max(minimums[index] for index in indexes[offset::2]) for offset in (0, 1)) + gap
+                           for _heading, indexes in self.groups]
+            fields_per_group = 2 if width >= max(pair_widths) else 1
+            group_widths = [max(232, pair) for pair in pair_widths]
+            columns = next((n for n in range(len(self.groups), 1, -1)
+                            if sum(max(group_widths[i::n]) for i in range(n)) + gap * (n - 1) <= width), 1)
+        else:
+            fields_per_group = 1
+            columns = max(1, min(3, (width + gap) // (max(126, *minimums) + gap)))
+        arrangement = (self.expanded, columns, fields_per_group)
+        if arrangement == self.arrangement:
+            return
+        self.arrangement = arrangement
+        while self.grid.count():
+            self.grid.takeAt(0)
+        for column in range(len(self.groups) * 2):
+            self.grid.setColumnStretch(column, int(column < columns * fields_per_group))
+        for heading, _indexes in self.groups:
+            heading.setVisible(self.expanded)
+        if self.expanded:
+            longest = max(len(indexes) for _heading, indexes in self.groups)
+            rows_per_group = 1 + (longest + fields_per_group - 1) // fields_per_group
+            for i, (heading, indexes) in enumerate(self.groups):
+                top = (i // columns) * rows_per_group
+                left = (i % columns) * fields_per_group
+                self.grid.addWidget(heading, top, left, 1, fields_per_group)
+                for j, index in enumerate(indexes):
+                    self.grid.addWidget(self.fields[index], top + 1 + j // fields_per_group,
+                                        left + j % fields_per_group, Qt.AlignTop)
+        else:
+            for index, field in enumerate(self.fields):
+                self.grid.addWidget(field, index // columns, index % columns, Qt.AlignTop)
+        self.updateGeometry()
 
 
 class SquadItem(QTreeWidgetItem):

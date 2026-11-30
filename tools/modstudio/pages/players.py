@@ -2,11 +2,12 @@
 field of each player.  Changes go into the recipe (lbplayers.py) and into the world at Build."""
 import os
 from copy import deepcopy
+from functools import cache
 
 from PySide6.QtCore import QEvent, QItemSelectionModel, Qt, QSignalBlocker, QTimer
 from PySide6.QtGui import QBrush, QColor
-from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog,
-                               QFormLayout, QGridLayout, QHeaderView, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMenu,
+from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog,
+                               QFormLayout, QGridLayout, QHeaderView, QHBoxLayout, QInputDialog, QLabel, QLayout, QLineEdit, QMenu,
                                QPushButton, QScrollArea, QSizePolicy, QSpinBox, QSplitter, QStackedWidget,
                                QTabBar, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 from shiboken6 import isValid
@@ -19,11 +20,11 @@ from ..i18n import _, tr
 from ..pickers import ClubChoice, ClubPicker, ClubPickerDialog, LeagueChoice, LeaguePicker, recipe_league_choices, search_text
 from ..pitch import Pitch, default_places
 from ..project import built_team_ids
-from ..ui import hint, row, ask, error, info, section, run_job, denied
+from ..ui import hint, row, ask, error, info, section, run_job, denied, copy_id
 from .builder import BuilderPage, game_club_editor, pixmap, tier_of, world_crest, world_dir
 from .player_bulk import BulkPlayerEditor, attribute_groups, bulk_plan, bulk_preview, snapshot_attributes
 from .squad_operations import RosterPlayer, SquadSelection, draft_removal, draft_transfer, review_roster
-from .players_workspace import AdaptiveGrid, SquadItem, SquadTree, position_colour, rating_colour
+from .players_workspace import AdaptiveGrid, BasicInfoGrid, SquadItem, SquadTree, position_colour, rating_colour
 
 RATING = ["-", "B", "A"]          # position ratings 0 1 2, as the game's Edit mode shows them
 NEW = "+"                          # key prefix of a player added to a game club: "+0", "+1" ...
@@ -58,6 +59,10 @@ def commit_player_fields(page):
         return
     if getattr(page, "_editor_recipe", page.project.recipe) is not page.project.recipe:
         return
+    if page.cur is not None and page.cur.startswith(NEW):
+        shown = page._copy_entries.get(page.cur)
+        if shown is not None and page.squad_copy_entries().get(page.cur) is not shown:
+            return
     page._committing = True
     try:
         club_id = getattr(page, "club_id", None)
@@ -188,6 +193,8 @@ class Players(BuilderPage):
         self.selected_refs = set()
         self.bulk_editor = None
         self._attributes_recipe = self.attribute_clipboard = None
+        self._updating_squad = False
+        self._copy_entries = {}
         self.tree = SquadTree()
         self.tree.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self.tree.setRootIsDecorated(False)
@@ -350,28 +357,21 @@ class Players(BuilderPage):
         if not self._expanded:
             self.split_moved()
         self._expanded = not self._expanded
-        self.basic_general_grid.set_column_limit(4 if self._expanded else 3)
+        self.left.setVisible(not self._expanded)
+        if not self._expanded:
+            self.split.setSizes(self.panel_sizes)
         self.basics_content.setMaximumWidth(960 if self._expanded else 16777215)
-        # Move the existing controls between the split and expanded arrangements.
-        if self._expanded:
-            self.basic_info_grid.set_active([])
-            for _card, grid, fields in self.basic_groups:
-                grid.set_active(fields)
-        else:
-            for _card, grid, _fields in self.basic_groups:
-                grid.set_active([])
-            self.basic_info_grid.set_active(self.basic_info_grid.items)
         self.basic_info_heading.setVisible(not self._expanded)
-        self.basic_info_grid.setVisible(not self._expanded)
-        self.expanded_basic_info.setVisible(self._expanded)
-        self.basic_art_grid.set_column_limit(2 if self._expanded else 1)
+        available_width = self.split.widget(1).width() - 22  # workspace and Basics body margins
+        if self._expanded:
+            available_width = min(960, self.split.width() - 22)
+        self.basic_general_grid.set_column_limit(4 if self._expanded else 3, width=available_width)
+        self.basic_info_grid.set_expanded(self._expanded, available_width)
+        self.basic_art_grid.set_column_limit(2 if self._expanded else 1, width=available_width)
         self.positions_grid.set_column_limit(2 if self._expanded else 1)
         self.ability_grid.set_column_limit(5 if self._expanded else 3)
         self.skill_grid.set_column_limit(len(SKILLS) if self._expanded else 3,
                                          preferred_width=140 if self._expanded else 200, fit_all=self._expanded)
-        self.left.setVisible(not self._expanded)
-        if not self._expanded:
-            self.split.setSizes(self.panel_sizes)
         self.expand_editor.setText(_("Restore split") if self._expanded else _("Expand editor"))
         self.resize_position_pitch()
 
@@ -441,13 +441,10 @@ class Players(BuilderPage):
         self.i_rating = QLabel("")
         self.i_rating.setToolTip(_("Rating"))
         self.i_rating.setObjectName("cardvalue")
-        self.i_player_id = QLabel()
-        self.i_player_id.setTextFormat(Qt.PlainText)
-        self.i_player_id.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Preferred)
         identity = QVBoxLayout()
         identity.setSpacing(2)
         identity.addWidget(self.i_title)
-        identity.addWidget(row(self.i_sub, self.i_player_id))
+        identity.addWidget(self.i_sub)
         header = QHBoxLayout()
         header.addWidget(self.player_portrait, 0, Qt.AlignTop)
         header.addLayout(identity, 1)
@@ -466,13 +463,15 @@ class Players(BuilderPage):
         v.addWidget(tabs, 1)
         self.change_legend = hint(_("Blue text indicates modified fields."))
         self.change_legend.setStyleSheet("color: " + theme.ACCENT)
-        self.change_legend.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
+        self.change_legend.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
         self.b_save = QPushButton(_("Save"))
         self.b_save.setToolTip(_("Keep what you changed for this player now. The game shows it after Build."))
         self.b_save.clicked.connect(self.save_player)
         self.b_undo = QPushButton(_("Undo changes to this player"))
         self.b_undo.clicked.connect(self.undo_player)
-        v.addWidget(row(self.b_save, self.b_undo, "stretch", self.change_legend, stretch=False))
+        actions = row(self.b_save, self.b_undo, self.change_legend, stretch=False)
+        actions.layout().setStretch(2, 1)
+        v.addWidget(actions)
         return w
 
     @staticmethod
@@ -491,7 +490,7 @@ class Players(BuilderPage):
         button.setToolTip(_(action))
         button.setAccessibleName(_(action))
         button.setEnabled(False)
-        button.clicked.connect(lambda: QApplication.clipboard().setText(button.property("copyId")))
+        button.clicked.connect(lambda: copy_id(button.property("copyId"), button))
         return button
 
     @staticmethod
@@ -517,6 +516,8 @@ class Players(BuilderPage):
 
     def _basics(self):
         basic, shell = self.tab_body()
+        # Ask the scroll area to re-evaluate the content size on the first layout change.
+        shell.setSizeConstraint(QLayout.SetMinAndMaxSize)
         self.basics_content, layout = self.tab_body()
         layout.setContentsMargins(0, 0, 0, 0)
         shell.addWidget(self.basics_content)
@@ -552,7 +553,8 @@ class Players(BuilderPage):
         nat.setMaximumWidth(250)
         nat.lineEdit().editingFinished.connect(lambda: commit_player_fields(self))
         foot = QComboBox()
-        foot.addItems(["Right", "Left"])
+        for direction in ("Right", "Left"):
+            foot.addItem(_(direction), direction)
         foot.setMaximumWidth(104)
         fields = [self.labelled_field("Registered Position", pos, "Position"),
                   self.labelled_field(None, self.rating, "Rating"),
@@ -570,20 +572,8 @@ class Players(BuilderPage):
             ("Personal information", (2, 3, 4, 5)),
             ("Foot & fitness", (6, 7, 8, 10)),
         )
-        self.basic_info_grid = AdaptiveGrid(fields, 126)
+        self.basic_info_grid = BasicInfoGrid(fields, groups)
         layout.addWidget(self.basic_info_grid)
-        group_cards = []
-        for title, indexes in groups:
-            card, column = self.tab_body()
-            column.setContentsMargins(0, 0, 0, 0)
-            column.addWidget(section(title))
-            group = AdaptiveGrid((), 95, max_columns=2)
-            column.addWidget(group)
-            group_cards.append((card, group, [fields[i] for i in indexes]))
-        self.basic_groups = group_cards
-        self.expanded_basic_info = AdaptiveGrid([card for card, _grid, _fields in group_cards], 232)
-        self.expanded_basic_info.hide()
-        layout.addWidget(self.expanded_basic_info)
 
         layout.addWidget(section("Appearance"))
         face_card, face_layout = self.tab_body()
@@ -781,7 +771,7 @@ class Players(BuilderPage):
         if key == "Nationality":
             i = w.findText(w.currentText())     # typed text counts only when it names a country
             return str(w.itemData(i if i >= 0 else w.currentIndex()))
-        return w.currentText()
+        return w.currentData() if key == "Stronger Foot" else w.currentText()
 
     def _set(self, key, val):
         w = self.ed[key]
@@ -802,7 +792,14 @@ class Players(BuilderPage):
                 i = w.count() - 1
             w.setCurrentIndex(max(0, i))
         else:
-            i = w.findText(val)
+            if key == "Stronger Foot":
+                try:
+                    val = E.show(key, E.parse(key, val))
+                except ValueError:
+                    pass
+                i = w.findData(val)
+            else:
+                i = w.findText(val)
             w.setCurrentIndex(max(0, i))
 
     def fill_countries(self):
@@ -841,6 +838,8 @@ class Players(BuilderPage):
     def recipe_changed(self):
         if self._attributes_recipe is not self.project.recipe:
             self._attributes_recipe = self.attribute_clipboard = None
+        if self._updating_squad:
+            return
         if self.isVisible():
             self.fill_leagues()
         else:
@@ -859,7 +858,7 @@ class Players(BuilderPage):
             self.league_countries = (P_.base, id(P_.game_lgs), countries)
         countries = self.league_countries[2]
         choices = recipe_league_choices(P_, lambda name: ("new", name))
-        league_edits = P_.edits("leagues")
+        league_edits = (P_.recipe.get("edits") or {}).get("leagues") or {}
         for rid, _cid, name, _teams in P_.game_lgs:
             name = league_edits.get(str(rid), {}).get("name", name)
             choices.append(LeagueChoice(("game", rid), name, countries.get(rid, ""), original=True))
@@ -895,7 +894,7 @@ class Players(BuilderPage):
                 for k in range(L.get("clubs", 0))]
 
     def game_name(self, tid):
-        e = self.project.edits("clubs").get(str(tid), {})
+        e = ((self.project.recipe.get("edits") or {}).get("clubs") or {}).get(str(tid), {})
         return e.get("name") or self.project.game_cl.get(tid, ("?", ""))[0]
 
     def league_picked(self, *_args):
@@ -930,7 +929,7 @@ class Players(BuilderPage):
 
     def original_club(self, tid, league=None, country=""):
         name, short = self.project.game_cl[tid]
-        edit = self.project.edits("clubs").get(str(tid), {})
+        edit = ((self.project.recipe.get("edits") or {}).get("clubs") or {}).get(str(tid), {})
         return ClubChoice(str(tid), edit.get("name") or name, edit.get("abbr") or short, tid, True,
                           country or (league.country if league else ""), league.name if league else "",
                           league.key if league else None)
@@ -1103,8 +1102,9 @@ class Players(BuilderPage):
     def moves(self):
         """{player ref: the club key he joins} for every club (not national team) that signs someone"""
         out = {}
+        national = {str(tid) for tid in self.project.game_nat}
         for club, c in self.project.players().items():
-            if not self.is_national(club):
+            if club not in national:
                 for ref in c.get("join") or []:
                     out[str(ref)] = club
         return out
@@ -1201,6 +1201,7 @@ class Players(BuilderPage):
         if key != self.club or getattr(self, "_editor_recipe", None) is not self.project.recipe:
             self.cur = None
             self.selected_refs.clear()
+            self._copy_entries.clear()
             self.close_bulk()
         self.club = key
         self._editor_recipe = self.project.recipe
@@ -1301,6 +1302,9 @@ class Players(BuilderPage):
 
     def view(self):
         """[(key, row as it will be, what changed)] in squad order, removed players last"""
+        self.state = {}                # key -> text of the Changed column for a player who moves
+        if not self.club:
+            return []
         c = self.changes()
         ed = c.get("edits") or {}
         gone = set(c.get("remove") or [])
@@ -1310,7 +1314,6 @@ class Players(BuilderPage):
             m = dict(r)
             m.update(ch)
             out.append((r["player"], m, ch, r["player"] in gone))
-        self.state = {}                # key -> text of the Changed column for a player who moves
         moves = {} if self.is_national() else self.moves()
         if moves:
             for i, (key, m, ch, g) in enumerate(out):
@@ -1352,12 +1355,21 @@ class Players(BuilderPage):
         out.sort(key=lambda x: (x[3], int(x[1].get("order") or 0) if str(x[1].get("order", "")).isdigit() else 99))
         return out
 
+    def squad_copy_entries(self):
+        return {NEW + str(index): entry for index, entry in enumerate(self.changes().get("add") or ())}
+
     def fill_squad(self):
+        commit_player_fields(self)
         self._filling = True
-        keep = set(self.selected_refs)
+        copies = self.squad_copy_entries()
+        keep = {key for key in self.selected_refs
+                if key not in self._copy_entries or copies.get(key) is self._copy_entries[key]}
+        self.selected_refs = keep
+        self._copy_entries = copies
         self.tree.clear()
         new_club = bool(self.club) and not self.club.isdigit()
         squad = self.view()
+        built_ids = cache(self.built_ids)
         for key, m, ch, gone in squad:
             name = m.get("name") or (_("(numbered name)") if new_club else "")
             it = SquadItem([m.get("order", ""), m.get("shirt", ""), name, m.get("Registered Position", ""),
@@ -1365,7 +1377,7 @@ class Players(BuilderPage):
                                   self.state.get(key) or
                                   (_("leaves") if gone else (_("new") if key.startswith(NEW) else
                                                              (_("%d fields") % P.fields_set(ch) if P.fields_set(ch) else ""))),
-                                  self.player_id(key, ch)])
+                                  self.player_id(key, ch, built_ids=built_ids)])
             it.setData(0, Qt.UserRole, key)
             it.setData(0, Qt.UserRole + 2, gone)
             it.setToolTip(2, name)
@@ -1398,7 +1410,7 @@ class Players(BuilderPage):
             if first is not None:
                 self.tree.setCurrentItem(first, 0, QItemSelectionModel.ClearAndSelect | QItemSelectionModel.Rows)
         self._filling = False
-        self.selection_changed()
+        self.selection_changed(squad=squad)
         self.draw_pitch(squad)
 
     def style_squad_row(self, item, key, values, changes, gone):
@@ -1465,7 +1477,7 @@ class Players(BuilderPage):
         if not self._filling:
             self.update_selection_controls()
 
-    def selection_changed(self):
+    def selection_changed(self, *, squad=None):
         if self._filling:
             return
         selected = {item.data(0, Qt.UserRole) for item in self.tree.items() if item.isSelected()}
@@ -1473,9 +1485,8 @@ class Players(BuilderPage):
             self.close_bulk()
         # A pending edit still belongs to self.cur. Its row refresh must retain the new selection.
         self.selected_refs = selected
-        commit_player_fields(self)
         self.update_selection_controls()
-        self.inspect()
+        self.inspect(squad=squad)
 
     def update_selection_controls(self):
         count = len(self.selected_refs)
@@ -1496,6 +1507,9 @@ class Players(BuilderPage):
             self.bulk_editor.set_selection(count, hidden)
 
     def review_squad_selection(self):
+        selection = self.squad_selection()
+        if selection is None:
+            return
         dialog = QDialog(self)
         dialog.setObjectName("adddialog")
         dialog.setWindowTitle(_("Review selected"))
@@ -1518,7 +1532,7 @@ class Players(BuilderPage):
         box.rejected.connect(dialog.reject)
         layout.addWidget(box)
         dialog.resize(530, 385)
-        if dialog.exec() == QDialog.Accepted:
+        if dialog.exec() == QDialog.Accepted and self.check_selection(selection):
             self.tree.restore_selection({table.topLevelItem(i).data(0, Qt.UserRole)
                                          for i in range(table.topLevelItemCount())
                                          if table.topLevelItem(i).checkState(0) == Qt.Checked})
@@ -1547,7 +1561,8 @@ class Players(BuilderPage):
 
     def bulk_targets(self):
         hidden = {item.data(0, Qt.UserRole) for item in self.tree.items() if item.isHidden()}
-        return [(key, values.get("name") or _("(numbered name)"), self.player_id(key, changes),
+        built_ids = cache(self.built_ids)
+        return [(key, values.get("name") or _("(numbered name)"), self.player_id(key, changes, built_ids=built_ids),
                  values, gone, key in hidden)
                 for key, values, changes, gone in self.view() if key in self.selected_refs]
 
@@ -1598,7 +1613,7 @@ class Players(BuilderPage):
             patch = edits.setdefault(player.ref, {})
             base = self.original(player.ref)
             for key, value in player.values.items():
-                if str(base.get(key, "")) == value:
+                if str(base.get(key, "")) == value and key not in player.explicit:
                     patch.pop(key, None)
                 else:
                     patch[key] = value
@@ -1621,9 +1636,13 @@ class Players(BuilderPage):
         for key, value in changed.items():
             if not value:
                 players.pop(key)
-        self.project.touch(separate_undo=True, where=("players", frozenset(changed)))
-        if not self.isVisible():
-            self.fill_squad()
+        self._copy_entries = self.squad_copy_entries()
+        self._updating_squad = True
+        try:
+            self.project.touch(separate_undo=True, where=("players", frozenset(changed)))
+        finally:
+            self._updating_squad = False
+        self.fill_squad()
         return True
 
     def copied_attributes(self):
@@ -1664,7 +1683,7 @@ class Players(BuilderPage):
         pid = item.text(8)
         selection = self.squad_selection()
         menu = QMenu(self.tree)
-        action = menu.addAction(_("Copy Player ID"), lambda: QApplication.clipboard().setText(pid))
+        action = menu.addAction(_("Copy Player ID"), lambda: copy_id(pid, self.tree.viewport(), point))
         action.setEnabled(pid.isdecimal() and 0 < int(pid) <= P.PID_MAX)
 
         def menu_action(label, enabled, operation):
@@ -1764,17 +1783,18 @@ class Players(BuilderPage):
         live[i], live[place] = live[place], live[i]
         self.set_orders({x[0]: str(n) for n, x in enumerate(live)})
 
-    def current_view(self):
+    def current_view(self, squad=None):
         if len(self.selected_refs) != 1:
             return None
         key = next(iter(self.selected_refs))
-        return next((v for v in self.view() if v[0] == key), None)
+        return next((v for v in (self.view() if squad is None else squad) if v[0] == key), None)
 
-    def inspect(self):
+    def inspect(self, *, squad=None):
         if self._filling:
             return
-        commit_player_fields(self)
-        v = self.current_view()
+        if squad is None:
+            commit_player_fields(self)
+        v = self.current_view(squad)
         self.cur = v[0] if v else None
         self._filling = True
         self.tabs.setEnabled(v is not None)
@@ -1782,7 +1802,9 @@ class Players(BuilderPage):
             self.i_title.setText(_("Select one player or choose Bulk edit.") if self.selected_refs else "")
             self.i_sub.setText("")
             self.i_rating.clear()
-            self.i_player_id.clear()
+            self.ed["id"].clear()
+            self.ed["id"].setPlaceholderText("")
+            self.ed["id"].setToolTip("")
             self.set_copy_id(self.copy_basics_id, None, P.PID_MAX)
             self.player_portrait.clear()
             self._portrait_key = None
@@ -1808,21 +1830,6 @@ class Players(BuilderPage):
         for k in self.ed:
             self._set(k, m.get(k, ""))
             self._mark(k, k in ch and str(ch[k]) != str(orig.get(k, "")))
-        own = self.own_id(key)
-        idw = self.ed["id"]
-        idw.setReadOnly(not own)
-        if own:
-            built = self.built_ids().get(key)
-            idw.setPlaceholderText(_("%d at the last Build") % built if built and not str(ch.get("id", "")).strip()
-                                   else _("at Build"))
-            idw.setToolTip(_("Empty: Build gives the next free id. Or type the id a face, portrait or option "
-                             "file was made for: above %d (the game's own), up to %d, one nobody else has.")
-                           % (self.top_pid(), P.PID_MAX))
-        else:
-            idw.setText(self.player_id(key, ch))
-            idw.setPlaceholderText("")
-            idw.setToolTip(_("The game's own players keep their ids: faces, portraits and saves are keyed on "
-                             "them. A new club's player can take an id of your own on his own club's page."))
         # a new club's player gets a random name that fits his nationality at Build: say so in the box
         self.ed["name"].setPlaceholderText(_("a random name that fits his nationality is given at Build until you type a name")
                                            if not self.club.isdigit() else "")
@@ -1842,14 +1849,38 @@ class Players(BuilderPage):
         age = values.get("Age")
         details = [nationality, self.cl.currentText(), values.get("Registered Position"),
                    "%s %s" % (_("Age"), age) if age else ""]
-        self.i_player_id.setText(_("Player ID: %s") % pid if pid else "")
-        self.set_copy_id(self.copy_basics_id, pid, P.PID_MAX)
+        self.show_player_id(key, changes, pid)
         self.i_sub.setText("  ·  ".join(str(detail) for detail in details if detail))
         rating = P.rating(values)
         self.i_rating.setText(str(rating))
         self.colour_rating(self.i_rating, rating)
         self.colour_rating(self.rating, rating)
         self.update_player_portrait(values, pid)
+
+    def show_player_id(self, key, changes, pid):
+        field = self.ed["id"]
+        own = self.own_id(key)
+        field.setReadOnly(not own)
+        valid = pid.isascii() and pid.isdecimal() and 0 < int(pid) <= P.PID_MAX
+        shown = pid if valid else ""
+        if own:
+            pinned = str(changes.get("id") or "").strip()
+            text = shown if pinned else ""
+            field.setPlaceholderText(shown if not pinned else "")
+            tip = _("Empty: Build gives the next free id. Or type the id a face, portrait or option "
+                    "file was made for: above %d (the game's own), up to %d, one nobody else has.") % (
+                        self.top_pid(), P.PID_MAX)
+            if shown and not pinned:
+                tip = _("%d at the last Build") % int(shown) + "\n\n" + tip
+        else:
+            text = shown
+            field.setPlaceholderText("")
+            tip = _("The game's own players keep their ids: faces, portraits and saves are keyed on "
+                    "them. A new club's player can take an id of your own on his own club's page.")
+        if not field.isModified() and field.text() != text:
+            field.setText(text)
+        field.setToolTip(tip)
+        self.set_copy_id(self.copy_basics_id, shown, P.PID_MAX)
 
     def update_player_portrait(self, values, pid):
         portrait, folder = values.get("portrait"), values.get("face")
@@ -1981,20 +2012,22 @@ class Players(BuilderPage):
     def built_ids(self, club=None):
         """{player key: id} the last Build gave the players of `club` (this one), from the world folder"""
         game, world = self.app.game.folder, self.project.recipe.get("world")
-        if not game or not world:
+        root = getattr(self.app.game, "livecpk_dir", None)
+        if not game or not world or not root:
             return {}
-        path = os.path.join(self.app.game.livecpk_dir, world, B.PLAYER_IDS)
+        path = os.path.join(root, world, B.PLAYER_IDS)
         try:
             stamp = (path, os.path.getmtime(path))
         except OSError:
             return {}
         if getattr(self, "_built", (None,))[0] != stamp:
             self._built = (stamp, B.player_ids(game, world))
-        return {k: v for k, v in (self._built[1].get(club or self.club) or {}).items()}
+        return self._built[1].get(club or self.club) or {}
 
-    def player_id(self, key, ch=None):
+    def player_id(self, key, ch=None, *, built_ids=None):
         """the id of this row's player as text: the game's own, the one set in the recipe, or the
         one the last Build gave; empty when not known yet"""
+        built_ids = built_ids or self.built_ids
         if ch and str(ch.get("id", "")).strip():
             return str(ch["id"]).strip()
         if key.isdigit() and self.club.isdigit():
@@ -2003,12 +2036,18 @@ class Players(BuilderPage):
             src, n = P.split_ref(key)
             if src is None:
                 return str(n) if n is not None else ""
-            return str(self.built_ids(src).get(str(n), ""))
-        return str(self.built_ids().get(key, ""))
+            source = (self.project.players().get(src) or {}).get("edits") or {}
+            pinned = (source.get(str(n)) or {}).get("id")
+            return str(pinned or built_ids(src).get(str(n), "")).strip()
+        return str(built_ids().get(key, ""))
 
     def top_pid(self):
         sq = self.project.squads()
-        return max(sq.index) if sq and sq.index else 0
+        if sq is None:
+            return 0
+        if not hasattr(sq, "_modstudio_top_pid"):
+            sq._modstudio_top_pid = max(sq.index, default=0)
+        return sq._modstudio_top_pid
 
     def _mark(self, key, on):
         lab = self.lab[key]
@@ -2340,6 +2379,8 @@ class Players(BuilderPage):
         if not self.club or self.project.squads() is None:
             return
         recipe, club = self.project.recipe, self.club
+        generation = getattr(self.project, "_gen", 0)
+        game_clubs = self.project.game_cl
         national = self.is_national()
         here = {self.ref_of(k) for k, m, ch, g in self.view() if not g}
         country = None
@@ -2353,7 +2394,11 @@ class Players(BuilderPage):
         accepted = dlg.exec()
         refs = [r for r in dlg.picked() if r not in here] if accepted else []
         dlg.deleteLater()
-        if not refs or self.project.recipe is not recipe or self.club != club:
+        if not refs:
+            return
+        if (self.project.recipe is not recipe or self.club != club or self.project.game_cl is not game_clubs
+                or getattr(self.project, "_gen", 0) != generation):
+            self.say(_("The squad changed. Review the selection and preview again."), "err")
             return
         moves = self.moves()
         back = [r for r in refs if not national and self.home_of(r) == self.club]
@@ -2438,6 +2483,7 @@ class Players(BuilderPage):
         if any(player.problem for player in players):
             review_roster(self, title, [(player, player.problem) for player in players])
             return
+        game_clubs, game_leagues = self.project.game_cl, self.project.game_lgs
         entries = self.transfer_destinations()
         by_key = {entry.key: entry for entry in entries}
         source = self._club_choices.get(club) or ClubChoice(
@@ -2477,7 +2523,8 @@ class Players(BuilderPage):
             return
         # Recheck destination eligibility and capacity after the dialog's nested event loop.
         capacities.clear()
-        if destination not in {entry.key for entry in self.transfer_destinations()}:
+        if self.project.game_cl is not game_clubs or self.project.game_lgs is not game_leagues:
+            self.say(_("The squad changed. Review the selection and preview again."), "err")
             return
         problem = validate(destination)
         if problem:

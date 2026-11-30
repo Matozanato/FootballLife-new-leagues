@@ -83,7 +83,9 @@ class SquadOperationTests(TestCase):
 
     def test_positions_paste_keeps_other_groups_and_handles_keeper_switch(self):
         source = self.project.players()["101"].setdefault("edits", {}).setdefault("9", {})
-        source.update({"Registered Position": "GK", "GK": "2"})
+        source.update({"Registered Position": "GK", "GK": "2", "LWF": "1"})
+        raw_destination = next(row for row in self.fixture.records if row["player"] == "10")
+        raw_destination["LWF"] = "1"
         self.page.fill_squad()
         self.select("9")
         self.page.copy_attributes()
@@ -96,6 +98,7 @@ class SquadOperationTests(TestCase):
         edit = self.project.players()["202"]["edits"]["10"]
         self.assertEqual(edit["Registered Position"], "GK")
         self.assertEqual(edit["GK"], "2")
+        self.assertEqual(edit["LWF"], "1")
         self.assertTrue(set(edit) <= set(ATTRIBUTE_GROUPS["Positions"]))
 
     def test_copy_clears_when_world_changes_and_noop_paste_does_not_save(self):
@@ -244,6 +247,45 @@ class SquadOperationTests(TestCase):
         self.assertEqual(self.project.players()["101"], before["players"]["101"])
         self.assertTrue(self.project.undo())
         self.assertEqual(self.project.recipe, before)
+
+    def test_scoped_squad_commit_refreshes_once_and_undo_has_no_bookkeeping_step(self):
+        self.project.recipe["edits"] = {}
+        before = self.snapshot()
+        self.page.show()
+        self.page.fill_leagues()
+        self.assertEqual(self.project.recipe, before)
+        with patch.object(self.page, "fill_squad", wraps=self.page.fill_squad) as refresh, patch.object(
+                self.page, "fill_leagues", side_effect=AssertionError("unnecessary picker refresh")):
+            self.assertTrue(self.page.commit_squad_updates({"101": {"remove": ["9", "14"]}}))
+            refresh.assert_called_once()
+        self.assertTrue(self.project.undo())
+        self.assertEqual(self.project.recipe, before)
+        self.assertFalse(self.project.can_undo())
+        self.assertTrue(self.project.redo())
+        self.assertEqual(self.project.players()["101"]["remove"], ["9", "14"])
+
+    def test_undo_does_not_retarget_a_copy_selected_after_removal(self):
+        self.project.players()["101"]["add"] = [{"like": "9", "name": "First copy"},
+                                                 {"like": "9", "name": "Second copy"}]
+        self.page.fill_squad()
+        before = self.snapshot()
+        self.select("+0")
+        self.page.remove_player()
+        self.select("+0")
+        self.assertEqual(self.page.ed["name"].text(), "Second copy")
+        self.page.ed["name"].insert(" pending")
+        self.assertTrue(self.project.undo())
+        self.page.fill_squad()
+        self.assertNotIn("+0", self.page.selected_refs)
+        self.assertEqual(self.project.recipe, before)
+
+    def test_incoming_player_basics_uses_the_pinned_source_id_before_build(self):
+        self.project.players().setdefault("203", {})["join"] = ["World League/0/0"]
+        self.page.select_club("203", ("game", -3))
+        self.select("World League/0/0")
+        self.assertTrue(self.page.ed["id"].isReadOnly())
+        self.assertEqual(self.page.ed["id"].text(), "80020")
+        self.assertTrue(self.page.copy_basics_id.isEnabled())
 
     def test_minimum_new_squad_blocks_entire_removal(self):
         self.page.select_club("World League/0", ("new", "World League"))

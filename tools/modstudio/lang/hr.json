@@ -1,5 +1,11 @@
 {
  "text": {
+  "Left": "Lijeva",
+  "Right": "Desna",
+  "No": "Ne",
+  "(Click to copy ID)": "(Klikni za kopiranje ID-a)",
+  "Copied!": "Kopirano!",
+  "Kept across the goalkeeper change": "Zadržano pri promjeni pozicije vratara",
   "Ctrl+Click to toggle · Shift+Click for a range · Ctrl+A selects visible players": "Ctrl+klik za odabir ili poništavanje · Shift+klik za raspon · Ctrl+A odabire vidljive igrače",
   "Blue text indicates modified fields.": "Plavi tekst označava izmijenjena polja.",
   "Copy attributes": "Kopiraj sposobnosti",

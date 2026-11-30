@@ -98,6 +98,15 @@ class PickerTests(unittest.TestCase):
         self.addCleanup(page.close)
         return page
 
+    def test_released_prototype_with_pending_transfer_stays_in_catalog(self):
+        own = self.project.players()["World League/0"]
+        own["remove"] = ["0"]
+        self.project.players()["202"] = {"join": ["World League/0/0"]}
+        rows, _countries, _clubs = player_catalog(player_source(self.project))
+        moved = next(player for player in rows if player.ref == "World League/0/0")
+        self.assertEqual(moved.clubs, ("202",))
+        self.assertEqual(moved.player_id, 80020)
+
     def test_membership_uses_actual_club_and_pending_changes(self):
         before = deepcopy(self.project.recipe)
         rows, _, _ = player_catalog(player_source(self.project))

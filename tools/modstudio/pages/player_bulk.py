@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QHeaderView,
-                               QPushButton, QScrollArea, QSpinBox, QTabWidget, QTreeWidget,
+                               QScrollArea, QSpinBox, QTabWidget, QTreeWidget,
                                QTreeWidgetItem, QVBoxLayout, QWidget)
 
 import lbplayers as P
@@ -79,6 +79,7 @@ class PlayerChange:
     values: dict = field(default_factory=dict)
     detail: list = field(default_factory=list)
     problems: list = field(default_factory=list)
+    explicit: set = field(default_factory=set)
 
 
 def field_value(values, key):
@@ -117,6 +118,7 @@ def bulk_plan(targets, operations, nationality_ids, *, copy_registered=False):
         registered = values.get("Registered Position")
         if str(registered).isdigit() and int(registered) < len(E.POSITIONS):
             registered = E.POSITIONS[int(registered)]
+        previous_position = registered
         if copy_registered and "Registered Position" in operations:
             action, value = operations["Registered Position"]
             try:
@@ -199,9 +201,17 @@ def bulk_plan(targets, operations, nationality_ids, *, copy_registered=False):
             if key == "Rating" or key not in draft:
                 continue
             before, after = field_value(values, key), field_value(draft, key)
-            if not equivalent(key, before, after):
+            # The game clears the previous side's familiarity on a goalkeeper change unless
+            # the recipe explicitly provides it, even when the copied value equals the old one.
+            keep = (copy_registered and key in POSITION_NAMES and after in ("1", "2")
+                    and previous_position in POSITION_NAMES and P.keeper_side(previous_position, registered)
+                    and P.keeper_side(key, registered))
+            if keep:
+                change.explicit.add(key)
+            if keep or not equivalent(key, before, after):
                 change.values[key] = after
-                change.detail.append((key, before, after, notices.get(key, "")))
+                message = _("Kept across the goalkeeper change") if keep and before == after else notices.get(key, "")
+                change.detail.append((key, before, after, message))
             elif key in notices:
                 change.detail.append((key, before, after, notices[key]))
         old_rating, new_rating = P.rating(values), P.rating(draft)

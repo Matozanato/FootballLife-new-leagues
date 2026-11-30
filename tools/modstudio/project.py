@@ -250,6 +250,8 @@ class Project(QObject):
             self.calendar_parents = set()
         self._squads = None
         self._names = None
+        self._formation_reference_base = None
+        self._formation_references = {}
         self.tables_changed.emit()
         return self.base
 

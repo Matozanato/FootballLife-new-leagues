@@ -3,7 +3,7 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from PySide6.QtWidgets import QWidget
-from tools.test_club_editor import qa
+from tools import test_club_editor
 
 import mktactics
 from modstudio.pitch import FormationPick, default_places
@@ -26,6 +26,7 @@ class FormationPickerTests(TestCase):
         tables = {1001: [actual, [], []], 1002: [first, [], []]}
         with patch.object(mktactics, "read", return_value=(rows, tables, None)) as read:
             picker = FormationPick(catalog, 245, resolve=project.formation_reference)
+            test_club_editor.qa.processEvents()
             self.assertEqual(picker.value(), 245)
             self.assertIn("Donor City", picker.combo.currentText())
             self.assertEqual(picker.pitch.places, actual)

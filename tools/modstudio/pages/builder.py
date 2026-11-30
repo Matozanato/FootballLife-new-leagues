@@ -32,7 +32,7 @@ from ..pickers import LeaguePicker, recipe_league_choices, search_text
 from ..competition_catalog import CONFEDERATIONS, set_modern_mode, MODERN_WARNING
 from .. import qualification_data as Q
 from ..backups import snapshot
-from ..ui import Fold, Page, section, hint, row, ask, error, info, run_job, helpmark, helped, can_write, denied_box, denied
+from ..ui import Fold, Page, section, hint, row, ask, error, info, run_job, helpmark, helped, can_write, denied_box, denied, copy_id
 from ..ui import save_switch, save_note, in_steps, next_turn, shown_world
 from ..project import is_27
 
@@ -3418,10 +3418,13 @@ class ClubDialog(Dialog):
         self.copy_team_id.setToolTip(_("Copy Team ID"))
         self.copy_team_id.setAccessibleName(_("Copy Team ID"))
         self.copy_team_id.setAutoDefault(False)
-        self.copy_team_id.setVisible(team_id.isdecimal() and int(team_id) > 0)
-        self.copy_team_id.clicked.connect(lambda: QApplication.clipboard().setText(team_id))
+        has_team_id = team_id.isdecimal() and int(team_id) > 0
+        self.copy_team_id.setVisible(has_team_id)
+        self.copy_team_id.clicked.connect(lambda: copy_id(team_id, self.copy_team_id))
+        self.id_copy_hint = hint(_("(Click to copy ID)"))
+        self.id_copy_hint.setVisible(has_team_id)
         identity.setSpacing(3)
-        identity.addWidget(row(self.header_details, self.copy_team_id))
+        identity.addWidget(row(self.header_details, self.copy_team_id, self.id_copy_hint))
         header = QHBoxLayout()
         header.addWidget(self.header_crest, 0, Qt.AlignTop)
         header.addLayout(identity, 1)
@@ -6518,7 +6521,7 @@ def copy_team_id_menu(tree, point, column):
     tid = item.text(column)
     menu = QMenu(tree)
     copy = menu.addAction(_("Copy Team ID"))
-    copy.triggered.connect(lambda: QApplication.clipboard().setText(tid))
+    copy.triggered.connect(lambda: copy_id(tid, tree.viewport(), point))
     menu.aboutToHide.connect(menu.deleteLater)
     menu.popup(tree.viewport().mapToGlobal(point))
 

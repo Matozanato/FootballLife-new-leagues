@@ -119,8 +119,10 @@ def player_catalog(source):
             ids = built_ids.get(club) or {}
             for player in source.prototype:
                 place = str(player["player"])
-                if place in gone:
+                ref = "%s/%s" % (club, place)
+                if place in gone and ref not in moves and ref not in callups:
                     continue
                 values = dict(player, **edits.get(place, {}))
-                add("%s/%s" % (club, place), values, (club,), values.get("id") or ids.get(place), P.rating(values))
+                memberships = () if place in gone else (club,)
+                add(ref, values, memberships, values.get("id") or ids.get(place), P.rating(values))
     return rows, countries, clubs
