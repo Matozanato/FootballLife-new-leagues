@@ -1301,6 +1301,18 @@ __declspec(dllexport) const unsigned char* fl26_regen_test_cap_find(uint64_t key
 __declspec(dllexport) long fl26_regen_test_cap_served(void) { return g_cap_served; }
 #endif
 
+#ifdef FL26REGEN_TEST
+/* tools/test_regen_faces_pass.py (MS-GAMEPLAN-LAG): an appearance table of the test's own at
+   [[base + OWNER_RVA] + 0x60] (wrapped = the lookups count as hooked, as in FL27; never called
+   there), and a regen noted as the regen and load wrappers note one */
+__declspec(dllexport) void fl26_regen_test_app(uint32_t cnt_disp, uint32_t cap, uint32_t tab_disp, int wrapped)
+{
+  g_app_cnt_disp = cnt_disp; g_app_cap = cap; g_app_tab_disp = tab_disp;
+  g_lkp = wrapped ? (lkp_fn)(uintptr_t)1 : 0;
+}
+__declspec(dllexport) void fl26_regen_test_note(unsigned char* rec) { note_regen(rec); }
+#endif
+
 /* regens, named at regen, loads, named at load, years played at the last load, pool size,
    new potentials, regens past the side table */
 __declspec(dllexport) void fl26_regen_stats(uint32_t* out8)
