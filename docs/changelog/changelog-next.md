@@ -114,6 +114,15 @@ released; until then this page only collects what is done and tested.
   with the world as at every world switch. Works for FL26 and FL 2027. Not checked in the game
   yet.
 
+- **New League Editor, Clubs page and Players workspace** (antonimus, PR #175). Thanks to
+  antonimus, who redesigned them: a league and club picker that searches, the Club Editor, and a
+  Players workspace with the editor beside the squad. Several players of a squad can be picked at
+  once and edited, transferred or removed in one step, and a player's attributes can be copied to
+  another. Transfers, signing and call-ups were reworked; a call-up still takes a player of any
+  country, the team's own is preselected. Removing an added player keeps the ids of the other
+  added players, so careers and faces stay on the right players. A recipe you only open and save
+  stays the same. Not checked in the game yet.
+
 - **Quick Build for logos and kits.** When you change only crests, logos, flags or kits since the
   last Build, Build redoes only those instead of the whole world. This works for a world made
   editable from a zip too, and for a club that gets its first crest. When a full Build is needed,
