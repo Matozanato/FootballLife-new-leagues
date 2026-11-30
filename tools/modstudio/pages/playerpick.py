@@ -258,7 +258,9 @@ class PickPlayers(QDialog):
         self.nat.set_choices([FilterChoice(None, _("any country"))] + [
             FilterChoice(fid, name, country_text(name))
             for fid, name in sorted(countries.items(), key=lambda item: search_text(item[1]))], self.country)
-        self.nat.setEnabled(self.country is None)
+        # mato 30.11.2026 (as 0.4.1): the national team's country first, any other one can be picked
+        # (a player of two nationalities, or one Team.bin gives another country than his Nationality)
+        self.nat.setEnabled(True)
         self.club.set_choices([FilterChoice(None, _("All clubs"))] + [
             FilterChoice(key, name, ("#" + key) if key.isdigit() else "")
             for key, name in sorted(clubs.items(), key=lambda item: search_text(item[1]))])
@@ -300,7 +302,7 @@ class PickPlayers(QDialog):
         if review:
             self.hits = [self.by_ref[ref] for ref in self.selected]
         else:
-            country = self.country if self.country is not None else self.nat.currentData()
+            country = self.nat.currentData()
             club = self.club.currentData()
             position = self.position.currentData()
             text = search_text(self.name.text())
