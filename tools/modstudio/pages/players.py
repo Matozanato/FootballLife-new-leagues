@@ -2213,15 +2213,10 @@ class Players(BuilderPage):
             self.fill_squad()
 
     def undo_club(self):
-        changes = self.changes()
-        fields = ("edits", "add", "remove", "join")
-        if self.club and any(changes.get(key) for key in fields) and ask(
-                self, "Players", _("Forget every change to this club's players?")):
+        # as 0.4.1: everything of the club goes, its manager's picture and its stadium too (PR #175 review)
+        if self.club and self.changes() and ask(self, "Players", _("Forget every change to this club's players?")):
             self.selected_refs.clear()
-            for key in fields:
-                changes.pop(key, None)
-            if not changes:
-                self.project.players().pop(self.club, None)
+            self.project.players().pop(self.club, None)
             self.project.mark()
             self.fill_squad()
 
@@ -2462,7 +2457,7 @@ class Players(BuilderPage):
         league_name, _, slot = club.rpartition("/")
         league = self.project.league(league_name)
         return (league is not None and slot.isdecimal() and int(slot) < league["clubs"]
-                and not any(int(entry["at"]) == int(slot) for entry in league.get("game_clubs") or ())
+                and not any(int(entry.get("at", -1)) == int(slot) for entry in league.get("game_clubs") or ())
                 and number < min(P.SQUAD, len(squads.proto())))
 
     def transfer_capacity(self, destination, moves):
