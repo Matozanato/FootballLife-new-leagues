@@ -88,8 +88,10 @@ def draft_transfer(players, selected, destination, is_national):
     return draft.updates
 
 
-def draft_removal(players, club, selected, live_count, national=False):
-    """Prepare releases and cancellations using their existing roster rules."""
+def draft_removal(players, club, selected, live_count, national=False, built=None):
+    """Prepare releases and cancellations using their existing roster rules. built: {player key: id}
+    the last Build gave the club's players; an added player who moves up a place when a copy before
+    him is taken out keeps his id by it ("keep_id", lbplayers._keep_ids)"""
     draft = SquadDraft(players)
     current = draft.club(club)
     effects = []
@@ -122,7 +124,17 @@ def draft_removal(players, club, selected, live_count, national=False):
             status = _("Remove from club")
         effects.append((player, status))
     if copies:
-        remaining = [entry for i, entry in enumerate(current.get("add") or ()) if i not in copies]
+        built = built or {}
+        remaining = []
+        for i, entry in enumerate(current.get("add") or ()):
+            if i in copies:
+                continue
+            pid = str(built.get("+%d" % i, "")).strip()
+            if (i > min(copies) and pid.isdigit() and not str(entry.get("id", "")).strip()
+                    and not str(entry.get("keep_id", "")).strip()):
+                # the ids file has him as "+<place>": without it he took the id of the copy before him
+                entry = dict(entry, keep_id=pid)
+            remaining.append(entry)
         if remaining:
             current["add"] = remaining
         else:

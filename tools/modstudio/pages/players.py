@@ -2030,6 +2030,8 @@ class Players(BuilderPage):
         built_ids = built_ids or self.built_ids
         if ch and str(ch.get("id", "")).strip():
             return str(ch["id"]).strip()
+        if ch and key.startswith(NEW) and str(ch.get("keep_id", "")).strip():
+            return str(ch["keep_id"]).strip()           # moved up a place: the id the last Build gave him
         if key.isdigit() and self.club.isdigit():
             return key
         if "/" in key or (key.isdigit() and key in (self.changes().get("join") or [])):
@@ -2360,7 +2362,8 @@ class Players(BuilderPage):
             return
         live = sum(not row[3] for row in self.view())
         updates, effects, reset, problem = draft_removal(
-            self.project.players(), selection.club, players, live, self.is_national())
+            self.project.players(), selection.club, players, live, self.is_national(),
+            built=self.built_ids(selection.club))
         if len(players) > 1:
             confirmed = review_roster(self, "Remove from club", effects, problem=problem,
                                       confirmation=_("Apply %d roster changes") % len(effects))
