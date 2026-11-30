@@ -752,12 +752,13 @@ static int jmp_abs(unsigned char* s, int n, uint64_t to)
 #define OPT_PLAYER_LOOP_PREINDEX 0x04u
 #define OPT_ML_CREATE_HASH       0x08u
 #define OPT_ML_CREATE_DUP_HASH   0x10u
-#define OPT_ALL                  0x1fu
+#define OPT_REG_O1               0x20u
+#define OPT_ALL                  0x3fu
 static uint32_t g_opts = OPT_ALL;
 static const struct { uint32_t bit; const char* name; } OPT_NAMES[] = {
   { OPT_DB_NOSLEEP, "OPT_DB_NOSLEEP" }, { OPT_TACTICS_BSEARCH, "OPT_TACTICS_BSEARCH" },
   { OPT_PLAYER_LOOP_PREINDEX, "OPT_PLAYER_LOOP_PREINDEX" }, { OPT_ML_CREATE_HASH, "OPT_ML_CREATE_HASH" },
-  { OPT_ML_CREATE_DUP_HASH, "OPT_ML_CREATE_DUP_HASH" },
+  { OPT_ML_CREATE_DUP_HASH, "OPT_ML_CREATE_DUP_HASH" }, { OPT_REG_O1, "OPT_REG_O1" },
 };
 
 __declspec(dllexport) void fl26_compcache_opts(uint32_t on);
@@ -1362,6 +1363,149 @@ static int dup_install(uint64_t exe_base)
   return 0;
 }
 
+/* REG_O1 (LoadingFix's OPT_REG_O1_GLOBAL, the three walks it took besides the ones reg_of, kind_of
+ * and word80_of above already answer).  Each asks only "is the id among the first COUNT records of
+ * the regulation array" (COUNT, not CAP: the game walks COUNT records and so does this):
+ *   0x14151d190 has_reg(id) -> al          (42 callers, each tests al only): its entry jumps here;
+ *   0x1414cb660, the walk 0x1414cb6f0 .. 0x1414cb72c for word [vector + i * 0x108]: found ->
+ *     0x1414cb731 (rbx = i * 0x108, r11 = the element, as the walk leaves them), else 0x1414cb7c6
+ *     (r9 kept: it is read there);
+ *   0x1414cac20, the walk 0x1414cacf4 .. 0x1414cad2b for word [rsp+60h]: found -> 0x1414cad30
+ *     (r9d = that word, as the walk leaves it), else 0x1414caf52.
+ * The answer: the index reg_of keeps, when it has the id at a record below COUNT that still carries
+ * it (a yes is then certain); otherwise the game's walk, here (a yes found so is kept in the index,
+ * as reg_of does).  The array is the one 0x1414bb000 reads (the same REGS and COUNT fields, read
+ * live from each walk's instructions, as fl26caps leaves them), or the index is not used at all.
+ * Each function's bytes, with only those two fields left out, must hash to what FL 2027 1.2 carries.
+ * LoadingFix also replaced 27 other getters; those are not taken. */
+#define HR_FN       0x151d190
+#define HR_N        0x48
+#define HR_FNV      0x53c35d632fd4e49cULL
+#define HR_COUNT    0x151d1a4           /* mov r8d, [rax + COUNT] : 44 8b 80 disp32 */
+#define HR_REGS     0x151d1b0           /* add rax, REGS          : 48 05 imm32 */
+#define CB_FN       0x14cb660
+#define CB_N        0x1c3
+#define CB_FNV      0x8f8913097593bbb7ULL
+#define CB_SITE     0x14cb6f0           /* xor eax, eax ; mov r8d, [rsi + COUNT] */
+#define CB_COUNT    0x14cb6f2
+#define CB_REGS     0x14cb71a           /* cmp word [rdx + rsi + REGS], r10w : 66 44 39 94 32 disp32 */
+#define CB_FOUND    0x14cb731
+#define CB_SKIP     0x14cb7c6
+#define CA_FN       0x14cac20
+#define CA_N        0x3c8
+#define CA_FNV      0xfac74f2cab590806ULL
+#define CA_SITE     0x14cacf4           /* xor edx, edx ; mov r8d, [r15 + COUNT] */
+#define CA_COUNT    0x14cacf6
+#define CA_REGS     0x14cad19           /* cmp word [rcx + r15 + REGS], r9w : 66 46 39 8c 39 disp32 */
+#define CA_FOUND    0x14cad30
+#define CA_SKIP     0x14caf52
+static volatile LONG64 g_rin_calls, g_rin_hits;
+/* the two fields of each walk, read when it is written over (our jump covers the count's instruction) */
+static int32_t g_hr_regs, g_hr_count, g_cb_regs, g_cb_count, g_ca_regs, g_ca_count;
+
+static uint64_t reg_in(uint8_t* base, uint64_t idq, int32_t dregs, int32_t dcount)
+{
+  uint16_t id = (uint16_t)idq;
+  uint8_t* regs = base + dregs;
+  uint32_t count = *(uint32_t*)(base + dcount);
+  int same = g_reg_game && dregs == *(int32_t*)(uintptr_t)(g_base + REG_REGS + 3) && dcount == *(int32_t*)(uintptr_t)(g_base + REG_COUNT + 2) && id != 0xffff;
+  InterlockedIncrement64(&g_rin_calls);
+  if (same && rix_hit(base, regs, count, count, id)) { InterlockedIncrement64(&g_rin_hits); return 1; }
+  for (uint32_t i = 0; i < count; i++) {
+    uint8_t* r = regs + (uint64_t)i * REC;
+    if (*(uint16_t*)r == id) { if (same) rix_keep(base, regs, count, id, r); return 1; }
+  }
+  return 0;
+}
+
+static uint64_t has_reg_of(uint64_t idq)
+{
+  uint8_t* base = *(uint8_t**)((uint8_t*)((void* (*)(void))(uintptr_t)(g_base + LOT_MGR))() + 0x48);
+  return reg_in(base, idq, g_hr_regs, g_hr_count);
+}
+static uint64_t cb_in(uint8_t* base, uint64_t idq)
+{
+  return reg_in(base, idq, g_cb_regs, g_cb_count);
+}
+static uint64_t ca_in(uint8_t* base, uint64_t idq)
+{
+  return reg_in(base, idq, g_ca_regs, g_ca_count);
+}
+
+/* 0 done (all three), 2 not the bytes expected (that one left alone), 3 no page, 4 VirtualProtect;
+   *done gets a bit for each one written */
+static int ro1_install(uint64_t exe_base, int* done)
+{
+  static const uint32_t HR_M[2] = { 0x17, 0x22 }, CB_M[2] = { 0x95, 0xbf }, CA_M[2] = { 0xd9, 0xfe };
+  int bad = 0;
+  *done = 0;
+  if (masked_fnv(exe_base + HR_FN, HR_N, HR_M, 2) == HR_FNV) {
+    unsigned char* s = lf_code(exe_base, 16);
+    if (!s || !in_reach(exe_base + HR_FN + 5, s)) return 3;
+    g_hr_regs = *(int32_t*)(uintptr_t)(exe_base + HR_REGS + 2); g_hr_count = *(int32_t*)(uintptr_t)(exe_base + HR_COUNT + 3);
+    jmp_abs(s, 0, (uint64_t)(uintptr_t)has_reg_of);
+    FlushInstructionCache(GetCurrentProcess(), s, 16);
+    if (!put_jmp5(exe_base + HR_FN, s, 1)) return 4;
+    *done |= 1;
+  } else bad = 1;
+  if (masked_fnv(exe_base + CB_FN, CB_N, CB_M, 2) == CB_FNV) {
+    static const unsigned char A[] = {
+      0x48, 0x69, 0xd9, 0x08, 0x01, 0x00, 0x00,     /* imul rbx, rcx, 0x108 */
+      0x4e, 0x8d, 0x1c, 0x0b,                       /* lea r11, [rbx + r9] */
+      0x41, 0x51, 0x41, 0x53,                       /* push r9 ; push r11 */
+      0x48, 0x83, 0xec, 0x20,                       /* sub rsp, 0x20 */
+      0x48, 0x89, 0xf1,                             /* mov rcx, rsi  (the base) */
+      0x41, 0x0f, 0xb7, 0x13,                       /* movzx edx, word [r11] */
+      0x48, 0xb8 };                                 /* mov rax, imm64 */
+    static const unsigned char B[] = {
+      0xff, 0xd0,                                   /* call rax */
+      0x48, 0x83, 0xc4, 0x20,                       /* add rsp, 0x20 */
+      0x41, 0x5b, 0x41, 0x59,                       /* pop r11 ; pop r9 */
+      0x85, 0xc0,                                   /* test eax, eax */
+      0x74, 0x0e };                                 /* jz past the jump to FOUND */
+    unsigned char* c = lf_code(exe_base, 96);
+    if (!c || !in_reach(exe_base + CB_SITE + 5, c)) return 3;
+    g_cb_regs = *(int32_t*)(uintptr_t)(exe_base + CB_REGS + 5); g_cb_count = *(int32_t*)(uintptr_t)(exe_base + CB_COUNT + 3);
+    int n = 0;
+    memcpy(c, A, sizeof A); n += sizeof A;
+    *(uint64_t*)(c + n) = (uint64_t)(uintptr_t)cb_in; n += 8;
+    memcpy(c + n, B, sizeof B); n += sizeof B;
+    n = jmp_abs(c, n, exe_base + CB_FOUND);
+    n = jmp_abs(c, n, exe_base + CB_SKIP);
+    FlushInstructionCache(GetCurrentProcess(), c, 96);
+    if (!put_jmp5(exe_base + CB_SITE, c, 4)) return 4;
+    *done |= 2;
+  } else bad = 1;
+  if (masked_fnv(exe_base + CA_FN, CA_N, CA_M, 2) == CA_FNV) {
+    static const unsigned char A[] = {
+      0x44, 0x0f, 0xb7, 0x4c, 0x24, 0x60,           /* movzx r9d, word [rsp+60h]  as the walk sets it */
+      0x41, 0x51,                                   /* push r9 */
+      0x48, 0x83, 0xec, 0x28,                       /* sub rsp, 0x28 */
+      0x4c, 0x89, 0xf9,                             /* mov rcx, r15  (the base) */
+      0x44, 0x89, 0xca,                             /* mov edx, r9d */
+      0x48, 0xb8 };                                 /* mov rax, imm64 */
+    static const unsigned char B[] = {
+      0xff, 0xd0,                                   /* call rax */
+      0x48, 0x83, 0xc4, 0x28,                       /* add rsp, 0x28 */
+      0x41, 0x59,                                   /* pop r9 */
+      0x85, 0xc0,                                   /* test eax, eax */
+      0x74, 0x0e };                                 /* jz past the jump to FOUND */
+    unsigned char* c = lf_code(exe_base, 80);
+    if (!c || !in_reach(exe_base + CA_SITE + 5, c)) return 3;
+    g_ca_regs = *(int32_t*)(uintptr_t)(exe_base + CA_REGS + 5); g_ca_count = *(int32_t*)(uintptr_t)(exe_base + CA_COUNT + 3);
+    int n = 0;
+    memcpy(c, A, sizeof A); n += sizeof A;
+    *(uint64_t*)(c + n) = (uint64_t)(uintptr_t)ca_in; n += 8;
+    memcpy(c + n, B, sizeof B); n += sizeof B;
+    n = jmp_abs(c, n, exe_base + CA_FOUND);
+    n = jmp_abs(c, n, exe_base + CA_SKIP);
+    FlushInstructionCache(GetCurrentProcess(), c, 80);
+    if (!put_jmp5(exe_base + CA_SITE, c, 4)) return 4;
+    *done |= 4;
+  } else bad = 1;
+  return bad ? 2 : 0;
+}
+
 static const char* lf_why(int r)
 {
   return r == 2 ? "not the bytes expected" : r == 3 ? "no page in reach" : r == 5 ? "another part it needs is off" : "the page could not be written";
@@ -1388,6 +1532,13 @@ static void lf_install(uint64_t exe_base)
     int r = dup_install(exe_base);
     if (r == 0) logf("fl26compcache: OPT_ML_CREATE_DUP_HASH: 0x1412646d0 walks a team's list without three calls a record (LoadingFix)");
     else logf("fl26compcache: OPT_ML_CREATE_DUP_HASH left as the game has it (%s)", lf_why(r));
+  }
+  if (g_opts & OPT_REG_O1) {
+    int done = 0, r = ro1_install(exe_base, &done);
+    static const char* WHAT[3] = { "has_reg 0x14151d190", "the walk in 0x1414cb660", "the walk in 0x1414cac20" };
+    for (int k = 0; k < 3; k++)
+      if (done & (1 << k)) logf("fl26compcache: OPT_REG_O1: %s asks the regulation index first (LoadingFix)", WHAT[k]);
+      else logf("fl26compcache: OPT_REG_O1: %s left as the game has it (%s)", WHAT[k], lf_why(r == 0 ? 2 : r));
   }
 }
 

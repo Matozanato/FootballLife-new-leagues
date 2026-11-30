@@ -123,6 +123,7 @@ typedef struct {
   uint64_t rbp, orbp;                                             /* 360, 368 */
   uint64_t orsi, key70, rsi, r14w;                                /* 376: out rsi; in: [rsp+70h], rsi, r14 */
   uint64_t key68, raxin;                                          /* 408: in [rsp+68h], rax */
+  uint64_t r15in, q60;                                            /* 424: in r15, [rsp+60h] */
 } regs_t;
 void cave_run(regs_t* s, void* cave);
 void pad_back(void);
@@ -139,6 +140,7 @@ __asm__(
   "  mov eax, [rcx + 72]\n mov [rsp + 0x50], eax\n"
   "  mov rax, [rcx + 384]\n mov [rsp + 0x70], rax\n"
   "  mov rax, [rcx + 408]\n mov [rsp + 0x68], rax\n"
+  "  mov rax, [rcx + 432]\n mov [rsp + 0x60], rax\n mov r15, [rcx + 424]\n"
   "  mov rbp, [rcx + 360]\n mov rsi, [rcx + 392]\n mov r14, [rcx + 400]\n"
   "  movdqu xmm0, [rcx + 80]\n movdqu xmm1, [rcx + 96]\n movdqu xmm2, [rcx + 112]\n"
   "  movdqu xmm3, [rcx + 128]\n movdqu xmm4, [rcx + 144]\n movdqu xmm5, [rcx + 160]\n"
@@ -734,6 +736,166 @@ static void t_dup(void)
   g_opts = OPT_ALL;
 }
 
+/* ---- OPT_REG_O1 ----
+ * A made-up regulation array (REGS, COUNT of the block, as 0x1414bb000 reads them); has_reg runs
+ * whole, the two walks from their first instruction to their two ends (pads), with our code and
+ * without.  The index is filled the way the game fills it: through 0x1414bb000 (reg_of). */
+static unsigned char hr_orig[6], hr_ours[6], cb_orig[9], cb_ours[9], ca_orig[9], ca_ours[9];
+static uint64_t r_q, r_yes;
+static uint16_t r_ids[4000];
+static uint32_t r_n;
+
+static void rworld(uint8_t* blk, uint32_t count, int rising)
+{
+  *(uint32_t*)(blk + P_COUNT) = count;
+  uint16_t id = (uint16_t)(rnd() % 50);
+  for (uint32_t i = 0; i < count && i < 3000; i++) {
+    id = rising ? (uint16_t)(id + 1 + rnd() % 20) : (uint16_t)(rnd() % 600);
+    if (id == 0xffff) id = 0xfffe;
+    *(uint16_t*)(blk + P_REGS + (uint64_t)i * REC) = id;
+    r_ids[i] = id;
+  }
+  r_n = count < 3000 ? count : 3000;
+}
+
+static uint16_t rid(void)
+{
+  if (r_n && rnd() % 3) return r_ids[rnd() % r_n];
+  return rnd() % 8 == 0 ? 0xffff : (uint16_t)(rnd() % 70000);
+}
+
+static void rask(uint8_t* blk, uint16_t id, const char* what)
+{
+  typedef uint64_t (*hr_t)(uint64_t);
+  hr_t f = (hr_t)(uintptr_t)VA(IMG + HR_FN);
+  memcpy(VA(IMG + HR_FN), hr_orig, 6);
+  uint8_t g = (uint8_t)f(id);
+  memcpy(VA(IMG + HR_FN), hr_ours, 6);
+  uint8_t o = (uint8_t)f(id);
+  CHECK(o == g, "reg o1 %s: has_reg(%u) %u, the game's %u", what, id, o, g);
+  r_q++; r_yes += g;
+  /* the walk in 0x1414cb660: element i of a vector of 0x108 */
+  {
+    static uint8_t vec[4 * 0x108];
+    uint32_t i = rnd() % 4;
+    *(uint16_t*)(vec + i * 0x108) = id;
+    regs_t base, gs, os;
+    regs_fill(&base);
+    base.rcx = i; base.r9 = (uint64_t)(uintptr_t)vec; base.rsi = (uint64_t)(uintptr_t)blk;
+    gs = base; memcpy(VA(IMG + CB_SITE), cb_orig, 9); cave_run(&gs, VA(IMG + CB_SITE));
+    os = base; memcpy(VA(IMG + CB_SITE), cb_ours, 9); cave_run(&os, VA(IMG + CB_SITE));
+    int found = gs.which == 1;
+    CHECK(gs.which == os.which && (!found || (gs.rbx == os.rbx && gs.o11 == os.o11)) && os.o9 == gs.o9 && os.rsp == os.rsp_in,
+          "reg o1 %s: cb660 walk for %u: %s rbx %llx r11 %llx r9 %llx; the game's %s rbx %llx r11 %llx r9 %llx", what, id,
+          os.which == 1 ? "found" : "not found", (unsigned long long)os.rbx, (unsigned long long)os.o11, (unsigned long long)os.o9,
+          found ? "found" : "not found", (unsigned long long)gs.rbx, (unsigned long long)gs.o11, (unsigned long long)gs.o9);
+    CHECK(found == g, "reg o1 %s: the cb660 walk and has_reg disagree for %u", what, id);
+  }
+  /* the walk in 0x1414cac20: the id at [rsp+60h], the base in r15 */
+  {
+    regs_t base, gs, os;
+    regs_fill(&base);
+    base.q60 = 0x5555000000000000ULL | ((uint64_t)rnd() << 16) | id; base.r15in = (uint64_t)(uintptr_t)blk;
+    gs = base; memcpy(VA(IMG + CA_SITE), ca_orig, 9); cave_run(&gs, VA(IMG + CA_SITE));
+    os = base; memcpy(VA(IMG + CA_SITE), ca_ours, 9); cave_run(&os, VA(IMG + CA_SITE));
+    int found = gs.which == 1;
+    CHECK(gs.which == os.which && (!found || os.o9 == gs.o9) && os.rsp == os.rsp_in,
+          "reg o1 %s: cac20 walk for %u: %s r9 %llx; the game's %s r9 %llx", what, id, os.which == 1 ? "found" : "not found",
+          (unsigned long long)os.o9, found ? "found" : "not found", (unsigned long long)gs.o9);
+    CHECK(found == g, "reg o1 %s: the cac20 walk and has_reg disagree for %u", what, id);
+  }
+}
+
+/* caps: 0 the game's layout; 1 the one fl26caps leaves (REGS, COUNT and CAP moved in 0x1414bb000 and
+   in all three walks); 2 only the three walks moved, 0x1414bb000 not (the index must stay out) */
+static void ro1_layout(int caps)
+{
+  load_sections();
+  if (caps) {
+    uint8_t* e = VA(IMG);
+    P_COUNT = 0x1b00000; P_REGS = 0x100;
+    if (caps == 1) {
+      static const uint32_t RG[] = { 0x14bb02f + 3, 0x14bb060 + 3, 0x14bb076 + 3, 0x14bb087 + 3 };
+      static const uint32_t DM[] = { 0x14bb017 + 3, 0x14bb04c + 3, 0x14bb098 + 3 };
+      for (int k = 0; k < 4; k++) *(int32_t*)(e + RG[k]) = P_REGS;
+      for (int k = 0; k < 3; k++) *(int32_t*)(e + DM[k]) = 0x1a00000;
+      *(int32_t*)(e + REG_COUNT + 2) = P_COUNT;
+      *(uint32_t*)(e + REG_CAP + 1) = 2000;
+    }
+    *(int32_t*)(e + HR_REGS + 2) = P_REGS; *(int32_t*)(e + HR_COUNT + 3) = P_COUNT;
+    *(int32_t*)(e + CB_REGS + 5) = P_REGS; *(int32_t*)(e + CB_COUNT + 3) = P_COUNT;
+    *(int32_t*)(e + CA_REGS + 5) = P_REGS; *(int32_t*)(e + CA_COUNT + 3) = P_COUNT;
+  }
+  const char* lay = caps == 0 ? "the game's layout" : caps == 1 ? "the caps layout" : "walks moved, 0x1414bb000 not";
+  memcpy(hr_orig, VA(IMG + HR_FN), 6); memcpy(cb_orig, VA(IMG + CB_SITE), 9); memcpy(ca_orig, VA(IMG + CA_SITE), 9);
+  g_log_len = 0; g_log[0] = 0;
+  g_opts = OPT_REG_O1;
+  int r = fl26_compcache_install(IMG);
+  CHECK(log_has("OPT_REG_O1: has_reg 0x14151d190 asks") && log_has("OPT_REG_O1: the walk in 0x1414cb660 asks") &&
+        log_has("OPT_REG_O1: the walk in 0x1414cac20 asks"), "reg o1 %s: not installed (%d):\n%s", lay, r, g_log);
+  CHECK(g_reg_game != 0, "reg o1: reg_of is not in, the index is never used");
+  memcpy(hr_ours, VA(IMG + HR_FN), 6); memcpy(cb_ours, VA(IMG + CB_SITE), 9); memcpy(ca_ours, VA(IMG + CA_SITE), 9);
+  put_abs(IMG + CB_FOUND, (void*)pad_back); put_abs(IMG + CB_SKIP, (void*)pad_empty);
+  put_abs(IMG + CA_FOUND, (void*)pad_back); put_abs(IMG + CA_SKIP, (void*)pad_empty);
+  memset(pblk, 0, P_BLK);
+  *(uint64_t*)VA(D_OWNER_VA) = (uint64_t)(uintptr_t)d_owner;
+  *(uint64_t*)(d_owner + 0x48) = (uint64_t)(uintptr_t)pblk;
+  typedef uint8_t* (*rf_t)(uint8_t*, uint64_t);
+  rf_t reg = (rf_t)(uintptr_t)VA(IMG + REG_FN);
+  uint32_t most = caps ? 2000 : (uint32_t)((P_COUNT - P_REGS) / REC);
+  uint64_t h0 = g_rin_hits, q0 = r_q;
+  char what[96];
+  for (int w = 0; w < 160; w++) {
+    uint32_t count = w % 9 == 0 ? 0 : w % 9 == 1 ? 1 : 1 + rnd() % most;
+    int rising = w % 4 != 3;
+    rworld(pblk, count, rising);
+    snprintf(what, sizeof what, "%s, ids %s", lay, rising ? "rising" : "not rising");
+    for (int q = 0; q < 30; q++) {
+      uint16_t id = rid();
+      if (q % 3 == 0) reg(pblk, id);                      /* the game asks 0x1414bb000: the index learns */
+      rask(pblk, id, what);
+    }
+    /* a record changed in place (same count): an index entry for it no longer holds */
+    if (r_n) {
+      uint32_t i = rnd() % r_n;
+      uint16_t old = r_ids[i];
+      snprintf(what, sizeof what, "%s, a record changed in place", lay);
+      *(uint16_t*)(pblk + P_REGS + (uint64_t)i * REC) = (uint16_t)(old ^ 0x4000);
+      rask(pblk, old, what);
+      rask(pblk, (uint16_t)(old ^ 0x4000), what);
+      *(uint16_t*)(pblk + P_REGS + (uint64_t)i * REC) = old;
+    }
+  }
+  printf("reg o1, %s: %llu ids compared in has_reg and both walks, %llu answered from the index\n", lay,
+         (unsigned long long)(r_q - q0), (unsigned long long)(g_rin_hits - h0));
+  if (caps < 2) CHECK(g_rin_hits > h0, "reg o1 %s: the index never answered", lay);
+  else CHECK(g_rin_hits == h0, "reg o1 %s: the index answered for an array 0x1414bb000 does not read", lay);
+  P_COUNT = 0xd0bcf4; P_REGS = 0xc12e9c;
+}
+
+static void t_ro1(void)
+{
+  for (int caps = 0; caps < 3; caps++) ro1_layout(caps);
+  printf("reg o1: %llu ids in all, %llu of them there\n", (unsigned long long)r_q, (unsigned long long)r_yes);
+  /* refusals: a byte of each function, each one alone */
+  static const uint64_t BAD[] = { HR_FN, HR_FN + 0x10, HR_FN + 0x40, CB_FN + 3, CB_FN + 0x80, CB_FN + 0xd8, CB_FN + 0x1c0,
+                                  CA_FN + 5, CA_FN + 0xe0, CA_FN + 0x200, CA_FN + 0x3c0 };
+  for (size_t k = 0; k < sizeof BAD / sizeof BAD[0]; k++) {
+    load_sections();
+    VA(IMG + BAD[k])[0] ^= 0x01;
+    memcpy(hr_orig, VA(IMG + HR_FN), 6); memcpy(cb_orig, VA(IMG + CB_SITE), 9); memcpy(ca_orig, VA(IMG + CA_SITE), 9);
+    g_log_len = 0; g_log[0] = 0;
+    fl26_compcache_install(IMG);
+    const char* what = BAD[k] < CB_FN + CB_N && BAD[k] >= CB_FN ? "the walk in 0x1414cb660" : BAD[k] >= CA_FN && BAD[k] < CA_FN + CA_N ? "the walk in 0x1414cac20" : "has_reg 0x14151d190";
+    char want[160];
+    snprintf(want, sizeof want, "OPT_REG_O1: %s left as the game has it (not the bytes expected)", what);
+    int kept = !strcmp(what, "has_reg 0x14151d190") ? !memcmp(hr_orig, VA(IMG + HR_FN), 6)
+             : !strcmp(what, "the walk in 0x1414cb660") ? !memcmp(cb_orig, VA(IMG + CB_SITE), 9) : !memcmp(ca_orig, VA(IMG + CA_SITE), 9);
+    CHECK(kept && log_has(want), "reg o1: 0x%llx changed: %s\n%s", (unsigned long long)BAD[k], kept ? "no refusal line" : "written anyway", g_log);
+  }
+  g_opts = OPT_ALL;
+}
+
 static LONG WINAPI on_fault(EXCEPTION_POINTERS* x)
 {
   printf("FAULT 0x%08lx at %p (rbx %llx rdi %llx rsp %llx) after %d checks\n", (unsigned long)x->ExceptionRecord->ExceptionCode,
@@ -761,6 +923,7 @@ int main(int argc, char** argv)
   t_preindex();
   t_mlc();
   t_dup();
+  t_ro1();
   printf("%d checks, %d differences;\n", checks, diffs);
   return diffs ? 1 : 0;
 }

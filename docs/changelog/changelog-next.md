@@ -91,6 +91,9 @@ released; until then this page only collects what is done and tested.
   - `OPT_ML_CREATE_DUP_HASH`: in the same step, the check "is this player in this team's list
     already" made three calls and one player search for every player of the list. It now reads
     the list straight through and searches for the player once.
+  - `OPT_REG_O1`: three more places that ask "is this regulation there" (one of them asked from
+    42 places of the game) read the whole regulation list each time. They now ask the same index
+    the regulation lookup already keeps, and read the list as before when the index cannot say.
 
   Same answers as before. Install the modules again; no new Build needed. Not checked in the game yet.
 
