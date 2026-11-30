@@ -5,6 +5,10 @@ released; until then this page only collects what is done and tested.
 
 ## Fixed
 
+- **A damaged .cpk in the game's `download` or `Data` folder no longer stops the Build.** A .cpk
+  whose table is cut short (an unfinished download, a half-copied file) stopped the Build with
+  `struct.error: unpack requires a buffer of 8 bytes`; Mod Studio now passes over a .cpk it cannot
+  read (arnluna).
 - **Build of a world made editable no longer copies the whole world first when only pictures or
   kits changed.** The safety copy (Restore points) is made only before a full Build, and its
   progress is written in the Build log as it goes.
