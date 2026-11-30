@@ -548,6 +548,108 @@ def dressed_real(pairs, real, texroot=None, same=None, kept=None, manifest=None)
     return out, clubs, copied
 
 
+# B175/B506 for the kits Mod Studio draws (Michele, GigaPack 1.0, 30.11.2026; mato: "OBAVEZNO TO
+# POPRAVITI"): a new club with a kit drawn from its colours and crest (lbservers, kitpics: the folder
+# <world>\<league>\<club> in the kit library, its files u<id><var><suffix>.ftex) wore the lent club's kit
+# in every menu until the first match, as the clubs with real kits did before B506. Copied into the
+# world as B506's are, the GigaPack's 3,894 drawn kits would be 1.7 GB more; so the definition names
+# the drawn kit's own files, and fl26menukits (in fl26lateguards) serves them from the kit library
+# when the game asks: --drawn <json> {team id: [folder, folder within the kit library]}. MENU_KITS,
+# beside the definitions, says the module where each club's folder is. A club is dressed only when
+# every texture its kit names is a file of that folder under the very name the definition gives it.
+MENU_KITS = "fl26menukits.txt"
+
+
+def drawn_blob(blob, tid, kind, folder, pre=None):
+    """(blob, dressed): kind's definition naming the drawn kit's own files in folder\\<var>, as
+    real_blob dresses it; the blob as it was unless every file is there under the name it gets"""
+    nb, files = real_blob(blob, tid, kind, folder, pre)
+    if not files or any(os.path.basename(s).lower() != (n + ".ftex").lower() for s, n in files):
+        return blob, False
+    return nb, True
+
+
+def dressed_drawn(pairs, drawn):
+    """(pairs, {team id: folder within the kit library}): the clubs of drawn {id: (folder, rel)}
+    given definitions of their drawn kits (drawn_blob); nothing is copied"""
+    out, dressed = [], {}
+    pre = read_kit_sources(os.path.join(drawn[tid][0], REAL_VAR[kind]) for (tid, _nm), (_d, dblobs) in pairs
+                           if tid in drawn for kind in dblobs if kind in REAL_VAR)
+    for (tid, nm), (dtid, dblobs) in pairs:
+        if tid in drawn and os.path.isdir(drawn[tid][0]):
+            nb, any_ = {}, False
+            for kind, blob in dblobs.items():
+                nb[kind], did = drawn_blob(blob, tid, kind, drawn[tid][0], pre)
+                any_ = any_ or did
+            if any_:
+                dressed[tid] = drawn[tid][1]
+            dblobs = nb
+        out.append(((tid, nm), (dtid, dblobs)))
+    return out, dressed
+
+
+def menu_kits_text(dressed):
+    """MENU_KITS: '<team id>\\t<folder within the kit library>' a line, CRLF-free UTF-8"""
+    return ("# fl26menukits 1: the clubs whose kit definitions name their drawn kit's files (mkkits --drawn)\n"
+            + "".join("%d\t%s\n" % (t, dressed[t].replace("/", "\\")) for t in sorted(dressed))).encode("utf-8")
+
+
+def read_menu_kits(path):
+    """{team id: folder} of a MENU_KITS file ({} without one)"""
+    out = {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                t, _s, rel = line.rstrip("\r\n").partition("\t")
+                if t.isdigit() and rel:
+                    out[int(t)] = rel
+    except OSError:
+        pass
+    return out
+
+
+def serve_in_world(world, drawn):
+    """the clubs of drawn {id: (folder, rel)} dressed in the definitions world already has (its
+    UniformParameter.bin and its team\\<n>\\ files): a Switch on that drew their kits just now, after
+    the Build that wrote the definitions (a new world's first Build). -> the clubs dressed"""
+    tdir = os.path.join(world, TEAM_DIR.replace("/", os.sep))
+    p = os.path.join(tdir, "UniformParameter.bin")
+    if not drawn or not os.path.isfile(p):
+        return {}
+    raw, es, hdr = archive(p)
+    items = [(name, raw[off:off + size]) for name, off, size in es]
+    want = {}                                         # definition name -> (team id, kind)
+    for tid in drawn:
+        stem = kit_key(tid)[1]
+        for kind in REAL_VAR:
+            want["%s%s.bin" % (stem, kind)] = (tid, kind)
+    pre = read_kit_sources(os.path.join(drawn[tid][0], REAL_VAR[kind]) for n, _b in items if n in want
+                           for tid, kind in [want[n]])
+    dressed, new, files = {}, [], {}
+    for name, blob in items:
+        if name in want:
+            tid, kind = want[name]
+            nb, did = drawn_blob(blob, tid, kind, drawn[tid][0], pre)
+            if did:
+                dressed[tid] = drawn[tid][1]
+                blob = nb
+                one = os.path.join(tdir, str(kit_key(tid)[0]), name)
+                if os.path.isfile(one):
+                    files[one] = nb
+        new.append((name, blob))
+    if not dressed:
+        return {}
+    out = repack(new, [])
+    open(p, "wb").write(pesdb.wesys_pack(out, hdr) if hdr is not None else out)
+    for f, b in files.items():
+        open(f, "wb").write(b)
+    mk = os.path.join(tdir, MENU_KITS)
+    allk = read_menu_kits(mk)
+    allk.update(dressed)
+    open(mk, "wb").write(menu_kits_text(allk))
+    return dressed
+
+
 def opt_of(argv, flag):
     return argv[argv.index(flag) + 1] if flag in argv and argv.index(flag) + 1 < len(argv) else None
 
@@ -590,6 +692,13 @@ def write(argv, root, do_list, raw, es, hdr, pairs, items=None):
         pairs, n, copied = dressed_real(pairs, real, root, same, kept, manifest)
         print("%d clubs wear their Kit Server kits in the menus too (%d textures under %s)" % (
             n, copied, os.path.join(root, TEXTURE_DIR)))
+    drawn = opt_of(argv, "--drawn")
+    dressed = {}
+    if drawn:
+        drawn = {int(k): tuple(v) for k, v in json.load(open(drawn, encoding="utf-8")).items()}
+        pairs, dressed = dressed_drawn(pairs, drawn)
+        print("%d clubs wear their drawn kits in the menus too (fl26menukits serves them from the kit library)"
+              % len(dressed))
     written, defs = 0, {}
     for (tid, _), (_, dblobs) in pairs:
         num, stem = kit_key(tid)
@@ -597,6 +706,8 @@ def write(argv, root, do_list, raw, es, hdr, pairs, items=None):
         for kind in kinds_of(dblobs):
             defs[os.path.join(d, "%s%s.bin" % (stem, kind))] = dblobs[kind]   # one name twice: the last one
             written += 1
+    if dressed:
+        defs[os.path.join(root, TEAM_DIR.replace("/", os.sep), MENU_KITS)] = menu_kits_text(dressed)
     got = pcopy.write_files(list(defs.items()), same=same, manifest=manifest)   # a few at a time (17,786 for the GigaPack)
     kept += [dst for dst, v in got.items() if v == pcopy.SAME]
     if manifest is not None:

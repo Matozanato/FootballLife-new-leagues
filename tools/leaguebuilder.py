@@ -12029,11 +12029,7 @@ def build_kits(pl, root, base, game=None, log=print, team_bin=None, same=None):
     if unipar != kits_file(base):
         log("  kits drawn on %s (the tables folder has no UniformParameter.bin beside it)" % unipar)
     import mkkits
-    ours = []                       # the clubs this Build made: their ids depend on the database (#54)
-    for p in pl["leagues"] + (pl.get("others") or []):
-        gp = game_places(p)
-        ours += [tid for k, tid in enumerate(p["teams"]) if k not in gp]
-        ours += [g["swap_id"] for g in gp.values() if isinstance(g.get("swap"), dict) and g.get("swap_id")]
+    ours = our_clubs(pl)            # the clubs this Build made: their ids depend on the database (#54)
     if not ours:
         return False
     args = ["mkkits.py", "--team-bin", team_bin or os.path.join(root, "common", "etc", "pesdb", "Team.bin"),
@@ -12087,28 +12083,107 @@ def build_kits(pl, root, base, game=None, log=print, team_bin=None, same=None):
     nothird = no_third(pl, ours, real, game)
     if nothird:
         args += ["--no-third", ",".join(map(str, sorted(nothird)))]
-    rj = None
+    rj = dj = None
     if real:
         rj = os.path.join(root, "kit-real.json.tmp")
         json.dump(real, open(rj, "w", encoding="utf-8"))
         args += ["--real", rj]
+    # the clubs wearing a kit Mod Studio drew: their definitions name its files, fl26menukits serves them
+    drawn = drawn_kit_folders(pl, game, set(ours) - set(real))
+    if drawn:
+        dj = os.path.join(root, "kit-drawn.json.tmp")
+        json.dump(drawn, open(dj, "w", encoding="utf-8"))
+        args += ["--drawn", dj]
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
         rc = mkkits.build(args)
     if colours:
         os.remove(cj)
-    if rj:
-        os.remove(rj)
+    for f in (rj, dj):
+        if f:
+            os.remove(f)
     if rc:
         raise BuildError("kits: %s" % buf.getvalue())
     log("  kits: " + next((l.strip() for l in buf.getvalue().splitlines() if l.startswith("wrote") and "kit" in l), "written"))
     for l in buf.getvalue().splitlines():      # other mods' kits laid in, said (alessandroo 23.11.)
         if "laid over the game's" in l or "entries, " in l and "not in the game's" in l:
             log("  kits: " + l.strip())
-    said = next((l.strip() for l in buf.getvalue().splitlines() if "in the menus too" in l), None)
-    if said:
-        log("  kits: " + said)
+    for l in buf.getvalue().splitlines():
+        if "in the menus too" in l:
+            log("  kits: " + l.strip())
     return True
+
+
+def our_clubs(pl):
+    """the team ids of the clubs a Build makes kits for: the new clubs, and the clubs put in place of
+    one of the game"""
+    ours = []
+    for p in pl["leagues"] + (pl.get("others") or []):
+        gp = game_places(p)
+        ours += [tid for k, tid in enumerate(p["teams"]) if k not in gp]
+        ours += [g["swap_id"] for g in gp.values() if isinstance(g.get("swap"), dict) and g.get("swap_id")]
+    return ours
+
+
+def drawn_kit_folders(pl, game, only):
+    """{team id: [folder, folder within the kit library]} of the clubs of `only` whose kit Mod Studio
+    drew (lbservers, kitmaker.txt) is in the kit library now, with its first kit's texture: the world's
+    folder of the club (lbservers.made_rel). A club whose map.txt line in effect names another folder
+    (a kit of yours) is left out: its kit in the menus stays the lent one, as before"""
+    try:
+        import lbservers
+        sider = siderdir.find(game) if game else ""
+        if not sider or not os.path.isdir(sider):
+            return {}
+        klib = lbservers.libs(sider)[0]
+        w = lbservers.safe(pl.get("world") or "FL26 world")
+        served = None
+        out = {}
+        for p in pl["leagues"] + (pl.get("others") or []):
+            folders = p.get("kit_folders") or []
+            for k, tid in enumerate(p["teams"]):
+                if tid is None or int(tid) not in only or (k < len(folders) and folders[k]):
+                    continue
+                rel = lbservers.made_rel(pl, w, p.get("name") or "Other clubs", k)
+                d = lbservers.disk_path(sider, klib, rel)
+                if not (os.path.isfile(os.path.join(d, "kitmaker.txt"))
+                        and os.path.isfile(os.path.join(d, "p1", "u%dp1.ftex" % int(tid)))):
+                    continue
+                if served is None:
+                    served = served_kits(game)
+                s = served.get(int(tid))
+                if s and os.path.normcase(os.path.abspath(s)) != os.path.normcase(os.path.abspath(d)):
+                    continue
+                out[int(tid)] = [d, rel]
+        return out
+    except (OSError, ValueError, TypeError, IndexError, KeyError):
+        return {}
+
+
+def menu_kits_drawn(built, root, game, log=print):
+    """after a Switch on: the clubs whose kits it drew just now (lbservers.DRAWN_NOW) and the Build
+    before it could not dress (a new world's first Build: the kits are drawn at its Switch on) get
+    their definitions dressed in the world (mkkits.serve_in_world)"""
+    import lbservers, mkkits
+    now = set(lbservers.DRAWN_NOW)
+    if not now:
+        return 0
+    have = mkkits.read_menu_kits(os.path.join(root, mkkits.TEAM_DIR.replace("/", os.sep), mkkits.MENU_KITS))
+    want = now - set(have)
+    if not want:
+        return 0
+    real = real_kit_folders(built, game)
+    drawn = drawn_kit_folders(built, game, want & set(our_clubs(built)) - set(real))
+    if not drawn:
+        return 0
+    try:
+        n = len(mkkits.serve_in_world(root, drawn))
+    except (OSError, ValueError, struct.error) as e:
+        log("kits: the kits drawn just now not put in the menus (%s); the next Build does it" % e)
+        return 0
+    if n:
+        log("kits: %d club(s) whose kits were drawn just now wear them in the menus too" % n)
+    return n
 
 
 def served_kits(game):
@@ -13333,6 +13408,7 @@ def switch_on(world, game, log=print, redraw=False):
             import lbstadiums, lbservers
             lbstadiums.write(built, siderdir.find(game), log, lbstadiums.load_edits(root))
             lbservers.write(built, siderdir.find(game), log, root, redraw=redraw)
+            menu_kits_drawn(built, root, game, log)
             noted = redraw
     mods = os.path.join(root, "modules")
     regnames_for_exe(root, game, log)

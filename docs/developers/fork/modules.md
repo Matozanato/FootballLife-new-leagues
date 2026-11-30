@@ -24,8 +24,8 @@ fl26catlist, fl26swiss, fl26augseason, fl26lateguards, fl26seasonend
 ```
 
 - **Bundles.** `fl26guards` is `fl26nullguard`, `2`, `4`, `5`, `7`, `8`, `9` and `10`.
-  `fl26lateguards` is `fl26superguard`, `fl26resultsguard`, `fl26ctlguard` and
-  `fl26kitguard`. Each part stays its own file in `sider/`, so read and change those files,
+  `fl26lateguards` is `fl26superguard`, `fl26resultsguard`, `fl26ctlguard`,
+  `fl26kitguard` and `fl26menukits`. Each part stays its own file in `sider/`, so read and change those files,
   not the bundle. `lbpack.bundle()` runs each part's chunk in a function of its own, and the
   bundle's `init` calls the parts' `init` in order. Sider's Lua has **no `pcall`**: a part
   whose `init` raises an error stops the parts after it. That is why the oldest, most tried
@@ -82,6 +82,7 @@ Sider's Lua also has no `debug` or `rawget`. Check every value before you index 
 | `fl26resultsguard` | `fl26lateguards` | keeps an empty matchday results list from ending the game |
 | `fl26ctlguard` | `fl26lateguards` | after a club change, gives the old club back to the computer |
 | `fl26kitguard` | `fl26lateguards` | the Kit Server's goalkeeper pick on a club with no kit of the game |
+| `fl26menukits` | `fl26lateguards` | serves the textures of the kits Mod Studio drew from the kit library, so the Master League menus show a new club's drawn kit before its first match (the Build's definitions name them, `fl26menukits.txt` beside them says where each club's folder is) |
 | `fl26cine` | itself | the cinematics of our finals: every file of a final's match from the folder of `content\cinematics` its world-file `cine` line names (Mod Studio's `cinematics`); loads before `common\cinematics.lua` (`leaguebuilder.cine_place`), out of the block of ours |
 | `fl26seasonend` | itself | lets the season-end step run for our leagues (and the French and Italian chains) |
 

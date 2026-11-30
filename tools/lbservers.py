@@ -415,6 +415,7 @@ def _stamps(words, away, crest, numbers, lib=None, drawing=DRAWING, seed=None, t
 
 
 _MASK_SIZE = []
+DRAWN_NOW = set()                         # the team ids whose kits the last write() drew (leaguebuilder.menu_kits_drawn)
 _DRAWN = {}                               # _drawing's answers, made again at each write() (B-perf 30.11.2026)
 
 
@@ -1470,6 +1471,7 @@ def write(pl, sider, log=print, root=None, redraw=False):
     every other new club with colours or a crest (root: the world's folder, for the crests);
     (kits, scoreboards) written. redraw: a Build's, kits of an older drawing drawn again (B213)"""
     _DRAWN.clear()                       # the kits planned are worked out again for this write
+    DRAWN_NOW.clear()
     kits, boards = wanted(pl)
     world = safe(pl.get("world") or "FL26 world")
     wroot = root                         # the loop below takes the name `root` for a library's folder
@@ -1617,6 +1619,8 @@ def write(pl, sider, log=print, root=None, redraw=False):
                     log("  kit of %s: not made (%s)" % (rel, e))
                     continue
                 new += drawn
+                if drawn:
+                    DRAWN_NOW.add(int(tid))
                 if drawn and new % 50 == 0:          # B104: a long drawing says how far it is
                     log("kits drawn from colours and crests: %d so far (of at most %d)" % (new, len(make)))
                 mine.append((tid, '%d, "%s"   %s %s/%d made' % (tid, rel, TAG, league, k)))

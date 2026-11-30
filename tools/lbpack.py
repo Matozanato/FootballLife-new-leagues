@@ -66,7 +66,8 @@ BUNDLES = {
                    "fl26nullguard14",   # B475: cup bracket of a size the game has no bye list for
                    "fl26nullguard15",   # B491: BAL season end, a player key missing from the map
                    "fl26nullguard16"],  # B513: BAL, a cup fixture with a side to be decided simulated (Copa Chile)
-    "fl26lateguards": ["fl26superguard", "fl26resultsguard", "fl26ctlguard", "fl26kitguard"],
+    "fl26lateguards": ["fl26superguard", "fl26resultsguard", "fl26ctlguard", "fl26kitguard",
+                       "fl26menukits"],     # B175 for drawn kits (30.11.2026): last, it only serves files
 }
 # FL 2027's own copy of a module, shipped as <module>.fl27.lua beside it: Install modules puts it in
 # under the module's name in an FL_2027.exe folder (leaguebuilder.shipped_source). The limits set

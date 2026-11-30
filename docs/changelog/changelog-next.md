@@ -5,6 +5,12 @@ released; until then this page only collects what is done and tested.
 
 ## Fixed
 
+- **New clubs wear their own drawn kit in the Master League menus too** (Team info, Player info,
+  player search), not another club's until their first match (Michele Buonocunto, GigaPack). The
+  Build now names the files of the kit Mod Studio drew for the club, and the new part
+  `fl26menukits` of `fl26lateguards.lua` serves them from the kit library, nothing copied. A new
+  world gets it at its first Build too: the kits drawn when it is switched on are put in the menus
+  right after. A world from a zip gets it when made editable and built, or with its next version.
 - **Players added to a club keep their ids when one of them is taken out, also in a world made
   editable from a zip** (the GigaPack). Taking out a copy moved every copy after it onto the id of
   the one before (faces, portraits and careers on the wrong player). Now each keeps his own id, and
