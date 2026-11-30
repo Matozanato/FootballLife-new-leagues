@@ -5758,7 +5758,7 @@ class NewLeagues(BuilderPage):
         if got:
             self.say(_("%d clubs of %s have their NewLife squads again: %s.") % (len(got), name, ", ".join(got)), "ok")
         if len(got) < len(places):
-            self.nl_missing(name, N.emptied(self.project.recipe, L, start))
+            self.nl_missing(name, N.emptied(self.project.recipe, L, min(places)))
 
     def nl_missing(self, name, places):
         if places:
