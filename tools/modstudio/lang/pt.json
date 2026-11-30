@@ -1,5 +1,13 @@
 {
  "text": {
+  "Original": "Original",
+  "Others": "Outros",
+  "Unknown country": "País desconhecido",
+  "No matches": "Nenhum resultado",
+  "Select club": "Selecionar clube",
+  "Previous league": "Liga anterior",
+  "Next league": "Próxima liga",
+  "League source": "Origem da liga",
   "Configuration summary": "Resumo da configuração",
   "Previous": "Anterior",
   "Save changes before opening the previous league.": "Salva as alterações antes de abrir a liga anterior.",

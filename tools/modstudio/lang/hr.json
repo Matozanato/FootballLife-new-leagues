@@ -1,5 +1,13 @@
 {
  "text": {
+  "Original": "Izvorno",
+  "Others": "Ostalo",
+  "Unknown country": "Nepoznata zemlja",
+  "No matches": "Nema rezultata",
+  "Select club": "Odaberi klub",
+  "Previous league": "Prethodna liga",
+  "Next league": "Sljedeća liga",
+  "League source": "Podrijetlo lige",
   "Configuration summary": "Sažetak postavki",
   "Previous": "Prethodna",
   "Save changes before opening the previous league.": "Sprema promjene prije otvaranja prethodne lige.",

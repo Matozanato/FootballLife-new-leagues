@@ -28,6 +28,7 @@ from .. import access
 from .. import apart
 from .. import filecache, gamecrest
 from ..i18n import _, tr
+from ..pickers import LeaguePicker, recipe_league_choices
 from ..competition_catalog import CONFEDERATIONS, set_modern_mode, MODERN_WARNING
 from .. import qualification_data as Q
 from ..backups import snapshot
@@ -5358,10 +5359,10 @@ class NewClubs(BuilderPage):
                     "The order of this league's clubs in Select Team (A-Z without it); FL 2027 only")])
         top = QHBoxLayout()
         top.addWidget(QLabel(_("League")))
-        self.combo = QComboBox()
+        self.combo = LeaguePicker()
         self.combo.setMinimumWidth(260)
         self.combo.currentIndexChanged.connect(lambda *_a: self.show_clubs())
-        top.addWidget(self.combo)
+        top.addLayout(self.combo.navigation_layout())
         top.addStretch(1)
         self.outer.addLayout(top)
         self.tree = QTreeWidget()
@@ -5385,16 +5386,11 @@ class NewClubs(BuilderPage):
         self.refresh()
 
     def refresh(self):
-        names = [L["name"] for L in self.project.recipe["leagues"]]
-        cur = self.combo.currentText()
-        self.combo.blockSignals(True)
-        self.combo.clear()
-        self.combo.addItems(names)
-        if cur in names:
-            self.combo.setCurrentText(cur)
-        self.combo.blockSignals(False)
+        leagues = recipe_league_choices(self.project, lambda name: name)
+        self.combo.set_choices(leagues)
+        self.combo.set_flag_source(self.app.game, self.project, leagues)
         self.show_clubs()
-        if not names:
+        if not leagues:
             self.say(_("No new leagues yet: add one on the Leagues page."), "warn")
         elif self.project.base is not None:
             self.say("")

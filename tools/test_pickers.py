@@ -1,0 +1,212 @@
+"""Offline picker and page-integration regressions with small fixtures."""
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QImage
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QDialogButtonBox, QVBoxLayout, QWidget
+
+from modstudio import i18n, pickers
+from modstudio.pages.builder import NewClubs
+from modstudio.pages.players import Players
+from modstudio.pickers import ClubChoice, ClubPicker, ClubPickerDialog, LeagueChoice, LeaguePicker
+from modstudio.project import NATIONAL, OTHERS, Project
+
+qa = QApplication.instance() or QApplication([])
+
+
+class PickerTests(unittest.TestCase):
+    def host(self, picker):
+        window = QWidget()
+        layout = QVBoxLayout(window)
+        if isinstance(picker, LeaguePicker):
+            layout.addLayout(picker.navigation_layout())
+        else:
+            layout.addWidget(picker)
+        window.show()
+        self.addCleanup(window.close)
+        self.addCleanup(picker.hidePopup)
+        qa.processEvents()
+        return window
+
+    def test_league_groups_navigation_filters_and_refresh(self):
+        picker = LeaguePicker()
+        self.host(picker)
+        b = LeagueChoice(("new", "B"), "B added", "England")
+        c = LeagueChoice(("new", "C"), "C added", "Usa")
+        a = LeagueChoice(("game", 18), "A original", "England", True)
+        other = LeagueChoice(("game", OTHERS), "Other clubs (no league)", original=True, special=True)
+        picker.set_choices([b, c, a, other])
+        self.assertEqual(picker.panel.visible_keys, [b.key, a.key, c.key, other.key])
+        self.assertEqual(picker.currentData(), b.key)
+        self.assertFalse(picker.previous.isEnabled())
+        picker.following.click()
+        self.assertEqual(picker.currentData(), a.key)
+        QTest.keyClick(picker, Qt.Key_Down)
+        self.assertEqual(picker.currentData(), c.key)
+        picker.set_choices([other, c, b, a])
+        self.assertEqual(picker.currentData(), c.key)
+
+        QTest.mouseClick(picker, Qt.LeftButton)
+        qa.processEvents()
+        self.assertTrue(picker.popup.isVisible())
+        self.assertLessEqual(picker.popup.height(), 340)
+        picker.panel.search.setText("United States")
+        self.assertEqual(picker.panel.visible_keys, [c.key])
+        self.assertFalse(picker.following.isEnabled())
+        self.assertFalse(picker.previous.isEnabled())
+        picker.panel.search.clear()
+        picker.panel.source.setCurrentIndex(2)
+        self.assertEqual(picker.panel.visible_keys, [other.key, a.key])
+        self.assertEqual(picker.panel.view.topLevelItem(0).text(0), "Others")
+        self.assertFalse(picker.panel.view.topLevelItem(0).flags() & Qt.ItemIsSelectable)
+        QTest.keyClick(picker.panel.search, Qt.Key_Down)
+        QTest.keyClick(picker.panel.view, Qt.Key_Return)
+        self.assertEqual(picker.currentData(), a.key)
+        self.assertFalse(picker.popup.isVisible())
+        self.assertFalse(picker.following.isEnabled())
+        picker.previous.click()
+        self.assertEqual(picker.currentData(), other.key)
+        picker.showPopup()
+        picker.panel.search.setText("no results")
+        QTest.keyClick(picker.panel.search, Qt.Key_Escape)
+        self.assertEqual(picker.currentData(), other.key)
+        self.assertFalse(picker.popup.isVisible())
+
+    def test_flag_on_country_heading_with_a_custom_picture(self):
+        picker = LeaguePicker()
+        self.host(picker)
+        project = Project(None)
+        choice = LeagueChoice("first", "First", "England")
+        with TemporaryDirectory() as tmp:
+            path = str(Path(tmp) / "flag.png")
+            image = QImage(30, 18, QImage.Format_RGB32)
+            image.fill(Qt.green)
+            self.assertTrue(image.save(path))
+            project.recipe["leagues"] = [{"name": choice.name, "country": choice.country, "flag": path}]
+            picker.set_choices([choice])
+            picker.set_flag_source(SimpleNamespace(), project, [choice])
+            with patch.object(pickers, "run_job", side_effect=lambda job, ready: ready(job(None))):
+                picker.showPopup()
+            self.assertFalse(picker.panel.groups["England"].icon(0).isNull())
+
+    def test_compact_club_search_stays_scrollable_and_keeps_ids(self):
+        picker = ClubPicker()
+        self.host(picker)
+        added = ClubChoice("League/4", "Águila", "AGU", 80000)
+        original = ClubChoice("1207", "United", "UTD", 1207, True)
+        entries = [added, original] + [ClubChoice(str(i), "Club %d" % i) for i in range(200, 500)]
+        picker.set_choices(entries)
+        picker.showPopup()
+        qa.processEvents()
+        self.assertLessEqual(picker.popup.height(), 310)
+        self.assertGreater(picker.panel.view.verticalScrollBar().maximum(), 0)
+        for query in ("Aguila", "AGU", "#80000"):
+            picker.panel.search.setText(query)
+            self.assertEqual(picker.panel.model.rows, [added])
+        picker.panel.search.setText("UTD")
+        QTest.keyClick(picker.panel.search, Qt.Key_Return)
+        self.assertEqual(picker.currentData(), "1207")
+        self.assertFalse(picker.popup.isVisible())
+        picker.set_choices([original, added])
+        self.assertEqual(picker.currentData(), "1207")
+        self.assertEqual(picker.panel.model.data(picker.panel.model.index(0, 3)), "Original")
+
+    def test_global_filters_pick_the_right_club_with_duplicate_names(self):
+        a = ClubChoice("First/0", "United", "UTD", country="England", league="First", league_key=("new", "First"))
+        b = ClubChoice("70", "United", "UTD", 70, True, "Chile", "Second", ("game", 23))
+        dialog = ClubPickerDialog(None, [a, b])
+        self.addCleanup(dialog.close)
+        dialog.panel.search.setText("UTD")
+        dialog.panel.country.setText("chile")
+        dialog.panel.league.setText("first")
+        self.assertEqual(dialog.panel.model.rows, [])
+        buttons = dialog.findChild(QDialogButtonBox)
+        self.assertFalse(buttons.button(QDialogButtonBox.Ok).isEnabled())
+        dialog.panel.league.setText("second")
+        self.assertEqual(dialog.panel.model.rows, [b])
+        buttons.button(QDialogButtonBox.Ok).click()
+        self.assertEqual(dialog.choice, b)
+
+    def test_pages_keep_their_eligibility_and_route_original_and_added_ids(self):
+        p = Project(None)
+        p.base = "offline-tables"
+        p.countries = ["England", "Chile"]
+        p.game_cl = {10: ("Original reserve", "RES"), 12: ("Original City", "CTY"),
+                     14: ("No league", "NLG"), 99: ("England", "ENG")}
+        p.game_lgs = [(42, 17, "Original", [10, 12])]
+        p.game_other = [14]
+        p.game_nat = [99]
+        p.squads = lambda: None
+        p.recipe["leagues"] = [
+            {"name": "Added", "clubs": 4, "country": "Chile", "club_names": ["Same", "Same", "Missing", "Fourth"],
+             "club_abbrs": ["FST", "SEC"], "club_ids": [80001],
+             "game_clubs": [{"at": 2, "id": 777}, {"at": 3, "id": 10}]},
+            {"name": "Other New Clubs", "clubs": 1, "country": "England", "others": "europe"},
+        ]
+        p.edits("leagues")["42"] = {"name": "Renamed original"}
+        p.edits("clubs")["10"] = {"name": "Renamed reserve", "abbr": "RNR"}
+        app = SimpleNamespace(project=p, game=SimpleNamespace(ok=lambda: False, folder=""), pages={},
+                              page=lambda _: None, open_page=lambda _: None, say=lambda *_: None)
+        page = Players(app)
+        clubs = NewClubs(app)
+        self.addCleanup(page.close)
+        self.addCleanup(clubs.close)
+        with patch.object(pickers.B, "game_league_countries", return_value={42: "England"}):
+            page.fill_leagues()
+        self.assertEqual(page.lg.currentData(), ("new", "Added"))
+        self.assertEqual(set(page.league_choices),
+                         {("new", "Added"), ("new", "Other New Clubs"), ("game", 42),
+                          ("game", NATIONAL), ("game", OTHERS)})
+        self.assertEqual(page.league_choices[("game", 42)].name, "Renamed original")
+        self.assertEqual(page.league_choices[("game", 42)].country, "England")
+        self.assertEqual([x.key for x in page.cl.panel.model.rows], ["Added/0", "Added/1", "10"])
+        self.assertEqual(page.cl.panel.model.rows[0].team_id, 80001)
+        self.assertEqual(page.cl.panel.model.rows[-1].short_name, "RNR")
+        page.show_club("Added/1")
+        page.fill_leagues()
+        self.assertEqual(page.club, "Added/1")
+        matches = [x for x in page.global_club_choices() if x.key == "10"]
+        self.assertEqual([x.league_key for x in matches], [("new", "Added"), ("game", 42)])
+        self.assertEqual(matches[0].name, "Renamed reserve")
+        with patch.object(ClubPickerDialog, "exec", lambda dialog: (dialog.choose(matches[0]), dialog.result())[1]):
+            page.find_club()
+        self.assertEqual(page.lg.currentData(), ("new", "Added"))
+        self.assertEqual(page.club, "10")
+        page.show_club("14")
+        self.assertEqual(page.lg.currentData(), ("game", OTHERS))
+        self.assertEqual(page.club, "14")
+        clubs.refresh()
+        self.assertEqual(clubs.combo.count(), 2)
+        self.assertTrue(clubs.combo.panel.source.isHidden())
+        clubs.combo.setCurrentText("Other New Clubs")
+        clubs.refresh()
+        self.assertEqual(clubs.league()["name"], "Other New Clubs")
+        page.show_club("Added/1")
+        clubs.combo.setCurrentText("Added")
+        p.recipe["leagues"][0]["name"] = "Renamed added"
+        p.rename_league("Added", "Renamed added")
+        page.fill_leagues()
+        clubs.refresh()
+        self.assertEqual(page.lg.currentData(), ("new", "Renamed added"))
+        self.assertEqual(page.club, "Renamed added/1")
+        self.assertEqual(clubs.league()["name"], "Renamed added")
+
+    def test_picker_labels_are_localized(self):
+        self.addCleanup(i18n.set_language, "en")
+        for language in ("es", "fr", "hr", "pt"):
+            i18n.set_language(language)
+            picker = LeaguePicker()
+            self.assertNotEqual(picker.following.toolTip(), "Next league")
+            self.assertNotEqual(picker.panel.source.accessibleName(), "League source")
+            self.assertNotEqual(ClubPickerDialog(None, []).windowTitle(), "Select club")
+
+
+if __name__ == "__main__":
+    unittest.main()

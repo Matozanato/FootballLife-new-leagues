@@ -2,9 +2,9 @@
 field of each player.  Changes go into the recipe (lbplayers.py) and into the world at Build."""
 import os
 
-from PySide6.QtCore import Qt, QStringListModel
+from PySide6.QtCore import Qt, QSignalBlocker
 from PySide6.QtGui import QBrush, QColor, QFont
-from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QCompleter, QFileDialog, QFormLayout, QGridLayout,
+from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QFileDialog, QFormLayout, QGridLayout,
                                QHBoxLayout, QInputDialog, QLabel, QLineEdit, QPushButton, QScrollArea,
                                QSpinBox, QSplitter, QTabWidget, QTreeWidget, QTreeWidgetItem,
                                QVBoxLayout, QWidget)
@@ -12,8 +12,10 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QComplet
 import lbplayers as P
 import leaguebuilder as B
 import playeredit as E
-from .. import theme
+from .. import filecache, theme
 from ..i18n import _, tr
+from ..pickers import ClubChoice, ClubPicker, ClubPickerDialog, LeagueChoice, LeaguePicker, recipe_league_choices
+from ..project import built_team_ids
 from ..ui import hint, row, ask, error, info, section, run_job, denied
 from .builder import BuilderPage
 
@@ -34,6 +36,9 @@ class Players(BuilderPage):
         self.rows = []                 # the club's players as they are, before changes
         self.cur = None                # key of the player in the inspector
         self._filling = False
+        self.league_choices = {}
+        self.league_countries = None
+        self.club_countries = None
         self.action("Best eleven", self.best_eleven, tip="Put the strongest player for each place of the "
                     "club's formation at the top of the squad order")
         # 0.2.4: one button in sight, the rest in More (the poll: too many buttons at the top)
@@ -54,12 +59,12 @@ class Players(BuilderPage):
 
         pick = QHBoxLayout()
         pick.addWidget(QLabel(_("League")))
-        self.lg = QComboBox()
+        self.lg = LeaguePicker()
         self.lg.setMinimumWidth(170)       # 0.2.4: the row fits the window's usual 1080 width
         self.lg.currentIndexChanged.connect(self.fill_clubs)
-        pick.addWidget(self.lg)
+        pick.addLayout(self.lg.navigation_layout())
         pick.addWidget(QLabel(_("Club")))
-        self.cl = QComboBox()
+        self.cl = ClubPicker()
         self.cl.setMinimumWidth(190)
         self.cl.currentIndexChanged.connect(self.club_picked)
         pick.addWidget(self.cl)
@@ -68,15 +73,8 @@ class Players(BuilderPage):
         self.club_id.setFixedWidth(90)
         self.club_id.editingFinished.connect(self.set_club_id)
         pick.addWidget(self.club_id)
-        self.find = QLineEdit()
-        self.find.setPlaceholderText(_("Find a club..."))
-        self.find.setMinimumWidth(120)
-        self.find.setMaximumWidth(220)
-        self.completer = QCompleter()
-        self.completer.setCaseSensitivity(Qt.CaseInsensitive)
-        self.completer.setFilterMode(Qt.MatchContains)
-        self.completer.activated.connect(self.found)
-        self.find.setCompleter(self.completer)
+        self.find = QPushButton(_("Find a club..."))
+        self.find.clicked.connect(self.find_club)
         pick.addWidget(self.find)
         pick.addStretch(1)
         self.outer.addLayout(pick)
@@ -387,26 +385,30 @@ class Players(BuilderPage):
     def fill_leagues(self):
         P_ = self.project
         self.stale = False
-        keep = self.lg.currentData()
-        self.lg.blockSignals(True)
-        self.lg.clear()
-        for L in P_.recipe["leagues"]:
-            self.lg.addItem("★ " + L["name"], ("new", L["name"]))
-        for rid, cid, name, teams in P_.game_lgs:
-            e = P_.edits("leagues").get(str(rid), {})
-            self.lg.addItem(e.get("name", name), ("game", rid))
+        if self.league_countries is None or self.league_countries[:2] != (P_.base, id(P_.game_lgs)):
+            try:
+                countries = B.game_league_countries(P_.base, P_.game_lgs) if P_.base else {}
+            except (OSError, ValueError, SystemExit):
+                countries = {}
+            self.league_countries = (P_.base, id(P_.game_lgs), countries)
+        countries = self.league_countries[2]
+        choices = recipe_league_choices(P_, lambda name: ("new", name))
+        league_edits = P_.edits("leagues")
+        for rid, _cid, name, _teams in P_.game_lgs:
+            name = league_edits.get(str(rid), {}).get("name", name)
+            choices.append(LeagueChoice(("game", rid), name, countries.get(rid, ""), original=True))
         for gid, name, teams in P_.game_groups():   # the game's "Others" sections
-            self.lg.addItem("%s  (%d)" % (name, len(teams)), ("game", gid))
-        i = next((n for n in range(self.lg.count()) if self.lg.itemData(n) == keep), -1) if keep else -1
-        self.lg.setCurrentIndex(max(0, i))
-        self.lg.blockSignals(False)
-        names = []
-        for L in P_.recipe["leagues"]:
-            for k, n in enumerate(self.new_names(L)):
-                names.append("%s  —  %s" % (n, L["name"]))
-        for tid, (n, a) in sorted(P_.game_cl.items(), key=lambda x: x[1][0]):
-            names.append("%s  —  #%d" % (self.game_name(tid), tid))
-        self.completer.setModel(QStringListModel(names, self))
+            choices.append(LeagueChoice(("game", gid), "%s  (%d)" % (name, len(teams)),
+                                        original=True, special=True))
+        self.league_choices = {choice.key: choice for choice in choices}
+        previous = self.lg.currentData()
+        self.lg.set_choices(choices)
+        current = self.league_choices.get(self.lg.currentData())
+        if current and previous in current.former_keys and self.club and not self.club.isdigit():
+            name, _, place = self.club.rpartition("/")
+            if name == previous[1]:
+                self.club = P.new_key(current.name, int(place))
+        self.lg.set_flag_source(self.app.game, P_, choices)
         self.fill_clubs()
 
     def new_names(self, L):
@@ -419,33 +421,94 @@ class Players(BuilderPage):
         return e.get("name") or self.project.game_cl.get(tid, ("?", ""))[0]
 
     def fill_clubs(self):
-        d = self.lg.currentData()
-        keep = self.club
-        self.cl.blockSignals(True)
-        self.cl.clear()
-        if d and d[0] == "new":
-            L = self.project.league(d[1])
+        key = self.lg.currentData()
+        league = self.league_choices.get(key)
+        choices = []
+        if league is not None and key[0] == "new":
+            L = self.project.league(key[1])
             if L:
-                # a place a club of the game has: that club, not a club of ours with numbered players
-                # (B324, Risto 05.11.); one the game has not got is left out
-                game = {int(e.get("at", -1)): int(e["id"]) for e in L.get("game_clubs") or []}
-                for k, n in enumerate(self.new_names(L)):
-                    if k in game:
-                        if game[k] in self.project.game_cl:
-                            self.cl.addItem(self.game_name(game[k]), str(game[k]))
-                        continue
-                    self.cl.addItem(n, P.new_key(L["name"], k))
-        elif d:
-            teams = next((t for r, c, n, t in self.project.game_lgs if r == d[1]), None)
+                choices = self.added_league_clubs(L, league, self.built_club_leagues())
+        elif league is not None:
+            teams = next((t for r, c, n, t in self.project.game_lgs if r == key[1]), None)
             if teams is None:
-                teams = next((t for g, n, t in self.project.game_groups() if g == d[1]), [])
-            for tid in teams:
-                if tid in self.project.game_cl:
-                    self.cl.addItem(self.game_name(tid), str(tid))
-        i = self.cl.findData(keep) if keep else -1
-        self.cl.setCurrentIndex(max(0, i))
-        self.cl.blockSignals(False)
+                teams = next((t for g, n, t in self.project.game_groups() if g == key[1]), [])
+            choices = [self.original_club(tid, league) for tid in teams if tid in self.project.game_cl]
+        self.cl.set_choices(choices, self.club)
+        self.find.setEnabled(bool(self.league_choices or self.project.game_cl))
         self.club_picked()
+
+    def original_club(self, tid, league=None, country=""):
+        name, short = self.project.game_cl[tid]
+        edit = self.project.edits("clubs").get(str(tid), {})
+        return ClubChoice(str(tid), edit.get("name") or name, edit.get("abbr") or short, tid, True,
+                          country or (league.country if league else ""), league.name if league else "",
+                          league.key if league else None)
+
+    def built_club_leagues(self):
+        # Read IDs from an already loaded plan. Opening a picker must not load a world plan from disk.
+        root = getattr(self.app.game, "livecpk_dir", None)
+        world = self.project.recipe.get("world")
+        if not root or not world:
+            return {}
+        held = filecache.json_kept(os.path.join(root, world, "leaguebuilder-plan.json"))
+        if not held or not isinstance(held[0], dict):
+            return {}
+        return {league["name"]: league for league in (held[0].get("leagues") or [])
+                if isinstance(league, dict) and "name" in league}
+
+    def added_league_clubs(self, L, league, built, countries=None):
+        countries = countries or {}
+        placed = {int(entry.get("at", -1)): int(entry["id"]) for entry in L.get("game_clubs") or []}
+        short = L.get("club_abbrs") or []
+        pinned = L.get("club_ids") or []
+        newlife = (L.get("newlife") or {}).get("clubs") or []
+        newlife_ids = self.project.recipe.get("newlife_ids") or {}
+        plan = next((built[n] for n in [L["name"], *reversed(L.get("built_as") or [])] if n in built), {})
+        previous = built_team_ids(plan, L.get("club_names") or [], L["clubs"])
+        choices = []
+        for k, name in enumerate(self.new_names(L)):
+            if k in placed:
+                # A moved original keeps its real ID. Clubs absent in this game edition stay out.
+                if placed[k] in self.project.game_cl:
+                    choices.append(self.original_club(placed[k], league, countries.get(placed[k], "")))
+                continue
+            tid = pinned[k] if k < len(pinned) else None
+            if not tid and k < len(newlife):
+                tid = newlife_ids.get(str(newlife[k]))
+            if not tid and k < len(previous):
+                tid = previous[k]
+            abbr = (short[k] or "") if k < len(short) else ""
+            choices.append(ClubChoice(P.new_key(L["name"], k), name, abbr,
+                                      tid, country=league.country, league=league.name, league_key=league.key))
+        return choices
+
+    def global_club_choices(self):
+        P_ = self.project
+        if self.club_countries is None or self.club_countries[0] != P_.base:
+            try:
+                names = {fid: name for name, fid in B.country_ids(P_.base)} if P_.base else {}
+                countries = {tid: names.get(fid, "") for tid, fid in B.club_countries(P_.base).items()} if names else {}
+            except (OSError, ValueError, SystemExit):
+                countries = {}
+            self.club_countries = (P_.base, countries)
+        countries = self.club_countries[1]
+        built = self.built_club_leagues()
+        choices = []
+        for L in P_.recipe["leagues"]:
+            league = self.league_choices.get(("new", L["name"]))
+            if league is not None:
+                choices.extend(self.added_league_clubs(L, league, built, countries))
+        memberships = {}
+        for rid, _cid, _name, teams in P_.game_lgs:
+            for tid in teams:
+                memberships.setdefault(tid, []).append(("game", rid))
+        for gid, _name, teams in P_.game_groups():
+            for tid in teams:
+                memberships.setdefault(tid, []).append(("game", gid))
+        for tid, (name, _) in sorted(P_.game_cl.items(), key=lambda row: row[1][0].casefold()):
+            for key in memberships.get(tid, [None]):
+                choices.append(self.original_club(tid, self.league_choices.get(key), countries.get(tid, "")))
+        return choices
 
     # ---- ids of the recipe's own ----
     def show_club_id(self):
@@ -598,17 +661,13 @@ class Players(BuilderPage):
         r["from"] = self.club_label(src)
         return r
 
-    def found(self, text):
-        label, _s, where = text.rpartition("  —  ")
-        if where.startswith("#") and where[1:].isdigit():
-            self.show_club(where[1:])
-        else:
-            L = self.project.league(where)
-            if L:
-                names = self.new_names(L)
-                if label in names:
-                    self.show_club(P.new_key(where, names.index(label)))
-        self.find.clear()
+    def find_club(self):
+        if self.stale or not self.lg.count():
+            self.fill_leagues()
+        dialog = ClubPickerDialog(self, self.global_club_choices(), selected=self.club)
+        if dialog.exec():
+            self.select_club(dialog.choice.key, dialog.choice.league_key)
+        dialog.deleteLater()
 
     def show_club(self, key):
         """open a club by its recipe key (other pages call this)"""
@@ -625,17 +684,18 @@ class Players(BuilderPage):
             data = ("game", rid)
         if self.lg.count() == 0 or self.stale:
             self.fill_leagues()
-        # findData does not match a Python tuple (measured: -1 for ("new", name) that is there)
-        i = next((n for n in range(self.lg.count()) if self.lg.itemData(n) == data), -1)
-        self.club = key
+        self.select_club(key, data)
+
+    def select_club(self, key, league_key):
+        i = self.lg.findData(league_key)
         if i >= 0:
-            self.lg.setCurrentIndex(i)
+            self.club = key
+            with QSignalBlocker(self.lg):
+                self.lg.setCurrentIndex(i)
+            self.lg.update_arrows()
             self.fill_clubs()
-        else:                              # a club in no league
-            self.cl.blockSignals(True)
-            self.cl.clear()
-            self.cl.addItem(self.game_name(int(key)), key)
-            self.cl.blockSignals(False)
+        elif key.isdigit() and int(key) in self.project.game_cl:   # a club in no league
+            self.cl.set_choices([self.original_club(int(key))], key)
             self.club_picked()
 
     def club_picked(self):
