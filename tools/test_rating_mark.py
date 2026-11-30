@@ -81,9 +81,10 @@ def main():
     class Page:
         set_rating = PP.Players.set_rating
     page = Page()
-    page._filling, page.club = False, "L7/3"
+    page._filling, page.club, page.cur = False, "L7/3", "77"
     m = {n: "60" for n, _b in E.ABILITIES}
     page.current_view = lambda: ("77", m, {}, False)
+    page.view = lambda: [("76", {}, {}, False), ("77", m, {}, False)]     # PR #175: the row of page.cur
     page._set = lambda n, v: None
     page.edited = lambda n, quiet=False: calls.append((n, quiet))
     page.update_row = lambda: calls.append(("row", None))
