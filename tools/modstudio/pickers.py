@@ -527,6 +527,45 @@ class ClubPicker(PopupPicker):
         self.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
         self.setMinimumContentsLength(15)
 
+    def navigation_layout(self):
+        layout = QHBoxLayout()
+        layout.setSpacing(4)
+        self.previous = QToolButton(self)
+        self.following = QToolButton(self)
+        for button, arrow, label, step in (
+            (self.previous, Qt.LeftArrow, "Previous club", -1),
+            (self.following, Qt.RightArrow, "Next club", 1),
+        ):
+            button.setArrowType(arrow)
+            button.setToolTip(_(label))
+            button.setAccessibleName(_(label))
+            button.clicked.connect(lambda checked=False, delta=step: self.step(delta))
+        layout.addWidget(self.previous)
+        layout.addWidget(self, 1)
+        layout.addWidget(self.following)
+        self.panel.filtered.connect(self.update_arrows)
+        self.currentIndexChanged.connect(self.update_arrows)
+        self.update_arrows()
+        return layout
+
+    def neighbours(self):
+        keys = [choice.key for choice in self.panel.model.rows]
+        current = self.currentData()
+        if current not in keys:
+            return None, None
+        at = keys.index(current)
+        return keys[at - 1] if at else None, keys[at + 1] if at + 1 < len(keys) else None
+
+    def update_arrows(self, *_args):
+        before, after = self.neighbours()
+        self.previous.setEnabled(before is not None)
+        self.following.setEnabled(after is not None)
+
+    def step(self, delta):
+        key = self.neighbours()[0 if delta < 0 else 1]
+        if key is not None:
+            self.setCurrentIndex(self.findData(key))
+
     def showPopup(self):
         self.panel.select(key=self.currentData())
         super().showPopup()

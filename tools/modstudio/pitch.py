@@ -42,14 +42,16 @@ class Pitch(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.places, self.names, self.mark = default_places(), {}, None
+        self.colours, self.markers = {}, {}
         self.hover, self.press, self.draggable = None, None, False
         self.setMinimumSize(220, 250)
         self.setMouseTracking(True)
 
-    def show_places(self, places, names=None, mark=None):
+    def show_places(self, places, names=None, mark=None, *, colours=None, markers=None):
         self.places = list(places) if places else default_places()
         self.names = names or {}
         self.mark = mark
+        self.colours, self.markers = colours or {}, markers or {}
         self.update()
 
     def _flat(self):
@@ -126,12 +128,14 @@ class Pitch(QWidget):
             room = min([abs(o.x() - c.x()) for m, o in enumerate(spots)
                         if m != n and abs(o.y() - c.y()) < rad + 2 * line] + [170.0]) - 6
             on = place == self.mark or place == self.hover
+            colour = self.colours.get(place)
             p.setPen(QPen(QColor("#FFFFFF" if on else "#10301A"), 2 if on else 1))
-            p.setBrush(QColor(theme.WARN if role == 0 else (theme.ACCENT if on else "#F2F5F3")))
+            p.setBrush(QColor(colour or (theme.WARN if role == 0 else (theme.ACCENT if on else "#F2F5F3"))))
             p.drawEllipse(c, rad, rad)
             p.setFont(bold)
-            p.setPen(QColor("#FFFFFF" if on or role == 0 else "#10301A"))
-            p.drawText(QRectF(c.x() - rad, c.y() - rad, 2 * rad, 2 * rad), Qt.AlignCenter, str(place))     # as the squad order counts
+            p.setPen(QColor("#FFFFFF" if not colour and (on or role == 0) else "#10301A"))
+            p.drawText(QRectF(c.x() - rad, c.y() - rad, 2 * rad, 2 * rad),
+                       Qt.AlignCenter, self.markers.get(place, str(place)))
             label = mktactics.ROLES[role]
             name = self.names.get(place)
             p.setFont(small)
