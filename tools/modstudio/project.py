@@ -5,7 +5,7 @@ Team/Competition/Player tables, unpacked once from the person's game into
 %APPDATA%\\FL26ModStudio\\tables (Settings > Unpack the game's tables), FL27's into tables27.
 """
 import bigjson
-import copy, json, os, pickle, shutil, time, zlib
+import copy, json, os, pickle, shutil, struct, time, zlib
 
 from PySide6.QtCore import QObject, Signal
 
@@ -257,6 +257,32 @@ class Project(QObject):
         """the formations a new club can take (leaguebuilder.formations), [] with no tables"""
         return B.formations(self.base) if self.base else []
 
+    def formation_reference(self, value):
+        """Describe a saved donor club ID using the first tactics copied by the builder."""
+        import mktactics
+
+        if not self.base or not str(value).isdecimal():
+            return None
+        if getattr(self, "_formation_reference_base", None) != self.base:
+            references = {}
+            try:
+                rows, forms, _headers = mktactics.read(self.base)
+                for key, club, _strategy in rows:
+                    if club not in references:
+                        references[club] = forms.get(key, (None,))[0]
+            except (OSError, ValueError, AssertionError, IndexError, struct.error):
+                pass
+            self._formation_references = references
+            self._formation_reference_base = self.base
+        club = int(value)
+        places = self._formation_references.get(club)
+        if not places or len(places) != mktactics.PLACES or any(
+                not 0 <= role < len(mktactics.ROLES) for _place, role, _depth, _width in places):
+            return None
+        name = mktactics.name_of(places)
+        club_name = self.game_cl.get(club, ("#%d" % club,))[0]
+        return {"label": "%s (%s)" % (name, club_name), "name": name, "places": places}
+
     def club_places(self, key):
         """the formation's places of a new club ("<league>/<k>"): its own, the league's, or
         None for the engine's fixed 4-2-3-1"""
@@ -266,6 +292,9 @@ class Project(QObject):
             return None
         own = list(L.get("club_formations") or [])
         want = (own[int(k)] if int(k) < len(own) else "") or L.get("formation") or ""
+        if str(want).isdecimal():
+            entry = self.formation_reference(want)
+            return entry["places"] if entry else None
         return next((e["places"] for e in self.formations() if want and e["label"] == want), None)
 
     def game_groups(self):
@@ -376,8 +405,8 @@ class Project(QObject):
         return ""
 
     # ---- recipe ----
-    def touch(self, *, separate_undo=False):
-        self._remember(separate=separate_undo)
+    def touch(self, *, separate_undo=False, where=None):
+        self._remember(where, separate=separate_undo)
         if separate_undo:
             self._snap_at = 0.0
         self.dirty = True

@@ -130,10 +130,10 @@ class PlayerWorkspaceTests(unittest.TestCase):
         self.assertIn("4 total changes", page.foot.text())
         self.assertFalse(page.copy_club_id.isEnabled())
         page.tree.setCurrentItem(self.item(page, "4"))
-        for button in (page.copy_basics_id, page.copy_header_id):
-            self.assertTrue(button.isEnabled())
-            button.click()
-            self.assertEqual(qa.clipboard().text(), "80014")
+        self.assertIn("80014", page.i_player_id.text())
+        self.assertTrue(page.copy_basics_id.isEnabled())
+        page.copy_basics_id.click()
+        self.assertEqual(qa.clipboard().text(), "80014")
         for index in (1, 0):
             page.workspace_tabs.repaint()
             tab = page.workspace_tabs.tabRect(index)
@@ -143,7 +143,7 @@ class PlayerWorkspaceTests(unittest.TestCase):
         page.cl.setCurrentIndex(page.cl.findData("First league/1"))
         self.assertIn("11 active players", page.foot.text())
         self.assertIn("0 modified players", page.foot.text())
-        self.assertFalse(page.copy_header_id.isEnabled())
+        self.assertEqual(page.i_player_id.text(), "")
         self.assertFalse(page.copy_basics_id.isEnabled())
         page.lg.setCurrentIndex(page.lg.findData(("game", 7)))
         page.copy_club_id.click()

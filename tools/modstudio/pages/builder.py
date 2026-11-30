@@ -1579,14 +1579,33 @@ class LeagueLogoField(PictureField):
 class EditorSummaryValue(QLabel):
     """Display a single line and keep the full text available for tooltips."""
 
+    def __init__(self, text="", colour=theme.SUBTLE):
+        super().__init__(text)
+        self.colour = QColor(colour)
+        self.setTextFormat(Qt.PlainText)
+
     def minimumSizeHint(self):
-        return QSize(0, super().minimumSizeHint().height())
+        return QSize(0, max(super().minimumSizeHint().height(), self.fontMetrics().height() + 2))
 
     def paintEvent(self, _event):
         painter = QPainter(self)
-        painter.setPen(QColor(theme.SUBTLE))
+        painter.setFont(self.font())
+        painter.setPen(self.colour)
         text = self.fontMetrics().elidedText(self.text(), Qt.ElideRight, self.width())
-        painter.drawText(self.rect(), Qt.AlignLeft | Qt.AlignVCenter, text)
+        metrics = painter.fontMetrics()
+        baseline = (self.height() - metrics.height()) // 2 + metrics.ascent()
+        painter.drawText(0, baseline, text)
+
+
+class LeagueSummaryRow(QPushButton):
+    def sizeHint(self):
+        hint = super().sizeHint()
+        if self.layout() is not None:
+            hint.setHeight(max(hint.height(), self.layout().minimumSize().height()))
+        return hint
+
+    def minimumSizeHint(self):
+        return self.sizeHint()
 
 
 class LeagueDialog(Dialog):
@@ -1953,13 +1972,14 @@ class LeagueDialog(Dialog):
         from ..pitch import FormationPick
         self.heading(formation, "League default")
         formation.addRow(hint(_("Individual clubs can override the league default.")))
-        self.formation = FormationPick(project.formations(), L.get("formation", ""), first=_("Automatic from each club's squad"))
+        self.formation = FormationPick(project.formations(), L.get("formation", ""),
+                                       first=_("Automatic from each club's squad"),
+                                       resolve=getattr(project, "formation_reference", None))
         self.formation.pitch.setFixedHeight(246)
         self.formation.pitch.setMaximumWidth(450)
         self.formation.layout().setAlignment(self.formation.pitch, Qt.AlignHCenter)
         formation.addRow(self.formation)
-        self.formation_note = hint("")
-        self.formation.layout().insertWidget(1, self.formation_note)
+        self.formation_note = self.formation.note
         self.formation.combo.currentIndexChanged.connect(self.formation_state)
 
         self.heading(qualification, "Domestic access")
@@ -1989,9 +2009,14 @@ class LeagueDialog(Dialog):
         self.heading(general, "Configuration summary")
         self.configuration = {}
         self.configuration_rows = {}
+        summary = QWidget()
+        rows = QVBoxLayout(summary)
+        rows.setContentsMargins(0, 0, 0, 0)
+        rows.setSpacing(0)
+        general.addRow(summary)
         for index in range(self.FORMAT, len(self.SECTIONS)):
             title = _(self.SECTIONS[index])
-            shortcut = QPushButton()
+            shortcut = LeagueSummaryRow()
             shortcut.setObjectName("configurationRow")
             shortcut.setAutoDefault(False)
             shortcut.setCursor(Qt.PointingHandCursor)
@@ -2004,22 +2029,20 @@ class LeagueDialog(Dialog):
                     background: %s; }
                 QPushButton#configurationRow:focus { border-bottom-color: %s; }
             """ % (theme.BORDER, theme.PANEL2, theme.ACCENT))
-            heading = QLabel(title)
+            heading = EditorSummaryValue(title, theme.TEXT)
             value = EditorSummaryValue()
-            value.setTextFormat(Qt.PlainText)
             value.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
-            chevron = QLabel("\u203a")
-            chevron.setStyleSheet("color: " + theme.SUBTLE)
+            chevron = EditorSummaryValue("\u203a")
+            chevron.setMinimumWidth(chevron.sizeHint().width())
             cells = QHBoxLayout(shortcut)
-            cells.setContentsMargins(7, 3, 8, 4)
+            cells.setContentsMargins(7, 5, 8, 5)
             cells.setSpacing(12)
             for cell in (heading, value, chevron):
                 cell.setAttribute(Qt.WA_TransparentForMouseEvents)
             cells.addWidget(heading)
             cells.addWidget(value, 1)
             cells.addWidget(chevron)
-            shortcut.setMinimumHeight(max(27, heading.fontMetrics().height() + 8))
-            general.addRow(shortcut)
+            rows.addWidget(shortcut)
             self.configuration[index] = value
             self.configuration_rows[index] = (shortcut, heading)
         title_width = max(heading.sizeHint().width() for _button, heading in self.configuration_rows.values())
@@ -2171,7 +2194,7 @@ class LeagueDialog(Dialog):
                    else _("Unavailable destination")] += 1
         values = (
             dot.join(format_parts), dot.join(movement) or _("None"), dot.join(cups) or _("None"),
-            dot.join(artwork) or _("Default"), self.formation.value() or _("Automatic"),
+            dot.join(artwork) or _("Default"), self.formation.display_name() if self.formation.value() else _("Automatic"),
             dot.join("%s (%d)" % (name, count) for name, count in places.items()) or _("None"),
         )
         for index, value in zip(self.configuration, values):
@@ -2701,14 +2724,6 @@ class LeagueDialog(Dialog):
         self.update_configuration()
 
     def formation_state(self, *_args):
-        selected = self.formation.value()
-        preview = any(row["label"] == selected and row["places"] for row in self.formation.formations)
-        self.formation.pitch.setVisible(not selected or preview)
-        if not selected:
-            self.formation_note.setText(_("Illustrative formation. Automatic selection varies by club squad."))
-        elif not preview:
-            self.formation_note.setText(_("This saved formation is kept. A pitch preview is unavailable in the current game tables."))
-        self.formation_note.setVisible(not selected or not preview)
         self.update_configuration()
 
     def season_changed(self, *_args):
@@ -3468,14 +3483,14 @@ class ClubDialog(Dialog):
                                        "and the Master League"))
             manager.addRow(_("Manager picture"), self.portrait)
         if formation is not None:
-            from ..pitch import FormationPick, places_of
-            first = (_("As the league (%s)") % league_formation if league_formation
+            from ..pitch import FormationPick, formation_entry
+            resolve = getattr(getattr(parent, "project", None), "formation_reference", None)
+            inherited = formation_entry(formations, league_formation, resolve)
+            inherited_name = inherited["label"] if inherited else league_formation
+            first = (_("As the league (%s)") % inherited_name if league_formation
                      else _("As the league (picked from the club's squad)"))
-            self.formation = FormationPick(formations, formation, first, places_of(formations, league_formation))
-            self.formation.combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
-            self.formation.combo.setMinimumContentsLength(16)
-            self.formation.combo.setToolTip(self.formation.combo.currentText())
-            self.formation.combo.currentTextChanged.connect(self.formation.combo.setToolTip)
+            self.formation = FormationPick(formations, formation, first, resolve=resolve, inherited=league_formation,
+                                           show_automatic_note=False)
             self.formation.pitch.setFixedHeight(200)
             caption = QLabel(_("Formation"))
             caption.setBuddy(self.formation.combo)

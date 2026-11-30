@@ -1,13 +1,14 @@
 """Players: the squad of one club -- a new club of the recipe or one of the game's -- and every
 field of each player.  Changes go into the recipe (lbplayers.py) and into the world at Build."""
 import os
+from copy import deepcopy
 
-from PySide6.QtCore import Qt, QSignalBlocker, QTimer
+from PySide6.QtCore import QEvent, QItemSelectionModel, Qt, QSignalBlocker, QTimer
 from PySide6.QtGui import QBrush, QColor
-from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComboBox, QFileDialog,
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog,
                                QFormLayout, QGridLayout, QHeaderView, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMenu,
                                QPushButton, QScrollArea, QSizePolicy, QSpinBox, QSplitter, QStackedWidget,
-                               QTabBar, QTabWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
+                               QTabBar, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 from shiboken6 import isValid
 
 import lbplayers as P
@@ -20,7 +21,8 @@ from ..pitch import Pitch, default_places
 from ..project import built_team_ids
 from ..ui import hint, row, ask, error, info, section, run_job, denied
 from .builder import BuilderPage, game_club_editor, pixmap, tier_of, world_crest, world_dir
-from .players_workspace import AdaptiveGrid, SquadTree, position_colour, rating_colour
+from .player_bulk import BulkPlayerEditor, bulk_plan, bulk_preview
+from .players_workspace import AdaptiveGrid, SquadItem, SquadTree, position_colour, rating_colour
 
 RATING = ["-", "B", "A"]          # position ratings 0 1 2, as the game's Edit mode shows them
 NEW = "+"                          # key prefix of a player added to a game club: "+0", "+1" ...
@@ -155,7 +157,7 @@ class Players(BuilderPage):
         pick.addWidget(self.club_id)
         self.copy_club_id = self.id_copy_button("Copy Team ID")
         pick.addWidget(self.copy_club_id)
-        self.find = QPushButton(_("Find a club..."))
+        self.find = QPushButton(_("Find a club in the world..."))
         self.find.clicked.connect(self.find_club)
         pick.addWidget(self.find)
         pick.addStretch(1)
@@ -182,23 +184,46 @@ class Players(BuilderPage):
         self.modified_filter = QCheckBox(_("Modified only"))
         self.modified_filter.toggled.connect(self.filter_squad)
         lv.addWidget(row(self.squad_search, self.position_filter, self.modified_filter, stretch=False))
+        self.selected_refs = set()
+        self.bulk_editor = None
         self.tree = SquadTree()
+        self.tree.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self.tree.setRootIsDecorated(False)
         self.tree.setAlternatingRowColors(True)
-        self.tree.setHeaderLabels([_("Order"), _("No."), _("Name"), _("Pos"), _("Age"), _("Rating"),
-                                   _("Foot"), _("Changed"), _("Player ID")])
+        headers = [_("Order"), _("No."), _("Name"), _("Pos"), _("Age"), _("Rating"),
+                   _("Foot"), _("Changed"), _("Player ID")]
+        self.tree.setHeaderLabels(headers)
+        for column, label in enumerate(headers):
+            self.tree.headerItem().setToolTip(column, label)
+        # Reserve room for Name when Qt's sort indicator increases section size hints.
+        self.tree.header().setProperty("_fit", True)
         self.tree.header().setStretchLastSection(False)
         self.tree.header().setStyleSheet("QHeaderView::section { padding: 6px 3px; }")
-        for c, w in enumerate((47, 32, 125, 46, 34, 45, 38, 63, 66)):
+        for c, w in enumerate((56, 32, 125, 46, 34, 45, 38, 63, 66)):
             self.tree.setColumnWidth(c, w)
         self.tree.header().setSectionResizeMode(2, QHeaderView.Stretch)
-        self.tree.currentItemChanged.connect(lambda *_a: self.inspect())
+        self.tree.sortByColumn(0, Qt.AscendingOrder)
+        self.tree.setSortingEnabled(True)
+        self.tree.itemSelectionChanged.connect(self.selection_changed)
         self.tree.setDragEnabled(True)                  # a player dragged onto the pitch
         self.tree.setDragDropMode(QAbstractItemView.DragOnly)
         self.tree.setContextMenuPolicy(Qt.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self.copy_player_id)
         self.tree.setMinimumHeight(100)
         lv.addWidget(self.tree, 1)
+        self.selection_label = hint("")
+        review = QPushButton(_("Review selected"))
+        review.clicked.connect(self.review_squad_selection)
+        clear = QPushButton(_("Clear selection"))
+        clear.clicked.connect(self.tree.clearSelection)
+        self.bulk_button = QPushButton(_("Bulk edit"))
+        self.bulk_button.setObjectName("primary")
+        self.bulk_button.clicked.connect(self.open_bulk)
+        for button in (review, clear):
+            button.setObjectName("rowbtn")
+        self.selection_controls = row(self.selection_label, review, clear, self.bulk_button, stretch=False)
+        self.selection_controls.hide()
+        lv.addWidget(self.selection_controls)
         self.b_add = QPushButton(_("Add player"))
         self.b_add.clicked.connect(self.add_player)
         self.b_add.setToolTip(_("A copy of the selected player joins the end of the squad"))
@@ -268,6 +293,7 @@ class Players(BuilderPage):
         self.split.splitterMoved.connect(self.split_moved)
         self.outer.addWidget(self.split, 1)
         self.set_workspace_mode(1 if self.preferences.get("players_workspace") == "formation" else 0, save=False)
+        self.selection_changed()
         self.project.changed.connect(self.recipe_changed)
 
     def heightForWidth(self, width):
@@ -300,9 +326,11 @@ class Players(BuilderPage):
     def set_workspace_mode(self, index, *, save=True):
         if save:
             commit_player_fields(self)
-        if index == 1 and self._expanded:
-            self.toggle_editor()
-        self.workspace.setCurrentIndex(index)
+        if index == 1:
+            self.close_bulk()
+            if self._expanded:
+                self.toggle_editor()
+        self.workspace.setCurrentIndex(2 if index == 0 and self.bulk_editor is not None else index)
         with QSignalBlocker(self.workspace_tabs):
             self.workspace_tabs.setCurrentIndex(index)
         self.expand_editor.setVisible(index == 0)
@@ -320,7 +348,19 @@ class Players(BuilderPage):
             self.split_moved()
         self._expanded = not self._expanded
         self.basic_general_grid.set_column_limit(4 if self._expanded else 3)
-        self.basic_info_grid.set_column_limit(6 if self._expanded else 3)
+        self.basics_content.setMaximumWidth(960 if self._expanded else 16777215)
+        # Move the existing controls between the split and expanded arrangements.
+        if self._expanded:
+            self.basic_info_grid.set_active([])
+            for _card, grid, fields in self.basic_groups:
+                grid.set_active(fields)
+        else:
+            for _card, grid, _fields in self.basic_groups:
+                grid.set_active([])
+            self.basic_info_grid.set_active(self.basic_info_grid.items)
+        self.basic_info_heading.setVisible(not self._expanded)
+        self.basic_info_grid.setVisible(not self._expanded)
+        self.expanded_basic_info.setVisible(self._expanded)
         self.basic_art_grid.set_column_limit(2 if self._expanded else 1)
         self.positions_grid.set_column_limit(2 if self._expanded else 1)
         self.ability_grid.set_column_limit(5 if self._expanded else 3)
@@ -330,6 +370,21 @@ class Players(BuilderPage):
         if not self._expanded:
             self.split.setSizes(self.panel_sizes)
         self.expand_editor.setText(_("Restore split") if self._expanded else _("Expand editor"))
+        self.resize_position_pitch()
+
+    def eventFilter(self, watched, event):
+        if (event.type() == QEvent.Resize and hasattr(self, "positions_scroll")
+                and watched is self.positions_scroll.viewport()):
+            self.resize_position_pitch()
+        return super().eventFilter(watched, event)
+
+    def resize_position_pitch(self):
+        viewport = self.positions_scroll.viewport()
+        width = viewport.width() - 16
+        if self._expanded and width >= 666:
+            width = (width - 6) // 2
+        height = min(420, viewport.height() - 12, int((width - 16) / 1.75) + 16)
+        self.position_pitch.setFixedHeight(max(205, height) if self._expanded else 205)
 
     def club_context_box(self):
         self.club_crest = self.picture_label(36)
@@ -386,11 +441,10 @@ class Players(BuilderPage):
         self.i_player_id = QLabel()
         self.i_player_id.setTextFormat(Qt.PlainText)
         self.i_player_id.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Preferred)
-        self.copy_header_id = self.id_copy_button("Copy Player ID")
         identity = QVBoxLayout()
         identity.setSpacing(2)
         identity.addWidget(self.i_title)
-        identity.addWidget(row(self.i_sub, self.i_player_id, self.copy_header_id))
+        identity.addWidget(row(self.i_sub, self.i_player_id))
         header = QHBoxLayout()
         header.addWidget(self.player_portrait, 0, Qt.AlignTop)
         header.addLayout(identity, 1)
@@ -401,7 +455,9 @@ class Players(BuilderPage):
         tabs = QTabWidget()
         self.tabs = tabs
         tabs.addTab(self._scroll(self._basics()), _("Basics"))
-        tabs.addTab(self._scroll(self._positions()), _("Positions"))
+        self.positions_scroll = self._scroll(self._positions())
+        self.positions_scroll.viewport().installEventFilter(self)
+        tabs.addTab(self.positions_scroll, _("Positions"))
         tabs.addTab(self._scroll(self._abilities()), _("Abilities"))
         tabs.addTab(self._skills(), _("Skills"))
         v.addWidget(tabs, 1)
@@ -454,7 +510,11 @@ class Players(BuilderPage):
         return cell
 
     def _basics(self):
-        basic, layout = self.tab_body()
+        basic, shell = self.tab_body()
+        self.basics_content, layout = self.tab_body()
+        layout.setContentsMargins(0, 0, 0, 0)
+        shell.addWidget(self.basics_content)
+        shell.addStretch(1)
         layout.addWidget(section("General"))
         name = QLineEdit()
         name.setMaximumWidth(360)
@@ -469,7 +529,8 @@ class Players(BuilderPage):
         ), 155)
         layout.addWidget(self.basic_general_grid)
 
-        layout.addWidget(section("Player information"))
+        self.basic_info_heading = section("Player information")
+        layout.addWidget(self.basic_info_heading)
         pos = QComboBox()
         pos.addItems(E.POSITIONS)
         pos.setMaximumWidth(104)
@@ -498,8 +559,25 @@ class Players(BuilderPage):
         self.ed["Playing Style"].setToolTip(_("Playing style is the game's number: copy it from a player with that style "
                                              "(Export CSV shows it). The CSV keeps the country's number for nationality."))
         nat.setToolTip(self.ed["Playing Style"].toolTip())
+        groups = (
+            ("Position & performance", (0, 1, 9, 11)),
+            ("Personal information", (2, 3, 4, 5)),
+            ("Foot & fitness", (6, 7, 8, 10)),
+        )
         self.basic_info_grid = AdaptiveGrid(fields, 126)
         layout.addWidget(self.basic_info_grid)
+        group_cards = []
+        for title, indexes in groups:
+            card, column = self.tab_body()
+            column.setContentsMargins(0, 0, 0, 0)
+            column.addWidget(section(title))
+            group = AdaptiveGrid((), 95, max_columns=2)
+            column.addWidget(group)
+            group_cards.append((card, group, [fields[i] for i in indexes]))
+        self.basic_groups = group_cards
+        self.expanded_basic_info = AdaptiveGrid([card for card, _grid, _fields in group_cards], 232)
+        self.expanded_basic_info.hide()
+        layout.addWidget(self.expanded_basic_info)
 
         layout.addWidget(section("Appearance"))
         face_card, face_layout = self.tab_body()
@@ -634,7 +712,8 @@ class Players(BuilderPage):
         levels = [max(0, self.ed[pos].currentIndex()) for pos in E.POSITIONS]
         colours = {i: ("#A5AEB7", "#E7BE73", "#8CC9A3")[level] for i, level in enumerate(levels)}
         markers = {i: RATING[level] for i, level in enumerate(levels)}
-        self.position_pitch.show_places(POSITION_PLACES, colours=colours, markers=markers)
+        label_colours = {i: position_colour(pos) for i, pos in enumerate(E.POSITIONS)}
+        self.position_pitch.show_places(POSITION_PLACES, colours=colours, markers=markers, label_colours=label_colours)
 
     @staticmethod
     def colour_rating(widget, value):
@@ -726,13 +805,14 @@ class Players(BuilderPage):
         if getattr(self, "_countries_base", None) == base:
             return
         self._countries_base = base
+        try:
+            self._country_choices = [(fid, name) for name, fid in B.country_ids(base)] if base else []
+        except (OSError, ValueError, SystemExit):
+            self._country_choices = []
         with QSignalBlocker(w):
             w.clear()
-            try:
-                for name, fid in B.country_ids(base) if base else ():
-                    w.addItem(name, fid)
-            except (OSError, ValueError, SystemExit):
-                pass
+            for fid, name in self._country_choices:
+                w.addItem(name, fid)
 
     # ---- which club ----
     stale = False       # the recipe changed while the page was hidden (#44)
@@ -1112,6 +1192,8 @@ class Players(BuilderPage):
         key = self.cl.currentData()
         if key != self.club or getattr(self, "_editor_recipe", None) is not self.project.recipe:
             self.cur = None
+            self.selected_refs.clear()
+            self.close_bulk()
         self.club = key
         self._editor_recipe = self.project.recipe
         if key is not None and not self._pending_selection:
@@ -1264,19 +1346,20 @@ class Players(BuilderPage):
 
     def fill_squad(self):
         self._filling = True
-        keep = self.cur
+        keep = set(self.selected_refs)
         self.tree.clear()
         new_club = bool(self.club) and not self.club.isdigit()
         squad = self.view()
         for key, m, ch, gone in squad:
             name = m.get("name") or (_("(numbered name)") if new_club else "")
-            it = QTreeWidgetItem([m.get("order", ""), m.get("shirt", ""), name, m.get("Registered Position", ""),
+            it = SquadItem([m.get("order", ""), m.get("shirt", ""), name, m.get("Registered Position", ""),
                                   m.get("Age", ""), str(P.rating(m)), m.get("Stronger Foot", "")[:1],
                                   self.state.get(key) or
                                   (_("leaves") if gone else (_("new") if key.startswith(NEW) else
                                                              (_("%d fields") % P.fields_set(ch) if P.fields_set(ch) else ""))),
                                   self.player_id(key, ch)])
             it.setData(0, Qt.UserRole, key)
+            it.setData(0, Qt.UserRole + 2, gone)
             it.setToolTip(2, name)
             if str(m.get("order", "")).isdigit() and int(m["order"]) < 11 and not gone:
                 f = it.font(2)
@@ -1292,31 +1375,22 @@ class Players(BuilderPage):
                 it.setForeground(2, QBrush(QColor(theme.SUBTLE)))
             self.style_squad_row(it, key, m, ch, gone)
             self.tree.addTopLevelItem(it)
-            if key == keep:
-                self.tree.setCurrentItem(it)
-        self._filling = False
-        game = bool(self.club) and self.club.isdigit()
+        self.tree.restore_selection(keep)
         national = self.is_national()
-        self.b_add.setEnabled(game and not national)  # a national team calls players up instead
-        self.b_remove.setEnabled(bool(self.club))     # a new club can lose players, not gain them
         self.b_sign.setEnabled(bool(self.club))
         self.b_sign.setText(_("Call up players...") if national else _("Sign players..."))
         self.b_sign.setToolTip(_("Players of any club join the national team and stay at their clubs")
                                if national else _("Players of other clubs move to this one (a transfer)"))
-        self.b_transfer.setEnabled(bool(self.club) and not national)
         self.b_edit_club.setEnabled(bool(self.club))
         self.b_best.setEnabled(bool(self.rows))
         self.filter_squad(commit=False)
         self.update_club_context(squad)
-        if self.tree.currentItem() is None:
-            first = next((item for i in range(self.tree.topLevelItemCount())
-                          if not (item := self.tree.topLevelItem(i)).isHidden()), None)
+        if not any(item.isSelected() for item in self.tree.items()):
+            first = next((item for item in self.tree.items() if not item.isHidden()), None)
             if first is not None:
-                self.tree.setCurrentItem(first)
-            else:
-                self.inspect()
-        else:
-            self.inspect()
+                self.tree.setCurrentItem(first, 0, QItemSelectionModel.ClearAndSelect | QItemSelectionModel.Rows)
+        self._filling = False
+        self.selection_changed()
         self.draw_pitch(squad)
 
     def style_squad_row(self, item, key, values, changes, gone):
@@ -1379,6 +1453,141 @@ class Players(BuilderPage):
                 matches = matches and (not position or item.text(3) == position)
                 matches = matches and (not modified or item.data(0, Qt.UserRole + 1))
                 item.setHidden(not matches)
+            self.tree.restore_selection(self.selected_refs)
+        if not self._filling:
+            self.update_selection_controls()
+
+    def selection_changed(self):
+        if self._filling:
+            return
+        selected = {item.data(0, Qt.UserRole) for item in self.tree.items() if item.isSelected()}
+        if selected != self.selected_refs:
+            self.close_bulk()
+        # A pending edit still belongs to self.cur. Its row refresh must retain the new selection.
+        self.selected_refs = selected
+        commit_player_fields(self)
+        self.update_selection_controls()
+        self.inspect()
+
+    def update_selection_controls(self):
+        count = len(self.selected_refs)
+        hidden = sum(item.isHidden() and item.data(0, Qt.UserRole) in self.selected_refs for item in self.tree.items())
+        self.selection_label.setText(_("%(selected)d selected · %(hidden)d hidden") % {"selected": count, "hidden": hidden})
+        self.selection_controls.setVisible(count > 1 or bool(hidden))
+        self.bulk_button.setVisible(count > 1)
+        single = count == 1
+        national = self.is_national()
+        self.b_add.setEnabled(single and bool(self.club) and self.club.isdigit() and not national)
+        self.b_remove.setEnabled(single)
+        self.b_transfer.setEnabled(single and not national)
+        self.b_up.setEnabled(single)
+        self.b_down.setEnabled(single)
+        self.b_save.setEnabled(single)
+        if self.bulk_editor is not None:
+            self.bulk_editor.set_selection(count, hidden)
+
+    def review_squad_selection(self):
+        dialog = QDialog(self)
+        dialog.setObjectName("adddialog")
+        dialog.setWindowTitle(_("Review selected"))
+        layout = QVBoxLayout(dialog)
+        table = QTreeWidget()
+        table.setRootIsDecorated(False)
+        table.setHeaderLabels([_("Name"), _("Player ID"), _("Hidden by filters")])
+        for item in self.tree.items():
+            key = item.data(0, Qt.UserRole)
+            if key not in self.selected_refs:
+                continue
+            entry = QTreeWidgetItem([item.text(2), item.text(8), _("Yes") if item.isHidden() else ""])
+            entry.setData(0, Qt.UserRole, key)
+            entry.setCheckState(0, Qt.Checked)
+            table.addTopLevelItem(entry)
+        table.header().setSectionResizeMode(0, QHeaderView.Stretch)
+        layout.addWidget(table)
+        box = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        box.accepted.connect(dialog.accept)
+        box.rejected.connect(dialog.reject)
+        layout.addWidget(box)
+        dialog.resize(530, 385)
+        if dialog.exec() == QDialog.Accepted:
+            self.tree.restore_selection({table.topLevelItem(i).data(0, Qt.UserRole)
+                                         for i in range(table.topLevelItemCount())
+                                         if table.topLevelItem(i).checkState(0) == Qt.Checked})
+            self.selection_changed()
+
+    def open_bulk(self):
+        commit_player_fields(self)
+        if len(self.selected_refs) < 2 or not self.club or self.bulk_editor is not None:
+            return
+        self.fill_countries()
+        self.bulk_editor = BulkPlayerEditor(getattr(self, "_country_choices", ()), ABILITIES, SKILLS)
+        self.bulk_editor.preview.connect(self.preview_bulk)
+        self.bulk_editor.canceled.connect(self.close_bulk)
+        self.workspace.addWidget(self.bulk_editor)
+        self.set_workspace_mode(0, save=False)
+        self.update_selection_controls()
+
+    def close_bulk(self):
+        editor = self.bulk_editor
+        if editor is None:
+            return
+        self.bulk_editor = None
+        self.workspace.setCurrentIndex(0)
+        self.workspace.removeWidget(editor)
+        editor.deleteLater()
+
+    def bulk_targets(self):
+        hidden = {item.data(0, Qt.UserRole) for item in self.tree.items() if item.isHidden()}
+        return [(key, values.get("name") or _("(numbered name)"), self.player_id(key, changes),
+                 values, gone, key in hidden)
+                for key, values, changes, gone in self.view() if key in self.selected_refs]
+
+    def preview_bulk(self):
+        editor = self.bulk_editor
+        if editor is None:
+            return
+        recipe, club = self.project.recipe, self.club
+        original = deepcopy(self.changes())
+        targets = self.bulk_targets()
+        if len(targets) != len(self.selected_refs):
+            self.say(_("The squad changed. Review the selection and preview again."), "err")
+            return
+        operations = editor.operations()
+        nationality_ids = {int(key) for key in editor.countries}
+        plan = bulk_plan(targets, operations, nationality_ids)
+        if not bulk_preview(editor, plan, editor.countries):
+            return
+        if (self.bulk_editor is not editor or self.project.recipe is not recipe or self.club != club
+                or self.changes() != original or self.bulk_targets() != targets):
+            self.say(_("The squad changed. Review the selection and preview again."), "err")
+            return
+        self.apply_bulk(plan, original)
+
+    def apply_bulk(self, plan, draft):
+        if any(player.problems for player in plan) or not any(player.values for player in plan):
+            return False
+        for player in plan:
+            if not player.values:
+                continue
+            if player.ref.startswith(NEW):
+                draft["add"][int(player.ref[1:])].update(player.values)
+                continue
+            edits = draft.setdefault("edits", {})
+            patch = edits.setdefault(player.ref, {})
+            base = self.original(player.ref)
+            for key, value in player.values.items():
+                if str(base.get(key, "")) == value:
+                    patch.pop(key, None)
+                else:
+                    patch[key] = value
+            if not patch:
+                edits.pop(player.ref)
+        if not draft.get("edits"):
+            draft.pop("edits", None)
+        self.project.players()[self.club] = draft
+        self.close_bulk()
+        self.project.touch(separate_undo=True, where=("players", self.club))
+        return True
 
     def copy_player_id(self, point):
         item = self.tree.itemAt(point)
@@ -1448,7 +1657,7 @@ class Players(BuilderPage):
         for i in range(self.tree.topLevelItemCount()):
             it = self.tree.topLevelItem(i)
             if it.data(0, Qt.UserRole) == live[place][0]:
-                self.tree.setCurrentItem(it)
+                self.tree.setCurrentItem(it, 0, QItemSelectionModel.ClearAndSelect | QItemSelectionModel.Rows)
                 return
 
     def swap_places(self, a, b):
@@ -1474,10 +1683,9 @@ class Players(BuilderPage):
         self.set_orders({x[0]: str(n) for n, x in enumerate(live)})
 
     def current_view(self):
-        it = self.tree.currentItem()
-        if not it:
+        if len(self.selected_refs) != 1:
             return None
-        key = it.data(0, Qt.UserRole)
+        key = next(iter(self.selected_refs))
         return next((v for v in self.view() if v[0] == key), None)
 
     def inspect(self):
@@ -1489,15 +1697,16 @@ class Players(BuilderPage):
         self._filling = True
         self.tabs.setEnabled(v is not None)
         if not v:
-            self.i_title.setText("")
+            self.i_title.setText(_("Select one player or choose Bulk edit.") if self.selected_refs else "")
             self.i_sub.setText("")
             self.i_rating.clear()
             self.i_player_id.clear()
-            self.set_copy_id(self.copy_header_id, None, P.PID_MAX)
             self.set_copy_id(self.copy_basics_id, None, P.PID_MAX)
             self.player_portrait.clear()
             self._portrait_key = None
             self.portrait_timer.stop()
+            self.pitch.mark = None
+            self.pitch.update()
             self.b_undo.setEnabled(False)
             self._filling = False
             return
@@ -1552,7 +1761,6 @@ class Players(BuilderPage):
         details = [nationality, self.cl.currentText(), values.get("Registered Position"),
                    "%s %s" % (_("Age"), age) if age else ""]
         self.i_player_id.setText(_("Player ID: %s") % pid if pid else "")
-        self.set_copy_id(self.copy_header_id, pid, P.PID_MAX)
         self.set_copy_id(self.copy_basics_id, pid, P.PID_MAX)
         self.i_sub.setText("  ·  ".join(str(detail) for detail in details if detail))
         rating = P.rating(values)
@@ -1722,7 +1930,10 @@ class Players(BuilderPage):
 
     def _mark(self, key, on):
         lab = self.lab[key]
-        lab.setStyleSheet("color: %s; font-weight: bold;" % theme.ACCENT if on else "")
+        style = "color: %s; font-weight: bold;" % theme.ACCENT if on else ""
+        if key in E.POSITIONS:
+            style += "text-decoration: underline;" if on else "color: %s;" % position_colour(key)
+        lab.setStyleSheet(style)
 
     def edited(self, key, quiet=False):
         """quiet: no Undo step and no row update yet -- set_rating moves every ability and marks
@@ -1838,8 +2049,10 @@ class Players(BuilderPage):
     def set_rating(self, want):
         """the player's rating as the game shows it (B53): every ability moves by the same
         amount, as Squad level does for a whole squad, the amount that lands on it"""
-        v = self.current_view()
-        if self._filling or not v or not self.club:
+        if self._filling or self.cur is None or not self.club:
+            return
+        v = next((row for row in self.view() if row[0] == self.cur), None)
+        if v is None:
             return
         m = dict(v[1])
         m.update(P.shifted(m, P.shift_to([m], want)))
@@ -1877,6 +2090,7 @@ class Players(BuilderPage):
         fields = ("edits", "add", "remove", "join")
         if self.club and any(changes.get(key) for key in fields) and ask(
                 self, "Players", _("Forget every change to this club's players?")):
+            self.selected_refs.clear()
             for key in fields:
                 changes.pop(key, None)
             if not changes:
@@ -1986,6 +2200,7 @@ class Players(BuilderPage):
         self.changes(True).setdefault("add", []).append({"like": like, "name": ""})
         self.project.mark()
         self.cur = NEW + str(len(self.changes()["add"]) - 1)
+        self.selected_refs = {self.cur}
         self.fill_squad()
         self.ed["name"].setFocus()
 
@@ -2021,6 +2236,7 @@ class Players(BuilderPage):
         c = self.changes(True)
         if self.cur.startswith(NEW):
             del c["add"][int(self.cur[1:])]
+            self.selected_refs.clear()
             self.cur = None
         else:
             gone = c.setdefault("remove", [])

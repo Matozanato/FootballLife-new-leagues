@@ -5,12 +5,14 @@ width 0 (left) .. 100 (right) as the team attacks -- drawn attacking up the widg
 widget is wider than tall, attacking to the right (room for the names under a squad list)."""
 from PySide6.QtCore import Qt, QMimeData, QPointF, QRectF, Signal
 from PySide6.QtGui import QColor, QDrag, QFont, QFontMetrics, QPainter, QPen
-from PySide6.QtWidgets import QComboBox, QVBoxLayout, QWidget
+from dataclasses import dataclass
+from PySide6.QtWidgets import QComboBox, QLabel, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
 import mktactics
 import lbplayers
 from . import theme
 from .i18n import _
+from .pickers import PopupPicker, Results, search_text
 
 GRASS, GRASS2, LINE = "#2E6B3A", "#2A6235", "#CFE3D2"
 DEPTH = 50.0
@@ -42,16 +44,17 @@ class Pitch(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.places, self.names, self.mark = default_places(), {}, None
-        self.colours, self.markers = {}, {}
+        self.colours, self.markers, self.label_colours = {}, {}, {}
         self.hover, self.press, self.draggable = None, None, False
         self.setMinimumSize(220, 250)
         self.setMouseTracking(True)
 
-    def show_places(self, places, names=None, mark=None, *, colours=None, markers=None):
+    def show_places(self, places, names=None, mark=None, *, colours=None, markers=None, label_colours=None):
         self.places = list(places) if places else default_places()
         self.names = names or {}
         self.mark = mark
         self.colours, self.markers = colours or {}, markers or {}
+        self.label_colours = label_colours or {}
         self.update()
 
     def _flat(self):
@@ -148,7 +151,7 @@ class Pitch(QWidget):
                 if name:
                     label = fm.elidedText(label + " " + name.split()[-1], Qt.ElideRight, int(max(room, 2 * rad)))
                 box = QRectF(c.x() - room / 2 - 20, c.y() + rad + 1, room + 40, line + 2)
-                self._label(p, box, Qt.AlignHCenter | Qt.AlignTop, label)
+                self._label(p, box, Qt.AlignHCenter | Qt.AlignTop, label, self.label_colours.get(place))
                 continue
             if name:
                 label += "\n" + fm.elidedText(name, Qt.ElideRight, int(max(room, 2 * rad)))
@@ -157,20 +160,20 @@ class Pitch(QWidget):
                 box = QRectF(c.x() + rad + 4, c.y() - line, room, 2 * line + 2)
                 if name:
                     label = mktactics.ROLES[role] + "\n" + fm.elidedText(name, Qt.ElideRight, int(room))
-                self._label(p, box, Qt.AlignLeft | Qt.AlignTop, label)
+                self._label(p, box, Qt.AlignLeft | Qt.AlignTop, label, self.label_colours.get(place))
                 continue
             box = QRectF(c.x() - room / 2 - 20, c.y() + rad + 1, room + 40, 2 * line + 2)
-            self._label(p, box, Qt.AlignHCenter | Qt.AlignTop, label)
+            self._label(p, box, Qt.AlignHCenter | Qt.AlignTop, label, self.label_colours.get(place))
         p.end()
 
     @staticmethod
-    def _label(p, box, align, text):
+    def _label(p, box, align, text, colour=None):
         """text on a dark plate, so it reads over the grass and the lines"""
         r = p.boundingRect(box, align, text).adjusted(-4, -1, 4, 1)
         p.setPen(Qt.NoPen)
         p.setBrush(QColor(10, 25, 15, 170))
         p.drawRoundedRect(r, 4, 4)
-        p.setPen(QColor("#FFFFFF"))
+        p.setPen(QColor(colour or "#FFFFFF"))
         p.drawText(box, align, text)
 
     def place_at(self, pos):
@@ -259,40 +262,155 @@ class Pitch(QWidget):
             self.dropped.emit(place)
 
 
-class FormationPick(QWidget):
-    """a formation list over a pitch that shows it. first: the label of the no-choice entry
-    (0.2.4: Build picks each club's from its squad; for a club, the league's formation)"""
+@dataclass(frozen=True)
+class FormationChoice:
+    key: object
+    name: str
+    shape: str = ""
+    aliases: str = ""
 
-    def __init__(self, formations, current="", first=None, first_places=None, parent=None):
+
+class FormationResults(Results):
+    def __init__(self):
+        super().__init__("Find a formation or club...")
+        self.view = QTreeWidget()
+        self.view.setHeaderHidden(True)
+        self.view.setUniformRowHeights(True)
+        self.view.setRootIsDecorated(False)
+        self.view.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.layout_.addWidget(self.view)
+        self.layout_.addWidget(self.empty)
+        self.search.textChanged.connect(self.filter)
+        self.view.itemClicked.connect(lambda item, _col: self.choose_current())
+        self.view.itemActivated.connect(lambda item, _col: self.choose_current())
+
+    def set_entries(self, entries, selected):
+        self.entries = entries
+        self.selected = selected
+        self.filter()
+
+    def filter(self):
+        self.view.clear()
+        query = search_text(self.search.text())
+        groups = {}
+        first = selected = None
+        for choice in self.entries:
+            if query not in search_text(" ".join((choice.name, choice.shape, choice.aliases, str(choice.key)))):
+                continue
+            item = QTreeWidgetItem([choice.name])
+            item.setToolTip(0, choice.name)
+            item.setData(0, Qt.UserRole, choice)
+            parent = None
+            if choice.shape:
+                parent = groups.get(choice.shape)
+                if parent is None:
+                    parent = QTreeWidgetItem([choice.shape])
+                    parent.setFlags(Qt.ItemIsEnabled)
+                    groups[choice.shape] = parent
+                    self.view.addTopLevelItem(parent)
+                    parent.setExpanded(True)
+            (parent.addChild if parent is not None else self.view.addTopLevelItem)(item)
+            if first is None:
+                first = item
+            if choice.key == self.selected:
+                selected = item
+        self.view.expandAll()
+        self.view.setCurrentItem(selected or first)
+        self.show_matches(first is not None)
+
+    def current_choice(self):
+        item = self.view.currentItem()
+        return item.data(0, Qt.UserRole) if item else None
+
+
+class FormationSelector(PopupPicker):
+    def __init__(self):
+        super().__init__(FormationResults(), "Formation", 390, 320)
+        self.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.setMinimumContentsLength(16)
+
+    def showPopup(self):
+        self.panel.selected = self.currentData()
+        self.panel.search.clear()
+        self.panel.filter()
+        super().showPopup()
+
+
+def formation_entry(formations, value, resolve=None):
+    if not value:
+        return None
+    value = str(value).strip()
+    entry = next((e for e in formations if value == e["label"]), None)
+    if entry is None and value.isdecimal():
+        entry = resolve(value) if resolve else None
+        if entry is None:
+            entry = next((e for e in formations if str(e.get("club", "")) == value), None)
+    return entry
+
+
+class FormationPick(QWidget):
+    """A searchable formation selector with a preview of the saved or inherited choice."""
+
+    def __init__(self, formations, current="", first=None, first_places=None, parent=None, *,
+                 resolve=None, inherited="", show_automatic_note=True):
         super().__init__(parent)
         self.formations = formations
+        self.resolve = resolve
+        self.inherited = inherited
         self.first_places = first_places
+        self.show_automatic_note = show_automatic_note
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
-        self.combo = QComboBox()
-        self.combo.addItem(first or _("Picked from each club's squad"), "")
+        self.combo = FormationSelector()
+        entries = [FormationChoice("", first or _("Picked from each club's squad"))]
         for e in formations:
-            self.combo.addItem("%s   (%s)" % (e["label"], _("%d clubs") % e["clubs"]), e["label"])
-        cur = str(current or "")
-        i = self.combo.findData(cur) if cur else 0
-        if cur and i < 0:                           # a club id, or one no longer listed: keep it
-            self.combo.addItem(cur, cur)
-            i = self.combo.count() - 1
-        self.combo.setCurrentIndex(max(0, i))
+            shape = e.get("name", e["label"].split(" (", 1)[0])
+            label = "%s   (%s)" % (e["label"], _("%d clubs") % e["clubs"])
+            entries.append(FormationChoice(e["label"], label, shape, str(e.get("club", ""))))
+        if current and all(entry.key != current for entry in entries):
+            entry = formation_entry(formations, current, resolve)
+            label = entry["label"] if entry else _("Saved formation %s") % current
+            shape = entry.get("name", "") if entry else ""
+            entries.insert(1, FormationChoice(current, label, shape))
+        self.combo.set_choices(entries, current or "")
+        self.combo.setToolTip(self.combo.currentText())
+        self.combo.currentTextChanged.connect(self.combo.setToolTip)
         v.addWidget(self.combo)
+        self.note = QLabel()
+        self.note.setObjectName("hint")
+        self.note.setWordWrap(True)
+        v.addWidget(self.note)
         self.pitch = Pitch()
         self.pitch.setFixedHeight(260)
         v.addWidget(self.pitch)
-        self.combo.currentIndexChanged.connect(lambda _i: self.redraw())
+        self.combo.currentIndexChanged.connect(self.redraw)
         self.redraw()
 
     def value(self):
         return self.combo.currentData() or ""
 
-    def redraw(self):
-        self.pitch.show_places(places_of(self.formations, self.value()) or self.first_places)
+    def display_name(self):
+        selected = self.value()
+        entry = formation_entry(self.formations, selected, self.resolve)
+        return entry["label"] if entry else self.combo.currentText()
+
+    def redraw(self, *_args):
+        selected = self.value()
+        reference = selected or self.inherited
+        entry = formation_entry(self.formations, reference, self.resolve)
+        places = entry.get("places") if entry else self.first_places if not selected else None
+        self.pitch.setVisible(bool(places) or not reference)
+        if places or not reference:
+            self.pitch.show_places(places)
+        self.note.setText(
+            _("This saved formation is kept. A pitch preview is unavailable in the current game tables.")
+            if not places and reference else
+            _("Illustrative formation. Automatic selection varies by club squad.") if not reference else "")
+        self.note.setVisible(bool(self.note.text()) and (bool(reference) or self.show_automatic_note))
+        self.pitch.setToolTip(self.note.text())
 
 
 def places_of(formations, label):
-    """the places of formation `label` in the list, or None"""
-    return next((e["places"] for e in formations if label and e["label"] == label), None)
+    """The places of a catalogue formation, if available."""
+    entry = formation_entry(formations, label)
+    return entry.get("places") if entry else None

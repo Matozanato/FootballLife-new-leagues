@@ -1,7 +1,8 @@
 """Layout and presentation shared by the Players workspace and its editor tabs."""
 
-from PySide6.QtCore import QSize, Qt
-from PySide6.QtWidgets import QGridLayout, QSizePolicy, QTreeWidget, QWidget
+from PySide6.QtCore import QItemSelection, QItemSelectionModel, QSignalBlocker, QSize, Qt
+from PySide6.QtGui import QKeySequence
+from PySide6.QtWidgets import QGridLayout, QSizePolicy, QTreeWidget, QTreeWidgetItem, QWidget
 
 from .. import theme
 
@@ -71,10 +72,11 @@ class AdaptiveGrid(QWidget):
         if columns == self.columns:
             return
         self.columns = columns
-        for widget in self.items:
-            self.grid.removeWidget(widget)
+        while self.grid.count():
+            self.grid.takeAt(0)
         for i, widget in enumerate(self.active):
             self.grid.addWidget(widget, i // columns, i % columns, Qt.AlignTop)
+            widget.show()
         for i in range(max(columns, self._layout_columns)):
             self.grid.setColumnStretch(i, int(i < columns))
         self._layout_columns = columns
@@ -93,11 +95,55 @@ class AdaptiveGrid(QWidget):
             self.reflow()
 
 
+class SquadItem(QTreeWidgetItem):
+    def __lt__(self, other):
+        column = self.treeWidget().sortColumn()
+        if column in (0, 1, 4, 5, 8):
+            left, right = self.text(column), other.text(column)
+            left = int(left) if left.isdecimal() else (99 if column == 0 else -1)
+            right = int(right) if right.isdecimal() else (99 if column == 0 else -1)
+            if column == 0:
+                return (bool(self.data(0, Qt.UserRole + 2)), left) < (bool(other.data(0, Qt.UserRole + 2)), right)
+            return left < right
+        return self.text(column).casefold() < other.text(column).casefold()
+
+
 class SquadTree(QTreeWidget):
     dragged_player = None
 
+    def keyPressEvent(self, event):
+        if event.matches(QKeySequence.SelectAll):
+            self.selectAll()
+            event.accept()
+        else:
+            super().keyPressEvent(event)
+
+    def setCurrentItem(self, item, column=0, command=QItemSelectionModel.ClearAndSelect | QItemSelectionModel.Rows):
+        super().setCurrentItem(item, column, command)
+
+    def items(self):
+        return (self.topLevelItem(i) for i in range(self.topLevelItemCount()))
+
+    def selectAll(self):
+        selection = QItemSelection()
+        for item in self.items():
+            if not item.isHidden():
+                index = self.indexFromItem(item)
+                selection.select(index, index)
+        self.selectionModel().select(selection, QItemSelectionModel.ClearAndSelect | QItemSelectionModel.Rows)
+
+    def restore_selection(self, keys):
+        selection = QItemSelection()
+        for item in self.items():
+            if item.data(0, Qt.UserRole) in keys:
+                index = self.indexFromItem(item)
+                selection.select(index, index)
+        with QSignalBlocker(self):
+            self.selectionModel().select(selection, QItemSelectionModel.ClearAndSelect | QItemSelectionModel.Rows)
+
     def startDrag(self, actions):
-        item = self.currentItem()
+        selected = [item for item in self.items() if item.isSelected()]
+        item = selected[0] if len(selected) == 1 else None
         if item is None or item.isHidden():
             return
         self.dragged_player = item.data(0, Qt.UserRole)
