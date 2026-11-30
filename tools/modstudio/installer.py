@@ -381,6 +381,25 @@ def read_notice(top):
         return ""
 
 
+# 0.5.0 (FL Testovi 30.11.2026, k050e: Export of the GigaPack 993 s, the rule is 10 min): of its
+# 8.9 GB, .png went in at 100 % of its size and .ftex / .bin at 89 % -- they are packed already, and
+# deflating them was most of the time for a zip 10 % smaller. These go in as they are (STORED) or
+# with zlib's fastest level; text and the rest as before
+ZIP_AS_IS = frozenset((".png", ".jpg", ".jpeg", ".zip", ".7z", ".rar", ".cpk", ".ogg", ".mp3", ".mp4", ".webm"))
+ZIP_FAST = frozenset((".ftex", ".bin", ".usm", ".fpk", ".dat"))
+
+
+def zip_put(z, path, name):
+    """z.write(path, name), packed by what the file is (ZIP_AS_IS, ZIP_FAST)"""
+    ext = os.path.splitext(name)[1].lower()
+    if ext in ZIP_AS_IS:
+        z.write(path, name, compress_type=zipfile.ZIP_STORED)
+    elif ext in ZIP_FAST:
+        z.write(path, name, compress_type=zipfile.ZIP_DEFLATED, compresslevel=1)
+    else:
+        z.write(path, name)
+
+
 def export_world(sider_dir, world, out, log=lambda t: None, menus=False, version=None, prev_ledger=FIND,
                  test=False, recipe=None, recipe_path=None, keep_broken=False):
     r"""zip the built world SiderAddons\livecpk\<world> for another PC, laid out as
@@ -555,8 +574,10 @@ def export_world(sider_dir, world, out, log=lambda t: None, menus=False, version
                             crests += 1           # B199: the world draws this club's crest itself
                             continue
                         written.add(name.lower())
-                        z.write(p, name)
+                        zip_put(z, p, name)
                         n += 1
+                        if n % 2000 == 0:     # 0.5.0: the GigaPack's 103,000 kits were 9 minutes with no word
+                            log("%s: %d files ..." % (s.title, n))
             log("%s: %d map line(s) from %s%s" % (s.title, len(lines), here,
                 ", %d of them kits of other packs" % len(lent) if lent else ""))
         if crests:
@@ -587,10 +608,10 @@ def export_world(sider_dir, world, out, log=lambda t: None, menus=False, version
                         z.writestr("SiderAddons/livecpk/%s/%s" % (world, rel), clean.encode("utf-8"))
                         cut += k
                     else:
-                        z.write(p, "SiderAddons/livecpk/%s/%s" % (world, rel))
+                        zip_put(z, p, "SiderAddons/livecpk/%s/%s" % (world, rel))
                     del clean
                 else:
-                    z.write(use if rel == WORLD_FILE else p, "SiderAddons/livecpk/%s/%s" % (world, rel))
+                    zip_put(z, use if rel == WORLD_FILE else p, "SiderAddons/livecpk/%s/%s" % (world, rel))
                 n += 1
                 if n % 2000 == 0:
                     log("%d files ..." % n)
