@@ -108,10 +108,11 @@ def main():
             pic, text, tip, path = seen["Kategoria Superiore"]
             ok("no built copy: (not on this PC)", not pic and text == "Picture file unavailable")
             ok("... and OK keeps its path as it was", p.recipe["leagues"][0]["logo"] == TOP_LOGO)
-            # (the dialog's OK writes Up / down's 3 into a top league that had none, and the cups'
-            # fields after the rest: the same league, as before this change)
+            # PR #175 (accepted 30.11.2026): OK with nothing changed leaves the league as it was -- it
+            # no longer writes Up / down's 3 into a top league that had none
             was = json.loads(before)["leagues"][0]
-            ok("the rest of that league as OK always wrote it", p.recipe["leagues"][0] == dict(was, exchange=3))
+            ok("OK with nothing changed: that league untouched", p.recipe["leagues"][0] == was
+               and dump(p.recipe) == before)
             before = dump(p.recipe)
         finally:
             PB.LeagueDialog.finish = real_finish

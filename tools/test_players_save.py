@@ -32,7 +32,7 @@ def main():
     src = inspect.getsource(PP.Players)
     ok("the page has a Save button beside Undo, wired to save_player",
        'self.b_save = QPushButton(_("Save"))' in src and "self.b_save.clicked.connect(self.save_player)" in src
-       and "row(self.b_save, self.b_undo)" in src)
+       and "row(self.b_save, self.b_undo" in src)     # PR #175: the change legend beside them
     for lang in ("es", "fr", "pt", "hr"):
         with open(os.path.join(HERE, "modstudio", "lang", lang + ".json"), encoding="utf-8") as f:
             text = json.load(f)["text"]

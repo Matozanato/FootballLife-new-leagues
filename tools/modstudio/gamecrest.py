@@ -15,6 +15,8 @@ CACHE = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "FL26Mo
 _toc, _lock = {}, threading.Lock()
 _flag_lock = threading.Lock()
 FLAG_CACHE = os.path.join(os.path.dirname(CACHE), "flags")
+PORTRAIT_CACHE = os.path.join(os.path.dirname(CACHE), "portraits")
+_portrait_lock = threading.Lock()
 
 
 def _roots(sider_dir):
@@ -76,6 +78,35 @@ def crest(game, tid, cache=CACHE):
                     return None
                 p = os.path.join(cache, *rel.split("/"))
                 return p if os.path.isfile(p) else None
+    return None
+
+
+def player_portrait(game, pid, cache=PORTRAIT_CACHE):
+    """Find a player's loose or packed DDS portrait using the existing archive indexes."""
+    folder = getattr(game, "folder", "") or ""
+    if not folder or not os.path.isdir(folder):
+        return None
+    entry = "common/render/symbol/player/%d.dds" % int(pid)
+    parts = entry.split("/")
+    sider = getattr(game, "sider_dir", "") or ""
+    for root in (_roots(sider) if sider else []) + [folder]:
+        path = os.path.join(root, *parts)
+        if os.path.isfile(path):
+            return path
+    for archive in _cpks(folder):
+        if entry not in _names(archive):
+            continue
+        identity = repr((os.path.normcase(os.path.abspath(archive)), filecache.stamp(archive)))
+        destination = os.path.join(cache, hashlib.sha256(identity.encode()).hexdigest()[:20])
+        path = os.path.join(destination, *parts)
+        with _portrait_lock:
+            if not os.path.isfile(path):
+                import cpkread
+                try:
+                    cpkread.extract(archive, destination, [entry])
+                except (OSError, ValueError, KeyError, IndexError):
+                    return None
+        return path if os.path.isfile(path) else None
     return None
 
 

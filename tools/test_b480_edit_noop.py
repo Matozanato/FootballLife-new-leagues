@@ -44,7 +44,7 @@ def main(tables):
     page = PB.NewLeagues(app)
     touched = []
     real_touch = p.touch
-    p.touch = lambda: (touched.append(1), real_touch())
+    p.touch = lambda **kwargs: (touched.append(1), real_touch(**kwargs))
     p._forget()
     plan = {}
 

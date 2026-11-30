@@ -1144,6 +1144,9 @@ def check_edit(ch):
         elif k in ("newlife_id", "birth_date"):        # who he is (IDENT): Build keeps his id by it
             if len(v) > 32:
                 err.append("%s %r is too long" % (k, v))
+        elif k == "keep_id":                           # the id the last Build gave an added player
+            if not (v.isdigit() and 1 <= int(v) <= PID_MAX):
+                err.append("player id %r is not 1-%d" % (v, PID_MAX))
         elif k != "like":
             err.append("unknown field %r" % k)
     return err
@@ -1615,6 +1618,7 @@ def _keep_ids(prev, prev_names, changes, first, players, assigns, index, game_to
             o[key] = _who(names.get(key), p.get("nl"), p.get("born"))
             ids_of[(club, key)] = want
         old_of[club] = o
+    held = []                                          # (club, "+k", id): added players kept by keep_id
     for club, c in changes.items():
         n = {}
         gone = set(c.get("remove") or [])
@@ -1625,8 +1629,19 @@ def _keep_ids(prev, prev_names, changes, first, players, assigns, index, game_to
                 if key in gone or str(ch.get("id", "")).strip():
                     continue
                 n[key] = _who(ch.get("name"), ch.get("newlife_id"), ch.get("birth_date"))
+        # PR #175 review (30.11.2026): an added player is "+<place>" in the ids file, and taking out a
+        # copy before him moved him up one place, onto the id of the copy before him. Mod Studio
+        # writes "keep_id" (the id the last Build gave him) on the copies that move: he keeps it
+        # wherever he stands, as long as the last Build gave it to an added player of this club
+        own = {want: key for (cl, key), want in ids_of.items() if cl == club and key.startswith("+")}
         for k, ch in enumerate(c.get("add") or []):
             if not str(ch.get("id", "")).strip():
+                keep = str(ch.get("keep_id", "")).strip()
+                was = own.get(int(keep)) if keep.isdigit() else None
+                if was is not None and was in old_of.get(club, {}):
+                    held.append((club, "+%d" % k, ids_of[(club, was)]))
+                    del old_of[club][was]
+                    continue
                 n["+%d" % k] = _who(ch.get("name"), ch.get("newlife_id"), ch.get("birth_date"))
         new_of[club] = n
     for club in first:                                 # a new club the recipe changes nothing of
@@ -1636,7 +1651,9 @@ def _keep_ids(prev, prev_names, changes, first, players, assigns, index, game_to
     how = collections.Counter()
     weak = _weak_dates({(c, k): w for c, o in old_of.items() for k, w in o.items()},
                        {(c, k): w for c, n in new_of.items() for k, w in n.items()})
-    pairs = []                                         # (club now, key now, the id he keeps)
+    pairs = list(held)                                 # (club now, key now, the id he keeps)
+    if held:
+        how["keep_id, an added player who moved up"] += len(held)
     for club, o in old_of.items():
         if club in new_of:
             for nk, ok_ in _pair(o, new_of[club], how).items():
