@@ -9,6 +9,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import leaguebuilder as B
 from PIL import Image
 
+THIS_PC = ("leaguebuilder-kits.json", "leaguebuilder-switched.json")   # installer.THIS_PC_ONLY
+
 N = 0
 
 
@@ -62,12 +64,13 @@ def build(base, game, r, full=False):
 
 def files(game):
     """the world's files and their hashes, but the Build's record of its input (it holds the
-    pictures' file times)"""
+    pictures' file times), and this PC's records of the kit files and the switch (their file
+    times, installer.THIS_PC_ONLY, B-perf 30.11.2026)"""
     w, out = world(game), {}
     for d, _ds, fs in os.walk(w):
         for f in fs:
             p = os.path.join(d, f)
-            if os.path.normcase(p) == os.path.normcase(os.path.join(w, B.INPUT)):
+            if os.path.normcase(p) == os.path.normcase(os.path.join(w, B.INPUT)) or f in THIS_PC:
                 continue
             with open(p, "rb") as fh:
                 out[os.path.relpath(p, w).replace(os.sep, "/")] = hashlib.sha1(fh.read()).hexdigest()
