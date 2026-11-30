@@ -180,6 +180,20 @@ try:
     check(all(tree(os.path.join(sd, r)) == was_two[r] for r in rels), "9. Put this copy back: every byte as it was")
     check(all(os.stat(os.path.join(dp, n)).st_nlink == 1 for r in rels for dp, _d, fs in os.walk(os.path.join(sd, r)) for n in fs),
           "9. ... and no file of the game is a link")
+    # 10. themarber 30.11.2026 (0.4.1, GigaPack 1.0 FROM ZIP): Make it editable stopped every time,
+    # "TypeError: unsupported operand type(s) for +: 'NoneType' and 'str'" -- the last backup of the
+    # world had no copy of a folder the world has now, and same_before joined None with the path
+    three = WL.backup(g, W, "built", log=lambda t: None)
+    shutil.rmtree(os.path.join(three, "files", rels[2]))
+    try:
+        four = WL.backup(g, W, "edited", log=lambda t: None)
+        check(all(tree(os.path.join(sd, r)) == tree(os.path.join(four, "files", r)) for r in rels),
+              "10. the last backup without one of the world's folders: that folder copied, every file")
+        check(os.stat(os.path.join(four, "files", board)).st_nlink == 1
+              and os.stat(os.path.join(four, "files", kit)).st_nlink == 2,
+              "10. ... the folder it had still linked, the one it lacked copied")
+    except TypeError as e:
+        check(False, "10. the last backup without one of the world's folders: %s" % e)
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 print("%d failed" % len(fails) if fails else "all passed")

@@ -9,6 +9,9 @@ released; until then this page only collects what is done and tested.
   editable from a zip** (the GigaPack). Taking out a copy moved every copy after it onto the id of
   the one before (faces, portraits and careers on the wrong player). Now each keeps his own id, and
   the id of the one taken out goes to nobody.
+- **Make it editable no longer stops with "unsupported operand type(s) for +: 'NoneType' and
+  'str'"** (themarber16_46). It happened every time when the world's last copy in Restore points
+  had no copy of one of the world's folders; that folder is now simply copied.
 - **A background job that stops (Make it editable, Build...) writes its whole error into
   `errors.log`**, not only the last line in the box, so a report with that file says where it
   stopped (themarber16_46).

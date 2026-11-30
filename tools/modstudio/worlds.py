@@ -477,7 +477,10 @@ def backup(game, world, kind="edited", log=lambda t: None, world_later=False, st
     linked = [0]
 
     def same_before(src):
-        if prev is None or not roots[0] or not src.startswith(roots[0]):
+        # themarber 30.11.2026 (0.4.1): the last backup without a copy of this folder (roots[1] None)
+        # stopped Make it editable every time, "unsupported operand type(s) for +: 'NoneType' and
+        # 'str'" -- that folder is copied, test_backup_copy.py 10
+        if prev is None or not roots[0] or not roots[1] or not src.startswith(roots[0]):
             return None
         p = roots[1] + src[len(roots[0]):]
         try:
