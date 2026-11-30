@@ -1561,6 +1561,12 @@ class LeagueAboveDialog(QDialog):
                 ready, lambda _trace: None)
 
 
+def _settings_of(app):
+    """the app's settings dict (an empty one kept as it is); {} for an app without settings"""
+    settings = getattr(app, "settings", None)
+    return {} if settings is None else settings
+
+
 def cine_folders(parent):
     """the folders of the game's SiderAddons\\content\\cinematics (the cinematics packs), sorted; []
     without a game folder"""
@@ -2210,7 +2216,7 @@ class LeagueDialog(Dialog):
         self.refresh_split_groups()
         self.context_state()
         self.initial_values = self.editor_values()
-        settings = getattr(self.app, "settings", {})
+        settings = _settings_of(self.app)
         remembered = settings.get(self.SECTION_SETTING) if league is not None else None
         index = self.SECTIONS.index(remembered) if remembered in self.SECTIONS else self.GENERAL
         if self.navigation.item(index).isHidden():
@@ -2224,7 +2230,7 @@ class LeagueDialog(Dialog):
         if index < 0:
             return
         self.stack.setCurrentIndex(index)
-        settings = getattr(self.app, "settings", {})
+        settings = _settings_of(self.app)
         section = self.SECTIONS[index]
         if settings.get(self.SECTION_SETTING) != section:
             settings[self.SECTION_SETTING] = section
@@ -2337,6 +2343,12 @@ class LeagueDialog(Dialog):
             self.lcup_days.text().strip(), self.trophy_days.text().strip(),
             self.logo.path, self.flag.path, tuple(self.logo_paths.values()), self.formation.value(),
             self.europe.places(), self.europe.preliminary_marks(), self.europe.legacy_preliminary_marks(),
+            # rel-050 (#155, #168, afac362f..9bb7cb0c): the finals, cinematics, ceremony, days by hand and
+            # the Apertura/Clausura options; without them a change made only there was dropped on OK
+            self.cer.isChecked(), tuple(sorted(self.cine_value().items())), self.po_fmt.currentData(),
+            tuple((k, e.text().strip()) for k, e in sorted(self.po_names.items())), self.gf.currentData(),
+            self.fa_logo.path, self.fc_logo.path, self.gf_logo.path, self.caldays.text().strip(),
+            self.porder.isChecked(), self.noabroad.isChecked(),
         )
 
     @staticmethod
@@ -6025,7 +6037,7 @@ class NewClubs(BuilderPage):
 
     def refresh(self):
         leagues = recipe_league_choices(self.project, lambda name: name)
-        settings = getattr(self.app, "settings", {})
+        settings = _settings_of(self.app)
         previous = self.combo.currentData()
         requested = previous or settings.get(self.LEAGUE_SETTING)
         self.combo.set_choices(leagues, requested)
