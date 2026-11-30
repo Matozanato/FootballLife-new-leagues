@@ -241,6 +241,57 @@ try:
     finally:
         del lbservers.open
         crest = crest_was
+
+    # 0.5.0 (mato 30.11.: every change within 10 minutes): our own numbers went from fl-numbers-1
+    # to fl-numbers-2, which moved only where the name and the number stand (kitnumbers.CONFIG).
+    # A kit drawn with fl-numbers-1 from the same of everything gets the new places in its
+    # config.txt and a new stamp, and is not drawn again (GigaPack: 3894 kits, over 50 minutes)
+    import kitnumbers
+    check("our own numbers are another set than 0.4's", kitnumbers.NAME != lbservers.OWN_BEFORE)
+
+    def kit_of_04(name, colours):
+        dst = os.path.join(libA, "_W", "Liga", name)
+        os.makedirs(dst, exist_ok=True)
+        for var in ("p1", "g1"):
+            os.makedirs(os.path.join(dst, var), exist_ok=True)
+            with open(os.path.join(dst, var, "config.txt"), "w", encoding="utf-8", newline="\r\n") as f:
+                f.write("KitFile=u71590%s\nNameY=12\nBackNumberY=19\nShirtColor1=#FF0000\n" % var)
+        old = lbservers._stamps(colours, "", crest, [], libA, own=lbservers.OWN_BEFORE)[0]
+        st = os.path.join(dst, "kitmaker.txt")
+        with open(st, "w", encoding="utf-8") as f:
+            f.write("%s\n%s\n%s\n%s\n" % (old, lbservers._given(colours, "", crest),
+                                          lbservers._crest_md5(crest)[1], "env of 0.4.1"))
+        t = os.path.getmtime(st)
+        for var in ("p1", "g1"):
+            os.utime(os.path.join(dst, var, "config.txt"), (t, t))
+        return dst
+
+    dstR = kit_of_04("Renum", words)
+    before, lbservers.RENUMBERED[0] = len(drawn), 0
+    got = lbservers._made(71590, words, "", crest, dstR, [], print, lib=libA, redraw=True)
+    cfg = open(os.path.join(dstR, "p1", "config.txt"), "rb").read()
+    check("a kit of 0.4's own numbers, a Build: not drawn again", not got and len(drawn) == before)
+    check("... its config.txt has the places of now (%s), its other lines as they were" % cfg,
+          b"NameY=%s\r\n" % kitnumbers.CONFIG["NameY"].encode() in cfg
+          and b"BackNumberY=%s\r\n" % kitnumbers.CONFIG["BackNumberY"].encode() in cfg
+          and b"KitFile=u71590p1\r\n" in cfg and b"ShirtColor1=#FF0000\r\n" in cfg
+          and b"NameY=%s" % kitnumbers.CONFIG["NameY"].encode() in open(os.path.join(dstR, "g1", "config.txt"), "rb").read())
+    check("... counted for the Build's log", lbservers.RENUMBERED[0] == 1)
+    stR = lbservers._read_stamp(os.path.join(dstR, "kitmaker.txt"))
+    check("... its stamp is that of now", stR[0] == lbservers._stamps(words, "", crest, [], libA)[0])
+    check("... and it is still Mod Studio's kit, not one changed by the player (B166)",
+          not lbservers._drawn_changed(dstR))
+    check("... the next Build: nothing to do",
+          not lbservers._made(71590, words, "", crest, dstR, [], print, lib=libA, redraw=True)
+          and len(drawn) == before and lbservers.RENUMBERED[0] == 1)
+    dstO = kit_of_04("Other", words)
+    check("a kit of 0.4's numbers whose colours changed since: drawn",
+          lbservers._made(71591, "blue shirt", "", crest, dstO, [], print, lib=libA, redraw=True)
+          and len(drawn) == before + 1)
+    dstL = kit_of_04("Lent", words)
+    check("a kit of 0.4's numbers that a library kit lends numbers to now: drawn (its numbers change)",
+          lbservers._made(71592, words, "", crest, dstL, numA, print, lib=libA, redraw=True)
+          and len(drawn) == before + 2)
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 print("test_kit_stamps: %d ok" % ok)

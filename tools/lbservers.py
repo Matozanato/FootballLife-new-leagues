@@ -383,16 +383,21 @@ def _walk_numbers(lib, ours, made=False, skip=()):
 DRAWING = 4
 
 
-def _stamps(words, away, crest, numbers, lib=None, drawing=DRAWING, seed=None, third=None):
+def _stamps(words, away, crest, numbers, lib=None, drawing=DRAWING, seed=None, third=None, own=None):
     """the kitmaker.txt stamps that count as "made from these": the first is the one written now,
     with the numbers kit by its folder inside the kit library. B104: the stamp had the numbers
     kit's whole path, so on every other PC (and on this one with the other slash) every made kit
     of a world was drawn again at its first Switch on -- 728 for the Modpack, many minutes with
     the window not answering. The others are the stamps written before, with this PC's path.
     drawing 1: the stamps of the drawing before B213, which did not name it. numbers: a folder,
-    or numbers_kits' list -- drawing 3 names them all, the drawings before it the first (B214)."""
+    or numbers_kits' list -- drawing 3 names them all, the drawings before it the first (B214).
+    own: another name of our own numbers (kitnumbers.NAME) for a kit no library kit lends numbers to:
+    the stamps it had with that set (_renumber)."""
     import hashlib
     names, drawn = _drawing(words, away, numbers, lib, drawing, seed, third)
+    if own:
+        import kitnumbers
+        names = [own if n == kitnumbers.NAME else n for n in names]
     pic = open(crest, "rb").read() if crest else b""
     if drawing >= 4:
         drawn += (("crest",) if crest else ("no crest",))
@@ -532,6 +537,16 @@ def _made(tid, words, away, crest, dst, numbers, log, lib=None, ready=False, red
         log("  kit of %s: its files were changed by you, kept (delete the folder to have it drawn "
             "again)" % dst)
         return False
+    if had and not numbers and _renumber(dst, had, _stamps(words, away, crest, numbers, lib, seed=seed,
+                                                          third=third, own=OWN_BEFORE)):
+        # 0.5.0 (mato 30.11.: every change within 10 minutes): a kit drawn with our numbers of before,
+        # from the same of everything, has only the new places of the name and the number
+        # written into it -- the GigaPack's 3894 kits were drawn again, over 50 minutes
+        with open(stamp, "w", encoding="utf-8") as f:
+            f.write(stamps[0] + "\n" + given + "\n" + crest_line + "\n" + env + "\n")
+        _note_stamp(stamp, [stamps[0], given, crest_line, env])
+        RENUMBERED[0] += 1
+        return False
     tmp = tempfile.mkdtemp(prefix="fl26kit")
     try:
         pics = kitmaker.pictures(tmp, words, away, crest, seed=seed, **({"third": third} if third else {}))
@@ -544,6 +559,43 @@ def _made(tid, words, away, crest, dst, numbers, log, lib=None, ready=False, red
         f.write(stamps[0] + "\n" + given + "\n" + crest_line + "\n" + env + "\n")
     _note_stamp(stamp, [stamps[0], given, crest_line, env])
     return True
+
+
+# kitnumbers.NAME of 0.4.0 / 0.4.1. fl-numbers-2 (0.5.0) changed only where the name and the number
+# stand on the back (kitnumbers.CONFIG: NameY, BackNumberY); the number pictures are the same
+OWN_BEFORE = "fl-numbers-1"
+RENUMBERED = [0]             # kits _renumber brought up to date in this write()
+
+
+def _renumber(dst, had, before):
+    """True when the kit in dst was drawn with our own numbers of OWN_BEFORE (its stamp had is one of
+    before, the stamps it would have had then): kitnumbers.CONFIG's places are written into the
+    config.txt of each of its kits that wears our numbers, and nothing is drawn again"""
+    if had not in before:
+        return False
+    import kitnumbers, kitpics, re
+    done = False
+    for var in sorted(os.listdir(dst)):
+        cfg = os.path.join(dst, var, "config.txt")
+        if not os.path.isfile(cfg):
+            continue
+        try:
+            raw = open(cfg, "rb").read()
+        except OSError:
+            return False
+        text = raw.decode("utf-8-sig", errors="replace")
+        out = []
+        for line in text.splitlines():
+            m = re.match(kitpics.CONFIG_LINE, line)
+            if m and m.group(2) in kitnumbers.CONFIG:
+                line = "%s%s%s%s%s" % (m.group(1), m.group(2), m.group(3), kitnumbers.CONFIG[m.group(2)], m.group(5) or "")
+            out.append(line)
+        new = ("\r\n".join(out) + "\r\n").encode("utf-8")
+        if new != raw:
+            with open(cfg, "wb") as f:
+                f.write(new)
+        done = True
+    return done
 
 
 # mato 09.11.: a Build opened all 4345 kitmaker.txt of _FL26Megapack, each one read by the virus
@@ -1535,6 +1587,7 @@ def write(pl, sider, log=print, root=None, redraw=False):
                     walked.append(numbers_kits(lib, world, skip=mine_folders))
                 return walked[0]
             new = later = 0
+            RENUMBERED[0] = 0
             index = os.path.join(root, world, INDEX)
             _load_index(index)
             for tid, league, k, words, away, crest, seed, third in make:
@@ -1561,6 +1614,9 @@ def write(pl, sider, log=print, root=None, redraw=False):
                 _save_index(index)
             log("kits made from colours and crests: %d (%d new or changed)%s" % (
                 len(make) - later, new, "" if not walked or walked[0] else "; no kit in the library lends back numbers, so Mod Studio's own are on them"))
+            if RENUMBERED[0]:
+                log("kits: %d drawn by Mod Studio 0.4 got the new places of the name and the number "
+                    "(name above the number), not drawn again" % RENUMBERED[0])
             if later:
                 log("kits: %d club(s) without colours of their own get kits at the next Build" % later)
         if adopted:
