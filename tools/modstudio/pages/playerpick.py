@@ -397,27 +397,47 @@ class PickPlayers(QDialog):
 class PickClub(ClubPickerDialog):
     """Transfer a player with the global Club Picker as the destination selector."""
 
-    def __init__(self, parent, player, current, entries):
+    def __init__(self, parent, player, current, entries, *, validate=None):
         self.current = current
+        self.validate_destination = validate
+        self.validation = None
         entries = [entry for entry in entries if entry.key != current.key]
-        super().__init__(parent, entries, title="Transfer to...", columns=("Club", "Country", "League", "Team ID", "Source"),
+        super().__init__(parent, entries, title="Transfer to...",
+                         columns=("Club", "Country", "League", "Team ID", "Source"),
                          require_selection=True, confirmation="Transfer player")
-        self.player_name = QLabel(player["name"])
+        self.source_picture, self.source_text, source = self.club_card("Current club")
+        self.target_picture, self.target_text, target = self.club_card("Destination")
+        if isinstance(player, list):
+            from .squad_operations import roster_table
+            self.player_name = QLabel(_("%d selected players") % len(player))
+            hidden = sum(entry.hidden for entry, _status in player)
+            self.player_details = hint(_("%d selected players are hidden by squad filters.") % hidden if hidden else "")
+            self.player_details.setVisible(bool(hidden))
+            table = roster_table(player, "Current club")
+            table.setMaximumHeight(142)
+            self.layout().insertWidget(0, table)
+            self.confirm.setText(_("Transfer %d players") % len(player))
+            self.resize(self.width(), min(675, int(self.screen().availableGeometry().height() * .90)))
+        else:
+            self.player_name = QLabel(player["name"])
+            rating = player.get("rating")
+            self.player_details = hint("  \u00b7  ".join(text for text in (
+                player.get("position"), "%s %s" % (_("Age"), player["age"]) if player.get("age") else "",
+                _("Rating %d") % rating if rating is not None else "",
+                _("Player ID: %s") % player["id"] if player.get("id") else "",
+            ) if text))
         self.player_name.setObjectName("title")
         self.player_name.setTextFormat(Qt.PlainText)
         self.player_name.setWordWrap(True)
-        rating = player.get("rating")
-        self.player_details = hint("  ·  ".join(text for text in (
-            player.get("position"), "%s %s" % (_("Age"), player["age"]) if player.get("age") else "",
-            _("Rating %d") % rating if rating is not None else "",
-            _("Player ID: %s") % player["id"] if player.get("id") else "",
-        ) if text))
         self.player_details.setTextFormat(Qt.PlainText)
         self.layout().insertWidget(0, self.player_name)
         self.layout().insertWidget(1, self.player_details)
-        self.source_picture, self.source_text, source = self.club_card("Current club")
-        self.target_picture, self.target_text, target = self.club_card("Destination")
-        self.layout().insertWidget(2, row(source, target, stretch=False))
+        self.layout().insertWidget(3 if isinstance(player, list) else 2, row(source, target, stretch=False))
+        if validate is not None:
+            self.validation = hint("")
+            self.validation.setProperty("state", "err")
+            self.validation.setTextFormat(Qt.PlainText)
+            self.layout().insertWidget(self.layout().count() - 1, self.validation)
         self.set_club_card(self.source_picture, self.source_text, current)
         self.set_club_card(self.target_picture, self.target_text, None)
         self.crest_timer = QTimer(self)
@@ -426,6 +446,22 @@ class PickClub(ClubPickerDialog):
         self.crest_timer.timeout.connect(self.load_destination_crest)
         self.panel.view.selectionModel().selectionChanged.connect(self.destination_changed)
         self.panel.filtered.connect(self.destination_changed)
+        self.update_confirmation()
+
+    def destination_problem(self, choice):
+        return self.validate_destination(choice.key) if choice is not None and self.validate_destination else ""
+
+    def update_confirmation(self, *_args):
+        choice = self.panel.current_choice()
+        problem = self.destination_problem(choice)
+        self.confirm.setEnabled(choice is not None and not problem)
+        if self.validation is not None:
+            self.validation.setText(problem)
+            self.validation.setVisible(bool(problem))
+
+    def choose(self, choice):
+        if not self.destination_problem(choice):
+            super().choose(choice)
 
     @staticmethod
     def club_card(title):

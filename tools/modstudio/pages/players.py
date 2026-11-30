@@ -21,7 +21,8 @@ from ..pitch import Pitch, default_places
 from ..project import built_team_ids
 from ..ui import hint, row, ask, error, info, section, run_job, denied
 from .builder import BuilderPage, game_club_editor, pixmap, tier_of, world_crest, world_dir
-from .player_bulk import BulkPlayerEditor, bulk_plan, bulk_preview
+from .player_bulk import BulkPlayerEditor, attribute_groups, bulk_plan, bulk_preview, snapshot_attributes
+from .squad_operations import RosterPlayer, SquadSelection, draft_removal, draft_transfer, review_roster
 from .players_workspace import AdaptiveGrid, SquadItem, SquadTree, position_colour, rating_colour
 
 RATING = ["-", "B", "A"]          # position ratings 0 1 2, as the game's Edit mode shows them
@@ -186,6 +187,7 @@ class Players(BuilderPage):
         lv.addWidget(row(self.squad_search, self.position_filter, self.modified_filter, stretch=False))
         self.selected_refs = set()
         self.bulk_editor = None
+        self._attributes_recipe = self.attribute_clipboard = None
         self.tree = SquadTree()
         self.tree.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self.tree.setRootIsDecorated(False)
@@ -211,6 +213,8 @@ class Players(BuilderPage):
         self.tree.customContextMenuRequested.connect(self.copy_player_id)
         self.tree.setMinimumHeight(100)
         lv.addWidget(self.tree, 1)
+        self.selection_hint = hint(_("Ctrl+Click to toggle · Shift+Click for a range · Ctrl+A selects visible players"))
+        lv.addWidget(self.selection_hint)
         self.selection_label = hint("")
         review = QPushButton(_("Review selected"))
         review.clicked.connect(self.review_squad_selection)
@@ -236,8 +240,7 @@ class Players(BuilderPage):
         self.b_sign = QPushButton(_("Sign players..."))
         self.b_sign.clicked.connect(self.sign_players)
         self.b_transfer = QPushButton(_("Transfer to..."))
-        self.b_transfer.setToolTip(_("The selected player moves to another club and keeps everything else; "
-                                     "a national team keeps him"))
+        self.b_transfer.setToolTip(_("Move the selected players to another club while keeping their national call-ups."))
         self.b_transfer.clicked.connect(self.transfer)
         self.squad_actions = AdaptiveGrid(
             (self.b_up, self.b_down, self.b_add, self.b_remove, self.b_sign, self.b_transfer,
@@ -461,12 +464,15 @@ class Players(BuilderPage):
         tabs.addTab(self._scroll(self._abilities()), _("Abilities"))
         tabs.addTab(self._skills(), _("Skills"))
         v.addWidget(tabs, 1)
+        self.change_legend = hint(_("Blue text indicates modified fields."))
+        self.change_legend.setStyleSheet("color: " + theme.ACCENT)
+        self.change_legend.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
         self.b_save = QPushButton(_("Save"))
         self.b_save.setToolTip(_("Keep what you changed for this player now. The game shows it after Build."))
         self.b_save.clicked.connect(self.save_player)
         self.b_undo = QPushButton(_("Undo changes to this player"))
         self.b_undo.clicked.connect(self.undo_player)
-        v.addWidget(row(self.b_save, self.b_undo))
+        v.addWidget(row(self.b_save, self.b_undo, "stretch", self.change_legend, stretch=False))
         return w
 
     @staticmethod
@@ -833,6 +839,8 @@ class Players(BuilderPage):
         self.fill_leagues()
 
     def recipe_changed(self):
+        if self._attributes_recipe is not self.project.recipe:
+            self._attributes_recipe = self.attribute_clipboard = None
         if self.isVisible():
             self.fill_leagues()
         else:
@@ -1478,8 +1486,9 @@ class Players(BuilderPage):
         single = count == 1
         national = self.is_national()
         self.b_add.setEnabled(single and bool(self.club) and self.club.isdigit() and not national)
-        self.b_remove.setEnabled(single)
-        self.b_transfer.setEnabled(single and not national)
+        self.b_remove.setEnabled(bool(count))
+        self.b_transfer.setEnabled(bool(count) and not national
+                                   and any(not key.startswith(NEW) for key in self.selected_refs))
         self.b_up.setEnabled(single)
         self.b_down.setEnabled(single)
         self.b_save.setEnabled(single)
@@ -1542,26 +1551,39 @@ class Players(BuilderPage):
                  values, gone, key in hidden)
                 for key, values, changes, gone in self.view() if key in self.selected_refs]
 
+    def squad_selection(self):
+        commit_player_fields(self)
+        rows = tuple(deepcopy(self.bulk_targets()))
+        if not self.club or not rows or len(rows) != len(self.selected_refs):
+            return None
+        return SquadSelection(self.project.recipe, getattr(self.project, "_gen", 0), self.club, rows)
+
+    def selection_is_current(self, selection):
+        return (self.project.recipe is selection.recipe and self.club == selection.club
+                and getattr(self.project, "_gen", 0) == selection.generation
+                and self.selected_refs == {row[0] for row in selection.rows}
+                and tuple(self.bulk_targets()) == selection.rows)
+
+    def check_selection(self, selection):
+        if self.selection_is_current(selection):
+            return True
+        self.say(_("The squad changed. Review the selection and preview again."), "err")
+        return False
+
     def preview_bulk(self):
         editor = self.bulk_editor
-        if editor is None:
+        if editor is not None:
+            self.preview_attributes(editor.operations(), editor.countries, parent=editor)
+
+    def preview_attributes(self, operations, countries, *, parent, selection=None, summary="", copy_registered=False):
+        selection = selection or self.squad_selection()
+        if selection is None:
             return
-        recipe, club = self.project.recipe, self.club
-        original = deepcopy(self.changes())
-        targets = self.bulk_targets()
-        if len(targets) != len(self.selected_refs):
-            self.say(_("The squad changed. Review the selection and preview again."), "err")
-            return
-        operations = editor.operations()
-        nationality_ids = {int(key) for key in editor.countries}
-        plan = bulk_plan(targets, operations, nationality_ids)
-        if not bulk_preview(editor, plan, editor.countries):
-            return
-        if (self.bulk_editor is not editor or self.project.recipe is not recipe or self.club != club
-                or self.changes() != original or self.bulk_targets() != targets):
-            self.say(_("The squad changed. Review the selection and preview again."), "err")
-            return
-        self.apply_bulk(plan, original)
+        plan = bulk_plan(selection.rows, operations, {int(key) for key in countries},
+                         copy_registered=copy_registered)
+        if (bulk_preview(parent, plan, countries, summary=summary) and self.check_selection(selection)
+                and (parent is self or self.bulk_editor is parent)):
+            self.apply_bulk(plan, deepcopy(self.changes()))
 
     def apply_bulk(self, plan, draft):
         if any(player.problems for player in plan) or not any(player.values for player in plan):
@@ -1584,18 +1606,78 @@ class Players(BuilderPage):
                 edits.pop(player.ref)
         if not draft.get("edits"):
             draft.pop("edits", None)
-        self.project.players()[self.club] = draft
+        return self.commit_squad_updates({self.club: draft})
+
+    def commit_squad_updates(self, updates, *, reset_selection=False):
+        players = self.project.players()
+        changed = {key: value for key, value in updates.items() if (players.get(key) or {}) != value}
+        if not changed:
+            return False
         self.close_bulk()
-        self.project.touch(separate_undo=True, where=("players", self.club))
+        if reset_selection:
+            self.selected_refs.clear()
+            self.cur = None
+        players.update(changed)
+        for key, value in changed.items():
+            if not value:
+                players.pop(key)
+        self.project.touch(separate_undo=True, where=("players", frozenset(changed)))
+        if not self.isVisible():
+            self.fill_squad()
         return True
+
+    def copied_attributes(self):
+        return self.attribute_clipboard if self._attributes_recipe is self.project.recipe else None
+
+    def copy_attributes(self):
+        selection = self.squad_selection()
+        if selection is None or len(selection.rows) != 1:
+            return
+        _key, name, pid, values, _gone, _hidden = selection.rows[0]
+        source = "%s (%s)" % (name, pid) if pid else name
+        club_name = self.cl.currentText()
+        if club_name:
+            source += " · " + club_name
+        self.attribute_clipboard = snapshot_attributes(source, values)
+        self._attributes_recipe = selection.recipe
+        self.say(_("Copied attributes from %s.") % source, "ok")
+
+    def paste_attributes(self):
+        clipboard = self.copied_attributes()
+        selection = self.squad_selection()
+        if clipboard is None or selection is None:
+            return
+        groups = attribute_groups(self, clipboard.source, len(selection.rows))
+        if not groups or clipboard is not self.copied_attributes() or not self.check_selection(selection):
+            return
+        summary = _("Source: %(source)s · Destinations: %(count)d · Groups: %(groups)s") % {
+            "source": clipboard.source, "count": len(selection.rows), "groups": ", ".join(_(group) for group in groups)}
+        self.preview_attributes(clipboard.operations(groups), {}, parent=self, selection=selection, summary=summary,
+                                copy_registered="Positions" in groups)
 
     def copy_player_id(self, point):
         item = self.tree.itemAt(point)
-        if item is None or not item.text(8).isdigit():
+        if item is None:
             return
+        if not item.isSelected():
+            self.tree.setCurrentItem(item)
         pid = item.text(8)
+        selection = self.squad_selection()
         menu = QMenu(self.tree)
-        menu.addAction(_("Copy Player ID"), lambda: QApplication.clipboard().setText(pid))
+        action = menu.addAction(_("Copy Player ID"), lambda: QApplication.clipboard().setText(pid))
+        action.setEnabled(pid.isdecimal() and 0 < int(pid) <= P.PID_MAX)
+
+        def menu_action(label, enabled, operation):
+            action = menu.addAction(_(label), lambda: operation() if self.check_selection(selection) else None)
+            action.setEnabled(selection is not None and enabled)
+
+        menu.addSeparator()
+        menu_action("Copy attributes", len(self.selected_refs) == 1, self.copy_attributes)
+        menu_action("Paste attributes", self.copied_attributes() is not None, self.paste_attributes)
+        menu.addSeparator()
+        menu_action("Bulk edit", len(self.selected_refs) > 1, self.open_bulk)
+        menu_action("Transfer to...", self.b_transfer.isEnabled(), self.transfer)
+        menu_action("Remove from club", self.b_remove.isEnabled(), self.remove_player)
         menu.aboutToHide.connect(menu.deleteLater)
         menu.popup(self.tree.viewport().mapToGlobal(point))
 
@@ -2204,48 +2286,52 @@ class Players(BuilderPage):
         self.fill_squad()
         self.ed["name"].setFocus()
 
+    def roster_players(self, selection, moves, *, transferring=False):
+        national = self.is_national(selection.club)
+        result = []
+        for key, name, pid, _values, gone, hidden in selection.rows:
+            ref = self.ref_of(key)
+            current = selection.club
+            home = None
+            problem = ""
+            if not key.startswith(NEW):
+                if transferring:
+                    home = self.home_of(ref)
+                if not national:
+                    current = moves.get(ref) or (None if gone else selection.club)
+            if transferring:
+                if key.startswith(NEW):
+                    problem = _("A player added here has no club to leave: remove him instead.")
+                elif not self.valid_transfer_reference(ref):
+                    problem = _("This player reference is unavailable in the current world.")
+            elif key.startswith(NEW) and (not key[1:].isdecimal() or
+                                            int(key[1:]) >= len(self.changes().get("add") or ())):
+                problem = _("This player reference is unavailable in the current world.")
+            result.append(RosterPlayer(key, ref, name, pid, hidden, home, current, problem))
+        return result
+
     def remove_player(self):
-        if not self.club or not self.cur:
+        selection = self.squad_selection()
+        if selection is None:
             return
-        c = self.changes()
-        if self.cur in (c.get("join") or []):        # he does not join after all
-            c["join"].remove(self.cur)
-            (c.get("edits") or {}).pop(self.cur, None)
-            if not c["join"]:
-                c.pop("join")
-            self.cur = None
-            self.project.mark()
-            self.fill_squad()
+        moves = {} if self.is_national() else self.moves()
+        players = self.roster_players(selection, moves)
+        if any(player.problem for player in players):
+            review_roster(self, "Remove from club", [(player, player.problem) for player in players])
             return
-        dest = self.moves().get(self.ref_of(self.cur)) if not self.is_national() else None
-        if dest and dest != self.club:                # his transfer is called off
-            j = self.project.players()[dest]["join"]
-            j.remove(self.ref_of(self.cur))
-            if not j:
-                self.project.players()[dest].pop("join")
-            self.project.mark()
-            self.fill_squad()
-            self.say(_("The transfer to %s is called off.") % self.club_label(dest), "ok")
-            return
-        if not self.club.isdigit():
-            gone = self.changes().get("remove") or []
-            joins = set(self.changes().get("join") or [])    # signed players count too (pepponeee98)
-            if self.cur not in gone and len(self.rows) - len(set(gone)) + len(joins) <= P.MIN_SQUAD:
-                self.say(_("A new club keeps at least %d players.") % P.MIN_SQUAD, "err")
+        live = sum(not row[3] for row in self.view())
+        updates, effects, reset, problem = draft_removal(
+            self.project.players(), selection.club, players, live, self.is_national())
+        if len(players) > 1:
+            confirmed = review_roster(self, "Remove from club", effects, problem=problem,
+                                      confirmation=_("Apply %d roster changes") % len(effects))
+            if not confirmed or problem:
                 return
-        c = self.changes(True)
-        if self.cur.startswith(NEW):
-            del c["add"][int(self.cur[1:])]
-            self.selected_refs.clear()
-            self.cur = None
-        else:
-            gone = c.setdefault("remove", [])
-            if self.cur in gone:
-                gone.remove(self.cur)          # a second press takes it back
-            else:
-                gone.append(self.cur)
-        self.project.mark()
-        self.fill_squad()
+        elif problem:
+            self.say(problem, "err")
+            return
+        if self.check_selection(selection):
+            self.commit_squad_updates(updates, reset_selection=reset)
 
     def sign_players(self):
         """players of other clubs join this one: a national team calls them up, a club signs them"""
@@ -2314,60 +2400,98 @@ class Players(BuilderPage):
                 choices.setdefault(choice.key, choice)
         return list(choices.values())
 
+    def valid_transfer_reference(self, ref):
+        club, number = P.split_ref(ref)
+        squads = self.project.squads()
+        if number is None or squads is None:
+            return False
+        if club is None:
+            return number in squads.index
+        league_name, _, slot = club.rpartition("/")
+        league = self.project.league(league_name)
+        return (league is not None and slot.isdecimal() and int(slot) < league["clubs"]
+                and not any(int(entry["at"]) == int(slot) for entry in league.get("game_clubs") or ())
+                and number < min(P.SQUAD, len(squads.proto())))
+
+    def transfer_capacity(self, destination, moves):
+        squad = self.project.squads()
+        if squad is None:
+            return None
+        original = destination.isdigit()
+        changes = self.project.players().get(destination) or {}
+        rows = squad.squad(int(destination)) if original else squad.proto()
+        released = set(changes.get("remove") or ())
+        live = sum(key not in released and moves.get(key if original else "%s/%s" % (destination, key),
+                                                     destination) == destination
+                   for row in rows if (key := row["player"]))
+        return live + len(changes.get("add") or ()) + len(set(changes.get("join") or ()))
+
     def transfer(self):
-        """the selected player moves to another club"""
         from .playerpick import PickClub
-        commit_player_fields(self)
-        if not self.club or not self.cur or self.is_national() or self.cur.startswith(NEW):
-            if self.cur and self.cur.startswith(NEW):
-                self.say(_("A player added here has no club to leave: remove him instead."), "err")
+        selection = self.squad_selection()
+        if selection is None or self.is_national():
             return
-        current = self.current_view()
-        if current is None:
+        club = selection.club
+        moves = self.moves()
+        players = self.roster_players(selection, moves, transferring=True)
+        title = "Transfer to..."
+        if any(player.problem for player in players):
+            review_roster(self, title, [(player, player.problem) for player in players])
             return
-        recipe, club, player_key = self.project.recipe, self.club, self.cur
-        ref = self.ref_of(player_key)
-        _key, values, changes, gone = current
-        name = values.get("name") or _("(numbered name)")
-        player = {"name": name, "position": values.get("Registered Position"), "age": values.get("Age"),
-                  "rating": P.rating(values), "id": self.player_id(player_key, changes)}
-        source = self._club_choices.get(club)
-        if source is None:
-            source = ClubChoice(club, self.club_label(club), team_id=int(club) if club.isdigit() else None,
-                                original=club.isdigit())
         entries = self.transfer_destinations()
-        pending = self.moves().get(ref)
-        if pending and pending != club:
-            source = next((entry for entry in entries if entry.key == pending), source)
-        elif gone and player_key in (self.changes().get("remove") or ()):
-            source = ClubChoice(None, _("no club"))
-        dlg = PickClub(self, player, source, entries)
-        accepted = dlg.exec()
-        dest = dlg.choice.key if accepted and dlg.choice is not None else None
-        dlg.deleteLater()
-        if (not dest or dest == source.key or dest not in {entry.key for entry in entries}
-                or self.project.recipe is not recipe or self.club != club or self.cur != player_key):
+        by_key = {entry.key: entry for entry in entries}
+        source = self._club_choices.get(club) or ClubChoice(
+            club, self.club_label(club), team_id=int(club) if club.isdigit() else None, original=club.isdigit())
+        if len(players) == 1:
+            player = players[0]
+            source = by_key.get(player.current, source) if player.current else ClubChoice(None, _("no club"))
+            _key, name, pid, values, _gone, _hidden = selection.rows[0]
+            details = {"name": name, "position": values.get("Registered Position"), "age": values.get("Age"),
+                       "rating": P.rating(values), "id": pid}
+        else:
+            details = [(player, self.club_label(player.current) if player.current else _("no club"))
+                       for player in players]
+        capacities = {}
+
+        def validate(destination):
+            if destination not in by_key:
+                return _("Choose a destination club.")
+            already_there = [player.name for player in players if player.current == destination]
+            if already_there:
+                return _("Already at the destination: %s") % ", ".join(already_there)
+            if destination not in capacities:
+                capacities[destination] = self.transfer_capacity(destination, moves)
+            live = capacities[destination]
+            if live is None:
+                return _("The destination squad is unavailable.")
+            if live + len(players) > P.CLUB_MAX:
+                return _("The destination would have %(size)d players. The maximum is %(limit)d.") % {
+                    "size": live + len(players), "limit": P.CLUB_MAX}
+            return ""
+
+        dialog = PickClub(self, details, source, entries, validate=validate)
+        accepted = dialog.exec()
+        destination = dialog.choice.key if accepted and dialog.choice is not None else None
+        dialog.deleteLater()
+        if destination is None or not self.check_selection(selection):
             return
-        c = self.changes()
-        if self.cur in (c.get("join") or []):          # he was coming here: he goes there instead
-            c["join"].remove(self.cur)
-            if not c["join"]:
-                c.pop("join")
-        for club, cc in self.project.players().items():  # one club at a time
-            if not self.is_national(club) and ref in (cc.get("join") or []):
-                cc["join"].remove(ref)
-        home = self.home_of(ref)
-        if dest != home:
-            j = self.project.players().setdefault(dest, {}).setdefault("join", [])
-            if ref not in j:
-                j.append(ref)
-        for cc in self.project.players().values():
-            if "join" in cc and not cc["join"]:
-                cc.pop("join")
-        self.project.mark()
-        self.fill_squad()
-        self.say(_("%s moves to %s at Build.") % (name, self.club_label(dest)) if dest != home else
-                 _("%s stays at %s.") % (name, self.club_label(dest)), "ok")
+        # Recheck destination eligibility and capacity after the dialog's nested event loop.
+        capacities.clear()
+        if destination not in {entry.key for entry in self.transfer_destinations()}:
+            return
+        problem = validate(destination)
+        if problem:
+            self.say(problem, "err")
+            return
+        updates = draft_transfer(self.project.players(), players, destination, self.is_national)
+        if self.commit_squad_updates(updates):
+            if len(players) == 1:
+                player = players[0]
+                caption = _("%s stays at %s.") if destination == player.home else _("%s moves to %s at Build.")
+                self.say(caption % (player.name, self.club_label(destination)), "ok")
+            else:
+                self.say(_("%(count)d players move to %(club)s at Build.") % {
+                    "count": len(players), "club": self.club_label(destination)}, "ok")
 
     def export_csv(self):
         if not self.rows:

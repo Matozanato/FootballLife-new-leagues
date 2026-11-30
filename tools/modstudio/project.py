@@ -460,16 +460,18 @@ class Project(QObject):
 
     def _changes(self, where=None):
         """the places where the recipe is no longer its kept copy: (key, subkey or None, there,
-        value as kept). where: (key, subkey), only that place (when the copy has its key split)"""
+        value as kept). where: (key, subkey) or (key, frozenset of subkeys) when the copy is split"""
         out, gone = [], self._GONE
         snap, cur = self._snap, self.recipe
         if where is not None:
             k, k2 = where
             v, (kept, split) = cur.get(k, gone), snap.get(k, (gone, False))
             if split and isinstance(v, dict):
-                o = kept.get(k2, gone)
-                if v.get(k2, gone) != o:
-                    out.append((k, k2, o is not gone, None if o is gone else o))
+                keys = sorted(k2) if isinstance(k2, frozenset) else (k2,)
+                for subkey in keys:
+                    o = kept.get(subkey, gone)
+                    if v.get(subkey, gone) != o:
+                        out.append((k, subkey, o is not gone, None if o is gone else o))
                 return out
         for k in list(cur) + [k for k in snap if k not in cur]:
             v = cur.get(k, gone)

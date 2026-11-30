@@ -2,7 +2,7 @@
 from dataclasses import dataclass, field
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QFormLayout, QHeaderView,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QHeaderView,
                                QPushButton, QScrollArea, QSpinBox, QTabWidget, QTreeWidget,
                                QTreeWidgetItem, QVBoxLayout, QWidget)
 
@@ -19,6 +19,55 @@ SKILL_NAMES = {name for name, _bit in E.SKILLS}
 POSITION_NAMES = set(E.POSITIONS)
 DISCRETE_FIELDS = SKILL_NAMES | POSITION_NAMES
 FAMILIARITY = ("-", "B", "A")
+ATTRIBUTE_GROUPS = {
+    "Abilities": tuple(name for name, _bit in E.ABILITIES),
+    "Positions": ("Registered Position", *E.POSITIONS),
+    "Skills": tuple(name for name, _bit in E.SKILLS),
+    "Playing style": ("Playing Style",),
+    "Physical information": ("Age", "Height (cm)", "Weight (kg)", "Stronger Foot",
+                             "Weak Foot Usage", "Weak Foot Accuracy", "Form", "Injury Resistance"),
+}
+
+
+@dataclass(frozen=True)
+class AttributeSnapshot:
+    source: str
+    fields: tuple
+
+    def operations(self, groups):
+        keys = {key for group in groups for key in ATTRIBUTE_GROUPS[group]}
+        return {key: ("set", value) for key, value in self.fields if key in keys}
+
+
+def snapshot_attributes(source, values):
+    fields = (key for group in ATTRIBUTE_GROUPS.values() for key in group)
+    return AttributeSnapshot(source, tuple((key, value) for key in fields if (value := field_value(values, key)) != ""))
+
+
+def attribute_groups(parent, source, count):
+    dialog = QDialog(parent)
+    dialog.setObjectName("adddialog")
+    dialog.setWindowTitle(_("Paste attributes"))
+    layout = QVBoxLayout(dialog)
+    summary = hint(_("Copy from %(source)s to %(count)d selected players.") % {"source": source, "count": count})
+    summary.setTextFormat(Qt.PlainText)
+    layout.addWidget(summary)
+    groups = {}
+    for title, fields in ATTRIBUTE_GROUPS.items():
+        box = QCheckBox(_(title))
+        box.setToolTip(", ".join(_(name) for name in fields))
+        groups[title] = box
+        layout.addWidget(box)
+    buttons = QDialogButtonBox(QDialogButtonBox.Cancel)
+    preview = buttons.addButton(_("Preview changes"), QDialogButtonBox.AcceptRole)
+    preview.setEnabled(False)
+    for box in groups.values():
+        box.toggled.connect(lambda: preview.setEnabled(any(box.isChecked() for box in groups.values())))
+    buttons.accepted.connect(dialog.accept)
+    buttons.rejected.connect(dialog.reject)
+    layout.addWidget(buttons)
+    dialog.resize(425, 250)
+    return [title for title, box in groups.items() if box.isChecked()] if dialog.exec() == QDialog.Accepted else []
 
 
 @dataclass
@@ -52,7 +101,7 @@ def equivalent(key, before, after):
         return False
 
 
-def bulk_plan(targets, operations, nationality_ids):
+def bulk_plan(targets, operations, nationality_ids, *, copy_registered=False):
     """Return the complete preview. Keep the source rows unchanged, even for an invalid draft."""
     plan = []
     for ref, name, pid, values, departed, hidden in targets:
@@ -65,9 +114,27 @@ def bulk_plan(targets, operations, nationality_ids):
             continue
         draft = dict(values)
         notices = {}
+        registered = values.get("Registered Position")
+        if str(registered).isdigit() and int(registered) < len(E.POSITIONS):
+            registered = E.POSITIONS[int(registered)]
+        if copy_registered and "Registered Position" in operations:
+            action, value = operations["Registered Position"]
+            try:
+                if action != "set":
+                    raise ValueError
+                new_position = E.POSITIONS[E.parse("Registered Position", str(value))]
+                draft["Registered Position"] = new_position
+                if new_position != registered and operations.get(new_position) != ("set", "2"):
+                    draft[new_position] = "2"
+                    notices[new_position] = _("Natural at the new registered position")
+                registered = new_position
+            except (ValueError, IndexError):
+                message = _("Invalid bulk value for %s.") % _("Registered Position")
+                change.problems.append(message)
+                change.detail.append(("Registered Position", str(registered or ""), str(value), message))
         for key, (action, value) in operations.items():
             value = str(value)
-            if key in ABILITY_NAMES:
+            if key in ABILITY_NAMES or (copy_registered and key == "Registered Position"):
                 continue
             if key == "Rating" and action == "set" and value.isdecimal() and 40 <= int(value) <= 99:
                 continue
@@ -78,9 +145,8 @@ def bulk_plan(targets, operations, nationality_ids):
                 continue
             problem = P.check_edit({key: value})
             if key in POSITION_NAMES:
-                registered = values.get("Registered Position")
-                if str(registered).isdigit() and int(registered) < len(E.POSITIONS):
-                    registered = E.POSITIONS[int(registered)]
+                if key in notices and value in ("0", "1", "2"):
+                    continue
                 if key == registered and value != "2" and field_value(values, key) != value:
                     problem = [_("The registered position must remain natural.")]
                 elif value not in ("0", "1", "2"):
@@ -129,7 +195,7 @@ def bulk_plan(targets, operations, nationality_ids):
                 notices[key] = _("Clamped from %d") % requested
             draft[key] = str(clamped)
 
-        for key in dict.fromkeys((*operations, *(name for name, _bit in E.ABILITIES))):
+        for key in dict.fromkeys((*operations, *notices, *ATTRIBUTE_GROUPS["Abilities"])):
             if key == "Rating" or key not in draft:
                 continue
             before, after = field_value(values, key), field_value(draft, key)
@@ -263,11 +329,15 @@ class BulkPlayerEditor(QWidget):
         return result
 
 
-def bulk_preview(parent, plan, countries):
+def bulk_preview(parent, plan, countries, summary=""):
     dialog = QDialog(parent)
     dialog.setObjectName("adddialog")
     dialog.setWindowTitle(_("Preview changes"))
     layout = QVBoxLayout(dialog)
+    if summary:
+        context = hint(summary)
+        context.setTextFormat(Qt.PlainText)
+        layout.addWidget(context)
     affected = sum(bool(player.values) for player in plan)
     invalid = sum(bool(player.problems) for player in plan)
     layout.addWidget(hint(_("%(affected)d affected · %(hidden)d hidden · %(invalid)d invalid") % {
