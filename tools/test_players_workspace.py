@@ -227,7 +227,7 @@ class PlayerWorkspaceTests(unittest.TestCase):
             page.set_portrait(path)
             self.assertFalse(page.player_portrait.pixmap().isNull())
 
-    def test_edit_club_and_undo_all_preserve_legacy_manager_portrait(self):
+    def test_edit_club_keeps_legacy_manager_portrait_and_undo_all_clears_it(self):
         entry = {"coach_portrait": "legacy-photo.png", "edits": {"4": {"name": "Changed"}}}
         self.project.players()["First league/0"] = entry
         page = self.page()
@@ -249,7 +249,8 @@ class PlayerWorkspaceTests(unittest.TestCase):
         self.assertIn("edits", entry)
         with patch.object(UI, "ask", return_value=True):
             action.trigger()
-        self.assertEqual(entry, {"coach_portrait": "legacy-photo.png"})
+        # PR #175 review (30.11.2026): as 0.4.1, Undo all forgets the whole club, manager's picture too
+        self.assertNotIn("First league/0", self.project.players())
 
     def test_restart_remembers_mode_split_and_pickers(self):
         with TemporaryDirectory() as tmp, patch.object(studio, "APPDIR", tmp), \
