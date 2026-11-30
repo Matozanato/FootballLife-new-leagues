@@ -85,6 +85,16 @@ class ClubEditorTests(unittest.TestCase):
         menu.close()
         self.assertEqual(clipboard.text(), "80000")
 
+    def test_club_actions_require_a_visible_selection(self):
+        for page in (self.added_page(), self.original_page()):
+            buttons = page.edit_button, page.players_button
+            page.tree.setCurrentItem(None)
+            self.assertTrue(all(not button.isEnabled() for button in buttons))
+            page.tree.setCurrentItem(page.tree.topLevelItem(0))
+            self.assertTrue(all(button.isEnabled() for button in buttons))
+            page.club_search.setText("no matching club")
+            self.assertTrue(all(not button.isEnabled() for button in buttons))
+
     def test_remembers_league_across_settings_reload_and_keeps_players_visible(self):
         with TemporaryDirectory() as tmp, patch.object(studio, "APPDIR", tmp), \
                 patch.object(studio, "SETTINGS", str(Path(tmp) / "settings.json")):
@@ -128,7 +138,9 @@ class ClubEditorTests(unittest.TestCase):
             if visit_number == 1:
                 self.assertFalse(dialog.previous_button.isEnabled())
                 self.assertIn("Club 1 of 5", dialog.header_details.text())
-                self.assertIn("Team ID: 80000", dialog.header_details.text())
+                self.assertEqual(dialog.copy_team_id.text(), "Team ID: 80000")
+                dialog.copy_team_id.click()
+                self.assertEqual(qa.clipboard().text(), "80000")
                 self.assertIn("Division 1", dialog.header_details.text())
                 self.assertIn("Save changes", dialog.next_button.toolTip())
                 dialog.short.setText("!?")

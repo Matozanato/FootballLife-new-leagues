@@ -3,11 +3,11 @@ field of each player.  Changes go into the recipe (lbplayers.py) and into the wo
 import os
 
 from PySide6.QtCore import Qt, QSignalBlocker, QTimer
-from PySide6.QtGui import QBrush, QColor, QFont
-from PySide6.QtWidgets import (QAbstractItemView, QApplication, QButtonGroup, QCheckBox, QComboBox, QFileDialog,
-                               QFormLayout, QHeaderView, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMenu,
+from PySide6.QtGui import QBrush, QColor
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComboBox, QFileDialog,
+                               QFormLayout, QGridLayout, QHeaderView, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMenu,
                                QPushButton, QScrollArea, QSizePolicy, QSpinBox, QSplitter, QStackedWidget,
-                               QTabWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
+                               QTabBar, QTabWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 from shiboken6 import isValid
 
 import lbplayers as P
@@ -153,6 +153,8 @@ class Players(BuilderPage):
         self.club_id.setFixedWidth(90)
         self.club_id.editingFinished.connect(self.set_club_id)
         pick.addWidget(self.club_id)
+        self.copy_club_id = self.id_copy_button("Copy Team ID")
+        pick.addWidget(self.copy_club_id)
         self.find = QPushButton(_("Find a club..."))
         self.find.clicked.connect(self.find_club)
         pick.addWidget(self.find)
@@ -186,7 +188,8 @@ class Players(BuilderPage):
         self.tree.setHeaderLabels([_("Order"), _("No."), _("Name"), _("Pos"), _("Age"), _("Rating"),
                                    _("Foot"), _("Changed"), _("Player ID")])
         self.tree.header().setStretchLastSection(False)
-        for c, w in enumerate((52, 36, 110, 43, 39, 51, 42, 76, 73)):
+        self.tree.header().setStyleSheet("QHeaderView::section { padding: 6px 3px; }")
+        for c, w in enumerate((47, 32, 125, 46, 34, 45, 38, 63, 66)):
             self.tree.setColumnWidth(c, w)
         self.tree.header().setSectionResizeMode(2, QHeaderView.Stretch)
         self.tree.currentItemChanged.connect(lambda *_a: self.inspect())
@@ -221,17 +224,17 @@ class Players(BuilderPage):
         rv = QVBoxLayout(right)
         rv.setContentsMargins(6, 0, 0, 0)
         rv.setSpacing(5)
-        mode_controls = QButtonGroup(self)
-        self.editor_mode = QPushButton(_("Player Editor"))
-        self.formation_mode = QPushButton(_("Formation"))
-        for i, button in enumerate((self.editor_mode, self.formation_mode)):
-            button.setCheckable(True)
-            button.setObjectName("subtab")
-            mode_controls.addButton(button, i)
-        mode_controls.idClicked.connect(self.set_workspace_mode)
+        self.workspace_tabs = QTabBar()
+        self.workspace_tabs.setExpanding(False)
+        self.workspace_tabs.setDrawBase(False)
+        self.workspace_tabs.setUsesScrollButtons(False)
+        self.workspace_tabs.setElideMode(Qt.ElideNone)
+        self.workspace_tabs.addTab(_("Player Editor"))
+        self.workspace_tabs.addTab(_("Formation"))
+        self.workspace_tabs.currentChanged.connect(self.set_workspace_mode)
         self.expand_editor = QPushButton(_("Expand editor"))
         self.expand_editor.clicked.connect(self.toggle_editor)
-        rv.addWidget(row(self.editor_mode, self.formation_mode, "stretch", self.expand_editor, stretch=False))
+        rv.addWidget(row(self.workspace_tabs, "stretch", self.expand_editor, stretch=False))
         self.workspace = QStackedWidget()
         self.workspace.addWidget(self._inspector())
         formation_page = QWidget()
@@ -300,7 +303,8 @@ class Players(BuilderPage):
         if index == 1 and self._expanded:
             self.toggle_editor()
         self.workspace.setCurrentIndex(index)
-        (self.formation_mode if index else self.editor_mode).setChecked(True)
+        with QSignalBlocker(self.workspace_tabs):
+            self.workspace_tabs.setCurrentIndex(index)
         self.expand_editor.setVisible(index == 0)
         if index == 1:
             self.draw_pitch()
@@ -315,6 +319,13 @@ class Players(BuilderPage):
         if not self._expanded:
             self.split_moved()
         self._expanded = not self._expanded
+        self.basic_general_grid.set_column_limit(4 if self._expanded else 3)
+        self.basic_info_grid.set_column_limit(6 if self._expanded else 3)
+        self.basic_art_grid.set_column_limit(2 if self._expanded else 1)
+        self.positions_grid.set_column_limit(2 if self._expanded else 1)
+        self.ability_grid.set_column_limit(5 if self._expanded else 3)
+        self.skill_grid.set_column_limit(len(SKILLS) if self._expanded else 3,
+                                         preferred_width=140 if self._expanded else 200, fit_all=self._expanded)
         self.left.setVisible(not self._expanded)
         if not self._expanded:
             self.split.setSizes(self.panel_sizes)
@@ -366,19 +377,20 @@ class Players(BuilderPage):
         self.i_title.setTextFormat(Qt.PlainText)
         self.i_title.setWordWrap(True)
         self.i_title.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
-        font = self.i_title.font()
-        font.setBold(True)
-        font.setPointSize(font.pointSize() + 2)
-        self.i_title.setFont(font)
+        self.i_title.setObjectName("bigtitle")
         self.i_sub = hint("")
         self.i_sub.setTextFormat(Qt.PlainText)
         self.i_rating = QLabel("")
         self.i_rating.setToolTip(_("Rating"))
-        self.i_rating.setFont(font)
+        self.i_rating.setObjectName("cardvalue")
+        self.i_player_id = QLabel()
+        self.i_player_id.setTextFormat(Qt.PlainText)
+        self.i_player_id.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Preferred)
+        self.copy_header_id = self.id_copy_button("Copy Player ID")
         identity = QVBoxLayout()
         identity.setSpacing(2)
         identity.addWidget(self.i_title)
-        identity.addWidget(self.i_sub)
+        identity.addWidget(row(self.i_sub, self.i_player_id, self.copy_header_id))
         header = QHBoxLayout()
         header.addWidget(self.player_portrait, 0, Qt.AlignTop)
         header.addLayout(identity, 1)
@@ -409,7 +421,25 @@ class Players(BuilderPage):
         layout.setSpacing(5)
         return body, layout
 
-    def labelled_field(self, key, widget, title):
+    @staticmethod
+    def id_copy_button(action):
+        button = QPushButton(_("Copy"))
+        button.setObjectName("rowbtn")
+        button.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+        button.setToolTip(_(action))
+        button.setAccessibleName(_(action))
+        button.setEnabled(False)
+        button.clicked.connect(lambda: QApplication.clipboard().setText(button.property("copyId")))
+        return button
+
+    @staticmethod
+    def set_copy_id(button, value, limit):
+        value = str(value or "")
+        valid = value.isascii() and value.isdecimal() and 0 < int(value) <= limit
+        button.setProperty("copyId", value if valid else "")
+        button.setEnabled(valid)
+
+    def labelled_field(self, key, widget, title, accessory=None):
         cell = QWidget()
         layout = QVBoxLayout(cell)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -420,24 +450,29 @@ class Players(BuilderPage):
             layout.addWidget(label)
             layout.addWidget(widget)
         else:
-            self._add(layout, key, widget, title)
+            self._add(layout, key, widget, title, accessory)
         return cell
 
     def _basics(self):
         basic, layout = self.tab_body()
         layout.addWidget(section("General"))
-        layout.addWidget(self.labelled_field("name", QLineEdit(), "Name"))
+        name = QLineEdit()
+        name.setMaximumWidth(360)
         id_field = QLineEdit()
-        id_field.setMaximumWidth(140)
-        layout.addWidget(AdaptiveGrid((
-            self.labelled_field("id", id_field, "Player ID"),
+        id_field.setMaximumWidth(126)
+        self.copy_basics_id = self.id_copy_button("Copy Player ID")
+        self.basic_general_grid = AdaptiveGrid((
+            self.labelled_field("name", name, "Name"),
+            self.labelled_field("id", id_field, "Player ID", self.copy_basics_id),
             self.labelled_field("shirt", self._spin(1, 99), "Shirt number"),
             self.labelled_field("order", self._spin(0, 63), "Squad order"),
-        ), 126))
+        ), 155)
+        layout.addWidget(self.basic_general_grid)
 
         layout.addWidget(section("Player information"))
         pos = QComboBox()
         pos.addItems(E.POSITIONS)
+        pos.setMaximumWidth(104)
         self.rating = self._spin(40, 99)
         self.rating.setToolTip(_("The rating of the list, made of the abilities the position leans on. "
                                  "Changing it moves every ability by the same amount."))
@@ -447,9 +482,11 @@ class Players(BuilderPage):
         nat.setInsertPolicy(QComboBox.NoInsert)
         nat.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
         nat.setMinimumContentsLength(12)
+        nat.setMaximumWidth(250)
         nat.lineEdit().editingFinished.connect(lambda: commit_player_fields(self))
         foot = QComboBox()
         foot.addItems(["Right", "Left"])
+        foot.setMaximumWidth(104)
         fields = [self.labelled_field("Registered Position", pos, "Position"),
                   self.labelled_field(None, self.rating, "Rating"),
                   self.labelled_field("Nationality", nat, "Nationality")]
@@ -461,9 +498,16 @@ class Players(BuilderPage):
         self.ed["Playing Style"].setToolTip(_("Playing style is the game's number: copy it from a player with that style "
                                              "(Export CSV shows it). The CSV keeps the country's number for nationality."))
         nat.setToolTip(self.ed["Playing Style"].toolTip())
-        layout.addWidget(AdaptiveGrid(fields, 126))
+        self.basic_info_grid = AdaptiveGrid(fields, 126)
+        layout.addWidget(self.basic_info_grid)
 
         layout.addWidget(section("Appearance"))
+        face_card, face_layout = self.tab_body()
+        face_layout.setContentsMargins(0, 0, 0, 0)
+        face_layout.setSpacing(3)
+        portrait_card, portrait_layout = self.tab_body()
+        portrait_layout.setContentsMargins(0, 0, 0, 0)
+        portrait_layout.setSpacing(3)
         face = QLineEdit()
         face.setReadOnly(True)
         face.setPlaceholderText(_("the game's face"))
@@ -473,11 +517,11 @@ class Players(BuilderPage):
         no_face = QPushButton(_("Clear"))
         no_face.clicked.connect(lambda: self.set_face(""))
         lab = QLabel(_("Face"))
-        layout.addWidget(lab)
-        layout.addWidget(row(face, pick_face, no_face, stretch=False))
+        face_layout.addWidget(lab)
+        face_layout.addWidget(row(face, pick_face, no_face, stretch=False))
         self.ed["face"], self.lab["face"] = face, lab
         self.face_note = hint("")
-        layout.addWidget(self.face_note)
+        face_layout.addWidget(self.face_note)
         portrait = QLineEdit()
         portrait.setReadOnly(True)
         portrait.setPlaceholderText(_("the face's own, or the game's"))
@@ -488,9 +532,11 @@ class Players(BuilderPage):
         no_portrait = QPushButton(_("Clear"))
         no_portrait.clicked.connect(lambda: self.set_portrait(""))
         lab = QLabel(_("Portrait"))
-        layout.addWidget(lab)
-        layout.addWidget(row(portrait, pick_portrait, no_portrait, stretch=False))
+        portrait_layout.addWidget(lab)
+        portrait_layout.addWidget(row(portrait, pick_portrait, no_portrait, stretch=False))
         self.ed["portrait"], self.lab["portrait"] = portrait, lab
+        self.basic_art_grid = AdaptiveGrid((face_card, portrait_card), 325, max_columns=1)
+        layout.addWidget(self.basic_art_grid)
         layout.addStretch(1)
         return basic
 
@@ -498,14 +544,17 @@ class Players(BuilderPage):
         body, layout = self.tab_body()
         self.position_pitch = Pitch()
         self.position_pitch.setFixedHeight(205)
-        layout.addWidget(self.position_pitch)
-        layout.addWidget(hint(_("A = natural position, B = can play there, - = not at all.")))
+        controls, column = self.tab_body()
+        column.setContentsMargins(0, 0, 0, 0)
+        column.addWidget(hint(_("A = natural position, B = can play there, - = not at all.")))
         fields = []
         for position in E.POSITIONS:
             combo = QComboBox()
             combo.addItems(RATING)
             fields.append(self.labelled_field(position, combo, position))
-        layout.addWidget(AdaptiveGrid(fields, 78, max_columns=5))
+        column.addWidget(AdaptiveGrid(fields, 78, max_columns=5))
+        self.positions_grid = AdaptiveGrid((self.position_pitch, controls), 330, max_columns=1)
+        layout.addWidget(self.positions_grid)
         layout.addStretch(1)
         return body
 
@@ -515,18 +564,25 @@ class Players(BuilderPage):
         for title, keys in ABILITIES:
             card, rows = self.tab_body()
             rows.setContentsMargins(0, 0, 4, 0)
-            rows.addWidget(section(title))
-            form = QFormLayout()
-            form.setVerticalSpacing(4)
-            form.setRowWrapPolicy(QFormLayout.WrapLongRows)
+            heading = section(title)
+            heading.setObjectName("section_o")
+            heading.setContentsMargins(0, 0, 0, 4)
+            heading.setStyleSheet("border-bottom: 1px solid " + theme.BORDER)
+            rows.addWidget(heading)
+            form = QGridLayout()
+            form.setHorizontalSpacing(8)
+            form.setVerticalSpacing(3)
+            form.setColumnStretch(0, 1)
             rows.addLayout(form)
             for name in keys:
                 spin = self._spin(40, 99)
+                spin.setAlignment(Qt.AlignRight)
                 self._add(form, name, spin, name)
                 spin.valueChanged.connect(lambda value, w=spin: self.colour_rating(w, value))
                 self.colour_rating(spin, spin.value())
             cards.append(card)
-        layout.addWidget(AdaptiveGrid(cards, 195))
+        self.ability_grid = AdaptiveGrid(cards, 181)
+        layout.addWidget(self.ability_grid)
         layout.addStretch(1)
         return body
 
@@ -582,8 +638,13 @@ class Players(BuilderPage):
 
     @staticmethod
     def colour_rating(widget, value):
-        target = widget.lineEdit() if isinstance(widget, QSpinBox) else widget
-        target.setStyleSheet("color: %s;" % rating_colour(value))
+        colour = rating_colour(value)
+        if isinstance(widget, QSpinBox):
+            style = "QSpinBox:enabled, QSpinBox QLineEdit:enabled { color: %s; }" % colour
+        else:
+            style = "color: %s;" % colour
+        if widget.styleSheet() != style:
+            widget.setStyleSheet(style)
 
     def _spin(self, lo, hi):
         s = QSpinBox()
@@ -598,15 +659,22 @@ class Players(BuilderPage):
         s.setWidget(w)
         return s
 
-    def _add(self, form, key, widget, label):
+    def _add(self, form, key, widget, label, accessory=None):
         lab = QLabel(_(label))
         lab.setWordWrap(True)
         lab.setBuddy(widget)
-        if isinstance(form, QFormLayout):
+        if isinstance(form, QGridLayout):
+            index = form.rowCount() if form.count() else 0
+            form.addWidget(lab, index, 0)
+            form.addWidget(widget, index, 1)
+        elif isinstance(form, QFormLayout):
             form.addRow(lab, widget)
         else:
             form.addWidget(lab)
-            form.addWidget(widget)
+            if accessory is None:
+                form.addWidget(widget)
+            else:
+                form.addWidget(row(widget, accessory, "stretch", stretch=False))
         self.ed[key], self.lab[key] = widget, lab
         if isinstance(widget, QLineEdit):
             widget.editingFinished.connect(lambda: commit_player_fields(self))
@@ -869,6 +937,7 @@ class Players(BuilderPage):
                 self.club_id.setToolTip(_("A NewLife club takes the world id Build gives it: its kits, crests "
                                           "and the Kit Server's map.txt are keyed on it."))
                 self.club_id.blockSignals(False)
+                self.set_copy_id(self.copy_club_id, self.club_id.text(), B.CLUB_ID_MAX)
                 return
             self.club_id.setText(str(ids[int(k)]) if int(k) < len(ids) and ids[int(k)] else "")
             self.club_id.setReadOnly(False)
@@ -877,6 +946,7 @@ class Players(BuilderPage):
                                       "face pack was made for: %d to %d, one no other club has.")
                                     % (self.first_club_id(), B.CLUB_ID_MAX))
         self.club_id.blockSignals(False)
+        self.set_copy_id(self.copy_club_id, self.club_id.text(), B.CLUB_ID_MAX)
 
     def newlife_id(self, L, k):
         """the world id plan() gives this league's NewLife club k (#90 / #88)"""
@@ -930,6 +1000,7 @@ class Players(BuilderPage):
         self.say(_("Club id %s: kits, crests and the squad of this club are made for it at Build.") % text
                  if text else "", "ok" if text else None)
         self.project.mark()
+        self.set_copy_id(self.copy_club_id, text, B.CLUB_ID_MAX)
 
     def is_national(self, key=None):
         key = self.club if key is None else key
@@ -1206,6 +1277,7 @@ class Players(BuilderPage):
                                                              (_("%d fields") % P.fields_set(ch) if P.fields_set(ch) else ""))),
                                   self.player_id(key, ch)])
             it.setData(0, Qt.UserRole, key)
+            it.setToolTip(2, name)
             if str(m.get("order", "")).isdigit() and int(m["order"]) < 11 and not gone:
                 f = it.font(2)
                 f.setBold(True)
@@ -1235,13 +1307,6 @@ class Players(BuilderPage):
         self.b_edit_club.setEnabled(bool(self.club))
         self.b_best.setEnabled(bool(self.rows))
         self.filter_squad(commit=False)
-        c = self.changes()
-        n = len(c.get("edits") or {}) + len(c.get("add") or []) + len(c.get("remove") or []) \
-            + len(c.get("join") or [])
-        self.foot.setText((_("%d players; the first eleven by squad order (bold) start.") % len(self.rows))
-                          + ("   " + _("%d changes in this club.") % n if n else "")
-                          + ("   " + _("New clubs start with the same squad, and Build picks its best "
-                                       "eleven unless you set the order here.") if new_club else ""))
         self.update_club_context(squad)
         if self.tree.currentItem() is None:
             first = next((item for i in range(self.tree.topLevelItemCount())
@@ -1267,16 +1332,36 @@ class Players(BuilderPage):
         self.club_crest.setVisible(bool(self.club))
         if not self.club:
             self.club_summary.clear()
+            self.foot.clear()
             return
-        active = [m for _key, m, _changes, gone in squad if not gone]
+        active, modified, changes = [], set(), 0
+        for key, values, fields, gone in squad:
+            if not gone:
+                active.append(values)
+            roster_change = gone or key in self.state or key.startswith(NEW)
+            # For a copied player, the source identifier is part of the add operation.
+            count = P.fields_set(fields) - int(key.startswith(NEW) and "like" in fields) + int(roster_change)
+            if count:
+                modified.add(key)
+                changes += count
+        dot = "  \u00b7  "
+        counts = (_("%d active players") % len(active), _("%d modified players") % len(modified),
+                  _("%d total changes") % changes)
+        summary = _("Modified players include arrivals and departures. Total changes counts individual field edits "
+                    "and squad moves.")
+        self.club_summary.setToolTip(summary)
+        self.foot.setText(dot.join(counts))
+        tips = [summary, _("The first eleven by squad order (bold) start.")]
+        if not self.club.isdigit():
+            tips.append(_("New clubs start with the same squad, and Build picks its best "
+                          "eleven unless you set the order here."))
+        self.foot.setToolTip("\n\n".join(tips))
         ages = [int(m["Age"]) for m in active if str(m.get("Age", "")).isdigit()]
-        modified = sum(bool(ch or gone or key in self.state or key.startswith(NEW)) for key, _m, ch, gone in squad)
-        stats = [_("%d players") % len(active)]
+        stats = list(counts)
         if active:
             stats.append(_("Avg. rating %d") % round(sum(P.rating(m) for m in active) / len(active)))
         if ages:
             stats.append(_("Avg. age %.1f") % (sum(ages) / len(ages)))
-        stats.append(_("%d modified") % modified)
         if not self._orphan_club:
             stats.insert(0, self.lg.currentText())
         self.club_summary.setText("  ·  ".join(part for part in stats if part))
@@ -1407,6 +1492,9 @@ class Players(BuilderPage):
             self.i_title.setText("")
             self.i_sub.setText("")
             self.i_rating.clear()
+            self.i_player_id.clear()
+            self.set_copy_id(self.copy_header_id, None, P.PID_MAX)
+            self.set_copy_id(self.copy_basics_id, None, P.PID_MAX)
             self.player_portrait.clear()
             self._portrait_key = None
             self.portrait_timer.stop()
@@ -1462,7 +1550,10 @@ class Players(BuilderPage):
         nationality = self.ed["Nationality"].currentText() if str(values.get("Nationality", "")).isdigit() else ""
         age = values.get("Age")
         details = [nationality, self.cl.currentText(), values.get("Registered Position"),
-                   "%s %s" % (_("Age"), age) if age else "", _("Player ID: %s") % pid if pid else ""]
+                   "%s %s" % (_("Age"), age) if age else ""]
+        self.i_player_id.setText(_("Player ID: %s") % pid if pid else "")
+        self.set_copy_id(self.copy_header_id, pid, P.PID_MAX)
+        self.set_copy_id(self.copy_basics_id, pid, P.PID_MAX)
         self.i_sub.setText("  ·  ".join(str(detail) for detail in details if detail))
         rating = P.rating(values)
         self.i_rating.setText(str(rating))
@@ -1733,6 +1824,7 @@ class Players(BuilderPage):
                 self.player_id(key, ch)]
         for c, t in enumerate(vals):
             it.setText(c, t)
+        it.setToolTip(2, vals[2])
         self.style_squad_row(it, key, m, ch, gone)
         self.update_player_header(key, m, ch)
         self.update_club_context(squad)

@@ -42,9 +42,8 @@ class LeagueEditorTests(unittest.TestCase):
 
     def test_configuration_summary_tracks_draft_and_opens_sections(self):
         d = self.dialog(self.league())
-        general = d.forms[d.GENERAL]
-        for index, value in d.configuration.items():
-            general.labelForField(value).click()
+        for index, (button, _heading) in d.configuration_rows.items():
+            button.click()
             self.assertEqual(d.navigation.currentRow(), index)
         d.season.setCurrentIndex(d.season.findData("calendar"))
         self.assertIn("February to December", d.configuration[d.FORMAT].text())
@@ -55,8 +54,9 @@ class LeagueEditorTests(unittest.TestCase):
         self.assertEqual(d.configuration[d.CUPS].text(), "None")
         d.formation.combo.setCurrentIndex(1)
         self.assertEqual(d.configuration[d.FORMATION].text(), "4-4-2")
-        d.europe.set_places([[1, 0]])
-        self.assertEqual(d.configuration[d.QUALIFICATION].text(), "Continental places: 1")
+        d.europe.set_places([[1, 0], [2, 10], [3, 1]])
+        self.assertEqual(d.configuration[d.QUALIFICATION].text(), "Champions League (2)  \u00b7  Europa League (1)")
+        self.assertIn("matchdays", d.configuration[d.FORMAT].text())
 
     def test_logo_pick_and_clear_update_both_sections(self):
         parent = self.league()

@@ -724,7 +724,7 @@ class PictureField(QWidget):
     preview_changed = Signal()
 
     def __init__(self, value=None, size=72, empty="(made for you)", compact=False, kept=None, project=None,
-                 asset_sources=False, buttons=("Pick picture...", "Clear")):
+                 asset_sources=False, buttons=("Pick picture...", "Clear"), inline_status=False):
         super().__init__()
         self.path, self.size, self.empty, self.compact = value or None, size, empty, compact
         # project: the world's copy is found by itself (world_copy), on every page with a picture
@@ -758,7 +758,8 @@ class PictureField(QWidget):
             actions.setSpacing(4)
             self.note = hint("")
             self.note.setTextFormat(Qt.PlainText)
-            actions.addWidget(self.note)
+            if not inline_status:
+                actions.addWidget(self.note)
             h.addLayout(actions, 1)
         elif compact:
             h.addWidget(self.view)
@@ -786,6 +787,8 @@ class PictureField(QWidget):
                     _BUTTON_W[key] = b.sizeHint().width() + 8
                 b.setMinimumWidth(_BUTTON_W[key])
             v.addWidget(b)
+        if asset_sources and inline_status:
+            v.addWidget(self.note, 0, Qt.AlignVCenter)
         if not compact:
             v.addStretch(1)
         if asset_sources:
@@ -1573,6 +1576,19 @@ class LeagueLogoField(PictureField):
         self.paths[self.key] = value
 
 
+class EditorSummaryValue(QLabel):
+    """Display a single line and keep the full text available for tooltips."""
+
+    def minimumSizeHint(self):
+        return QSize(0, super().minimumSizeHint().height())
+
+    def paintEvent(self, _event):
+        painter = QPainter(self)
+        painter.setPen(QColor(theme.SUBTLE))
+        text = self.fontMetrics().elidedText(self.text(), Qt.ElideRight, self.width())
+        painter.drawText(self.rect(), Qt.AlignLeft | Qt.AlignVCenter, text)
+
+
 class LeagueDialog(Dialog):
     """Edit one league in a form whose sections share the same unsaved values."""
 
@@ -1972,13 +1988,45 @@ class LeagueDialog(Dialog):
 
         self.heading(general, "Configuration summary")
         self.configuration = {}
+        self.configuration_rows = {}
         for index in range(self.FORMAT, len(self.SECTIONS)):
-            shortcut = QPushButton(_(self.SECTIONS[index]).replace("&", "&&"))
+            title = _(self.SECTIONS[index])
+            shortcut = QPushButton()
+            shortcut.setObjectName("configurationRow")
+            shortcut.setAutoDefault(False)
+            shortcut.setCursor(Qt.PointingHandCursor)
+            shortcut.setAccessibleName(title)
             shortcut.clicked.connect(lambda checked=False, i=index: self.navigation.setCurrentRow(i))
-            value = hint("")
+            shortcut.setStyleSheet("""
+                QPushButton#configurationRow { background: transparent; border: 0;
+                    border-bottom: 1px solid %s; padding: 0; }
+                QPushButton#configurationRow:hover, QPushButton#configurationRow:focus {
+                    background: %s; }
+                QPushButton#configurationRow:focus { border-bottom-color: %s; }
+            """ % (theme.BORDER, theme.PANEL2, theme.ACCENT))
+            heading = QLabel(title)
+            value = EditorSummaryValue()
             value.setTextFormat(Qt.PlainText)
-            general.addRow(shortcut, value)
+            value.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+            chevron = QLabel("\u203a")
+            chevron.setStyleSheet("color: " + theme.SUBTLE)
+            cells = QHBoxLayout(shortcut)
+            cells.setContentsMargins(7, 3, 8, 4)
+            cells.setSpacing(12)
+            for cell in (heading, value, chevron):
+                cell.setAttribute(Qt.WA_TransparentForMouseEvents)
+            cells.addWidget(heading)
+            cells.addWidget(value, 1)
+            cells.addWidget(chevron)
+            shortcut.setMinimumHeight(max(27, heading.fontMetrics().height() + 8))
+            general.addRow(shortcut)
             self.configuration[index] = value
+            self.configuration_rows[index] = (shortcut, heading)
+        title_width = max(heading.sizeHint().width() for _button, heading in self.configuration_rows.values())
+        for _button, heading in self.configuration_rows.values():
+            heading.setMinimumWidth(title_width)
+        for field in (self.cup_name, self.supercup_name, self.lcup_name, self.trophy_name):
+            field.textChanged.connect(self.update_configuration)
         for field in (self.logo, self.flag, *self.competition_logos, *self.competition_logos.values()):
             field.preview_changed.connect(self.update_configuration)
         self.cup_join.toggled.connect(self.update_configuration)
@@ -2063,34 +2111,74 @@ class LeagueDialog(Dialog):
         dot = "  \u00b7  "
         playable = self.playable()
         lower = playable and self.above.currentData() is not None
-        selected = self.ap if playable and self.ap.isChecked() else self.split if playable and self.split.isChecked() else self.rr
-        format_text = self.competition_type.currentText()
+        split = playable and self.split.isChecked()
+        apertura = playable and self.ap.isChecked()
+        selected = self.ap if apertura else self.split if split else self.rr
+        format_parts = [selected.text().replace("&&", "&") if playable or self.is_exhibition()
+                        else self.competition_type.currentText()]
+        if not self.is_others():
+            clubs = self.clubs.value()
+            if split:
+                spec = self.split_format()
+                days = (spec["legs"] * B.rounds_of(clubs) + B.group_rounds(spec)
+                        if self.split_groups_valid(spec["groups"]) else None)
+                format_parts.append(_("%(regular)d regular / %(split)s split rounds") % {
+                    "regular": spec["legs"], "split": "/".join(map(str, dict.fromkeys(B.group_legs_of(spec))))})
+            else:
+                rounds = self.alegs.value() if apertura else self.legs.value()
+                days = rounds * B.rounds_of(clubs) * (2 if apertura else 1)
+                format_parts.append((_("%d rounds per tournament") if apertura else _("%d rounds")) % rounds)
+            if days is not None:
+                format_parts.append(_("%d matchdays") % days)
         if playable:
-            format_text = dot.join((selected.text().replace("&&", "&"), self.season.currentText()))
-        elif self.is_exhibition():
-            format_text = selected.text()
-        movement = _("None")
+            format_parts.append(self.season.currentText())
+
+        movement = []
         if lower:
-            movement = dot.join((self.above.currentText(), _("Promotion places") + " %d" % self.exchange.value(),
-                                 self.promo_kind.currentText()))
-        elif playable:
-            movement = self.above.currentText()
-        cups = [_(label) for label, check in (
-            ("National cup", self.cup), ("Super cup", self.supercup),
-            ("League cup", self.lcup), ("Third cup", self.trophy),
+            movement.append(_("Promotion: %(places)d to %(league)s") % {
+                "places": self.exchange.value(), "league": self.above.currentText()})
+        if playable and self.forms[self.PYRAMID].isRowVisible(self.relegate):
+            movement.append(_("Relegation: %s") % self.relegate.text())
+        if lower and self.promo_kind.currentData():
+            movement.append(self.promo_kind.currentText())
+            if self.promo_kind.currentData() == "places":
+                movement.append(_("Positions %(first)d–%(last)d") % {
+                    "first": self.promo_from.value(), "last": self.promo_to.value()})
+        if apertura and self.po.currentData():
+            movement.append(_("Tournament play-offs: %s") % self.po.currentText())
+
+        cups = [field.text().strip() or _(label) for label, check, field in (
+            ("National cup", self.cup, self.cup_name), ("Super cup", self.supercup, self.supercup_name),
+            ("League cup", self.lcup, self.lcup_name), ("Third cup", self.trophy, self.trophy_name),
         ) if check.isEnabled() and check.isChecked()]
         if self.cup_join.isEnabled() and self.cup_join.isChecked():
             cups.append(self.cup_join.text())
-        custom = sum(bool(path) for path in (self.logo.path, self.flag.path, *self.logo_paths.values()))
-        allocations = self.europe.table.rowCount()
+        artwork = [_(label) for label, path in (
+            ("League logo", self.logo.path), ("Country flag", self.flag.path),
+            ("National cup", self.cup_logo.path), ("Super cup", self.supercup_logo.path),
+            ("League cup", self.lcup_logo.path), ("Third cup", self.trophy_logo.path),
+            ("Play-offs", self.po_logo.path),
+        ) if path]
+        competition_names = dict(fl26world.COMPETITIONS)
+        places = Counter()
+        for _position, destination in self.europe.places():
+            competition = fl26world.PLAYOFFS[destination][0] if destination in fl26world.PLAYOFFS else destination
+            if competition == 4:
+                competition = 3
+            if destination in fl26world.CONMEBOL_STAGE_IDS:
+                competition = 9 if destination == fl26world.SUD_FIRST else 3
+            places[_(competition_names[competition]) if competition in competition_names
+                   else _("Unavailable destination")] += 1
         values = (
-            format_text, movement, dot.join(cups) or _("None"),
-            _("Custom pictures: %d") % custom if custom else _("Default"),
-            self.formation.value() or _("Automatic"),
-            _("Continental places: %d") % allocations if allocations else _("None"),
+            dot.join(format_parts), dot.join(movement) or _("None"), dot.join(cups) or _("None"),
+            dot.join(artwork) or _("Default"), self.formation.value() or _("Automatic"),
+            dot.join("%s (%d)" % (name, count) for name, count in places.items()) or _("None"),
         )
-        for field, value in zip(self.configuration.values(), values):
-            field.setText(value)
+        for index, value in zip(self.configuration, values):
+            self.configuration[index].setText(value)
+            shortcut, _heading = self.configuration_rows[index]
+            shortcut.setToolTip(value)
+            shortcut.setAccessibleDescription(value)
 
     def editor_values(self):
         """Compare draft values so unchanged legacy recipes keep their original representation."""
@@ -3200,7 +3288,7 @@ class ShirtColours(QWidget):
         h = QHBoxLayout(self)
         h.setContentsMargins(0, 0, 0, 0)
         self.preview = QLabel()
-        self.preview.setFixedSize(51, 43)
+        self.preview.setFixedSize(63, 53)
         self.preview.setToolTip(_("Preview of configured shirt colours"))
         h.addWidget(self.preview)
         self.btn = []
@@ -3241,6 +3329,7 @@ class ShirtColours(QWidget):
         trim = QColor(words[3]) if len(words) > 3 and QColor(words[3]).isValid() else second
         painter = QPainter(picture)
         painter.setRenderHint(QPainter.Antialiasing)
+        painter.scale(self.preview.width() / 51, self.preview.height() / 43)
         painter.fillPath(shirt, body)
         painter.setClipPath(shirt)
         painter.fillRect(1, 4, 15, 21, second)
@@ -3290,23 +3379,34 @@ class ClubDialog(Dialog):
         self.crest_fallback = pixmap(None, 54, self.context.get("crest_kit"))
         self.original_id = tid if was else None
         self.crest_requested = False
-        self.header_crest = QLabel()
-        self.header_crest.setObjectName("picview")
-        self.header_crest.setFixedSize(62, 62)
-        self.header_crest.setAlignment(Qt.AlignCenter)
+        self.crest = PictureField(crest, 54, "(the game's own)" if was else "(made for you)",
+                                  project=getattr(parent, "project", None), asset_sources=True,
+                                  inline_status=True)
+        self.crest.default_preview = self.crest_fallback
+        self.crest.show_it(notify=False)
+        self.header_crest = self.crest.view
+        self.crest.layout().removeWidget(self.header_crest)
         self.header_name = QLabel()
         self.header_name.setTextFormat(Qt.PlainText)
-        font = self.header_name.font()
-        font.setPointSize(font.pointSize() + 3)
-        font.setBold(True)
-        self.header_name.setFont(font)
+        self.header_name.setObjectName("bigtitle")
         self.header_name.setWordWrap(True)
         self.header_name.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
-        self.header_details = hint(self.context_text())
+        self.header_details = EditorSummaryValue(self.context_text())
         self.header_details.setTextFormat(Qt.PlainText)
+        self.header_details.setToolTip(self.header_details.text())
         identity = QVBoxLayout()
         identity.addWidget(self.header_name)
-        identity.addWidget(self.header_details)
+        team_id = str(self.context.get("team_id") or tid or "")
+        self.copy_team_id = QPushButton(_("Team ID: %s") % team_id)
+        self.copy_team_id.setObjectName("rowbtn")
+        self.copy_team_id.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+        self.copy_team_id.setToolTip(_("Copy Team ID"))
+        self.copy_team_id.setAccessibleName(_("Copy Team ID"))
+        self.copy_team_id.setAutoDefault(False)
+        self.copy_team_id.setVisible(team_id.isdecimal() and int(team_id) > 0)
+        self.copy_team_id.clicked.connect(lambda: QApplication.clipboard().setText(team_id))
+        identity.setSpacing(3)
+        identity.addWidget(row(self.header_details, self.copy_team_id))
         header = QHBoxLayout()
         header.addWidget(self.header_crest, 0, Qt.AlignTop)
         header.addLayout(identity, 1)
@@ -3316,21 +3416,22 @@ class ClubDialog(Dialog):
         self.form.setLabelAlignment(Qt.AlignLeft)
         self.form.setFieldGrowthPolicy(QFormLayout.ExpandingFieldsGrow)
         self.form.setRowWrapPolicy(QFormLayout.WrapLongRows)
-        self.form.setVerticalSpacing(6)
-        LeagueDialog.heading(self.form, "General")
+        self.form.setVerticalSpacing(5)
+        self.club_heading(self.form, "General")
         self.name = QLineEdit(name or "")
+        self.name.setMaximumWidth(420)
         self.short = QLineEdit(short or "")
         self.short.setMaxLength(3)
-        self.short.setFixedWidth(60)
+        self.short.setFixedWidth(92)
         short_label = QLabel(_("Short name"))
         short_label.setBuddy(self.short)
         self.short.setToolTip(_("three letters or digits; Č, Ž, Đ ... become C, Z, D (the game's short "
                                 "names have no marks); empty = made from the name"))
-        self.form.addRow(_("Name"), row(self.name, short_label, self.short, stretch=False))
-        self.crest = PictureField(crest, 54, "(the game's own)" if was else "(made for you)",
-                                  project=getattr(parent, "project", None), asset_sources=True)
-        self.crest.default_preview = self.crest_fallback
-        self.crest.show_it(notify=False)
+        names = row(self.name, short_label, self.short, stretch=False)
+        names.layout().setStretch(0, 1)
+        names.setMaximumWidth(620)
+        self.name.setCursorPosition(0)
+        self.form.addRow(_("Name"), names)
         self.form.addRow(_("Crest"), self.crest)
         if was:
             self.name.setToolTip(_("In the game: %s (%s)") % was)
@@ -3341,7 +3442,7 @@ class ClubDialog(Dialog):
         self.coach_name, self.portrait_path, self.formation_value = coach, portrait, formation
         self.manager_layout = None
         if coach is not None or portrait is not None or formation is not None:
-            LeagueDialog.heading(self.form, "Manager & formation")
+            self.club_heading(self.form, "Manager & formation")
             panel = QWidget()
             self.manager_layout = QBoxLayout(QBoxLayout.LeftToRight, panel)
             self.manager_layout.setContentsMargins(0, 0, 0, 0)
@@ -3352,7 +3453,8 @@ class ClubDialog(Dialog):
             manager.setContentsMargins(0, 0, 0, 0)
             manager.setRowWrapPolicy(QFormLayout.WrapLongRows)
             manager.setFieldGrowthPolicy(QFormLayout.ExpandingFieldsGrow)
-            self.manager_layout.addWidget(fields, 1, Qt.AlignTop)
+            manager.setVerticalSpacing(5)
+            self.manager_layout.addWidget(fields, 3, Qt.AlignTop)
         if coach is not None:
             self.coach = QLineEdit(coach)
             self.coach.setMaxLength(45)
@@ -3374,27 +3476,30 @@ class ClubDialog(Dialog):
             self.formation.combo.setMinimumContentsLength(16)
             self.formation.combo.setToolTip(self.formation.combo.currentText())
             self.formation.combo.currentTextChanged.connect(self.formation.combo.setToolTip)
-            self.formation.pitch.setFixedHeight(230)
+            self.formation.pitch.setFixedHeight(200)
             caption = QLabel(_("Formation"))
             caption.setBuddy(self.formation.combo)
             self.formation.layout().insertWidget(0, caption)
-            self.manager_layout.addWidget(self.formation, 1, Qt.AlignTop)
+            self.manager_layout.addWidget(self.formation, 2, Qt.AlignTop)
 
         self.kits, self.kits_value = None, kits
         self.kit_layout = None
         if kits is not None:
-            LeagueDialog.heading(self.form, "Kit colours")
+            kit_form = manager if self.manager_layout is not None else self.form
+            self.club_heading(kit_form, "Kit colours")
             self.kits = (ShirtColours(kits[0]), ShirtColours(kits[1]))
             panel = QWidget()
             self.kit_layout = QBoxLayout(QBoxLayout.LeftToRight, panel)
             self.kit_layout.setContentsMargins(0, 0, 0, 0)
-            self.kit_layout.setSpacing(14)
-            self.form.addRow(panel)
+            self.kit_layout.setSpacing(10)
+            kit_form.addRow(panel)
+            panel.installEventFilter(self)
             for label, shirt in zip(("Home kit colours", "Away kit colours"), self.kits):
                 card = QVBoxLayout()
                 card.setSpacing(2)
                 caption = QLabel(_(label))
                 caption.setWordWrap(True)
+                caption.setStyleSheet("font-weight: 600")
                 card.addWidget(caption)
                 card.addWidget(shirt)
                 self.kit_layout.addLayout(card, 1)
@@ -3402,7 +3507,7 @@ class ClubDialog(Dialog):
                                     "themselves to the menus and scoreboards; None = Build picks a kit by itself"))
 
         if stadium is not None or game_stadium is not None:
-            LeagueDialog.heading(self.form, "Stadium")
+            self.club_heading(self.form, "Stadium")
         if stadium is not None:
             self.stadium = StadiumField(stadium_lib, stadium, tid)
             self.stadium.shown.setMinimumWidth(0)
@@ -3414,8 +3519,13 @@ class ClubDialog(Dialog):
             self.game_stadium = game_stadium_box(game_stadium)
             self.game_stadium.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
             self.game_stadium.setMinimumContentsLength(17)
-            self.game_stadium.setToolTip(_("the stadium of the game the club plays at; a home stadium of your "
-                                          "stadium pack above, when it has one, is shown in its place"))
+            self.game_stadium.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+            self.game_stadium.setMaximumWidth(475)
+            detail = _("the stadium of the game the club plays at; a home stadium of your "
+                       "stadium pack above, when it has one, is shown in its place")
+            self.game_stadium.setToolTip(self.game_stadium.currentText() + "\n\n" + detail)
+            self.game_stadium.currentTextChanged.connect(
+                lambda selection: self.game_stadium.setToolTip(selection + "\n\n" + detail))
             self.form.addRow(_("Game stadium"), self.game_stadium)
 
         self.validation_message = hint("")
@@ -3435,21 +3545,22 @@ class ClubDialog(Dialog):
         bits = [c.get("country"), c.get("league")]
         if c.get("division"):
             bits.append(_("Division %d") % c["division"])
-        if c.get("team_id") is not None:
-            bits.append(_("Team ID: %s") % c["team_id"])
         if c.get("position"):
             bits.append(_("Club %d of %d") % c["position"])
         return "  ·  ".join(bit for bit in bits if bit)
 
     def update_header(self, *_args):
         self.header_name.setText(self.name.text().strip() or self.context.get("fallback_name") or _("Club"))
-        preview = self.crest.view.pixmap()
-        if not self.crest.path:
-            preview = self.crest_fallback
-        if preview is not None and not preview.isNull():
-            self.header_crest.setPixmap(preview.scaled(54, 54, Qt.KeepAspectRatio, Qt.SmoothTransformation))
-        else:
+        preview = self.header_crest.pixmap()
+        if preview is None or preview.isNull():
             self.header_crest.setText(_("Crest"))
+
+    @staticmethod
+    def club_heading(form, title):
+        label = LeagueDialog.heading(form, title)
+        label.setObjectName("section_o")
+        label.setContentsMargins(0, 5, 0, 2)
+        label.setStyleSheet("border-bottom: 1px solid " + theme.BORDER)
 
     def showEvent(self, event):
         super().showEvent(event)
@@ -3479,13 +3590,17 @@ class ClubDialog(Dialog):
                   max(room.top(), min(center.y() - h // 2, room.bottom() - h)))
 
     def eventFilter(self, watched, event):
-        if event.type() == QEvent.Resize and watched is self.scroll.viewport():
+        if event.type() == QEvent.Resize:
+            layout = None
             width = event.size().width()
-            for layout in (self.manager_layout, self.kit_layout):
-                if layout is not None:
-                    needed = sum(layout.itemAt(i).minimumSize().width() for i in range(layout.count()))
-                    needed += layout.spacing() * (layout.count() - 1)
-                    layout.setDirection(QBoxLayout.LeftToRight if width >= needed else QBoxLayout.TopToBottom)
+            if watched is self.scroll.viewport():
+                layout = self.manager_layout
+            elif self.kit_layout is not None and watched is self.kit_layout.parentWidget():
+                layout = self.kit_layout
+            if layout is not None:
+                needed = sum(layout.itemAt(i).minimumSize().width() for i in range(layout.count()))
+                needed += layout.spacing() * (layout.count() - 1)
+                layout.setDirection(QBoxLayout.LeftToRight if width >= needed else QBoxLayout.TopToBottom)
         return super().eventFilter(watched, event)
 
     def add_buttons(self, bb):
@@ -5554,8 +5669,10 @@ class NewClubs(BuilderPage):
 
     def __init__(self, app):
         super().__init__(app)
-        self.action("Edit club", self.edit, "primary")
-        self.action("Players", self.players, tip="Change this club's squad")
+        self.edit_button = self.action("Edit club", self.edit, "primary")
+        self.players_button = self.action("Players", self.players, tip="Change this club's squad")
+        self.edit_button.setEnabled(False)
+        self.players_button.setEnabled(False)
         self.more_btn = self.more([("Club of the game...", self.game_club,
                     "Put a club the game already has in this place, instead of a new club"),
                    ("NewLife club...", self.newlife_club,
@@ -5643,6 +5760,7 @@ class NewClubs(BuilderPage):
 
     def filter_table(self, *_args):
         filter_clubs(self.tree, self.club_search.text(), (1, 2, 3))
+        self.can_new_here()
 
     @staticmethod
     def lists(L, *, prepare=True):
@@ -5907,9 +6025,14 @@ class NewClubs(BuilderPage):
         """New club here only on a place a club of the game holds (B58: on a new club's place it did
         nothing, without a word)"""
         L, k = self.league(), self.current()
+        places = self.game_places(L) if L and k is not None else {}
+        original = places.get(k)
+        valid = L is not None and k is not None and (original is None or int(original["id"]) in self.project.game_cl)
+        self.edit_button.setEnabled(valid)
+        self.players_button.setEnabled(valid)
         act = next((a for a in getattr(self.more_btn, "acts", []) if a.text() == _("New club here")), None)
         if act is not None:
-            act.setEnabled(bool(L) and k is not None and k in self.game_places(L))
+            act.setEnabled(k in places)
 
     def new_here(self):
         L, k = self.league(), self.current()
@@ -6759,10 +6882,12 @@ class GameLeagues(BuilderPage):
         self.tree.setContextMenuPolicy(Qt.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(lambda point: copy_team_id_menu(self.tree, point, 0))
         rv.addWidget(self.tree, 1)
-        b1 = QPushButton(_("Edit club"))
+        b1 = self.edit_button = QPushButton(_("Edit club"))
         b1.clicked.connect(self.edit_club)
-        b2 = QPushButton(_("Players"))
+        b2 = self.players_button = QPushButton(_("Players"))
         b2.clicked.connect(self.players)
+        self.tree.currentItemChanged.connect(self.update_club_actions)
+        self.update_club_actions()
         b3 = QPushButton(_("Undo club changes"))
         b3.clicked.connect(self.undo_club)
         b4 = QPushButton(_("Swap leagues with a club..."))
@@ -6872,6 +6997,13 @@ class GameLeagues(BuilderPage):
 
     def filter_table(self, *_args):
         filter_clubs(self.tree, self.club_search.text(), (1, 2, 0))
+        self.update_club_actions()
+
+    def update_club_actions(self, *_args):
+        item = self.tree.currentItem()
+        valid = item is not None and not item.isHidden() and item.data(0, Qt.UserRole) in self.project.game_cl
+        self.edit_button.setEnabled(valid)
+        self.players_button.setEnabled(valid)
 
     def club_row(self, it, tid, managers=None):
         n, a = self.project.game_cl[tid]

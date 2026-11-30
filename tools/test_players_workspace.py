@@ -8,7 +8,8 @@ from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import QPointF, Qt, QMimeData
-from PySide6.QtGui import QDropEvent, QImage
+from PySide6.QtGui import QDropEvent, QFontDatabase, QImage
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QMenu, QScrollArea
 
 from modstudio import app as studio, gamecrest, i18n, theme
@@ -118,6 +119,55 @@ class PlayerWorkspaceTests(unittest.TestCase):
         self.assertEqual(self.visible(page), ["9"])
         self.assertEqual(page.workspace.currentIndex(), 1)
 
+    def test_workspace_tabs_counters_and_id_copy_follow_selection(self):
+        self.project.players()["First league/0"] = {
+            "edits": {"4": {"id": "80014", "Age": "30"}, "7": {"Height (cm)": "182"}},
+            "remove": ["4"],
+        }
+        page = self.page()
+        self.assertIn("10 active players", page.club_summary.text())
+        self.assertIn("2 modified players", page.foot.text())
+        self.assertIn("4 total changes", page.foot.text())
+        self.assertFalse(page.copy_club_id.isEnabled())
+        page.tree.setCurrentItem(self.item(page, "4"))
+        for button in (page.copy_basics_id, page.copy_header_id):
+            self.assertTrue(button.isEnabled())
+            button.click()
+            self.assertEqual(qa.clipboard().text(), "80014")
+        for index in (1, 0):
+            page.workspace_tabs.repaint()
+            tab = page.workspace_tabs.tabRect(index)
+            self.assertTrue(page.workspace_tabs.rect().contains(tab))
+            QTest.mouseClick(page.workspace_tabs, Qt.LeftButton, pos=tab.center())
+            self.assertEqual(page.workspace.currentIndex(), index)
+        page.cl.setCurrentIndex(page.cl.findData("First league/1"))
+        self.assertIn("11 active players", page.foot.text())
+        self.assertIn("0 modified players", page.foot.text())
+        self.assertFalse(page.copy_header_id.isEnabled())
+        self.assertFalse(page.copy_basics_id.isEnabled())
+        page.lg.setCurrentIndex(page.lg.findData(("game", 7)))
+        page.copy_club_id.click()
+        self.assertEqual(qa.clipboard().text(), "91")
+
+    def test_all_rating_bands_render_in_editable_spin_text(self):
+        saved_style = qa.styleSheet()
+        self.addCleanup(qa.setStyleSheet, saved_style)
+        qa.setStyleSheet(theme.qss())
+        page = self.page()
+        page.toggle_editor()
+        page.tabs.setCurrentIndex(2)
+        spin = page.ed["Acceleration"]
+        field = spin.lineEdit()
+        for value in (48, 64, 75, 85, 95):
+            spin.setValue(value)
+            qa.processEvents()
+            colour = rating_colour(value).lower()
+            self.assertEqual(field.palette().color(field.foregroundRole()).name(), colour)
+            frame = field.grab().toImage()
+            self.assertTrue(any(frame.pixelColor(x, y).name() == colour
+                                for x in range(frame.width()) for y in range(frame.height())))
+        self.assertIn(theme.ACCENT, page.lab["Acceleration"].styleSheet())
+
     def test_editor_keeps_every_field_and_updates_colours_and_header(self):
         page = self.page()
         expected = set(E.FIELDS) | {"name", "id", "shirt", "order", "face", "portrait"}
@@ -130,7 +180,7 @@ class PlayerWorkspaceTests(unittest.TestCase):
         self.assertEqual(page.position_pitch.markers[E.POSITIONS.index("CF")], "A")
         self.assertEqual(page.position_pitch.colours[E.POSITIONS.index("CF")], "#8CC9A3")
         page.ed["Acceleration"].setValue(92)
-        self.assertIn(rating_colour(92), page.ed["Acceleration"].lineEdit().styleSheet())
+        self.assertIn(rating_colour(92), page.ed["Acceleration"].styleSheet())
         self.assertEqual(self.item(page, "4").foreground(3).color().name().upper(), position_colour("DMF"))
         self.assertIn("25", page.i_sub.text())
         self.assertIn("Town", page.i_sub.text())
@@ -242,11 +292,22 @@ class PlayerWorkspaceTests(unittest.TestCase):
 
     def test_adaptive_editor_and_squad_at_two_window_sizes(self):
         self.addCleanup(i18n.set_language, "en")
+        self.addCleanup(qa.setFont, qa.font())
+        self.addCleanup(qa.setPalette, qa.palette())
+        self.addCleanup(qa.setStyleSheet, qa.styleSheet())
+        self.addCleanup(qa.setStyle, qa.style().objectName())
+        if os.name == "nt" and not QFontDatabase.families():
+            fonts = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts"
+            for name in ("segoeui.ttf", "seguisb.ttf"):
+                QFontDatabase.addApplicationFont(str(fonts / name))
+        previous_filter = theme._CAPS
+        theme.apply(qa)
+        self.addCleanup(setattr, theme, "_CAPS", previous_filter)
+        self.addCleanup(qa.removeEventFilter, theme._CAPS)
         for lang in ("en", "es", "fr", "hr", "pt"):
             i18n.set_language(lang)
             # Allow for the main window's sidebar, margins and banner around the page.
             page = self.page(width=1120, height=605)
-            page.setStyleSheet(theme.qss())
             for width, height in ((1120, 605), (1675, 920)):
                 page.resize(width, height)
                 for i in range(page.tabs.count()):
@@ -264,6 +325,23 @@ class PlayerWorkspaceTests(unittest.TestCase):
                 qa.processEvents()
                 self.assertTrue(page.pitch.isVisible())
                 page.set_workspace_mode(0, save=False)
+                page.toggle_editor()
+                for i in range(page.tabs.count()):
+                    with self.subTest(language=lang, size=(width, height), expanded_tab=i):
+                        page.tabs.setCurrentIndex(i)
+                        for _ in range(4):
+                            qa.processEvents()
+                        tab = page.tabs.currentWidget()
+                        scroll = tab if isinstance(tab, QScrollArea) else tab.findChild(QScrollArea)
+                        self.assertEqual(scroll.horizontalScrollBar().maximum(), 0)
+                        if width == 1675 and lang == "en":
+                            self.assertEqual(scroll.verticalScrollBar().maximum(), 0)
+                if width == 1675:
+                    self.assertEqual(page.positions_grid.columns, 2)
+                    self.assertEqual(page.ability_grid.columns, 5)
+                    self.assertGreater(page.skill_grid.columns, 3)
+                page.toggle_editor()
+                self.assertEqual(page.positions_grid.columns, 1)
             page.close()
 
     def test_copy_player_id_from_filtered_original_squad(self):
