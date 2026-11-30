@@ -158,13 +158,26 @@ def run():
     btns = [b.text() for b in live.findChildren(QPushButton)]
     # 0.5.0: its first button takes it out of the game (unmodded.py); IN THE GAME NOW says it is live
     ok("the live card has Take out / Export / Rename / Delete: %s" % btns,
-       all(t in btns for t in ("⇪ Export...", "Rename", "Delete")) and live.go.text().endswith("Take out")
+       # (offscreen has no theme font: its wider words can take the signs off, fit_buttons)
+       any(t in btns for t in ("⇪ Export...", "Export...")) and all(t in btns for t in ("Rename", "Delete"))
+       and live.go.text().endswith("Take out")
        and live.go.isEnabled())
     fit = [(b.text(), b.geometry().right(), b.width(), b.fontMetrics().horizontalAdvance(b.text()))
            for b in (live.go, live.export, live.rename, live.delete)]
     # offscreen has no theme font: the words are measured against Export's, which fits on screen
     ok("the live card's buttons are inside it, Take out no longer in words than Export...: %s" % fit,
        all(r < M.CARD_W for _t, r, wd, adv in fit) and fit[0][3] <= fit[1][3])
+    # UI test fr 30.11.2026: "⏏  Retirer" touched its button's edge, "⇪ Exporter..." lost its dots. With
+    # words too long for the card the signs go, the words stay whole
+    was = (live.go.text(), live.export.text())
+    live.go.setText("⏏  Retirer du jeu maintenant")
+    live.export.setText("⇪ Exporter ce monde...")
+    live.fit_buttons()
+    ok("words too long for the card: the buttons lose their signs, not their words (%s / %s)"
+       % (live.go.text(), live.export.text()),
+       live.go.text() == "Retirer du jeu maintenant" and live.export.text() == "Exporter ce monde...")
+    live.go.setText(was[0])
+    live.export.setText(was[1])
     # a press says why (a grey button told a tester nothing, 12.11.2026) and deletes nothing
     said, keep = [], M.info
     M.info = lambda parent, title, text: said.append((title, text))

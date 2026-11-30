@@ -433,8 +433,24 @@ class WorldCard(QFrame):
         for b in (self.export, self.rename, self.delete):
             bot.addWidget(b)
         v.addLayout(bot)
+        self.fit_buttons()
         self.set_title()
         self.set_note()
+
+    def fit_buttons(self):
+        """the row of buttons in the card's width: without their signs (⏏ ▶ ⇪) when the words are
+        long (UI test fr, 30.11.2026: "⏏  Retirer" touched its button's edge, "⇪ Exporter..." lost its dots)"""
+        row = [self.go, self.export, self.rename, self.delete]
+        for b in row:
+            b.ensurePolished()
+
+        def width():
+            return sum(b.sizeHint().width() for b in row) + 6 * (len(row) - 1)
+        if width() > CARD_W - 24:
+            for b in (self.go, self.export):
+                t = b.text()
+                if t[:1] in "⏏▶⇪":
+                    b.setText(t[1:].lstrip())
 
     def set_note(self):
         """the dim line in the room the card has: whole, else without the folder name, else cut with
