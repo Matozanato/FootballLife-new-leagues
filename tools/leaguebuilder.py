@@ -9514,6 +9514,11 @@ def _put_kits(kw, out, ours):
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         os.replace(os.path.join(kw, rel), dst)
         ours[rel] = file_hash(dst) if picture(rel) else ""     # as write_manifest records it
+    # the record of the kit files (B-perf 30.11.2026): a move keeps each file's size and time, so it holds
+    # for the world as it is now
+    if os.path.isfile(os.path.join(kw, mkkits.KITS_MANIFEST)):
+        os.replace(os.path.join(kw, mkkits.KITS_MANIFEST), os.path.join(out, mkkits.KITS_MANIFEST))
+        ours.setdefault(mkkits.KITS_MANIFEST, "")
     return len(new), len(same)
 
 
@@ -12016,6 +12021,7 @@ def build_kits(pl, root, base, game=None, log=print, team_bin=None, same=None):
                 "them, untick Plain kits on the Build page and Build again (B120)"
                 % (len(dressed), ", ".join(map(str, dressed[:8])) + (" ..." if len(dressed) > 8 else "")))
         return True
+    args += ["--stamp", code_stamp()]     # the kit files' record (mkkits.KITS_MANIFEST), B-perf 30.11.2026
     colours = kit_colours(pl, game)
     if colours:
         cj = os.path.join(root, "kit-colours.json.tmp")

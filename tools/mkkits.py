@@ -413,6 +413,35 @@ def build(argv):
 # the kit, then _back, _chest, _leg, _name (1_DEF_1st_realUni.bin: u0001p1, u0001p1_back ...).
 TEXTURE_DIR = "Asset/model/character/uniform/texture/#windx11"
 SAME_LIST = "kits-same.txt"           # --same: the files the world already has, not written (27.11.2026)
+# --stamp <code>: B-perf 30.11.2026, the record of every kit file this run left (written, or the world's
+# own the same): its size, time and md5, and the texture it was copied from. The next kits-only Build
+# (--same) compares by it instead of reading 26,000 files (pcopy.Manifest); only a record of the same
+# code (leaguebuilder.code_stamp, B244) is taken
+KITS_MANIFEST = "leaguebuilder-kits.json"
+
+
+def old_manifest(same_dir, stamp):
+    """{absolute path: (size, mtime_ns, md5, source)} of the world's KITS_MANIFEST, made by the same code"""
+    if not same_dir or not stamp:
+        return {}
+    try:
+        with open(os.path.join(same_dir, KITS_MANIFEST), encoding="utf-8") as f:
+            m = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(m, dict) or m.get("code") != stamp or not isinstance(m.get("files"), dict):
+        return {}
+    out = {}
+    for rel, v in m["files"].items():
+        if isinstance(v, list) and len(v) == 4:
+            out[os.path.join(same_dir, rel.replace("/", os.sep))] = v
+    return out
+
+
+def write_manifest(root, stamp, manifest):
+    rows = {os.path.relpath(dst, root).replace(os.sep, "/"): list(v) for dst, v in manifest.now.items()}
+    with open(os.path.join(root, KITS_MANIFEST), "w", encoding="utf-8", newline="\n") as f:
+        json.dump({"code": stamp, "files": rows}, f, sort_keys=True)
 REAL_VAR = {"1st_realUni": "p1", "2nd_realUni": "p2", THIRD: "p3", "GK1st_realUni": "g1"}
 REAL_SLOTS = (("KitFile", ""), ("BackNumbersFile", "_back"), ("ChestNumbersFile", "_chest"),
               ("LegNumbersFile", "_leg"), ("NameFontFile", "_name"))
@@ -438,7 +467,30 @@ def rgb(c):
     return tuple(int(c[k:k + 2], 16) for k in (1, 3, 5)) if re.fullmatch(r"#[0-9A-Fa-f]{6}", c or "") else None
 
 
-def real_blob(blob, tid, kind, folder):
+def kit_sources(vdir):
+    """(kit_config(vdir), the set of its REAL_SLOTS textures that are there)"""
+    cfg = kit_config(vdir)
+    there = set()
+    for key, _s in REAL_SLOTS:
+        if cfg.get(key):
+            p = os.path.join(vdir, cfg[key] + ".ftex")
+            if os.path.isfile(p):
+                there.add(p)
+    return cfg, there
+
+
+def read_kit_sources(vdirs, workers=8):
+    """{vdir: kit_sources(vdir)} read a few at a time (B-perf 30.11.2026: the GigaPack's 17,000 kit
+    config.txt files and their textures asked one by one, 15 s of a kits-only Build)"""
+    vdirs = sorted(set(vdirs))
+    if len(vdirs) < 16:
+        return {v: kit_sources(v) for v in vdirs}
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        return dict(zip(vdirs, ex.map(kit_sources, vdirs)))
+
+
+def real_blob(blob, tid, kind, folder, pre=None):
     """(blob, [(source ftex, texture name)]): kind's definition pointing at the textures of the
     Kit Server kit folder\\<p1|p2|p3|g1>, with its shirt colours; the blob as it was when that kit
     or its KitFile texture is not there.  A number or name texture the kit has no file for stays
@@ -447,13 +499,14 @@ def real_blob(blob, tid, kind, folder):
     if not var or len(blob) < NAMES_AT + 16 * len(REAL_SLOTS):
         return blob, []
     vdir = os.path.join(folder, var)
-    cfg = kit_config(vdir)
+    # pre: read_kit_sources' answers, read before (dressed_real); else asked here
+    cfg, there = pre[vdir] if pre is not None and vdir in pre else kit_sources(vdir)
     src = [os.path.join(vdir, cfg.get(key, "") + ".ftex") if cfg.get(key) else None for key, _s in REAL_SLOTS]
-    if not src[0] or not os.path.isfile(src[0]):
+    if not src[0] or src[0] not in there:
         return blob, []
     b, files = bytearray(blob), []
     for k, (_key, suf) in enumerate(REAL_SLOTS):
-        if src[k] and os.path.isfile(src[k]):
+        if src[k] and src[k] in there:
             name = "u%d%s%s" % (tid, var, suf)
             b[NAMES_AT + 16 * k:NAMES_AT + 16 * (k + 1)] = name.encode().ljust(16, b"\0")
             files.append((src[k], name))
@@ -464,19 +517,21 @@ def real_blob(blob, tid, kind, folder):
     return bytes(b), files
 
 
-def dressed_real(pairs, real, texroot=None, same=None, kept=None):
+def dressed_real(pairs, real, texroot=None, same=None, kept=None, manifest=None):
     """(pairs, clubs dressed, textures copied): the clubs of `real` {id: Kit Server folder} given
     definitions of their own kits (real_blob); with texroot their textures are copied there.
     same, kept: a texture the same byte for byte as same(dst) is not copied; its dst goes in kept"""
     out, clubs, copied = [], 0, 0
     todo = {}                             # dst: src -- copied a few at a time at the end (pcopy, 27.11.2026)
     d = os.path.join(texroot, TEXTURE_DIR.replace("/", os.sep)) if texroot else None
+    pre = read_kit_sources(os.path.join(real[tid], REAL_VAR[kind]) for (tid, _nm), (_d, dblobs) in pairs
+                           if real.get(tid) for kind in dblobs if kind in REAL_VAR)
     for (tid, nm), (dtid, dblobs) in pairs:
         folder = real.get(tid)
         if folder and os.path.isdir(folder):
             nb, any_ = {}, False
             for kind, blob in dblobs.items():
-                nb[kind], files = real_blob(blob, tid, kind, folder)
+                nb[kind], files = real_blob(blob, tid, kind, folder, pre)
                 any_ = any_ or bool(files)
                 for s, name in files:
                     if d:
@@ -487,7 +542,7 @@ def dressed_real(pairs, real, texroot=None, same=None, kept=None):
         out.append(((tid, nm), (dtid, dblobs)))
     if todo:
         import pcopy
-        got = pcopy.copy_files([(s, dst) for dst, s in todo.items()], same=same)
+        got = pcopy.copy_files([(s, dst) for dst, s in todo.items()], same=same, manifest=manifest)
         if kept is not None:
             kept += [dst for dst, v in got.items() if v == pcopy.SAME]
     return out, clubs, copied
@@ -528,8 +583,11 @@ def write(argv, root, do_list, raw, es, hdr, pairs, items=None):
     same_dir = opt_of(argv, "--same")
     same = (lambda dst: os.path.join(same_dir, os.path.relpath(dst, root))) if same_dir else None
     kept = []
+    stamp = opt_of(argv, "--stamp")
+    import pcopy
+    manifest = pcopy.Manifest(old_manifest(same_dir, stamp)) if stamp else None
     if real:
-        pairs, n, copied = dressed_real(pairs, real, root, same, kept)
+        pairs, n, copied = dressed_real(pairs, real, root, same, kept, manifest)
         print("%d clubs wear their Kit Server kits in the menus too (%d textures under %s)" % (
             n, copied, os.path.join(root, TEXTURE_DIR)))
     written, defs = 0, {}
@@ -539,9 +597,10 @@ def write(argv, root, do_list, raw, es, hdr, pairs, items=None):
         for kind in kinds_of(dblobs):
             defs[os.path.join(d, "%s%s.bin" % (stem, kind))] = dblobs[kind]   # one name twice: the last one
             written += 1
-    import pcopy
-    got = pcopy.write_files(list(defs.items()), same=same)      # a few at a time (17,786 for the GigaPack)
+    got = pcopy.write_files(list(defs.items()), same=same, manifest=manifest)   # a few at a time (17,786 for the GigaPack)
     kept += [dst for dst, v in got.items() if v == pcopy.SAME]
+    if manifest is not None:
+        write_manifest(root, stamp, manifest)
     print("wrote %d kit definitions under %s" % (written, os.path.join(root, TEAM_DIR)))
     if same_dir:
         with open(os.path.join(root, SAME_LIST), "w", encoding="utf-8", newline="\n") as f:
