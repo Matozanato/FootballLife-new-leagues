@@ -2,7 +2,7 @@
 import traceback
 from html import escape as _html_escape
 from PySide6.QtCore import Qt, QObject, QPoint, QRect, QRunnable, QSize, QThreadPool, QTimer, Signal
-from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QMessageBox, QPushButton,
+from PySide6.QtWidgets import (QFrame, QHBoxLayout, QApplication, QLabel, QMessageBox, QPushButton, QToolTip,
                                QVBoxLayout, QWidget, QSizePolicy, QFileDialog, QToolButton, QLayout)
 from .i18n import _
 from . import theme
@@ -394,6 +394,12 @@ def section(text):
     l = QLabel(_(text).upper())
     l.setObjectName("section")
     return l
+
+
+def copy_id(value, anchor, point=None):
+    QApplication.clipboard().setText(value)
+    position = anchor.rect().bottomLeft() if point is None else point
+    QToolTip.showText(anchor.mapToGlobal(position), _("Copied!"), anchor, anchor.rect(), 1100)
 
 
 def hint(text):

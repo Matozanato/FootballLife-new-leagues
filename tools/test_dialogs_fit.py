@@ -528,13 +528,14 @@ def run():
 
     # ---- Players
     from modstudio.pages import playerpick as PP, tableimport as TI
+    from modstudio.pickers import ClubChoice
     pp = w.page("Players")
     opened("Sign players... (PickPlayers)", lambda: PP.PickPlayers(pp, pr, "Sign players...").exec())
-    every = [("%s  —  %s" % (n, L["name"]), "%s/%d" % (L["name"], k))
+    every = [ClubChoice("%s/%d" % (L["name"], k), n, league=L["name"])
              for L in recipe["leagues"] for k, n in enumerate(L["club_names"])]
-    every += [("%s  —  #%d" % (n, t), str(t)) for t, (n, s) in sorted(pr.game_cl.items())]
+    every += [ClubChoice(str(t), n, s, t, original=True) for t, (n, s) in sorted(pr.game_cl.items())]
     opened("Transfer to... (PickClub, %d clubs)" % len(every),
-           lambda: PP.PickClub(pp, "Transfer to...", "Somebody moves to:", every).exec())
+           lambda: PP.PickClub(pp, {"name": "Somebody"}, every[0], every).exec())
     head = ["Name", "Position", "Age", "Nationality", "Club", "Height", "Weight", "Preferred Foot"] + \
            ["Attribute %d" % i for i in range(52)]
     rows = [["Player %d" % i] + ["%d" % (i + j) for j in range(len(head) - 1)] for i in range(30)]
