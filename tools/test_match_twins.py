@@ -271,6 +271,9 @@ else:
                  0x14158f4c1, 0x142199cc6, 0x142199f56, 0x14219a1f6):
         assert call_to(call) == 0x14157f810, hex(call)
         assert not in_today(call), "%x dates fixtures: not a reader of today's list" % call
+    # SEASON9: 0x1413504b0 dates a match today + n days (its lookup returns at 0x1413504de)
+    assert call_to(0x1413504d9) == 0x1414bc990 and not in_today(0x1413504de), "0x1413504b0 dates a match"
+    assert "static int today_keep(" in SRC and "!today_keep(r, ts)" in SRC, "an undated low record stays itself"
     assert read(0x1415765f2, 8) == bytes.fromhex("8b82242a64018903"), "0x1415765e0: mov eax, [rdx+0x1642a24]; mov [rbx], eax"
     print("TODAY_FNS: %d ranges, today's date at 0x1415765f2" % len(today))
 

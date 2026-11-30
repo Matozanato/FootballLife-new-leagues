@@ -471,7 +471,8 @@ static int __attribute__((noinline)) ctx_site(void)
  * twin played that day: the dates went astray and the ties stayed undated, never played (live: 719,
  * 725, 769, 772, 779). They are not readers of today's list and are left out: 0xcaee60, 0x135ee70,
  * 0x1512d70, 0x158f420, 0x2199c00, 0x2199e90, 0x219a130 (test_match_twins.py). With the rule off
- * altogether (probe ae5f490a) every one of those ties was dated on the days ccup_dates gives. */
+ * altogether (probe ae5f490a) every one of those ties was dated on the days ccup_dates gives.
+ * 0x13504b0 (a match dated today + n days, SEASON9) is left out too; see today_keep. */
 static const fnr_t TODAY_FNS[] = {   /* exe RVAs, sorted */
   {0xadcc40,0xadd194}, {0xaed760,0xaed98d}, {0xaf1fb0,0xaf204a}, {0xaf93f0,0xaf94c0},
   {0xaf94e0,0xaf980c}, {0xafff60,0xb000b3}, {0xb00a60,0xb00d86}, {0xb00ed0,0xb00f8d},
@@ -493,7 +494,7 @@ static const fnr_t TODAY_FNS[] = {   /* exe RVAs, sorted */
   {0x13207f8,0x1320974}, {0x1320974,0x1320979}, {0x1320979,0x13209e0}, {0x13209e0,0x13209f0},
   {0x1321110,0x1321e2f}, {0x13247e0,0x132480d}, {0x132480d,0x1324ce6}, {0x1324ce6,0x1324cf1},
   {0x1325a80,0x1325cf5}, {0x132e7d0,0x132ef32}, {0x1333ad0,0x1333b49}, {0x1333b49,0x1333d7f},
-  {0x1333d7f,0x1333e03}, {0x133e2c0,0x133e766}, {0x134bc70,0x134be10}, {0x13504b0,0x1350646},
+  {0x1333d7f,0x1333e03}, {0x133e2c0,0x133e766}, {0x134bc70,0x134be10},
   {0x1351740,0x13517c5}, {0x1357ad0,0x135822a}, {0x135fef0,0x1360493}, {0x1361880,0x1361962},
   {0x1367010,0x136728c}, {0x13fbf60,0x13fc0b1}, {0x14c8fd0,0x14c900e}, {0x14c900e,0x14c90ec},
   {0x14c90ec,0x14c90f0}, {0x150c230,0x150c3bd}, {0x150fe90,0x150fffd}, {0x1510000,0x1510160},
@@ -507,6 +508,17 @@ static const fnr_t TODAY_FNS[] = {   /* exe RVAs, sorted */
 static uint32_t g_todate;                 /* block offset of today's date, 0 = unknown (rule off) */
 static volatile LONG g_today_hi, g_today_undated;
 static volatile uint32_t g_today_undated_at;  /* the first such caller, exe RVA */
+/* C4: a low record with no date yet (year 65535) is one being dated -- a cup's tie just filled, a
+ * round just drawn -- and stays itself: the day's pass dates it through 0x1413504b0 (today + n days,
+ * called from 0x1413007d0's daily pass), a reader of today's list by its caller. SEASON9 (k050f,
+ * the seven daters left out): 75566 of 75618 twins given were for undated low records, the first
+ * from 0x13504de, and the play-offs stayed undated. Counted, with the first caller. */
+static int today_keep(const uint8_t* r, uint32_t ts)
+{
+  if (*(const uint16_t*)(r + 8) != 0xffff) return 0;
+  if (InterlockedIncrement(&g_today_undated) == 1) g_today_undated_at = ts;
+  return 1;
+}
 static uint32_t __attribute__((noinline)) today_site(void)
 {
   void* fr[2] = {0};
@@ -721,9 +733,8 @@ static uint8_t* __attribute__((ms_abi, noinline)) m_lookup(uint8_t* blk, uint32_
            * low twin played another day) */
           InterlockedIncrement(cs == 1 ? &g_cur_hi : &g_cur_post); cut_note(); return h;
         } else if (g_todate && *(uint32_t*)(h + 8) == *(uint32_t*)(blk + g_todate) &&
-                   *(uint32_t*)(r + 8) != *(uint32_t*)(blk + g_todate) && (ts = today_site()) != 0) {
-          if (*(uint16_t*)(r + 8) == 0xffff &&       /* an undated low record: what C4 was; logged */
-              InterlockedIncrement(&g_today_undated) == 1) g_today_undated_at = ts;
+                   *(uint32_t*)(r + 8) != *(uint32_t*)(blk + g_todate) && (ts = today_site()) != 0 &&
+                   !today_keep(r, ts)) {
           InterlockedIncrement(&g_today_hi); cut_note(); return h;   /* today's list: today's twin */
         } else if (g_cur == id) InterlockedIncrement(&g_cur_low);
         else if (g_sched) { uint32_t c = user_club(blk); if (c != 0x3fff && has_club(h, c) && !has_club(r, c)) amb_note(); }
@@ -1590,7 +1601,7 @@ static DWORD WINAPI writer(LPVOID p)
                      g_twins ? "on" : "off", g_sched, g_blk ? (unsigned)g_user_seen : 0, (unsigned)g_both,
                      (unsigned)g_user_hi, (unsigned)g_user_amb, (unsigned)g_user_none);
     if (g_mask == 0xffffffffu)
-      n += wsprintfA(b + n, "current match %u (%s): its low word looked up from the context %u, after-match sites %u, under the post-match thread %u, today's twin from today's list %u (date +0x%x; of an undated low record %u, first from %x), the low twin itself %u; strip list %s\r\n",
+      n += wsprintfA(b + n, "current match %u (%s): its low word looked up from the context %u, after-match sites %u, under the post-match thread %u, today's twin from today's list %u (date +0x%x; an undated low record kept %u, first from %x), the low twin itself %u; strip list %s\r\n",
                      (unsigned)g_cur, g_setctx ? "hooked" : "not hooked", (unsigned)g_cur_hi, (unsigned)g_cur_site, (unsigned)g_cur_post, (unsigned)g_today_hi, g_todate, (unsigned)g_today_undated, (unsigned)g_today_undated_at, (unsigned)g_cur_low,
                      g_strip ? "hooked" : "not hooked");
     if (g_mask == 0xffffffffu) {
