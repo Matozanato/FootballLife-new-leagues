@@ -116,8 +116,11 @@ it again and start a new career. What each version changed: [changelog](../../do
 
 **Play.** The **Start the game** button at the top right (or **Game → Start the game**) starts
 the game and warns first when modules are in a wrong order. Next to it a label says whether all
-is set: **READY TO PLAY**, **NOT READY** or **NO WORLD YET**. **Game → Start the game without
-mods (safe mode)...** puts back the setup Mod Studio found the first time.
+is set: **READY TO PLAY**, **NOT READY** or **NO WORLD YET**. **Game → Play the original game
+(no mods)...** switches off everything of Mod Studio's and the other mods you do not tick, so
+the game starts as it came; **Game → Back to my mods...** puts it all back as it was. On **My
+world**, **Take out** on the card of the world in the game takes only the world and Mod Studio's
+modules out, and **Put in the game** on the same card brings them back. Nothing is deleted.
 
 **Credits.** The **Credits** button next to **Help** lists everyone who helped make Mod Studio:
 the testers, the people who sent reports and logs, and the ones whose ideas are in it.

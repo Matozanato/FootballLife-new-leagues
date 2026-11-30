@@ -225,7 +225,7 @@ red `something is wrong -- see the lines above`, kažu ti što ne valja.
 | **Izgradi i instaliraj** je siv | Otvoren je gotov svijet iz zipa (Način A). Ne treba Build. Za svoje lige prvo klikni **Aktiviraj** na kartici svog svijeta u **2. Moj svijet**. |
 | Moja stara karijera je nestala | Čuva se uz svijet u kojem je napravljena. Klikni **Aktiviraj** na kartici tog svijeta u **2. Moj svijet** i vrati se. |
 | Svi novi igrači imaju isto lice | **1. Početna → Instaliraj sada** (kad Početna kaže da moduli fale ili su stariji), ili **2. Moj svijet → Gradnja → Korak po korak i Izvezi svijet → 0. Postavi module**: donosi paket lica. Pa opet pokreni igru. |
-| Igra se ruši pri pokretanju | Pokreni je još jednom preko launchera (pad u prvih 10 sekundi se događa i bez modova). Ako se i dalje ruši: **Igra → Pokreni igru bez modova (sigurni način)...** i pitaj na Discordu. |
+| Igra se ruši pri pokretanju | Pokreni je još jednom preko launchera (pad u prvih 10 sekundi se događa i bez modova). Ako se i dalje ruši: **Igra → Igraj originalnu igru (bez modova)...**: ako se tako pokrene, uzrok je neki mod. Pitaj na Discordu; **Igra → Natrag na moje modove...** vraća tvoje modove. |
 | Hoćeš sve vratiti kako je bilo | **Uvezi svijet** (**2. Moj svijet → Više ▾ → Uvezi zip svijeta**) → označi ga pod **U igri sada** → **Ukloni** vadi instalirani svijet. **4. Alati → Točke vraćanja → Vrati Sider kakav je bio prije Mod Studija...** (i u izborniku **Igra**) vraća svaku datoteku koju je Mod Studio promijenio i vadi ono što je donio. Ništa se ne briše: čuva se u `SiderAddons\ModStudio\reset-<time>`, a **Poništi zadnje vraćanje** to vraća. |
 
 **Kad tražiš pomoć:** na [Discordu](https://discord.gg/StQqtk3G3M) pošalji sliku onoga što vidiš i
