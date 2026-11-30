@@ -489,25 +489,64 @@ def backup(game, world, kind="edited", log=lambda t: None, world_later=False, st
         return None
 
     def copy(src, dst):
+        """one file into the backup: a link to the last backup's copy, or copied; (bytes, linked)"""
         if stop is not None and stop.is_set():
             raise WorldError("The backup of %s was stopped." % world)
         was = same_before(src)
         if was is not None:
             try:
                 os.link(was, dst)
-                linked[0] += 1
             except OSError:
                 was = None
         if was is None:
             shutil.copy2(src, dst)
         try:
-            done[0] += os.path.getsize(dst)
+            return os.path.getsize(dst), was is not None
         except OSError:
-            pass
+            return 0, was is not None
+
+    def told(n):
+        done[0] += n
         if done[0] - done[1] >= TELL_EVERY:
             done[1] = done[0]
             from .i18n import _          # Z1 D17 (20.11.2026): the bar stayed English in every language
             log(_("copying %s: %s of %s") % (seen, _mb(done[0]), _mb(total)))
+
+    def copy_tree(src, dst):
+        """B-perf 30.11.2026 (the GigaPack's full Build: 99,038 files linked one by one, 222 s): the
+        folders made first, then the files linked or copied COPY_WORKERS at a time (a link or a new
+        file is Windows' time, not Python's). Every file as copytree gave it; the folders' own times are
+        not copied (nothing reads them, Put this copy back copies the files)"""
+        import pcopy
+        pairs, dirs, todo = [], [], [(src, dst)]
+        while todo:
+            a, b = todo.pop()
+            dirs.append(b)
+            with os.scandir(a) as it:
+                for e in sorted(it, key=lambda e: e.name):
+                    if e.is_dir():
+                        todo.append((e.path, os.path.join(b, e.name)))
+                    else:
+                        pairs.append((e.path, os.path.join(b, e.name)))
+        pcopy.make_dirs(dirs, COPY_WORKERS)      # the folders a few at a time too, parents first
+        if len(pairs) < 16:
+            for a, b in pairs:
+                n, ln = copy(a, b)
+                linked[0] += ln
+                told(n)
+            return
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=COPY_WORKERS) as ex:
+            futs = [ex.submit(copy, a, b) for a, b in pairs]
+            try:
+                for fu in futs:              # in order: the first error is raised here, the bar told here
+                    n, ln = fu.result()
+                    linked[0] += ln
+                    told(n)
+            except BaseException:
+                for fu in futs:
+                    fu.cancel()
+                raise
     folder = _new_backup(sd, world, kind)
     info = {"kind": kind, "world": world, "time": time.strftime("%Y%m%d-%H%M%S"), "t": time.time(),
             "copied": [], "texts": []}
@@ -521,7 +560,7 @@ def backup(game, world, kind="edited", log=lambda t: None, world_later=False, st
             if roots[1] is not None and not os.path.isdir(roots[1]):
                 roots[1] = None
             linked[0] = 0
-            shutil.copytree(roots[0], long_path(os.path.join(folder, "files", rel)), copy_function=copy)
+            copy_tree(roots[0], long_path(os.path.join(folder, "files", rel)))
             info["copied"].append(rel)
             _save_info(folder, info)
             if linked[0]:
@@ -543,6 +582,7 @@ def backup(game, world, kind="edited", log=lambda t: None, world_later=False, st
 
 
 LINKS_MAX = 1000                       # NTFS takes 1023 links to a file
+COPY_WORKERS = 8                       # backup(): files linked or copied a few at a time
 
 
 def _link_source(sider_dir, world):

@@ -8555,8 +8555,9 @@ def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=
             "direct entrants 28 / 12 / 4, 112 clubs in the qualifying rounds")
     uecl, qlines = europe(tmp, db, log, bool(pl.get("uecl")), pl.get("uecl_name"), rounds,
                           cup_regs(pl.get("prev_cup_ids")))
-    national_cups(pl, tmp, db, log)
-    game_super_cups(pl, tmp, db, log)
+    with M.held():                   # B-perf 30.11.2026: one mkcup a cup, the tables packed once at the end
+        national_cups(pl, tmp, db, log)
+        game_super_cups(pl, tmp, db, log)
     cwc_lines = club_world_cup(pl, tmp, db, log)
     if cwc_lines:
         # fl26contrank's ranking buttons and screens: the menu flows and the texts, in this world

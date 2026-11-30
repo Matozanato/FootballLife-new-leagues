@@ -93,8 +93,48 @@ def set_ent_cid(b, cid, o=0):
     _put_cid(b, o + E_CID, o + E_CID_HI, cid)
 
 
+# B-perf 30.11.2026: a Build made each national cup with one mkcup run, and each run unpacked the three
+# competition tables and packed them again (hundreds of cups in the GigaPack). held(): the tables a load
+# reads and a write_tables writes stay here, unpacked, until it ends, and are written then, once -- the
+# bytes a run reads are the bytes the run before it wrote, and the files the same as written one by one
+HELD = None                     # {path: bytes} while held(); its files written at the end
+
+
+def _key(path):
+    return os.path.normcase(os.path.abspath(path))
+
+
 def load(d, n):
-    return bytearray(pesdb.wesys_unpack(open(os.path.join(d, n), "rb").read()))
+    p = os.path.join(d, n)
+    if HELD is not None and _key(p) in HELD:
+        return bytearray(HELD[_key(p)][1])
+    data = bytearray(pesdb.wesys_unpack(open(p, "rb").read()))
+    if HELD is not None:
+        HELD[_key(p)] = (p, bytes(data), False)
+    return data
+
+
+class held:
+    """with held(): load and write_tables keep the tables in memory; the ones written go to their files
+    when it ends (an error too: as the runs one by one had left them)"""
+
+    def __enter__(self):
+        global HELD
+        self.outer = HELD is not None      # inside another held(): that one writes them
+        if not self.outer:
+            HELD = {}
+        return self
+
+    def __exit__(self, *exc):
+        global HELD
+        if self.outer:
+            return False
+        held_now, HELD = HELD, None
+        for p, data, dirty in held_now.values():
+            if dirty:
+                with open(p, "wb") as f:
+                    f.write(pesdb.wesys_pack(data))
+        return False
 
 
 # the competition id every shipped code has. A database mod can rename a competition's code
@@ -300,7 +340,11 @@ def write_tables(out, comp, regs, ents):
              "CompetitionEntry.bin": ENT}
     for n, b in (("Competition.bin", comp), ("CompetitionRegulation.bin", regs),
                  ("CompetitionEntry.bin", ents)):
-        open(os.path.join(d, n), "wb").write(pesdb.wesys_pack(bytes(b)))
+        p = os.path.join(d, n)
+        if HELD is not None:
+            HELD[_key(p)] = (p, bytes(b), True)
+        else:
+            open(p, "wb").write(pesdb.wesys_pack(bytes(b)))
         print("  wrote %s (%d records)" % (n, len(b) // sizes[n]))
 
 
