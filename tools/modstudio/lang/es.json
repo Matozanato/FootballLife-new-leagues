@@ -3175,6 +3175,7 @@
   "%s is in the game again.": "%s vuelve a estar en el juego.",
   "%s is in the game now, so it stays: only your other mods come back.": "%s está ahora en el juego, así que se queda: solo vuelven tus otros mods.",
   "%s is no longer in sider.ini.": "%s ya no está en sider.ini.",
+  "%s was changed meanwhile, so it stays as it is now.": "%s se cambió mientras tanto, así que se queda como está ahora.",
   "%s is out of the game. Put in the game on its card brings it back.": "%s está fuera del juego. Poner en el juego, en su tarjeta, lo devuelve.",
   "%s stays off: %s is in the game now.": "%s sigue apagado: %s está ahora en el juego.",
   "Back as before: %d lines of sider.ini are on again.": "Todo como antes: %d líneas de sider.ini vuelven a estar activas.",

@@ -3127,6 +3127,7 @@
   "%s is in the game again.": "%s je opet u igri.",
   "%s is in the game now, so it stays: only your other mods come back.": "%s je sada u igri pa ostaje: vraćaju se samo tvoji ostali modovi.",
   "%s is no longer in sider.ini.": "%s više nije u sider.ini.",
+  "%s was changed meanwhile, so it stays as it is now.": "%s je u međuvremenu promijenjen, pa ostaje kakav je sada.",
   "%s is out of the game. Put in the game on its card brings it back.": "%s je izvađen iz igre. Stavi u igru na njegovoj kartici vraća ga.",
   "%s stays off: %s is in the game now.": "%s ostaje isključen: %s je sada u igri.",
   "Back as before: %d lines of sider.ini are on again.": "Sve kao prije: %d redaka u sider.ini opet je uključeno.",
