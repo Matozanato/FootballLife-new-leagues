@@ -111,6 +111,8 @@ def toc(f, max_metadata=None):
     """(content base, [row]) of an open .cpk"""
     def metadata():
         hdr = f.read(16)
+        if len(hdr) != 16:
+            raise ValueError("not a CPK: %d bytes" % len(hdr))
         size = struct.unpack("<Q", hdr[8:16])[0] + 8
         if max_metadata is not None and size > max_metadata:
             raise ValueError("CPK metadata exceeds the read limit")
@@ -119,10 +121,15 @@ def toc(f, max_metadata=None):
             raise ValueError("truncated CPK metadata")
         return utf_parse(data)
 
-    cpk = metadata()[0]
-    t_off, ca = cpk["TocOffset"], cpk.get("ContentOffset", 0)
-    f.seek(t_off)
-    return (min(t_off, ca) if ca else t_off), metadata()
+    try:
+        cpk = metadata()[0]
+        t_off, ca = cpk["TocOffset"], cpk.get("ContentOffset", 0)
+        f.seek(t_off)
+        return (min(t_off, ca) if ca else t_off), metadata()
+    except (struct.error, IndexError, KeyError, TypeError) as e:
+        # a .cpk the reader cannot read (cut short, another packer): ValueError, which every caller
+        # passes over -- struct.error stopped a Build in mkcatflags (arnluna, 30.11.2026)
+        raise ValueError("CPK table not readable: %s %s" % (type(e).__name__, e))
 
 
 def path_of(r):

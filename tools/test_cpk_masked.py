@@ -56,6 +56,20 @@ def main():
                 q = os.path.join(b, os.path.relpath(p, a))
                 assert open(p, "rb").read() == open(q, "rb").read(), p
         print("ok: %s, %d files read the same from the masked copy" % (os.path.basename(src), na))
+        # arnluna 30.11.2026: a .cpk cut short in its table stopped a Build with struct.error (mkcatflags
+        # passes over ValueError only). Every way of not being readable is a ValueError now
+        whole = open(src, "rb").read()
+        size = 16 + struct.unpack("<Q", whole[8:16])[0] + 8
+        for name, data in (("empty", b""), ("ten bytes", whole[:10]),
+                           ("table cut", whole[:16] + whole[16:size - 4] + b"\0" * 4),
+                           ("rows cut", whole[:16] + whole[16:48] + b"\0" * (size - 48))):
+            bad = os.path.join(tmp, "bad.cpk")
+            open(bad, "wb").write(data)
+            try:
+                cpkread.names(bad)
+                print("ok: %s read (nothing was missing)" % name)
+            except ValueError as e:
+                print("ok: %s: ValueError (%s)" % (name, e))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
