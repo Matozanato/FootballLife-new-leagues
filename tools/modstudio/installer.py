@@ -789,6 +789,8 @@ def unpack(src, work, progress=None):
             last = 0.0
             into = long_path(work)            # B400: %TEMP%\fl26ms_x\ + 217 was past MAX_PATH
             sums = {}
+            # (0.5.0: unpacking by 4 threads was tried on GigaPack 1.0 and was no faster from a cold
+            # disk, 16-24 s per GB against 16-17 by one: the disk is what it waits for)
             for m in members:
                 try:
                     z.extract(m, into)
@@ -858,15 +860,46 @@ def work_dir(src, near):
     anyway). Neither with room: ValueError naming what it needs."""
     need = unpacked_size(src)
     tmp = tempfile.gettempdir()
+    near_ok = bool(near) and os.path.isdir(near) and free(near) >= need + ROOM
+    # 0.5.0 (mato 30.11.: every change done within 10 minutes): unpacked on the game's own disk, the
+    # install moves each file into the game instead of copying it (Installer move_from). GigaPack
+    # 1.0 on the test PC: the copy of its 159,674 files 239 s, the moves a few seconds; %TEMP% on
+    # another disk only when the game's disk has no room
+    if near_ok and need and not same_disk(tmp, near):
+        return _beside(near)
     if not need or free(tmp) >= need + ROOM:
         return tempfile.mkdtemp(prefix="fl26ms_")
-    if near and os.path.isdir(near) and free(near) >= need + ROOM:
-        here = os.path.join(near, "_fl26ms_unpack")
-        os.makedirs(here, exist_ok=True)
-        return tempfile.mkdtemp(prefix="fl26ms_", dir=here)
+    if near_ok:
+        return _beside(near)
     raise ValueError("not enough free space: %.1f GB unpacked, %.1f GB free on %s, %.1f GB beside the game"
                      % (need / GB, free(tmp) / GB, os.path.splitdrive(tmp)[0] or tmp,
                         free(near) / GB if near else 0))
+
+
+BESIDE = "_fl26ms_unpack"
+STALE = 12 * 3600       # an unpack beside the game older than this is one Mod Studio left (closed, crashed)
+
+
+def same_disk(a, b):
+    """True when folders a and b are on one disk (a move between them is a rename)"""
+    da, db = (os.path.splitdrive(os.path.abspath(x))[0].lower() for x in (a, b))
+    return bool(da) and da == db
+
+
+def _beside(near):
+    """a new folder in <near>\\_fl26ms_unpack; the ones Mod Studio left there long ago go first (on the
+    game's disk they are gigabytes nobody deletes)"""
+    here = os.path.join(near, BESIDE)
+    os.makedirs(here, exist_ok=True)
+    now = time.time()
+    for n in os.listdir(here):
+        p = os.path.join(here, n)
+        try:
+            if n.startswith("fl26ms_") and os.path.isdir(p) and now - os.path.getmtime(p) > STALE:
+                shutil.rmtree(long_path(p), ignore_errors=True)
+        except OSError:
+            pass
+    return tempfile.mkdtemp(prefix="fl26ms_", dir=here)
 
 
 def lower_names(d):
@@ -1127,14 +1160,20 @@ class Installer:
     """install the chosen parts of one mod; `rec` is what removal needs"""
 
     def __init__(self, game, ini, name, log=lambda t: None, replace_lines=True, comps=None, progress=None,
-                 keep_lines=None):
-        """comps: {tournament id: name} of the world in the game. With it a competition line of a
+                 keep_lines=None, move_from=None):
+        """move_from: the folder the zip was unpacked into for this install (work_dir), deleted after
+        it: a file of it that goes where there is none yet is moved there instead of copied (0.5.0;
+        on one disk a rename). The folder is not whole after a run, so it is not installed again.
+        comps: {tournament id: name} of the world in the game. With it a competition line of a
         scoreboard / menu pack goes to the competition its comment names: a pack made for another
         world keys the same league by another id (quicksite, League Two on 182 = Guatemala here).
         progress(files done, files in all, bytes done): now and then while the files go in (B84).
         keep_lines {map file (relative to SiderAddons): ids}: the lines the player made himself for
         these ids stay, and the mod's line for them does not go in (B497: replace_world's relinked)"""
         self.game, self.ini, self.name, self.log = game, ini, name, log
+        self.move_from = os.path.normcase(long_path(move_from)).rstrip("\\/") + os.sep if move_from else None
+        self.moved = 0
+        self._lists = {}                  # the files of a part, walked once for the counter and the copy
         self.keep_lines = keep_lines or {}
         self.progress = progress
         self.n_files = self.n_bytes = self.total = 0
@@ -1184,7 +1223,7 @@ class Installer:
             if os.path.isdir(p.src):
                 # a world's files as do_world copies them (B400 leaves GzsTool's folders out: counted
                 # in, the bar of a world zip built before it never reached its end)
-                n += sum(1 for _f in files_of(p.src, world_prune if p.kind == "world" else None))
+                n += len(self._files(p.src, world_prune if p.kind == "world" else None))
             else:
                 n += 1
         return n
@@ -1216,13 +1255,31 @@ class Installer:
             self.created(dst)
             new = True
         os.makedirs(os.path.dirname(d), exist_ok=True)
-        shutil.copy2(s, d)
+        if not (new and self._move(s, d)):
+            shutil.copy2(s, d)
         if new:
             self.stamps[-1] = stamp_of(s, d)
 
+    def _move(self, s, d):
+        """s moved to d when s is in move_from (a file of the unpacked zip); False: copy it"""
+        if not self.move_from or not os.path.normcase(s).startswith(self.move_from):
+            return False
+        try:
+            os.replace(s, d)              # the same times and bytes; another disk: OSError, copied
+        except OSError:
+            return False
+        self.moved += 1
+        return True
+
+    def _files(self, src, prune=None):
+        k = (os.path.normcase(os.path.abspath(src)), prune)
+        if k not in self._lists:
+            self._lists[k] = list(files_of(src, prune))
+        return self._lists[k]
+
     def copy_tree(self, src, dst, skip=(), prune=None):
         """every file under src to the same place under dst; prune: files_of's"""
-        for s, r in files_of(src, prune):
+        for s, r in self._files(src, prune):
             if r.lower() in skip:
                 continue
             self.copy_file(s, os.path.join(dst, r))

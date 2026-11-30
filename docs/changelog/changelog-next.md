@@ -58,6 +58,13 @@ released; until then this page only collects what is done and tested.
 
 ## Faster
 
+- **Install mods of a big world zip.** The zip is now unpacked on the game's own disk when there
+  is room there, and its files are moved into the game instead of copied. With GigaPack 1.0
+  (159,674 files) on our test PC, putting the files in place took 85 s instead of 239 s, and
+  deleting the unpacked folder afterwards took 4 s instead of 35 s. A file the game already has is
+  still copied over as before, with its restore point. When an install stops half way, choose the
+  zip again before you retry. An unpack folder that Mod Studio left beside the game more than 12
+  hours ago (Mod Studio was closed or crashed) is deleted at the next Install.
 - **Forward Time in big worlds, two fixes found by the Real Master League team.** Thanks to the
   RML team, who measured where the time goes on a Mod Studio world (134,488 players, 5,225 teams)
   and shared what they found. `fl26compcache` now does both, on FL 2027 1.2 (and 1.0):

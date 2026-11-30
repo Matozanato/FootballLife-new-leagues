@@ -652,6 +652,7 @@ class Install(Page):
 
         kept = []                                 # (world, folder, added, changed): I.keep_yours
         self.kept_note = ""                       # where they went, said again by final_check
+        used = []                                 # the Installer, for failed(): files it moved
 
         def job(progress):
             import lbstadiums
@@ -662,9 +663,12 @@ class Install(Page):
                 picked[w] = (lbstadiums.load_edits(old), lbstadiums.load_game(old))
                 progress(_("Taking out the %s you had") % shown_world(self.app, w))
                 I.replace_world(self.app.game, ini, w, log=log.append, kept=kept, relinked=relinked)
+            # 0.5.0: the unpacked zip's files are moved into the game (a rename on the game's disk,
+            # work_dir), not copied: the GigaPack's copy was 239 s of its Install
             inst = I.Installer(self.app.game, ini, name, log=log.append, replace_lines=repl, comps=comps,
-                               keep_lines=relinked,
+                               keep_lines=relinked, move_from=self.work,
                                progress=lambda d, n, b: progress("%d / %d %s · %s" % (d, n, _("files"), gb(b))))
+            used.append(inst)
             rec = inst.run(self.parts, where)
             for w, (edits, game) in picked.items():
                 root = os.path.join(self.app.game.livecpk_dir, w)
@@ -724,13 +728,23 @@ class Install(Page):
         def failed(tb):
             clock.stop()
             self.app.busy(False)
-            self.go.setEnabled(True)
+            again = ""
+            if used and used[0].moved:
+                # files of the unpacked zip went into the game already: that folder is not the zip
+                # any more, so it is not installed again; the zip is read again first
+                self.cleanup()
+                self.tree.clear()
+                self.more.hide()
+                self.go.setEnabled(False)
+                again = "\n\n" + _("To try again, choose the zip again (Import a world zip).")
+            else:
+                self.go.setEnabled(True)
             if denied(self, tb):
                 return
             # the error's own words, without "ValueError:" and the like in front (B74)
             why = re.sub(r"^(?:\w+\.)*\w*(?:Error|Exception|WorldThere|WrongGame): ", "", tb.strip().splitlines()[-1])
             error(self, "Import your world", _("The install stopped:") + "\n\n" + why +
-                  "\n\n" + _("What was done so far is in Restore points."))
+                  "\n\n" + _("What was done so far is in Restore points.") + again)
         run_job(job, done, failed, progress=clock.step)
 
     def ask_update(self, world, up, yours):
