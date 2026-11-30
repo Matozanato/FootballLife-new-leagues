@@ -556,6 +556,18 @@ def run():
     if prof is not None and hasattr(prof, "save_new"):
         opened("Profiles > Save current setup... (input box)", prof.save_new)
 
+    # ---- 0.5.0: Play the original game (its mods to keep: 150 of them), Take out of the game, Back
+    from modstudio import unmodded_ui as UU
+    from modstudio.siderini import parse_entry
+    many = {"ours": [parse_entry(0, 'cpk.root = ".\\livecpk\\_FL26Live"')],
+            "others": [parse_entry(i, 'cpk.root = ".\\livecpk\\Somebody\'s mod with a long name %03d"' % i)
+                       for i in range(150)]}
+    opened("GAME > Play the original game (no mods)... (150 other mods)",
+           lambda: UU.OriginalDialog(w, game, many, None).exec())
+    opened("GAME > Play the original game (no mods)... (the game's sider.ini)", w.play_original)
+    opened("My world > Take out (question)", lambda: w.my_world.take_out("_FL26Live"))
+    opened("GAME > Back to my mods... (nothing to put back)", w.back_to_mods)
+
     # ---- unsaved changes on closing
     pr.dirty = True
     opened("Unsaved changes (closing the window)", w.close)

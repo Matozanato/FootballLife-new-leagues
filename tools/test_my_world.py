@@ -156,9 +156,15 @@ def run():
     ok("its background is the live green", QColor(pic.pixel(pic.width() // 2, 4)).name().lower()
        == QColor(theme.LIVE_BG).name().lower())
     btns = [b.text() for b in live.findChildren(QPushButton)]
-    ok("the live card has Active (off) / Export / Rename / Delete: %s" % btns,
-       all(t in btns for t in ("⇪ Export...", "Rename", "Delete")) and live.go.text().endswith("Active")
-       and not live.go.isEnabled())
+    # 0.5.0: its first button takes it out of the game (unmodded.py); IN THE GAME NOW says it is live
+    ok("the live card has Take out / Export / Rename / Delete: %s" % btns,
+       all(t in btns for t in ("⇪ Export...", "Rename", "Delete")) and live.go.text().endswith("Take out")
+       and live.go.isEnabled())
+    fit = [(b.text(), b.geometry().right(), b.width(), b.fontMetrics().horizontalAdvance(b.text()))
+           for b in (live.go, live.export, live.rename, live.delete)]
+    # offscreen has no theme font: the words are measured against Export's, which fits on screen
+    ok("the live card's buttons are inside it, Take out no longer in words than Export...: %s" % fit,
+       all(r < M.CARD_W for _t, r, wd, adv in fit) and fit[0][3] <= fit[1][3])
     # a press says why (a grey button told a tester nothing, 12.11.2026) and deletes nothing
     said, keep = [], M.info
     M.info = lambda parent, title, text: said.append((title, text))
@@ -220,7 +226,7 @@ def run():
     cards = {c.world: c for c in sec.cards}
     ok("the cards follow: _FL26Old green and first", sec.cards[0].world == "_FL26Old"
        and cards["_FL26Old"].objectName() == "worldlive" and cards["_FL26Live"].objectName() == "worldcard"
-       and cards["_FL26Live"].go.isEnabled() and not cards["_FL26Old"].go.isEnabled())
+       and cards["_FL26Live"].go.isEnabled() and cards["_FL26Old"].go.text().endswith("Take out"))
 
     # ---- B116 (jibibi 17.10.): two worlds on in sider.ini (edited by hand) -- the live cards offer
     # Keep only this one (they all said Active with the button off: no way back to one world)
@@ -243,10 +249,10 @@ def run():
         time.sleep(0.02)
     settle(qa, 0.5)
     cards = {c.world: c for c in sec.cards}
-    ok("B116: Keep only this one left _FL26Old alone in the game, its card Active (off) again: %s / %s"
+    ok("B116: Keep only this one left _FL26Old alone in the game, its card live again: %s / %s"
        % (WL.live(game), boxes),
-       WL.live(game) == ["_FL26Old"] and cards["_FL26Old"].go.text().endswith("Active")
-       and not cards["_FL26Old"].go.isEnabled() and cards["_FL26Live"].go.text().endswith("Activate")
+       WL.live(game) == ["_FL26Old"] and cards["_FL26Old"].go.text().endswith("Take out")
+       and cards["_FL26Live"].go.text().endswith("Activate")
        and len(boxes) == 1 and boxes[0][0] == "info")
     ok("B116: the save folder stayed _FL26Old's (no swap to itself)",
        os.path.isfile(os.path.join(kr, "save__FL26Live", "ML00000000")) and not os.listdir(os.path.join(kr, "save")))

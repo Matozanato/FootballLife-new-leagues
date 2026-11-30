@@ -243,6 +243,8 @@ def switch_back(game, ini, only=None):
         if now and key == "cpk.root" and worlds_in(game, [_Line(key, value)]):
             notes.append(_("%s stays off: %s is in the game now.") % (label(value), ", ".join(now)))
             continue
+        if any(x.enabled for x in ini.find(key, value)):
+            continue                    # on again already (Switch on, Install the modules): not twice
         e = _find_off(ini, key, value, r[3] if len(r) > 3 else None)
         if e is None:
             if not any(x.enabled for x in ini.find(key, value)):
