@@ -73,6 +73,18 @@ released; until then this page only collects what is done and tested.
 
 ## New
 
+- **Play the original game, or take only your world out, in one click.** Players asked how to
+  play without the world or without the modules, and the old *safe mode* left Mod Studio's modules
+  on when Mod Studio first saw a game that already had them. **Game → Play the original game (no
+  mods)...** now switches off the world, every module and content folder of Mod Studio's and the
+  other mods you do not tick (they are listed, none ticked; in FL 2027 also the mods that were
+  there before Mod Studio, while FL 2027's own modules stay on); **Game → Back to my mods...** puts it
+  all back byte for byte. On **My world**, **Take out** on the card of the world in the game takes
+  out only the world and Mod Studio's modules, and **Put in the game** on that card brings them
+  back. Nothing is deleted, the world and its careers stay as they were, and the careers switch
+  with the world as at every world switch. Works for FL26 and FL 2027. Not checked in the game
+  yet.
+
 - **Quick Build for logos and kits.** When you change only crests, logos, flags or kits since the
   last Build, Build redoes only those instead of the whole world. This works for a world made
   editable from a zip too, and for a club that gets its first crest. When a full Build is needed,

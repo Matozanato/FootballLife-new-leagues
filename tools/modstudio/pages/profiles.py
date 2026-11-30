@@ -19,7 +19,8 @@ class Profiles(Page):
     title = "Profiles"
     hint = ("A profile remembers which content folders and modules are switched on, and in what order. "
             "Save one for each way you play (a full patch, a league test, no extras) and switch in one "
-            "click. \"As found\" is the setup the program found the first time; safe mode goes back to it.")
+            "click. \"As found\" is the setup the program found the first time. GAME > Play the original game "
+            "switches every mod off, and GAME > Back to my mods puts them back.")
 
     def __init__(self, app):
         super().__init__(app)
@@ -193,13 +194,10 @@ class Profiles(Page):
             self.say(_("Switched to %s.") % p["name"], "ok")
 
     def safe_mode(self):
-        first = next((p for p in PR.listing(self.sd()) if p["name"] == PR.FIRST), None)
-        if not first:
-            error(self, "Profiles", _("There is no \"As found\" profile for this game."))
-            return
-        if ask(self, "Safe mode", _("Go back to the setup the program found the first time (\"As found\")? "
-                                    "Save the current setup as a profile first if you want to come back to it.")):
-            self.switch(first)
+        """0.5.0: Play the original game (unmodded_ui). "As found" left Mod Studio's modules on when the
+        program first saw a game that had them; it stays a profile to switch to like any other"""
+        from .. import unmodded_ui
+        return unmodded_ui.play_original(self, self.app)
 
     def delete(self):
         p = self.current()

@@ -93,8 +93,11 @@ opet **Build** i pokreni novu karijeru. Što je donijela koja verzija: [changelo
 
 **Igranje.** Gumb **Pokreni igru** gore desno (ili **Igra → Pokreni igru**) pokreće igru i prvo
 upozori kad su moduli krivim redom. Pored njega oznaka kaže je li sve postavljeno: **SPREMNO ZA
-IGRU**, **NIJE SPREMNO** ili **JOŠ NEMA SVIJETA**. **Igra → Pokreni igru bez modova (sigurni
-način)...** vraća postavu koju je Mod Studio našao prvi put.
+IGRU**, **NIJE SPREMNO** ili **JOŠ NEMA SVIJETA**. **Igra → Igraj originalnu igru (bez
+modova)...** isključuje sve od Mod Studija i ostale modove koje ne označiš, pa se igra pokreće
+kakva je došla; **Igra → Natrag na moje modove...** vraća sve kako je bilo. U **Moj svijet**,
+**Izvadi** na kartici svijeta koji je u igri vadi samo svijet i module Mod Studija, a **Stavi u
+igru** na istoj kartici ih vraća. Ništa se ne briše.
 
 **Zasluge.** Gumb **Zasluge** pored **Pomoć** nabraja sve koji su pomogli napraviti Mod Studio:
 testere, one koji su slali prijave i logove, i one čije su ideje u njemu.

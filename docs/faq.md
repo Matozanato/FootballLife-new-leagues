@@ -52,6 +52,26 @@ unzip the whole folder. Since 0.1.3 the program is a folder, not one file: runni
 `FL26ModStudio.exe` from inside the zip, or copying only the `.exe`, does not work. From 0.1.1
 on, *Help > Check for updates* does all of this for you; your settings and projects stay.
 
+### How do I play the game without mods / take my world out?
+
+Two buttons, for FL26 and FL 2027 alike (Mod Studio 0.5.0 and later). Neither deletes anything:
+they only switch lines of `sider.ini` off, and the way back switches exactly those on again.
+
+- **Only the world out:** on **My world**, press **Take out** on the card of the world in the game.
+  The world and Mod Studio's modules go off, so the game starts with its own leagues; your other
+  mods stay as they are. The card then says **TAKEN OUT OF THE GAME**, and **Put in the game** on
+  the same card puts it all back as it was.
+- **The whole game as it came:** **Game → Play the original game (no mods)...** switches off the
+  world, all of Mod Studio's modules and content folders, and the other mods in the game. The
+  window lists those other mods: tick the ones you want to keep on. **Game → Back to my mods...**
+  puts everything back as it was. The setup from before is also kept as a profile on the
+  **Profiles** page.
+
+Careers: a Master League career made with the world is for the world. Do not load it while the
+world is out, and do not load a career of the original game while the world is in. With
+*Each world keeps its own careers* on (Settings), the game's save folder switches with the
+world as it does at every world switch.
+
 ### The game crashes a few seconds after I start it
 
 A crash in the first ten seconds or so happens on a clean game too, with none of our modules

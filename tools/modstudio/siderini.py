@@ -113,7 +113,11 @@ class SiderIni:
         if on == e.enabled:
             return
         if on:
-            e.pre = re.match(r"\s*", e.pre).group(0)
+            # a line this switched off ("; " in front of what was there) gets back exactly what was
+            # in front of it: the tab of FL 2027's own sider.ini lines went with the mark, so a line
+            # switched off and on again was another line (Play the original game and back, 0.5.0)
+            rest = e.pre[2:] if e.pre.startswith("; ") else None
+            e.pre = rest if rest is not None and not rest.strip() else re.match(r"\s*", e.pre).group(0)
         else:
             e.pre = "; " + e.pre
         e.enabled = on

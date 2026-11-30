@@ -106,8 +106,11 @@ une nouvelle carrière. Ce que chaque version a changé : [changelog](../../docs
 
 **Jouer.** Le bouton **Lancer le jeu** en haut à droite (ou **Jeu → Lancer le jeu**) lance le jeu
 et prévient d'abord quand des modules sont dans un mauvais ordre. À côté, une étiquette dit si
-tout est prêt : **PRÊT À JOUER**, **PAS PRÊT** ou **PAS ENCORE DE MONDE**. **Jeu → Lancer le jeu
-sans mods (mode sans échec)...** remet la configuration que Mod Studio a trouvée la première fois.
+tout est prêt : **PRÊT À JOUER**, **PAS PRÊT** ou **PAS ENCORE DE MONDE**. **Jeu → Jouer au jeu
+original (sans mods)...** désactive tout ce qui est à Mod Studio et les autres mods que vous ne
+cochez pas, et le jeu démarre tel qu'il est venu ; **Jeu → Revenir à mes mods...** remet tout comme
+avant. Dans **Mon monde**, **Retirer** sur la carte du monde qui est dans le jeu retire seulement le
+monde et les modules de Mod Studio, et **Mettre dans le jeu** sur la même carte les remet. Rien n'est supprimé.
 
 **Crédits.** Le bouton **Crédits**, à côté d'**Aide**, nomme tous ceux qui ont aidé à faire Mod
 Studio : les testeurs, ceux qui ont envoyé des rapports et des logs, et ceux dont les idées y sont.

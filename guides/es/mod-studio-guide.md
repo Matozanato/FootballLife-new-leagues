@@ -104,8 +104,10 @@ cambió cada versión: [changelog](../../docs/changelog/README.md) (en inglés).
 **Jugar.** El botón **Iniciar el juego** arriba a la derecha (o **Juego → Iniciar el juego**)
 inicia el juego y avisa antes cuando hay módulos en un orden equivocado. Al lado, una etiqueta
 dice si todo está listo: **LISTO PARA JUGAR**, **NO ESTÁ LISTO** o **AÚN NO HAY MUNDO**. **Juego →
-Iniciar el juego sin mods (modo seguro)...** vuelve a poner la configuración que Mod Studio
-encontró la primera vez.
+Jugar al juego original (sin mods)...** apaga todo lo de Mod Studio y los otros mods que no
+marques, y el juego arranca tal como venía; **Juego → Volver a mis mods...** lo deja todo como
+estaba. En **Mi mundo**, **Sacar** en la tarjeta del mundo que está en el juego saca solo el mundo
+y los módulos de Mod Studio, y **Poner en el juego** en la misma tarjeta los devuelve. No se borra nada.
 
 **Créditos.** El botón **Créditos**, junto a **Ayuda**, nombra a todos los que ayudaron a hacer
 Mod Studio: los testers, quienes mandaron reportes y logs, y aquellos cuyas ideas están dentro.

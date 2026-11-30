@@ -518,7 +518,11 @@ class Main(QMainWindow):
             ("Open sider.log", lambda: self._open(self.game.log_path)),
             None,
             ("Start the game", self.play),
-            ("Start the game without mods (safe mode)...", lambda: self.page("Profiles").safe_mode()),
+            # 0.5.0: the old safe mode (the profile "As found") left Mod Studio's modules on when Mod
+            # Studio first saw a game that had them (NoobPilot, Cam 24.11.); this one takes all of ours
+            # out, and the other mods the player does not tick (unmodded.py)
+            ("Play the original game (no mods)...", self.play_original),
+            ("Back to my mods...", self.back_to_mods),
             None,
             ("Put Sider back as before Mod Studio...",
              lambda: (self.open_page("Restore"), self.page("Restore").reset_sider()))]))
@@ -850,6 +854,14 @@ class Main(QMainWindow):
         self._nav_go(1)
 
     # ---- shared state ----
+    def play_original(self):
+        from modstudio import unmodded_ui
+        return unmodded_ui.play_original(self, self)
+
+    def back_to_mods(self):
+        from modstudio import unmodded_ui
+        return unmodded_ui.back(self, self)
+
     def ini(self):
         """sider.ini as it is on disk now (None when there is none)"""
         try:
@@ -1010,7 +1022,12 @@ class Main(QMainWindow):
         # zip is installed first and switched on after, with its own modules). The header waits
         # for the job's end instead of turning red in between; busy() looks again then
         held = self._header_held = bool(state) and not checks.modules_ok(state) and self._busy > 0
-        if held:
+        # 0.5.0: switched off on purpose (Play the original game, Take out of the game) is no problem
+        from modstudio import unmodded
+        um = unmodded.active(g, self.ini()) if g.ok() and unmodded.load_state(g.sider_dir) else None
+        if um and state and not checks.modules_ok(state) and not state["missing"] and not state["changed"]:
+            st["modules"].set(_("off"), "", _("Mod Studio's modules are switched off: GAME > Back to my mods"))
+        elif held:
             st["modules"].set("…", "", _("Working..."))
         elif state and checks.modules_ok(state):
             n = state["total"]
@@ -1066,6 +1083,11 @@ class Main(QMainWindow):
             state_ = "err"
             first = problems[0]
             self.status_state.setText("● " + (first if len(first) <= 60 else first[:57] + "..."))
+        elif um and not live:
+            self.h_ready.setText("■ " + (_("ORIGINAL GAME") if um == unmodded.ORIGINAL else _("WORLD TAKEN OUT")))
+            state_ = "warn"
+            self.status_state.setText("● " + (_("The original game, no mods") if um == unmodded.ORIGINAL
+                                               else _("The game's own leagues, the world is out")))
         elif not live:
             self.h_ready.setText("■ " + _("NO WORLD YET"))
             state_ = "warn"

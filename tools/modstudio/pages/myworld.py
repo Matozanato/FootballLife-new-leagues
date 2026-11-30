@@ -336,7 +336,10 @@ class WorldCard(QFrame):
         top.setSpacing(8)
         txt = QVBoxLayout()
         txt.setSpacing(1)
-        eye = QLabel(("● " + _("IN THE GAME NOW")) if r["live"] else
+        # 0.5.0: taken out with Take out of the game (or Play the original game): Put in the game
+        # puts back exactly what went off (unmodded.switch_back)
+        taken = not r["live"] and r["world"] in getattr(sec, "_taken", ())
+        eye = QLabel(("● " + _("IN THE GAME NOW")) if r["live"] else _("TAKEN OUT OF THE GAME") if taken else
                      _("NOT IN THE GAME") if r["built"] else _("NOT BUILT YET"))
         eye.setObjectName("worldeyebrow")
         self.eyebrow = eye
@@ -380,8 +383,20 @@ class WorldCard(QFrame):
                                  "This one stays in the game, the others go out (they stay on disk)."))
             self.go.clicked.connect(lambda: sec.put_in_game(self.world))
         elif r["live"]:
-            self.go.setEnabled(False)
-            self.go.setToolTip(_("This is the world in the game now"))
+            # 0.5.0 (Cam, NoobPilot 24.11.: how do I play without the world?): the world in the game
+            # has the way out on its own card; the eyebrow still says it is in the game
+            self.go.setText("⏏  " + _("Take out"))
+            self.go.setCursor(Qt.PointingHandCursor)
+            self.go.setToolTip(_("This is the world in the game now. Take it out and the game starts with its "
+                                 "own leagues: the world and Mod Studio's modules are switched off, nothing is "
+                                 "deleted, and Put in the game brings it back as it was."))
+            self.go.clicked.connect(lambda: sec.take_out(self.world))
+        elif taken:
+            self.go.setText("▶  " + _("Put in the game"))
+            self.go.setCursor(Qt.PointingHandCursor)
+            self.go.setToolTip(_("Back in the game as it was before Take out of the game: the same world, "
+                                 "the same modules, its careers"))
+            self.go.clicked.connect(lambda: sec.put_back(self.world))
         elif r["built"]:
             self.go.setCursor(Qt.PointingHandCursor)
             self.go.setToolTip(_("Switch this world on in sider.ini (the one in the game now goes out; it stays "
@@ -921,6 +936,8 @@ class MyWorld(QWidget):
         r = self.app.project.recipe
         self._seen = (id(r), r.get("world"), len(r.get("leagues") or []))
         rows = world_rows(self.app)
+        from .. import unmodded_ui
+        self._taken = unmodded_ui.taken_out(self.app)
         self._open_zipped = any(x["open"] and x["zipped"] for x in rows)
         self.update_note()
         while self.row.count():
@@ -1196,6 +1213,20 @@ class MyWorld(QWidget):
         if not self.app.page("Roots").rename_world(w, done=over):
             self._renaming = None
             self.hold_cards()
+
+    def take_out(self, w):
+        """the live card's Take out of the game (unmodded_ui)"""
+        from .. import unmodded_ui
+        if unmodded_ui.take_out(self, self.app, w):
+            self.refresh()
+
+    def put_back(self, w):
+        """Put in the game on a card taken out: the lines Take out put off, on again, byte for byte"""
+        from .. import unmodded_ui
+        if unmodded_ui.back(self, self.app):
+            self.refresh()
+            if WL.live(self.app.game) == [w]:
+                self.app.status(_("%s is in the game again.") % shown_world(self.app, w))
 
     def hold_cards(self):
         """while a world is renamed or switched on: every card's buttons off, the card it is about
