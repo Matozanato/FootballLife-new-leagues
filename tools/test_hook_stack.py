@@ -223,7 +223,8 @@ def main():
                              "retirement-match check (0x141508b40) tests the will-retire flag",
                              # the parts from LoadingFix (0.5.0), each on the bytes fl26caps leaves
                              "OPT_DB_NOSLEEP: ", "OPT_TACTICS_BSEARCH: ", "OPT_PLAYER_LOOP_PREINDEX: ",
-                             "OPT_ML_CREATE_HASH: ", "OPT_ML_CREATE_DUP_HASH: ", "OPT_REG_O1: "):
+                             "OPT_ML_CREATE_HASH: ", "OPT_ML_CREATE_DUP_HASH: ", "OPT_REG_O1: has_reg 0x14151d190 asks", "OPT_REG_O1: the walk in 0x1414cb660 asks",
+                             "OPT_REG_O1: the walk in 0x1414cac20 asks", "OPT_OVR_CACHE: 0x1414e2120 keeps"):
                     assert want in text, "fl26compcache did not install %r:\n%s" % (want, text)
                     checks += 1
                 done.append("the RML fixes in")

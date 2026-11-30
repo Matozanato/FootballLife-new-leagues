@@ -93,6 +93,11 @@
  * and taken with a stricter guard where his could answer differently (see each OPT_ below).
  * Every one is its own option: a line with its name (OPT_DB_NOSLEEP ...) in fl26compcache.off
  * beside the dll switches it off, and each checks its bytes first and says in the log what it did.
+ * Taken: OPT_DB_NOSLEEP, OPT_TACTICS_BSEARCH, OPT_PLAYER_LOOP_PREINDEX, OPT_ML_CREATE_HASH,
+ * OPT_ML_CREATE_DUP_HASH, OPT_REG_O1 (three of his walks, not his 27 other getters), OPT_OVR_CACHE.
+ * Not taken: OPT_SEASON_HDR_INDEX (fl26caps, fl26hdr255 and fl26chain patch inside the functions
+ * it replaces), the team-country cache, fl26caps.bin, the LiveCPK disk cache, his patches of other
+ * modules and of sider.dll.
  */
 #include <windows.h>
 #include <stdint.h>
@@ -753,12 +758,14 @@ static int jmp_abs(unsigned char* s, int n, uint64_t to)
 #define OPT_ML_CREATE_HASH       0x08u
 #define OPT_ML_CREATE_DUP_HASH   0x10u
 #define OPT_REG_O1               0x20u
-#define OPT_ALL                  0x3fu
+#define OPT_OVR_CACHE            0x40u
+#define OPT_ALL                  0x7fu
 static uint32_t g_opts = OPT_ALL;
 static const struct { uint32_t bit; const char* name; } OPT_NAMES[] = {
   { OPT_DB_NOSLEEP, "OPT_DB_NOSLEEP" }, { OPT_TACTICS_BSEARCH, "OPT_TACTICS_BSEARCH" },
   { OPT_PLAYER_LOOP_PREINDEX, "OPT_PLAYER_LOOP_PREINDEX" }, { OPT_ML_CREATE_HASH, "OPT_ML_CREATE_HASH" },
   { OPT_ML_CREATE_DUP_HASH, "OPT_ML_CREATE_DUP_HASH" }, { OPT_REG_O1, "OPT_REG_O1" },
+  { OPT_OVR_CACHE, "OPT_OVR_CACHE" },
 };
 
 __declspec(dllexport) void fl26_compcache_opts(uint32_t on);
@@ -1506,6 +1513,110 @@ static int ro1_install(uint64_t exe_base, int* done)
   return bad ? 2 : 0;
 }
 
+/* OVR_CACHE (LoadingFix's OPT_OVR_CACHE): 0x1414e2120 (player, u32* position, int form) -> the
+ * player's rating at that position, 17 callers.  What it reads, from its code (FL 2027 1.2):
+ *   - the "none" player key {u16 at 0x14351ae30, u32 at 0x14351ae34} and the player's key at +0x2c:
+ *     the none player is 0x46 without the rest (our wrapper sends that case to the game's code:
+ *     LoadingFix reads the u16 at 0x14351ae2e, two bytes off);
+ *   - through the getter 0x1414c66c0, field 0x0c and the 39 fields of the table at 0x14297bd10:
+ *     bits of the player's bytes 3 .. 0x23 only (each case checked: +3 & 0x7f, the dwords at +4,
+ *     +8, +0xc, +0x10, +0x14, +0x18, bits 25..31 of +0x1c, bits 0..21 of +0x20);
+ *   - *position (32 bits), form (32 bits; 0..4 index a 5-float table, other values none);
+ *   - read-only tables of .rdata (0x14297bd10, 0x14297be50, 0x142588200, 0x142b47ad0 .. 0x142b482c0)
+ *     and code: 0x1414e2060, 0x141e5b480, 0x141e5b540.
+ * It writes nothing but its stack.  So the answer is a function of those bits, position and form:
+ * kept here by exactly those (all compared, not a hash of them), for form 0 .. 255.  All the code
+ * and tables named above must have FL 2027 1.2's bytes; the getter's first 9 bytes are the game's
+ * or fl26nullguard5's jump (to its null check, then the same bounds check and back), nothing else. */
+#define OVR_FN      0x14e2120
+#define OVR_SLOTS   (1u << 17)
+#define OVR_STRIPES 256u
+typedef struct { uint64_t w0, w1, w2, w3; uint32_t pos; uint8_t form, val, used, pad; } ovr_slot_t;
+static ovr_slot_t* g_ovr;
+static SRWLOCK g_ovr_lock[OVR_STRIPES];
+typedef uint64_t (*ovr_fn_t)(const uint8_t*, const uint32_t*, int);
+static ovr_fn_t g_ovr_game;
+static volatile LONG64 g_ovr_calls, g_ovr_hits;
+
+static uint64_t ovr_of(const uint8_t* p, const uint32_t* pos, int form)
+{
+  if (!p || !pos || (uint32_t)form > 0xff) return g_ovr_game(p, pos, form);
+  uint64_t key = *(const uint64_t*)(p + 0x2c);
+  uint32_t nhi = *(const uint32_t*)(uintptr_t)(g_base + 0x351ae34);
+  if (nhi == 0 ? (uint32_t)(key >> 32) == 0 : ((uint16_t)key == *(const uint16_t*)(uintptr_t)(g_base + 0x351ae30) && (uint32_t)(key >> 32) == nhi))
+    return g_ovr_game(p, pos, form);                              /* the none player: the game's code */
+  ovr_slot_t k;
+  k.w0 = *(const uint64_t*)(p + 0x04);
+  k.w1 = *(const uint64_t*)(p + 0x0c);
+  k.w2 = *(const uint64_t*)(p + 0x14);
+  k.w3 = (uint64_t)(p[3] & 0x7f) | ((uint64_t)(*(const uint32_t*)(p + 0x1c) >> 25) << 8) | ((uint64_t)(*(const uint32_t*)(p + 0x20) & 0x3fffff) << 16);
+  k.pos = *pos;
+  k.form = (uint8_t)form;
+  uint64_t h = k.w0 * 0x9e3779b97f4a7c15ULL ^ k.w1 * 0xbf58476d1ce4e5b9ULL ^ k.w2 * 0x94d049bb133111ebULL ^
+               (k.w3 ^ ((uint64_t)k.pos << 40) ^ ((uint64_t)k.form << 32)) * 0xd6e8feb86659fd93ULL;
+  h ^= h >> 29;
+  uint32_t i = (uint32_t)h & (OVR_SLOTS - 1);
+  SRWLOCK* l = &g_ovr_lock[i & (OVR_STRIPES - 1)];
+  ovr_slot_t* s = &g_ovr[i];
+  InterlockedIncrement64(&g_ovr_calls);
+  AcquireSRWLockShared(l);
+  int hit = s->used && s->w0 == k.w0 && s->w1 == k.w1 && s->w2 == k.w2 && s->w3 == k.w3 && s->pos == k.pos && s->form == k.form;
+  uint8_t v = s->val;
+  ReleaseSRWLockShared(l);
+  if (hit) { InterlockedIncrement64(&g_ovr_hits); return v; }
+  uint64_t r = g_ovr_game(p, pos, form);
+  if (r <= 0xff) {                                                /* as the game returns it: one byte, zero-extended */
+    k.val = (uint8_t)r; k.used = 1; k.pad = 0;
+    AcquireSRWLockExclusive(l);
+    *s = k;
+    ReleaseSRWLockExclusive(l);
+  }
+  return r;
+}
+
+/* 0 done, 2 not the bytes expected, 3 no page / no memory, 4 VirtualProtect */
+static int ovr_install(uint64_t exe_base)
+{
+  static const struct { uint32_t va, n; uint64_t fnv; } R[] = {
+    { 0x14e2120, 0x238, 0x4c746ce9a5abb86dULL },   /* 0x1414e2120 itself */
+    { 0x14e2060, 0x0b4, 0xfc8962611f562c93ULL },   /* the position's group, and its jump table */
+    { 0x14c66c9, 0x7c3, 0x07eb23f4a1a8035aULL },   /* the getter past its first 9 bytes, and its jump table */
+    { 0x1e5b480, 0x326, 0x1df883bf7d81e404ULL },   /* the rating of the fields at a group, and 0x141e5b480 */
+    { 0x297bd10, 0x138, 0x9eea70104bfacf0fULL },   /* the 39 (field, slot) */
+    { 0x297be50, 0x010, 0x2e2bd87b8c0e919bULL },   /* the form table */
+    { 0x2588200, 0x004, 0x848a69dce2401057ULL },
+    { 0x2b47ad0, 0x7f0, 0x0aaec96092ff5f07ULL } }; /* the formula's tables */
+  for (size_t k = 0; k < sizeof R / sizeof R[0]; k++)
+    if (masked_fnv(exe_base + R[k].va, R[k].n, 0, 0) != R[k].fnv) return 2;
+  static const unsigned char G0[9] = { 0x83, 0xfa, 0x6b, 0x0f, 0x87, 0x0f, 0x06, 0x00, 0x00 };
+  const unsigned char* g = (const unsigned char*)(uintptr_t)(exe_base + 0x14c66c0);
+  if (memcmp(g, G0, 9) != 0) {
+    /* fl26nullguard5: jmp T; 4 nop.  T: test rcx, rcx; je 0x1414c6cd8; cmp edx, 0x6b; ja 0x1414c6cd8; jmp 0x1414c66c9 */
+    static const unsigned char NG[] = { 0x48, 0x85, 0xc9, 0x0f, 0x84 };
+    if (g[0] != 0xe9 || memcmp(g + 5, "\x90\x90\x90\x90", 4) != 0) return 2;
+    const unsigned char* t = g + 5 + *(const int32_t*)(g + 1);
+#define REL_AT(q) ((uint64_t)(uintptr_t)(q) + 4 + (int64_t)*(const int32_t*)(q))
+    if (memcmp(t, NG, 5) != 0 || REL_AT(t + 5) != exe_base + 0x14c6cd8 ||
+        memcmp(t + 9, "\x83\xfa\x6b\x0f\x87", 5) != 0 || REL_AT(t + 14) != exe_base + 0x14c6cd8 ||
+        t[18] != 0xe9 || REL_AT(t + 19) != exe_base + 0x14c66c9) return 2;
+#undef REL_AT
+  }
+  if (!g_ovr) {
+    g_ovr = (ovr_slot_t*)VirtualAlloc(0, (size_t)OVR_SLOTS * sizeof(ovr_slot_t), MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+    if (!g_ovr) return 3;
+    for (unsigned k = 0; k < OVR_STRIPES; k++) InitializeSRWLock(&g_ovr_lock[k]);
+  }
+  unsigned char* c = lf_code(exe_base, 48);
+  if (!c || !in_reach(exe_base + OVR_FN + 5, c)) return 3;
+  memcpy(c, (const void*)(uintptr_t)(exe_base + OVR_FN), 6);    /* push rbp ; push r12 ; push r14 */
+  jmp_abs(c, 6, exe_base + OVR_FN + 6);                         /* the game's code, past them */
+  jmp_abs(c, 32, (uint64_t)(uintptr_t)ovr_of);
+  FlushInstructionCache(GetCurrentProcess(), c, 48);
+  g_ovr_game = (ovr_fn_t)(uintptr_t)c;
+  if (!put_jmp5(exe_base + OVR_FN, c + 32, 1)) return 4;
+  return 0;
+}
+
 static const char* lf_why(int r)
 {
   return r == 2 ? "not the bytes expected" : r == 3 ? "no page in reach" : r == 5 ? "another part it needs is off" : "the page could not be written";
@@ -1539,6 +1650,11 @@ static void lf_install(uint64_t exe_base)
     for (int k = 0; k < 3; k++)
       if (done & (1 << k)) logf("fl26compcache: OPT_REG_O1: %s asks the regulation index first (LoadingFix)", WHAT[k]);
       else logf("fl26compcache: OPT_REG_O1: %s left as the game has it (%s)", WHAT[k], lf_why(r == 0 ? 2 : r));
+  }
+  if (g_opts & OPT_OVR_CACHE) {
+    int r = ovr_install(exe_base);
+    if (r == 0) logf("fl26compcache: OPT_OVR_CACHE: 0x1414e2120 keeps each rating by all it reads (LoadingFix)");
+    else logf("fl26compcache: OPT_OVR_CACHE left as the game has it (%s)", lf_why(r));
   }
 }
 

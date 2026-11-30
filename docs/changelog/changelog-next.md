@@ -94,6 +94,9 @@ released; until then this page only collects what is done and tested.
   - `OPT_REG_O1`: three more places that ask "is this regulation there" (one of them asked from
     42 places of the game) read the whole regulation list each time. They now ask the same index
     the regulation lookup already keeps, and read the list as before when the index cannot say.
+  - `OPT_OVR_CACHE`: a player's rating at a position was worked out again from his attributes
+    every time it was asked. Each answer is now kept by everything it is worked out from (the
+    attributes, the position and the form), so the same question is answered once.
 
   Same answers as before. Install the modules again; no new Build needed. Not checked in the game yet.
 

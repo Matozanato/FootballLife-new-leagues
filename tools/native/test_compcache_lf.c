@@ -896,6 +896,148 @@ static void t_ro1(void)
   g_opts = OPT_ALL;
 }
 
+/* ---- OPT_OVR_CACHE ----
+ * 0x1414e2120 run whole with and without our jump, on players made of random bytes (a pool of
+ * them, bits flipped as it goes: read and unread ones), every position 0..15 and some others,
+ * forms 0..7 and two past 255; the none player both ways; then four threads at once against the
+ * game's answers; then fl26nullguard5's form of the getter; then refusals. */
+#define OVR_NP 48
+static uint8_t o_pool[OVR_NP][0x40];
+static unsigned char ovr_orig[6], ovr_ours[6];
+typedef uint64_t (*ovr_t)(const uint8_t*, const uint32_t*, int);
+static uint64_t o_q, o_none;
+
+static void o_player(uint8_t* p)
+{
+  for (int i = 0; i < 0x40; i++) p[i] = (uint8_t)rnd();
+  if (rnd() % 6 == 0) *(uint32_t*)(p + 0x30) = 0;                /* key's id 0: the none player while 0x14351ae34 is 0 */
+}
+
+static uint32_t o_pos(void) { return rnd() % 8 ? rnd() % 16 : rnd(); }
+static int o_form(void) { uint32_t r = rnd() % 10; return r < 8 ? (int)r : r == 8 ? 0x100 : 0x12345; }
+
+static void oask(const uint8_t* p, uint32_t pos, int form, const char* what)
+{
+  ovr_t f = (ovr_t)(uintptr_t)VA(IMG + OVR_FN);
+  memcpy(VA(IMG + OVR_FN), ovr_orig, 6);
+  uint64_t g = f(p, &pos, form);
+  memcpy(VA(IMG + OVR_FN), ovr_ours, 6);
+  uint64_t o = f(p, &pos, form);
+  uint64_t o2 = f(p, &pos, form);
+  CHECK(o == g && o2 == g, "ovr %s: pos %u form %d: %llx then %llx, the game's %llx", what, pos, form,
+        (unsigned long long)o, (unsigned long long)o2, (unsigned long long)g);
+  o_q++;
+}
+
+static uint64_t o_want[OVR_NP][16][8];   /* full rax: the none player's carries 0x14351ae34 above 0x46 */
+static volatile LONG o_bad;
+static DWORD WINAPI ovr_thread(void* a)
+{
+  uint64_t s = 0x9e3779b97f4a7c15ULL * (uintptr_t)a + 1;
+  ovr_t f = (ovr_t)(uintptr_t)VA(IMG + OVR_FN);
+  for (int n = 0; n < 200000; n++) {
+    s ^= s << 13; s ^= s >> 7; s ^= s << 17;
+    uint32_t k = (uint32_t)(s >> 11) % OVR_NP, pos = (uint32_t)(s >> 20) % 16;
+    int form = (int)((s >> 30) % 8);
+    if (f(o_pool[k], &pos, form) != o_want[k][pos][form]) InterlockedIncrement(&o_bad);
+  }
+  return 0;
+}
+
+static void ovr_layout(int nullguard)
+{
+  load_sections();
+  if (nullguard) {
+    static const unsigned char T[] = { 0x48, 0x85, 0xc9, 0x0f, 0x84, 0x6f, 0x84, 0xf9, 0xfe, 0x83, 0xfa, 0x6b, 0x0f, 0x87,
+                                       0x66, 0x84, 0xf9, 0xfe, 0xe9, 0x52, 0x7e, 0xf9, 0xfe };   /* fl26nullguard5's bytes */
+    static const unsigned char E[] = { 0xe9, 0x9b, 0x81, 0x06, 0x01, 0x90, 0x90, 0x90, 0x90 };
+    memcpy(VA(IMG + 0x252e860), T, sizeof T);
+    memcpy(VA(IMG + 0x14c66c0), E, sizeof E);
+  }
+  const char* lay = nullguard ? "behind fl26nullguard5" : "the game's getter";
+  memcpy(ovr_orig, VA(IMG + OVR_FN), 6);
+  g_log_len = 0; g_log[0] = 0;
+  g_opts = OPT_OVR_CACHE;
+  int r = fl26_compcache_install(IMG);
+  CHECK(log_has("OPT_OVR_CACHE: 0x1414e2120 keeps"), "ovr %s: not installed (%d):\n%s", lay, r, g_log);
+  memcpy(ovr_ours, VA(IMG + OVR_FN), 6);
+  uint64_t c0 = g_ovr_calls, h0 = g_ovr_hits, q0 = o_q;
+  for (int k = 0; k < OVR_NP; k++) o_player(o_pool[k]);
+  for (int round = 0; round < 3; round++) {
+    /* the none player: 0x14351ae34 = 0 (id 0 is none), then a set key */
+    if (round == 0) { *(uint32_t*)VA(IMG + 0x351ae34) = 0; *(uint16_t*)VA(IMG + 0x351ae30) = 0; }
+    else {
+      *(uint32_t*)VA(IMG + 0x351ae34) = 0x1234567; *(uint16_t*)VA(IMG + 0x351ae30) = 0x77;
+      uint8_t* p = o_pool[round];
+      *(uint16_t*)(p + 0x2c) = 0x77; *(uint32_t*)(p + 0x30) = 0x1234567;
+      if (round == 2) *(uint16_t*)(p + 0x2c) = 0x78;            /* index differs: not the none player */
+    }
+    for (int q = 0; q < 6000; q++) {
+      int k = rnd() % OVR_NP;
+      uint8_t* p = o_pool[k];
+      oask(p, o_pos(), o_form(), lay);
+      if (q % 5 == 0) {                                           /* a bit of the player changes */
+        int bit = rnd() % (0x40 * 8);
+        if (bit / 8 >= 0x2c && bit / 8 < 0x34) continue;          /* its key stays */
+        p[bit / 8] ^= (uint8_t)(1 << (bit % 8));
+        oask(p, o_pos(), o_form(), lay);
+      }
+    }
+    for (int k = 0; k < OVR_NP; k++)
+      for (uint32_t pos = 0; pos < 16; pos++) oask(o_pool[k], pos, 2, lay);
+  }
+  printf("ovr, %s: %llu questions compared, %llu through the cache, %llu from it\n", lay, (unsigned long long)(o_q - q0),
+         (unsigned long long)(g_ovr_calls - c0), (unsigned long long)(g_ovr_hits - h0));
+  CHECK(g_ovr_hits > h0, "ovr %s: the cache never answered", lay);
+  /* four threads at once against the game's answers */
+  ovr_t f = (ovr_t)(uintptr_t)VA(IMG + OVR_FN);
+  memcpy(VA(IMG + OVR_FN), ovr_orig, 6);
+  for (int k = 0; k < OVR_NP; k++)
+    for (uint32_t pos = 0; pos < 16; pos++)
+      for (int form = 0; form < 8; form++) { uint32_t pp = pos; o_want[k][pos][form] = f(o_pool[k], &pp, form); }
+  memcpy(VA(IMG + OVR_FN), ovr_ours, 6);
+  o_bad = 0;
+  HANDLE th[4];
+  for (int t = 0; t < 4; t++) th[t] = CreateThread(0, 0, ovr_thread, (void*)(uintptr_t)(t + 1), 0, 0);
+  WaitForMultipleObjects(4, th, TRUE, INFINITE);
+  for (int t = 0; t < 4; t++) CloseHandle(th[t]);
+  CHECK(o_bad == 0, "ovr %s: four threads, %ld answers differ from the game's", lay, o_bad);
+}
+
+static void t_ovr(void)
+{
+  ovr_layout(0);
+  ovr_layout(1);
+  /* refusals: a byte of the function, of what it calls, of the tables; the getter's entry */
+  static const uint64_t BAD[] = { OVR_FN, OVR_FN + 0x100, OVR_FN + 0x237, 0x14e2080, 0x14e20e4, 0x14c6700, 0x14c6ce0, 0x14c6e88,
+                                  0x1e5b600, 0x1e5b50c, 0x297bd18, 0x297be54, 0x2588201, 0x2b47b80, 0x2b482b0, 0x14c66c2 };
+  for (size_t k = 0; k < sizeof BAD / sizeof BAD[0]; k++) {
+    load_sections();
+    VA(IMG + BAD[k])[0] ^= 0x01;
+    memcpy(ovr_orig, VA(IMG + OVR_FN), 6);
+    g_log_len = 0; g_log[0] = 0;
+    fl26_compcache_install(IMG);
+    int kept = !memcmp(ovr_orig, VA(IMG + OVR_FN), 6);
+    CHECK(kept && log_has("OPT_OVR_CACHE left as the game has it (not the bytes expected)"), "ovr: 0x%llx changed: %s\n%s",
+          (unsigned long long)BAD[k], kept ? "no refusal line" : "written anyway", g_log);
+  }
+  /* a jump on the getter that is not fl26nullguard5's */
+  load_sections();
+  {
+    static const unsigned char E[] = { 0xe9, 0x9b, 0x81, 0x06, 0x01, 0x90, 0x90, 0x90, 0x90 };
+    static const unsigned char T[] = { 0x48, 0x85, 0xc9, 0x0f, 0x84, 0x6f, 0x84, 0xf9, 0xfe, 0x83, 0xfa, 0x6b, 0x0f, 0x87,
+                                       0x66, 0x84, 0xf9, 0xfe, 0xe9, 0x53, 0x7e, 0xf9, 0xfe };   /* back one byte further */
+    memcpy(VA(IMG + 0x252e860), T, sizeof T);
+    memcpy(VA(IMG + 0x14c66c0), E, sizeof E);
+    memcpy(ovr_orig, VA(IMG + OVR_FN), 6);
+    g_log_len = 0; g_log[0] = 0;
+    fl26_compcache_install(IMG);
+    CHECK(!memcmp(ovr_orig, VA(IMG + OVR_FN), 6) && log_has("OPT_OVR_CACHE left as the game has it (not the bytes expected)"),
+          "ovr: another jump on the getter accepted:\n%s", g_log);
+  }
+  g_opts = OPT_ALL;
+}
+
 static LONG WINAPI on_fault(EXCEPTION_POINTERS* x)
 {
   printf("FAULT 0x%08lx at %p (rbx %llx rdi %llx rsp %llx) after %d checks\n", (unsigned long)x->ExceptionRecord->ExceptionCode,
@@ -924,6 +1066,7 @@ int main(int argc, char** argv)
   t_mlc();
   t_dup();
   t_ro1();
+  t_ovr();
   printf("%d checks, %d differences;\n", checks, diffs);
   return diffs ? 1 : 0;
 }
