@@ -306,9 +306,11 @@ Disons que vos parties NewLife ont la première et la deuxième division d'un pa
 Une troisième division marche de la même façon : sa **Division** est *Second League*. Le jeu
 descend jusqu'à la 7e division.
 
-**Une ligue sous une ligue.** Deux ligues ne peuvent pas être sous la même ligue (trois groupes
-régionaux sous une même deuxième division, par exemple). La deuxième s'affiche en gris dans la
-liste **Division**.
+**Groupes d'une division.** Deux ligues ou plus sous la même ligue sont les groupes d'une division
+(trois groupes régionaux sous une deuxième division, par exemple) : choisissez la même ligue dans
+**Division** pour chacune. Chaque groupe fait monter ses clubs, la ligue du dessus en fait
+descendre autant, et chaque groupe garde sa taille. Les groupes ne prennent ni saison coupée ni
+Apertura/Clausura, et une saison entière avec des groupes n'est pas encore vérifiée dans le jeu.
 
 **Sous une ligue du jeu.** Votre nouvelle ligue peut aussi aller sous une ligue que le jeu a :
 choisissez la ligue du jeu dans **Division** (celles avec un nombre entre parenthèses). Elle joue
@@ -435,7 +437,6 @@ Tout ce qui concerne cette page est dans [Joueurs dans le guide complet](mod-stu
 | Nouveaux clubs en tout (environ 1 500) : le nombre sur la ligne `Nouveaux clubs dans votre monde : X sur les Y que le jeu accepte.` | Page NewLife Database : **Ajouter à votre monde** reste grisé. Build : `erreur : <n> new clubs, but the game has room for <m> more (a full squad each)`. |
 | De 10 à 32 clubs dans une ligue | NewLife Database : ligue grise, `une ligue a de 10 à 32 clubs`. Onglet Clubs : `Une ligue a de 10 à 32 clubs.` |
 | Nouvelles ligues par monde : pas de nombre fixe. Chaque ligue et chaque coupe prend un id de compétition : les ids de compétition vont jusqu'à 255 dans FL26, et jusqu'à 1023 dans FL27 une fois les modules de 0.4.0 installés (**1. Accueil → Installer maintenant**) ; **2. Mon monde** montre combien sont utilisées (**COMPÉTITIONS**). Notre monde de test joue 86 nouvelles ligues. | Build : `erreur : <n> leagues, but the game has room for <m> ...` |
-| Une ligue sous une ligue | Liste **Division** : grise. Build : `... are all under ...; the game follows one link down from a league ...` |
 | Divisions jusqu'à la 7e | Build : `erreur : <league>: division 8 -- the rank field stops at 7`. |
 | 2 ligues divisées par monde ; une seule division en deux ou Apertura/Clausura par pays | Build : `erreur : at most 2 split leagues for now ...`, `... only one league of a country can be split or Apertura/Clausura`. |
 | Un club dans une seule ligue | Build : `erreur : <club> is in <league> and in <league>: a club plays in one league`. |
