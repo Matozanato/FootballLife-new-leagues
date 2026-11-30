@@ -9,7 +9,7 @@ from PySide6.QtGui import QBrush, QColor
 from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog,
                                QFormLayout, QGridLayout, QHeaderView, QHBoxLayout, QInputDialog, QLabel, QLayout, QLineEdit, QMenu,
                                QPushButton, QScrollArea, QSizePolicy, QSpinBox, QSplitter, QStackedWidget,
-                               QTabBar, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
+                               QStyle, QTabBar, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 from shiboken6 import isValid
 
 import lbplayers as P
@@ -208,8 +208,12 @@ class Players(BuilderPage):
         self.tree.header().setProperty("_fit", True)
         self.tree.header().setStretchLastSection(False)
         self.tree.header().setStyleSheet("QHeaderView::section { padding: 6px 3px; }")
+        # PR #175 review: a translated name is wider than the English one ("Edad", "Idade" in 34 px):
+        # a column is at least as wide as its name in the header's font
+        hh = self.tree.header()
+        margin = 2 * hh.style().pixelMetric(QStyle.PM_HeaderMargin, None, hh)
         for c, w in enumerate((56, 32, 125, 46, 34, 45, 38, 63, 66)):
-            self.tree.setColumnWidth(c, w)
+            self.tree.setColumnWidth(c, max(w, hh.fontMetrics().horizontalAdvance(headers[c]) + margin))
         self.tree.header().setSectionResizeMode(2, QHeaderView.Stretch)
         self.tree.sortByColumn(0, Qt.AscendingOrder)
         self.tree.setSortingEnabled(True)
