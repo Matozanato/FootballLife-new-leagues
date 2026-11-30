@@ -389,15 +389,80 @@ ZIP_AS_IS = frozenset((".png", ".jpg", ".jpeg", ".zip", ".7z", ".rar", ".cpk", "
 ZIP_FAST = frozenset((".ftex", ".bin", ".usm", ".fpk", ".dat"))
 
 
-def zip_put(z, path, name):
-    """z.write(path, name), packed by what the file is (ZIP_AS_IS, ZIP_FAST)"""
+def zip_how(z, name):
+    """(compress_type, compresslevel) of `name` in z (ZIP_AS_IS, ZIP_FAST, else z's own)"""
     ext = os.path.splitext(name)[1].lower()
     if ext in ZIP_AS_IS:
-        z.write(path, name, compress_type=zipfile.ZIP_STORED)
-    elif ext in ZIP_FAST:
-        z.write(path, name, compress_type=zipfile.ZIP_DEFLATED, compresslevel=1)
-    else:
-        z.write(path, name)
+        return zipfile.ZIP_STORED, None
+    if ext in ZIP_FAST:
+        return zipfile.ZIP_DEFLATED, 1
+    return z.compression, z.compresslevel
+
+
+def zip_put(z, path, name):
+    """z.write(path, name), packed by what the file is (ZIP_AS_IS, ZIP_FAST)"""
+    ct, lvl = zip_how(z, name)
+    z.write(path, name, compress_type=ct, compresslevel=lvl)
+
+
+ZIP_READ_MAX = 4 << 20      # a bigger file is written by z.write itself, in pieces
+
+
+def _zip_read(path):
+    if os.path.getsize(path) > ZIP_READ_MAX:
+        return None
+    with open(path, "rb") as f:
+        return f.read()
+
+
+class ZipFeed:
+    """zip_put for many files, their reading done ahead by a few threads
+
+    0.5.0 (30.11.2026, the GigaPack's export): the first read of a file costs ~4 ms on our test PC,
+    nearly all of it the virus scanner looking at it (MsMpEng 46 CPU-s in 27 s of reading) -- 103,000
+    kits were 7 to 13 minutes. Read by 8 threads it is ~2 ms. The files go into the zip in the order
+    given; at most WINDOW are read ahead (each under ZIP_READ_MAX), so the memory stays small."""
+    WINDOW = 64
+
+    def __init__(self, z, workers=8):
+        from collections import deque
+        from concurrent.futures import ThreadPoolExecutor
+        self.z, self.q = z, deque()
+        self.ex = ThreadPoolExecutor(workers)
+
+    def put(self, path, name):
+        self.q.append((path, name, self.ex.submit(_zip_read, path)))
+        if len(self.q) >= self.WINDOW:
+            self._one()
+
+    def _one(self):
+        path, name, fut = self.q.popleft()
+        data = fut.result()
+        if data is None:
+            zip_put(self.z, path, name)
+            return
+        ct, lvl = zip_how(self.z, name)
+        self.z.writestr(zipfile.ZipInfo.from_file(path, name), data, compress_type=ct, compresslevel=lvl)
+
+    def close(self):
+        try:
+            while self.q:
+                self._one()
+        finally:
+            for _p, _n, fut in self.q:
+                fut.cancel()
+            self.ex.shutdown(wait=True)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        if exc[0] is None:
+            self.close()
+        else:
+            for _p, _n, fut in self.q:
+                fut.cancel()
+            self.ex.shutdown(wait=True)
 
 
 def export_world(sider_dir, world, out, log=lambda t: None, menus=False, version=None, prev_ledger=FIND,
@@ -538,7 +603,7 @@ def export_world(sider_dir, world, out, log=lambda t: None, menus=False, version
     part = out + ".part"
     n = cut = 0
     own, crests = own_crests(root), 0
-    with _part_gone_on_error(part), zipfile.ZipFile(part, "w", zipfile.ZIP_DEFLATED) as z:
+    with _part_gone_on_error(part), zipfile.ZipFile(part, "w", zipfile.ZIP_DEFLATED) as z, ZipFeed(z) as feed:
         z.writestr(WORLD_README, text)
         z.writestr(WORLD_INFO, json.dumps(info, indent=1, ensure_ascii=False))
         if notice:
@@ -574,7 +639,7 @@ def export_world(sider_dir, world, out, log=lambda t: None, menus=False, version
                             crests += 1           # B199: the world draws this club's crest itself
                             continue
                         written.add(name.lower())
-                        zip_put(z, p, name)
+                        feed.put(p, name)
                         n += 1
                         if n % 2000 == 0:     # 0.5.0: the GigaPack's 103,000 kits were 9 minutes with no word
                             log("%s: %d files ..." % (s.title, n))
@@ -611,7 +676,7 @@ def export_world(sider_dir, world, out, log=lambda t: None, menus=False, version
                         zip_put(z, p, "SiderAddons/livecpk/%s/%s" % (world, rel))
                     del clean
                 else:
-                    zip_put(z, use if rel == WORLD_FILE else p, "SiderAddons/livecpk/%s/%s" % (world, rel))
+                    feed.put(use if rel == WORLD_FILE else p, "SiderAddons/livecpk/%s/%s" % (world, rel))
                 n += 1
                 if n % 2000 == 0:
                     log("%d files ..." % n)
