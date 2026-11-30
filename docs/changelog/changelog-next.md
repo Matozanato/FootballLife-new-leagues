@@ -70,6 +70,35 @@ released; until then this page only collects what is done and tested.
   squads do not change. Where the game's code is not the expected one (another version, FL26, or
   another mod's change at the same spot), it is left as it is and `sider.log` says so. Install the
   modules again; no new Build needed. Not checked in the game yet.
+- **Loading speed-ups based on LoadingFix by BobZ96 (Megapack Brasil).** Thanks to BobZ96, who
+  found where the loading screen and Forward Time spend their time and shared his fixes.
+  `fl26compcache` now has the parts of them that give the game's own answers, each one checked
+  again on FL 2027 1.2 and with a stricter check where needed. Each one checks the game's code
+  before it changes anything, leaves it alone when the code is not the expected one (and says so in
+  `sider.log`), and can be switched off on its own: put its name on a line of
+  `SiderAddons\modules\fl26compcache.off`. In it now:
+  - `OPT_DB_NOSLEEP`: two 1 ms sleeps in a database loading loop, about 5,800 times each, are gone.
+  - `OPT_TACTICS_BSEARCH`: the same loading step found its place in a sorted list by reading the
+    list from the start, again for every entry; it now searches it, once the list is checked to be
+    in order (otherwise it reads it as before).
+  - `OPT_PLAYER_LOOP_PREINDEX`: in the long loop over all players (new Master League, season
+    change), each player's club looked through every competition's list again. The first player of
+    the loop now builds one index of those lists and the rest read from it; the index is thrown
+    away when the loop ends, and is used only by the thread running that loop.
+  - `OPT_ML_CREATE_HASH`: while a new Master League is made, every player of the database was
+    looked for in the list of the clubs' players from its start. That list is now indexed once
+    for that run (on that thread only, made again for the next one) and each player is one look.
+  - `OPT_ML_CREATE_DUP_HASH`: in the same step, the check "is this player in this team's list
+    already" made three calls and one player search for every player of the list. It now reads
+    the list straight through and searches for the player once.
+  - `OPT_REG_O1`: three more places that ask "is this regulation there" (one of them asked from
+    42 places of the game) read the whole regulation list each time. They now ask the same index
+    the regulation lookup already keeps, and read the list as before when the index cannot say.
+  - `OPT_OVR_CACHE`: a player's rating at a position was worked out again from his attributes
+    every time it was asked. Each answer is now kept by everything it is worked out from (the
+    attributes, the position and the form), so the same question is answered once.
+
+  Same answers as before. Install the modules again; no new Build needed. Not checked in the game yet.
 
 ## New
 
