@@ -1,5 +1,8 @@
 {
  "text": {
+  "%s was not in the save folder any more, so it could not come back.": "%s više nije bio u mapi spremanja, pa se nije mogao vratiti.",
+  "The Edit data saved meanwhile is kept as %s.": "Edit podaci spremljeni u međuvremenu čuvaju se kao %s.",
+  "Your Edit data of before stays aside (%s): another world is in the game now. Rename it back in the save folder when that world goes out.": "Tvoji raniji Edit podaci ostaju po strani (%s): u igri je sada drugi svijet. Vrati im ime u mapi spremanja kad taj svijet izađe.",
   "map_teams.txt of your stadium pack has %(n)d broken line(s), the first is line %(line)d: Stadium Server can stop at one, and then no club gets its stadium. Mod Studio does not change your lines: put them right in a text editor.": "map_teams.txt tvog paketa stadiona ima %(n)d pokvarenih redaka, prvi je redak %(line)d: Stadium Server može stati na jednom od njih, i tada nijedan klub ne dobije svoj stadion. Mod Studio ne mijenja tvoje retke: ispravi ih u uređivaču teksta.",
   "Modern CONMEBOL places go with these leagues: Build will not start until other South American leagues or countries get them (Cups > Continental > CONMEBOL > Qualification).": "S ovim ligama odlaze mjesta u modernim natjecanjima CONMEBOL-a: Gradnja neće krenuti dok ih ne dobiju druge južnoameričke lige ili zemlje (Kupovi > Continental > CONMEBOL > Kvalifikacije).",
   "Left": "Lijeva",

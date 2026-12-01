@@ -135,6 +135,7 @@ def play_original(parent, app):
         return False
     U.save_state(app.game.sider_dir, st)
     U.maps_off(app.game, st)
+    U.edit_off(st, sw.result is not None)
     U.save_state(app.game.sider_dir, st)
     save_note(parent, sw)
     _done(parent, app)
@@ -172,6 +173,7 @@ def take_out(parent, app, world=None):
         return False
     U.save_state(app.game.sider_dir, st)
     U.maps_off(app.game, st)
+    U.edit_off(st, sw.result is not None)
     U.save_state(app.game.sider_dir, st)
     save_note(parent, sw)
     _done(parent, app)
@@ -208,6 +210,11 @@ def back(parent, app):
     if not _apply(parent, app, ini, sw, "Back to my mods"):
         return False
     notes += U.maps_back(app.game, st, only)
+    if st.get("edit") and only:
+        notes.append(_("Your Edit data of before stays aside (%s): another world is in the game now. "
+                       "Rename it back in the save folder when that world goes out.") % ", ".join(a for _n, a in st["edit"]))
+    elif st.get("edit"):
+        notes += U.edit_back(st)
     U.drop_state(app.game.sider_dir)
     save_note(parent, sw)
     _done(parent, app)

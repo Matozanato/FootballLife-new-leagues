@@ -138,29 +138,32 @@ def on_lines(ini):
     return [(e.key, e.value) for e in ini.entries() if e.enabled]
 
 
-def switch(game, mode, keep=(), save_root=None):
+def switch(game, mode, keep=(), save_root=None, settings=None):
     """what the pages do: plan in the ini object, the careers' folder, sider.ini, the state"""
     ini = SiderIni.load(game.ini_path)
     st = U.switch_off(game, ini, mode, keep)
     on = saves.worlds_on(game, ini)
-    sw = saves.Switch({}, game, on[0] if on else None, r=save_root)
+    sw = saves.Switch(settings or {}, game, on[0] if on else None, r=save_root)
     sw.go()
     ini.save(reason="test " + mode)
     U.save_state(game.sider_dir, st)
     U.maps_off(game, st)
+    U.edit_off(st, sw.result is not None, r=save_root)
     U.save_state(game.sider_dir, st)
     return st, sw
 
 
-def back(game, only=None, save_root=None):
+def back(game, only=None, save_root=None, settings=None):
     ini = SiderIni.load(game.ini_path)
     st = U.load_state(game.sider_dir)
     on, notes = U.switch_back(game, ini, only)
     now = saves.worlds_on(game, ini)
-    sw = saves.Switch({}, game, now[0] if now else None, r=save_root)
+    sw = saves.Switch(settings or {}, game, now[0] if now else None, r=save_root)
     sw.go()
     ini.save(reason="test back")
     notes += U.maps_back(game, st, only)
+    if st.get("edit") and not only:
+        notes += U.edit_back(st, r=save_root)
     if not only:
         U.drop_state(game.sider_dir)
     return on, notes
@@ -302,11 +305,53 @@ def run(t, fl27):
        + ["TheirBoots"])
 
 
+def run_edit(t):
+    """sovamarlboro 30.11.: the world's squads stayed with the world out -- the Edit data. With
+    "each world its own careers" on it goes with the careers; with it off it goes aside and back"""
+    rd = lambda *a: open(os.path.join(*a), "rb").read()
+    for per_world in (True, False):
+        tag = "Edit data, careers per world %s:" % ("on" if per_world else "off")
+        base = os.path.join(t, "edit-" + str(per_world))
+        game = make_game(base, True)
+        r = os.path.join(base, "saves")
+        S = {"save_per_world": per_world}
+        put(os.path.join(r, "save", "ML0001"), b"career of the world")
+        put(os.path.join(r, "save", "EDIT00000000"), b"edit of the world")
+        put(os.path.join(r, "save", "EDIT00000000.fl26x"), b"our clubs")
+        st, sw = switch(game, U.TAKE_OUT, save_root=r, settings=S)
+        sv = os.path.join(r, "save")
+        if per_world:
+            ok("%s Take out takes it along with the careers, nothing renamed" % tag,
+               rd(r, "save__FL26Live", "EDIT00000000") == b"edit of the world" and st["edit"] == []
+               and not any(n.endswith(".unmodded") for n in os.listdir(sv)))
+        else:
+            ok("%s Take out puts EDIT and .fl26x aside, the careers stay" % tag,
+               sorted(st["edit"]) == [["EDIT00000000", "EDIT00000000.unmodded"],
+                                      ["EDIT00000000.fl26x", "EDIT00000000.fl26x.unmodded"]]
+               and not os.path.exists(os.path.join(sv, "EDIT00000000"))
+               and rd(sv, "EDIT00000000.unmodded") == b"edit of the world" and rd(sv, "ML0001") == b"career of the world")
+            ok("%s the state keeps the names (Back reads them from unmodded.json)" % tag,
+               U.load_state(game.sider_dir)["edit"] == st["edit"])
+            st2, _sw = switch(game, U.ORIGINAL, save_root=r, settings=S)
+            ok("%s Play the original game after it leaves the first one's names" % tag,
+               st2["edit"] == st["edit"] and rd(sv, "EDIT00000000.unmodded") == b"edit of the world")
+            put(os.path.join(sv, "EDIT00000000"), b"edit of the original game")
+        on, notes = back(game, save_root=r, settings=S)
+        ok("%s Back: the world's Edit data in save again" % tag,
+           rd(sv, "EDIT00000000") == b"edit of the world" and rd(sv, "EDIT00000000.fl26x") == b"our clubs"
+           and not any(n.endswith(".unmodded") for n in os.listdir(sv)))
+        if not per_world:
+            kept = [n for n in os.listdir(sv) if n.startswith("EDIT00000000.before-back-")]
+            ok("%s Back: an Edit data saved meanwhile is kept, and said" % tag,
+               len(kept) == 1 and rd(sv, kept[0]) == b"edit of the original game" and any(kept[0] in n for n in notes))
+
+
 def main():
     with tempfile.TemporaryDirectory() as t:
         os.environ[saves.ENV] = os.path.join(t, "unused-saves")
         run(t, True)
         run(t, False)
+        run_edit(t)
     print("all %d ok" % N)
 
 

@@ -10,7 +10,9 @@ Mod Studio started after Install), those stayed on, and the game ran half modded
 
 Both switches here change sider.ini and nothing else. Nothing is deleted, no file of a world,
 a module or the game is touched: a line goes off with "; " in front of it, and comes back on as
-it was, byte for byte (siderini.SiderIni.set_enabled).
+it was, byte for byte (siderini.SiderIni.set_enabled). The one exception: with "each world its own
+careers" off in Settings the Edit data is renamed aside and back (edit_off / edit_back), since the
+save folder does not move with the switch then.
 
     take_out      every line of Mod Studio's off: the world's cpk.root (its tables, pesdb, are in
                   that folder, so the game reads its own again), Mod Studio's lua modules (fl26*,
@@ -252,7 +254,7 @@ def switch_off(game, ini, mode, keep=()):
         PR.save(sd, prof)
     return {"mode": mode, "time": time.strftime("%Y%m%d-%H%M%S"), "profile": before["profile"] if before else prof["name"],
             "worlds": worlds, "off": off, "kept": [e.value for e in c["others"] if e.index not in gone],
-            "maps": before.get("maps", []) if before else []}
+            "maps": before.get("maps", []) if before else [], "edit": before.get("edit", []) if before else []}
 
 
 def switch_back(game, ini, only=None):
@@ -375,6 +377,62 @@ def maps_back(game, st, only=None):
             continue
         shutil.copyfile(keep, path + ".tmp")
         os.replace(path + ".tmp", path)
+    return notes
+
+
+# ---- the Edit data ----------------------------------------------------------------------------
+# xxx_sovamarlboro_xxx (30.11.): with the world off the game's clubs still had the world's squads.
+# The Edit data (EDIT00000000, and our EDIT00000000.fl26x next to it) holds every club's squad as it
+# was at its save, and the game loads it over its own. A switch takes it along with the careers
+# (saves.Switch) -- but not when the player turned "each world its own careers" off in Settings.
+# Then the Edit data goes aside here, renamed, and Back puts it back; nothing is deleted.
+EDIT = "EDIT00000000"
+EDIT_ASIDE = ".unmodded"
+
+
+def _save_dir(r=None):
+    from . import saves
+    return os.path.join(r or saves.root(), saves.ACTIVE)
+
+
+def edit_off(st, moved, r=None):
+    """the Edit data aside when the save folder did not move with the switch (`moved`: saves.Switch
+    went); st["edit"] gets [name, name aside] for each file. A second switch (Play the original
+    game after Take out) leaves what the first did. Returns the names put aside"""
+    if moved or st.get("edit"):
+        return []
+    d = _save_dir(r)
+    try:
+        names = sorted(n for n in os.listdir(d)
+                       if n.upper().startswith(EDIT) and ".before-" not in n and not n.endswith(EDIT_ASIDE))
+    except OSError:
+        return []
+    done = []
+    for n in names:
+        aside = n + EDIT_ASIDE
+        if os.path.exists(os.path.join(d, aside)):
+            aside = "%s%s-%s" % (n, EDIT_ASIDE, time.strftime("%Y%m%d-%H%M%S"))
+        os.rename(os.path.join(d, n), os.path.join(d, aside))
+        done.append([n, aside])
+    st["edit"] = done
+    return [n for n, _a in done]
+
+
+def edit_back(st, r=None):
+    """the Edit data edit_off put aside, back under its name. An Edit data saved meanwhile (in the
+    original game) is kept as <name>.before-back-<date>. Returns notes"""
+    d = _save_dir(r)
+    notes = []
+    for n, aside in st.get("edit") or []:
+        src, dst = os.path.join(d, aside), os.path.join(d, n)
+        if not os.path.isfile(src):
+            notes.append(_("%s was not in the save folder any more, so it could not come back.") % aside)
+            continue
+        if os.path.exists(dst):
+            keep = "%s.before-back-%s" % (n, time.strftime("%Y%m%d-%H%M%S"))
+            os.rename(dst, os.path.join(d, keep))
+            notes.append(_("The Edit data saved meanwhile is kept as %s.") % keep)
+        os.rename(src, dst)
     return notes
 
 

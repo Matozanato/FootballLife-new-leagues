@@ -1,5 +1,8 @@
 {
  "text": {
+  "%s was not in the save folder any more, so it could not come back.": "%s ya no estaba en la carpeta de guardado, así que no pudo volver.",
+  "The Edit data saved meanwhile is kept as %s.": "Los datos de Edit guardados mientras tanto se conservan como %s.",
+  "Your Edit data of before stays aside (%s): another world is in the game now. Rename it back in the save folder when that world goes out.": "Tus datos de Edit de antes se quedan apartados (%s): ahora hay otro mundo en el juego. Vuelve a ponerles su nombre en la carpeta de guardado cuando ese mundo salga.",
   "map_teams.txt of your stadium pack has %(n)d broken line(s), the first is line %(line)d: Stadium Server can stop at one, and then no club gets its stadium. Mod Studio does not change your lines: put them right in a text editor.": "El map_teams.txt de tu pack de estadios tiene %(n)d línea(s) rota(s), la primera es la línea %(line)d: Stadium Server puede detenerse en una y entonces ningún club tiene su estadio. Mod Studio no cambia tus líneas: corrígelas en un editor de texto.",
   "Modern CONMEBOL places go with these leagues: Build will not start until other South American leagues or countries get them (Cups > Continental > CONMEBOL > Qualification).": "Con estas ligas se van plazas de las competiciones modernas de la CONMEBOL: la construcción no empezará hasta que otras ligas o países sudamericanos las reciban (Copas > Continental > CONMEBOL > Clasificación).",
   "Left": "Izquierdo",

@@ -5,6 +5,14 @@ released; until then this page only collects what is done and tested.
 
 ## Fixed
 
+- **Take out of the game and Play the original game also put your Edit data aside when each world
+  does not keep its own careers** (sovamarlboro). The Edit data (EDIT00000000) holds the squads as
+  they were when it was saved, and the game loads it over its own. With "each world its own Master
+  League careers" on (the default) it goes with the world's careers as before; with it off in Settings
+  it stayed in the save folder, so the game's clubs kept the world's squads. Now it is renamed aside
+  (`EDIT00000000.unmodded`) and Back to my mods puts it back; an Edit data saved in the original game
+  meanwhile is kept as `EDIT00000000.before-back-<date>`. Nothing is deleted. Unit test
+  `tools/test_unmodded.py`; not yet checked in the game.
 - **Latvia's Virsliga gets its own place in Select Team and Edit** (FL27, GigaPack). In Edit > Teams and
   in a tournament, choosing Latvia picked a club on its own (FK Auda) instead of showing the list: the
   league sat on place 256, which FL 2027 also uses for a heading of its own. Build gives it place 464 now
