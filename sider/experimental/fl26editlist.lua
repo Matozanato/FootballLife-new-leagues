@@ -83,11 +83,43 @@ local function rel(next_ip, to)
 end
 local function b(...) return string.char(...) end
 
--- The page: +0x20 the stub, +0x100 the slots (u32, 0xffffffff ends the list).
-local function build(C, slots)
+-- 01.12.2026 EDIT3 (FL Testovi, notes/test-gp2/k050j/EDIT3): with this module on, Edit > Save
+-- after "Overwrite this data? Yes" goes back to the Edit menu without the game's second dialog and
+-- writes nothing; with only this module off it saves. Every one of the eleven callers is a list
+-- builder (list -> 0x140c93240 per slot), so which one the Save runs is measured, not guessed:
+-- the stub notes each caller's return address in a ring (the caller of 0x141ee70a0 when that is
+-- the one asking) and the module logs every new one; modules\fl26editlist_diag.txt can name
+-- callers that get the game's own list ("skip <hex>") and cap how many slots are added ("max <n>").
+local VIA70A0   = 0x141ee70b5     -- 0x141ee70a0's call of 0x141ee68f0 returns here
+local SKIP_OFF, RING_OFF, RING_N = 0xc00, 0xd00, 64
+-- The page: +0x20 the stub, +0x100 the slots (u32, 0xffffffff ends the list), +0xc00 the callers
+-- to skip (u64, 0 ends), +0xd00 the ring's count (u32), +0xd08 the ring (RING_N u64).
+local function build(C, slots, skip)
   local A, T = C + 0x20, C + 0x100
-  -- rbx is the vector, rdi is free (the epilogue restores it), rsp is 16-aligned with the
-  -- function's own 0x20 of shadow space below it
+  -- rbx is the vector, rdi is free (the epilogue restores it), rax/rcx/rdx are free, rsp is
+  -- 16-aligned with the function's own 0x20 of shadow space below it; [rsp+0x28] is the return
+  -- address into the caller, [rsp+0x58] the one into 0x141ee70a0's caller when that is the caller
+  local p = b(0x48, 0x8b, 0x44, 0x24, 0x28)               --  0 mov rax, [rsp+0x28]
+         .. b(0x48, 0xb9) .. u64(VIA70A0)                 --  5 mov rcx, 0x141ee70b5
+         .. b(0x48, 0x39, 0xc8)                           -- 15 cmp rax, rcx
+         .. b(0x75, 0x05)                                 -- 18 jne +5 (-> 25)
+         .. b(0x48, 0x8b, 0x44, 0x24, 0x58)               -- 20 mov rax, [rsp+0x58]
+  p = p .. b(0x48, 0x8d, 0x0d) .. u32((C + RING_OFF) - (A + #p + 7))  -- 25 lea rcx, [rip->ring count]
+         .. b(0x8b, 0x11)                                 -- 32 mov edx, [rcx]
+         .. b(0x83, 0xe2, RING_N - 1)                     -- 34 and edx, 63
+         .. b(0x48, 0x89, 0x44, 0xd1, 0x08)               -- 37 mov [rcx+rdx*8+8], rax
+         .. b(0xff, 0x01)                                 -- 42 inc dword [rcx]
+  p = p .. b(0x48, 0x8d, 0x3d) .. u32((C + SKIP_OFF) - (A + #p + 7))  -- 44 lea rdi, [rip->skip]
+         .. b(0x48, 0x8b, 0x0f)                           -- 51 loop: mov rcx, [rdi]
+         .. b(0x48, 0x85, 0xc9)                           -- 54 test rcx, rcx
+         .. b(0x74, 0x0f)                                 -- 57 je +15 (-> 74, add the slots)
+         .. b(0x48, 0x39, 0xc1)                           -- 59 cmp rcx, rax
+         .. b(0x0f, 0x84) .. u32(110 - 68)                -- 62 je done (-> 110)
+         .. b(0x48, 0x83, 0xc7, 0x08)                     -- 68 add rdi, 8
+         .. b(0xeb, 0xe9)                                 -- 72 jmp loop (-> 51)
+  -- the jumps above are counted from these offsets; keep them in step with any edit
+  assert(#p == 74)
+  A = A + #p
   local s = b(0x48, 0x8d, 0x3d) .. u32(T - (A + 7))    --  0 lea rdi, [rip->slots]
          .. b(0x83, 0x3f, 0xff)                         --  7 loop: cmp dword [rdi], -1
          .. b(0x74, 0x18)                               -- 10 je done (+0x18 -> 36)
@@ -108,8 +140,14 @@ local function build(C, slots)
   for _, v in ipairs(slots) do t[#t + 1] = u32(v) end
   t[#t + 1] = u32(0xffffffff)
 
-  local body = string.rep("\0", 0x20) .. s
+  local body = string.rep("\0", 0x20) .. p .. s
   body = body .. string.rep("\0", 0x100 - #body) .. table.concat(t)
+  if #body > SKIP_OFF then return nil end
+  local k = {}
+  for i, v in ipairs(skip or {}) do if i <= 31 then k[#k + 1] = u64(v) end end
+  k[#k + 1] = u64(0)
+  body = body .. string.rep("\0", SKIP_OFF - #body) .. table.concat(k)
+  body = body .. string.rep("\0", RING_OFF + 8 + RING_N * 8 - #body)
   return body
 end
 
@@ -179,6 +217,52 @@ function m.slots()
   return out
 end
 
+-- modules\fl26editlist_diag.txt (EDIT3): "skip <hex>" -- that caller (a return address the log
+-- names) gets the game's own list; "max <n>" -- at most n slots are added (0: the hook alone)
+local function read_diag(ctx)
+  local sep = string.char(92)
+  local path = ctx.sider_dir:gsub("[/" .. sep .. "]+$", "") .. sep .. "modules" .. sep .. "fl26editlist_diag.txt"
+  local f = io.open(path, "r")
+  if not f then return nil end
+  local d = { skip = {} }
+  for line in f:lines() do
+    local a = line:match("^%s*skip%s+0?x?(%x+)%s*$")
+    -- LuaJIT's tonumber(s, 16) stops at 32 bits: the high part apart
+    if a then d.skip[#d.skip + 1] = (#a > 8 and tonumber(a:sub(1, -9), 16) * 2^32 or 0) + tonumber(a:sub(-8), 16) end
+    local n = line:match("^%s*max%s+(%d+)%s*$")
+    if n then d.max = tonumber(n) end
+  end
+  f:close()
+  return d
+end
+
+-- the callers, by the return address the stub notes (callindex of FL 2027 1.2)
+local CALLER = {
+  [0x140bfcb43] = "Edit > Teams list (measured 26.09.)",
+  [0x140c05b0b] = "0x140c05ac0", [0x140c07f63] = "0x140c07f30", [0x140c0b853] = "0x140c0b820",
+  [0x140c11c04] = "0x140c11bb0", [0x140c1da53] = "0x140c1da20", [0x140c256b3] = "0x140c25680",
+  [0x140c2d6fd] = "0x140c2d6a0 (via 0x141ee70a0)", [0x140c2d704] = "0x140c2d6a0", [0x140c393d2] = "0x140c39390",
+  [0x140c48ceb] = "0x140c48ca0",
+}
+local ring_at, ring_seen, ring_calls = nil, 0, {}
+local function ring_poll(why)
+  if not ring_at then return end
+  local n = tonumber(ffi.cast("uint32_t*", ring_at)[0])
+  if n == ring_seen then return end
+  local from = n - ring_seen > RING_N and n - RING_N or ring_seen
+  if from > ring_seen then log(string.format("fl26editlist: %d list calls not logged (the ring is %d)", from - ring_seen, RING_N)) end
+  local ring = ffi.cast("uint64_t*", ring_at + 8)
+  for i = from, n - 1 do
+    local a = tonumber(ring[i % RING_N])
+    ring_calls[a] = (ring_calls[a] or 0) + 1
+    log(string.format("fl26editlist: list call %d from 0x%x %s (its call %d; seen at %s)", i + 1, a,
+                      CALLER[a] or "(not one of the eleven)", ring_calls[a], why))
+  end
+  ring_seen = n
+end
+function m.make_key(ctx, filename) ring_poll("a file") end
+function m.key_down(ctx, vkey) ring_poll(string.format("key 0x%x", vkey)) end
+
 function m.init(ctx)
   local world = read_world(ctx)
   if world then
@@ -201,7 +285,17 @@ function m.init(ctx)
   end
   local slots = m.slots()
   if not slots then return end
-  if #slots == 0 then
+  local diag = read_diag(ctx)
+  if diag then
+    if diag.max and #slots > diag.max then
+      for i = #slots, diag.max + 1, -1 do slots[i] = nil end
+    end
+    local sk = {}
+    for _, v in ipairs(diag.skip) do sk[#sk + 1] = string.format("0x%x", v) end
+    log(string.format("fl26editlist: fl26editlist_diag.txt -- max %s, skip %s", tostring(diag.max),
+                      #sk > 0 and table.concat(sk, " ") or "none"))
+  end
+  if #slots == 0 and not (diag and diag.max) then
     log("fl26editlist: every league of ours is listed already -- nothing written")
     return
   end
@@ -217,7 +311,7 @@ function m.init(ctx)
     local p = ffi.C.fl26editlist_VirtualAlloc(ffi.cast("void*", pref), 0x1000, 0x3000, 0x40)  -- RWX
     if p ~= nil then
       C = tonumber(ffi.cast("uint64_t", p))
-      body = build(C, slots)
+      body = build(C, slots, diag and diag.skip)
       if body then break end
     end
   end
@@ -235,6 +329,13 @@ function m.init(ctx)
   end
   log(string.format("fl26editlist: %d more league headings in the Edit team lists, slots %s (stub at 0x%x)",
                     #slots, table.concat(slots, " "), C))
+  ring_at = C + RING_OFF
+  ctx.register("livecpk_make_key", m.make_key)
+  ctx.register("key_down", m.key_down)
 end
+
+-- tools/test_editlist_stub.py
+m._test = { build = build, read_diag = read_diag, poll = ring_poll,
+            ring = function(at) ring_at = at; ring_seen = 0; ring_calls = {} end }
 
 return m
