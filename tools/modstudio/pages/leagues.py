@@ -19,7 +19,7 @@ from ..ui import hint, row, in_steps, next_turn
 from .. import anim, theme
 from .builder import (BuilderPage, GameLeagues, fmt_text, europe_text, tier_of, pixmap, others_labels,
                       built_plan, built_league, select_team_text, place_box,
-                      apply_league_removal, plan_league_removal)
+                      apply_league_removal, plan_league_removal, conmebol_lost_text)
 
 CONTINENTS = ((2, "Europe"), (3, "Asia"), (4, "South America"), (5, "Africa"),
               (6, "North and Central America"), (7, "Oceania"), (0, "Other"))
@@ -332,7 +332,9 @@ class RemoveLeaguesDialog(QDialog):
         self.summary.setText(_("Remove %(leagues)d league(s) with %(clubs)d club places and their custom data? "
                                "You can undo this in one step.") % {"leagues": len(removed), "clubs": count})
         lines = []
-        for key, label in (("divisions", _("Promotion and relegation links removed")),
+        # B537: first, it is the one that stops the next Build
+        for key, label in (("conmebol", conmebol_lost_text()),
+                           ("divisions", _("Promotion and relegation links removed")),
                            ("relegation", _("Relegation overrides cleared")),
                            ("playoffs", _("Promotion playoffs removed")),
                            ("borders", _("Zone borders updated")),

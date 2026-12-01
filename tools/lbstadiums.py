@@ -332,6 +332,53 @@ def read(path):
     return text.splitlines(), "\r\n" if "\r\n" in text or not text else "\n", bom, enc
 
 
+BROKEN_SHOWN = 20                             # broken_lines: lines named in the log, the rest counted
+
+
+def broken_lines(lines):
+    """[(line number from 1, why)] of the lines of a map_teams.txt that are not a home stadium
+    line "team id, slot, stadium name, Region\\Stadium" (servers.py, Stadiums > Home stadiums) and
+    not a comment or blank. tzd9 (30.11.2026): a Stadium Server map_teams.txt with lines broken in
+    two or joined into one (and names machine-translated, "Estádio") stopped Stadium Server at
+    stadiums.lua:392 and no club had its stadium (rin_10/Okarin 21.11. too: "table index is nil"
+    after line 1184). Only said, never changed: they are the player's own lines"""
+    out = []
+    for n, line in enumerate(lines, 1):
+        s = line.strip()                  # read() took off a BOM
+        if not s or s.startswith("#"):
+            continue
+        if not LINE.match(s):
+            out.append((n, "no team id and comma at its start (the end of the line above it?)"))
+            continue
+        parts = [p.strip() for p in s.split("#", 1)[0].split(",")]
+        if len(parts) < 4:
+            out.append((n, "%d parts, not 4 (team id, slot, stadium name, folder) -- a line broken in two?"
+                        % len(parts)))
+        elif len(parts) > 4:
+            out.append((n, "%d parts, not 4 (team id, slot, stadium name, folder) -- two lines joined, or a comma "
+                        "in the name?" % len(parts)))
+        elif not parts[1].isdigit():
+            out.append((n, "the slot '%s' is not a number" % parts[1]))
+        elif not parts[3]:
+            out.append((n, "no stadium folder"))
+    return out
+
+
+def say_broken(path, lines, log):
+    """the broken lines of the map (broken_lines) into the log, BROKEN_SHOWN of them by number; the
+    number of them"""
+    bad = broken_lines(lines)
+    for n, why in bad[:BROKEN_SHOWN]:
+        text = lines[n - 1].strip()
+        log("WARNING: map_teams.txt line %d is broken -- %s: %s" % (n, why, text[:90] + ("..." if len(text) > 90 else "")))
+    if len(bad) > BROKEN_SHOWN:
+        log("  ... and %d more broken line(s)" % (len(bad) - BROKEN_SHOWN))
+    if bad:
+        log("  Stadium Server can stop at a broken line of map_teams.txt, and then no club gets its stadium. "
+            "Mod Studio does not change your lines: put them right or take them out (%s)" % path)
+    return len(bad)
+
+
 def keep_before(path, reason, sider=None):
     """a map about to be written, kept as a restore point in SiderAddons\\ModStudio\\backups (Restore
     points shows it; the first copy is what Put Sider back as before Mod Studio puts back). Until
@@ -367,6 +414,7 @@ def write(pl, sider, log=print, edits=None):
         return 0
     path = os.path.join(lib, FILE)
     lines, nl, bom, enc = read(path)
+    say_broken(path, lines, log)                       # tzd9: said, not changed
     if not want and not any(TAG in l or l.endswith(OFF) for l in lines):
         return 0
     rows = []
