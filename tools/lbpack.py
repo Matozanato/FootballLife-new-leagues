@@ -65,7 +65,8 @@ BUNDLES = {
                    "fl26nullguard11", "fl26nullguard12", "fl26nullguard13",
                    "fl26nullguard14",   # B475: cup bracket of a size the game has no bye list for
                    "fl26nullguard15",   # B491: BAL season end, a player key missing from the map
-                   "fl26nullguard16"],  # B513: BAL, a cup fixture with a side to be decided simulated (Copa Chile)
+                   "fl26nullguard16",   # B513: BAL, a cup fixture with a side to be decided simulated (Copa Chile)
+                   "fl26nullguard17"],  # B531: ML Players, a random pick from the user club's empty list
     "fl26lateguards": ["fl26superguard", "fl26resultsguard", "fl26ctlguard", "fl26kitguard",
                        "fl26menukits"],     # B175 for drawn kits (30.11.2026): last, it only serves files
 }
