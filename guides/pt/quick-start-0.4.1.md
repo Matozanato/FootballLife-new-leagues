@@ -4,8 +4,7 @@
 
 Tudo o que você precisa para começar com a 0.4.1, em ordem. A 0.4.1 é uma atualização de correções
 da 0.4.0. Cada página e opção em detalhe está no [guia de uso](mod-studio-guide.md); um zip de
-mundo pronto está em [Instalar um pacote pronto](install-a-pack.md). Vem da 0.3.0 ou anterior?
-Leia também o [início rápido da 0.4.0](quick-start-0.4.0.md).
+mundo pronto está em [Instalar um pacote pronto](install-a-pack.md).
 
 ## 1. Antes de atualizar
 
@@ -48,20 +47,8 @@ uma versão nova, instale o zip novo do mesmo jeito que da primeira vez (seção
 
 ## 4. GigaPack (Football Life 2027)
 
-GigaPack by MatoZanato 1.0 é um mundo pronto para o **Football Life 2027**: 317 ligas e 5.239
-clubes, num zip só, instalado pelo Mod Studio, sem Build. Downloads, md5, o que ele ainda não faz e
-os problemas conhecidos: [GigaPack](../../docs/gigapack.md) (em inglês).
-
-Em resumo (FL27 com a atualização 1.2; feche antes o jogo e o launcher dele):
-
-1. Mod Studio 0.4.1, e a pasta do jogo com `FL_2027.exe` (seção 2).
-2. Não descompacte o GigaPack. **1. Início → Importar um zip de mundo** → escolha
-   `GigaPack-1.0.zip` → **Instalar o mundo**. Espere **Pronto para jogar**. Se disser **Quase
-   pronto**, ele lista o que corrigir.
-3. O botão verde **Iniciar o jogo** no Mod Studio (ou o launcher do FL27, não o `FL_2027.exe`
-   direto) → **Master League** → **New game**. Só uma Master League nova recebe as ligas novas.
-
-Algo não deu certo? [Erros mais comuns com o GigaPack](../../docs/gigapack.md#most-common-mistakes) (em inglês): zip descompactado, uma carreira antiga, a pasta errada, um download incompleto.
+GigaPack, um mundo pronto de 317 ligas para o **Football Life 2027**: tudo (download, instalação,
+jogar, mudar, os erros mais comuns) está num guia só: **[GigaPack](gigapack.md)**.
 
 ## 5. Novidades da 0.4.1, e onde encontrar
 

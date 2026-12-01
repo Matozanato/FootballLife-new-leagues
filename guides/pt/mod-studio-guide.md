@@ -2,7 +2,7 @@
 
 > [English](../en/mod-studio-guide.md) · [hrvatski](../hr/mod-studio-guide.md) · [español](../es/mod-studio-guide.md) · **português** · [français](../fr/mod-studio-guide.md)
 
-> **Começando com a 0.4.1 ou acabou de atualizar?** [Início rápido da 0.4.1 (FL26 e FL27)](quick-start-0.4.1.md) · anteriores: [início rápido da 0.4.0](quick-start-0.4.0.md) · [início rápido da 0.3.0](quick-start-0.3.0.md).
+> **Começando com a 0.4.1 ou acabou de atualizar?** [Início rápido da 0.4.1 (FL26 e FL27)](quick-start-0.4.1.md). GigaPack: [instale, jogue, mude](gigapack.md).
 >
 > **Novo no Mod Studio?** Dois guias passo a passo, cada clique em ordem: [Instalar um pacote pronto](install-a-pack.md)
 > (alguém te passou um mundo, um modpack ou um `.fl26pack`) · [Criar suas próprias ligas e pacotes](make-your-own-leagues.md)

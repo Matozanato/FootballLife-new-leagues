@@ -18,7 +18,7 @@ No Mod Studio yet? Start with [Download & start](#download--start).
 > [!TIP]
 > **🔥 GigaPack by MatoZanato 1.0 is out (FL27, free):** 317 leagues and 5,239 clubs with their kits,
 > crests, logos and scoreboards, in one zip that Mod Studio installs. No Build needed.
-> **[Download and install GigaPack](docs/gigapack.md)** · [clubs with real kits](docs/gigapack-real-kits-1.0.md)
+> **[Download and install GigaPack, step by step](guides/en/gigapack.md)** · [clubs with real kits](docs/gigapack-real-kits-1.0.md)
 
 [![Join the Discord](https://img.shields.io/badge/Discord-join%20the%20community-5865f2?logo=discord&logoColor=white)](https://discord.gg/StQqtk3G3M) [![YouTube](https://img.shields.io/badge/YouTube-@matozanato-ff0000?logo=youtube&logoColor=white)](https://www.youtube.com/@matozanato)
 
@@ -98,12 +98,14 @@ the bottom of this page.
 
 ## Guides
 
-**Just updated to 0.4.1, or want GigaPack?** [Quick start for 0.4.1](guides/en/quick-start-0.4.1.md)
+**Want GigaPack?** [GigaPack: install it, play it, change it](guides/en/gigapack.md)
+([hrvatski](guides/hr/gigapack.md) · [español](guides/es/gigapack.md) · [português](guides/pt/gigapack.md) ·
+[français](guides/fr/gigapack.md)): every step in order, and the most common mistakes.
+
+**Just updated to 0.4.1?** [Quick start for 0.4.1](guides/en/quick-start-0.4.1.md)
 ([hrvatski](guides/hr/quick-start-0.4.1.md) · [español](guides/es/quick-start-0.4.1.md) ·
 [português](guides/pt/quick-start-0.4.1.md) · [français](guides/fr/quick-start-0.4.1.md)): before you update,
-the update, GigaPack, and where the new things are. Older: [quick start for 0.4.0](guides/en/quick-start-0.4.0.md)
-(update from 0.3.0), [quick start for 0.3.0](guides/en/quick-start-0.3.0.md) (update from 0.2.5.1, FL26 or FL27,
-NewLife 1.6b4).
+the update, and where the new things are.
 
 Step by step, every click in order:
 
@@ -121,7 +123,9 @@ In English: [questions (FAQ)](docs/faq.md) · [known issues](docs/known-issues.m
 ## Ready packs and real clubs
 
 - **GigaPack by MatoZanato 1.0** (FL27): our biggest ready world, 317 leagues and 5,239 clubs.
-  Download, install steps, limits and credits: **[GigaPack](docs/gigapack.md)**.
+  Download, install, play and change it, step by step: **[GigaPack guide](guides/en/gigapack.md)**
+  ([hrvatski](guides/hr/gigapack.md) · [español](guides/es/gigapack.md) · [português](guides/pt/gigapack.md) ·
+  [français](guides/fr/gigapack.md)). Limits, known issues and credits: [GigaPack details](docs/gigapack.md).
 - **A ready world or Modpack** (one `.zip`): **2. My world** → **+ Add...** → **Choose a file...** →
   the zip → **Install the world**. Nothing to build. Mod Studio walks you through it in
   **Help → Install a Modpack, step by step**; the whole route is in

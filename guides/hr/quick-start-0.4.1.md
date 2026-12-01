@@ -4,8 +4,7 @@
 
 Sve što trebaš za početak s 0.4.1, redom. 0.4.1 je update s popravcima za 0.4.0. Svaka stranica i
 opcija u dubinu je u [uputama](mod-studio-guide.md); gotov zip svijeta je u
-[Instaliraj gotov paket](install-a-pack.md). Dolaziš s 0.3.0 ili starije? Pročitaj i
-[brzi početak za 0.4.0](quick-start-0.4.0.md).
+[Instaliraj gotov paket](install-a-pack.md).
 
 ## 1. Prije ažuriranja
 
@@ -47,20 +46,8 @@ instaliraj novi zip isto kao prvi put (odjeljak 4).
 
 ## 4. GigaPack (Football Life 2027)
 
-GigaPack by MatoZanato 1.0 je gotov svijet za **Football Life 2027**: 317 liga i 5.239 klubova, u
-jednom zipu, instalira ga Mod Studio, bez Builda. Preuzimanja, md5, što još ne može i poznati
-problemi: [GigaPack](../../docs/gigapack.md) (na engleskom).
-
-Ukratko (FL27 s updateom 1.2; prvo zatvori igru i njen launcher):
-
-1. Mod Studio 0.4.1 i mapa igre s `FL_2027.exe` (odjeljak 2).
-2. Ne raspakiravaj GigaPack. **1. Početna → Uvezi zip svijeta** → odaberi `GigaPack-1.0.zip` →
-   **Instaliraj svijet**. Pričekaj **Spremno za igru**. Ako piše **Skoro spremno**, nabraja što
-   treba popraviti.
-3. Zeleni **Pokreni igru** u Mod Studiju (ili launcher FL27, ne izravno `FL_2027.exe`) →
-   **Master League** → **New game**. Nove lige dobiva samo nova Master League.
-
-Nešto ne štima? [Najčešće greške s GigaPackom](../../docs/gigapack.md#most-common-mistakes) (na engleskom): raspakiran zip, stara karijera, kriva mapa, nedovršeno preuzimanje.
+GigaPack, gotov svijet od 317 liga za **Football Life 2027**: sve (preuzimanje, instalacija,
+igranje, mijenjanje, najčešće greške) je u jednom vodiču: **[GigaPack](gigapack.md)**.
 
 ## 5. Novo u 0.4.1 i gdje je naći
 

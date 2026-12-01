@@ -8,7 +8,7 @@
 |---|---|
 | un mundo en `.zip` (Modpack, Europack, el mundo de un amigo) | **2. Mi mundo** → **+ Añadir...** → **Elegir un archivo...** → **Instalar el mundo**. No hay Build: está en el juego cuando dice **Listo para jugar**. Luego empieza una Master League NUEVA. [Camino A](#camino-a-un-mundo-listo-un-zip) |
 | un paquete de ligas `.fl26pack` | **2. Mi mundo** → **+ Añadir...** → **Elegir un archivo...** → **Añadir** → pestaña **Construcción** → **Construir e instalar**. Luego empieza una Master League NUEVA. [Camino C](#camino-c-un-paquete-de-ligas-fl26pack) |
-| `GigaPack-1.0.zip` (GigaPack, un mundo listo solo para Football Life 2027) | Es un zip de mundo: lo mismo que la primera fila, o **1. Inicio** → **Importar un zip de mundo** → **Instalar el mundo**. No lo descomprimas. Descargas, md5 y todos los pasos: [GigaPack](../../docs/gigapack.md) (en inglés) |
+| `GigaPack-1.0.zip` (GigaPack, un mundo listo solo para Football Life 2027) | Es un zip de mundo: lo mismo que la primera fila, o **1. Inicio** → **Importar un zip de mundo** → **Instalar el mundo**. No lo descomprimas. Descargas, md5, todos los pasos y los errores más comunes: [guía de GigaPack](gigapack.md) |
 | nada, quiero elegir las ligas yo mismo | [Crear tus propias ligas y paquetes](make-your-own-leagues.md) |
 
 ¿Primera vez con Mod Studio? Haz antes los pasos 1 a 3 de abajo, una sola vez.
