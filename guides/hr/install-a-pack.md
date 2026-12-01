@@ -44,7 +44,7 @@ Pogledaj traku dolje: nema prozora Football Lifea, nema launchera.
 ## Korak 2. Skini Mod Studio
 
 1. Otvori [zadnje izdanje](https://github.com/Matozanato/FootballLife-new-leagues/releases/latest).
-2. Pod **Assets** klikni `FL26ModStudio-<version>.zip` (npr. `FL26ModStudio-0.4.0.zip`).
+2. Pod **Assets** klikni `FL26ModStudio-<version>.zip` (npr. `FL26ModStudio-0.4.1.zip`).
    Isti zip vrijedi za Football Life 2026 i Football Life 2027.
 3. Desni klik na skinuti zip → **Extract All...** → izaberi mapu, npr.
    `Documents\FL26 Mod Studio` → **Extract**.

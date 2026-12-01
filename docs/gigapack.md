@@ -7,7 +7,7 @@ crests, logos and scoreboards. One zip, installed by FL Mod Studio, no Build nee
 
 | File | Link | md5 |
 |---|---|---|
-| FL Mod Studio 0.4.0 | [GitHub release](https://github.com/Matozanato/FootballLife-new-leagues/releases/tag/modstudio-0.4.0) (mirror: [MediaFire](https://www.mediafire.com/file/x5w6la5xgfc1qfi/FL26ModStudio-0.4.0.zip/file)) | `187c61d56bf0e9e3f57810cd5fedeb3e` |
+| FL Mod Studio 0.4.1 | [GitHub release](https://github.com/Matozanato/FootballLife-new-leagues/releases/tag/modstudio-0.4.1) (`FL26ModStudio-0.4.1.zip`) | `d65f0bf516d9086fe703e92e0ca387a0` |
 | GigaPack 1.0 (about 6.3 GB) | [MediaFire](https://www.mediafire.com/file/f6vthj3k0i0gers/GigaPack-1.0.zip/file) | `bbe4637e1bf1e7e49400869fcdb812d1` |
 
 The only official downloads are these and the GigaPack post on our [Discord](https://discord.gg/StQqtk3G3M).
@@ -16,9 +16,9 @@ The only official downloads are these and the GigaPack post on our [Discord](htt
 
 In this order, don't skip one.
 
-**Before you start:** Football Life 2027 with **update 1.1**, on Windows. Close the game and its launcher.
+**Before you start:** Football Life 2027 with **update 1.2** (Mod Studio 0.4.1 was tested on 1.2), on Windows. Close the game and its launcher.
 
-1. **Mod Studio.** Right-click `FL26ModStudio-0.4.0.zip` → **Extract All...** → a folder of its own
+1. **Mod Studio.** Right-click `FL26ModStudio-0.4.1.zip` → **Extract All...** → a folder of its own
    (for example `Documents\FL26 Mod Studio`). Don't run it from inside the zip, don't move
    `FL26ModStudio.exe` out of its folder. Double-click `FL26ModStudio.exe`. If Windows says
    "Windows protected your PC": **More info** → **Run anyway**.

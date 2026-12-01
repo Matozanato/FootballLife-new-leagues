@@ -4,6 +4,22 @@ Honest list, as of 2026-09-28. Addresses are given so that a fault offset in you
 Viewer can be matched against them: the offset is the address minus `0x140000000`
 (so `0x1414c674d` shows up as exception offset `0x14c674d`).
 
+## Open in Mod Studio 0.4.1 (2026-11-28)
+
+What the 0.4.1 release lists as known. Everything under 0.4.0 below still applies too.
+
+- **Removing a league whose play-off partner stays** (for example one of two groups): the Build
+  page shows "1 problem". Go there and remove or edit that league too, then Build.
+- **Renaming a club that a group's zone border names stops the Build** ("zone_border names ...,
+  not a club of this group"). Rename it back for now.
+- **The ML Players screen in a new Master League can crash** (being looked at).
+- **Restore points: putting back a very big world leaves the window still for about 3-4 minutes.**
+  Wait, it finishes.
+- **Remove the mod on a world you made editable:** the counter stays at 0 for about 3 minutes
+  first.
+- **Cups page with a very big world:** opening it can take up to about a second.
+- **Windows Defender scanning the game folder makes Build slower.**
+
 ## Open in Mod Studio 0.4.0 (2026-11-21)
 
 - **FL27: a League mode save made with 0.4.0 or earlier does not load in 0.4.1.** The

@@ -48,7 +48,7 @@ cuando arranca el juego. Mira la barra de tareas: ninguna ventana de Football Li
 ## Paso 2. Descarga Mod Studio
 
 1. Abre la [última versión](https://github.com/Matozanato/FootballLife-new-leagues/releases/latest).
-2. En **Assets**, pulsa `FL26ModStudio-<version>.zip` (por ejemplo `FL26ModStudio-0.4.0.zip`).
+2. En **Assets**, pulsa `FL26ModStudio-<version>.zip` (por ejemplo `FL26ModStudio-0.4.1.zip`).
    Es la misma descarga para Football Life 2026 y Football Life 2027.
 3. Clic derecho en el zip descargado → **Extraer todo...** → elige una carpeta, por ejemplo
    `Documents\FL26 Mod Studio` → **Extraer**.
