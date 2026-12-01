@@ -239,6 +239,44 @@ def drop_zone_borders(leagues, gone, groups, before):
                     L.pop("zone_border")
 
 
+# the competitions leaguebuilder.validate_modern_conmebol_access counts, with its own labels
+CONMEBOL_PLACES = ((3, "Libertadores groups"), (fl26world.LIB_F1, "Libertadores Fase 1"),
+                   (fl26world.LIB_F2, "Libertadores Fase 2"), (fl26world.LIB_F3, "Libertadores Fase 3 direct"),
+                   (9, "Copa Sudamericana groups"), (fl26world.SUD_FIRST, "Copa Sudamericana Fase 1"))
+
+
+def conmebol_lost_text():
+    """the heading of conmebol_places_lost's lines, in Remove's review and the page's log"""
+    return _("Modern CONMEBOL places go with these leagues: Build will not start until other South American "
+             "leagues or countries get them (Cups > Continental > CONMEBOL > Qualification).")
+
+
+def conmebol_places_lost(recipe, removed):
+    """B537 (28.11.2026, rc0411c D3b on k9): 169 leagues of the editable GigaPack removed, the
+    first leagues of Bolivia, Ecuador, Peru, Uruguay and Venezuela among them, and Build and
+    install stopped at once on "modern CONMEBOL setup is incomplete: Libertadores groups ..."
+    (leaguebuilder.validate_modern_conmebol_access needs the whole field); Remove had said nothing
+    of it. With the modern CONMEBOL competitions on, the removed leagues' places in them, one line
+    a league ("<league>: Libertadores groups 2, ..."), for Remove's review; [] otherwise"""
+    try:
+        if not B.recipe_has_modern_conmebol(recipe):
+            return []
+    except B.BuildError:            # a "conmebol" Build itself refuses: Build says so
+        return []
+    out = []
+    for L in removed:
+        got = Counter()
+        for e in L.get("europe") or []:
+            try:
+                got[int(e[1])] += 1
+            except (TypeError, ValueError, IndexError):
+                continue
+        parts = ["%s %d" % (label, got[comp]) for comp, label in CONMEBOL_PLACES if got[comp]]
+        if parts:
+            out.append("%s: %s" % (L["name"], ", ".join(parts)))
+    return out
+
+
 def plan_league_removal(project, names):
     """Prepare the shared removal path for the Leagues page and its legacy Remove action."""
     leagues = project.recipe["leagues"]
@@ -301,6 +339,7 @@ def plan_league_removal(project, names):
             effects["relegation"].append(name)
 
     effects["qualification"].extend(L["name"] for L in removed if L.get("europe") or L.get("europe_pre"))
+    effects["conmebol"] = conmebol_places_lost(project.recipe, removed)      # B537
     changes["leagues"] = [originals[L["name"]] if L == originals[L["name"]] else L for L in remaining]
     return removed, changes, effects
 
@@ -5792,8 +5831,10 @@ class NewLeagues(BuilderPage):
              # 86 names made the box 1594 px tall, Yes and No below the screen (test_dialogs_fit, 17.10.)
              + ("\n" + _("... and %d more") % (len(names) - 12) if len(names) > 12 else ""))
         if ask(self, "Remove", q):
-            _removed, changes, _effects = plan_league_removal(self.project, names)
+            _removed, changes, effects = plan_league_removal(self.project, names)
             apply_league_removal(self.project, changes)
+            if effects.get("conmebol"):                     # B537
+                self.say(conmebol_lost_text() + "\n" + "\n".join(effects["conmebol"]), "warn")
 
     def preseason(self):
         if not self.project.recipe["leagues"]:

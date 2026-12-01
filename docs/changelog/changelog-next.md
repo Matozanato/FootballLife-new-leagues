@@ -89,6 +89,13 @@ released; until then this page only collects what is done and tested.
   to a neighbouring group) kept the club's old name; renaming the club (its edit window, Paste names
   or Load names from file) now changes it there too. Unit test
   `tools/test_b542_club_rename_zone_border.py`; not yet checked in the game.
+- **Remove leagues now says when the removed leagues take places of the modern CONMEBOL
+  competitions with them.** Removing South American first leagues from the editable GigaPack let
+  Build stop at once on "modern CONMEBOL setup is incomplete", with no word of it before. The
+  review of Remove leagues (and the log of the league page's Remove) now lists those leagues and
+  their Libertadores and Sudamericana places first, and says Build will not start until other
+  South American leagues or countries get them (Cups > Continental > CONMEBOL > Qualification).
+  Unit test `tools/test_b537_remove_conmebol.py`; not yet checked in the game.
 
 ## Faster
 
