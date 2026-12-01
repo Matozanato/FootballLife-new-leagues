@@ -167,6 +167,30 @@ def main():
     d = T.read_diag(ctx)
     ok("the diag file: two skips (with or without 0x), max 0",
        list(d.skip.values()) == [0x140c2d6fd, 0x140c11c04] and d.max == 0)
+    # EDIT5: noslot / first, then max
+    with open(os.path.join(sider, "modules", "fl26editlist_diag.txt"), "w") as f:
+        f.write("noslot 146\nmax 68\n")
+    d = T.read_diag(ctx)
+    sl = lua.table(*([28, 49, 40] + list(range(181, 140, -1))))
+    got = list(T.shape(sl, d).values())
+    ok("noslot 146, max 68: 68 slots without 146 (145 in its place) %s" % got[-3:],
+       len(got) == 44 - 1 and 146 not in got and got[-1] == 141)
+    real67 = [28, 49, 40, 41, 42, 74, 80, 61, 62, 64, 66, 81, 82, 83, 85, 86, 87, 68, 107, 108, 109, 110, 111, 113,
+              29, 43, 71, 72, 75, 76, 77, 112] + list(range(181, 146, -1))      # FL Testovi EDIT4 maxn, max 67
+    ok("the EDIT4 list of max 67 has 67 slots", len(real67) == 67)
+    sl = lua.table(*(real67 + [146, 145, 144]))
+    got = list(T.shape(sl, d).values())
+    ok("noslot 146, max 68: the 67 of EDIT4 and 145", got == real67 + [145])
+    with open(os.path.join(sider, "modules", "fl26editlist_diag.txt"), "w") as f:
+        f.write("first 146\nmax 1\n")
+    d = T.read_diag(ctx)
+    ok("first 146, max 1: slot 146 alone", list(T.shape(sl, d).values()) == [146])
+    with open(os.path.join(sider, "modules", "fl26editlist_diag.txt"), "w") as f:
+        f.write("first 146\nfirst 28\n")
+    d = T.read_diag(ctx)
+    got = list(T.shape(sl, d).values())
+    ok("first 146, first 28 (no max): those two first, the rest in order",
+       got[:4] == [146, 28, 49, 40] and len(got) == len(list(sl.values())))
     print("test_editlist_stub: ok (%d)" % N)
 
 

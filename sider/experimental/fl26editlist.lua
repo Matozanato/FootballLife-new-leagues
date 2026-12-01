@@ -231,9 +231,32 @@ local function read_diag(ctx)
     if a then d.skip[#d.skip + 1] = (#a > 8 and tonumber(a:sub(1, -9), 16) * 2^32 or 0) + tonumber(a:sub(-8), 16) end
     local n = line:match("^%s*max%s+(%d+)%s*$")
     if n then d.max = tonumber(n) end
+    -- EDIT5: "noslot <n>" -- slot n is not added; "first <n>" -- slot n goes to the front
+    local s = line:match("^%s*noslot%s+(%d+)%s*$")
+    if s then d.noslot = d.noslot or {}; d.noslot[tonumber(s)] = true end
+    s = line:match("^%s*first%s+(%d+)%s*$")
+    if s then d.first = d.first or {}; d.first[#d.first + 1] = tonumber(s) end
   end
   f:close()
   return d
+end
+
+-- the slots as the diag file wants them: noslot out, first to the front (in its order), then max
+local function shape(slots, diag)
+  local out, front, rest = {}, {}, {}
+  local want = {}
+  for i, v in ipairs(diag.first or {}) do want[v] = i end
+  for _, v in ipairs(slots) do
+    if not (diag.noslot and diag.noslot[v]) then
+      if want[v] then front[want[v]] = v else rest[#rest + 1] = v end
+    end
+  end
+  for i = 1, #(diag.first or {}) do if front[i] then out[#out + 1] = front[i] end end
+  for _, v in ipairs(rest) do out[#out + 1] = v end
+  if diag.max and #out > diag.max then
+    for i = #out, diag.max + 1, -1 do out[i] = nil end
+  end
+  return out
 end
 
 -- the callers, by the return address the stub notes (callindex of FL 2027 1.2)
@@ -287,13 +310,14 @@ function m.init(ctx)
   if not slots then return end
   local diag = read_diag(ctx)
   if diag then
-    if diag.max and #slots > diag.max then
-      for i = #slots, diag.max + 1, -1 do slots[i] = nil end
-    end
+    slots = shape(slots, diag)
     local sk = {}
     for _, v in ipairs(diag.skip) do sk[#sk + 1] = string.format("0x%x", v) end
     log(string.format("fl26editlist: fl26editlist_diag.txt -- max %s, skip %s", tostring(diag.max),
                       #sk > 0 and table.concat(sk, " ") or "none"))
+    local sl = {}
+    for _, v in ipairs(slots) do sl[#sl + 1] = tostring(v) end
+    log(string.format("fl26editlist: %d slots added: %s", #slots, table.concat(sl, " ")))
   end
   if #slots == 0 and not (diag and diag.max) then
     log("fl26editlist: every league of ours is listed already -- nothing written")
@@ -335,7 +359,7 @@ function m.init(ctx)
 end
 
 -- tools/test_editlist_stub.py
-m._test = { build = build, read_diag = read_diag, poll = ring_poll,
+m._test = { build = build, read_diag = read_diag, shape = shape, poll = ring_poll,
             ring = function(at) ring_at = at; ring_seen = 0; ring_calls = {} end }
 
 return m
