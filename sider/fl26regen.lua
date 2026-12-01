@@ -340,6 +340,13 @@ function m.init(ctx)
       nfaces = tonumber(ffi.cast("fl26_regen_faces_load_t", pfl)(ansi_path(pack)))
       log(nfaces > 0 and string.format("fl26regen: face pack loaded, %d faces", nfaces)
                      or "fl26regen: no face pack (" .. pack .. "), regens keep the generic face")
+      -- f57: the new players whose look was changed in Edit, kept over a restart
+      local ped = ffi.C.GetProcAddress(h, "fl26_regen_edits_file")
+      if nfaces > 0 and ped ~= nil then
+        local edits = dllpath:gsub("fl26regen%.dll$", "fl26regen_edits.txt")
+        local nk = tonumber(ffi.cast("fl26_regen_faces_load_t", ped)(ansi_path(edits)))
+        if nk > 0 then log(string.format("fl26regen: %d new player(s) keep the look changed in Edit (%s)", nk, edits)) end
+      end
       local pnew = ffi.C.GetProcAddress(h, "fl26_regen_new")
       if nfaces > 0 and pnew ~= nil then new_players(ffi.cast("fl26_regen_new_t", pnew), (rules())) end
       -- capture mode (tools/facemini.py): only with modules\fl26regen_capture.txt there now

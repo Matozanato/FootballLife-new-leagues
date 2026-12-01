@@ -3,8 +3,8 @@ r"""python tools/test_regen_skin_diag.py
 f57 (david83, 01.12.2026): a skin colour set in Edit for a new GigaPack player (Coda 97565,
 Vallocchia 97568, Liguori 97580) was gone in a new Master League. fl26regen's faces pass writes the
 pack face's 56 appearance bytes (the skin is bits 0-2 of byte 33) over every new player's record
-the appearance table holds, at every pass. Whether the game keeps Edit's change in that table is
-not known from the code, so fl26regen.dll now only says what it finds (no behaviour change):
+the appearance table holds, at every pass. fl26regen.dll says what it finds (since f57 a record
+Edit changed is kept -- tools/test_regen_edit_keep.py; this test checks the lines):
 
   * at the first faces pass after the database block moved (a load, a new career) one line
     "faces: new players with a table record of their own: K of N (first ids ...; lookups ...)";
@@ -112,31 +112,35 @@ def main():
             w.pass_()
             ok("%s: a pass with nothing to say says nothing" % tag,
                not [l for l in drain(D) if l.startswith("faces: new players") or "differed from" in l])
-            # Edit (or the game) puts another skin in 97568's record: the next pass tells it
+            # Edit (or the game) puts another skin in 97568's record: since f57 that is kept, said in
+            # its own line (tools/test_regen_edit_keep.py), not as a record written again
             o = rec_off(w, 97568)
             new_skin = face_data(pick[97568])[SKIN] & 7
             set_to = 1 if new_skin != 1 else 2
             w.obj[o + tp.APP_DATA + SKIN] = (w.obj[o + tp.APP_DATA + SKIN][0] & ~7) | set_to
             w.pass_()
             lines = drain(D)
-            ok("%s: one changed record later: one line, its id and skin %d->%d (%s)" % (tag, set_to, new_skin, lines),
-               [l for l in lines if "differed from" in l] ==
-               [l for l in lines if "1 record(s) differed" in l and "(97568 skin %d->%d)" % (set_to, new_skin) in l]
-               and len([l for l in lines if "differed from" in l]) == 1
-               and not [l for l in lines if l.startswith("faces: new players")])
-            ok("%s: ... and the pack face is back in it" % tag,
-               bytes(w.obj[o + tp.APP_DATA:o + tp.APP_DATA + tp.APP_LEN]) == face_data(pick[97568]))
-            # many records changed at once: at most 8 ids in the line
+            ok("%s: one changed record later: no 'differed' line, the change kept (%s)" % (tag, lines),
+               not [l for l in lines if "differed from" in l]
+               and [l for l in lines if "player 97568 was changed in Edit" in l]
+               and w.obj[o + tp.APP_DATA + SKIN][0] & 7 == set_to)
+            # many records changed at once (more than 64, not wrapped: every new player has a record):
+            # the pack faces written again, at most 8 ids in the 'differed' line
             for pid in new:
                 o = rec_off(w, pid)
                 if o is not None:
                     w.obj[o + tp.APP_DATA + SKIN] = (w.obj[o + tp.APP_DATA + SKIN][0] & ~7) | (1 if
                         (face_data(D.fl26_regen_face_pick(pid, NATS[pid % 6]))[SKIN] & 7) != 1 else 2)
             w.pass_()
-            difl = [l for l in drain(D) if "differed from" in l]
-            k = len(own) if wrapped else len(new)
-            ok("%s: %d changed records: one line, 8 ids and '...' when there are more" % (tag, k),
-               len(difl) == 1 and difl[0].count(" skin ") == min(k, 8) and difl[0].endswith(", ...)") == (k > 8))
+            lines = drain(D)
+            difl = [l for l in lines if "differed from" in l]
+            if wrapped:
+                ok("%s: 3 changed records: kept, no 'differed' line" % tag,
+                   not difl and len([l for l in lines if "was changed in Edit" in l]) == 2)
+            else:
+                ok("%s: %d changed records: not Edit, one 'differed' line with 8 ids and '...'" % (tag, len(new)),
+                   len(difl) == 1 and difl[0].count(" skin ") == 8 and difl[0].endswith(", ...)")
+                   and any("records changed at once -- not Edit" in l for l in lines))
             # the database block moved (a load, a new career): the record line again, once
             nb = ctypes.create_string_buffer(w.blk.raw, len(w.blk.raw))
             struct.pack_into("<Q", w.owner, 0x48, ctypes.addressof(nb))

@@ -5,6 +5,12 @@ released; until then this page only collects what is done and tested.
 
 ## Fixed
 
+- **A new player's look changed in Edit stays** (david83, FL27, GigaPack). A skin colour (or any
+  other part of the look) set in Edit for a player of the world was gone in a new Master League:
+  the new players' faces from the face pack were put over it again. Now a look changed in Edit is
+  left as it is, also after a restart when the edit data was saved (the players are listed in
+  `SiderAddons\modules\fl26regen_edits.txt`; delete that file to give them the pack face again).
+  sider.log says "faces: player <id> was changed in Edit ... his look is kept".
 - **The super cup of a January-December league is no longer played on 31 January, the transfer
   deadline** (luiggilml, FL27, a world with Peru). On that day a transfer talk put the player into
   the super cup, and after the match the same match came again until the day was over. The super
