@@ -6,7 +6,7 @@
 
 | Imaš | Što kliknuti |
 |---|---|
-| `.zip` svijeta (Modpack, Europack, svijet od prijatelja) | **2. Moj svijet** → **+ Dodaj...** → **Odaberi datoteku...** → **Instaliraj svijet**. Nema Builda: svijet je u igri kad piše **Spremno za igru**. Onda pokreni NOVU Master Ligu. [Način A](#način-a-gotov-svijet-jedan-zip) |
+| `.zip` svijeta ([GigaPack](gigapack.md), Modpack, svijet od prijatelja) | **2. Moj svijet** → **+ Dodaj...** → **Odaberi datoteku...** → **Instaliraj svijet**. Nema Builda: svijet je u igri kad piše **Spremno za igru**. Onda pokreni NOVU Master Ligu. [Način A](#način-a-gotov-svijet-jedan-zip) |
 | `.fl26pack` paket liga | **2. Moj svijet** → **+ Dodaj...** → **Odaberi datoteku...** → **Dodaj** → kartica **Gradnja** → **Izgradi i instaliraj**. Onda pokreni NOVU Master Ligu. [Način C](#način-c-paket-liga-fl26pack) |
 | `GigaPack-1.0.zip` (GigaPack, gotov svijet samo za Football Life 2027) | To je zip svijeta: isto kao prvi redak, ili **1. Početna** → **Uvezi zip svijeta** → **Instaliraj svijet**. Ne raspakiravaj ga. Preuzimanja, md5, svi koraci i najčešće greške: [vodič za GigaPack](gigapack.md) |
 | ništa, želim sam izabrati lige | [Napravi svoje lige i pakete](make-your-own-leagues.md) |

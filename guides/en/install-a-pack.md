@@ -6,7 +6,7 @@
 
 | You have | What to click |
 |---|---|
-| a `.zip` world (Modpack, Europack, a friend's world) | **2. My world** → **+ Add...** → **Choose a file...** → **Install the world**. There is no Build: it is in the game when it says **Ready to play**. Then start a NEW Master League. [Way A](#way-a-a-ready-world-one-zip) |
+| a `.zip` world ([GigaPack](gigapack.md), Modpack, a friend's world) | **2. My world** → **+ Add...** → **Choose a file...** → **Install the world**. There is no Build: it is in the game when it says **Ready to play**. Then start a NEW Master League. [Way A](#way-a-a-ready-world-one-zip) |
 | a `.fl26pack` league package | **2. My world** → **+ Add...** → **Choose a file...** → **Add** → tab **Build** → **Build and install**. Then start a NEW Master League. [Way C](#way-c-a-league-package-fl26pack) |
 | `GigaPack-1.0.zip` (GigaPack, a ready world for Football Life 2027 only) | It is a world zip: the same as the first row, or **1. Home** → **Import a world zip** → **Install the world**. Don't unzip it. Downloads, md5, every step and the most common mistakes: [GigaPack guide](gigapack.md) |
 | nothing, I want to pick leagues myself | [Make your own leagues and packs](make-your-own-leagues.md) |

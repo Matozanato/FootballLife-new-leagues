@@ -9,7 +9,7 @@ again.
 
 | You have | What to click in Mod Studio |
 |---|---|
-| a `.zip` world (Modpack, Europack, a friend's world) | **2. My world** → **+ Add...** → **Choose a file...** → **Install the world**. There is no Build: it is in the game when it says **Ready to play**. Then start a NEW Master League. [Step by step](guides/en/install-a-pack.md#way-a-a-ready-world-one-zip) |
+| a `.zip` world ([GigaPack](guides/en/gigapack.md), Modpack, a friend's world) | **2. My world** → **+ Add...** → **Choose a file...** → **Install the world**. There is no Build: it is in the game when it says **Ready to play**. Then start a NEW Master League. [Step by step](guides/en/install-a-pack.md#way-a-a-ready-world-one-zip) |
 | a `.fl26pack` league package | **2. My world** → **+ Add...** → **Choose a file...** → **Add** → tab **Build** → **Build and install**. Then start a NEW Master League. [Step by step](guides/en/install-a-pack.md#way-c-a-league-package-fl26pack) |
 | nothing, I want to pick leagues myself | [Make your own leagues and packs](guides/en/make-your-own-leagues.md) |
 
