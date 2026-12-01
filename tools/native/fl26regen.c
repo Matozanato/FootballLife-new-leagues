@@ -482,6 +482,25 @@ static int apply_face(uint32_t id, int f, int add)
   if (memcmp(r + APP_DATA, g_faces[f].data, APP_LEN)) { memcpy(r + APP_DATA, g_faces[f].data, APP_LEN); g_written++; }
   return 1;
 }
+/* f57 (david83, 01.12.2026: a skin colour set in Edit was gone in a new Master League) --
+   diagnostics only, the face written is the same: a new player's face written over a record the
+   table already held (his own, *own = 1), and that record's skin (bits 0-2 of byte 33 of the 56)
+   when it was not the pack face's (*differed = 1) */
+#define APP_SKIN 33
+static int apply_new_face(uint32_t id, int f, int add, int* own, int* differed, uint8_t* old_skin)
+{
+  *own = *differed = 0;
+  if (f < 0) return 0;
+  unsigned char* r = app_record(id);
+  *own = r != 0;
+  if (!r && add) r = app_insert(id);
+  if (!r) return 0;
+  if (memcmp(r + APP_DATA, g_faces[f].data, APP_LEN)) {
+    if (*own) { *differed = 1; *old_skin = r[APP_DATA + APP_SKIN] & 7; }
+    memcpy(r + APP_DATA, g_faces[f].data, APP_LEN); g_written++;
+  }
+  return 1;
+}
 static void note_regen(unsigned char* rec)
 {
   uint32_t id = *(uint32_t*)(rec + R_ID);
@@ -1168,6 +1187,7 @@ __declspec(dllexport) int fl26_regen_faces(void)
   ULONGLONG now = GetTickCount64();
   unsigned char* blk = block();
   if (passes && blk == last_blk && now - last < FACES_EVERY) return -1;
+  int moved = !passes || blk != last_blk;      /* the first pass after a load / a new career */
   last = now; last_blk = blk;
   LARGE_INTEGER f, t0, t1;
   QueryPerformanceFrequency(&f); QueryPerformanceCounter(&t0);
@@ -1177,8 +1197,21 @@ __declspec(dllexport) int fl26_regen_faces(void)
   n += apply_copies();                         /* first: the room may not hold everyone */
   uint32_t cap = g_cap_id;                     /* capture mode: his face is the capture face */
   for (int i = 0; i < g_nrlist; i++) if (g_rlist_id[i] != cap) n += apply_face(g_rlist_id[i], g_rlist_face[i], 0);
+  /* f57 diagnostics: who of the new players has a table record of his own, whose was not the pack
+     face before it was written again (8 ids each, the skin before and after) */
+  enum { DIAG = 8 };
+  uint32_t own_id[DIAG], dif_id[DIAG]; uint8_t dif_old[DIAG], dif_new[DIAG];
+  int nown = 0, ndif = 0;
   for (int i = 0; i < g_nnlist; i++)
-    if (g_nlist[i].id != cap && !fl26_regen_is(g_nlist[i].id)) n += apply_face(g_nlist[i].id, g_nlist[i].face, !g_lkp);
+    if (g_nlist[i].id != cap && !fl26_regen_is(g_nlist[i].id)) {
+      int own, dif, f = g_nlist[i].face; uint8_t old = 0;
+      n += apply_new_face(g_nlist[i].id, f, !g_lkp, &own, &dif, &old);
+      if (own) { if (nown < DIAG) own_id[nown] = g_nlist[i].id; nown++; }
+      if (dif) {
+        if (ndif < DIAG) { dif_id[ndif] = g_nlist[i].id; dif_old[ndif] = old; dif_new[ndif] = g_faces[f].data[APP_SKIN] & 7; }
+        ndif++;
+      }
+    }
   if (cap) {
     unsigned char* r = g_lkp ? app_record(cap) : app_insert(cap);
     if (r) memcpy(r + APP_DATA, g_cap_rec[g_cap_cur] + APP_DATA, APP_LEN);
@@ -1189,6 +1222,22 @@ __declspec(dllexport) int fl26_regen_faces(void)
   double ms = (double)(t1.QuadPart - t0.QuadPart) * 1000.0 / (double)f.QuadPart;
   if (ms > slowest) slowest = ms;
   passes++;
+  if (moved && g_nnlist) {
+    char ids[DIAG * 12 + 1]; int k = 0;
+    ids[0] = 0;
+    for (int i = 0; i < nown && i < DIAG; i++) k += snprintf(ids + k, sizeof ids - k, i ? " %u" : "%u", own_id[i]);
+    logf("faces: new players with a table record of their own: %d of %d (first ids %s; lookups %s)",
+         nown, g_nnlist, nown ? ids : "none", g_lkp ? "wrapped" : "not wrapped, the records are ours");
+  }
+  static unsigned dif_passes;
+  if (ndif && (moved || dif_passes++ < 20 || dif_passes % 200 == 0)) {
+    char ids[DIAG * 32 + 1]; int k = 0;
+    ids[0] = 0;
+    for (int i = 0; i < ndif && i < DIAG; i++)
+      k += snprintf(ids + k, sizeof ids - k, "%s%u skin %u->%u", i ? ", " : "", dif_id[i], dif_old[i], dif_new[i]);
+    logf("faces: pass %u: %d record(s) differed from the pack face before written again (%s%s)",
+         passes, ndif, ids, ndif > DIAG ? ", ..." : "");
+  }
   if (g_written && passes > 1) rewrites++;
   if (g_written && passes > 1 && (logged < 20 || rewrites % 200 == 0)) {
     logged++;
