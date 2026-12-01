@@ -120,8 +120,28 @@ static uint16_t* slot_count(void* self, unsigned s)
 #define SLOTFN_COUNT1_RET 0x1263bdb
 #define SLOTFN_GET_RET    0x1263bfe
 #define SLOTFN_COUNT2_RET 0x12640cf
+/* B531 (01.12.2026): the Master League's default players. With "ML Players" a new career builds
+   the user's squad from the fake players of the game's three "ML Default" clubs, 140 (Europe),
+   2469 (Latin America) and 2696 (Asia). 0x141264f70 finds those clubs in slot 72 (0x48), the
+   list the boot fill files the clubs of Team.bin pool 5 into, and keeps only ids 140, 1416, 2469
+   and 2696. A league of ours served on slot 72 (GigaPack: "72<-178") answered it with its own
+   clubs instead, so no default club was found, no copy got the user's nibble 0xa and the user's
+   club started with no players: a crash at 0x14132a8fe (a random pick from an empty list). For
+   these three calls slot 72 is the game's stored list again, served or not. Return addresses:
+   count at 0x141264f95 and 0x141265050, get at 0x141264fc0; install() checks the three calls
+   are there (g_mldef), so another exe keeps the old answers. */
+#define MLDEF_SLOT        0x48
+#define MLDEF_COUNT1_RET  0x1264f9a
+#define MLDEF_GET_RET     0x1264fc5
+#define MLDEF_COUNT2_RET  0x1265055
+static int g_mldef;
+static int mldef_call(uintptr_t ra, unsigned slot)
+{
+  return g_mldef && slot == MLDEF_SLOT &&
+         (ra == MLDEF_COUNT1_RET || ra == MLDEF_GET_RET || ra == MLDEF_COUNT2_RET);
+}
 static int is_pool(unsigned slot) { return slot == 69 || slot == 70 || slot == 73 || slot == 75; }
-static unsigned g_own[4];                 /* pool slots a league of ours took by choice      */
+static unsigned g_own[4];                /* pool slots a league of ours took by choice      */
 static int      g_nown;
 static int owned(unsigned slot)
 {
@@ -176,6 +196,7 @@ static void logf(const char* fmt, ...)
 
 static void* block(void)
 {
+  if (!g_base) return 0;                  /* not installed (the offline tests) */
   unsigned char* owner = *(unsigned char**)(uintptr_t)(g_base + OWNER_RVA);
   return owner ? *(void**)(owner + 0x48) : 0;
 }
@@ -304,11 +325,11 @@ static unsigned keep_build(void* self, unsigned slot, int p)
 
 /* ---- the two replacements ---- */
 
-__declspec(dllexport) unsigned count_hook(void* self, unsigned slot)
+/* ra: the caller's return address as an RVA of the exe */
+static unsigned count_at(void* self, unsigned slot, uintptr_t ra)
 {
-  int i = cfg_index(slot);
+  int i = mldef_call(ra, slot) ? -1 : cfg_index(slot);
   if (i >= 0 && self && is_pool(slot) && !owned(slot)) {
-    uintptr_t ra = (uintptr_t)__builtin_return_address(0) - (uintptr_t)g_base;
     if (ra == SLOTFN_COUNT1_RET) return pool_build(self, slot, i);
     if (ra == SLOTFN_COUNT2_RET && g_pool_slot == slot && g_npool >= 0) return (unsigned)g_npool;
   }
@@ -326,11 +347,11 @@ __declspec(dllexport) unsigned count_hook(void* self, unsigned slot)
   return n > slot_cap(slot) ? slot_cap(slot) : n;
 }
 
-__declspec(dllexport) unsigned get_hook(void* self, unsigned slot, unsigned idx)
+static unsigned get_at(void* self, unsigned slot, unsigned idx, uintptr_t ra)
 {
-  int i = cfg_index(slot);
+  int i = mldef_call(ra, slot) ? -1 : cfg_index(slot);
   if (i >= 0 && is_pool(slot) && !owned(slot) && g_pool_slot == slot && g_npool >= 0 &&
-      (uintptr_t)__builtin_return_address(0) - (uintptr_t)g_base == SLOTFN_GET_RET)
+      ra == SLOTFN_GET_RET)
     return idx < (unsigned)g_npool ? g_pool[idx] : 0xffffffffu;
   if (i >= 0 && g_n[i] > 0) {
     if (idx >= (unsigned)g_n[i]) return 0xffffffffu;
@@ -348,6 +369,35 @@ __declspec(dllexport) unsigned get_hook(void* self, unsigned slot, unsigned idx)
   unsigned n = *slot_count(self, slot);
   if (idx >= n || idx >= slot_cap(slot)) return 0xffffffffu;
   return slot_list(self, slot)[idx];
+}
+
+__declspec(dllexport) unsigned count_hook(void* self, unsigned slot)
+{
+  return count_at(self, slot, (uintptr_t)__builtin_return_address(0) - (uintptr_t)g_base);
+}
+
+__declspec(dllexport) unsigned get_hook(void* self, unsigned slot, unsigned idx)
+{
+  return get_at(self, slot, idx, (uintptr_t)__builtin_return_address(0) - (uintptr_t)g_base);
+}
+
+/* For tools/test_clubs_mldef.py only (no game): slot `slot` served with `ids` as a league of ours
+   would be, the ML default calls marked as found, and the readers' answer for a caller at `ra`.
+   Never called by the loader. */
+__declspec(dllexport) void fl26_clubs_test_serve(unsigned slot, const uint32_t* ids, int n)
+{
+  if (n < 0) n = 0;
+  if (n > MAX_CLUBS) n = MAX_CLUBS;
+  g_ncfg = 1; g_cfg[0].slot = (uint16_t)slot; g_cfg[0].reg = 0;
+  for (int k = 0; k < n; k++) g_list[0][k] = ids[k];
+  g_n[0] = n;
+  g_mldef = 1;
+}
+
+__declspec(dllexport) unsigned fl26_clubs_test_answer(void* self, unsigned slot, unsigned idx,
+                                                      unsigned ra, int get)
+{
+  return get ? get_at(self, slot, idx, ra) : count_at(self, slot, ra);
 }
 
 /* ---- followers and the club ranking (2026-10-08) ----
@@ -935,6 +985,20 @@ __declspec(dllexport) int fl26_clubs_install(uint64_t exe_base, const fl26_clubs
     if (memcmp((void*)(uintptr_t)(exe_base + COUNT_RVA), SIG_COUNT, 14)) return 2;
     if (memcmp((void*)(uintptr_t)(exe_base + GET_RVA),   SIG_GET,   14)) return 3;
     if (memcmp((void*)(uintptr_t)(exe_base + SET_RVA),   SIG_SET,   14)) return 6;
+  }
+  /* B531: the three ML default calls must be `call count/get` right before their return addresses */
+  {
+    static const struct { uint32_t ret, target; } MLDEF[3] = {
+      { MLDEF_COUNT1_RET, COUNT_RVA }, { MLDEF_GET_RET, GET_RVA }, { MLDEF_COUNT2_RET, COUNT_RVA } };
+    int good = 1;
+    for (int k = 0; k < 3; k++) {
+      const unsigned char* c = (const unsigned char*)(uintptr_t)(exe_base + MLDEF[k].ret - 5);
+      if (c[0] != 0xe8 || MLDEF[k].ret + *(const int32_t*)(c + 1) != MLDEF[k].target) good = 0;
+    }
+    g_mldef = good;
+    logf("fl26clubs: ML default clubs (slot %d) %s", MLDEF_SLOT,
+         good ? "read from the game's own list for the Master League's default players"
+              : "calls not found in this exe -- left as before");
   }
   if (replace((unsigned char*)(uintptr_t)(exe_base + COUNT_RVA), (void*)count_hook)) return 4;
   if (replace((unsigned char*)(uintptr_t)(exe_base + GET_RVA),   (void*)get_hook))   return 5;
