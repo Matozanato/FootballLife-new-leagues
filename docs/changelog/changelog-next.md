@@ -6,7 +6,6 @@ released; until then this page only collects what is done and tested.
 ## Fixed
 
 - **A promotion play-off's winner goes up after a load, also with an earlier career of the same
-- **A Build after you change your own kits makes the kit list again, so a club without a third kit is not lent another club's** (tkkenny, Europack). With kit lines of your own that have p1 and p2 only, the next Build saw no change in the world itself and redrew only the pictures ("only pictures changed since the last Build"); the kit list stayed as it was, and the club still offered another club's kit as its third. Build now notices when the clubs without a third kit of their own are not the same as at the last Build, and makes the kits again (not a full Build): the log says "kits: made again". Unit test `tools/test_quick_build_third.py`; not yet checked in the game.
   club in the save folder.** The winner of each play-off is kept for the season end and written
   next to your saves; a career of the same club started again there wrote its own winners with the
   same dates, and after a load in late June the earlier career's were read back. At the season end
@@ -14,6 +13,7 @@ released; until then this page only collects what is done and tested.
   of 42 play-offs had "no winner" in `sider.log`, 6 more sent up the wrong club). While a
   play-off's matches are still there they now decide who won, and each winner is written at once.
   Install the modules again; no new Build needed.
+- **A Build after you change your own kits makes the kit list again, so a club without a third kit is not lent another club's** (tkkenny, Europack). With kit lines of your own that have p1 and p2 only, the next Build saw no change in the world itself and redrew only the pictures ("only pictures changed since the last Build"); the kit list stayed as it was, and the club still offered another club's kit as its third. Build now notices when the clubs without a third kit of their own are not the same as at the last Build, and makes the kits again (not a full Build): the log says "kits: made again". Unit test `tools/test_quick_build_third.py`; not yet checked in the game.
 - **New clubs wear their own drawn kit in the Master League menus too** (Team info, Player info,
   player search), not another club's until their first match (Michele Buonocunto, GigaPack). The
   Build now names the files of the kit Mod Studio drew for the club, and the new part
