@@ -4523,6 +4523,34 @@ static int team_country(void* blk, uint32_t club)
   unsigned char* t = blk ? ((teamget_fn)(uintptr_t)(g_base + TEAMGET_RVA))(blk, club) : 0;
   return t && *(uint32_t*)t >> 14 == club >> 14 ? *(uint16_t*)(t + 0x418) & 0x1ff : -1;
 }
+/* B539 (teeje4920 28.11.): a champion's place in the Club World Cup is its CUP's confederation,
+   not its country's -- an Israeli club (UEFA) that won our CAF Champions League took a European
+   entrant's place, and Wydad was added as the CAF club. The game's champions' cups (Champions
+   League knockout 4, Libertadores knockout 10, AFC Champions League knockout 16: CWC_QUOTA's cup)
+   and ours by their comp= (fl26_swiss_ccup_zone: ZC_CAFCL 6, ZC_CONCACAF 13, ZC_OFC 14); 0 when
+   the cup's confederation is not known, and the club's country decides as before. A place won
+   by the ranking stays the country's. */
+static int ccup_zcomp(uint16_t ko);
+static int cwc_cup_confed(uint16_t cup)
+{
+  switch (ccup_zcomp(cup)) {
+    case 6: return 5;     /* ZC_CAFCL: CAF */
+    case 13: return 6;    /* ZC_CONCACAF */
+    case 14: return 7;    /* ZC_OFC */
+  }
+  if (cup == R_UCLKO) return 2;
+  if (cup == 10) return 4;  /* R_LIBKO */
+  if (cup == 16) return 3;  /* the AFC Champions League's knockout */
+  return 0;
+}
+/* the confederation a champion of cup counts for: the cup's, else its country's (without the
+   world file's confed line every champion of ours was taken as the CAF one, 5) */
+static int cwc_champ_confed(void* blk, uint16_t cup, uint32_t club)
+{
+  int cf = cwc_cup_confed(cup);
+  if (cf) return cf;
+  return g_confed_n ? confed_of(team_country(blk, club)) : 5;
+}
 static u32vec* cwc_game_champions(u32vec* list)
 {
   uint32_t cw[MAX_CCUP_FWD]; uint16_t cc[MAX_CCUP_FWD];
@@ -4536,7 +4564,7 @@ static u32vec* cwc_game_champions(u32vec* list)
     uint32_t add = 0;
     const char* how = "";
     for (int k = 0; k < nw && !add; k++)
-      if (!has_club(list->b, n, cw[k]) && (g_confed_n ? confed_of(team_country(blk, cw[k])) : 5) == 5) {
+      if (!has_club(list->b, n, cw[k]) && cwc_champ_confed(blk, cc[k], cw[k]) == 5) {
         add = cw[k]; how = "our CAF champion";
       }
     if (!add) {
@@ -4585,7 +4613,7 @@ static u32vec* cwc_game_champions(u32vec* list)
   }
   for (int k = 0; k < nw; k++) {
     if (has_club(list->b, n, cw[k])) continue;
-    int want = g_confed_n ? confed_of(team_country(blk, cw[k])) : 5;
+    int want = cwc_champ_confed(blk, cc[k], cw[k]);   /* B539: the cup's confederation */
     size_t at = n;
     for (size_t i = 0; i < n && at == n; i++) {
       int mine = 0;
@@ -4709,7 +4737,11 @@ static int cwc_quota_field(int play_year, u32vec* offered)
   static uint32_t part[CWC_NQ][CWC_N]; int np[CWC_NQ] = { 0 };
   unsigned n = 0;
   int to_afc = 0;                                   /* the OFC's places it had no club for */
-  for (int q = 0; q < CWC_NQ; q++) {
+  /* B539: two passes -- first every confederation's titles (by the cup's confederation), then the
+     rankings. One pass let the UEFA ranking take an Israeli winner of our CAF cup before the CAF
+     titles came to it. The second pass's titles only add what the AFC gets of the OFC's places. */
+  for (int qq = 0; qq < 2 * CWC_NQ; qq++) {
+    int q = qq % CWC_NQ, titles_only = qq < CWC_NQ;
     int conf = CWC_QUOTA[q].confed, want = CWC_QUOTA[q].places;
     if (conf == CWC_AFC && to_afc) {
       want += to_afc;
@@ -4723,8 +4755,8 @@ static int cwc_quota_field(int play_year, u32vec* offered)
       int year = cyear[i] - (cday[i] <= NEWYEAR_TO ? 1 : 0);    /* told at New Year: last year's final */
       if (year < play_year - 4 || year > play_year - 1) continue;
       uint32_t c = canon_club(cclub[i]);
-      int cf = cwc_confed_of(blk, c);
-      if (!cf && creg[i] == CWC_QUOTA[q].cup) cf = conf;
+      int cf = cwc_cup_confed(creg[i]);                         /* B539: the cup's, not the country's */
+      if (!cf) cf = cwc_confed_of(blk, c);
       if (cf != conf || !(c >> 14) || has_club(g_cwc, n, c)) continue;
       if (cwc_add(&n, c)) {
         part[q][np[q]++] = c;
@@ -4732,6 +4764,7 @@ static int cwc_quota_field(int play_year, u32vec* offered)
              (unsigned)creg[i], year, c, cwc_points(c, nrk) / 4, cwc_points(c, nrk) % 4 * 25);
       }
     }
+    if (titles_only) continue;
     /* the ranking */
     for (int i = 0; i < nrk && np[q] < want; i++) {
       uint32_t c = canon_club(g_cwrk_id[i] << 14);
