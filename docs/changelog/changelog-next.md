@@ -5,6 +5,12 @@ released; until then this page only collects what is done and tested.
 
 ## Fixed
 
+- **A new Master League with "ML Players" on the GigaPack no longer crashes.** Your club got no
+  player at all and the game closed before the hub: the Master League takes its made-up players
+  from the game's own "ML Default" clubs, and the world's leagues had taken the place where the
+  game looks for those clubs. The Master League now finds them again. Not confirmed in the game
+  yet.
+
 - **Mod Studio now says when your Edit save was made without the world's clubs** (andfor88,
   rin_10). Changing a club the world added in Edit mode and pressing Save went back to the menu
   with nothing saved: the Edit save (EDIT00000000) had been made before the world, with the
