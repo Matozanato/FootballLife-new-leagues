@@ -310,7 +310,7 @@ def plan_league_removal(project, names):
             effects["playoffs"].append(name)
         if name in names or name in detached:
             label = game_names.get(int(above), above) if str(above).isdigit() else above
-            effects["divisions"].append(f"{name} ? {label}")
+            effects["divisions"].append(f"{name} -> {label}")
         if before.get(key) != after.get(key):
             changed_children.add(str(above).strip().lower())
 

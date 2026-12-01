@@ -356,7 +356,7 @@ class RemoveLeaguesDialog(QDialog):
                     label = B.club_name(names, i)
                 else:
                     label = _("%s (game club)") % (self.project.game_cl.get(tid) or (str(tid),))[0]
-                lines.append("  ? " + label)
+                lines.append("  - " + label)
             lines.append("")
         self.details.setPlainText("\n".join(lines))
         self.show_step(self.steps.widget(1))

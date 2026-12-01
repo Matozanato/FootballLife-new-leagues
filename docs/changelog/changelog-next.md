@@ -99,6 +99,10 @@ released; until then this page only collects what is done and tested.
   to a neighbouring group) kept the club's old name; renaming the club (its edit window, Paste names
   or Load names from file) now changes it there too. Unit test
   `tools/test_b542_club_rename_zone_border.py`; not yet checked in the game.
+- **The review of Remove leagues shows its accented letters again** (es, fr, pt, hr): about 60 of
+  its texts had each accented letter lost to a question mark ("Trofeji ni?ih liga", "D?tails de la
+  suppression"), and its lines read "Liga 2 ? Liga 1". Unit test
+  `tools/test_lang_no_lost_letters.py`.
 - **Remove leagues now says when the removed leagues take places of the modern CONMEBOL
   competitions with them.** Removing South American first leagues from the editable GigaPack let
   Build stop at once on "modern CONMEBOL setup is incomplete", with no word of it before. The
