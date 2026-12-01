@@ -14,6 +14,7 @@ released; until then this page only collects what is done and tested.
   of its own by hand is there, but never 30 January-1 February; only "calendar_days" by hand can
   still put it on 31 January). Build the world again and start a new career. Unit test
   `tools/test_supercup_deadline.py`; not yet checked in the game.
+- **A club that wins a continental cup goes to the Club World Cup for that cup's confederation, not its country's** (teeje4920). An Israeli club (Israel is in UEFA) that won the CAF Champions League was taken as a European club: in the game's own Club World Cup Wydad was added as the African club and the Israeli club took a European club's place, and in the Club World Cup of 32 its title counted for UEFA. Now the winner of the CAF, CONCACAF, OFC, Libertadores, AFC and Champions League cups takes a place of that cup's confederation, and the titles of all confederations are given out before the ranking places. A place won by the ranking still goes by the club's country. Unit test `tools/test_cwc_cup_confed.py`; not yet checked in the game.
 - **A promotion play-off's winner goes up after a load, also with an earlier career of the same
   club in the save folder.** The winner of each play-off is kept for the season end and written
   next to your saves; a career of the same club started again there wrote its own winners with the
