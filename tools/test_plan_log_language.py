@@ -47,7 +47,7 @@ PLAN = """world _FL26Megapack: 317 new leagues, changes to 0 of the game's leagu
   Australia Cup: national cup of 12 clubs (a cup of its own; its rounds and dates follow SCOTLAND_CUP), the top division only
   Korea Cup: national cup of 28 clubs (a cup of its own; its rounds and dates follow ENGLAND_D1_CUP), the two divisions and the first 4 of K3 League
   Iranian Super Cup: super cup, the champion v the cup winner (its date follows BELGIUM_SUPER_CUP)
-  Kyrgyzstan Super Cup: super cup, the champion v the cup winner (at the end of January, after the February-December season: dated as JAPAN_SUPER_CUP, day 30)
+  Kyrgyzstan Super Cup: super cup, the champion v the cup winner (at the end of January, after the February-December season: dated as JAPAN_SUPER_CUP, day 27)
   CAF Champions League: 32 clubs, 8 groups of four, then a knockout of 16; 16 of them the winners of a preliminary round of 32 clubs, one match a tie
   CONCACAF Champions Cup: 16 clubs, a knockout; 16 of them the winners of a preliminary round of 32 clubs, one match a tie
   CAF Super Cup: the winners of the CAF Champions League and the Confederation Cup, one match in late July (first played in a career's second season)

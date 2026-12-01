@@ -5,6 +5,15 @@ released; until then this page only collects what is done and tested.
 
 ## Fixed
 
+- **The super cup of a January-December league is no longer played on 31 January, the transfer
+  deadline** (luiggilml, FL27, a world with Peru). On that day a transfer talk put the player into
+  the super cup, and after the match the same match came again until the day was over. The super
+  cup of a new January-December (or February-December) league, of an Apertura/Clausura one and the
+  one Build gives a league of the game are now on 28 January (a league of the game's: a few days
+  earlier when its country's cup plays then; an Apertura/Clausura one: a few days later when a day
+  of its own by hand is there, but never 30 January-1 February; only "calendar_days" by hand can
+  still put it on 31 January). Build the world again and start a new career. Unit test
+  `tools/test_supercup_deadline.py`; not yet checked in the game.
 - **A promotion play-off's winner goes up after a load, also with an earlier career of the same
   club in the save folder.** The winner of each play-off is kept for the season end and written
   next to your saves; a career of the same club started again there wrote its own winners with the

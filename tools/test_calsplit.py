@@ -40,7 +40,7 @@ def main(base):
         d = B.cal_layout("T", n, 7, 2, True, modern)
         assert len(d["apertura"]) == len(d["clausura"]) == B.rounds_of(n)
         assert len(d["groups_apertura"]) == 6 and len(d["final_apertura"]) == 1 and len(d["grand_final"]) == 2
-        assert len(d["cup"]) == 7 and d["supercup"] == [30]
+        assert len(d["cup"]) == 7 and d["supercup"] == [27]
         check(d, modern)
     print("laid: 10 to 16 clubs, clear of the busy days and of each other, in order")
     d = B.cal_layout("T", 14, 7, 2, True, True, {"final_apertura": [157], "grand_final": [342, 345]})
@@ -97,7 +97,7 @@ def main(base):
         assert re.search(r"^season %d 1$" % pl["leagues"][0]["region"], text, re.M)
         oc = pl["leagues"][0]["own_cup"]
         assert "dates %d like=" % oc["reg"] in text and "days=%s" % ",".join(map(str, c["cup"])) in text
-        assert re.search(r"^dates %d like=\d+ days=30$" % oc["super_reg"], text, re.M)
+        assert re.search(r"^dates %d like=\d+ days=27$" % oc["super_reg"], text, re.M)
         assert "days=157 gdays=%s" % ",".join(map(str, c["groups_apertura"])) in text
         assert "days=%s kolike=" % ",".join(map(str, c["grand_final"])) in text
         print("built: season, splitdays of both phases, the play-offs', grand final's, cup's and super cup's days")
