@@ -7527,7 +7527,16 @@ class AfterBuild(QDialog):
         from .. import game as G
         self.world = info["world"]
         self.edit = info["edit"] if "edit" in info else G.old_edit(time.time() - info.get("secs", 0) - 5)
-        if self.edit:
+        # EDIT7 (01.12.2026): an Edit save made without the world's clubs, whatever its age (Build
+        # worked it out off the window's thread: game.edit_without_world)
+        no_world = info.get("edit_no_world")
+        if no_world and not info.get("edit_old"):
+            self.edit = no_world
+            warns = [_("An Edit save made without this world's clubs is in the game's save folder (no "
+                       "EDIT00000000.fl26x next to it). In Edit mode a change to a club the world added is "
+                       "not saved: Save goes back to the menu. Move it aside: the game then makes a new Edit "
+                       "save with every club of the world.")]
+        elif self.edit:
             # B348 (07.11.): an Edit save of the world's older build lists players the new build no
             # longer has -- a new Master League crashed at its first match (0x141333485, an empty
             # line-up), not only showed old names
@@ -8642,7 +8651,9 @@ class Build(BuilderPage):
             # 9 s of a stopped window in the exe test of beta4p)
             from .. import checks, game as G
             info["running"] = G.Game.running()[0]
-            info["edit"] = G.old_edit(time.time() - info["secs"] - 5)
+            info["edit"] = info["edit_old"] = G.old_edit(time.time() - info["secs"] - 5)
+            info["edit_no_world"] = None if info["edit_old"] else G.edit_without_world(
+                os.path.join(self.app.game.livecpk_dir, w))
             checks.warm_modules(self.app.game)
             built_plan(self.app.game, w)
 

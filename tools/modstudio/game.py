@@ -123,6 +123,43 @@ def old_edit(since):
         return None
 
 
+EDIT_OLD_PLACES = 749      # clubs the EDIT file itself holds (fl26edit.c FILE_MAX); the rest go to .fl26x
+SIDE_LATE = 120            # s: the .fl26x is written in the same save as EDIT00000000
+
+
+def world_clubs(world_dir):
+    """the clubs in a world's Team.bin (livecpk/<world>/common/etc/pesdb), 0 when it has none"""
+    try:
+        import fl26world
+        import mkworld as W
+        raw = fl26world.load(os.path.join(world_dir, "common", "etc", "pesdb"), "Team.bin")
+    except (OSError, ValueError, AssertionError, ImportError):
+        return 0
+    return len(raw) // W.T_REC
+
+
+def edit_without_world(world_dir):
+    """EDIT7 (01.12.2026, FL Testovi): the Edit save's path when it was made without the clubs of
+    the world in world_dir, else None. A world of more clubs than the EDIT file holds itself has the
+    rest in EDIT00000000.fl26x, which fl26edit writes at every save, the first one (Create Edit
+    Data) too. An Edit save without it, or with an older one, holds the game's clubs only: a club
+    the world added is not in its tables, and its manager neither, so the game's check before the
+    save (0x141ee85f0) refuses and Save in Edit goes back to the menu, nothing saved. Moved aside,
+    the game makes a new Edit save with every club of the world"""
+    f = edit_file()
+    try:
+        t = os.path.getmtime(f)
+    except OSError:
+        return None
+    try:
+        side = os.path.getmtime(f + ".fl26x")
+    except OSError:
+        side = None
+    if side is not None and side >= t - SIDE_LATE:
+        return None
+    return f if world_clubs(world_dir) > EDIT_OLD_PLACES else None
+
+
 def edit_aside(tag):
     """rename the Edit save to EDIT00000000.before-<tag>-<date>, kept next to it; returns the new
     name. Nothing is deleted: renaming it back brings the old Edit data back"""

@@ -5,6 +5,15 @@ released; until then this page only collects what is done and tested.
 
 ## Fixed
 
+- **Mod Studio now says when your Edit save was made without the world's clubs** (andfor88,
+  rin_10). Changing a club the world added in Edit mode and pressing Save went back to the menu
+  with nothing saved: the Edit save (EDIT00000000) had been made before the world, with the
+  game's clubs only, so the added club's manager was not in it and the game's own check before
+  the save refused. With a big world the clubs past the Edit save's own room are kept in
+  EDIT00000000.fl26x next to it; an Edit save without one (or with an older one) is now said after
+  Install mods and Build, and in the ready check, with Move the Edit save aside, whatever its age.
+  The game then makes a new Edit save with every club of the world, and Save works for every club.
+  Nothing is deleted. Unit test `tools/test_edit_file.py`; not yet checked in the game.
 - **Take out of the game and Play the original game also put your Edit data aside when each world
   does not keep its own careers** (sovamarlboro). The Edit data (EDIT00000000) holds the squads as
   they were when it was saved, and the game loads it over its own. With "each world its own Master

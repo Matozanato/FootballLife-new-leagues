@@ -904,6 +904,12 @@ def ready_check(game, world):
                     which.append("%s: %s" % (_(label), ", ".join(state[key])))
             out.append(("err", _("Mod Studio's modules are not all in place (%s): Home > Install now")
                         % "; ".join(which)))
+    from . import game as G
+    if G.edit_without_world(d):                      # EDIT7 (01.12.2026)
+        out.append(("warn", _("An Edit save made without this world's clubs is in the game's save folder (no "
+                              "EDIT00000000.fl26x next to it). In Edit mode a change to a club the world added is "
+                              "not saved: Save goes back to the menu. Move it aside: the game then makes a new Edit "
+                              "save with every club of the world.")))
     from . import installer as I
     if I.face_pack_missing(game.sider_dir):
         out.append(("warn", _("The face pack is missing: the new players will all have the same face. "

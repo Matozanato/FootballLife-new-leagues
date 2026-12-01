@@ -42,6 +42,36 @@ ok("... newer than `since`: not old", G.old_edit(old - 10) is None)
 name = G.edit_aside("w1")
 ok("moved aside next to it, nothing deleted", not os.path.exists(ef)
    and os.path.isfile(os.path.join(os.path.dirname(ef), name)) and name.startswith("EDIT00000000.before-w1-"))
+
+# EDIT7 (01.12.2026): an Edit save made without the world's clubs, whatever its age
+import mkworld as W
+world = os.path.join(T, "livecpk", "_FL26Megapack")
+db = os.path.join(world, "common", "etc", "pesdb")
+ok("no Edit save: nothing to say", G.edit_without_world(world) is None)
+with open(ef, "wb") as f:
+    f.write(b"edit of the game's clubs")
+ok("a world without a Team.bin: not said", G.edit_without_world(world) is None)
+os.makedirs(db)
+with open(os.path.join(db, "Team.bin"), "wb") as f:
+    f.write(bytes(W.T_REC * 5239))
+ok("a world of 5239 clubs counts 5239", G.world_clubs(world) == 5239)
+ok("Edit save without .fl26x, world of more than 749 clubs: found",
+   os.path.normcase(G.edit_without_world(world) or "") == os.path.normcase(ef))
+side = ef + ".fl26x"
+with open(side, "wb") as f:
+    f.write(b"our clubs")
+ok("with the .fl26x of the same save: fine", G.edit_without_world(world) is None)
+t = os.path.getmtime(ef)
+os.utime(side, (t - 3600, t - 3600))
+ok("with a .fl26x an hour older than the Edit save (saved without the module): found",
+   G.edit_without_world(world) is not None)
+os.utime(side, (t - 60, t - 60))
+ok("... a minute older (the same save): fine", G.edit_without_world(world) is None)
+os.remove(side)
+with open(os.path.join(db, "Team.bin"), "wb") as f:
+    f.write(bytes(W.T_REC * 749))
+ok("a world of 749 clubs fits the Edit save itself: no .fl26x needed", G.edit_without_world(world) is None)
+os.remove(ef)
 del os.environ["FL26_SAVE_ROOT"]
 ok("without FL26_SAVE_ROOT: the game's save folder", G.edit_file() == REAL)
 print("all %d checks passed" % N)

@@ -1,5 +1,6 @@
 {
  "text": {
+  "An Edit save made without this world's clubs is in the game's save folder (no EDIT00000000.fl26x next to it). In Edit mode a change to a club the world added is not saved: Save goes back to the menu. Move it aside: the game then makes a new Edit save with every club of the world.": "Le dossier de sauvegarde du jeu contient une sauvegarde Edit faite sans les clubs de ce monde (pas de EDIT00000000.fl26x à côté). En mode Edit, une modification d'un club ajouté par le monde n'est pas enregistrée : Enregistrer revient au menu. Mets-la de côté : le jeu crée alors une nouvelle sauvegarde Edit avec tous les clubs du monde.",
   "%s was not in the save folder any more, so it could not come back.": "%s n'était plus dans le dossier de sauvegarde, il n'a donc pas pu revenir.",
   "The Edit data saved meanwhile is kept as %s.": "Les données Edit enregistrées entre-temps sont conservées sous %s.",
   "Your Edit data of before stays aside (%s): another world is in the game now. Rename it back in the save folder when that world goes out.": "Tes données Edit d'avant restent de côté (%s) : un autre monde est dans le jeu maintenant. Redonne-leur leur nom dans le dossier de sauvegarde quand ce monde sortira.",

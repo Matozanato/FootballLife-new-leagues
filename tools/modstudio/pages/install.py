@@ -912,9 +912,16 @@ class Install(Page):
         updated, self.updating = getattr(self, "updating", False), False
         self.edit_check(w, updated)
 
-    def ask_edit(self, update):
+    def ask_edit(self, update, no_world=False):
         """B197's box: True to move the Edit save aside. An Update keeps it by default (review
-        17.11.2026: the box was not asked on an Update at all)"""
+        17.11.2026: the box was not asked on an Update at all). no_world: EDIT7's Edit save made
+        without the world's clubs (game.edit_without_world), whatever its age"""
+        if no_world:
+            return ask(self, "Move the Edit save aside",
+                       _("An Edit save made without this world's clubs is in the game's save folder (no "
+                         "EDIT00000000.fl26x next to it). In Edit mode a change to a club the world added is "
+                         "not saved: Save goes back to the menu. Move it aside: the game then makes a new Edit "
+                         "save with every club of the world.") + "\n\n" + _("Move the Edit save aside") + "?")
         if not update:
             return ask(self, "Move the Edit save aside",
                        _("An Edit save from before this install is in the game's save folder. Made for an older "
@@ -941,9 +948,11 @@ class Install(Page):
         a Build; a world zip said nothing. update: an Update -- the career goes on with that save"""
         from .. import game as G
         since = getattr(self, "t_install", None)
-        if not since or not G.old_edit(since - 5):
+        old = bool(since) and bool(G.old_edit(since - 5))
+        no_world = not old and bool(G.edit_without_world(os.path.join(self.app.game.livecpk_dir, w)))
+        if not old and not no_world:
             return
-        if not self.ask_edit(update):
+        if not self.ask_edit(update, no_world):
             return
         try:
             name = G.edit_aside(w)
