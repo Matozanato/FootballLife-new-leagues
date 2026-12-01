@@ -133,13 +133,20 @@ def offline():
     ok("2. without a game the slots are fl26slots' 362 (SLOT_BASE): the top band has none",
        W.SLOT_COUNT == W.SLOT_BASE == 362 and W.TOP_SLOT == {} and not any(r in W.DEFAULT_SLOT for r in W.TOP_IDS))
     W.set_slot_count(W.SLOT_MAX)            # the rest of the run: FL 2027 with its 465-slot fl26slots
-    ok("2. slots-wide: the top band has slots of its own, 920 -> 362 ... 1022 -> 464 (SLOT_COUNT 465)",
-       W.SLOT_COUNT == 465 and [W.DEFAULT_SLOT[r] for r in W.TOP_IDS] == list(range(362, 465))
-       and W.TOP_SLOT == {r: W.DEFAULT_SLOT[r] for r in W.TOP_IDS}
+    ok("2. slots-wide: the top band has slots of its own, 920 -> 362 ... 1021 -> 463 (SLOT_COUNT 465); "
+       "B521: 1022 none, its 464 is Virsliga's (394)",
+       W.SLOT_COUNT == 465 and [W.DEFAULT_SLOT[r] for r in W.TOP_IDS[:-1]] == list(range(362, 464))
+       and 1022 not in W.DEFAULT_SLOT and W.TOP_SLOT == {r: W.DEFAULT_SLOT[r] for r in W.TOP_IDS[:-1]}
        and max(W.DEFAULT_SLOT.values()) == W.SLOT_COUNT - 1)
-    ok("2. slots-wide: every id below the top band keeps the slot it had (0..361)",
-       all(s < 362 for r, s in W.DEFAULT_SLOT.items() if r not in W.TOP_BAND)
-       and [W.DEFAULT_SLOT[r] for r in W.SHARED_IDS] == [s for s in range(250, 362) if s != 257]
+    ok("2. B521: no league on slot 256, the game's own \"your club\" heading (394 -> 464, the id kept)",
+       W.HEADING_IDS == (394,) and W.DEFAULT_SLOT[394] == 464 and 256 not in W.DEFAULT_SLOT.values()
+       and W.SHARED_SLOT[394] == 256)
+    used = list(W.DEFAULT_SLOT.values())
+    ok("2. B521: slots-wide hands out no slot twice either", len([s for s in used if s not in shared_ok])
+       == len({s for s in used if s not in shared_ok}))
+    ok("2. slots-wide: every id below the top band keeps the slot it had (0..361), but 394",
+       all(s < 362 for r, s in W.DEFAULT_SLOT.items() if r not in W.TOP_BAND and r != 394)
+       and [W.DEFAULT_SLOT[r] for r in W.SHARED_IDS if r != 394] == [s for s in range(250, 362) if s not in (256, 257)]
        and [W.DEFAULT_SLOT[r] for r in W.EXTRA_IDS] == list(range(124, 182)))
     ok("2. the top band ranks after the whole band",
        max(W.id_rank(r) for r in W.LEAGUE_BAND) < min(W.id_rank(r) for r in W.TOP_IDS))

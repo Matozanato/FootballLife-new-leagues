@@ -5,6 +5,11 @@ released; until then this page only collects what is done and tested.
 
 ## Fixed
 
+- **Latvia's Virsliga gets its own place in Select Team and Edit** (FL27, GigaPack). In Edit > Teams and
+  in a tournament, choosing Latvia picked a club on its own (FK Auda) instead of showing the list: the
+  league sat on place 256, which FL 2027 also uses for a heading of its own. Build gives it place 464 now
+  (the league keeps its id). Build the world again. Unit test `tools/test_league_band.py`; not yet
+  checked in the game.
 - **A new player's look changed in Edit stays** (david83, FL27, GigaPack). A skin colour (or any
   other part of the look) set in Edit for a player of the world was gone in a new Master League:
   the new players' faces from the face pack were put over it again. Now a look changed in Edit is

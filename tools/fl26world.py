@@ -219,6 +219,16 @@ SLOT_BASE = 362         # fl26slots250 since B346, FL26's copy still
 SLOT_MAX = TOP_SLOT_FROM + len(TOP_IDS)      # 465: fl26slots250.fl27.lua (mkslots.py 465), comptab / editlist NSLOTS
 SLOT_COUNT = SLOT_BASE
 TOP_SLOT = {}
+# B521 (01.12.): slot 256 is the game's own pseudo heading too. FL 2027's Select Team / Edit team list
+# (0x140c95a10) takes a heading 0x100 for "your club" and picks the team at 0x14351ae2c at once,
+# without a list (0x140c95aad); the heading loop (0x140c9499c) and the list refresh (0x140c96415)
+# skip it. Virsliga (id 394) sat there: Edit and the tournament picked a club on their own. With
+# the 465 slots of FL 2027's fl26slots the id on 256 takes the last top slot, 464, instead, and the
+# top id on 464 (1022, the 482nd league: no world comes near it) has none. The id stays the same,
+# so the ledger keeps it; with fewer slots (FL26's 362) nothing changes. mato 01.12.: new slot.
+GAME_HEADING_SLOT = 256
+HEADING_IDS = tuple(r for r, s in SHARED_SLOT.items() if s == GAME_HEADING_SLOT)    # (394,)
+HEADING_MOVED_SLOT = SLOT_MAX - 1                                                    # 464
 
 
 def set_slot_count(n):
@@ -228,8 +238,12 @@ def set_slot_count(n):
     for r in TOP_SLOT:
         DEFAULT_SLOT.pop(r, None)
     SLOT_COUNT = max(SLOT_BASE, min(int(n), SLOT_MAX))
-    TOP_SLOT = {r: TOP_SLOT_FROM + i for i, r in enumerate(TOP_IDS) if TOP_SLOT_FROM + i < SLOT_COUNT}
+    moved = SLOT_COUNT > HEADING_MOVED_SLOT
+    TOP_SLOT = {r: TOP_SLOT_FROM + i for i, r in enumerate(TOP_IDS)
+                if TOP_SLOT_FROM + i < SLOT_COUNT and not (moved and TOP_SLOT_FROM + i == HEADING_MOVED_SLOT)}
     DEFAULT_SLOT.update(TOP_SLOT)
+    for r in HEADING_IDS:
+        DEFAULT_SLOT[r] = HEADING_MOVED_SLOT if moved else SHARED_SLOT[r]
     return TOP_SLOT
 
 
