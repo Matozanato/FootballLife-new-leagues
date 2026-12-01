@@ -1,5 +1,6 @@
 {
  "text": {
+  "map_teams.txt of your stadium pack has %(n)d broken line(s), the first is line %(line)d: Stadium Server can stop at one, and then no club gets its stadium. Mod Studio does not change your lines: put them right in a text editor.": "Le map_teams.txt de votre pack de stades a %(n)d ligne(s) cassée(s), la première est la ligne %(line)d : Stadium Server peut s'arrêter sur l'une d'elles, et alors aucun club n'a son stade. Mod Studio ne modifie pas vos lignes : corrigez-les dans un éditeur de texte.",
   "Modern CONMEBOL places go with these leagues: Build will not start until other South American leagues or countries get them (Cups > Continental > CONMEBOL > Qualification).": "Des places des compétitions modernes de la CONMEBOL partent avec ces ligues : la construction ne démarrera pas tant que d'autres ligues ou pays sud-américains ne les auront pas reçues (Coupes > Continental > CONMEBOL > Qualifications).",
   "Left": "Gauche",
   "Right": "Droit",
@@ -4047,6 +4048,34 @@
   [
    "(?m)^version (.+) of (.+) \\((.+)\\) has (\\d+)% of this recipe's leagues and (\\d+)% of its clubs: set the recipe's id_lineage to (\\S+) if it is that world, or give this world another name$",
    "la version \\1 de \\2 (\\3) a \\4 % des ligues de cette recette et \\5 % de ses clubs : mettez id_lineage de la recette à \\6 si c'est ce monde, ou donnez un autre nom à ce monde"
+  ],
+  [
+   "^WARNING: map_teams\\.txt line (\\d+) is broken -- no team id and comma at its start \\(the end of the line above it\\?\\): (.*)$",
+   "ATTENTION : map_teams.txt, ligne \\1 cassée -- pas d'id d'équipe ni de virgule au début (la fin de la ligne du dessus ?) : \\2"
+  ],
+  [
+   "^WARNING: map_teams\\.txt line (\\d+) is broken -- (\\d+) parts, not 4 \\(team id, slot, stadium name, folder\\) -- a line broken in two\\?: (.*)$",
+   "ATTENTION : map_teams.txt, ligne \\1 cassée -- \\2 parties, pas 4 (id d'équipe, slot, nom du stade, dossier) -- une ligne coupée en deux ? : \\3"
+  ],
+  [
+   "^WARNING: map_teams\\.txt line (\\d+) is broken -- (\\d+) parts, not 4 \\(team id, slot, stadium name, folder\\) -- two lines joined, or a comma in the name\\?: (.*)$",
+   "ATTENTION : map_teams.txt, ligne \\1 cassée -- \\2 parties, pas 4 (id d'équipe, slot, nom du stade, dossier) -- deux lignes collées, ou une virgule dans le nom ? : \\3"
+  ],
+  [
+   "^WARNING: map_teams\\.txt line (\\d+) is broken -- the slot '(.*?)' is not a number: (.*)$",
+   "ATTENTION : map_teams.txt, ligne \\1 cassée -- le slot '\\2' n'est pas un nombre : \\3"
+  ],
+  [
+   "^WARNING: map_teams\\.txt line (\\d+) is broken -- no stadium folder: (.*)$",
+   "ATTENTION : map_teams.txt, ligne \\1 cassée -- pas de dossier de stade : \\2"
+  ],
+  [
+   "^  \\.\\.\\. and (\\d+) more broken line\\(s\\)$",
+   "  ... et \\1 autre(s) ligne(s) cassée(s)"
+  ],
+  [
+   "^  Stadium Server can stop at a broken line of map_teams\\.txt, and then no club gets its stadium\\. Mod Studio does not change your lines: put them right or take them out \\((.+)\\)$",
+   "  Stadium Server peut s'arrêter sur une ligne cassée de map_teams.txt, et alors aucun club n'a son stade. Mod Studio ne modifie pas vos lignes : corrigez-les ou supprimez-les (\\1)"
   ]
  ]
 }

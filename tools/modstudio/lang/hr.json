@@ -1,5 +1,6 @@
 {
  "text": {
+  "map_teams.txt of your stadium pack has %(n)d broken line(s), the first is line %(line)d: Stadium Server can stop at one, and then no club gets its stadium. Mod Studio does not change your lines: put them right in a text editor.": "map_teams.txt tvog paketa stadiona ima %(n)d pokvarenih redaka, prvi je redak %(line)d: Stadium Server može stati na jednom od njih, i tada nijedan klub ne dobije svoj stadion. Mod Studio ne mijenja tvoje retke: ispravi ih u uređivaču teksta.",
   "Modern CONMEBOL places go with these leagues: Build will not start until other South American leagues or countries get them (Cups > Continental > CONMEBOL > Qualification).": "S ovim ligama odlaze mjesta u modernim natjecanjima CONMEBOL-a: Gradnja neće krenuti dok ih ne dobiju druge južnoameričke lige ili zemlje (Kupovi > Continental > CONMEBOL > Kvalifikacije).",
   "Left": "Lijeva",
   "Right": "Desna",
@@ -4039,6 +4040,34 @@
   [
    "(?m)^version (.+) of (.+) \\((.+)\\) has (\\d+)% of this recipe's leagues and (\\d+)% of its clubs: set the recipe's id_lineage to (\\S+) if it is that world, or give this world another name$",
    "verzija \\1 svijeta \\2 (\\3) ima \\4% liga ovog recepta i \\5% njegovih klubova: postavi id_lineage recepta na \\6 ako je to taj svijet, ili daj ovom svijetu drugo ime"
+  ],
+  [
+   "^WARNING: map_teams\\.txt line (\\d+) is broken -- no team id and comma at its start \\(the end of the line above it\\?\\): (.*)$",
+   "UPOZORENJE: map_teams.txt, redak \\1 je pokvaren -- na početku nema ID-a kluba i zareza (kraj retka iznad?): \\2"
+  ],
+  [
+   "^WARNING: map_teams\\.txt line (\\d+) is broken -- (\\d+) parts, not 4 \\(team id, slot, stadium name, folder\\) -- a line broken in two\\?: (.*)$",
+   "UPOZORENJE: map_teams.txt, redak \\1 je pokvaren -- \\2 dijela umjesto 4 (ID kluba, slot, ime stadiona, mapa) -- redak razlomljen na dva?: \\3"
+  ],
+  [
+   "^WARNING: map_teams\\.txt line (\\d+) is broken -- (\\d+) parts, not 4 \\(team id, slot, stadium name, folder\\) -- two lines joined, or a comma in the name\\?: (.*)$",
+   "UPOZORENJE: map_teams.txt, redak \\1 je pokvaren -- \\2 dijelova umjesto 4 (ID kluba, slot, ime stadiona, mapa) -- dva retka spojena ili zarez u imenu?: \\3"
+  ],
+  [
+   "^WARNING: map_teams\\.txt line (\\d+) is broken -- the slot '(.*?)' is not a number: (.*)$",
+   "UPOZORENJE: map_teams.txt, redak \\1 je pokvaren -- slot '\\2' nije broj: \\3"
+  ],
+  [
+   "^WARNING: map_teams\\.txt line (\\d+) is broken -- no stadium folder: (.*)$",
+   "UPOZORENJE: map_teams.txt, redak \\1 je pokvaren -- nema mape stadiona: \\2"
+  ],
+  [
+   "^  \\.\\.\\. and (\\d+) more broken line\\(s\\)$",
+   "  ... i još \\1 pokvarenih redaka"
+  ],
+  [
+   "^  Stadium Server can stop at a broken line of map_teams\\.txt, and then no club gets its stadium\\. Mod Studio does not change your lines: put them right or take them out \\((.+)\\)$",
+   "  Stadium Server može stati na pokvarenom retku map_teams.txt, i tada nijedan klub ne dobije svoj stadion. Mod Studio ne mijenja tvoje retke: ispravi ih ili ih makni (\\1)"
   ]
  ]
 }

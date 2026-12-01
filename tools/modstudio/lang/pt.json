@@ -1,5 +1,6 @@
 {
  "text": {
+  "map_teams.txt of your stadium pack has %(n)d broken line(s), the first is line %(line)d: Stadium Server can stop at one, and then no club gets its stadium. Mod Studio does not change your lines: put them right in a text editor.": "O map_teams.txt do seu pack de estádios tem %(n)d linha(s) quebrada(s), a primeira é a linha %(line)d: o Stadium Server pode parar numa delas, e então nenhum clube tem seu estádio. O Mod Studio não altera suas linhas: corrija-as num editor de texto.",
   "Modern CONMEBOL places go with these leagues: Build will not start until other South American leagues or countries get them (Cups > Continental > CONMEBOL > Qualification).": "Vagas das competições modernas da CONMEBOL saem com estes campeonatos: a construção não começa até que outros campeonatos ou países sul-americanos as recebam (Copas > Continental > CONMEBOL > Classificação).",
   "Left": "Esquerdo",
   "Right": "Direito",
@@ -4048,6 +4049,34 @@
   [
    "(?m)^version (.+) of (.+) \\((.+)\\) has (\\d+)% of this recipe's leagues and (\\d+)% of its clubs: set the recipe's id_lineage to (\\S+) if it is that world, or give this world another name$",
    "a versão \\1 de \\2 (\\3) tem \\4% das ligas desta receita e \\5% dos clubes: ponha id_lineage da receita em \\6 se for esse mundo, ou dê outro nome a este mundo"
+  ],
+  [
+   "^WARNING: map_teams\\.txt line (\\d+) is broken -- no team id and comma at its start \\(the end of the line above it\\?\\): (.*)$",
+   "AVISO: map_teams.txt, linha \\1 quebrada -- não começa com um id de time e uma vírgula (o fim da linha de cima?): \\2"
+  ],
+  [
+   "^WARNING: map_teams\\.txt line (\\d+) is broken -- (\\d+) parts, not 4 \\(team id, slot, stadium name, folder\\) -- a line broken in two\\?: (.*)$",
+   "AVISO: map_teams.txt, linha \\1 quebrada -- \\2 partes, não 4 (id do time, slot, nome do estádio, pasta) -- uma linha partida em duas?: \\3"
+  ],
+  [
+   "^WARNING: map_teams\\.txt line (\\d+) is broken -- (\\d+) parts, not 4 \\(team id, slot, stadium name, folder\\) -- two lines joined, or a comma in the name\\?: (.*)$",
+   "AVISO: map_teams.txt, linha \\1 quebrada -- \\2 partes, não 4 (id do time, slot, nome do estádio, pasta) -- duas linhas juntas, ou uma vírgula no nome?: \\3"
+  ],
+  [
+   "^WARNING: map_teams\\.txt line (\\d+) is broken -- the slot '(.*?)' is not a number: (.*)$",
+   "AVISO: map_teams.txt, linha \\1 quebrada -- o slot '\\2' não é um número: \\3"
+  ],
+  [
+   "^WARNING: map_teams\\.txt line (\\d+) is broken -- no stadium folder: (.*)$",
+   "AVISO: map_teams.txt, linha \\1 quebrada -- sem pasta de estádio: \\2"
+  ],
+  [
+   "^  \\.\\.\\. and (\\d+) more broken line\\(s\\)$",
+   "  ... e mais \\1 linha(s) quebrada(s)"
+  ],
+  [
+   "^  Stadium Server can stop at a broken line of map_teams\\.txt, and then no club gets its stadium\\. Mod Studio does not change your lines: put them right or take them out \\((.+)\\)$",
+   "  O Stadium Server pode parar numa linha quebrada do map_teams.txt, e então nenhum clube tem seu estádio. O Mod Studio não altera suas linhas: corrija-as ou remova-as (\\1)"
   ]
  ]
 }

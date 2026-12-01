@@ -96,6 +96,13 @@ released; until then this page only collects what is done and tested.
   their Libertadores and Sudamericana places first, and says Build will not start until other
   South American leagues or countries get them (Cups > Continental > CONMEBOL > Qualification).
   Unit test `tools/test_b537_remove_conmebol.py`; not yet checked in the game.
+- **Broken lines in Stadium Server's `map_teams.txt` are now said, not left silent.** A
+  `map_teams.txt` with lines broken in two or joined into one (for example after a stadium pack
+  was run through a translator) can stop Stadium Server, and then no club gets its stadium. Build
+  and install and Put in the game now write each such line in the log ("map_teams.txt line N is
+  broken -- why: the line"), and the Stadiums page (Your world's clubs) says how many there are and
+  which is the first. Mod Studio does not change your lines; put them right in a text editor.
+  Unit test `tools/test_map_teams_broken.py`; not yet checked in the game.
 
 ## Faster
 

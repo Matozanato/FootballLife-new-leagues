@@ -32,6 +32,7 @@ class WorldClubs(QWidget):
         super().__init__()
         self.app = app
         self.world = self.pl = self.lib = None
+        self.broken = []                         # lbstadiums.broken_lines of the pack's map_teams.txt
         self.edits, self.saved, self.auto = {}, {}, set()      # stadium pack: picks, as saved, proposed
         self.game, self.game_was = {}, {}                     # game stadiums: now, in Team.bin
         self.hand, self.hand_saved = {}, {}                   # chosen by hand
@@ -167,9 +168,12 @@ class WorldClubs(QWidget):
     def own_lines(self):
         """{team id: stadium name} of the lines of the stadium pack itself (not ours) in map_teams.txt"""
         out = {}
+        self.broken = []
         if not self.lib:
             return out
-        for line in L.read(os.path.join(self.lib, L.FILE))[0]:
+        lines = L.read(os.path.join(self.lib, L.FILE))[0]
+        self.broken = L.broken_lines(lines)          # tzd9: said under the table, never changed
+        for line in lines:
             m = L.LINE.match(line)
             if m and not m.group(1) and L.TAG not in line:
                 parts = [x.strip() for x in line.split("#")[0].split(",")]
@@ -228,7 +232,12 @@ class WorldClubs(QWidget):
             msg += " " + _("%d of the %d stadiums of the stadium pack the world names are in yours.") % (have, n)
         if self.changed():
             msg += " " + _("Changes not saved yet.")
-        self.say(msg, theme.WARN if self.changed() else None)
+        if self.broken:
+            msg += " " + _("map_teams.txt of your stadium pack has %(n)d broken line(s), the first is line %(line)d: "
+                           "Stadium Server can stop at one, and then no club gets its stadium. Mod Studio does not "
+                           "change your lines: put them right in a text editor.") % {
+                               "n": len(self.broken), "line": self.broken[0][0]}
+        self.say(msg, theme.WARN if self.changed() or self.broken else None)
 
     def selected(self):
         return [it.data(0, TID) for it in self.tree.selectedItems()]
