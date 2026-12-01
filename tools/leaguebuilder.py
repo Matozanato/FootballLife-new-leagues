@@ -8863,7 +8863,7 @@ def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=
     import lbtrophies
     lbtrophies.build(pl, tmp, db, log, siderdir.find(game), out)   # FL 2027: variants too
     log("  " + worldgame.stamp(tmp, game_name(game)))   # what Install mods and fl26gameguard.lua read (07.11.)
-    write_input(tmp, key, pl, base, key_nk, key_ns)   # an edit of pictures, kits or stadiums alone next time redoes just those
+    write_input(tmp, key, pl, base, key_nk, key_ns, third_state(pl, game))   # an edit of pictures, kits or stadiums alone next time redoes just those
     md5s = {}
     hashes = write_manifest(tmp, known, md5s)   # before keep_added: what this Build wrote, not what it kept
     if os.path.exists(out):
@@ -9249,14 +9249,16 @@ def _job_sources(jobs):
     return out
 
 
-def write_input(root, key, pl, base, key_nokits=None, key_nostadiums=None):
+def write_input(root, key, pl, base, key_nokits=None, key_nostadiums=None, nothird=None):
     """the record pictures_only reads: the key of the plan Build was given, and the picture jobs
     of the plan it made (picture_jobs needs the clubs' ids). "gone": the files of the pictures whose
     source is not on this PC: the world keeps its own there (keep_added), which a job does not draw.
     B239 (jibibi 25.10.): the Modpack's recipe holds logo paths of the PC it was made on, and with
     no record at all every Build of it was a full one (10 minutes for one new crest).
     "code": the Build's code stamp, "stats": each picture file's size and time, by which the next
-    Build tells the pictures still as this one left them without reading them (drawn_before)"""
+    Build tells the pictures still as this one left them without reading them (drawn_before).
+    "nothird": the clubs lent no third kit (third_state), which hangs on the kit folders, not on the
+    recipe: pictures_only makes the kits again when it is not the same any more"""
     gone = set()
     jobs, _flags, _n = picture_jobs(pl, base, lambda *a: None, gone)
     stats = {}
@@ -9269,7 +9271,8 @@ def write_input(root, key, pl, base, key_nokits=None, key_nostadiums=None):
     with open(os.path.join(root, INPUT), "w", encoding="utf-8", newline="\n") as f:
         json.dump({"format": INPUT_FORMAT, "key": key, "key_nokits": key_nokits,
                    "key_nostadiums": key_nostadiums, "code": code_stamp(),
-                   "jobs": sigs, "gone": sorted(gone), "stats": stats, "src": _job_sources(jobs)}, f)
+                   "jobs": sigs, "gone": sorted(gone), "stats": stats, "src": _job_sources(jobs),
+                   "nothird": nothird}, f)
 
 
 def carry_pictures(src, dst):
@@ -9329,6 +9332,16 @@ def pictures_only(pl, base, game, out, key, log=print, key_nokits=None, key_nost
     conf_logos_kept(built, out)
     if kits and not carry_kits(pl, built):
         return full("the leagues are not the last Build's")
+    # tkkenny 30.11.2026 (Europack, ModStudio 0.4.1): his own kit lines of p1 and p2 for the Albanian
+    # clubs, the world's folders of them deleted, then a Build -- "only pictures changed", the kit
+    # definitions not made again, and the home club still offered Granada's kit as its third. Which
+    # clubs are lent no third (no_third) hangs on the kit folders and map.txt, not on the recipe the
+    # key is made of: when it is not the last Build's, the kits are made again (not a full Build)
+    nothird = third_state(built, game)
+    if not kits and nothird != (last.get("nothird") or []):
+        kits = True
+        log("kits: made again -- the clubs with no third kit of their own are not the last Build's "
+            "(kit lines of your own in map.txt, or their folders, changed)")
     if stads:
         stads = carry_stadiums(pl, built, out, base)
         if isinstance(stads, str):
@@ -9410,7 +9423,7 @@ def pictures_only(pl, base, game, out, key, log=print, key_nokits=None, key_nost
         f.write(json.dumps(built))           # the C encoder (no indent), as Build writes it
     with open(os.path.join(out, MANIFEST), "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(r + ("\t" + h if h else "") for r, h in sorted(ours.items())) + "\n")
-    write_input(out, key, built, base, key_nokits, key_nostadiums)
+    write_input(out, key, built, base, key_nokits, key_nostadiums, nothird)
     worldgame.stamp(out, game_name(game))  # a world built before 07.11. gets its game line too
     if os.path.exists(os.path.join(out, ".modstudio")):
         os.remove(os.path.join(out, ".modstudio"))
@@ -12080,7 +12093,7 @@ def build_kits(pl, root, base, game=None, log=print, team_bin=None, same=None):
         args += ["--textures", os.path.join(t, KIT_TEXTURES)]
     # B506: the clubs with Kit Server kits wear them in the menus too, not only from the first match
     real = {t_: d for t_, d in real_kit_folders(pl, game).items() if t_ in set(ours)}
-    nothird = no_third(pl, ours, real, game)
+    nothird = no_third(pl, ours, real, game)     # third_state's, which pictures_only compares
     if nothird:
         args += ["--no-third", ",".join(map(str, sorted(nothird)))]
     rj = dj = None
@@ -12241,6 +12254,18 @@ def no_third(pl, ours, real, game=None):
         if have and not any(has_third(d) for d in have):
             out.add(tid)
     return out
+
+
+def third_state(pl, game=None):
+    """sorted ids of the clubs build_kits lends no third kit (no_third, the same real folders), []
+    for plain kits or no clubs of ours: what write_input keeps and pictures_only compares"""
+    if pl.get("editable_kits"):
+        return []
+    ours = our_clubs(pl)
+    if not ours:
+        return []
+    real = {t_: d for t_, d in real_kit_folders(pl, game).items() if t_ in set(ours)}
+    return sorted(no_third(pl, ours, real, game))
 
 
 def real_kit_folders(pl, game=None):
