@@ -36,7 +36,7 @@ def main(base):
     print("accepted: February-December + national cup + super cup")
 
     # 2b. Build's summary dates it as dates_lines() does: the end of January (JAPAN_SUPER_CUP,
-    #     day 30), not "follows BELGIUM_SUPER_CUP" (the August-May one's)
+    #     day 27, before the transfer deadline), not "follows BELGIUM_SUPER_CUP" (the August-May one's)
     text = [l for l in B.describe(pl).splitlines() if "super cup, the champion" in l]
     assert len(text) == 1 and B.CALENDAR_SUPER_DATE_LIKE in text[0] and "end of January" in text[0]         and B.SUPER_CUP_LIKE not in text[0], text
     aug = recipe(cup=True, supercup=True)

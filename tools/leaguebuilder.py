@@ -101,7 +101,8 @@ which league sits above -- and nothing about ids:
               fl26swiss.dll runs the Liga FUTVE's) the top division plays the Apertura from February
               to May and the Clausura from late July to October, each with its play-off and final,
               the grand final in December, the cup's rounds on Wednesdays through the year and the
-              super cup at the end of January (cal_layout: clear of the national teams' windows,
+              super cup on 28 January, before the transfer deadline (cal_layout: clear of
+              the transfer deadline (day 30), the national teams' windows,
               the Libertadores and the Club World Cup, CAL_GAP days from them and CAL_SPACE from
               each other)
   places_order  optional, "table" (the default) or "finals": the league's continental places
@@ -716,7 +717,13 @@ SUPER_CUP_LIKE = "BELGIUM_SUPER_CUP"      # two clubs, one match, a European dat
 CALENDAR_CUP_DATE_LIKE = "ENGLAND_D1_CUP"
 CALENDAR_CUP_DATE_DAYS = (65, 107, 149, 191, 233, 275, 317)
 CALENDAR_SUPER_DATE_LIKE = "JAPAN_SUPER_CUP"
-CALENDAR_SUPER_DATE_DAYS = (30,)
+# f1[0] (luiggilml, 29.11., FL27, a January-December Peru): the super cup on day 30 (31 January) is
+# the winter transfer deadline (fl26compcache.c: the deadline's per-player scan runs on day 30); a
+# negotiation put the player into the super cup and the match came again until the day ended. No
+# super cup of ours on it: 28 January (a Wednesday), two days after the modern Libertadores phase 2
+# (CAL_MODERN_CONMEBOL 25, CAL_GAP), six before its next day (CAL_LIBERTADORES 34).
+TRANSFER_DEADLINE_DAY = 30
+CALENDAR_SUPER_DATE_DAYS = (27,)
 # A January-December Apertura/Clausura league ("season": "calendar" with "apertura"; fase 6, the
 # Liga FUTVE's calendar of phase 4): the days the game's own calendar keeps busy, as fl26swiss's clash
 # report read them in FL26 (31.10.): the national teams' windows, the summer tournaments' block, the
@@ -745,8 +752,9 @@ CAL_SAT, CAL_WED = 2, 6                   # day % 7 of a Saturday and a Wednesda
 # where each piece may go: the Apertura from the day the season lets our leagues in (41: fl26join
 # registers a January-December league of ours then) to May, its play-off after it; the Clausura after
 # the summer tournaments, its play-off and the grand final before the Club World Cup; the cup's rounds
-# on Wednesdays through the year; the super cup at the end of January
-CAL_SPANS = {"apertura": (44, 131), "clausura": (205, 292), "end": 346, "cup": (60, 300), "supercup": (30,)}
+# on Wednesdays through the year; the super cup at the end of January, before the transfer deadline
+CAL_SPANS = {"apertura": (44, 131), "clausura": (205, 292), "end": 346, "cup": (60, 300),
+             "supercup": CALENDAR_SUPER_DATE_DAYS}
 CAL_KEYS = ("apertura", "clausura", "groups_apertura", "final_apertura", "groups_clausura", "final_clausura",
             "grand_final", "cup", "supercup")
 LIBQ_ROOM = 6                             # Libertadores qualifying: 8 places, fl26swiss keeps 2 of the game's
@@ -6205,7 +6213,9 @@ def cal_layout(name, n, cup_rounds, gf_legs, supercup, modern, manual=None):
         raise BuildError("%s: no calendar_days %s -- this league has %s" % (name, ", ".join(bad), ", ".join(want)))
     if modern is True:
         modern = CAL_MODERN_CONMEBOL
-    busy = set(CAL_WINDOWS) | set(CAL_LIBERTADORES) | set(CAL_CLUB_WORLD_CUP) | set(modern or ())
+    # the transfer deadline too (f1[0]): only the super cup is laid that early
+    busy = (set(CAL_WINDOWS) | set(CAL_LIBERTADORES) | set(CAL_CLUB_WORLD_CUP) | set(modern or ())
+            | {TRANSFER_DEADLINE_DAY})
     out, own = {}, set()
     for k, v in manual.items():
         try:
@@ -11336,7 +11346,9 @@ def national_cups(pl, root, db, log=print):
                 % (c["super"], cids[0], regs[0], SUPER_CUP_LIKE))
 
 
-CALENDAR_SUPER_TRY = (30, 27, 24, 21, 18)  # the end of January, then a few days earlier at a time
+# the end of January (not the transfer deadline, TRANSFER_DEADLINE_DAY: f1[0]), then a few days
+# earlier at a time
+CALENDAR_SUPER_TRY = (27, 24, 21, 18)
 CALENDAR_SUPER_GAP = 3                      # days clear of the country's own cup either side
 
 
@@ -11345,7 +11357,8 @@ def calendar_super_day(region, db, log=print):
     day 30 (31 January), and Copa Chile plays its second round on days 30-31: the champion played
     the super cup and a cup leg on two days running. The first day of CALENDAR_SUPER_TRY with no
     cup of the region's (the dates the exe ships, as cupdays_lines reads them) closer than
-    CALENDAR_SUPER_GAP days; day 30 when the exe cannot be read"""
+    CALENDAR_SUPER_GAP days; CALENDAR_SUPER_DATE_DAYS when the exe cannot be read. Never
+    TRANSFER_DEADLINE_DAY (f1[0]: the match came again until the day ended)"""
     try:
         import caltab
         img = caltab.Image()

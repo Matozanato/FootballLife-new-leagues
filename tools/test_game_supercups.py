@@ -95,7 +95,7 @@ def main(base):
             assert want in dates, "%s: %r not in %r" % (s["name"], want, dates)
             assert not s["calendar"] or all(int(d) <= 45 for d in days.split(",")), days   # January / early February
         # B198 (antonimus, 22.10.): Copa Chile's second round is on days 30-31; the super cup kept
-        # off it (the exe's dates: without the game at hand the old day 30 stays)
+        # off it (the exe's dates: without the game at hand day 27, CALENDAR_SUPER_DATE_DAYS)
         chile = sup[CHILE]
         try:
             import caltab
@@ -105,7 +105,7 @@ def main(base):
             have_exe = False
         if have_exe:
             # clear of Copa Chile's days in the exe at hand: FL26's second round is on days 30-31,
-            # FL27's Copa Chile starts on day 48 (07.11.), so there day 30 is the right one
+            # FL27's Copa Chile starts on day 48 (07.11.), so there day 27 (never 30, the deadline)
             img = caltab.Image()
             cs, idc = caltab.cases(img), caltab.id_case(img)
             c = idc.get(chile["cup"])

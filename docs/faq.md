@@ -307,7 +307,10 @@ December, drawn at random, the league's clubs with the byes. **Super cup** is th
 too, only for countries where the game has none (Brazil, Chile, Scotland, Greece, the USA): the
 champion against the cup winner, in late July, or at the end of January, after the season, in a
 country that plays February to December (Brazil, Chile, the USA). That one needs at least one new
-league in the world.
+league in the world. Since 0.5.0 no super cup of a February-December (or January-December) league
+is played on 31 January, the last day of the winter transfer window (a transfer talk on that day
+made the match come again): it is on 28 January, or a few days off it when another match of the
+country's is then.
 Each of the two takes its own **Logo** in that window.
 
 ### Can I change the European places of the Premier League, LaLiga ...?
