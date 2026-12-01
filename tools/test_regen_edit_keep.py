@@ -92,14 +92,110 @@ def move_block(w):
     struct.pack_into("<Q", w.owner, 0x48, ctypes.addressof(nb))
 
 
-def file_ids(path):
+def file_rows(path):
+    """id -> (hash, pack face it was over or None, the 56 bytes or None)"""
     out = {}
     if os.path.exists(path):
         for l in open(path, encoding="latin-1"):
             if l.strip() and not l.startswith("#"):
-                a, b = l.split()
-                out[int(a)] = int(b, 16)
+                f = l.split()
+                out[int(f[0])] = (int(f[1], 16), int(f[2]) if len(f) > 2 else None,
+                                  bytes.fromhex(f[3]) if len(f) > 3 else None)
     return out
+
+
+def file_ids(path):
+    return {k: v[0] for k, v in file_rows(path).items()}
+
+
+def syn(D, pid):
+    D.fl26_regen_test_syn.restype = ctypes.c_void_p
+    D.fl26_regen_test_syn.argtypes = [ctypes.c_uint32]
+    return D.fl26_regen_test_syn(pid)
+
+
+def syn_data(D, pid):
+    a = syn(D, pid)
+    return ctypes.string_at(a + tp.APP_DATA, tp.APP_LEN) if a else None
+
+
+def syn_skin(D, pid, skin):
+    b = ctypes.c_uint8.from_address(syn(D, pid) + tp.APP_DATA + SKIN)
+    b.value = (b.value & ~7) | skin
+
+
+def f57b(D, w, edits, P, pick, load):
+    """SKIN2 01.12. (k050j/EDIT4/rezultati_skin2.md): wrapped, the GigaPack's new players have no
+    table record at all ("faces pass (0 records)"); Edit writes the look into the record the
+    lookups answer (g_syn), and the next list (a new Master League) made it from the pack face again"""
+    pid = 97620
+    ok("f57b: 97620 has no record of his own", rec_off(w, pid) is None)
+    ok("f57b: the lookups answer his pack face", syn_data(D, pid) == P(pid))
+    sk = 1 if (P(pid)[SKIN] & 7) != 1 else 2
+    syn_skin(D, pid, sk)
+    S1 = syn_data(D, pid)
+    w.pass_()
+    lines = drain(D)
+    ok("f57b: Edit's look in that record: one line says it is kept (%s)" % lines,
+       ["faces: player 97620 was changed in Edit (skin %d, the pack face's %d): his look is kept"
+        % (sk, P(pid)[SKIN] & 7)] == [l for l in lines if "changed in Edit" in l])
+    ok("f57b: ... the record still his", syn_data(D, pid) == S1)
+    ok("f57b: ... the file has his hash, his pack face and the 56 bytes",
+       file_rows(edits).get(pid) == (fnv(S1), pick[pid], S1))
+    w.pass_()
+    ok("f57b: the next pass: nothing said", not [l for l in drain(D) if "Edit" in l or "at once" in l])
+    move_block(w)                                    # the new Master League: the list made again
+    w.pass_()
+    drain(D)
+    ok("f57b: a new Master League (the list made again): his look, not the pack face", syn_data(D, pid) == S1)
+    ok("f57b: ... the others past the table: the pack face",
+       all(syn_data(D, p) == P(p) for p in (97621, 97650, 97699)))
+    # a restart: the file read, the list made from it
+    rows = file_rows(edits)
+    D3, w3, nk = load(True, edits)
+    ok("f57b: restart: every row of the file read (%d)" % nk, nk == len(rows) and pid in rows)
+    w3.pass_()
+    drain(D3)
+    ok("f57b: restart: his look", syn_data(D3, pid) == S1)
+    ok("f57b: restart: the others the pack face", all(syn_data(D3, p) == P(p) for p in (97621, 97650, 97699)))
+    # changed back in Edit to the pack face: the file follows
+    S2 = bytes(P(pid))
+    ctypes.memmove(syn(D3, pid) + tp.APP_DATA, S2, tp.APP_LEN)
+    w3.pass_()
+    drain(D3)
+    ok("f57b: set back to the pack face in Edit: kept as that", file_rows(edits)[pid] == (fnv(S2), pick[pid], S2))
+    ctypes.memmove(syn(D3, pid) + tp.APP_DATA, S1, tp.APP_LEN)
+    w3.pass_()
+    drain(D3)
+    ok("f57b: and again the changed one", file_rows(edits)[pid] == (fnv(S1), pick[pid], S1))
+    # more than 64 at once: no hand at work -- made again (his kept look stays his)
+    many = [p for p in range(97620, 97700)]
+    for p in many:
+        syn_skin(D3, p, 1 if (syn_data(D3, p)[SKIN] & 7) != 1 else 2)
+    w3.pass_()
+    lines = drain(D3)
+    ok("f57b: %d changed at once: one line, not Edit (%s)" % (len(many), lines[:2]),
+       any("%d new players' looks (past the table) changed at once -- not Edit" % len(many) in l for l in lines)
+       and not [l for l in lines if "his look is kept" in l])
+    ok("f57b: ... every one made again, his from the kept look",
+       syn_data(D3, pid) == S1 and all(syn_data(D3, p) == P(p) for p in many if p != pid))
+    # another world: his pack face is another -> the kept look is not his
+    txt = open(edits, encoding="latin-1").read().splitlines()
+    other = (pick[pid] + 1) % 200
+    txt = [(" ".join([l.split()[0], l.split()[1], str(other), l.split()[3]]) if l.startswith("%d " % pid) else l)
+           for l in txt]
+    open(edits, "w", encoding="latin-1", newline="\n").write("\n".join(txt) + "\n")
+    D4, w4, nk = load(True, edits)
+    w4.pass_()
+    drain(D4)
+    ok("f57b: the file's look was over another pack face (another world): the pack face",
+       syn_data(D4, pid) == P(pid))
+    # an old file (id and hash only, as eb51326c wrote it): read, no look made from it
+    open(edits, "w", encoding="latin-1", newline="\n").write("# old\n%d %016x\n" % (pid, fnv(S1)))
+    D5, w5, nk = load(True, edits)
+    w5.pass_()
+    drain(D5)
+    ok("f57b: an old file (no bytes): read (%d), the pack face" % nk, nk == 1 and syn_data(D5, pid) == P(pid))
 
 
 def main():
@@ -228,6 +324,7 @@ def main():
                 w2.pass_()
                 ok("wrapped: one turned up that is the pack face: nothing said",
                    data(w2, 97601) == P(97601) and not [l for l in drain(D2) if "97601" in l])
+                f57b(D2, w2, edits, P, pick, load)
             else:
                 # more than 64 changed in one pass: not Edit -- every one gets the pack face back
                 for pid in new:

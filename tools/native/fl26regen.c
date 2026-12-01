@@ -569,12 +569,15 @@ static int new_range(uint32_t id)
     if (id <= g_new_hi[j]) return j;
   return -1;
 }
+static void syn_settle(void);                  /* f57b, below with the kept looks */
+static const unsigned char* syn_want(const newp_t* e);
 static void new_scan(void)
 {
   unsigned char* blk = block();
   uint32_t n = blk ? player_count(blk) : 0;
   if (!g_nnew || !g_nfaces || !n || (blk == g_new_blk && n == g_new_n)) return;
-  int want = 0;                                  /* first how many: room for every one of them */
+  syn_settle();                                  /* a look Edit wrote into the list about to go: kept */
+  int want = 0;                                 /* first how many: room for every one of them */
   for (uint32_t i = 0; i < n; i++) {
     uint32_t id = *(uint32_t*)(blk + (size_t)i * STRIDE + R_ID);
     if (id >= g_new_min && id <= g_new_max && new_range(id) >= 0) want++;
@@ -609,7 +612,7 @@ static void new_scan(void)
     unsigned char* r = g_syn + (size_t)i * APP_STRIDE;
     memset(r, 0, APP_STRIDE);
     *(uint32_t*)r = g_nlist[i].id;
-    if (g_nlist[i].face >= 0) memcpy(r + APP_DATA, g_faces[g_nlist[i].face].data, APP_LEN);
+    if (g_nlist[i].face >= 0) memcpy(r + APP_DATA, syn_want(&g_nlist[i]), APP_LEN);
   }
   logf("new players: %d of the world's ids in the database get a pack face (%d listed in it)", g_nnlist, want);
 }
@@ -1172,11 +1175,22 @@ static int apply_copies(void)
  * hash goes to modules\fl26regen_edits.txt ("<id> <hash>"), so after a restart the record the
  * game loads from the edit data, the same bytes, is left alone too; one saved without the change
  * loads as before and gets the pack face. More than EDIT_MAX such records in one pass is no hand
- * at work (a load, an edit file of someone else's): they get the pack face, as before. */
-#define KEEP_CAP 16384                  /* a power of two; 2 x 12 bytes each */
+ * at work (a load, an edit file of someone else's): they get the pack face, as before.
+ *
+ * f57b (FL Testovi SKIN2 01.12., notes/test-gp2/k050j/EDIT4/rezultati_skin2.md): with the lookups
+ * wrapped (FL27, the GigaPack) no new player has a table record ("faces pass (0 records)"): the
+ * game draws him from his g_syn record, and Edit writes his new look into that record through the
+ * pointer lookup. new_scan made the list again at the new Master League and the pack face went
+ * back over it -- no table record ever changed, so nothing above saw it. Now a g_syn record that
+ * is not what it was made from (syn_want) is Edit's: kept with its 56 bytes and the pack face it
+ * was over, and a g_syn record made later (a new list, a restart) is made from those bytes while
+ * the player's pack face is still that one (another world, another face: the pack face). */
+#define KEEP_CAP 16384                  /* a power of two; 2 x 12 + 58 bytes each */
 #define EDIT_MAX 64
 static uint32_t g_keep_id[KEEP_CAP];
 static uint64_t g_keep_h[KEEP_CAP];
+static unsigned char g_keep_b[KEEP_CAP][APP_LEN];   /* the look, when g_keep_f1 says there is one */
+static uint16_t g_keep_f1[KEEP_CAP];                /* the pack face it was over + 1 (0: hash only) */
 static int      g_nkeep, g_keep_dirty, g_keep_told;
 static char     g_keep_path[MAX_PATH];
 static uint64_t app_hash(const unsigned char* d)
@@ -1193,7 +1207,7 @@ static int keep_slot(uint32_t id, int make)    /* the slot of id, -1 when none (
     if (g_keep_id[i] == id) return (int)i;
     if (!g_keep_id[i]) {
       if (!make || g_nkeep >= KEEP_CAP * 3 / 4) return -1;
-      g_keep_id[i] = id; g_keep_h[i] = 0; g_nkeep++;
+      g_keep_id[i] = id; g_keep_h[i] = 0; g_keep_f1[i] = 0; g_nkeep++;
       return (int)i;
     }
   }
@@ -1207,9 +1221,16 @@ static void keep_save(void)
   snprintf(tmp, sizeof tmp, "%s.tmp", g_keep_path);
   FILE* f = fopen(tmp, "wb");
   if (!f) { logf("faces: %s could not be written: the looks changed in Edit are kept until the game is closed", tmp); return; }
-  fprintf(f, "# fl26regen: new players whose look was changed in Edit (id, hash of the 56 bytes); the pack face is not put over them\n");
-  for (int i = 0; i < KEEP_CAP; i++)
-    if (g_keep_id[i] && g_keep_h[i]) fprintf(f, "%u %016llx\n", g_keep_id[i], (unsigned long long)g_keep_h[i]);
+  fprintf(f, "# fl26regen: new players whose look was changed in Edit (id, hash of the 56 bytes, the pack face it was over, the 56 bytes); the pack face is not put over them\n");
+  for (int i = 0; i < KEEP_CAP; i++) {
+    if (!g_keep_id[i] || !g_keep_h[i]) continue;
+    fprintf(f, "%u %016llx", g_keep_id[i], (unsigned long long)g_keep_h[i]);
+    if (g_keep_f1[i]) {
+      fprintf(f, " %d ", g_keep_f1[i] - 1);
+      for (int k = 0; k < APP_LEN; k++) fprintf(f, "%02x", g_keep_b[i][k]);
+    }
+    fputc('\n', f);
+  }
   fclose(f);
   MoveFileExA(tmp, g_keep_path, MOVEFILE_REPLACE_EXISTING);
 }
@@ -1219,12 +1240,21 @@ __declspec(dllexport) int fl26_regen_edits_file(const char* path)
   strcpy(g_keep_path, path);
   FILE* f = fopen(path, "rb");
   if (!f) return 0;
-  char line[128]; int n = 0;
+  char line[512]; int n = 0;
   while (fgets(line, sizeof line, f)) {
-    unsigned id; unsigned long long h;
-    if (line[0] == '#' || sscanf(line, "%u %llx", &id, &h) != 2 || !h) continue;
+    unsigned id; unsigned long long h; int face = -1; char hex[2 * APP_LEN + 3] = "";
+    if (line[0] == '#') continue;
+    int got = sscanf(line, "%u %llx %d %114s", &id, &h, &face, hex);
+    if (got < 2 || !h) continue;
     int s = keep_slot(id, 1);
-    if (s >= 0) { g_keep_h[s] = h; n++; }
+    if (s < 0) continue;
+    g_keep_h[s] = h; n++;
+    unsigned char b[APP_LEN]; int good = got == 4 && face >= 0 && face < 0xffff && strlen(hex) == 2 * APP_LEN;
+    for (int k = 0; good && k < APP_LEN; k++) {
+      unsigned v;
+      if (sscanf(hex + 2 * k, "%2x", &v) != 1) good = 0; else b[k] = (unsigned char)v;
+    }
+    if (good && app_hash(b) == h) { memcpy(g_keep_b[s], b, APP_LEN); g_keep_f1[s] = (uint16_t)(face + 1); }
   }
   fclose(f);
   return n;
@@ -1296,6 +1326,7 @@ static void edits_settle(void)                 /* the end of a pass: keep this p
         continue;
       }
       g_keep_h[s] = h; g_keep_dirty = 1; e->st = 3;
+      memcpy(g_keep_b[s], g_ed_r[i] + APP_DATA, APP_LEN); g_keep_f1[s] = (uint16_t)(e->face + 1);
       if (g_keep_told < 40) {
         g_keep_told++;
         logf("faces: player %u was changed in Edit (skin %u, the pack face's %u): his look is kept",
@@ -1304,6 +1335,59 @@ static void edits_settle(void)                 /* the end of a pass: keep this p
     }
   }
   g_ned = 0;
+  keep_save();
+}
+/* f57b: what a player's g_syn record is made from -- the look kept from Edit while his pack face
+   is the one it was over, else the pack face */
+static const unsigned char* syn_want(const newp_t* e)
+{
+  if (g_nkeep) {
+    int s = keep_slot(e->id, 0);
+    if (s >= 0 && g_keep_f1[s] == (uint16_t)(e->face + 1)) return g_keep_b[s];
+  }
+  return g_faces[e->face].data;
+}
+/* f57b: g_syn records written since they were made are Edit's: kept (more than EDIT_MAX at once is
+   no hand at work: made again) */
+static void syn_settle(void)
+{
+  static int g_syn_i[EDIT_MAX];
+  if (!g_lkp || !g_syn || !g_faces) return;
+  int nch = 0;
+  for (int i = 0; i < g_nnlist; i++) {
+    const newp_t* e = &g_nlist[i];
+    if (e->face < 0 || e->st >= 2) continue;     /* a table record of his own: that one is drawn */
+    if (memcmp(g_syn + (size_t)i * APP_STRIDE + APP_DATA, syn_want(e), APP_LEN)) {
+      if (nch < EDIT_MAX) g_syn_i[nch] = i;
+      nch++;
+    }
+  }
+  if (!nch) return;
+  if (nch > EDIT_MAX) {
+    for (int i = 0; i < g_nnlist; i++) {
+      const newp_t* e = &g_nlist[i];
+      unsigned char* r = g_syn + (size_t)i * APP_STRIDE + APP_DATA;
+      if (e->face >= 0 && e->st < 2 && memcmp(r, syn_want(e), APP_LEN)) memcpy(r, syn_want(e), APP_LEN);
+    }
+    logf("faces: %d new players' looks (past the table) changed at once -- not Edit: made again", nch);
+    return;
+  }
+  for (int k = 0; k < nch; k++) {
+    newp_t* e = &g_nlist[g_syn_i[k]];
+    const unsigned char* r = g_syn + (size_t)g_syn_i[k] * APP_STRIDE + APP_DATA;
+    int s = keep_slot(e->id, 1);
+    if (s < 0) {
+      if (!g_keep_told++) logf("faces: no room to keep more looks changed in Edit (%d kept)", g_nkeep);
+      continue;
+    }
+    memcpy(g_keep_b[s], r, APP_LEN); g_keep_h[s] = app_hash(g_keep_b[s]);
+    g_keep_f1[s] = (uint16_t)(e->face + 1); g_keep_dirty = 1;
+    if (g_keep_told < 40) {
+      g_keep_told++;
+      logf("faces: player %u was changed in Edit (skin %u, the pack face's %u): his look is kept",
+           e->id, r[APP_SKIN] & 7, g_faces[e->face].data[APP_SKIN] & 7);
+    }
+  }
   keep_save();
 }
 
@@ -1330,7 +1414,8 @@ __declspec(dllexport) int fl26_regen_faces(void)
   int n = 0;
   g_written = 0;
   new_scan();
-  n += apply_copies();                         /* first: the room may not hold everyone */
+  syn_settle();                                /* f57b: Edit's looks of players past the table */
+  n += apply_copies();                        /* first: the room may not hold everyone */
   uint32_t cap = g_cap_id;                     /* capture mode: his face is the capture face */
   for (int i = 0; i < g_nrlist; i++) if (g_rlist_id[i] != cap) n += apply_face(g_rlist_id[i], g_rlist_face[i], 0);
   /* f57 diagnostics: who of the new players has a table record of his own, whose was not the pack
@@ -1497,6 +1582,9 @@ __declspec(dllexport) void fl26_regen_test_app(uint32_t cnt_disp, uint32_t cap, 
   g_lkp = wrapped ? (lkp_fn)(uintptr_t)1 : 0;
 }
 __declspec(dllexport) void fl26_regen_test_note(unsigned char* rec) { note_regen(rec); }
+/* tools/test_regen_edit_keep.py (f57b): the record the wrapped lookups answer for a new player
+   past the table -- Edit writes into it */
+__declspec(dllexport) unsigned char* fl26_regen_test_syn(uint32_t id) { return syn_find((uint64_t)id << 32); }
 #endif
 
 /* regens, named at regen, loads, named at load, years played at the last load, pool size,
