@@ -864,6 +864,23 @@ def modules_ok(state):
     return bool(state) and not (state["missing"] or state["changed"] or state["off"])
 
 
+def module_in_subfolder(modules_dir, module, depth=2):
+    """the path, relative to modules_dir, of a file named `module` in a subfolder of it (SPFL26's
+    common\\kits.lua), up to `depth` folders down; None when there is none"""
+    if not modules_dir or not os.path.isdir(modules_dir):
+        return None
+    want = module.lower()
+    for root, dirs, files in os.walk(modules_dir):
+        rel = os.path.relpath(root, modules_dir)
+        level = 0 if rel == "." else rel.count(os.sep) + 1
+        if level >= depth:
+            dirs[:] = []
+        dirs.sort()
+        if level and any(f.lower() == want for f in files):
+            return os.path.join(rel, next(f for f in files if f.lower() == want))
+    return None
+
+
 def ready_check(game, world):
     """the final check after a ready world is installed (0.2.4, a tester: "one complete modpack
     install reliably from start to finish, with an automatic final check"): every thing the game
@@ -950,6 +967,15 @@ def ready_check(game, world):
         optional = srv.key == "menus"         # the themes are a nice-to-have: the game plays without
         if not any(os.path.isfile(os.path.join(game.modules_dir, v))
                    for v in at.get(module.lower(), []) + [module]):
+            # electro_daruma 01.12.: SPFL26's kits.lua in modules\common with no lua.module line for it
+            # was told "not in SiderAddons\modules"; it is there, sider.ini just does not load it
+            found = module_in_subfolder(game.modules_dir, module)
+            if found:
+                out.append(("warn" if optional else "err",
+                            _("%s: the world brings them, and %s is in SiderAddons\\modules\\%s, but sider.ini "
+                              "does not load it: Tools > Lua modules > Add module..., pick that file, Apply")
+                            % (_(srv.title), module, os.path.dirname(found))))
+                continue
             out.append(("warn" if optional else "err",
                         _("%s: the world brings them, but %s is not in SiderAddons\\modules. It comes with "
                           "your Sider pack (SPFL26); put it in, then switch it on in Tools > Lua modules")

@@ -1,5 +1,6 @@
 {
  "text": {
+  "%s: the world brings them, and %s is in SiderAddons\\modules\\%s, but sider.ini does not load it: Tools > Lua modules > Add module..., pick that file, Apply": "%s: el mundo los trae y %s está en SiderAddons\\modules\\%s, pero sider.ini no lo carga: Tools > Lua modules > Add module..., elige ese archivo, Apply",
   "An Edit save made without this world's clubs is in the game's save folder (no EDIT00000000.fl26x next to it). In Edit mode a change to a club the world added is not saved: Save goes back to the menu. Move it aside: the game then makes a new Edit save with every club of the world.": "En la carpeta de guardado del juego hay un guardado de Edit hecho sin los clubes de este mundo (sin EDIT00000000.fl26x al lado). En el modo Edit no se guarda un cambio en un club que añadió el mundo: Guardar vuelve al menú. Apártalo: el juego crea entonces un nuevo guardado de Edit con todos los clubes del mundo.",
   "%s was not in the save folder any more, so it could not come back.": "%s ya no estaba en la carpeta de guardado, así que no pudo volver.",
   "The Edit data saved meanwhile is kept as %s.": "Los datos de Edit guardados mientras tanto se conservan como %s.",

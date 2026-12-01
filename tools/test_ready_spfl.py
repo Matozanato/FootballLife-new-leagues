@@ -76,6 +76,31 @@ def main():
         write(os.path.join(g, "SiderAddons", "sider.ini"), ini.replace('lua.module = ";common', ';lua.module = "common'))
         kits = rows(g, "Kits")
         ok("there but switched off says switched off", len(kits) == 1 and "switched off" in kits[0][1])
+
+        # electro_daruma 01.12.: common\kits.lua there, but no lua.module line for it at all
+        g = make_game(os.path.join(tmp, "d"), ["common\\scoreboards.lua"])
+        write(os.path.join(g, "SiderAddons", "modules", "common", "kits.lua"), "-- SPFL26\n")
+        write(os.path.join(g, "SiderAddons", "modules", "common", "scoreboards.lua"), "-- SPFL26\n")
+        kits = rows(g, "Kits")
+        ok("there with no sider.ini line: named where it is, not 'not in SiderAddons\\modules'",
+           len(kits) == 1 and kits[0][0] == "err" and "modules\\common" in kits[0][1]
+           and "does not load it" in kits[0][1] and "is not in SiderAddons" not in kits[0][1])
+        ok("module_in_subfolder finds common\\kits.lua",
+           checks.module_in_subfolder(os.path.join(g, "SiderAddons", "modules"), "kits.lua")
+           == os.path.join("common", "kits.lua"))
+        ok("module_in_subfolder: none for a module nowhere",
+           checks.module_in_subfolder(os.path.join(g, "SiderAddons", "modules"), "nothere.lua") is None)
+
+        # Tools > Lua modules > Add module... on that file loads it where it is (no copy at the top)
+        from modstudio import modules as M
+        md = os.path.join(g, "SiderAddons", "modules")
+        v = M.install_file(os.path.join(md, "common", "kits.lua"), md)
+        ok("Add module on common\\kits.lua gives common\\kits.lua", v == os.path.join("common", "kits.lua"))
+        ok("... and makes no copy at the top", not os.path.exists(os.path.join(md, "kits.lua")))
+        other = os.path.join(tmp, "elsewhere", "my.lua")
+        write(other, "-- mine\n")
+        ok("a module from outside is still copied in", M.install_file(other, md) == "my.lua"
+           and os.path.isfile(os.path.join(md, "my.lua")))
         print("test_ready_spfl: ok (%d)" % N)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

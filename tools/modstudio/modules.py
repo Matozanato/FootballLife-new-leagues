@@ -221,6 +221,14 @@ def install_file(src, modules_dir):
     """copy a .lua into the modules folder (keeps an existing file of the same name
     when it is identical); returns the value to put in sider.ini"""
     name = os.path.basename(src)
+    # a module already in a subfolder of modules (SPFL26's common\kits.lua) stays where it is and is
+    # loaded from there: a copy at the top would leave the files beside it behind (01.12.2026)
+    try:
+        rel = os.path.relpath(os.path.abspath(src), os.path.abspath(modules_dir)) if modules_dir else ""
+    except ValueError:                      # another drive
+        rel = ""
+    if rel and not rel.startswith("..") and not os.path.isabs(rel) and os.sep in rel:
+        return rel
     dst = os.path.join(modules_dir, name)
     if os.path.abspath(src).lower() != os.path.abspath(dst).lower():
         os.makedirs(modules_dir, exist_ok=True)

@@ -5,6 +5,11 @@ released; until then this page only collects what is done and tested.
 
 ## Fixed
 
+- **The Ready check now finds a Kit Server or Scoreboard Server sitting in a subfolder of modules.**
+  With SPFL26's `kits.lua` in `SiderAddons\modules\common` and no line for it in sider.ini, the
+  check said the file "is not in SiderAddons\modules". It now says where the file is and how to
+  switch it on: Tools > Lua modules > Add module..., pick that file, Apply. Add module now loads a
+  module that is already inside the modules folder from where it is, instead of copying it to the top.
 - **A new Master League with "ML Players" on the GigaPack no longer crashes.** Your club got no
   player at all and the game closed before the hub: the Master League takes its made-up players
   from the game's own "ML Default" clubs, and the world's leagues had taken the place where the
