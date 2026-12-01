@@ -14,24 +14,87 @@ The only official downloads are these and the GigaPack post on our [Discord](htt
 
 ## Install, step by step
 
-In this order, don't skip one.
+About 15 minutes. **Read each step to the end before you click.** Do them in this order and don't
+skip one. If you see something else than **You should see**, stop there and look in
+[Most common mistakes](#most-common-mistakes).
 
-**Before you start:** Football Life 2027 with **update 1.2** (Mod Studio 0.4.1 was tested on 1.2), on Windows. Close the game and its launcher.
+> **The three rules people break most:**
+> 1. **Don't unzip GigaPack.** Mod Studio reads the zip itself. Unzipped folders copied into the
+>    game do not work.
+> 2. **Start a NEW Master League** (New game). Continue on an old career never gets the new leagues.
+> 3. **Start the game with Mod Studio's green Start the game button** (or FL27's launcher), not by
+>    double-clicking `FL_2027.exe`.
 
-1. **Mod Studio.** Right-click `FL26ModStudio-0.4.1.zip` → **Extract All...** → a folder of its own
-   (for example `Documents\FL26 Mod Studio`). Don't run it from inside the zip, don't move
-   `FL26ModStudio.exe` out of its folder. Double-click `FL26ModStudio.exe`. If Windows says
-   "Windows protected your PC": **More info** → **Run anyway**.
-2. **Your game folder.** In Mod Studio: **5. Settings** → **Browse...** → the folder with
-   `FL_2027.exe` (not `SiderAddons`) → **Use this folder**. You should see `Found: FL_2027.exe`.
-   The first time it unpacks the game's tables: a minute or two, wait.
-3. **GigaPack.** Don't unzip it. **1. Home** → **Import a world zip** → pick `GigaPack-1.0.zip` →
-   **Install the world**. Had a GigaPack beta in? It asks to replace it: **Yes** (your saves are not
-   touched). Wait for **Ready to play**. No Build needed. If it says **Almost ready**, it lists what
-   to fix. Mod Studio can walk you through this too: **Help** → **Install a Modpack, step by step**.
-4. **Play.** Green **Start the game** in Mod Studio (or FL27's launcher, not `FL_2027.exe`
-   directly) → **Master League** → **New game**. At **Select Team** the new leagues are under their
-   countries.
+### Before you start: check these four things
+
+1. **Football Life 2027 with update 1.2** is installed and starts normally: start it once to the
+   main menu, then close it. (Mod Studio 0.4.1 was tested on 1.2.)
+2. **Free space:** the zip is about 6.3 GB, and installed the world takes about 7.5 GB more on the
+   disk of the game. Keep at least 15 GB free there.
+3. **Both downloads are complete.** Right-click `GigaPack-1.0.zip` → **Properties**: the size must
+   be about **6.28 GB** (6,750,536,745 bytes). Smaller means the download stopped: download it
+   again. To be sure, open **Command Prompt** in the folder of the zip and type
+   `certutil -hashfile GigaPack-1.0.zip MD5`: it must show `bbe4637e1bf1e7e49400869fcdb812d1`
+   (the md5 in the table above).
+4. **Close the game and its launcher.**
+
+### Step 1. Mod Studio
+
+1. Right-click `FL26ModStudio-0.4.1.zip` → **Extract All...** → **Extract**, into a folder of its own
+   (for example `Documents\FL26 Mod Studio`). This zip (Mod Studio) you DO unzip; GigaPack you don't.
+2. Open that folder and double-click `FL26ModStudio.exe`. Don't run it from inside the zip, and
+   don't move `FL26ModStudio.exe` out of its folder (`_internal` and `pack` must stay next to it).
+3. If Windows says "Windows protected your PC": **More info** → **Run anyway**.
+
+**You should see:** the Mod Studio window opens.
+
+### Step 2. Tell Mod Studio where your game is
+
+1. Click **5. Settings** → **Browse...**.
+2. Pick the folder that has `FL_2027.exe` in it (the game's main folder, not `SiderAddons` and not a
+   folder inside it) → **Use this folder**.
+3. The first time, Mod Studio unpacks the game's tables: a minute or two. Wait.
+
+**You should see:** a green line `Found: FL_2027.exe, Sider in ..., sider.ini.` A list with • in
+front instead says what is wrong with that folder: you most likely picked the wrong one.
+
+### Step 3. Install GigaPack (don't unzip it)
+
+1. Click **1. Home** → **Import a world zip**.
+2. Pick `GigaPack-1.0.zip` (the zip itself, as you downloaded it) → **Install the world**.
+3. Had a GigaPack beta in? It asks to replace it: **Yes** (your saves are not touched).
+4. **Wait.** This is a big world: it takes a while, and the Mod Studio window can stop responding
+   for a moment. **Don't close it**, it finishes by itself.
+
+**You should see:** `✓ Ready to play: press Start the game and start a new Master League`, and a
+window **Ready to play** with a list of ticks. No Build is needed. If it says **Almost ready**, it
+lists what to fix: do what it says.
+
+Mod Studio can show you these steps too: **Help** → **Install a Modpack, step by step**.
+
+### Step 4. Play
+
+1. Click the green **Start the game** at the top right of Mod Studio. Wait for the game's menu.
+2. **Master League** → **New game** (not Continue).
+3. At **Select Team**, scroll: the new leagues are under their countries. Pick a club and play.
+
+A new career takes about a minute longer to start than in the plain game, and each day a few
+seconds more. That is normal with 317 leagues.
+
+### Most common mistakes
+
+| What happened | What to do |
+|---|---|
+| You unzipped GigaPack and copied its folders into the game | Delete the folders you unzipped and copied (Mod Studio doesn't know about them), keep `GigaPack-1.0.zip`, and do [Step 3](#step-3-install-gigapack-dont-unzip-it). Not sure what you copied where? Open a ticket (below) before you delete anything. |
+| No new leagues at Select Team | You continued an old career. Start a **new** Master League (**New game**). A career started before GigaPack (or on a GigaPack beta) never gets the new leagues. |
+| You double-clicked `FL_2027.exe` | Close the game and start it with the green **Start the game** in Mod Studio (or FL27's launcher). |
+| `... is not a world zip, a league package or the NewLife Database` | You picked the wrong file, or the zip is broken. Check its size and md5 ([Before you start](#before-you-start-check-these-four-things), point 3) and download it again if they don't match. |
+| `Not enough room for the copy of ...` | Free space on the disk it names (see point 2 above), then **Install the world** again. |
+| `There is no sider.ini in SiderAddons.` | Mod Studio is pointed at the wrong folder. Do [Step 2](#step-2-tell-mod-studio-where-your-game-is) again and pick the folder with `FL_2027.exe`. |
+| Mod Studio's window stopped responding during the install | Don't close it. A world this big takes a while; it goes on by itself. |
+| **1. Home** says another mod or a DLL stopped one of our modules | Do what it says: it names the module or the DLL (for example `dinput8.dll`) and what to move out of the game folder. |
+| The game crashes when it starts | Start it once more with **Start the game**. Still crashing: **Game** → **Start the game without mods (safe mode)...** to see if the game itself works, then open a ticket (below). |
+| Your old career (from before GigaPack) is gone | It is kept with the world it was made in: **2. My world** → **Activate** on that world's card brings it back. |
 
 **Back to the plain game:** **Game** → **Put Sider back as before Mod Studio...** Nothing is deleted.
 Your careers stay with the world they were made in.

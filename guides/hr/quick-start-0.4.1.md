@@ -60,6 +60,8 @@ Ukratko (FL27 s updateom 1.2; prvo zatvori igru i njen launcher):
 3. Zeleni **Pokreni igru** u Mod Studiju (ili launcher FL27, ne izravno `FL_2027.exe`) →
    **Master League** → **New game**. Nove lige dobiva samo nova Master League.
 
+Nešto ne štima? [Najčešće greške s GigaPackom](../../docs/gigapack.md#most-common-mistakes) (na engleskom): raspakiran zip, stara karijera, kriva mapa, nedovršeno preuzimanje.
+
 ## 5. Novo u 0.4.1 i gdje je naći
 
 | Što | Gdje |

@@ -62,6 +62,8 @@ En resumen (FL27 con la actualización 1.2; antes cierra el juego y su launcher)
    directamente) → **Master League** → **New game**. Solo una Master League nueva recibe las
    ligas nuevas.
 
+¿Algo no va bien? [Errores más comunes con GigaPack](../../docs/gigapack.md#most-common-mistakes) (en inglés): zip descomprimido, una carrera vieja, la carpeta equivocada, una descarga incompleta.
+
 ## 5. Novedades de 0.4.1 y dónde encontrarlas
 
 | Qué | Dónde |

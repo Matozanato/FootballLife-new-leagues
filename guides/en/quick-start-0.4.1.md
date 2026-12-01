@@ -60,6 +60,8 @@ In short (FL27 update 1.2; close the game and its launcher first):
 3. Green **Start the game** in Mod Studio (or FL27's launcher, not `FL_2027.exe` directly) →
    **Master League** → **New game**. Only a new Master League gets the new leagues.
 
+Something not right? [Most common mistakes with GigaPack](../../docs/gigapack.md#most-common-mistakes): unzipped zip, an old career, the wrong folder, a broken download.
+
 ## 5. New in 0.4.1, and where to find it
 
 | What | Where |
