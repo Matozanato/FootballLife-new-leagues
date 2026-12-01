@@ -84,6 +84,11 @@ released; until then this page only collects what is done and tested.
   now writes it three days after the final, if the game's own result names your club -- also when
   it is your career's first title (it waited for a second title before, sixty days at most).
 - **A competition of ours in the Palmarés twice ("1" and "1" instead of "2")** is merged into one row.
+- **A club renamed in a group no longer stops the Build with "zone_border names 'X', not a club of
+  this group"** (rosev0121_80828, editable GigaPack). The group's zone_border (the clubs it may move
+  to a neighbouring group) kept the club's old name; renaming the club (its edit window, Paste names
+  or Load names from file) now changes it there too. Unit test
+  `tools/test_b542_club_rename_zone_border.py`; not yet checked in the game.
 
 ## Faster
 

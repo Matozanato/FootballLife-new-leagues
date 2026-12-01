@@ -91,6 +91,32 @@ def rename_in(recipe, old, new):
                         for k in p.get("players") or []]
 
 
+def follow_club_renames(L, before, after):
+    """B542 (28.11.2026, rosev0121_80828, editable GigaPack): a club of a group renamed (Serie C
+    Girone A, Carpi), its group's zone_border still named it by the old name and Build stopped on
+    "zone_border names 'Carpi', not a club of this group" (leaguebuilder.zone_border_problems).
+    `before` and `after` are the league's club names by place, before and after the change: an
+    entry that names a renamed club by its old name gets the new one. Not when the new name is
+    empty (the club goes back to the place's own name) or the old name is still another club's
+    of the league. Returns how many entries changed"""
+    borders = L.get("zone_border")
+    if not isinstance(borders, list) or not borders:
+        return 0
+    key = lambda x: str(x or "").strip().lower()
+    still = {key(x) for x in after}
+    renamed = {}
+    for k, old in enumerate(before):
+        new = after[k] if k < len(after) else ""
+        if key(old) and key(new) and key(old) != key(new) and key(old) not in still:
+            renamed[key(old)] = str(new).strip()
+    n = 0
+    for e in borders:
+        if isinstance(e, dict) and key(e.get("club")) in renamed:
+            e["club"] = renamed[key(e.get("club"))]
+            n += 1
+    return n
+
+
 def built_team_ids(built, names, n):
     """the team ids the last Build gave a league's clubs, for the clubs as they stand NOW (B305,
     evannoteven 31.10.2026): by the club's name, as the next Build keeps them

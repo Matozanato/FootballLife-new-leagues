@@ -34,7 +34,7 @@ from .. import qualification_data as Q
 from ..backups import snapshot
 from ..ui import Fold, Page, section, hint, row, ask, error, info, run_job, helpmark, helped, can_write, denied_box, denied, copy_id
 from ..ui import save_switch, save_note, in_steps, next_turn, shown_world
-from ..project import is_27
+from ..project import is_27, follow_club_renames
 
 EURO_WORLD = "_FL26Euro"
 
@@ -6517,6 +6517,7 @@ class NewClubs(BuilderPage):
                        ("stadium", stadium, d.stadium_value, set_club_stadium),
                        ("game_stadium", game_stadium, d.game_stadium_value, set_club_game_stadium))
             changed = False
+            before = list(names)
             for field, column, values, value in columns:
                 if field in d.changed_fields and values[k] != value:
                     values[k] = value
@@ -6525,6 +6526,8 @@ class NewClubs(BuilderPage):
                     else:
                         L[column] = values
                     changed = True
+            if names != before:
+                follow_club_renames(L, before, names)       # B542
             for field, old, value, setter in details:
                 if field in d.changed_fields and old != value:
                     setter(self.project, key, value)
@@ -6567,8 +6570,10 @@ class NewClubs(BuilderPage):
         if len(given) > L["clubs"]:
             QMessageBox.warning(self, _("New clubs"), _("%d names for %d clubs: the rest are left out.")
                                 % (len(given), L["clubs"]))
+        before = list(names)
         for k in range(L["clubs"]):
             names[k] = rows[k] if k < len(rows) else ""
+        follow_club_renames(L, before, names)               # B542
         self.project.touch()
 
     def paste(self):
