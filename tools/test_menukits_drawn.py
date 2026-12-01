@@ -88,6 +88,27 @@ def test_mkkits(tmp):
     ok("a club whose drawn folder is gone is left as it was",
        K.dressed_drawn(pairs, {71763: (os.path.join(tmp, "gone"), "x")})[1] == {})
 
+    # k050k 01.12.2026: Brisbane Roar 72291's drawn kit has files of the id it was drawn under (u71734p1)
+    bris = os.path.join(tmp, "lib", "W", "A-League Men", "Brisbane Roar")
+    drawn_kit(bris, 71734)
+    out, dressed = K.dressed_drawn([((72291, "Brisbane Roar"), (17, dict(LENT)))],
+                                   {72291: (bris, "W\\A-League Men\\Brisbane Roar")})
+    db = dict((t, b) for (t, _), (_, b) in out)[72291]
+    ok("files of another id: 1st still names u72291p1 (the id the game asks by): %s" % names(db["1st_realUni"]),
+       names(db["1st_realUni"]) == ["u72291p1", "u72291p1_back", "u0001p1_chest", "u72291p1_leg", "u72291p1_name"])
+    ok("... GK too, not the lent one", names(db["GK1st_realUni"])[0] == "u72291g1")
+    ok("... fl26menukits.txt line gets the files' id", dressed == {72291: "W\\A-League Men\\Brisbane Roar\t71734"})
+    t2 = K.menu_kits_text(dressed)
+    ok("... written with the third column", t2.endswith(b"72291\tW\\A-League Men\\Brisbane Roar\t71734\n"))
+    mixed = os.path.join(tmp, "lib", "W", "L", "Mixed")
+    drawn_kit(mixed, 71734)
+    put(os.path.join(mixed, "p1", "config.txt"),
+        "KitFile=u71734p1\nBackNumbersFile=u71999p1_back\nShirtColor1=#c00000\n")
+    put(os.path.join(mixed, "p1", "u71999p1_back.ftex"), "tex")
+    out, dressed = K.dressed_drawn([((72291, "Mixed"), (17, dict(LENT)))], {72291: (mixed, "W\\L\\Mixed")})
+    ok("files of two different ids: 1st keeps the lent definition",
+       dict((t, b) for (t, _), (_, b) in out)[72291]["1st_realUni"] == LENT["1st_realUni"])
+
     # serve_in_world: definitions the Build wrote, dressed after the Switch on drew the kit
     world = os.path.join(tmp, "world")
     tdir = os.path.join(world, K.TEAM_DIR.replace("/", os.sep))
@@ -133,7 +154,13 @@ def test_leaguebuilder(tmp, club):
         ok("a club with no drawn folder and one whose line names a kit of yours are left out",
            71764 not in got and 71765 not in got)
         ok("only the clubs asked", LB.drawn_kit_folders(pl, "game", {71764}) == {})
-        pl2 = json.loads(json.dumps(pl))
+        # k050k 01.12.2026: a drawn folder whose files carry the id the kit was drawn under
+        old = lbservers.disk_path(lib, lbservers.made_rel(pl, "W", "L", 1))
+        drawn_kit(old, 71200)
+        ok("a drawn kit whose files carry another id is found too",
+           71764 in LB.drawn_kit_folders(pl, "game", {71764}))
+        shutil.rmtree(old)
+        pl2 =json.loads(json.dumps(pl))
         pl2["leagues"][0]["kit_folders"] = ["C:\\real kit", None, None]
         ok("a club with a real kit of the recipe is B506's, not this", LB.drawn_kit_folders(pl2, "game", {71763}) == {})
         # menu_kits_drawn: after a Switch on that drew 71763's kit
@@ -195,6 +222,18 @@ def test_lua(tmp, sider, rel):
     ok("another file of the game: not ours", m.make_key(ctx, "common\\etc\\pesdb\\Team.bin") is None)
     ok("get_filepath without our key: nil", m.get_filepath(ctx, "x", None) is None
        and m.get_filepath(ctx, "x", "C:\\other") is None)
+    # a club whose files carry the id its kit was drawn under (third column)
+    brel = "W\\A-League Men\\Brisbane Roar"
+    drawn_kit(os.path.join(sider, "content", "kits", brel), 71734)
+    put(os.path.join(sider, "livecpk", "W", K.TEAM_DIR.replace("/", os.sep), K.MENU_KITS),
+        K.menu_kits_text({71763: rel, 72291: brel + "\t71734"}))
+    m.init(ctx)
+    k = m.make_key(ctx, base + "u72291g1.ftex")
+    want = os.path.join(sider, "content", "kits", brel, "g1", "u71734g1.ftex")
+    ok("files of another id: u72291g1 is answered with u71734g1 (%s)" % k,
+       k is not None and os.path.normcase(os.path.abspath(k)) == os.path.normcase(os.path.abspath(want)))
+    ok("... and u72291p1_back with u71734p1_back", m.make_key(ctx, base + "u72291p1_back.ftex") is not None)
+    ok("... the other club as before", m.make_key(ctx, base + "u71763p1.ftex") is not None)
     # a world that names no drawn kit: nothing registered
     os.remove(os.path.join(sider, "livecpk", "W", K.TEAM_DIR.replace("/", os.sep), K.MENU_KITS))
     lua.execute("REG = {}")

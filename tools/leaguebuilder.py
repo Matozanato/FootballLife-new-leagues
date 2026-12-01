@@ -12151,6 +12151,13 @@ def our_clubs(pl):
     return ours
 
 
+def _listdir(d):
+    try:
+        return os.listdir(d)
+    except OSError:
+        return []
+
+
 def drawn_kit_folders(pl, game, only):
     """{team id: [folder, folder within the kit library]} of the clubs of `only` whose kit Mod Studio
     drew (lbservers, kitmaker.txt) is in the kit library now, with its first kit's texture: the world's
@@ -12172,8 +12179,11 @@ def drawn_kit_folders(pl, game, only):
                     continue
                 rel = lbservers.made_rel(pl, w, p.get("name") or "Other clubs", k)
                 d = lbservers.disk_path(sider, klib, rel)
+                # the first kit's texture under the club's id, or the id it was drawn under
+                # (mkkits.drawn_blob: 645 GigaPack kits, Brisbane Roar's u71734p1, k050k 01.12.2026)
                 if not (os.path.isfile(os.path.join(d, "kitmaker.txt"))
-                        and os.path.isfile(os.path.join(d, "p1", "u%dp1.ftex" % int(tid)))):
+                        and (os.path.isfile(os.path.join(d, "p1", "u%dp1.ftex" % int(tid)))
+                             or any(re.fullmatch(r"u\d+p1\.ftex", f, re.I) for f in _listdir(os.path.join(d, "p1"))))):
                     continue
                 if served is None:
                     served = served_kits(game)

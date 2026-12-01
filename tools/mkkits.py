@@ -561,12 +561,31 @@ MENU_KITS = "fl26menukits.txt"
 
 
 def drawn_blob(blob, tid, kind, folder, pre=None):
-    """(blob, dressed): kind's definition naming the drawn kit's own files in folder\\<var>, as
-    real_blob dresses it; the blob as it was unless every file is there under the name it gets"""
+    """(blob, file id): kind's definition naming the drawn kit's own files in folder\\<var>, as
+    real_blob dresses it, and the id the files carry (tid, or the one they were drawn under);
+    (the blob as it was, 0) unless every file is there under the name it gets, the id aside.
+    B-Brisbane (k050k 01.12.2026): 645 of the GigaPack's drawn kits have files of the id the club had
+    when they were drawn (Brisbane Roar 72291: u71734p1 ...); left out, the club wore the lent kit
+    (Shandong's) in the ML menus. The definition still names u<tid>..., fl26menukits finds the file
+    under the id MENU_KITS gives it"""
     nb, files = real_blob(blob, tid, kind, folder, pre)
-    if not files or any(os.path.basename(s).lower() != (n + ".ftex").lower() for s, n in files):
-        return blob, False
-    return nb, True
+    if not files:
+        return blob, 0
+    fid, stem = None, "u%d" % tid
+    for s, n in files:
+        b = os.path.basename(s).lower()
+        m = re.match(r"u(\d+)", b)
+        if not m or (fid is not None and int(m.group(1)) != fid):
+            return blob, 0
+        fid = int(m.group(1))
+        if b != ("u%d%s.ftex" % (fid, n[len(stem):])).lower():
+            return blob, 0
+    return nb, fid
+
+
+def menu_entry(rel, tid, fid):
+    """a MENU_KITS line's tail: the folder, and the id its files carry when it is not tid"""
+    return rel if not fid or fid == tid else "%s\t%d" % (rel, fid)
 
 
 def dressed_drawn(pairs, drawn):
@@ -577,19 +596,20 @@ def dressed_drawn(pairs, drawn):
                            if tid in drawn for kind in dblobs if kind in REAL_VAR)
     for (tid, nm), (dtid, dblobs) in pairs:
         if tid in drawn and os.path.isdir(drawn[tid][0]):
-            nb, any_ = {}, False
+            nb, any_ = {}, 0
             for kind, blob in dblobs.items():
                 nb[kind], did = drawn_blob(blob, tid, kind, drawn[tid][0], pre)
                 any_ = any_ or did
             if any_:
-                dressed[tid] = drawn[tid][1]
+                dressed[tid] = menu_entry(drawn[tid][1], tid, any_)
             dblobs = nb
         out.append(((tid, nm), (dtid, dblobs)))
     return out, dressed
 
 
 def menu_kits_text(dressed):
-    """MENU_KITS: '<team id>\\t<folder within the kit library>' a line, CRLF-free UTF-8"""
+    """MENU_KITS: '<team id>\\t<folder within the kit library>[\\t<id its files carry>]' a line,
+    CRLF-free UTF-8 (the third column only when the files carry another id, menu_entry)"""
     return ("# fl26menukits 1: the clubs whose kit definitions name their drawn kit's files (mkkits --drawn)\n"
             + "".join("%d\t%s\n" % (t, dressed[t].replace("/", "\\")) for t in sorted(dressed))).encode("utf-8")
 
@@ -631,7 +651,7 @@ def serve_in_world(world, drawn):
             tid, kind = want[name]
             nb, did = drawn_blob(blob, tid, kind, drawn[tid][0], pre)
             if did:
-                dressed[tid] = drawn[tid][1]
+                dressed[tid] = menu_entry(drawn[tid][1], tid, did)
                 blob = nb
                 one = os.path.join(tdir, str(kit_key(tid)[0]), name)
                 if os.path.isfile(one):

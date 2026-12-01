@@ -16,6 +16,11 @@ module answers with that file in the kit library (content\kits or content\kit-se
 cannot find there is left to the game (a log line says so), and nothing else is touched: a name that
 is not u<id><var> of a listed club is not ours. In a match Kit Server names its own textures
 (k<id>p<n>), so the two never ask for the same file.
+
+A line may have a third column, "<TAB><id>": the kit's files carry that id, the one the club had when
+the kit was drawn (645 GigaPack kits: Brisbane Roar 72291's are u71734p1 ...; k050k 01.12.2026, its
+goalkeeper wore Shandong's kit in Player Info). The game still asks for u72291p1; the file looked for
+in the folder is u71734p1.
 ]]
 
 local m = {}
@@ -24,6 +29,7 @@ local TEAM_DIR = "common\\character0\\model\\character\\uniform\\team\\"
 local LIBS = { "content\\kits\\", "content\\kit-server\\" }   -- lbservers.SPFL_KITS, KITS
 
 local folder = {}    -- team id -> folder within the kit library
+local fileid = {}    -- team id -> the id its kit's files carry, when it is another
 local roots = {}     -- the kit libraries there are, full paths ending in a backslash
 local found = {}     -- texture file name -> full path, or false
 local mine = {}      -- full path -> true: the keys make_key gave
@@ -56,8 +62,11 @@ function m.make_key(ctx, filename)
   local p = found[fname]
   if p == nil then
     p = false
+    local disk = fname
+    local fid = fileid[tonumber(tid)]
+    if fid then disk = "u" .. fid .. string.sub(fname, #tid + 2) end
     for _, r in ipairs(roots) do
-      local q = r .. rel .. SEP .. var .. SEP .. fname
+      local q = r .. rel .. SEP .. var .. SEP .. disk
       if exists(q) then p = q; break end
     end
     found[fname] = p
@@ -87,7 +96,7 @@ function m.key_down(ctx, vkey)
 end
 
 function m.init(ctx)
-  folder, roots, found, mine = {}, {}, {}, {}
+  folder, fileid, roots, found, mine = {}, {}, {}, {}, {}
   served, missed, said = 0, 0, 0
   local dir = ctx.sider_dir:gsub("[/" .. SEP .. "]+$", "") .. SEP
   local w = world_name(dir)
@@ -102,9 +111,11 @@ function m.init(ctx)
   end
   local n = 0
   for line in f:lines() do
-    local t, rel = line:match("^(%d+)\t([^\r]+)")
+    local t, rel = line:match("^(%d+)\t([^\t\r]+)")
     if t then
       folder[tonumber(t)] = rel
+      local fid = line:match("^%d+\t[^\t\r]+\t(%d+)")
+      if fid and fid ~= t then fileid[tonumber(t)] = fid end
       n = n + 1
     end
   end

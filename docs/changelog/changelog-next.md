@@ -5,6 +5,10 @@ released; until then this page only collects what is done and tested.
 
 ## Fixed
 
+- **645 more GigaPack clubs wear their own kit in the Master League menus.** Their kits were drawn
+  when the club had another number, and the files still carry it (Brisbane Roar's goalkeeper wore
+  Shandong Taishan's kit in Player Info). The menus now find those files too. It takes a Build of
+  the world with this version.
 - **The Ready check now finds a Kit Server or Scoreboard Server sitting in a subfolder of modules.**
   With SPFL26's `kits.lua` in `SiderAddons\modules\common` and no line for it in sider.ini, the
   check said the file "is not in SiderAddons\modules". It now says where the file is and how to
