@@ -5,7 +5,7 @@ said 0.00 s while the exe test of beta4r on the GigaPack still stopped the windo
 their world was made up and small next to the real one, and Python freed and read it in RAM. Here
 the REAL GigaPack world: its plan (leaguebuilder-plan.json, 286 MB, 317 leagues, 4,500 new clubs,
 109,000 players) and the files next to it are copied out of a built world on this PC (read only:
-B480_WORLD, by default E:\FL\FL27\game\SiderAddons\livecpk\_FL26Megapack), and the recipe is read
+B480_WORLD, by default E:\FL\FL27\clean\Football Life 2027\SiderAddons\livecpk\_FL26Megapack), and the recipe is read
 back from that plan by the real leaguebuilder.recipe_from_plan with the game's real tables, as
 Make it editable does it. The whole window runs in this process (offscreen), on a fake game folder
 and APPDATA in a temp folder; no game.
@@ -53,7 +53,7 @@ if BIG and not CHILD:
 LIMIT = 0.5
 WORLD = "_FL26Megapack"
 SRC_WORLDS = [os.environ.get("B480_WORLD"),
-              r"E:\FL\FL27\game\SiderAddons\livecpk\_FL26Megapack",
+              r"E:\FL\FL27\clean\Football Life 2027\SiderAddons\livecpk\_FL26Megapack",
               r"E:\FL\FL27\clean\Football Life 2027\SiderAddons\livecpk\_FL26Megapack"]
 TABLES = [os.environ.get("B480_TABLES"),
           os.path.join(REAL_APPDATA, "FL26ModStudio", "tables27", "common", "etc", "pesdb"),

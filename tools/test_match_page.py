@@ -64,7 +64,7 @@ else:
     assert "word read -> comp 0x1a3, dword read -> comp 0x51" in r.stdout
 
 # part 2
-exe = os.path.join(os.environ.get("FL27_DIR", "E:/FL/FL27/game"), "FL_2027.exe")
+exe = os.path.join(os.environ.get("FL27_DIR", "E:/FL/FL27/clean/Football Life 2027"), "FL_2027.exe")
 try:
     from capstone import Cs, CS_ARCH_X86, CS_MODE_64
 except ImportError:

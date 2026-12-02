@@ -10,7 +10,7 @@ and carries the new value. This lays sider/fl26caps.fl27.lua over the exe's byte
 write) and decodes each site the way the module does, and checks sider/fl26regs2000.fl27.lua's
 requirements against the same image.
 
-Needs the FL 2027 exe: FL26_EXE=E:/FL/FL27/game/FL_2027.exe (skipped without it).
+Needs the FL 2027 exe: FL26_EXE=E:/FL/FL27/clean/Football Life 2027/FL_2027.exe (skipped without it).
 """
 import os, re, sys
 
@@ -70,7 +70,7 @@ class Image:
 
 
 def main():
-    exe = os.environ.get("FL26_EXE", r"E:\FL\FL27\game\FL_2027.exe")
+    exe = os.environ.get("FL26_EXE", r"E:\FL\FL27\clean\Football Life 2027\FL_2027.exe")
     if not os.path.exists(exe) or os.path.basename(exe).lower() != "fl_2027.exe":
         print("1..0 # skipped: FL26_EXE is not an FL_2027.exe")
         return

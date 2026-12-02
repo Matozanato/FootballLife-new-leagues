@@ -20,7 +20,7 @@ import os, re, struct, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LUA = os.path.join(HERE, "..", "..", "sider", "fl26nullguard14.lua")
-DEFAULT_EXES = [r"E:\FL\FL27\clean\Football Life 2027\FL_2027.exe", r"E:\FL\FL27\game\FL_2027.exe",
+DEFAULT_EXES = [r"E:\FL\FL27\clean\Football Life 2027\FL_2027.exe", r"E:\FL\FL27\clean-master\Football Life 2027\FL_2027.exe",
                 r"E:\FL\FL26\game\FL_2026.exe"]
 
 try:

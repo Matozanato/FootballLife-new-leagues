@@ -2,7 +2,7 @@ r"""facecap.py -- the face pool's pictures from the game, unattended: fl26regen'
 Edit's player screen, one screenshot per pool face, each one checked (tools/facemini.py) as it is made.
 
   python tools/facecap.py run --player <id> --faces <a-b[,c-d,k] | list.txt | sample:N> --out <dir>
-        [--game E:\FL\FL27\game] [--settle 2.0] [--no-flush] [--keep-game] [--stall 150] [--limit N]
+        [--game E:\FL\FL27\clean\Football Life 2027] [--settle 2.0] [--no-flush] [--keep-game] [--stall 150] [--limit N]
   python tools/facecap.py status --out <dir>
   python tools/facecap.py compare <out A> <out B>
         the faces shot in both runs, picture against picture: the same face must give the same picture
@@ -216,7 +216,7 @@ def preflight(rig, game, need):
 def run(a):
     out = arg(a, "--out")
     pid = int(arg(a, "--player"))
-    game = arg(a, "--game", r"E:\FL\FL27\game")
+    game = arg(a, "--game", r"E:\FL\FL27\clean\Football Life 2027")
     settle = float(arg(a, "--settle", "2.0"))
     flush = "--no-flush" not in a
     stall = float(arg(a, "--stall", "150"))
@@ -312,7 +312,7 @@ def run(a):
 def listing(a):
     """the database's players of ids lo-hi: the pool face each one wears and his name (the DLL's
     answer to "faces lo-hi"), to pick the capture player"""
-    rig = Rig(arg(a, "--game", r"E:\FL\FL27\game"), None, print)
+    rig = Rig(arg(a, "--game", r"E:\FL\FL27\clean\Football Life 2027"), None, print)
     rig.setcap("faces %s" % arg(a, "--ids"))
     time.sleep(2.5)
     print(open(rig.ack, encoding="latin-1").read())

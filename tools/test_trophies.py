@@ -236,7 +236,7 @@ def offline():
             print("skip - FL26's own Entrance.lua (not on this PC)")
         # FL 2027: no Entrance.lua, its SmokePatch common\cinematics.lua takes the same block (mato 07.11.)
         real27 = [os.path.join(r, "SiderAddons", "modules", "common", "cinematics.lua")
-                  for r in (os.environ.get("FL27_DIR", ""), r"E:\FL\FL27\game") if r]
+                  for r in (os.environ.get("FL27_DIR", ""), r"E:\FL\FL27\clean\Football Life 2027") if r]
         real27 = next((p for p in real27 if os.path.exists(p)), None)
         if real27:
             s27 = os.path.join(tmp, "fl27", "SiderAddons")

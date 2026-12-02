@@ -35,7 +35,7 @@ def pesdb_of(d):
 
 T26 = pesdb_of(arg("--tables", os.path.join(APPDATA, "FL26ModStudio", "tables")))
 T27 = pesdb_of(arg("--tables27", os.path.join(APPDATA, "FL26ModStudio", "tables27")))
-PLAN27 = arg("--plan27", r"E:\FL\FL27\game\SiderAddons\livecpk\_FL26MegaP\leaguebuilder-plan.json")
+PLAN27 = arg("--plan27", r"E:\FL\FL27\clean\Football Life 2027\SiderAddons\livecpk\_FL26MegaP\leaguebuilder-plan.json")
 
 # --- the dump of FL 2026 and Prijedlog A: run in a child process, sys.path at a tools folder --------
 DUMP = r'''

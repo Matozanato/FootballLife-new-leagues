@@ -21,7 +21,7 @@ the Sudamericana's first stage). A cup winner's place (position 0) is no row of 
 Each world file is read by fl26swiss.lua's own read_world (LuaJIT through lupa), handed to
 fl26swiss.c built natively (tools/native/test_zone_colours.c) in the loader's buffers, and every
 place of every list is asked for its colour (zone_access), plus the rows around them for none:
-  - the _FL26Megapack world built under E:/FL/FL27/game (FL27, modern CONMEBOL; read only, copied),
+  - the _FL26Megapack world built under E:/FL/FL27/clean/Football Life 2027 (FL27, modern CONMEBOL; read only, copied),
     and Brazil's 1-4 / 5-6 / 7-12 exactly as the tester's screenshot should have them;
   - FL26 worlds under E: when there (_FL26Conmebolv15: modern CONMEBOL, _FL26M2400S);
   - worlds built offline from <folder> into a temporary game folder: classic CONMEBOL (3 / 4 / 9),
@@ -267,7 +267,7 @@ def main(base, keep=False):
     game = None
     try:
         native = Native(zig, tmp)
-        mega = "E:/FL/FL27/game/SiderAddons/livecpk/_FL26Megapack/fl26world.txt"
+        mega = "E:/FL/FL27/clean/Football Life 2027/SiderAddons/livecpk/_FL26Megapack/fl26world.txt"
         if os.path.exists(mega):
             with open(mega, encoding="utf-8") as f:
                 text = f.read()
@@ -277,7 +277,7 @@ def main(base, keep=False):
             check_world(native, reader, "FL27 _FL26Megapack", text, must=bra,
                         codes=[0, 1, 2, 3, 6, 7, 8, 9, 13, 14, 15, 16, 17, 19])
         else:
-            print("# no _FL26Megapack world under E:/FL/FL27/game: skipped")
+            print("# no _FL26Megapack world under E:/FL/FL27/clean/Football Life 2027: skipped")
         for w in ("_FL26Conmebolv15", "_FL26M2400S"):
             p = "E:/FL/FL26/game/SiderAddons/livecpk/%s/fl26world.txt" % w
             if os.path.exists(p):

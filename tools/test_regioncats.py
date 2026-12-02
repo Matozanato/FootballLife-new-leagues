@@ -11,13 +11,13 @@ a page of their own behind a stub with an imm32 bound. This runs the exe's reade
   * the generated module gets its page, refuses a page that is not empty and writes nothing;
   * Switch on makes an old world's cave module again, with the same leagues.
 
-Needs the FL27 exe (FL26_EXE, default E:/FL/FL27/game/FL_2027.exe), unicorn and lupa.
+Needs the FL27 exe (FL26_EXE, default E:/FL/FL27/clean/Football Life 2027/FL_2027.exe), unicorn and lupa.
 """
 import os
 import struct
 import sys
 
-os.environ.setdefault("FL26_EXE", "E:/FL/FL27/game/FL_2027.exe")
+os.environ.setdefault("FL26_EXE", "E:/FL/FL27/clean/Football Life 2027/FL_2027.exe")
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 

@@ -74,7 +74,7 @@ else:
     assert "page reads comp 325" in r.stdout and "page reads comp 79" in r.stdout
 
 # part 2
-exe = os.path.join(os.environ.get("FL27_DIR", "E:/FL/FL27/game"), "FL_2027.exe")
+exe = os.path.join(os.environ.get("FL27_DIR", "E:/FL/FL27/clean/Football Life 2027"), "FL_2027.exe")
 try:
     from capstone import Cs, CS_ARCH_X86, CS_MODE_64
 except ImportError:

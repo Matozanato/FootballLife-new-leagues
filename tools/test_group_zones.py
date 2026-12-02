@@ -20,7 +20,7 @@ Checked here, with the loader's own Lua (LuaJIT through lupa) and fl26swiss.c bu
     builder's own reading of the same lines, not the Lua's;
   - a side the game links itself is left to the game (no colour from the sets);
   - a league in no set, and a world without gset lines: no colour;
-  - the _FL26Megapack world under E:/FL/FL27/game when it is there (read only): Serie C Girone
+  - the _FL26Megapack world under E:/FL/FL27/clean/Football Life 2027 when it is there (read only): Serie C Girone
     A, B and C (389, 390, 391) each show their promotion place.
 
 Needs zig (ZIG, PATH, or D:/dev/tools/zig-*/zig.exe) and lupa; without either it says so and is
@@ -163,7 +163,7 @@ def main(keep=False):
         none = "world 1\nleague 300 tier=2 clubs=20 name=Second\n"
         ok("a world without gset lines: nothing handed over, no colour",
            triples(reader, none) == [] and run(exe, tmp, [], [(300, 0, 20, 0, 0, NONE), (300, 19, 20, 0, 0, NONE)]))
-        mega = "E:/FL/FL27/game/SiderAddons/livecpk/_FL26Megapack/fl26world.txt"
+        mega = "E:/FL/FL27/clean/Football Life 2027/SiderAddons/livecpk/_FL26Megapack/fl26world.txt"
         if os.path.exists(mega):
             with open(mega, encoding="utf-8") as f:
                 text = f.read()
@@ -176,7 +176,7 @@ def main(keep=False):
                    all(want[r][0] >= 1 for r in (389, 390, 391))
                    and run(exe, tmp, buf, [(r, 0, 20, 0, 0, UP) for r in (389, 390, 391)]))
         else:
-            print("# no _FL26Megapack world under E:/FL/FL27/game: skipped")
+            print("# no _FL26Megapack world under E:/FL/FL27/clean/Football Life 2027: skipped")
     finally:
         if not keep:
             shutil.rmtree(tmp, ignore_errors=True)

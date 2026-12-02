@@ -4,7 +4,7 @@
    stand-ins, run without the game: the headers, confederation / country / league and Back, the game's own
    "cursor on this team / slot", a row added after init, a list left alone, Competition Info's
    pseudo regions, labels and a confederation's cups (the cases are listed in the .c).
-2. When FL 2027's exe is on this PC (FL27_EXE, else E:/FL/FL27/game/FL_2027.exe): every byte check
+2. When FL 2027's exe is on this PC (FL27_EXE, else E:/FL/FL27/clean/Football Life 2027/FL_2027.exe): every byte check
    the DLL makes at install (the SIGS table, the vtable entries) against the file itself, so a
    typo in an expected byte is caught here and not as "confgroups: off" in sider.log.
    The numbers of a club's three lines (fl26_confgroups_numbers, one byte, FL 2027 only): its 25
@@ -79,7 +79,7 @@ defs = {m.group(1): int(m.group(2), 16) for m in re.finditer(r"^#define (\w+)\s+
 sigs = re.findall(r'\{ (\w+),\s+"([0-9a-f]+)", "([^"]+)" \}', src)
 vts = re.findall(r"\{ (\w+) \+ (0x[0-9a-f]+),\s+(\w+),\s+\"([^\"]+)\" \}", src)
 assert len(sigs) >= 20 and len(vts) == 8, (len(sigs), len(vts))
-exe = os.environ.get("FL27_EXE", "E:/FL/FL27/game/FL_2027.exe")
+exe = os.environ.get("FL27_EXE", "E:/FL/FL27/clean/Football Life 2027/FL_2027.exe")
 if os.path.exists(exe):
     raw, secs = sections(exe)
     for name, hexs, what in sigs:

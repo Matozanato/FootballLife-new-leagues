@@ -45,7 +45,7 @@ assert "all checks passed" in r.stdout
 # 20 bytes at 0x1426d2490, the region key at +0x10) gives the Champions League knockout (4) and the
 # Europa League knockout (6) the same region, so 6 is on the July list with 4 and was never
 # missing from it; its entries are left by the season close instead (fl26swiss.c, uel_ko_stale).
-EXE = os.environ.get("FL27_EXE", r"E:/FL/FL27/game/FL_2027.exe")
+EXE = os.environ.get("FL27_EXE", r"E:/FL/FL27/clean/Football Life 2027/FL_2027.exe")
 try:
     import pefile, struct
 except ImportError:

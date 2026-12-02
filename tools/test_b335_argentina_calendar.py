@@ -20,7 +20,7 @@ Checked here, without starting a game (the exes are only read):
      December season, the world file gets `season 17 1` (fl26joindll/fl26swiss then close and
      date it with the region), its real calendar starts after the day-41 join (matchday 1 is
      played) and ends before New Year; Mod Studio's season box (shipped_calendar) shows it.
-Defaults: FL26_DIR or flpaths' game folder, FL27_DIR or E:\FL\FL27\game, and Mod Studio's unpacked
+Defaults: FL26_DIR or flpaths' game folder, FL27_DIR or E:\FL\FL27\clean\Football Life 2027, and Mod Studio's unpacked
 tables in %APPDATA%\FL26ModStudio\tables and tables27. A part whose game or tables are missing
 is skipped with a line saying so.
 """
@@ -147,7 +147,7 @@ def check_dates(label, exe, types, base):
 
 def main():
     fl26 = arg("--fl26", os.environ.get("FL26_DIR") or flpaths.GAME_DIR)
-    fl27 = arg("--fl27", os.environ.get("FL27_DIR") or r"E:\FL\FL27\game")
+    fl27 = arg("--fl27", os.environ.get("FL27_DIR") or r"E:\FL\FL27\clean\Football Life 2027")
     t26, t27 = arg("--tables26", tables("tables")), arg("--tables27", tables("tables27"))
     have26 = os.path.isfile(os.path.join(fl26, "FL_2026.exe"))
     have27 = os.path.isfile(os.path.join(fl27, "FL_2027.exe"))

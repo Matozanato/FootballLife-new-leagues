@@ -323,7 +323,7 @@ def lua_block(tmp, base):
     """the block of a world with a paired trophy and a variant, in FL26's Entrance.lua's shape and
     (when on this PC) FL 2027's cinematics.lua"""
     texts = [("FL26 Entrance.lua", "Entrance.lua", "Entrance", TT.SAMPLE)]
-    real27 = os.path.join(os.environ.get("FL27_DIR", r"E:\FL\FL27\game"), "SiderAddons", "modules", "common", "cinematics.lua")
+    real27 = os.path.join(os.environ.get("FL27_DIR", r"E:\FL\FL27\clean\Football Life 2027"), "SiderAddons", "modules", "common", "cinematics.lua")
     if os.path.isfile(real27):
         texts.append(("FL 2027 cinematics.lua", os.path.join("common", "cinematics.lua"), "cinematics",
                       "".join(T.strip(open(real27, encoding="latin-1", newline="").read().splitlines(True)))))

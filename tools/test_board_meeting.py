@@ -5,7 +5,7 @@ own text came from 0x140f446c0, which asks the game twice more, so a club of a n
 still told about "the UEFA Champions League". Checked here, without the game:
 
 1. the source lists the judges' 18 calls and the meeting's 2, the two groups apart;
-2. when a game exe is on this PC (FL27_EXE / FL26_EXE, else E:/FL/FL27/game/FL_2027.exe and
+2. when a game exe is on this PC (FL27_EXE / FL26_EXE, else E:/FL/FL27/clean/Football Life 2027/FL_2027.exe and
    E:/FL/FL26/game/FL_2026.exe): every one of the 20 sites is `call 0x1415111c0` in the file, and
    0x140f446c0 is the 62 bytes the fix was read from (0 -> 4, 2 -> 0x10, else 0xa), reached from
    0x140f44b30 only;
@@ -68,7 +68,7 @@ ok("no site in both groups", not set(calls) & set(meet))
 ok("the meeting's calls are a group of their own (a miss leaves the judges patched)",
    "cont_group(exe_base, CONT_MEET" in src and src.index("cont_group(exe_base, CONT_CALLS") < src.index("cont_group(exe_base, CONT_MEET"))
 
-for label, env, default in (("FL 2027", "FL27_EXE", "E:/FL/FL27/game/FL_2027.exe"),
+for label, env, default in (("FL 2027", "FL27_EXE", "E:/FL/FL27/clean/Football Life 2027/FL_2027.exe"),
                             ("FL 2026", "FL26_EXE", "E:/FL/FL26/game/FL_2026.exe")):
     exe = os.environ.get(env) or default
     if not os.path.exists(exe):
