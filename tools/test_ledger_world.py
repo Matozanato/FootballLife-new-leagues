@@ -320,7 +320,7 @@ def main(base):
         ok("Update: the world is v2 now", D.load(os.path.join(p, "livecpk", WORLD, D.LEDGER))["version"] == "Ledger 2")
         # review 7: an Update still asks about the old Edit save, in its own words (keep it for the career)
         asked = []
-        page = SimpleNamespace(t_install=time.time() + 60, ask_edit=lambda update: asked.append(update) or False)
+        page = SimpleNamespace(t_install=time.time() + 60, ask_edit=lambda update, no_world=False: asked.append(update) or False)
         PI.Install.edit_check(page, WORLD, True)
         ok("review 7: an Update asks about the Edit save too, as an Update (%s)" % asked, asked == [True])
         src = open(PI.__file__, encoding="utf-8").read()
