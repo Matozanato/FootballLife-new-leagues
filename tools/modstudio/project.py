@@ -5,7 +5,7 @@ Team/Competition/Player tables, unpacked once from the person's game into
 %APPDATA%\\FL26ModStudio\\tables (Settings > Unpack the game's tables), FL27's into tables27.
 """
 import bigjson
-import copy, json, os, pickle, shutil, time, zlib
+import copy, json, os, pickle, shutil, struct, time, zlib
 
 from PySide6.QtCore import QObject, Signal
 
@@ -250,12 +250,40 @@ class Project(QObject):
             self.calendar_parents = set()
         self._squads = None
         self._names = None
+        self._formation_reference_base = None
+        self._formation_references = {}
         self.tables_changed.emit()
         return self.base
 
     def formations(self):
         """the formations a new club can take (leaguebuilder.formations), [] with no tables"""
         return B.formations(self.base) if self.base else []
+
+    def formation_reference(self, value):
+        """Describe a saved donor club ID using the first tactics copied by the builder."""
+        import mktactics
+
+        if not self.base or not str(value).isdecimal():
+            return None
+        if getattr(self, "_formation_reference_base", None) != self.base:
+            references = {}
+            try:
+                rows, forms, _headers = mktactics.read(self.base)
+                for key, club, _strategy in rows:
+                    if club not in references:
+                        references[club] = forms.get(key, (None,))[0]
+            except (OSError, ValueError, AssertionError, IndexError, struct.error):
+                pass
+            self._formation_references = references
+            self._formation_reference_base = self.base
+        club = int(value)
+        places = self._formation_references.get(club)
+        if not places or len(places) != mktactics.PLACES or any(
+                not 0 <= role < len(mktactics.ROLES) for _place, role, _depth, _width in places):
+            return None
+        name = mktactics.name_of(places)
+        club_name = self.game_cl.get(club, ("#%d" % club,))[0]
+        return {"label": "%s (%s)" % (name, club_name), "name": name, "places": places}
 
     def club_places(self, key):
         """the formation's places of a new club ("<league>/<k>"): its own, the league's, or
@@ -266,6 +294,9 @@ class Project(QObject):
             return None
         own = list(L.get("club_formations") or [])
         want = (own[int(k)] if int(k) < len(own) else "") or L.get("formation") or ""
+        if str(want).isdecimal():
+            entry = self.formation_reference(want)
+            return entry["places"] if entry else None
         return next((e["places"] for e in self.formations() if want and e["label"] == want), None)
 
     def game_groups(self):
@@ -376,8 +407,8 @@ class Project(QObject):
         return ""
 
     # ---- recipe ----
-    def touch(self, *, separate_undo=False):
-        self._remember(separate=separate_undo)
+    def touch(self, *, separate_undo=False, where=None):
+        self._remember(where, separate=separate_undo)
         if separate_undo:
             self._snap_at = 0.0
         self.dirty = True
@@ -431,16 +462,18 @@ class Project(QObject):
 
     def _changes(self, where=None):
         """the places where the recipe is no longer its kept copy: (key, subkey or None, there,
-        value as kept). where: (key, subkey), only that place (when the copy has its key split)"""
+        value as kept). where: (key, subkey) or (key, frozenset of subkeys) when the copy is split"""
         out, gone = [], self._GONE
         snap, cur = self._snap, self.recipe
         if where is not None:
             k, k2 = where
             v, (kept, split) = cur.get(k, gone), snap.get(k, (gone, False))
             if split and isinstance(v, dict):
-                o = kept.get(k2, gone)
-                if v.get(k2, gone) != o:
-                    out.append((k, k2, o is not gone, None if o is gone else o))
+                keys = sorted(k2) if isinstance(k2, frozenset) else (k2,)
+                for subkey in keys:
+                    o = kept.get(subkey, gone)
+                    if v.get(subkey, gone) != o:
+                        out.append((k, subkey, o is not gone, None if o is gone else o))
                 return out
         for k in list(cur) + [k for k in snap if k not in cur]:
             v = cur.get(k, gone)

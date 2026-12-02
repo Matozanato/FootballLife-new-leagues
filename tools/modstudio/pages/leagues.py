@@ -1017,6 +1017,9 @@ class Leagues(BuilderPage):
 
     def on_ours(self, what):
         """run a New leagues button on the league picked here"""
+        if what == "edit" and self._find.isActive():
+            self._find.stop()
+            self.fill(False)
         e = self.current()
         if not e or e[3] != "ours":
             return
@@ -1026,9 +1029,29 @@ class Leagues(BuilderPage):
         # 3.3 s of a stopped window with the GigaPack in the exe test of beta4p)
         nl._pick = e[4]
         try:
-            getattr(nl, what)()
+            if what == "edit":
+                nl.edit(self.visible_edit_order, self.select_edit_league)
+            else:
+                getattr(nl, what)()
         finally:
             nl._pick = None
+
+    def visible_edit_order(self):
+        order = []
+        for i in range(self.tree.topLevelItemCount()):
+            group = self.tree.topLevelItem(i)
+            if group.isHidden() or not group.isExpanded():
+                continue
+            for j in range(group.childCount()):
+                item = group.child(j)
+                if not item.isHidden():
+                    entry = item.data(0, ROLE)
+                    if entry[3] == "ours":
+                        order.append(entry[4])
+        return order
+
+    def select_edit_league(self, index):
+        self.show_key("o" + self.project.recipe["leagues"][index]["name"])
 
     def remove_leagues(self):
         dialog = RemoveLeaguesDialog(self)
