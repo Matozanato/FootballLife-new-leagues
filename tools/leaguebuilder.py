@@ -4891,12 +4891,17 @@ def kept_cups(ids, names, codes=None):
     a league taken out held its national and super cup's ids for good (B159), and they are the
     ones a world near 255 competitions needs. `codes`: the game super cups still there, None
     keeps them all"""
-    have = {n.lower() for n in names}
+    have = {n.lower(): n for n in names}
     out = {}
     for k, w in ids.items():
         kind, _, name = k.partition(":")
         if kind in ("cup", "super") and name.lower() not in have:
             continue
+        if kind in ("cup", "super") and "%s:%s" % (kind, have[name.lower()]) not in ids:
+            # under its league's name as the recipe spells it now: pinned_ids and ticked_cups look it
+            # up so (hugo 02.12.2026: the GigaPack's "Niké liga", a pack's "Niké Liga" -- the league
+            # kept its ids, its cup took new ones and the Build stopped on them)
+            k = "%s:%s" % (kind, have[name.lower()])
         if kind == "gsuper" and codes is not None and name not in codes:
             continue
         out[k] = w
