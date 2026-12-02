@@ -57,6 +57,15 @@ released; until then this page only collects what is done and tested.
   of its own by hand is there, but never 30 January-1 February; only "calendar_days" by hand can
   still put it on 31 January). Build the world again and start a new career. Unit test
   `tools/test_supercup_deadline.py`; not yet checked in the game.
+- **The CONCACAF Champions Cup is played in a February-December world.** In a world whose CONCACAF
+  Champions Cup places all come from February-December leagues (with the MLS) and that has no
+  CONCACAF settings, the cup was in the calendar from 17 March but never got clubs: it was filled
+  only in late August, and a career in such a league starts on 1 January. It is now filled on
+  2 January and played from 3 March to the final on 26 May, the CONCACAF Champions Cup's own
+  dates. Worlds with an August-May league in the cup, a preliminary round (GigaPack 1.0) or the
+  CONCACAF settings build the same as before. It takes a Build of the world (a career already
+  running was not tried).
+  Unit test `tools/test_concacaf_legacy_fill.py`; not yet checked in the game.
 - **A club that wins a continental cup goes to the Club World Cup for that cup's confederation, not its country's** (teeje4920). An Israeli club (Israel is in UEFA) that won the CAF Champions League was taken as a European club: in the game's own Club World Cup Wydad was added as the African club and the Israeli club took a European club's place, and in the Club World Cup of 32 its title counted for UEFA. Now the winner of the CAF, CONCACAF, OFC, Libertadores, AFC and Champions League cups takes a place of that cup's confederation, and the titles of all confederations are given out before the ranking places. A place won by the ranking still goes by the club's country. Unit test `tools/test_cwc_cup_confed.py`; not yet checked in the game.
 - **A promotion play-off's winner goes up after a load, also with an earlier career of the same
   club in the save folder.** The winner of each play-off is kept for the season end and written

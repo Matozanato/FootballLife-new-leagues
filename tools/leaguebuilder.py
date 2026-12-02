@@ -4755,6 +4755,8 @@ def plan(recipe, base, prev=None):
         # Libertadores' places. "sudamericana_calendar": false keeps it on August to May
         sud = next(c for c in cups if c["number"] == SUDAM)
         sud["opts"] = {"fill": SAM_GROUP_FILL, "national": 0, "days": [], "cal": 1}
+    if "concacaf" not in recipe:
+        legacy_concacaf_calendar(cups, out, regrow, region_of_cid, recipe)
     for c in cups:            # a game league's cup winner: its national cup is the game's (#95)
         c["winners"] = [[e[1], home_cup(regrow, region_of_cid, region_of_cid.get(M.reg_cid(regrow[e[1]])))]
                         for e in ccup_all_entries(c) if e[0] == "cup" and e[1] in regrow
@@ -6866,6 +6868,44 @@ CCUP_PRE_KEY = "ccuppre:"                # its helper competition's key in the p
 def pre_key(e, c):
     """a ccup_plan entry of cup c as the key of the "europe_pre" marks: (league, position, cup)"""
     return (e[1], CUP_WINNER, c) if e[0] == "cup" else (e[0], e[1], c)
+
+
+def plays_febdec(rid, leagues, regrow, region_of_cid, recipe):
+    """whether league rid of a plan plays February to December: a league of ours with "season":
+    "calendar" or under one (follows_calendar), or in a shipped calendar-year region
+    (CALENDAR_REGIONS) the recipe does not move to August-May (game_seasons)"""
+    p = next((q for q in leagues if q["rid"] == rid), None)
+    if p is not None and (p.get("calendar") or p.get("follows_calendar")):
+        return True
+    region = p.get("region") if p is not None else (
+        region_of_cid.get(M.reg_cid(regrow[rid])) if rid in regrow else None)
+    return region in CALENDAR_REGIONS and not pl_saudi_august(recipe, region)
+
+
+def legacy_concacaf_calendar(cups, leagues, regrow, region_of_cid, recipe):
+    """the generic CONCACAF Champions Cup of a recipe without CONCACAF settings, when every league
+    that sends a club to it plays February to December: filled in January and played on the
+    CONCACAF Champions Cup's own days (the dedicated engine's mkconcacaf.FILL and KO_DAYS).
+
+    With no fill day fl26swiss fills such a cup only at the Champions League play-off's progression
+    (reg 2, late August: ccup_fill) and dates it on CCUP_KO_DAYS (the round of 16 from 17 March).
+    A career whose club plays February to December starts on 1 January (fl26augseason: season
+    type 1), so the cup's first March came with no clubs and nothing was played. Its places come
+    from tables that end in December, so January is when its field is known. A cup with an August
+    preliminary round (GigaPack 1.0) or a place of an August-May league keeps the August fill."""
+    import mkconcacaf
+    cup = next((c for c in cups if c.get("number") == concacaf.TARGET
+                and c.get("format") != concacaf.FORMAT), None)
+    if cup is None or cup.get("pre") or cup.get("opts"):
+        return False
+    entries = list(cup.get("entry") or [])
+    if not entries or any(e[0] in ("pre", "ko") for e in entries):
+        return False
+    lgs = {int(entry_league(e)) for e in entries} | {int(a[1]) for a in cup.get("alt") or []}
+    if not all(plays_febdec(r, leagues, regrow, region_of_cid, recipe) for r in lgs):
+        return False
+    cup["opts"] = {"fill": mkconcacaf.FILL, "national": 0, "days": list(mkconcacaf.KO_DAYS)}
+    return True
 
 
 def ccup_all_entries(cup):
