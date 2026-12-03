@@ -13,6 +13,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QMenu, QScrollArea
 
 from modstudio import app as studio, gamecrest, i18n, theme
+from modstudio import player_artwork
 from modstudio.pages import builder as clubs, players as UI
 from modstudio.pages.players_workspace import position_colour, rating_colour
 from modstudio.project import Project
@@ -304,12 +305,13 @@ class PlayerWorkspaceTests(unittest.TestCase):
             game = SimpleNamespace(folder=str(root))
             entry = "common/render/symbol/player/550.dds"
 
-            def extract(_archive, destination, files):
+            def extract(_archive, destination, files, *, index):
                 path = Path(destination, *files[0].split("/"))
                 path.parent.mkdir(parents=True)
                 Image.new("RGBA", (32, 32), (20, 200, 40, 255)).save(path)
 
             with patch.object(gamecrest, "_names", return_value={entry}), \
+                    patch.object(cpkread, "file_index", return_value=(0, {})), \
                     patch.object(cpkread, "extract", side_effect=extract) as call:
                 cache = str(Path(tmp) / "cache")
                 first = gamecrest.player_portrait(game, 550, cache)
@@ -317,6 +319,58 @@ class PlayerWorkspaceTests(unittest.TestCase):
                 self.assertEqual(gamecrest.player_portrait(game, 550, cache), first)
                 self.assertIsNone(gamecrest.player_portrait(game, 551, cache))
                 call.assert_called_once()
+
+    def test_portrait_resolution_prefers_custom_then_installed_world(self):
+        from io import BytesIO
+        from PIL import Image
+        import pesdb
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            custom = root / "portrait.png"
+            installed = root / "World" / "common/render/symbol/player/550.dds"
+            installed.parent.mkdir(parents=True)
+            Image.new("RGB", (20, 20), "blue").save(custom)
+            texture = BytesIO()
+            Image.new("RGBA", (32, 32), "red").save(texture, format="DDS", pixel_format="DXT5")
+            installed.write_bytes(pesdb.wesys_pack(texture.getvalue()))
+            source = str(custom), "", 550
+            corrupt = str(root / "missing.png"), "", 550
+            game = SimpleNamespace(folder=tmp, livecpk_dir=tmp)
+            for request, colour in ((source, Qt.blue), (corrupt, Qt.red)):
+                image = player_artwork.portrait_image(game, "World", *request)
+                self.assertEqual(QImage.fromData(image).pixelColor(0, 0), colour)
+
+    def test_header_portrait_ignores_stale_results_and_keeps_squad_text_only(self):
+        page = self.page()
+        artwork = page.portraits
+        jobs = []
+        image = QImage(20, 20, QImage.Format_RGB32)
+        image.fill(Qt.red)
+        first = page.tree.topLevelItem(0)
+        height = page.tree.visualItemRect(first).height()
+        with TemporaryDirectory() as tmp, patch.object(player_artwork, "run_job", side_effect=lambda _job, done, _fail: jobs.append(done)):
+            path = Path(tmp) / "red.png"
+            self.assertTrue(image.save(str(path)))
+            artwork.select(pid=80)
+            artwork.load()
+            self.assertEqual(len(jobs), 1)
+            artwork.select(pid=90)
+            jobs.pop(0)(path.read_bytes())
+            self.assertTrue(page.player_portrait.pixmap().isNull())
+            artwork.load()
+            jobs.pop(0)(path.read_bytes())
+            self.assertEqual(page.player_portrait.pixmap().toImage().pixelColor(0, 0), Qt.red)
+            artwork.select(pid=91)
+            artwork.load()
+            jobs.pop(0)(None)
+            self.assertTrue(page.player_portrait.pixmap().isNull())
+            artwork.select(pid=90)
+            artwork.select(pid=91)
+            artwork.load()
+            self.assertFalse(jobs)
+            self.assertTrue(first.icon(2).isNull())
+            self.assertEqual(page.tree.visualItemRect(first).height(), height)
 
     def test_adaptive_editor_and_squad_at_two_window_sizes(self):
         self.addCleanup(i18n.set_language, "en")

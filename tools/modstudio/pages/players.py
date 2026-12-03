@@ -20,6 +20,7 @@ from ..i18n import _, tr
 from ..league_order import LeagueOrder, continent_code
 from ..pickers import ClubChoice, ClubCrests, ClubPicker, ClubPickerDialog, LeagueChoice, LeaguePicker, recipe_league_choices, search_text
 from ..pitch import Pitch, default_places
+from ..player_artwork import PlayerHeaderPortrait
 from ..project import built_team_ids
 from ..ui import hint, row, ask, error, info, section, run_job, denied, copy_id
 from .builder import BuilderPage, game_club_editor, pixmap, tier_of, world_crest, world_dir
@@ -121,12 +122,7 @@ class Players(BuilderPage):
         self._expanded = False
         self._orphan_club = None
         self._club_crest_key = None
-        self._portrait_key = None
         self._club_choices = {}
-        self.portrait_timer = QTimer(self)
-        self.portrait_timer.setInterval(150)
-        self.portrait_timer.setSingleShot(True)
-        self.portrait_timer.timeout.connect(self.load_player_portrait)
         self.b_best = self.action("Best eleven", self.best_eleven, tip="Put the strongest player for each place of the "
                                   "club's formation at the top of the squad order")
         self.b_more = self.more([("Squad level...", self.squad_level, "Raise or lower every ability of the whole squad"),
@@ -280,6 +276,7 @@ class Players(BuilderPage):
         rv.addWidget(row(self.workspace_tabs, "stretch", self.expand_editor, stretch=False))
         self.workspace = QStackedWidget()
         self.workspace.addWidget(self._inspector())
+        self.portraits = PlayerHeaderPortrait(self)
         formation_page = QWidget()
         formation_layout = QVBoxLayout(formation_page)
         formation_layout.setContentsMargins(0, 0, 0, 0)
@@ -355,8 +352,8 @@ class Players(BuilderPage):
         if index == 1:
             self.draw_pitch()
         elif self.cur is not None and (current := self.current_view()):
-            self._portrait_key = None
             self.update_player_header(current[0], current[1], current[2])
+        self.portraits.refresh()
         if save:
             self.preference("players_workspace", "formation" if index else "editor")
 
@@ -831,7 +828,12 @@ class Players(BuilderPage):
         if self.lg.count() == 0 or self.stale:
             self.fill_leagues()
 
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.portraits.refresh()
+
     def refresh(self):
+        self.portraits.reset_cache()
         # B332 (snellejelle_2 05.11.2026, errors.log of 0.3.0): with no game tables (a switch between
         # FL26 and FL27, or before they are unpacked) the squad came from nowhere and a club with
         # players who join it crashed the page ('NoneType' object has no attribute 'row' in
@@ -1862,9 +1864,7 @@ class Players(BuilderPage):
             self.ed["id"].setPlaceholderText("")
             self.ed["id"].setToolTip("")
             self.set_copy_id(self.copy_basics_id, None, P.PID_MAX)
-            self.player_portrait.clear()
-            self._portrait_key = None
-            self.portrait_timer.stop()
+            self.portraits.select()
             self.pitch.mark = None
             self.pitch.update()
             self.b_undo.setEnabled(False)
@@ -1939,48 +1939,7 @@ class Players(BuilderPage):
         self.set_copy_id(self.copy_basics_id, shown, P.PID_MAX)
 
     def update_player_portrait(self, values, pid):
-        portrait, folder = values.get("portrait"), values.get("face")
-        game = self.app.game
-        world = self.project.recipe.get("world")
-        signature = (portrait, folder, pid, getattr(game, "folder", ""), world)
-        if signature == self._portrait_key:
-            return
-        self.portrait_timer.stop()
-        self._portrait_key = signature
-        preview = pixmap(portrait, 46)
-        if not preview and folder:
-            import lbfaces
-            try:
-                face = lbfaces.find(folder)
-                preview = pixmap(lbfaces.portrait(face), 46) if face else None
-            except (OSError, ValueError):
-                pass
-        if not preview and pid and pid.isdigit():
-            roots = (world_dir(game, world), getattr(game, "folder", ""))
-            preview = next((image for root in roots if root
-                            if (image := pixmap(os.path.join(root, "common", "render", "symbol", "player",
-                                                           pid + ".dds"), 46))), None)
-        if preview:
-            self.player_portrait.setPixmap(preview)
-        else:
-            self.player_portrait.clear()
-            if pid and pid.isdigit() and getattr(game, "folder", "") and self.workspace.currentIndex() == 0:
-                self.portrait_timer.start()
-
-    def load_player_portrait(self):
-        signature = self._portrait_key
-        if not signature or self.workspace.currentIndex() != 0:
-            return
-        pid = int(signature[2])
-        game = self.app.game
-
-        def ready(path):
-            if isValid(self) and self._portrait_key == signature and path:
-                photo = pixmap(path, 46)
-                if photo:
-                    self.player_portrait.setPixmap(photo)
-
-        run_job(lambda _progress: gamecrest.player_portrait(game, pid), ready, lambda _trace: None)
+        self.portraits.select(values.get("portrait"), values.get("face"), int(pid) if pid and pid.isdecimal() else None)
 
     def show_face_note(self, folder):
         if not folder:
