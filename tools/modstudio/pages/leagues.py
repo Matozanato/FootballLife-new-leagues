@@ -57,24 +57,10 @@ def updown_text(r, L, names=None):
     return ", ".join(out) or "—"
 
 
-class LeagueTree(QTreeWidget):
-    """the list: a league can be dragged up or down among the leagues of its continent, never
-    into another continent or onto a league"""
-    moved = Signal()
-
+class LeagueArtworkTree(QTreeWidget):
     def __init__(self):
         super().__init__()
-        self.setHeaderHidden(True)
-        self.setColumnCount(2)
-        self.collapsed_continents = set()
         self.country_flags = {}
-        self.searching = False
-        self.itemExpanded.connect(self._remember_expansion)
-        self.itemCollapsed.connect(self._remember_expansion)
-        self.setDragDropMode(QAbstractItemView.InternalMove)
-        self.setDefaultDropAction(Qt.MoveAction)
-        self.setSelectionMode(QAbstractItemView.SingleSelection)
-        self.setDropIndicatorShown(True)
 
     def set_country_flags(self, flags):
         self.country_flags = flags
@@ -93,6 +79,25 @@ class LeagueTree(QTreeWidget):
         x = left + (width - flag.width()) // 2
         y = rect.top() + (rect.height() - flag.height()) // 2
         painter.drawPixmap(x, y, flag)
+
+
+class LeagueTree(LeagueArtworkTree):
+    """the list: a league can be dragged up or down among the leagues of its continent, never
+    into another continent or onto a league"""
+    moved = Signal()
+
+    def __init__(self):
+        super().__init__()
+        self.setHeaderHidden(True)
+        self.setColumnCount(2)
+        self.collapsed_continents = set()
+        self.searching = False
+        self.itemExpanded.connect(self._remember_expansion)
+        self.itemCollapsed.connect(self._remember_expansion)
+        self.setDragDropMode(QAbstractItemView.InternalMove)
+        self.setDefaultDropAction(Qt.MoveAction)
+        self.setSelectionMode(QAbstractItemView.SingleSelection)
+        self.setDropIndicatorShown(True)
 
     def _remember_expansion(self, item):
         code = item.data(0, CONTINENT_ROLE)

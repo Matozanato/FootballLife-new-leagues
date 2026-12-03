@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLineEdit, QTr
                               QComboBox, QHeaderView, QPlainTextEdit, QSizePolicy, QTabWidget)
 import leaguebuilder as B
 import fl26world as W
-from .. import apart, gamecrest, i18n, qualification_data as Q, theme
+from .. import apart, gamecrest, i18n, league_artwork, qualification_data as Q, theme
 from .. import conmebol_allocation as A
 from .. import concacaf_allocation as CA
 from ..editor_containers import EditorStack
@@ -21,8 +21,9 @@ from ..ui import FlowLayout, hint, row, run_job, Fold, error, ask
 from .qualification_presentation import (PresetPreview, UefaReview, AllocationOverview, allocation_rows,
                                          UEFA_COMPETITIONS, compact_uefa, configured_uefa,
                                          configured_uefa_totals, destination_name, uefa_breakdown)
-from .leagues import fold
-from .builder import EuropeTable
+from .leagues import COUNTRY_ROLE, LeagueArtworkTree, fold
+from .builder import (EuropeTable, built_league_index, built_plan, league_logo_preview,
+                      pixmap, world_dir, world_logo)
 
 
 def game_is_27(editor):
@@ -605,6 +606,9 @@ class QualificationEditor(QWidget):
         self._mounting = False
         self._selected = None
         self._saved_view = {}
+        self._wide_sizes = None
+        self._flag_source = None
+        self._sidebar_rows = None
         self._queries = {}
         self._selections = {}
         self.first = None
@@ -638,6 +642,7 @@ class QualificationEditor(QWidget):
         self.stack = EditorStack()
         layout.addWidget(self.stack, 1)
         self.splitter = QSplitter(Qt.Horizontal)
+        self.splitter.setChildrenCollapsible(False)
         left = QWidget()
         lv = QVBoxLayout(left)
         lv.setContentsMargins(0, 0, 0, 0)
@@ -645,11 +650,12 @@ class QualificationEditor(QWidget):
         self.search.setPlaceholderText(_("Find a league or association..."))
         self.search.textChanged.connect(self.filter_sources)
         lv.addWidget(self.search)
-        self.list = QTreeWidget()
+        self.list = LeagueArtworkTree()
         self.list.setHeaderHidden(True)
+        self.list.setIconSize(QSize(20, 20))
         self.list.setMinimumSize(160, 0)
         self.list.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Ignored)
-        self.list.setIndentation(12)
+        self.list.setIndentation(18)
         self.list.currentItemChanged.connect(self.select_source)
         lv.addWidget(self.list, 1)
         self.splitter.addWidget(left)
@@ -756,17 +762,87 @@ class QualificationEditor(QWidget):
             self.right_layout.removeWidget(self.overview_body)
             self.overview_scroll.setWidget(self.overview_body)
             self.overview_scroll.show()
-            self.splitter.setSizes([210, 550, 380])
+            self.scroll.setMinimumWidth(360)
+            span = event.size().width() - 2 * self.splitter.handleWidth()
+            self.splitter.setSizes(self._wide_sizes or [round(span * part) for part in (0.25, 0.45, 0.30)])
         else:
+            self._wide_sizes = self.splitter.sizes()
+            self.scroll.setMinimumWidth(0)
             self.overview_scroll.takeWidget()
             self.overview_scroll.hide()
             self.right_layout.insertWidget(self.right_layout.indexOf(self.explanation), self.overview_body)
         self.overview_body.show()
 
-    def source_artwork(self, source):
-        from .. import league_artwork
-        from .builder import built_league_index, built_plan, league_logo_preview, pixmap, world_dir, world_logo
+    def load_sidebar_artwork(self, rows):
+        self._sidebar_rows = rows
+        project = self.owner.project
+        game = getattr(getattr(project, "app", None), "game", None)
+        recipe = project.recipe
+        base, world = project.base, recipe.get("world", "")
+        directory = world_dir(game, world) if game else ""
+        leagues = {league["name"]: league for league in recipe.get("leagues", ())}
+        edits = (recipe.get("edits") or {}).get("leagues") or {}
+        competition_ids = {rid: cid for rid, cid, _name, _teams in project.game_lgs}
+        stock = league_artwork.for_game(game)
+        countries = {source.country: source.country_id for source, _item in rows if source.country}
+        custom = {league["country"]: league["flag"] for league in leagues.values()
+                  if league.get("country") in countries and league.get("flag")}
+        flag_source = (game, getattr(game, "sider_dir", ""), base, world, countries, custom)
+        if flag_source != self._flag_source:
+            self._flag_source = flag_source
+            self.list.set_country_flags({})
 
+            def flags_ready(images):
+                if not isValid(self) or self._flag_source is not flag_source:
+                    return
+                flags = {}
+                for country, data in images.items():
+                    preview = QPixmap()
+                    if preview.loadFromData(data):
+                        flags[country] = preview.scaled(16, 11, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+                self.list.set_country_flags(flags)
+
+            if countries and (custom or getattr(game, "folder", "")):
+                run_job(lambda _progress: gamecrest.country_flags(game, base, countries, world, custom),
+                        flags_ready, lambda _trace: None)
+        if not rows:
+            return
+
+        def plan_ready():
+            if isValid(self) and self._sidebar_rows is rows:
+                artwork = built_league_index(built_plan(game, world, then=plan_ready))
+                for source, item in rows:
+                    if source.kind == "league" and source.key in leagues:
+                        preview = league_logo_preview(leagues[source.key], 20, directory, artwork)
+                        if preview:
+                            item.setIcon(0, preview)
+
+        artwork = built_league_index(built_plan(game, world, then=plan_ready)) if directory else {}
+        missing = []
+        for source, item in rows:
+            if source.kind == "league":
+                preview = league_logo_preview(leagues.get(source.key, {}), 20, directory, artwork)
+            else:
+                rid = int(source.key)
+                rid = project.split_of.get(rid, rid)
+                cid = competition_ids.get(rid)
+                preview = pixmap(edits.get(str(rid), {}).get("logo"), 20) or pixmap(world_logo(directory, cid), 20)
+                if not preview and stock and cid is not None:
+                    preview = stock.preview(cid, 20)
+                    if not preview:
+                        missing.append((cid, item))
+            if preview:
+                item.setIcon(0, preview)
+        if missing:
+            def stock_ready():
+                if isValid(self) and self._sidebar_rows is rows:
+                    for cid, item in missing:
+                        if preview := stock.preview(cid, 20):
+                            item.setIcon(0, preview)
+
+            stock.request(game, (cid for cid, _item in missing), self.list, stock_ready)
+
+    def source_artwork(self, source):
         project = self.owner.project
         game = getattr(getattr(project, "app", None), "game", None)
         recipe = project.recipe
@@ -924,6 +1000,7 @@ class QualificationEditor(QWidget):
         self.list.blockSignals(True)
         self.list.clear()
         selected = None
+        league_rows = []
         recipe = Q.QualificationView(self.recipe())
         for kind, title in self.GROUPS:
             group_sources = [s for s in self.sources if s.kind == kind and s.confederation == self.conf and not s.linked_to]
@@ -938,9 +1015,13 @@ class QualificationEditor(QWidget):
                 item.setData(0, Qt.UserRole, source.draft_key)
                 item.setToolTip(0, source.country)
                 group.addChild(item)
+                if kind != "association":
+                    item.setData(0, COUNTRY_ROLE, source.country)
+                    league_rows.append((source, item))
                 if source.draft_key == self._selected:
                     selected = item
             group.setExpanded(True)
+        self.load_sidebar_artwork(league_rows)
         self.list.blockSignals(False)
         self.filter_sources()
         if selected is None and self.list.topLevelItemCount():
@@ -1410,7 +1491,8 @@ class QualificationEditor(QWidget):
     def view_state(self):
         return {"selected": self._selected, "search": self.search.text(),
                 "first": self.first is not None and self.stack.currentWidget() is self.first,
-                "first_view": self.first.view_state() if self.first else {}, "sizes": self.splitter.sizes(),
+                "first_view": self.first.view_state() if self.first else {},
+                "sizes": self.splitter.sizes() if self.overview_scroll.widget() else self._wide_sizes,
                 "queries": dict(self._queries), "selections": dict(self._selections)}
 
     def restore_view(self, state):
@@ -1420,7 +1502,10 @@ class QualificationEditor(QWidget):
         selected = state.get("selected")
         self._selected = tuple(selected) if selected else None
         self.search.setText(state.get("search", ""))
-        if state.get("sizes"):
-            self.splitter.setSizes(state["sizes"])
+        sizes = state.get("sizes")
+        if sizes and len(sizes) == 3 and all(sizes):
+            self._wide_sizes = sizes
+            if self.overview_scroll.widget():
+                self.splitter.setSizes(sizes)
         if state.get("first"):
             self.show_first()

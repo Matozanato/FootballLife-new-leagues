@@ -239,6 +239,41 @@ def clear_confederation():
     page.close()
 
 
+def splitter_drafts():
+    app, page, editor, q = T.page_for(conf=6)
+    page.resize(1366, 768)
+    settle()
+    initial = q.splitter.sizes()
+    ok("wide Qualification starts near 25/45/30", all(
+        abs(size / sum(initial) - ratio) < 0.035
+        for size, ratio in zip(initial, (0.25, 0.45, 0.30))))
+    q.splitter.setSizes([315, 475, 520])
+    adjusted = q.splitter.sizes()
+    T.choose(q, "league", "North")
+    q.table.set_places([[1, Q.B.concacaf.ROUND_OF_16]])
+    ok("editing retains the splitter widths", q.splitter.sizes() == adjusted)
+    T.apply(page)
+    replacement = T.editor(page)
+    q = replacement.qualification
+    settle()
+    ok("Apply rebuilds the editor and preserves the splitter widths",
+       replacement is not editor and q.splitter.sizes() == adjusted)
+    T.choose(q, "league", "North")
+    q.table.set_places([])
+    T.discard(page)
+    editor = T.editor(page)
+    q = editor.qualification
+    settle()
+    ok("Discard rebuilds the editor and preserves the splitter widths",
+       editor is not replacement and q.splitter.sizes() == adjusted)
+    editor.tabs.setCurrentIndex(0)
+    editor.confederation.setCurrentIndex(editor.confederation.findData(5))
+    editor.tabs.setCurrentIndex(1)
+    settle()
+    ok("switching tabs and confederations preserves widths", q.splitter.sizes() == adjusted)
+    page.close()
+
+
 if __name__ == "__main__":
     with patch.object(Q, "metadata", return_value=(T.NATIVES, T.ASSOCIATIONS, T.CONF)), \
             patch.object(T.C.B, "game_competitions", side_effect=lambda base: T.NATIVE if base else []), \
@@ -248,5 +283,6 @@ if __name__ == "__main__":
         readable_preview()
         counters_and_states()
         clear_confederation()
+        splitter_drafts()
         stable_proposals()
     print("test_qualification_ux: ok (%d)" % N)
