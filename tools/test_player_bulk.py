@@ -1,19 +1,21 @@
 """Offline squad multi-selection and atomic player batch editing regressions."""
 from copy import deepcopy
+from io import BytesIO
+from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import patch
 
 from tools import test_players_workspace as fixtures
 from PySide6.QtCore import QPoint, QPointF, Qt
-from PySide6.QtGui import QIcon, QPixmap, QWheelEvent
+from PySide6.QtGui import QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QDialog, QTreeWidget
 
 import lbplayers as P
 import playeredit as E
-from modstudio import theme
+from modstudio import country_picker, theme
 from modstudio.pages import players
-from modstudio.pages.player_bulk import NationalityDialog, bulk_plan
+from modstudio.pages.player_bulk import bulk_plan
 from modstudio.optional_spinbox import OptionalSpinBox
 
 qa = fixtures.qa
@@ -224,19 +226,41 @@ class BulkPlayerTests(TestCase):
         self.assertTrue(amount.isHidden())
         self.assertEqual(editor.operations(), {})
 
-    def test_nationality_filter_keyboard_and_cancel(self):
+    def test_nationality_dropdown_search_keyboard_and_ids(self):
+        from PIL import Image
+
+        game = SimpleNamespace(folder="country-picker-test")
+        project = SimpleNamespace(app=SimpleNamespace(game=game), base=None, recipe={})
         editor = players.BulkPlayerEditor([(42, "Zulu"), (18, "Chile"), (2, "Austria")],
-                                          players.ABILITIES, players.SKILLS, players.POSITION_PLACES)
+                                          players.ABILITIES, players.SKILLS, players.POSITION_PLACES, project)
+        self.addCleanup(editor.close)
+        editor.show()
+        editor.set_selection(2, 0)
+        editor.active_basics["Nationality"].setChecked(True)
+        self.assertIsNone(editor.operations())
         picker = editor.nationality
-        flag = QPixmap(20, 12)
-        flag.fill(Qt.red)
-        picker.flags["Chile"] = QIcon(flag)
-        with patch.object(NationalityDialog, "exec", lambda d: self.choose_nationality(d)):
-            picker.choose()
+        icon = BytesIO()
+        Image.new("RGB", (20, 12), "red").save(icon, format="PNG")
+        with patch.object(country_picker, "run_job", side_effect=lambda _job, ready, _fail: ready({"Chile": icon.getvalue()})):
+            picker.showPopup()
+            self.assertEqual([entry.name for entry in picker.panel.matches], ["Austria", "Chile", "Zulu"])
+            picker.panel.search.setText("L")
+            self.assertEqual([entry.key for entry in picker.panel.matches], ["18", "42"])
+            qa.processEvents()
+            flag = picker.panel.model.index(0, 0).data(Qt.DecorationRole)
+            self.assertFalse(flag.isNull())
+            picker.panel.search.setText("unknown")
+            self.assertFalse(picker.panel.matches)
+            picker.panel.search.setText("L")
+            QTest.keyClick(picker.panel.search, Qt.Key_Down)
+            QTest.keyClick(picker.panel.view, Qt.Key_Up)
+            QTest.keyClick(picker.panel.view, Qt.Key_Return)
         self.assertEqual(picker.currentData(), "18")
-        self.assertFalse(picker.icon().isNull())
-        with patch.object(NationalityDialog, "exec", return_value=QDialog.Rejected):
-            picker.choose()
+        self.assertFalse(picker.itemIcon(picker.currentIndex()).isNull())
+        self.assertEqual(editor.operations(), {"Nationality": ("set", "18")})
+        picker.showPopup()
+        picker.panel.search.setText("zulu")
+        QTest.keyClick(picker.panel.search, Qt.Key_Escape)
         self.assertEqual(picker.currentData(), "18")
 
     def test_optional_spinbox_entry_arrows_and_wheel(self):
@@ -264,17 +288,6 @@ class BulkPlayerTests(TestCase):
                             Qt.NoButton, Qt.NoModifier, Qt.NoScrollPhase, False)
         qa.sendEvent(spin, wheel)
         self.assertEqual(spin.draft_value(), 26)
-
-    def choose_nationality(self, dialog):
-        self.assertEqual([dialog.results.item(i).text() for i in range(3)], ["Austria", "Chile", "Zulu"])
-        dialog.search.setText("unknown")
-        self.assertFalse(dialog.choose_button.isEnabled())
-        dialog.search.setText("L")
-        self.assertEqual(dialog.results.count(), 2)
-        QTest.keyClick(dialog.search, Qt.Key_Down)
-        QTest.keyClick(dialog.search, Qt.Key_Up)
-        QTest.keyClick(dialog.search, Qt.Key_Return)
-        return dialog.result()
 
     def test_real_national_call_up_edit_stays_local_to_the_national_squad(self):
         self.project.game_nat = [92]

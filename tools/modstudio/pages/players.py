@@ -16,6 +16,7 @@ import lbplayers as P
 import leaguebuilder as B
 import playeredit as E
 from .. import filecache, gamecrest, theme
+from ..country_picker import CountryChoice, CountryPicker
 from ..i18n import _, tr
 from ..league_order import LeagueOrder, continent_code
 from ..pickers import ClubChoice, ClubCrests, ClubPicker, ClubPickerDialog, LeagueChoice, LeaguePicker, recipe_league_choices, search_text
@@ -85,13 +86,6 @@ def commit_player_fields(page):
             elif isinstance(widget, QSpinBox) and widget.lineEdit().isModified():
                 widget.lineEdit().setModified(False)
                 widget.interpretText()
-            elif key == "Nationality" and isinstance(widget, QComboBox) and widget.lineEdit().isModified():
-                widget.lineEdit().setModified(False)
-                index = widget.findText(widget.currentText(), Qt.MatchFixedString)
-                if index >= 0:
-                    widget.setCurrentIndex(index)
-                else:
-                    widget.setEditText(widget.itemText(widget.currentIndex()))
     finally:
         page._committing = False
 
@@ -552,13 +546,8 @@ class Players(BuilderPage):
         self.rating.setToolTip(_("The rating of the list, made of the abilities the position leans on. "
                                  "Changing it moves every ability by the same amount."))
         self.rating.valueChanged.connect(self.set_rating)
-        nat = QComboBox()
-        nat.setEditable(True)
-        nat.setInsertPolicy(QComboBox.NoInsert)
-        nat.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
-        nat.setMinimumContentsLength(12)
+        nat = CountryPicker("Nationality", self.project)
         nat.setMaximumWidth(250)
-        nat.lineEdit().editingFinished.connect(lambda: commit_player_fields(self))
         foot = QComboBox()
         for direction in ("Right", "Left"):
             foot.addItem(_(direction), direction)
@@ -770,8 +759,7 @@ class Players(BuilderPage):
         if key in E.POSITIONS:
             return str(w.currentIndex())
         if key == "Nationality":
-            i = w.findText(w.currentText())     # typed text counts only when it names a country
-            return str(w.itemData(i if i >= 0 else w.currentIndex()))
+            return str(w.currentData())
         return w.currentData() if key == "Stronger Foot" else w.currentText()
 
     def _set(self, key, val):
@@ -790,6 +778,7 @@ class Players(BuilderPage):
             i = w.findData(int(val)) if val.isdigit() else -1
             if i < 0 and val.isdigit():           # a number the table does not name: keep it
                 w.addItem("%s (%s)" % (_("unknown country"), val), int(val))
+                w.setEnabled(True)
                 i = w.count() - 1
             w.setCurrentIndex(max(0, i))
         else:
@@ -813,10 +802,7 @@ class Players(BuilderPage):
             self._country_choices = [(fid, name) for name, fid in B.country_ids(base)] if base else []
         except (OSError, ValueError, SystemExit):
             self._country_choices = []
-        with QSignalBlocker(w):
-            w.clear()
-            for fid, name in self._country_choices:
-                w.addItem(name, fid)
+        w.set_countries([CountryChoice(fid, name, name, fid) for fid, name in self._country_choices])
 
     # ---- which club ----
     stale = False       # the recipe changed while the page was hidden (#44)

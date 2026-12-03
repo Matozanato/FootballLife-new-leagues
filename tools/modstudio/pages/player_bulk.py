@@ -2,21 +2,19 @@
 from dataclasses import dataclass, field
 
 from PySide6.QtCore import QEvent, Qt, Signal
-from PySide6.QtGui import QIcon, QPixmap
-from shiboken6 import isValid
 from PySide6.QtWidgets import (QBoxLayout, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFrame, QGridLayout, QHeaderView, QLayout,
-                               QLabel, QLineEdit, QListWidget, QListWidgetItem, QPushButton,
+                               QLabel,
                                QScrollArea, QSizePolicy, QTabWidget, QTreeWidget,
                                QTreeWidgetItem, QVBoxLayout, QWidget)
 
 import lbplayers as P
 import playeredit as E
-from .. import gamecrest, theme
+from .. import theme
+from ..country_picker import CountryChoice, CountryPicker
 from ..i18n import _, tr
-from ..pickers import search_text
 from ..optional_spinbox import OptionalSpinBox
 from ..pitch import Pitch
-from ..ui import hint, row, run_job, section
+from ..ui import hint, row, section
 from .players_workspace import AdaptiveGrid, PLAYER_INFO_GROUPS, ability_heading, position_colour, rating_colour
 
 BASICS = ("Nationality", "Age", "Height (cm)", "Weight (kg)", "Rating", "Stronger Foot",
@@ -231,128 +229,6 @@ def bulk_plan(targets, operations, nationality_ids, *, copy_registered=False):
     return plan
 
 
-class NationalityPicker(QPushButton):
-    """Choose an existing game country ID. Search never commits a value."""
-    changed = Signal()
-    flags_ready = Signal()
-
-    def __init__(self, countries, project):
-        super().__init__(_("Choose nationality"))
-        self.countries = sorted(countries.items(), key=lambda entry: (search_text(entry[1]), int(entry[0])))
-        self.project = project
-        self.country_id = None
-        self.flags = {}
-        self.loading_flags = False
-        self.flags_loaded = False
-        self.setAccessibleName(_("Nationality"))
-        self.clicked.connect(self.choose)
-
-    def currentData(self):
-        return self.country_id
-
-    def load_flags(self):
-        if self.flags_loaded or self.loading_flags or self.project is None:
-            return
-        project = self.project
-        game = getattr(getattr(project, "app", None), "game", None)
-        countries = {name: int(key) for key, name in self.countries}
-        recipe = project.recipe
-        world = recipe.get("world", "")
-        custom = {league.get("country"): league["flag"] for league in recipe["leagues"] if league.get("flag")}
-        self.loading_flags = True
-
-        def loaded(flags):
-            if not isValid(self):
-                return
-            self.loading_flags = False
-            self.flags_loaded = True
-            for name, data in flags.items():
-                pixmap = QPixmap()
-                if pixmap.loadFromData(data):
-                    self.flags[name] = QIcon(pixmap)
-            if self.country_id is not None:
-                self.setIcon(self.flags.get(dict(self.countries)[self.country_id], QIcon()))
-            self.flags_ready.emit()
-
-        base = project.base
-        run_job(lambda _progress: gamecrest.country_flags(game, base, countries, world, custom),
-                loaded, lambda _trace: loaded({}))
-
-    def choose(self):
-        dialog = NationalityDialog(self)
-        self.flags_ready.connect(dialog.update_flags)
-        self.load_flags()
-        if dialog.exec() == QDialog.Accepted:
-            item = dialog.results.currentItem()
-            self.country_id = item.data(Qt.UserRole)
-            self.setText(item.text())
-            self.setToolTip(item.text())
-            self.setIcon(item.icon())
-            self.changed.emit()
-        dialog.deleteLater()
-
-
-class NationalityDialog(QDialog):
-    def __init__(self, picker):
-        super().__init__(picker)
-        self.picker = picker
-        self.setObjectName("adddialog")
-        self.setWindowTitle(_("Choose nationality"))
-        layout = QVBoxLayout(self)
-        self.search = QLineEdit()
-        self.search.setPlaceholderText(_("Find a country"))
-        self.search.setAccessibleName(self.search.placeholderText())
-        self.search.installEventFilter(self)
-        layout.addWidget(self.search)
-        self.results = QListWidget()
-        self.results.setAccessibleName(_("Nationality"))
-        layout.addWidget(self.results, 1)
-        buttons = QDialogButtonBox(QDialogButtonBox.Cancel)
-        self.choose_button = buttons.addButton(QDialogButtonBox.Ok)
-        self.choose_button.setAutoDefault(False)
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
-        layout.addWidget(buttons)
-        self.results.currentItemChanged.connect(lambda item, _old: self.choose_button.setEnabled(item is not None))
-        self.results.itemActivated.connect(lambda _item: self.accept())
-        self.search.textChanged.connect(self.filter_countries)
-        self.search.returnPressed.connect(self.accept)
-        self.filter_countries()
-        self.search.setFocus()
-        self.resize(340, 400)
-
-    def filter_countries(self):
-        query = search_text(self.search.text().strip())
-        self.results.clear()
-        selected = None
-        for key, name in self.picker.countries:
-            if query in search_text(name):
-                item = QListWidgetItem(self.picker.flags.get(name, QIcon()), name)
-                item.setData(Qt.UserRole, key)
-                self.results.addItem(item)
-                if key == self.picker.country_id:
-                    selected = item
-        self.results.setCurrentItem(selected or self.results.item(0))
-        self.choose_button.setEnabled(self.results.currentItem() is not None)
-
-    def update_flags(self):
-        for index in range(self.results.count()):
-            item = self.results.item(index)
-            item.setIcon(self.picker.flags.get(item.text(), QIcon()))
-
-    def eventFilter(self, watched, event):
-        if watched is self.search and event.type() == QEvent.KeyPress and event.key() in (Qt.Key_Up, Qt.Key_Down):
-            step = 1 if event.key() == Qt.Key_Down else -1
-            index = min(self.results.count() - 1, max(0, self.results.currentRow() + step))
-            self.results.setCurrentRow(index)
-            return True
-        return super().eventFilter(watched, event)
-
-    def accept(self):
-        if self.results.currentItem() is not None:
-            super().accept()
-
-
 class PositionChoices(AdaptiveGrid):
     def reflow(self, width=None):
         super().reflow(width)
@@ -396,8 +272,10 @@ class BulkPlayerEditor(QWidget):
         self.tabs = QTabWidget()
         layout.addWidget(self.tabs, 1)
 
-        self.nationality = NationalityPicker(self.countries, project)
-        self.nationality.changed.connect(self.validate_draft)
+        self.nationality = CountryPicker("Nationality", project, empty="Choose nationality")
+        self.nationality.set_countries([CountryChoice(key, name, name, int(key))
+                                        for key, name in self.countries.items()])
+        self.nationality.currentIndexChanged.connect(self.validate_draft)
         self.expanded = False
         self.enabled_basics = hint("")
         basics = QWidget()
@@ -584,7 +462,6 @@ class BulkPlayerEditor(QWidget):
         self.active_basics[key] = active
         if key == "Nationality":
             field = self.nationality
-            field.setFixedWidth(max(130, field.sizeHint().width()))
         elif key == "Stronger Foot":
             field = self.choice(key, [(_("Right"), "Right"), (_("Left"), "Left")], keep="Choose a value")
         else:
@@ -597,7 +474,10 @@ class BulkPlayerEditor(QWidget):
         cell = QWidget()
         column = self.content_layout(cell)
         column.addWidget(active)
-        column.addWidget(field, 0, Qt.AlignLeft)
+        if field is self.nationality:
+            column.addWidget(field)
+        else:
+            column.addWidget(field, 0, Qt.AlignLeft)
         return cell
 
     def ability_field(self, grid, index, key):

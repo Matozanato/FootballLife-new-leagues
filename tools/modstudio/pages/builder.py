@@ -27,6 +27,7 @@ from .. import newlife as N
 from .. import access
 from .. import apart
 from .. import filecache, gamecrest, league_artwork
+from ..country_picker import CountryChoice, CountryPicker
 from ..i18n import _, tr
 from ..pickers import LeaguePicker, recipe_league_choices, search_text
 from ..competition_catalog import CONFEDERATIONS, set_modern_mode, MODERN_WARNING
@@ -1835,13 +1836,10 @@ class LeagueDialog(Dialog):
         general.addRow(_("Name"), self.name)
         self.name_length = hint("")
         general.addRow("", self.name_length)
-        self.country = QComboBox()
-        self.country.setEditable(True)
-        for label, _n in B.country_choices(project.countries):
-            self.country.addItem(label)
+        self.country = CountryPicker("Country", project)
+        self.country.set_countries([CountryChoice(label, label, country)
+                                    for label, country in B.country_choices(project.countries)])
         self.country.setCurrentText(L.get("country", ""))
-        self.country.setInsertPolicy(QComboBox.NoInsert)
-        self.country.completer().setFilterMode(Qt.MatchContains)
         general.addRow(_("Country"), self.country)
         self.clubs = QSpinBox()
         self.clubs.setRange(1 if L.get("others") else B.CLUBS_MIN, B.OTHERS_MAX if L.get("others") else B.CLUBS_MAX)
