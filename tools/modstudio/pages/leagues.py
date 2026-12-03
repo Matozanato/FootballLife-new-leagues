@@ -20,7 +20,7 @@ from .. import anim, gamecrest, league_artwork, qualification_data as Q, theme
 from .builder import (BuilderPage, GameLeagues, fmt_text, europe_text, tier_of, pixmap, others_labels,
                       built_plan, built_league, select_team_text, place_box,
                       apply_league_removal, plan_league_removal, conmebol_lost_text,
-                      built_league_index, league_logo_preview, world_dir, world_logo)
+                      built_league_index, find_built_league, league_logo_preview, warm, world_dir, world_logo)
 
 ROLE = Qt.UserRole
 CONTINENT_ROLE = ROLE + 1
@@ -188,6 +188,7 @@ class RemoveLeaguesDialog(QDialog):
         self.country_items = {}
         self.country_flags = {}
         self.flags_requested = False
+        self.league_rows = {}
         self.build_tree()
 
         review = QWidget()
@@ -263,6 +264,7 @@ class RemoveLeaguesDialog(QDialog):
                 self.country_items[continent, country] = group
             item = QTreeWidgetItem(self.country_items[continent, country],
                                    [name, f"D{division}" if division else "\u2014"])
+            self.league_rows[name] = item
             item.setToolTip(0, name)
             if division is None:
                 item.setToolTip(1, _("Division could not be resolved"))
@@ -288,6 +290,7 @@ class RemoveLeaguesDialog(QDialog):
             return
         self.flags_requested = True
         game = self.parent().app.game
+        self.load_league_logos(game)
         base = self.project.base
         countries = {country: 0 for _continent, country in self.country_items if country}
         if not countries or not (self.country_flags or getattr(game, "folder", "")):
@@ -303,6 +306,30 @@ class RemoveLeaguesDialog(QDialog):
 
         run_job(lambda _progress: gamecrest.country_flags(game, base, countries, world, self.country_flags), ready,
                 lambda _trace: None)
+
+    def load_league_logos(self, game):
+        world = self.project.recipe.get("world")
+        directory = world_dir(game, world)
+        leagues = [league for league in self.project.recipe["leagues"] if league["name"] in self.league_rows]
+        if not leagues or not (directory or any(league.get("logo") for league in leagues)):
+            return
+
+        def read(_progress):
+            index = built_league_index(built_plan(game, world)) if directory else {}
+            paths = {league["name"]: (league.get("logo"),
+                                     world_logo(directory, find_built_league(index, league).get("cid")))
+                     for league in leagues}
+            warm({path for pair in paths.values() for path in pair if path}, (16,))
+            return paths
+
+        def ready(paths):
+            if isValid(self):
+                with QSignalBlocker(self.tree):
+                    for name, (custom, imported) in paths.items():
+                        if preview := pixmap(custom, 16) or pixmap(imported, 16):
+                            self.league_rows[name].setIcon(0, preview)
+
+        run_job(read, ready, lambda _trace: None)
 
     @staticmethod
     def children(group):

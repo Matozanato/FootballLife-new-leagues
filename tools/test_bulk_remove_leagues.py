@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import QPoint, Qt
-from PySide6.QtGui import QImage
+from PySide6.QtGui import QColor, QImage
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialog, QDialogButtonBox, QPushButton
 
@@ -134,6 +134,35 @@ class LeagueRemovalTest(unittest.TestCase):
         self.assertFalse(d.select_visible.isEnabled())
         d.search.clear()
         self.assertFalse(europe.isExpanded())
+
+    def test_league_logos_preserve_selection_and_use_imported_fallback(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            custom, imported = root / "custom.png", root / "imported.png"
+            image = QImage(24, 24, QImage.Format_RGB32)
+            for path, color in ((custom, Qt.red), (imported, Qt.blue)):
+                image.fill(color)
+                self.assertTrue(image.save(str(path)))
+            self.project.league("North")["logo"] = str(custom)
+            self.project.league("South")["logo"] = str(root / "missing.png")
+            self.page.app.game = SimpleNamespace(ok=lambda: True, livecpk_dir=tmp, folder="")
+            d = RemoveLeaguesDialog(self.page)
+            self.addCleanup(d.close)
+            d.league_rows["North"].setCheckState(0, Qt.Checked)
+            plan = {"leagues": [{"name": "North", "cid": 501}, {"name": "South", "cid": 502}]}
+            with patch.object(leagues, "built_plan", return_value=plan) as read, \
+                    patch.object(leagues, "world_logo", return_value=str(imported)), \
+                    patch.object(leagues, "run_job", side_effect=lambda job, ready, failed: ready(job(None))):
+                d.show()
+            read.assert_called_once()
+            for name, color in (("North", Qt.red), ("South", Qt.blue)):
+                icon = d.league_rows[name].icon(0).pixmap(16).toImage()
+                self.assertEqual(icon.pixelColor(8, 8), QColor(color))
+            self.assertEqual(d.selected, {"North"})
+            self.assertEqual(d.league_rows["North"].text(1), "D3")
+            self.assertNotIn("Original League", d.league_rows)
+            d.review.click()
+            self.assertIn("North", d.details.toPlainText())
 
     def test_country_flags_use_shared_worker(self):
         with TemporaryDirectory() as tmp:
