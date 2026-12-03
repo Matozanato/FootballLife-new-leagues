@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QImage
-from PySide6.QtWidgets import QDialog, QDialogButtonBox, QWidget
+from PySide6.QtWidgets import QDialog, QDialogButtonBox, QSizePolicy, QWidget
 
 from test_qualification import qa
 from modstudio import gamecrest, i18n, qualification_data as Q, theme
@@ -112,6 +112,35 @@ class LeagueEditorTests(unittest.TestCase):
                 d.refresh_priority_artwork()
             self.assertFalse(d.priority_groups[9][0].pixmap().isNull())
             self.assertEqual(d.priority_groups[9][0].pixmap().toImage().pixelColor(10, 10).name(), "#0000ff")
+
+    def test_finals_priorities_fit_and_scroll_at_both_window_sizes(self):
+        self.project.recipe["conmebol"] = UI.B.CONMEBOL_MODERN
+        d = self.dialog(self.league(country="Chile", season="calendar", places_order="finals",
+                                    apertura={"playoff": 8, "playoff_format": "groups", "grand_final": True},
+                                    europe=[[rank, 3 if rank <= 6 else 9] for rank in range(1, 13)]))
+        for _rank, combo in d.europe.place_rows():
+            combo.setItemText(combo.currentIndex(), combo.currentText() + " " + "Qualifying competition " * 5)
+        d.special_qualification_state()
+        d.setStyleSheet(theme.qss())
+        d.show()
+        d.navigation.setCurrentRow(d.QUALIFICATION)
+        scroll = d.stack.currentWidget()
+        for width, height in ((640, 385), (850, 640)):
+            with self.subTest(width=width):
+                d.resize(width, height)
+                qa.processEvents()
+                for number, final_rank in ((3, 6), (9, 12)):
+                    label = d.priority_groups[number][1]
+                    self.assertIn(f"Position {final_rank}", label.text())
+                    self.assertEqual(label.sizePolicy().verticalPolicy(), QSizePolicy.Minimum)
+                    self.assertGreaterEqual(label.height(), label.heightForWidth(label.width()))
+                    viewport = scroll.viewport()
+                    scrollbar = scroll.verticalScrollBar()
+                    bottom = label.mapTo(viewport, label.rect().bottomLeft())
+                    scrollbar.setValue(scrollbar.value() + bottom.y() - viewport.height() + 1)
+                    bottom = label.mapTo(viewport, label.rect().bottomLeft())
+                    self.assertTrue(viewport.rect().contains(bottom))
+                self.assertEqual(scroll.horizontalScrollBar().maximum(), 0)
 
     def test_special_qualification_compact_layout_in_all_languages(self):
         self.project.recipe["conmebol"] = UI.B.CONMEBOL_MODERN

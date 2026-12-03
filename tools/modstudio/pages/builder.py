@@ -2186,6 +2186,8 @@ class LeagueDialog(Dialog):
         self.priority_groups = {}
         for number, title in ((3, _("Copa Libertadores")), (9, _("Copa Sudamericana"))):
             logo, entries = QLabel(), hint("")
+            # Keep the wrapped list at its content height so the section scrolls instead.
+            entries.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Minimum)
             logo.hide()
             heading = row(logo, self.special_title(title))
             self.priority_groups[number] = logo, entries
