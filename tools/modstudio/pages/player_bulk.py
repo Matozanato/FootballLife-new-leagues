@@ -303,15 +303,9 @@ class BulkPlayerEditor(QWidget):
         self.position_pitch.setAttribute(Qt.WA_TransparentForMouseEvents)
         self.position_places = position_places
         positions = PositionChoices([self.position_field(name) for name in E.POSITIONS], 105, max_columns=5)
-        legend = hint("")
-        legend.setTextFormat(Qt.RichText)
-        labels = (("Keep", None), ("A", "2"), ("B", "1"), ("Unavailable", "0"))
-        legend.setText(" &nbsp; ".join(f'<span style="color:{POSITION_STATES[key]}">{_(text)}</span>'
-                                        for text, key in labels))
         controls = QWidget()
         controls_layout = self.content_layout(controls)
         controls_layout.setSizeConstraint(QLayout.SetMinimumSize)
-        controls_layout.addWidget(legend)
         controls_layout.addWidget(positions)
         self.position_grid = PositionLayout(self.position_pitch, controls)
         self.positions_scroll = self.add_tab("Positions", self.position_grid, 1300,

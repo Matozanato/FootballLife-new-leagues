@@ -95,10 +95,11 @@ _FLAGS = OrderedDict()
 
 
 class CountryPicker(PopupPicker):
-    def __init__(self, title, project=None, *, empty=None):
+    def __init__(self, title, project=None, *, empty=None, allow_empty=False):
         super().__init__(CountryResults(), title, 300, 340)
         self.project = project
         self.empty = empty
+        self.allow_empty = allow_empty
         self.entries = {}
         self.flag_cache = None
         self.setIconSize(QSize(20, 14))
@@ -110,12 +111,14 @@ class CountryPicker(PopupPicker):
         self.panel.model.modelReset.connect(self.flag_timer.start)
         self.panel.view.verticalScrollBar().valueChanged.connect(lambda _value: self.flag_timer.start())
 
-    def set_countries(self, choices):
+    def set_countries(self, choices, selected=None):
         choices = sorted(choices, key=lambda entry: search_text(entry.name))
+        if self.allow_empty:
+            choices.insert(0, CountryChoice(None, _(self.empty), ""))
         self.entries = {entry.key: entry for entry in choices}
         with QSignalBlocker(self):
-            self.set_choices(choices)
-            if self.empty is not None:
+            self.set_choices(choices, selected)
+            if self.empty is not None and not self.allow_empty:
                 self.insertItem(0, _(self.empty), None)
                 self.setCurrentIndex(0)
         self.update_flags()
@@ -130,7 +133,7 @@ class CountryPicker(PopupPicker):
         self.setCurrentIndex(index)
 
     def request_current_flag(self, *_args):
-        if self.isVisible() and (entry := self.entries.get(self.currentData())):
+        if self.isVisible() and (entry := self.entries.get(self.currentData())) and entry.country:
             self.request_flags((entry.flag,))
 
     def showEvent(self, event):
@@ -150,7 +153,7 @@ class CountryPicker(PopupPicker):
             first = max(0, view.indexAt(QPoint(1, 1)).row())
             last = view.indexAt(QPoint(1, max(1, view.viewport().height() - 2))).row()
             entries = self.panel.matches[first:max(last + 1, first + CountryFlags.BATCH_SIZE)]
-            self.request_flags(tuple(entry.flag for entry in entries))
+            self.request_flags(tuple(entry.flag for entry in entries if entry.country))
 
     def request_flags(self, flags):
         project = self.project
