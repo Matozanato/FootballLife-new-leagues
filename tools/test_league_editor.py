@@ -805,6 +805,75 @@ class LeagueEditorTests(unittest.TestCase):
         d.ok()
         self.assertEqual(d.league["calendar_days"], saved)
 
+    def test_scheduling_table_stays_readable_after_edit_transitions(self):
+        self.project.parents = [(17, "Second Division")]
+        self.project.parent_tiers = {17: 2}
+        calendar = self.league(country="Chile", clubs=14, season="calendar", cup=True, supercup=True,
+                               apertura={"playoff": 8, "playoff_format": "groups", "grand_final": True},
+                               calendar_days={"final_apertura": [157], "cup": [65, 107, 149, 191, 233, 275, 317],
+                                              "supercup": [27]})
+        cases = ((calendar, "calendar_editor", "final_apertura"), (calendar, "cup_calendar", "cup"),
+                 (calendar, "supercup_calendar", "supercup"),
+                 (self.league(league_cup=True), "lcup_days", "cup"),
+                 (self.league(above="17", trophy=True), "trophy_days", "cup"))
+        for league, attribute, phase in cases:
+            d = self.dialog(league)
+            d.setStyleSheet(theme.qss())
+            d.resize(640, 385)
+            d.show()
+            d.navigation.setCurrentRow(d.FORMAT if attribute == "calendar_editor" else d.CUPS)
+            editor = getattr(d, attribute)
+            scroll = d.stack.currentWidget()
+            editor.mode.setCurrentIndex(1)
+            saved = editor.value()
+
+            def check_table():
+                qa.processEvents()
+                table = editor.overview
+                scroll.ensureWidgetVisible(table)
+                qa.processEvents()
+                self.assertFalse(editor.editor.isVisible())
+                self.assertTrue(table.isVisible())
+                self.assertEqual(scroll.horizontalScrollBar().maximum(), 0)
+                for button in editor.phase_buttons.values():
+                    self.assertTrue(button.isEnabled())
+                    self.assertGreaterEqual(button.height(), button.minimumSizeHint().height())
+                    for bounds in (table, editor.custom, editor):
+                        self.assertTrue(bounds.rect().contains(button.mapTo(bounds, button.rect().bottomRight())),
+                                        (attribute, bounds.size(), button.mapTo(bounds, button.rect().bottomRight())))
+                self.assertFalse(table.grab().isNull())
+
+            for width, height in ((640, 385), (850, 640)):
+                with self.subTest(attribute=attribute, width=width):
+                    d.resize(width, height)
+                    check_table()
+                    for _ in range(2):
+                        editor.phase_buttons[phase].click()
+                        qa.processEvents()
+                        self.assertTrue(editor.editor.isVisible())
+                        editor.cancel_dates.click()
+                        check_table()
+                        self.assertEqual(editor.value(), saved)
+                    editor.phase_buttons[phase].click()
+                    self.assertTrue(editor.apply_dates.isEnabled())
+                    editor.apply_dates.click()
+                    check_table()
+                    saved = editor.value()
+                    editor.mode.setCurrentIndex(0)
+                    qa.processEvents()
+                    self.assertFalse(editor.overview.isVisible())
+                    editor.mode.setCurrentIndex(1)
+                    check_table()
+                    self.assertEqual(editor.value(), saved)
+                    editor.reset_button.click()
+                    qa.processEvents()
+                    self.assertFalse(editor.overview.isVisible())
+                    self.assertFalse(editor.value())
+                    editor.mode.setCurrentIndex(1)
+                    check_table()
+                    saved = editor.value()
+            d.close()
+
     def test_domestic_calendar_visibility_follows_unsaved_format_and_cups(self):
         d = self.dialog(self.league(country="Chile", clubs=14))
         d.show()

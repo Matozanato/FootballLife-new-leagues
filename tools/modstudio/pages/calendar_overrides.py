@@ -23,16 +23,20 @@ def phase_labels():
     }
 
 
-class PhaseOverview(QWidget):
-    """Keep phase rows at their full height when an expanded detail changes the layout."""
+class SchedulingContent(QWidget):
+    """Propagate wrapped content height through the enclosing form after visibility changes."""
     def event(self, event):
         result = super().event(event)
+        if event.type() in (QEvent.Resize, QEvent.Show, QEvent.LayoutRequest):
+            self.refresh_height()
+        return result
+
+    def refresh_height(self):
         layout = self.layout()
-        if layout is not None and event.type() in (QEvent.Resize, QEvent.Show, QEvent.LayoutRequest):
+        if layout is not None:
             height = max(layout.minimumSize().height(), layout.heightForWidth(self.width()))
             if height != self.minimumHeight():
                 self.setMinimumHeight(height)
-        return result
 
 
 class PhaseCell(QLabel):
@@ -46,7 +50,7 @@ class PhaseCell(QLabel):
         self.setMinimumHeight(self.heightForWidth(event.size().width()))
 
 
-class CalendarOverrides(QWidget):
+class CalendarOverrides(SchedulingContent):
     changed = Signal()
     day_bounds = FIRST_DAY, LAST_DAY
 
@@ -78,10 +82,10 @@ class CalendarOverrides(QWidget):
         self.note = hint("")
         self.note.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Minimum)
         layout.addWidget(self.note)
-        self.custom = QWidget()
+        self.custom = SchedulingContent()
         custom = self.stack(self.custom)
         layout.addWidget(self.custom)
-        self.overview = PhaseOverview()
+        self.overview = SchedulingContent()
         self.overview.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Maximum)
         self.overview_rows = QGridLayout(self.overview)
         self.overview_rows.setContentsMargins(0, 0, 0, 0)
@@ -158,7 +162,11 @@ class CalendarOverrides(QWidget):
         self.remove_dates.setVisible(self.editing in self.overrides)
         for button in self.phase_buttons.values():
             button.setEnabled(self.editing is None)
-        self.updateGeometry()
+        # Visibility changes must invalidate both enclosing layouts, bottom-up.
+        for container in (self.custom, self):
+            container.layout().invalidate()
+            container.refresh_height()
+            container.updateGeometry()
 
     def update_overview(self):
         while self.overview_rows.count():
