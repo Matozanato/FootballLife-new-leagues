@@ -728,8 +728,10 @@ class LeagueEditorTests(unittest.TestCase):
         self.assertEqual(d.calendar_days_value(), {})
         self.assertEqual(editor.phases["apertura"], 13)
         self.assertEqual(editor.phases["groups_apertura"], 6)
-        self.assertEqual(editor.phases["cup"], 7)
-        self.assertEqual(editor.phases["supercup"], 1)
+        self.assertNotIn("cup", editor.phases)
+        self.assertNotIn("supercup", editor.phases)
+        self.assertEqual(d.cup_calendar.phases, {"cup": 7})
+        self.assertEqual(d.supercup_calendar.phases, {"supercup": 1})
         d.ok()
         self.assertNotIn("calendar_days", d.league)
 
@@ -758,12 +760,50 @@ class LeagueEditorTests(unittest.TestCase):
         d.po_fmt.setCurrentIndex(d.po_fmt.findData("groups"))
         self.assertGreater(editor.phase.count(), 0)
         d.supercup.setChecked(False)
-        self.assertEqual(editor.phase.findData("supercup"), -1)
+        self.assertEqual(d.supercup_calendar.phase.count(), 0)
         editor.remove_phase("grand_final")
         self.assertEqual(d.calendar_days_value(), {"final_apertura": [158]})
         editor.reset_button.click()
         self.assertFalse(editor.mode.currentData())
         self.assertEqual(d.calendar_days_value(), {})
+
+    def test_domestic_calendar_overrides_are_in_cups_and_reset_independently(self):
+        saved = {"final_apertura": [157], "cup": [65, 107, 149, 191, 233, 275, 317], "supercup": [27]}
+        league = self.league(country="Chile", clubs=14, season="calendar", cup=True, supercup=True,
+                             apertura={"playoff": 8, "playoff_format": "groups", "grand_final": True},
+                             calendar_days=saved)
+        d = self.dialog(league)
+        d.setStyleSheet(theme.qss())
+        d.show()
+        d.navigation.setCurrentRow(d.CUPS)
+        d.supercup_calendar.edit_button.click()
+        scroll = d.stack.currentWidget()
+        for width, height in ((640, 385), (850, 640), (1120, 760)):
+            with self.subTest(width=width):
+                d.resize(width, height)
+                qa.processEvents()
+                self.assertTrue(d.cup_calendar.isVisible())
+                self.assertTrue(d.supercup_calendar.isVisible())
+                field = d.supercup_calendar.date_fields[0]
+                scroll.ensureWidgetVisible(field)
+                viewport = scroll.viewport()
+                hit = viewport.childAt(field.mapTo(viewport, field.rect().center()))
+                self.assertTrue(hit is field or hit is not None and field.isAncestorOf(hit))
+                self.assertEqual(scroll.horizontalScrollBar().maximum(), 0)
+                self.assertFalse(viewport.grab().isNull())
+        d.supercup_calendar.cancel_dates.click()
+        d.calendar_editor.reset_button.click()
+        self.assertEqual(d.calendar_days_value(), {key: saved[key] for key in ("cup", "supercup")})
+        d.cup_calendar.reset_button.click()
+        self.assertEqual(d.calendar_days_value(), {"supercup": [27]})
+        d.cup.setChecked(False)
+        self.assertEqual(d.supercup_calendar.phase.count(), 0)
+        self.assertEqual(d.calendar_days_value(), {"supercup": [27]})
+        d.supercup_calendar.reset_button.click()
+        self.assertEqual(d.calendar_days_value(), {})
+        d = self.dialog(league)
+        d.ok()
+        self.assertEqual(d.league["calendar_days"], saved)
 
     def test_calendar_override_editor_layouts_in_all_languages(self):
         self.addCleanup(i18n.set_language, "en")

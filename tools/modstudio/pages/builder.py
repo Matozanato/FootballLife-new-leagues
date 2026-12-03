@@ -1964,8 +1964,13 @@ class LeagueDialog(Dialog):
             self.season_fields, self.calendar_note)
         fmt.addRow(self.calendar_panel)
         from .calendar_overrides import CalendarOverrides
-        self.calendar_editor = CalendarOverrides(L.get("calendar_days") or {}, self.suggest_calendar_dates)
-        self.calendar_editor.changed.connect(self.apertura_calendar_state)
+        overrides = dict(L.get("calendar_days") or {})
+        self.calendar_editor = CalendarOverrides(overrides, self.suggest_calendar_dates)
+        self.cup_calendar = CalendarOverrides(overrides, self.suggest_calendar_dates, cup_phase="cup")
+        self.supercup_calendar = CalendarOverrides(overrides, self.suggest_calendar_dates, cup_phase="supercup")
+        self.calendar_editors = (self.calendar_editor, self.cup_calendar, self.supercup_calendar)
+        for editor in self.calendar_editors:
+            editor.changed.connect(self.apertura_calendar_state)
         self.caldays_row = self.format_panel(self.special_title(_("Season scheduling")), self.calendar_editor)
         fmt.addRow(self.caldays_row)
         self.gf.currentIndexChanged.connect(self.apertura_calendar_state)
@@ -2056,6 +2061,8 @@ class LeagueDialog(Dialog):
         cups.addRow(self.national_note)
         cups.addRow(self.cup)
         cups.addRow(_("Name"), self.cup_name)
+        self.cup_calendar_panel = self.format_panel(self.special_title(_("National cup dates")), self.cup_calendar)
+        cups.addRow(self.cup_calendar_panel)
         self.supercup_heading = self.heading(cups, "Super cup")
         self.supercup = QCheckBox(_("Enable super cup"))
         self.supercup.setChecked(bool(L.get("supercup")))
@@ -2067,6 +2074,8 @@ class LeagueDialog(Dialog):
         cups.addRow(self.supercup_dependency)
         cups.addRow(self.supercup)
         cups.addRow(_("Name"), self.supercup_name)
+        self.supercup_calendar_panel = self.format_panel(self.special_title(_("Super cup dates")), self.supercup_calendar)
+        cups.addRow(self.supercup_calendar_panel)
         self.cup_join = QCheckBox(_("Send the best clubs to the national cup"))
         self.cup_join.setChecked(bool(L.get("cup_join")))
         self.cup_join.setToolTip(_("Eligible third divisions can send clubs to the national cup, up to 44 in the field."))
@@ -3244,8 +3253,14 @@ class LeagueDialog(Dialog):
         supported = (applicable and self.alegs.value() == 1 and self.po.currentData() == 8
                      and self.po_fmt.currentData() == "groups" and self.gf.currentData() is not None
                      and not self.lcup.isChecked())
-        self.calendar_editor.set_phases(B.calendar_phase_counts(*self.calendar_configuration()) if supported else {})
-        self.forms[self.FORMAT].setRowVisible(self.caldays_row, applicable or bool(self.calendar_editor.overrides))
+        phases = B.calendar_phase_counts(*self.calendar_configuration()) if supported else {}
+        for editor in self.calendar_editors:
+            editor.set_phases(phases)
+        self.forms[self.FORMAT].setRowVisible(self.caldays_row,
+                                             applicable or bool(self.calendar_editor.saved_overrides()))
+        for editor, panel in ((self.cup_calendar, self.cup_calendar_panel),
+                              (self.supercup_calendar, self.supercup_calendar_panel)):
+            self.forms[self.CUPS].setRowVisible(panel, bool(editor.phases or editor.saved_overrides()))
         self.ap_regular_note.setText(
             _("February to December requires one meeting per opponent, two play-off groups of four and a grand final.")
             if calendar else _("FL26 supports one meeting per opponent in each tournament.") if not self.fl27 else "")
@@ -3277,7 +3292,7 @@ class LeagueDialog(Dialog):
         self.gf_logo.setEnabled(has_grand_final)
 
     def calendar_days_value(self):
-        return self.calendar_editor.value()
+        return {key: days for editor in self.calendar_editors for key, days in editor.value().items()}
 
     def cine_value(self):
         """the recipe's "cinematics": each final's folder chosen (typed, or the game's: left out)"""
@@ -3464,9 +3479,11 @@ class LeagueDialog(Dialog):
             L["season"] = "calendar"
         else:
             L.pop("season", None)
-        if self.calendar_editor.mode.currentData() and self.calendar_editor.editing is not None:
-            self.invalid(self.FORMAT, _("Apply or cancel the date edits before saving."), self.calendar_editor)
-            return
+        for editor in self.calendar_editors:
+            if editor.mode.currentData() and editor.editing is not None:
+                section = self.FORMAT if editor is self.calendar_editor else self.CUPS
+                self.invalid(section, _("Apply or cancel the date edits before saving."), editor)
+                return
         cd = self.calendar_days_value()
         if cd and not (L.get("season") == "calendar" and L.get("apertura")):
             error(self, "League", _("Days by hand are for Apertura and Clausura from February to December."))

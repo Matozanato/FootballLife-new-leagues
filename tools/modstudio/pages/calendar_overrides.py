@@ -25,9 +25,10 @@ def phase_labels():
 class CalendarOverrides(QWidget):
     changed = Signal()
 
-    def __init__(self, overrides, suggested_dates):
+    def __init__(self, overrides, suggested_dates, cup_phase=None):
         super().__init__()
-        self.overrides = deepcopy(overrides)
+        self.overrides = overrides
+        self.cup_phase = cup_phase
         self.suggested_dates = suggested_dates
         self.phases = {}
         self.editing = None
@@ -39,7 +40,7 @@ class CalendarOverrides(QWidget):
         self.mode.setAccessibleName(_("Scheduling mode"))
         self.mode.addItem(_("Automatic (recommended)"), False)
         self.mode.addItem(_("Custom calendar overrides"), True)
-        self.mode.setCurrentIndex(int(bool(overrides)))
+        self.mode.setCurrentIndex(int(bool(self.saved_overrides())))
         self.reset_button = QPushButton(_("Reset to automatic"))
         mode_actions = FlowLayout()
         mode_actions.addWidget(self.mode)
@@ -60,6 +61,7 @@ class CalendarOverrides(QWidget):
         self.phase_actions = QWidget()
         phase_buttons = FlowLayout(self.phase_actions)
         phase_buttons.addWidget(self.phase)
+        self.phase.setVisible(cup_phase is None)
         phase_buttons.addWidget(self.edit_button)
         custom.addWidget(self.phase_actions)
         self.editor = QWidget()
@@ -99,7 +101,14 @@ class CalendarOverrides(QWidget):
         layout.setSpacing(4)
         return layout
 
+    def owns_phase(self, phase):
+        return phase == self.cup_phase if self.cup_phase else phase not in ("cup", "supercup")
+
+    def saved_overrides(self):
+        return {phase: dates for phase, dates in self.overrides.items() if self.owns_phase(phase)}
+
     def set_phases(self, phases):
+        phases = {key: count for key, count in phases.items() if self.owns_phase(key)}
         if phases == self.phases:
             return
         self.phases = phases
@@ -116,7 +125,7 @@ class CalendarOverrides(QWidget):
         manual = bool(self.mode.currentData())
         available = bool(self.phases)
         self.custom.setVisible(manual)
-        self.mode.setEnabled(available or bool(self.overrides))
+        self.mode.setEnabled(available or bool(self.saved_overrides()))
         self.note.setText(
             _("Custom dates replace the automatic schedule for selected phases only.")
             if manual else _("Build schedules all matches automatically."))
@@ -135,7 +144,7 @@ class CalendarOverrides(QWidget):
             item = self.overview_rows.takeAt(0)
             item.widget().hide()
             item.widget().deleteLater()
-        keys = dict.fromkeys((*self.phases, *self.overrides))
+        keys = dict.fromkeys((*self.phases, *self.saved_overrides()))
         for key in keys:
             count = self.phases.get(key)
             days = self.overrides.get(key)
@@ -190,7 +199,8 @@ class CalendarOverrides(QWidget):
 
     def reset(self):
         self.finish_edit()
-        self.overrides.clear()
+        for phase in self.saved_overrides():
+            del self.overrides[phase]
         self.mode.setCurrentIndex(0)
         self.update_overview()
         self.update_mode()
@@ -249,4 +259,4 @@ class CalendarOverrides(QWidget):
         self.update_mode()
 
     def value(self):
-        return deepcopy(self.overrides) if self.mode.currentData() else {}
+        return deepcopy(self.saved_overrides()) if self.mode.currentData() else {}
