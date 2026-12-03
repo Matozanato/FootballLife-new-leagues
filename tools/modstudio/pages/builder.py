@@ -1688,6 +1688,59 @@ class LeagueSummaryRow(QPushButton):
         return self.sizeHint()
 
 
+class DivisionBand(QWidget):
+    """One level of the diagram. Wrap groups without shrinking their text."""
+    def __init__(self, cards):
+        super().__init__()
+        self.cards = cards
+        self.columns = 0
+        grid = QGridLayout(self)
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setSpacing(4)
+        self.arrange(0)
+
+    def arrange(self, width):
+        columns = min(len(self.cards), max(1, (width + 4) // 174))
+        if columns == self.columns:
+            return
+        grid = self.layout()
+        while grid.count():
+            grid.takeAt(0)
+        for column in range(max(columns, self.columns)):
+            grid.setColumnStretch(column, int(column < columns))
+        self.columns = columns
+        for index, card in enumerate(self.cards):
+            grid.addWidget(card, index // columns, index % columns)
+        self.updateGeometry()
+        if self.parentWidget() is not None:
+            self.parentWidget().update()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.arrange(event.size().width())
+
+
+class DivisionConnector(QWidget):
+    """Join levels as a whole, without assigning relegated clubs to specific groups."""
+    def __init__(self, upper, lower):
+        super().__init__()
+        self.upper, self.lower = upper, lower
+        self.setFixedHeight(12)
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setPen(QColor(theme.DIM))
+        middle = self.width() // 2
+        split = self.height() // 2
+        for band, y in ((self.upper, 0), (self.lower, self.height())):
+            points = [card.geometry().center().x() for card in band.cards[:band.columns]]
+            points = points if len(points) > 1 else [middle]
+            if len(points) > 1:
+                painter.drawLine(points[0], split, points[-1], split)
+            for x in points:
+                painter.drawLine(x, split, x, y)
+
+
 class LeagueDialog(Dialog):
     """Edit one league in a form whose sections share the same unsaved values."""
 
@@ -1987,6 +2040,7 @@ class LeagueDialog(Dialog):
         overview.setContentsMargins(0, 0, 0, 0)
         overview.setSpacing(3)
         self.pyramid_rows = {}
+        self.pyramid_structure = ()
         self.pyramid_art_key = None
         self.pyramid_art_plan, self.pyramid_art_index = None, {}
         self.pyramid_warning = self.pyramid_note(warning=True)
@@ -1997,8 +2051,8 @@ class LeagueDialog(Dialog):
         self.exchange.setRange(0, 6)
         self.exchange.setValue(3 if L.get("exchange") is None else int(L["exchange"]))
         self.exchange_note = self.pyramid_note()
-        self.promotion_controls = self.format_panel(
-            self.pyramid_field("Places to the division above", self.exchange), self.exchange_note)
+        self.promotion_controls = self.format_panel(self.special_title(_("Promotion")),
+            self.pyramid_field("Promotion places", self.exchange), self.exchange_note)
         pyramid.addWidget(self.promotion_controls)
 
         self.relegation_mode = QComboBox()
@@ -2029,8 +2083,8 @@ class LeagueDialog(Dialog):
         for k, t in (("", _("No play-off")), ("places", _("Knockout for the last promotion place")),
                      ("tie", _("Two-club tie against the upper league"))):
             self.promo_kind.addItem(t, k)
-        self.promo_kind.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
-        self.promo_kind.setMinimumContentsLength(16)
+        self.promo_kind.setSizeAdjustPolicy(QComboBox.AdjustToContents)
+        self.promo_kind.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.promo_kind.setCurrentIndex(max(0, self.promo_kind.findData(
             "tie" if po.get("tie") else "places" if po.get("places") else "")))
         self.promo_from, self.promo_to = QSpinBox(), QSpinBox()
@@ -2050,9 +2104,11 @@ class LeagueDialog(Dialog):
         preview_layout.setContentsMargins(0, 0, 0, 0)
         preview_layout.setSpacing(0)
         self.playoff_spans = None
-        self.playoff_controls = self.format_panel(self.special_title(_("Promotion play-off")),
-            self.pyramid_field("Play-off mode", self.promo_kind), self.playoff_note, self.promo_positions,
-            self.promo_groups, self.playoff_warning, self.playoff_preview)
+        self.playoff_heading = self.special_title(_("Promotion play-off"))
+        self.playoff_mode_field = self.format_fields((_("Play-off mode"), self.promo_kind))
+        self.promo_kind.setAccessibleName(_("Play-off mode"))
+        self.playoff_controls = self.format_panel(self.playoff_heading, self.playoff_mode_field, self.playoff_note,
+            self.promo_positions, self.promo_groups, self.playoff_warning, self.playoff_preview)
         pyramid.addWidget(self.playoff_controls)
 
         # Place dynamic schedulers directly in the vertical section stack.
@@ -2194,7 +2250,7 @@ class LeagueDialog(Dialog):
                 artwork.setSpacing(4)
                 for widget in (self.promotion_logo_title, duplicate, self.promotion_logo_note):
                     artwork.addWidget(widget)
-                pyramid.addWidget(self.promotion_logo_panel)
+                self.playoff_controls.layout().addWidget(self.promotion_logo_panel)
             else:
                 form.insertRow(form.getWidgetPosition(after)[0] + 1, _("Logo"), duplicate)
             field.preview_changed.connect(lambda other=duplicate: other.show_it(notify=False))
@@ -2978,7 +3034,7 @@ class LeagueDialog(Dialog):
         if isinstance(control, QLineEdit):
             field.layout().setStretch(1, 2)
         else:
-            field.layout().setStretch(0, 1)
+            field.layout().addStretch(1)
             field.layout().setAlignment(control, Qt.AlignLeft | Qt.AlignVCenter)
         return field
 
@@ -3004,7 +3060,8 @@ class LeagueDialog(Dialog):
                      season=self.season.currentData(), cup_join=self.cup_join.isChecked())
         self.pyramid_link.setVisible(playable)
         self.promotion_controls.setVisible(lower)
-        self.playoff_controls.setVisible(lower)
+        for widget in (self.playoff_heading, self.playoff_mode_field, self.playoff_note):
+            widget.setVisible(lower)
         self.promo_positions.setVisible(mode == "places")
         self.promo_groups.setVisible(mode == "places")
         self.above.setToolTip(self.above.currentText())
@@ -3039,6 +3096,23 @@ class LeagueDialog(Dialog):
         return (_("%(direct)d direct + %(playoff)d play-off") % {"direct": direct, "playoff": conditional}
                 if conditional else _("Direct promotion places: %d") % direct)
 
+    @staticmethod
+    def exchange_colour(text, colour):
+        return f'<span style="color:{colour}">{html.escape(text)}</span>'
+
+    def diagram_promotion(self, direct, conditional):
+        parts = []
+        if direct or not conditional:
+            parts.append(self.exchange_colour(_("%d direct") % direct, theme.GOOD))
+        if conditional:
+            parts.append(self.exchange_colour(_("%d via play-off") % conditional, theme.ACCENT))
+        return "↑ " + " + ".join(parts)
+
+    def diagram_relegation(self, count):
+        if count is None:
+            return html.escape(_("Exchange unavailable"))
+        return self.exchange_colour("↓ " + _("Effective relegation: %d") % count, theme.DANGER)
+
     def refresh_division_overview(self, preview, fixed):
         self.division_overview.setVisible(preview is not None)
         if preview is None:
@@ -3046,42 +3120,41 @@ class LeagueDialog(Dialog):
             self.pyramid_warning.show()
             return
         own = preview.current
-        rows = []
+        upper, current, lower = [], [], []
         warnings = []
         groups = preview.groups_below(own)
         if preview.unresolved:
             warnings.append(_("The upper division link could not be resolved."))
+        peers = preview.groups_below(preview.up) if preview.up is not None else []
+        peers = [rid for rid in peers if rid != own]
         if preview.up is not None:
-            upper_down = preview.effective_down(preview.up)
-            upper = _("Effective relegation: %d") % upper_down if upper_down is not None else _("Exchange unavailable")
-            rows.append((preview.up, _("Upper division"), upper))
-            if upper_down is None:
-                warnings.append(_("The upper exchange cannot be resolved. Check group formats, seasons and the balance of promotion and relegation places."))
+            parents = dict.fromkeys([preview.up, *(preview.rows[rid]["above"] for rid in peers)])
+            for rid in parents:
+                down = preview.effective_down(rid)
+                upper.append((rid, _("Upper division"), self.diagram_relegation(down)))
+                if down is None and not warnings:
+                    warnings.append(_("The upper exchange cannot be resolved. Check group formats, seasons and the balance of promotion and relegation places."))
         own_notes = []
         if preview.up is not None:
-            own_notes.append("↑ " + self.promotion_counts(*preview.places(own)))
+            own_notes.append(self.diagram_promotion(*preview.places(own)))
         if groups or fixed is not None:
-            down = _("Effective relegation: %d") % preview.down if preview.down is not None else _("Exchange unavailable")
-            own_notes.append("↓ " + down)
-        rows.append((own, _("This league"), "\n".join(own_notes)))
-        if preview.up is not None:
-            for rid in preview.groups_below(preview.up):
-                if rid != own:
-                    rows.append((rid, _("Parallel group"), "↑ " + self.promotion_counts(*preview.places(rid))))
-        if groups:
-            direct, conditional = map(sum, zip(*(preview.places(rid) for rid in groups)))
-            rows.append(("total", _("Linked lower divisions"), "↑ " + _("Combined: %s") % self.promotion_counts(direct, conditional)))
-            for rid in groups:
-                details = "↑ " + self.promotion_counts(*preview.places(rid))
-                above = preview.rows[rid]["above"]
-                if above != own:
-                    details += "\n" + _("Linked to %s") % preview.rows[above]["name"]
-                source = preview.data[rid]
-                if source.get("zone_clubs") or source.get("zone_border"):
-                    details += "\n" + _("Regional assignments configured")
-                rows.append((rid, _("Lower division"), details))
-            if len(groups) > 1:
-                rows.append(("regions", "", _("The groups exchange clubs together. Where regional assignments are configured, they guide which groups receive relegated clubs.")))
+            own_notes.append(self.diagram_relegation(preview.down))
+        current.append((own, _("This league"), "<br>".join(own_notes)))
+        for rid in peers:
+            details = self.diagram_promotion(*preview.places(rid))
+            above = preview.rows[rid]["above"]
+            if above != preview.up:
+                details += "<br>" + html.escape(_("Linked to %s") % preview.rows[above]["name"])
+            current.append((rid, _("Parallel group"), details))
+        for rid in groups:
+            details = self.diagram_promotion(*preview.places(rid))
+            above = preview.rows[rid]["above"]
+            if above != own:
+                details += "<br>" + html.escape(_("Linked to %s") % preview.rows[above]["name"])
+            source = preview.data[rid]
+            if source.get("zone_clubs") or source.get("zone_border"):
+                details += "<br>" + html.escape(_("Regional assignments configured"))
+            lower.append((rid, _("Lower division"), details))
         if preview.down is None and groups:
             configured = sum(preview.rows[rid]["exchange"] for rid in groups)
             if fixed is not None and fixed != configured and all(preview.rows[rid]["above"] == own for rid in groups):
@@ -3095,50 +3168,77 @@ class LeagueDialog(Dialog):
         self.pyramid_warning.setText("\n".join(warnings))
         self.pyramid_warning.setVisible(bool(warnings))
 
-        keys = tuple(rid for rid, _role, _details in rows)
-        if keys != tuple(self.pyramid_rows):
+        tiers = [tier for tier in (upper, current, lower) if tier]
+        structure = tuple(tuple(rid for rid, _role, _details in tier) for tier in tiers)
+        if structure != self.pyramid_structure:
+            self.pyramid_structure = structure
             layout = self.division_overview.layout()
             while layout.count():
                 widget = layout.takeAt(0).widget()
                 widget.hide()
                 widget.deleteLater()
             self.pyramid_rows.clear()
-            for rid in keys:
-                frame = QFrame()
-                cells = QHBoxLayout(frame)
-                cells.setContentsMargins(5, 3, 5, 3)
-                cells.setSpacing(6)
-                logo = QLabel()
-                logo.setFixedSize(24, 24)
-                logo.setAlignment(Qt.AlignCenter)
-                logo.hide()
-                name = self.pyramid_note()
-                details = self.pyramid_note()
-                if rid == own:
-                    frame.setObjectName("selectedDivision")
-                    frame.setStyleSheet("QFrame#selectedDivision { background: %s; border-left: 2px solid %s; }"
-                                        % (theme.PANEL2, theme.ACCENT))
-                    name.setStyleSheet("color: %s; font-weight: bold;" % theme.ACCENT)
-                cells.addWidget(logo, 0, Qt.AlignVCenter)
-                cells.addWidget(name, 5)
-                cells.addWidget(details, 6)
-                layout.addWidget(frame)
-                self.pyramid_rows[rid] = logo, name, details
+            self.pyramid_totals = {}
+            previous_band = None
+            for ids in structure:
+                cards = []
+                for rid in ids:
+                    frame = QFrame()
+                    frame.setObjectName("divisionNode")
+                    frame.setStyleSheet("QFrame#divisionNode { background: %s; border-left: 2px solid %s; }"
+                                        % (theme.PANEL2, theme.ACCENT if rid == own else theme.LINE2))
+                    cells = QHBoxLayout(frame)
+                    cells.setContentsMargins(6, 4, 5, 4)
+                    cells.setSpacing(5)
+                    logo = QLabel()
+                    logo.setFixedSize(24, 24)
+                    logo.setAlignment(Qt.AlignCenter)
+                    logo.hide()
+                    name = self.pyramid_note()
+                    details = self.pyramid_note()
+                    details.setTextFormat(Qt.RichText)
+                    if rid == own:
+                        name.setStyleSheet("color: %s; font-weight: bold;" % theme.ACCENT)
+                    identity = QVBoxLayout()
+                    identity.setSpacing(2)
+                    identity.addWidget(name)
+                    identity.addWidget(details)
+                    cells.addWidget(logo, 0, Qt.AlignTop)
+                    cells.addLayout(identity, 1)
+                    cards.append(frame)
+                    self.pyramid_rows[rid] = logo, name, details
+                band = DivisionBand(cards)
+                if previous_band is not None:
+                    total = self.pyramid_note()
+                    total.setTextFormat(Qt.RichText)
+                    self.pyramid_totals[ids] = total
+                    layout.addWidget(total)
+                    layout.addWidget(DivisionConnector(previous_band, band))
+                layout.addWidget(band)
+                previous_band = band
+            self.pyramid_regions = self.pyramid_note(_("The groups exchange clubs together. Where regional assignments are configured, they guide which groups receive relegated clubs."))
+            layout.addWidget(self.pyramid_regions)
             self.pyramid_art_key = None
 
-        for rid, role, details in rows:
-            _logo, caption, text = self.pyramid_rows[rid]
-            league = preview.rows.get(rid)
-            if league:
+        for tier in tiers:
+            ids = tuple(rid for rid, _role, _details in tier)
+            total = self.pyramid_totals.get(ids)
+            if total is not None:
+                counts = [preview.places(rid) for rid in ids]
+                direct, conditional = map(sum, zip(*counts))
+                total.setText(html.escape(_("Combined: %s")) % self.diagram_promotion(direct, conditional))
+                total.setVisible(len(ids) > 1)
+            for rid, role, details in tier:
+                _logo, caption, text = self.pyramid_rows[rid]
+                league = preview.rows[rid]
                 indicator = "D%d" % league["tier"] if league["tier"] else _("Unresolved division")
-                caption.setText(league["name"] + "\n" + " · ".join((indicator, role)))
-            else:
-                caption.setText(role)
-            caption.setVisible(bool(caption.text()))
-            text.setText(details)
-            text.setVisible(bool(details))
+                caption.setText(" · ".join((indicator, league["name"])) + (" · " + role if rid == own else ""))
+                caption.setAccessibleName(" · ".join((indicator, league["name"], role)))
+                text.setText(details)
+                text.setVisible(bool(details))
+        self.pyramid_regions.setVisible(len(groups) > 1 or len(peers) > 0)
         key = tuple((rid, preview.rows[rid].get("cid"), preview.data.get(rid, {}).get("logo"))
-                    for rid in keys if rid in preview.rows)
+                    for rid in self.pyramid_rows)
         if key != self.pyramid_art_key:
             self.pyramid_art_key = key
             self.refresh_pyramid_artwork()
@@ -3215,12 +3315,12 @@ class LeagueDialog(Dialog):
             widget = layout.takeAt(0).widget()
             widget.hide()
             widget.deleteLater()
-        lines = [(_("Position"), _("Outcome"), False)]
-        lines.extend((str(a) if a == b else "%d–%d" % (a, b), outcomes[status], status[1])
+        lines = [(_("Position"), _("Outcome"), (False, False))]
+        lines.extend((str(a) if a == b else "%d–%d" % (a, b), outcomes[status], status)
                      for a, b, status in spans)
         if tie_position is not None:
-            lines.append((str(tie_position), _("Upper division opponent"), True))
-        for i, (position, outcome, conditional) in enumerate(lines):
+            lines.append((str(tie_position), _("Upper division opponent"), (False, True)))
+        for i, (position, outcome, (direct, conditional)) in enumerate(lines):
             rank, result = self.pyramid_note(position), self.pyramid_note(outcome)
             rank.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Preferred)
             line = row(rank, result, stretch=False)
@@ -3230,8 +3330,8 @@ class LeagueDialog(Dialog):
             line.layout().setStretch(1, 4)
             if i % 2 == 0:
                 line.setStyleSheet("QWidget#playoffOutcome { background: %s; }" % theme.PANEL2)
-            if conditional:
-                result.setStyleSheet("color: %s;" % theme.ACCENT)
+            if direct or conditional:
+                result.setStyleSheet("color: %s;" % (theme.ACCENT if conditional else theme.GOOD))
             layout.addWidget(line)
 
     def add_cup_form(self, column):
@@ -3316,6 +3416,7 @@ class LeagueDialog(Dialog):
                             if promotion else "Appears on the tournament play-offs. Build generates a logo if none is supplied.")
                     self.promotion_logo_note.setText(_(note))
                     self.promotion_logo_panel.setVisible(bool(active))
+                    self.playoff_controls.setVisible(lower or bool(active))
                 else:
                     self.competition_logo_forms[duplicate].setRowVisible(duplicate, contextual)
         self.update_configuration()

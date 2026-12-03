@@ -1,5 +1,8 @@
 {
  "text": {
+  "%d direct": "%d izravno",
+  "%d via play-off": "%d kroz doigravanje",
+  "Promotion": "Napredovanje",
   "%(direct)d direct + %(playoff)d play-off": "%(direct)d izravno + %(playoff)d kroz doigravanje",
   "A single lower league must send at least one club up.": "Ako postoji samo jedna niža liga, barem jedan klub mora napredovati.",
   "Additional groups must be in this division and have all the selected positions.": "Dodatne skupine moraju pripadati ovoj diviziji i imati sve odabrane pozicije.",

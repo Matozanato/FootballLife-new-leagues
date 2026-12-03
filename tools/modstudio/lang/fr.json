@@ -1,5 +1,8 @@
 {
  "text": {
+  "%d direct": "%d directes",
+  "%d via play-off": "%d en barrage",
+  "Promotion": "Montée",
   "%(direct)d direct + %(playoff)d play-off": "%(direct)d directes + %(playoff)d en barrage",
   "A single lower league must send at least one club up.": "Une division inférieure seule doit faire monter au moins un club.",
   "Additional groups must be in this division and have all the selected positions.": "Les groupes supplémentaires doivent appartenir à cette division et avoir toutes les positions sélectionnées.",
