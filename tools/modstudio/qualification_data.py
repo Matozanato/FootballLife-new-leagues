@@ -6,6 +6,7 @@ previews; database reads are cached and called by the UI's background loaders.
 from collections import Counter
 from copy import deepcopy
 from dataclasses import dataclass
+from functools import cached_property
 import os
 
 import leaguebuilder as B
@@ -284,8 +285,32 @@ def sources(recipe, base, fallback_confeds=None):
     return tuple(result)
 
 
+class QualificationView(dict):
+    """One read-only UI preview. Normalize legacy access lazily, once for all its readers."""
+    @cached_property
+    def concacaf(self):
+        return B.concacaf.integration_draft(self)
+
+    @cached_property
+    def concacaf_sources(self):
+        return {str(row["source"]) for key, branch in CONCACAF_ACCESS.items()
+                for row in self.concacaf[branch].get(key, ())}
+
+    def source_marked(self, source):
+        if source.confederation == 6:
+            key = str(source.key)
+            return key in self.concacaf_sources or (source.cup and "cup:" + key in self.concacaf_sources)
+        return state(self, source.draft_key)[0][0]
+
+
+def read_concacaf(recipe):
+    if isinstance(recipe, QualificationView):
+        return recipe.concacaf
+    return B.concacaf.integration_draft(recipe)
+
+
 def concacaf_destinations(recipe, source=None):
-    config = B.concacaf.integration_draft(recipe)
+    config = read_concacaf(recipe)
     if source and (source.kind == "association" or source.confederation != 6):
         return []
     choices = []
@@ -301,7 +326,7 @@ def concacaf_destinations(recipe, source=None):
 
 
 def concacaf_rows(source, recipe):
-    config = B.concacaf.integration_draft(recipe)
+    config = read_concacaf(recipe)
     rows = []
     for target, key in B.concacaf.ACCESS_TARGETS.items():
         branch = CONCACAF_ACCESS[key]
@@ -315,7 +340,7 @@ def concacaf_rows(source, recipe):
 
 
 def concacaf_changes(source, recipe, rows):
-    config = B.concacaf.integration_draft(recipe)
+    config = read_concacaf(recipe)
     changes = {}
     for target, key in B.concacaf.ACCESS_TARGETS.items():
         branch = CONCACAF_ACCESS[key]

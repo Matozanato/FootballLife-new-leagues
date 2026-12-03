@@ -811,7 +811,7 @@ class QualificationEditor(QWidget):
         self.list.blockSignals(True)
         self.list.clear()
         selected = None
-        recipe = self.recipe()
+        recipe = Q.QualificationView(self.recipe())
         for kind, title in self.GROUPS:
             group_sources = [s for s in self.sources if s.kind == kind and s.confederation == self.conf and not s.linked_to]
             if not group_sources:
@@ -820,7 +820,7 @@ class QualificationEditor(QWidget):
             group.setFlags(group.flags() & ~Qt.ItemIsSelectable)
             self.list.addTopLevelItem(group)
             for source in group_sources:
-                custom = Q.state(recipe, source.draft_key)[0][0]
+                custom = recipe.source_marked(source)
                 item = QTreeWidgetItem([("● " if custom else "") + source.name])
                 item.setData(0, Qt.UserRole, source.draft_key)
                 item.setToolTip(0, source.country)
@@ -836,11 +836,12 @@ class QualificationEditor(QWidget):
             self.list.blockSignals(True)
             self.list.setCurrentItem(selected)
             self.list.blockSignals(False)
-            self.select_source(selected)
             linked = next((s for s in self.sources if s.draft_key == requested and s.linked_to), None)
             if linked:
                 self._selected = linked.draft_key
-                self.mount_source()
+            else:
+                self._selected = tuple(selected.data(0, Qt.UserRole))
+            self.mount_source(recipe)
         else:
             self._selected = None
             self.title.setText(_("No eligible qualification sources in this confederation."))
@@ -851,7 +852,7 @@ class QualificationEditor(QWidget):
             self.pre_box.hide()
             self.empty_state.hide()
             self.warning.clear()
-        self.refresh_summary()
+            self.refresh_summary(recipe)
         self.generate_button.setEnabled(not self._loading and not self._auto_running and
                                         (self.conf in (4, 6) or bool(self.list.topLevelItemCount())))
         self.rank_button.setEnabled(not self._loading and bool(self.list.topLevelItemCount()))
@@ -886,12 +887,13 @@ class QualificationEditor(QWidget):
         self._selected = tuple(item.data(0, Qt.UserRole))
         self.mount_source()
 
-    def mount_source(self):
+    def mount_source(self, recipe=None):
         source = self.current_source()
         if source is None:
             return
         self._mounting = True
-        recipe = self.recipe()
+        if recipe is None:
+            recipe = Q.QualificationView(self.recipe())
         concacaf = source.confederation == 6
         present = concacaf or Q.state(recipe, source.draft_key)[0][0]
         self.title.setText("%s — %s" % (source.name, source.country))
@@ -950,7 +952,7 @@ class QualificationEditor(QWidget):
         self._mounting = False
         self.mount_pre(source)
         self.resize_table()
-        self.refresh_summary()
+        self.refresh_summary(recipe)
 
     def mount_pre(self, source):
         """the league's places in a cup a preliminary round can take, a tick each (FL 2027)"""
@@ -1018,7 +1020,6 @@ class QualificationEditor(QWidget):
         rows = self.table.places() if self.table else []
         self.owner.set_qualification(source.draft_key, (True, rows) if enabled else (False, None))
         self.mount_source()
-        self.mark_sources()
 
     def places_changed(self):
         if self._mounting or self.table is None:
@@ -1028,7 +1029,9 @@ class QualificationEditor(QWidget):
             return
         rows = self.table.places()
         if source.confederation == 6:
-            self.owner.set_qualification_batch(Q.concacaf_changes(source, self.recipe(), rows))
+            changes = Q.concacaf_changes(source, self.recipe(), rows)
+            if changes:
+                self.owner.set_qualification_batch(changes)
         elif source.kind == "league" and Q.qualifying_cups(source.confederation, True):
             recipe = self.recipe()
             changes = {}
@@ -1064,25 +1067,25 @@ class QualificationEditor(QWidget):
         if source.kind == "league":
             self.mount_pre(source)
         self.resize_table()
-        self.refresh_summary()
-        self.mark_sources()
 
-    def mark_sources(self):
-        recipe = self.recipe()
+    def mark_sources(self, recipe):
         by_key = {s.draft_key: s for s in self.sources}
         for i in range(self.list.topLevelItemCount()):
             group = self.list.topLevelItem(i)
             for j in range(group.childCount()):
                 item = group.child(j)
                 source = by_key[tuple(item.data(0, Qt.UserRole))]
-                item.setText(0, ("● " if (Q.concacaf_rows(source, recipe) if source.confederation == 6 else Q.state(recipe, source.draft_key)[0][0]) else "") + source.name)
+                label = ("● " if recipe.source_marked(source) else "") + source.name
+                if item.text(0) != label:
+                    item.setText(0, label)
 
     def check_overview_plan(self):
         if self.conf == 6 and self.owner.tabs.currentIndex() == 1 and self.owner._plan is None:
             self.owner.request_plan()
 
-    def refresh_summary(self):
-        recipe = self.recipe()
+    def refresh_summary(self, recipe=None):
+        if recipe is None:
+            recipe = Q.QualificationView(self.recipe())
         removed = self.owner.removed_draft_keys()
         self.removed_notice.setText(_("Drafts for removed leagues are kept: %s. Undo the deletion to recover them, or discard only those drafts.")
                                     % ", ".join(sorted(str(k[2]) for k in removed)) if removed else "")

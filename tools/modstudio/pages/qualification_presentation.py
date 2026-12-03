@@ -19,7 +19,8 @@ def destination_name(target, recipe):
     if isinstance(target, tuple):
         return _(Q.QUALIFYING_NAMES[target[0]])
     names = dict(W.COMPETITIONS)
-    names.update(Q.concacaf_destinations(recipe))
+    if target in Q.B.concacaf.ACCESS_TARGETS:
+        names.update(Q.concacaf_destinations(recipe))
     if target in (3, 9) and Q.modern(recipe):
         return _("%s — group stage") % _(names[target])
     return _(names[target]) if target in names else _("Unavailable destination")
@@ -201,6 +202,10 @@ class AllocationOverview(QTreeWidget):
         self.header().setSectionResizeMode(2, QHeaderView.Stretch)
 
     def display(self, rows, uefa_routes=False):
+        display = (rows, uefa_routes, i18n.CODE)
+        if display == getattr(self, "_displayed", None):
+            return
+        self._displayed = display
         self.setHeaderLabels([_("Competition"), _("Configured places") if uefa_routes else _("Places"),
                               _("Effective entry routes") if uefa_routes else _("Status")])
         self.clear()

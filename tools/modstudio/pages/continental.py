@@ -76,7 +76,7 @@ class ContinentalEditor(QWidget):
         # whole recipe, club roster or player database just to detect UI changes.
         recipe = project.recipe
         keys = ("uecl", "uecl_name", "uecl_logo", "ccup_names", "ccup_logos", C.E.ROOT,
-                "conmebol", "game_europe", "conmebol_associations", "caf_super_cup",
+                "concacaf", "conmebol", "game_europe", "conmebol_associations", "caf_super_cup",
                 "caf_super_cup_logo", "samerica_super_cup", "samerica_super_cup_logo",
                 "samerica_super_cup_first", "sudamericana_calendar", "uefa_rank", "uefa_off", "uefa_seed", "europe_first")
         fields = ("name", "country", "clubs", "above", "season", "exhibition", "others", "europe", "cup", "club_names")
@@ -236,7 +236,7 @@ class ContinentalEditor(QWidget):
             self._values[key], self._sources[key] = Q.state(self.project.recipe, key)
             self._initial[key] = deepcopy(self._values[key])
         self._values[key] = deepcopy(value)
-        self.edited()
+        self.edited(qualification_changed=True)
 
     def set_qualification_batch(self, changes):
         for key, value in changes.items():
@@ -244,7 +244,7 @@ class ContinentalEditor(QWidget):
                 self._values[key], self._sources[key] = Q.state(self.project.recipe, key)
                 self._initial[key] = deepcopy(self._values[key])
             self._values[key] = deepcopy(value)
-        self.edited()
+        self.edited(qualification_changed=True)
 
     def dirty_keys(self):
         return {k for k, v in self._values.items() if v != self._initial[k]}
@@ -379,14 +379,16 @@ class ContinentalEditor(QWidget):
             picture.open_path(self._values[("identity", c.key, mode)], self.project)
         self.identity_body.setEnabled(c.available)
         self._loading = False
-        self.refresh_information()
+        # Choosing a competition changes its details. A confederation switch
+        # activates Qualification with the new source list in show_confederation.
+        self.refresh_competition_information(self.preview())
 
-    def edited(self):
+    def edited(self, *, qualification_changed=False):
         self.invalidate_plan()
         item = self.list.currentItem()
         if item:
             item.setText(self.list_title(self.competitions[self._selected]))
-        self.refresh_information()
+        self.refresh_information(qualification_changed=qualification_changed)
         self.changed.emit()
 
     def name_changed(self, text):
@@ -420,10 +422,17 @@ class ContinentalEditor(QWidget):
                                _("Exact generated fields are available from the current plan. Checking it does not build or save the world."))
         self.check_plan.setEnabled(self.project.base is not None and not self._checking)
 
-    def refresh_information(self):
+    def refresh_information(self, *, qualification_changed=False):
+        recipe = Q.QualificationView(self.preview())
+        self.refresh_competition_information(recipe)
+        if self.qualification is not None and self.tabs.currentIndex() == 1:
+            if qualification_changed:
+                self.qualification.mark_sources(recipe)
+            self.qualification.refresh_summary(recipe)
+
+    def refresh_competition_information(self, recipe):
         if self._selected is None:
             return
-        recipe = C.preview_recipe(self.project.recipe, self.changes(), self.competitions)
         data = dict(C.information(self.competitions[self._selected], recipe, self._plan))
         for key, label in self.details.items():
             label.setText(data.get(key, _("Not checked for the current values.") if key == "Current plan" else ""))
@@ -434,8 +443,6 @@ class ContinentalEditor(QWidget):
             "<h3>%s</h3><ul>%s</ul>" % (escape(title), "".join("<li>%s</li>" % escape(p) for p in paragraphs))
             for title, paragraphs in sections))
         self.check_plan.setEnabled(self.project.base is not None and not self._checking)
-        if self.qualification is not None and self.tabs.currentIndex() == 1:
-            self.qualification.refresh_summary()
 
     def request_plan(self):
         if self._checking or not self.project.base:

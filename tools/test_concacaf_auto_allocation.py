@@ -156,6 +156,59 @@ class AutomaticAccess(unittest.TestCase):
             check(T.editor(page), ["1 / 2", "13 / 13"])
             page.close()
 
+    def test_rapid_position_edits_refresh_once_and_reject_stale_plan(self):
+        from PySide6.QtTest import QTest
+
+        recipe = T.data()
+        recipe["leagues"].extend(dict(name=f"North {i}", clubs=16, country="Canada")
+                                 for i in range(40))
+        recipe["concacaf"] = {"version": 3, "champions_access": {
+            "round_one": [{"source": "North", "rank": 1}]}}
+        pending = []
+        with patch.object(Q, "metadata", return_value=(T.NATIVES, T.ASSOCIATIONS, T.CONF)), \
+                patch.object(UI, "run_job", side_effect=T.inline), \
+                patch.object(A.B, "game_tops", return_value=[]), patch.object(A.B, "game_competitions", return_value=[]), \
+                patch("modstudio.pages.continental.run_job", side_effect=lambda job, done, fail: pending.append(done)):
+            app, page, editor, q = T.page_for(recipe, 6)
+            self.addCleanup(page.close)
+            saved = deepcopy(app.project.recipe)
+            table = T.choose(q, "league", "North")
+            overview_row = q.summary.topLevelItem(0)
+            position = table.table.cellWidget(0, 0)
+            self.assertTrue(q.list.currentItem().text(0).startswith("●"))
+            q.check_overview_plan()
+            self.assertEqual(len(pending), 1)
+            with patch.object(q, "refresh_summary", wraps=q.refresh_summary) as refresh, \
+                    patch.object(C, "integration_draft", wraps=C.integration_draft) as normalize:
+                for rank in range(2, 8):
+                    position.setValue(rank)
+                    self.assertEqual(refresh.call_count, rank - 1)
+                # Includes composing the old/new draft previews. Work must be independent
+                # of the forty other sources in the tree.
+                self.assertLessEqual(normalize.call_count, 4 * refresh.call_count)
+            self.assertIs(q.summary.topLevelItem(0), overview_row)
+            self.assertEqual(app.project.recipe, saved)
+            self.assertTrue(editor.dirty_keys())
+            pending.pop()({"error": "stale planner result"})
+            self.assertIsNone(editor._plan)
+            self.assertNotIn("stale planner result", q.warning.text())
+            QTest.qWait(400)
+            self.assertEqual(len(pending), 1)
+            pending.pop()({"error": "current planner result"})
+            self.assertIn("current planner result", q.warning.text())
+            T.choose(q, "league", "North 0")
+            self.assertFalse(q.list.currentItem().text(0).startswith("●"))
+            editor.tabs.setCurrentIndex(0)
+            editor.tabs.setCurrentIndex(1)
+            table = T.choose(q, "league", "North")
+            self.assertEqual(table.places(), [[7, C.TARGET]])
+            self.assertTrue(q.list.currentItem().text(0).startswith("●"))
+            table.remove_row(table.table.cellWidget(0, 2))
+            self.assertFalse(q.list.currentItem().text(0).startswith("●"))
+            T.discard(page)
+            restored = T.choose(T.editor(page).qualification, "league", "North")
+            self.assertEqual(restored.places(), [[1, C.TARGET]])
+
     def test_standard_qt_draft_flow(self):
         recipe = T.data()
         recipe["concacaf"] = {"version": 3, "champions_access": {"round_one": [{"source": "North", "rank": 2}]}}
