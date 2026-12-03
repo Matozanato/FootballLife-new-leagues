@@ -17,7 +17,7 @@ import leaguebuilder as B
 import playeredit as E
 from .. import filecache, gamecrest, theme
 from ..i18n import _, tr
-from ..pickers import ClubChoice, ClubPicker, ClubPickerDialog, LeagueChoice, LeaguePicker, recipe_league_choices, search_text
+from ..pickers import ClubChoice, ClubCrests, ClubPicker, ClubPickerDialog, LeagueChoice, LeaguePicker, recipe_league_choices, search_text
 from ..pitch import Pitch, default_places
 from ..project import built_team_ids
 from ..ui import hint, row, ask, error, info, section, run_job, denied, copy_id
@@ -153,6 +153,8 @@ class Players(BuilderPage):
         pick.addLayout(self.lg.navigation_layout())
         pick.addWidget(QLabel(_("Club")))
         self.cl = ClubPicker()
+        self.picker_crests = ClubCrests(self)
+        self.cl.panel.model.crests = self.picker_crests
         self.cl.setMinimumWidth(150)
         self.cl.currentIndexChanged.connect(self.club_selected)
         pick.addLayout(self.cl.navigation_layout())
@@ -1269,6 +1271,44 @@ class Players(BuilderPage):
                 crests, kits = league.get("club_crests") or [], league.get("club_kits") or []
                 return (crests[k] if k < len(crests) else None, kits[k] if k < len(kits) else None)
         return None, None
+
+    def club_crest_context(self):
+        return getattr(self.project, "_gen", 0), id(self.project.recipe), self.project.recipe.get("world"), id(self.app.game)
+
+    def club_crest_loader(self, choices):
+        from .builder import built_plan, built_league_index, find_built_league, warm
+
+        game = self.app.game
+        world = self.project.recipe.get("world")
+        requests = [(choice, self.club_artwork(choice.key),
+                     self.project.league(choice.league) if not choice.original and not choice.team_id else None)
+                    for choice in choices]
+
+        def load(_progress):
+            directory = world_dir(game, world) if hasattr(game, "ok") else ""
+            index = None
+            ids = {}
+            artwork = {}
+            for choice, (path, kit), league in requests:
+                if path and os.path.isfile(path) or not path and kit:
+                    artwork[choice.key] = path, kit
+                    continue
+                tid = choice.team_id
+                if tid is None and league and directory:
+                    if index is None:
+                        index = built_league_index(built_plan(game, world))
+                    name = league["name"]
+                    if name not in ids:
+                        ids[name] = built_team_ids(find_built_league(index, league),
+                                                   league.get("club_names") or [], league["clubs"])
+                    place = int(choice.key.rsplit("/", 1)[1])
+                    tid = ids[name][place] if place < len(ids[name]) else None
+                found = world_crest(directory, tid) or (gamecrest.crest(game, tid) if choice.original else None)
+                artwork[choice.key] = found, None
+            warm({path for path, _ in artwork.values() if path}, (24,))
+            return artwork
+
+        return load
 
     def update_club_crest(self):
         key = self.club

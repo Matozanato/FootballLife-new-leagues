@@ -1,5 +1,7 @@
 """Offline picker and page-integration regressions with small fixtures."""
+import json
 import os
+import time
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -197,6 +199,49 @@ class PickerTests(unittest.TestCase):
         self.assertEqual(page.lg.currentData(), ("new", "Renamed added"))
         self.assertEqual(page.club, "Renamed added/1")
         self.assertEqual(clubs.league()["name"], "Renamed added")
+
+    def test_club_picker_crests_from_local_world_and_game(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            project = Project(None)
+            world = root / project.recipe["world"]
+            flags = world / "common/render/symbol/flag"
+            flags.mkdir(parents=True)
+            image = QImage(32, 32, QImage.Format_RGB32)
+            image.fill(Qt.red)
+            local = str(root / "local.png")
+            self.assertTrue(image.save(local))
+            self.assertTrue(image.save(str(flags / "e_080001_r.png")))
+            (world / "leaguebuilder-plan.json").write_text(
+                json.dumps({"leagues": [{"name": "Added", "teams": [80000, 80001]}]}), encoding="utf-8")
+            project.recipe["leagues"] = [{"name": "Added", "clubs": 2, "club_names": ["Local", "Imported"],
+                                          "club_crests": [local, "author/missing.png"]}]
+            game = SimpleNamespace(ok=lambda: True, folder=folder, livecpk_dir=folder)
+            app = SimpleNamespace(project=project, game=game, pages={}, page=lambda _: None, say=lambda *_: None)
+            page = Players(app)
+            self.addCleanup(page.close)
+            choices = [ClubChoice("Added/0", "Local", league="Added"),
+                       ClubChoice("Added/1", "Imported", league="Added"),
+                       ClubChoice("10", "Original", team_id=10, original=True)]
+            page.cl.set_choices(choices, "Added/1")
+            model = page.cl.panel.model
+            with patch("modstudio.gamecrest.crest", return_value=local) as fallback:
+                for _ in range(2):
+                    for row in range(3):
+                        model.data(model.index(row, 0), Qt.DecorationRole)
+                for _ in range(100):
+                    qa.processEvents()
+                    time.sleep(0.02)
+                    icons = [model.data(model.index(row, 0), Qt.DecorationRole) for row in range(3)]
+                    if all(not icon.isNull() for icon in icons):
+                        break
+                self.assertEqual([icon.isNull() for icon in icons], [False] * 3)
+                self.assertFalse(page.cl.itemIcon(page.cl.currentIndex()).isNull())
+                fallback.assert_called_once_with(game, 10)
+                self.assertEqual(project.recipe["leagues"][0]["club_crests"][1], "author/missing.png")
+                dialog = ClubPickerDialog(page, choices)
+                self.assertFalse(dialog.panel.model.data(dialog.panel.model.index(2, 0), Qt.DecorationRole).isNull())
+                dialog.close()
 
     def test_picker_labels_are_localized(self):
         self.addCleanup(i18n.set_language, "en")

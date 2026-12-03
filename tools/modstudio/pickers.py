@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 import unicodedata
 
-from PySide6.QtCore import QAbstractTableModel, QEvent, QPoint, QSignalBlocker, QSize, QStringListModel, Qt, Signal
+from PySide6.QtCore import QAbstractTableModel, QEvent, QPoint, QSignalBlocker, QSize, QTimer, QStringListModel, Qt, Signal
 from PySide6.QtGui import QBrush, QColor, QIcon, QPixmap
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QDialog, QDialogButtonBox, QFrame,
                                QHeaderView, QHBoxLayout, QLabel, QLineEdit, QListView, QTableView, QToolButton,
@@ -247,6 +247,65 @@ class LeagueResults(Results):
             item.setIcon(0, flags.get(country, QIcon()))
 
 
+class ClubCrests:
+    """Resolve only requested club artwork, off the GUI thread for world and game files."""
+    def __init__(self, parent):
+        self.parent = parent
+        self.context = None
+        self.icons = {}
+        self.pending = {}
+        self.inflight = {}
+        self.running = False
+        self.timer = QTimer(parent, singleShot=True, interval=0)
+        self.timer.timeout.connect(self.load)
+
+    def icon(self, choice, ready):
+        context = self.parent.club_crest_context()
+        if self.context != context:
+            self.context = context
+            self.icons.clear()
+            self.pending.clear()
+            self.inflight = {}
+        if choice.key in self.icons:
+            return self.icons[choice.key]
+        request = self.inflight.get(choice.key)
+        if request is None:
+            request = self.pending.setdefault(choice.key, (choice, set()))
+        request[1].add(ready)
+        if not self.running and not self.timer.isActive():
+            self.timer.start()
+        return QIcon()
+
+    def load(self):
+        if not self.pending:
+            return
+        context = self.context
+        batch, self.pending = self.pending, {}
+        self.inflight = batch
+        resolve = self.parent.club_crest_loader([choice for choice, _ in batch.values()])
+        self.running = True
+
+        def ready(artwork):
+            if not isValid(self.parent):
+                return
+            self.running = False
+            self.inflight = {}
+            if self.context == context == self.parent.club_crest_context():
+                from .pages.builder import pixmap
+                callbacks = set()
+                for key, (_, listeners) in batch.items():
+                    path, kit = artwork.get(key, (None, None))
+                    photo = pixmap(path, 24, kit)
+                    self.icons[key] = QIcon(photo) if photo else QIcon()
+                    callbacks.update(listeners)
+                for callback in callbacks:
+                    callback()
+            if self.pending:
+                self.timer.start()
+
+        run_job(resolve, ready, lambda _trace: ready({}))
+
+
 class ClubTable(QAbstractTableModel):
     FIELDS = ("Club", "Short name", "Team ID", "Source", "Country", "League")
 
@@ -266,7 +325,15 @@ class ClubTable(QAbstractTableModel):
         if orientation == Qt.Horizontal and role == Qt.DisplayRole:
             return _(self.headers[section])
 
+    crests = None
+
+    def artwork_ready(self):
+        if isValid(self) and self.rows:
+            self.dataChanged.emit(self.index(0, 0), self.index(len(self.rows) - 1, 0), [Qt.DecorationRole])
+
     def data(self, index, role=Qt.DisplayRole):
+        if index.isValid() and role == Qt.DecorationRole and self.columns[index.column()] == 0 and self.crests:
+            return self.crests.icon(self.rows[index.row()], self.artwork_ready)
         if not index.isValid() or role not in (Qt.DisplayRole, Qt.ToolTipRole):
             return None
         choice = self.rows[index.row()]
@@ -622,6 +689,19 @@ class ClubPicker(PopupPicker):
         super().__init__(ClubResults(pick_on_click=True), "Club", 430, 310, parent)
         self.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
         self.setMinimumContentsLength(15)
+        self.currentIndexChanged.connect(self.update_crest)
+
+    def set_choices(self, entries, selected=None):
+        self.choices_by_key = {choice.key: choice for choice in entries}
+        super().set_choices(entries, selected)
+        self.update_crest()
+
+    def update_crest(self, *_args):
+        if not isValid(self) or not self.panel.model.crests:
+            return
+        index = self.currentIndex()
+        if index >= 0 and (choice := self.choices_by_key.get(self.currentData())):
+            self.setItemIcon(index, self.panel.model.crests.icon(choice, self.update_crest))
 
     def navigation_layout(self):
         layout = QHBoxLayout()
@@ -676,6 +756,7 @@ class ClubPickerDialog(QDialog):
         self.setWindowTitle(_(title))
         self.choice = None
         self.panel = ClubResults(global_mode=True, columns=columns, require_selection=require_selection)
+        self.panel.model.crests = getattr(parent, "picker_crests", None)
         self.panel.set_entries(entries, selected)
         self.panel.chosen.connect(self.choose)
         buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
