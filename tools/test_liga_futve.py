@@ -12,7 +12,10 @@ with) -- the same regulations, competitions, entries and days -- but for:
   - `contorder 11 finals` and `firstabroad 11 0`: phase 5's code always on, now an option;
   - the league line: no scupcup=255 (its super cup's cup is the league's cup=255 anyway) and the
     cup's entry options (cupall=1 cuptop=11 cuplow=0 cupn=14) every Build writes since 0.2.4;
-  - the Final del Clausura on competition 147: phase 5 took 129 by hand, the base's Danish cup."""
+  - the Final del Clausura on competition 147: phase 5 took 129 by hand, the base's Danish cup;
+  - the trophy ceremony of every final (0.5.1): `tmap 258 30` (the Copa Sudamericana's final),
+    `tmap 265 31` (the Recopa Sudamericana, a super cup) and `tmap 187 30` (the Conference League's
+    knockout) after phase 5's five, which only the league's own finals had."""
 import json, os, re, shutil, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -22,7 +25,7 @@ import mkleague as M
 
 KEEP = re.compile(r"^(league|split|season|splitdays|ccup|lpre|dates|tmap|cine|contorder|firstabroad) "
                   r"|^uefa (11|29|30|67|168|329\d\d) ")
-NEW = ["contorder 11 finals", "firstabroad 11 0"]
+NEW = ["contorder 11 finals", "firstabroad 11 0", "tmap 258 30", "tmap 265 31", "tmap 187 30"]
 
 
 def league_line(s):

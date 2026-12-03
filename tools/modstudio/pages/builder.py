@@ -2079,7 +2079,8 @@ class LeagueDialog(Dialog):
             "The league's finals end like a big final of the game, with the trophy and the celebration: the "
             "national cup's and the super cup's, the playoffs' finals (two groups of four) and the grand "
             "final, after its second leg. The game knows no final of a new league; this one borrows a final "
-            "of the base game no world uses (the old Copa Sudamericana's). Up to 16 finals in a world.")))
+            "of the base game no world uses (the old Copa Sudamericana's). Every final of a world has a ceremony "
+            "without it now; with it the super cup takes the cup final's.")))
         cine = L.get("cinematics") or {}
         folders = cine_folders(parent)
         self.cine = {}

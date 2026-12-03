@@ -464,21 +464,89 @@ local function world_splitdays(ctx)
   return out
 end
 
--- `tmap <reg> <tournament> [noleg0]` lines of the world file (Mod Studio's "ceremony"): a final of
--- ours that answers a tournament of the base game the world does not use, so its last match ends in
--- the trophy ceremony; noleg0: a two-legged final's first leg does not. { {reg, tournament, flags} }
+-- `tmap <reg> <tournament> [noleg0]` lines of the world file: a final of ours that answers a
+-- tournament of the base game the world does not use, so its last match ends in the trophy ceremony;
+-- noleg0: a two-legged final's first leg does not. { {reg, tournament, flags} }
+-- Every final of a world (mato 03.12.2026: the Copa Sudamericana, the Recopa, the Supercopa do Brasil
+-- ... ended with none): a Build since 0.5.1 writes a line for each and `tmapall` after them. A world
+-- built before has the lines of its "ceremony" leagues at most, so its other finals are found here
+-- in its lines, as leaguebuilder.world_finals does at a Build: the knockout of each `ccup` line (not
+-- a relegation play-off: a `poff` line with no hold=), the cups of `dates` lines, `gsuper` lines,
+-- the Conference League's knockout (`uecl`: 187), the CONCACAF modules' finals (`central_probe 4`,
+-- `leagues_probe 2`); never the Club World Cup of 32's knockout or Intercontinental (`cwc32`:
+-- fl26cwctitle answers those) nor a regulation under TMAP_FIRST (the game's own). A super cup
+-- (`gsuper`, a league's scup=, a cup of two cups' winners: entry=a:0,b:0) answers 31, a cup's
+-- final 30; none of them noleg0 (the legs are in the tables, not in the world file).
+local TMAP_CUP, TMAP_SUPER, TMAP_FIRST, TMAP_UECL_KO = 30, 31, 176, 187
 local function world_tmap(ctx)
   local sep = string.char(92)
   local path = ctx.sider_dir:gsub("[/" .. sep .. "]+$", "") .. sep .. "modules" .. sep .. "fl26world.txt"
   local f = io.open(path, "r")
   local out = {}
-  if not f then return out end
+  if not f then return out, 0 end
+  local seen, all, finals, order, supers, skip = {}, false, {}, {}, {}, {}
+  local function add(reg, kind)
+    reg = tonumber(reg)
+    if reg and reg >= TMAP_FIRST and reg < 1024 and not finals[reg] then
+      finals[reg] = kind; order[#order + 1] = reg
+    end
+  end
   for line in f:lines() do
     local r, t, rest = line:match("^%s*tmap%s+(%d+)%s+(%d+)(.*)$")
-    if r then out[#out + 1] = { tonumber(r), tonumber(t), (rest or ""):match("noleg0") and 1 or 0 } end
+    if r then
+      r = tonumber(r)
+      if not seen[r] then
+        seen[r] = true
+        out[#out + 1] = { r, tonumber(t), (rest or ""):match("noleg0") and 1 or 0 }
+      end
+    elseif line:match("^%s*tmapall%s*$") then
+      all = true
+    else
+      local word, args = line:match("^%s*(%S+)%s*(.*)$")
+      args = " " .. (args or "")
+      local head = args:match("^%s*(%d+)")
+      if word == "ccup" and head then
+        local ko = tonumber(args:match("%sko=(%d+)") or head)
+        local entry = args:match("%sentry=(%S+)") or ""
+        if tonumber(args:match("%sgroups=(%d+)") or 0) == 0 and entry:match("^%d+:0,%d+:0$") then supers[ko] = true end
+        add(ko, "cup")
+      elseif word == "dates" and head then
+        add(head, "cup")
+      elseif word == "gsuper" and head then
+        supers[tonumber(head)] = true; add(head, "super")
+      elseif word == "league" and args:match("%sscup=(%d+)") then
+        supers[tonumber(args:match("%sscup=(%d+)"))] = true
+      elseif word == "poff" and head and not args:match("%shold=") then
+        skip[tonumber(head)] = true
+      elseif word == "cwc32" then
+        for _, k in ipairs({ "ko", "ic" }) do
+          local v = tonumber(args:match("%s" .. k .. "=(%d+)") or 0)
+          if v > 0 then skip[v] = true end
+        end
+      elseif word == "uecl" then
+        add(TMAP_UECL_KO, "cup")
+      elseif (word == "central_probe" or word == "leagues_probe") and head then
+        local at = (word == "central_probe" and head == "4") and 2 or (word == "leagues_probe" and head == "2") and 47 or nil
+        local i = 0
+        for x in (args:match("%sdata=([%d,]+)") or ""):gmatch("%d+") do
+          i = i + 1
+          if i == at then add(x, "cup") end
+        end
+      end
+    end
   end
   f:close()
-  return out
+  local derived = 0
+  if not all then
+    for _, reg in ipairs(order) do
+      if not seen[reg] and not skip[reg] then
+        seen[reg] = true
+        out[#out + 1] = { reg, (supers[reg] or finals[reg] == "super") and TMAP_SUPER or TMAP_CUP, 0 }
+        derived = derived + 1
+      end
+    end
+  end
+  return out, derived
 end
 
 -- `contorder <reg> finals` lines of the world file (Mod Studio's "places_order"): the league whose
@@ -790,7 +858,10 @@ function m.init(ctx)
             ffi.cast("fl26_swiss_access_t", pf)(fbuf, #fa)
           end
         end
-        local tm = world_tmap(ctx)
+        local tm, derived = world_tmap(ctx)
+        if derived > 0 then
+          log(string.format("fl26swiss: world file -- built before every final had its tmap line: %d final(s) found in its lines", derived))
+        end
         if #tm > 0 then
           local pt = ffi.C.GetProcAddress(h, "fl26_swiss_tmap")
           if pt == nil then

@@ -177,21 +177,43 @@ ccup 261 ko=261 groups=0 entry=191:1,192:1 fill=0 national=1 days=166,169 kolike
 The game ends a match in the trophy ceremony when its competition's regulation is one of its big
 finals: the exe's regulation -> tournament map (0x141e53910, `cx` = regulation | stage << 10) has
 330 built-in pairs and answers 217 ("no tournament") for anything else, every regulation of ours.
-`"ceremony": true` on a league gives its finals a tournament of the base game no world uses, 30 (the
-shipped Copa Sudamericana's final, regulation 13; FL26's Sudamericana is a cup of its own):
+The pairs are all on regulations up to 175, the last of the base game's; ours start at 176
+(`TMAP_FIRST`). The ceremony test (0x140a7f290) takes the tournament the map gave the match and asks
+only whether it is one with a ceremony -- no round check: the game itself maps whole cups (the FA
+Cup's 23 -> 121).
 
-- the Build (`tmap_lines`): `tmap <reg> 30` for the league's national cup and super cup, its
-  play-offs' finals and its grand final, `noleg0` for a two-legged one; refused for a league with
-  none of those, 16 at most in a world (`CEREMONY_MAX`, the DLL's `TMAP_MAX`);
-- the DLL (`fl26_swiss_tmap`, `tmap_handler`): a chain of compares in front of the exe's function
-  answers the world's regulations; with `noleg0`, the user's match on the first leg keeps 217. The
-  hook goes in only for a world with `tmap` lines -- until fase 6 it answered 255, 256 and 261-263
-  in every world;
+Since 0.5.1 **every final of a world** gets one: GigaPack 1.0's Copa Sudamericana, Recopa,
+Supercopa Rei and the rest were on regulations of ours and ended without. Two tournaments of the base game no
+world uses, both with a ceremony in the exe's own predicates:
+
+- **30** (the shipped Copa Sudamericana's final, regulation 13 -- in play with the Liga FUTVE since
+  fase 6) for every cup: a continental cup's knockout, national and league cups, the title and
+  promotion play-offs, the grand finals, the Conference League's knockout (187), the CONCACAF
+  modules' finals (the Central American Cup's knockout, the Leagues Cup's final);
+- **31** (regulation 14's, the shipped Recopa's) for a super cup: a league's `scup`, a `gsuper`,
+  a `ccup` of two cups' winners (no groups, two entries `:0`: the CAF Super Cup, the Recopa).
+
+Left out: a relegation play-off (a `poff` line with no `hold=`: nobody lifts a trophy), the Club
+World Cup of 32 and its Intercontinental (fl26cwctitle's), the game's own regulations (under 176:
+they keep the exe's pairs), helper regulations (`lpre`, `qround`).
+
+- the Build (`tmap_lines`): first, as before, a `"ceremony": true` league's national cup and super
+  cup (both 30), its play-offs' finals and grand final; then every other final `world_finals` finds
+  in the world file's lines (`ccup`, `dates`, `gsuper`, `league ... scup=`, `poff`, `uecl`,
+  `central_probe 4`, `leagues_probe 2`), `noleg0` for a two-legged one (`two_legged_finals`: a home
+  cup with two legs, a regulation with two legs in every round), then `tmapall`. `"ceremony"` is no
+  longer needed for a ceremony; it still puts the league's finals first and gives its super cup 30;
+- the DLL (`fl26_swiss_tmap`, `tmap_handler`): a table of 1024 regulations (`g_tmap_tid`,
+  `g_tmap_fl`) behind a four-instruction check in front of the exe's function -- no limit of 16
+  any more; with `noleg0`, the user's match on the first leg keeps 217;
+- the Lua (`world_tmap` in fl26swiss.lua): a world file with no `tmapall` line was built before
+  every final had its `tmap` line, so it finds the finals in the file's lines itself, with the same
+  rules (no `noleg0`: no final of GigaPack 1.0 has two legs). An old world needs only the new
+  modules; a new Build adds `noleg0` and the super cups a league line without `scup=` hides;
 - Mod Studio's league window: Trophy ceremony.
 
-A world built before needs its `tmap` lines to keep the ceremony with this DLL: the Liga FUTVE's
-`tmap 255 30`, `tmap 256 30`, `tmap 261 30`, `tmap 262 30`, `tmap 263 30 noleg0`.
-`tools/native/test_ceremony.c` checks the map offline.
+`tools/native/test_ceremony.c` checks the map and the hook offline, `tools/test_ceremony_build.py`
+the Build's lines and the Lua's.
 
 ### The finals' cinematics: `"cinematics"`
 

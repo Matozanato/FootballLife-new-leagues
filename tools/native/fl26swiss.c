@@ -21772,46 +21772,49 @@ static void mp_install(void)
    Fase 6: the regulations and their tournaments come from the world file's `tmap <reg> <tournament>
    [noleg0]` lines (fl26_swiss_tmap, Mod Studio's "ceremony" recipe key); the hook goes in only for a
    world that has some. noleg0: a two-legged final whose first leg ends in no ceremony (217). Until
-   then 255, 256, 261-263 were built in, in every world. */
+   then 255, 256, 261-263 were built in, in every world.
+   03.12.2026 (mato: every final ends in the ceremony; the GigaPack's Copa Sudamericana, Recopa,
+   Supercopa do Brasil ... had none): a world names ~300 finals now (notes/ceremony-all-finals.md).
+   The chain of compares (16 at most, its short jumps) is a table: a tournament per regulation id
+   (key & 0x3ff, 1024 of them), 0 = not ours, looked up in front of the exe's function. */
 #define TMAP_RVA  0x1e53910
-#define TMAP_MAX  16
+#define TMAP_REGS 1024
 #define TMAP_NOLEG0 1
-static uint16_t g_tmap_reg[TMAP_MAX], g_tmap_tid[TMAP_MAX]; static uint8_t g_tmap_fl[TMAP_MAX];
+static uint16_t g_tmap_tid[TMAP_REGS]; static uint8_t g_tmap_fl[TMAP_REGS];
 static int g_ntmap = 0, g_tmap_live = 0;
-static volatile LONG g_tmap_n = 0;
-static int tmap_of(uint32_t key)
-{
-  for (int i = 0; i < g_ntmap; i++) if (g_tmap_reg[i] == (key & 0x3ff)) return i;
-  return -1;
-}
+/* the log: the first two questions of each regulation (one counter for the world would be spent on
+   the menus' questions long before a final is played) */
+static uint8_t g_tmap_logn[TMAP_REGS];
 static uint32_t tmap_handler(uint32_t key, uint64_t ret)
 {
-  int i = tmap_of(key);
-  if (i < 0) return 0xd9;
+  uint32_t reg = key & 0x3ff;
+  if (!g_tmap_tid[reg]) return 0xd9;
   /* 31.10. (Felix: the Final del FUTVE is two legs): its first leg decides nothing -- the user's
      match today on leg 0 keeps "no tournament" (217), so only the second leg ends in the ceremony.
      The leg is the match record's (+7 bits 4-5), as ceremony_fix read it. */
-  if (g_tmap_fl[i] & TMAP_NOLEG0) {
+  if (g_tmap_fl[reg] & TMAP_NOLEG0) {
     int d = today();
     unsigned char* o = (unsigned char*)((owner_fn)(uintptr_t)(g_base + OWNER_RVA))();
     unsigned char* blk = o ? *(unsigned char**)(o + 0x48) : 0;
     if (blk && d >= 0 && d < 365) {
       unsigned char* e = blk + SCHED_ENT_OFF + (size_t)d * 16;
-      unsigned char* mr = *(uint16_t*)e != 0xffff ? ko_match(*(uint16_t*)e, g_tmap_reg[i]) : 0;
-      if (mr && *(uint16_t*)(mr + 4) == g_tmap_reg[i] && ((mr[7] >> 4) & 3) == 0) {
-        if (InterlockedIncrement(&g_tmap_n) <= 120)
+      unsigned char* mr = *(uint16_t*)e != 0xffff ? ko_match(*(uint16_t*)e, (uint16_t)reg) : 0;
+      if (mr && *(uint16_t*)(mr + 4) == reg && ((mr[7] >> 4) & 3) == 0) {
+        if (g_tmap_logn[reg] < 2 && ++g_tmap_logn[reg])
           logf("fl26swiss: tmap -- regulation %u, first leg (day %d): no tournament (217), no ceremony",
-               (unsigned)g_tmap_reg[i], d);
+               (unsigned)reg, d);
         return 0xd9;
       }
     }
   }
-  if (InterlockedIncrement(&g_tmap_n) <= 120)
-    logf("fl26swiss: tmap -- regulation %u (stage %u) asked by %llx: tournament %u", key & 0x3ff, (key >> 10) & 0x3f,
-         (unsigned long long)(ret - g_base + 0x140000000ull), (unsigned)g_tmap_tid[i]);
-  return g_tmap_tid[i];
+  if (g_tmap_logn[reg] < 2 && ++g_tmap_logn[reg])
+    logf("fl26swiss: tmap -- regulation %u (stage %u) asked by %llx: tournament %u", (unsigned)reg, (key >> 10) & 0x3f,
+         (unsigned long long)(ret - g_base + 0x140000000ull), (unsigned)g_tmap_tid[reg]);
+  return g_tmap_tid[reg];
 }
-/* the hook: a chain of compares with the world's regulations in front of the exe's function */
+/* the hook: the world's table looked up in front of the exe's function. Only rax and r11 are used
+   before the exe's own code runs (cx, the key, is left as it came); a regulation of ours goes to
+   tmap_handler, any other to the displaced instruction and on into the exe. */
 static int tmap_install(uint64_t exe_base)
 {
   unsigned char* s = (unsigned char*)(uintptr_t)(exe_base + TMAP_RVA);
@@ -21820,20 +21823,15 @@ static int tmap_install(uint64_t exe_base)
   unsigned char* t = near_alloc(exe_base);
   if (!t) return 3;
   unsigned char* p = t;
-  /* movzx eax, cx; and eax, 0x3ff; cmp eax, <reg> -> ours, one per regulation (TMAP_MAX: the
-     short jumps reach) */
-  *p++ = 0x0f; *p++ = 0xb7; *p++ = 0xc1;
-  *p++ = 0x25; *(uint32_t*)p = 0x3ff; p += 4;
-  unsigned char* jmps[TMAP_MAX];
-  for (int i = 0; i < g_ntmap; i++) {
-    *p++ = 0x3d; *(uint32_t*)p = g_tmap_reg[i]; p += 4;  /* cmp eax, imm32 */
-    *p++ = 0x74; jmps[i] = p; *p++ = 0;                    /* je ours */
-  }
+  *p++ = 0x0f; *p++ = 0xb7; *p++ = 0xc1;                              /* movzx eax, cx */
+  *p++ = 0x25; *(uint32_t*)p = 0x3ff; p += 4;                         /* and eax, 0x3ff */
+  *p++ = 0x49; *p++ = 0xbb; *(uint64_t*)p = (uint64_t)(uintptr_t)g_tmap_tid; p += 8;   /* mov r11, table */
+  *p++ = 0x66; *p++ = 0x41; *p++ = 0x83; *p++ = 0x3c; *p++ = 0x43; *p++ = 0x00;     /* cmp word [r11+rax*2], 0 */
+  *p++ = 0x0f; *p++ = 0x85; unsigned char* jne = p; p += 4;          /* jne ours */
   /* not ours: the displaced mov [rsp+8],rbx, back to +5 */
   memcpy(p, sig, 5); p += 5;
   *p++ = 0xff; *p++ = 0x25; *(uint32_t*)p = 0; p += 4; *(uint64_t*)p = exe_base + TMAP_RVA + 5; p += 8;
-  unsigned char* o = p;
-  for (int i = 0; i < g_ntmap; i++) *jmps[i] = (unsigned char)(o - (jmps[i] + 1));
+  *(int32_t*)jne = (int32_t)(p - (jne + 4));
   /* ours: sub rsp,0x28; mov rdx,[rsp+0x28]; (ecx = key) call handler; add rsp,0x28; ret */
   *p++ = 0x48; *p++ = 0x83; *p++ = 0xec; *p++ = 0x28;
   *p++ = 0x48; *p++ = 0x8b; *p++ = 0x54; *p++ = 0x24; *p++ = 0x28;
@@ -21858,19 +21856,25 @@ __declspec(dllexport) int fl26_swiss_tmap(const uint16_t* v, int n)
     logf("fl26swiss: tmap -- the tournament map is set already this session; the world's lines are left");
     return 0;
   }
+  memset(g_tmap_tid, 0, sizeof g_tmap_tid); memset(g_tmap_fl, 0, sizeof g_tmap_fl);
+  memset(g_tmap_logn, 0, sizeof g_tmap_logn);
   g_ntmap = 0;
-  for (int i = 0; v && i < n && g_ntmap < TMAP_MAX; i++) {
+  for (int i = 0; v && i < n; i++) {
     uint16_t reg = v[3 * i], tid = v[3 * i + 1];
-    if (!reg || reg > 0x3ff || !tid || tid >= 0xd9 || tmap_of(reg) >= 0) {
-      logf("fl26swiss: tmap -- regulation %u, tournament %u: not a regulation of ours or a tournament; left out",
-           (unsigned)reg, (unsigned)tid);
+    if (!reg || reg > 0x3ff || !tid || tid >= 0xd9 || g_tmap_tid[reg]) {
+      logf("fl26swiss: tmap -- regulation %u, tournament %u: not a regulation of ours or a tournament, or named "
+           "twice; left out", (unsigned)reg, (unsigned)tid);
       continue;
     }
-    g_tmap_reg[g_ntmap] = reg; g_tmap_tid[g_ntmap] = tid; g_tmap_fl[g_ntmap] = (uint8_t)v[3 * i + 2]; g_ntmap++;
+    g_tmap_tid[reg] = tid; g_tmap_fl[reg] = (uint8_t)v[3 * i + 2]; g_ntmap++;
   }
   if (!g_ntmap || !g_base) return 0;
   int tr = tmap_install(g_base);
-  if (tr) { logf("fl26swiss: tournament map hook NOT installed (%d)", tr); g_ntmap = 0; return -1; }
+  if (tr) {
+    logf("fl26swiss: tournament map hook NOT installed (%d)", tr);
+    memset(g_tmap_tid, 0, sizeof g_tmap_tid); g_ntmap = 0;
+    return -1;
+  }
   g_tmap_live = 1;
   logf("fl26swiss: tournament map hook live at %llx: %d final(s) of ours end in a trophy ceremony",
        (unsigned long long)(g_base + TMAP_RVA), g_ntmap);

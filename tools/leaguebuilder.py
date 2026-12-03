@@ -84,7 +84,9 @@ which league sits above -- and nothing about ids:
               "groups"; a two-legged one after its second leg). fl26swiss.dll answers the game's
               "which tournament is this" for them with a final tournament of the base game no
               world uses (CEREMONY_TOURNAMENT, 30: the shipped Copa Sudamericana's final): the
-              world file's `tmap` lines. Not for a league with none of those, 16 at most in a world
+              world file's `tmap` lines. Not for a league with none of those. Since 0.5.1 every
+              final of the world gets its ceremony with or without it (tmap_lines); the key still
+              puts the league's finals first and gives its super cup 30 too
   cinematics  optional, {"cup", "super_cup", "final_apertura", "final_clausura", "grand_final": a
               folder of SiderAddons\content\cinematics ("LIB", "UEFA Champions League F")}: the
               entrance, scenes and ceremony of that final come from that folder (the cup's final
@@ -1084,9 +1086,14 @@ PLAYOFF_FORMATS = ("knockout", "groups")
 PLAYOFF_GROUP_ORDER = (1, 4, 5, 8, 2, 3, 6, 7)
 PLAYOFF_FINAL_SHAPE = NATIONAL_CUP_ANY[0]
 PLAYOFF_FINAL_DATES = SUPER_CUP_LIKE
-# the trophy ceremony ("ceremony"): the tournament of the base game our finals answer (fl26swiss tmap,
-# the world file's `tmap` lines), and how many of them the hook takes (TMAP_MAX)
-CEREMONY_TOURNAMENT, CEREMONY_MAX = 30, 16
+# the trophy ceremony ("ceremony"; every final of the world since 0.5.1, tmap_lines): the tournament of
+# the base game our finals answer (fl26swiss tmap, the world file's `tmap` lines) -- a cup's final
+# 30 (the shipped Copa Sudamericana's final, regulation 13; FL 2027 has no Sudamericana), a super
+# cup's 31 (regulation 14's, the shipped Recopa's place beside it; FL 2027 has no row for 14 either).
+# Both pass the exe's ceremony test (notes/ceremony-all-finals.md). TMAP_FIRST: the first regulation
+# id no shipped competition has and the exe's map has no pair for (FL 2027 1.2: its rows end at 175,
+# its 330 pairs at 175) -- a final under it is the game's own and keeps the game's answer.
+CEREMONY_TOURNAMENT, CEREMONY_SUPER, TMAP_FIRST = 30, 31, 176
 # the cinematics of a league's finals ("cinematics"): which final, and whether its every match takes
 # the folder (a final of its own, a super cup) or only the competition's final (the national cup)
 CINE_FINALS = (("cup", "final"), ("super_cup", "all"), ("final_apertura", "all"), ("final_clausura", "all"),
@@ -8874,8 +8881,12 @@ def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=
     if uefa:
         log("  European places: %d of the new leagues, %d in all"
             % (sum(1 for e in own_places(pl) if e[2] in fl26world.UEFA_LINE), len(uefa)))
+    glines = group_world_lines(pl)
+    # every final of the world ends in the trophy ceremony: found in the lines that name them
+    tmaps = tmap_lines(pl, db, ccups + dates_lines(pl, db) + gsuper_lines(pl) + cwc_lines + glines, bool(uecl))
     fl26world.write_world(os.path.join(tmp, MARK), pl["world"], leagues, split_lines, uefa, uecl,
-                          splitdays_lines(pl) + contorder_lines(pl) + firstabroad_lines(pl) + ccups + tmap_lines(pl) + cine_lines(pl, game, log) + dates_lines(pl, db)
+                          splitdays_lines(pl) + contorder_lines(pl) + firstabroad_lines(pl) + ccups + tmaps
+                          + cine_lines(pl, game, log) + dates_lines(pl, db)
                           + gsuper_lines(pl) + season_lines(pl, db) + july_lines(pl, base)
                           + rcal_lines(pl, base, confed) + cupdays_lines(pl, base, db, log) + first_lines(pl)
                           + order_lines(pl, base, confed) + seasonsum_lines(pl)
@@ -8883,7 +8894,7 @@ def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=
                           + (["nopool " + " ".join(str(t) for t in nopool)] if nopool else []) + newfaces
                           + fans + cwc_lines + (cwc_points_lines(pl, qlines) if cwc_lines else [])
                           + ["cupdraw %s" % pl.get("cup_draw", "seeded")],
-                          qlines, group_world_lines(pl))
+                          qlines, glines)
     pl.pop("prev_cup_ids", None)      # this Build's own are in cup_ids; the old ones must not pile up
     pl["game"] = game_name(game)      # the game it is built for (worldgame.py; the world file says it too)
     for p in pl["leagues"] + (pl.get("others") or []):
@@ -11090,26 +11101,107 @@ def order_lines(pl, base, confed):
     return ["order " + ",".join(map(str, out))]
 
 
-def tmap_lines(pl):
-    """the world file's `tmap <reg> <tournament> [noleg0]` lines: the finals of the leagues with a
-    trophy ceremony ("ceremony"), their national cup and super cup, their play-offs' finals and grand
-    final (noleg0: two legs, the first ends in none) -- fl26swiss.dll's tournament map"""
-    out = []
+def world_finals(lines, supers=()):
+    """[(reg, "cup"|"super")], in order: every final of ours that the world file's lines name --
+    the knockout of each `ccup` line (continental cups, league cups, pre-season cups, the title and
+    promotion play-offs, finals, grand finals; not a relegation play-off: a `poff` line with no
+    hold=), the national cups and super cups of `dates` lines, `gsuper` lines, the Conference
+    League's knockout (a `uecl` line: mkuecl.KO), the CONCACAF modules' finals (`central_probe 4`,
+    `leagues_probe 2`); never the Club World Cup of 32's knockout or Intercontinental (`cwc32`:
+    fl26cwctitle.lua answers those) and never a regulation under TMAP_FIRST (the game's own: a
+    league of ours that plays a cup of the game, the J2 League's Emperor's Cup 55). A super cup:
+    a `gsuper`, a league's scup=, a cup of two clubs that are two cups' winners (entry=a:0,b:0: the
+    CAF Super Cup, the Recopa Sudamericana) or in `supers`. fl26swiss.lua's world_tmap derives the
+    same for a world built before 0.5.1 (no `tmapall` line)."""
+    finals, skip, supers = {}, set(), set(supers)
+
+    def add(reg, kind):
+        if TMAP_FIRST <= reg < 1024 and reg not in finals:
+            finals[reg] = kind
+
+    def num(text, key):
+        m = re.search(r"(?:^|\s)%s=(\d+)" % key, text)
+        return int(m.group(1)) if m else None
+    for line in lines:
+        word, _, rest = line.strip().partition(" ")
+        head = rest.split()
+        if word == "ccup" and head and head[0].isdigit():
+            ko = num(rest, "ko") or int(head[0])
+            entry = (re.search(r"(?:^|\s)entry=(\S+)", rest) or [None, ""])[1].split(",")
+            if not num(rest, "groups") and len(entry) == 2 and all(e.endswith(":0") for e in entry):
+                supers.add(ko)
+            add(ko, "cup")
+        elif word == "dates" and head and head[0].isdigit():
+            add(int(head[0]), "cup")
+        elif word == "gsuper" and head and head[0].isdigit():
+            supers.add(int(head[0]))
+            add(int(head[0]), "super")
+        elif word == "league" and num(rest, "scup"):
+            supers.add(num(rest, "scup"))
+        elif word == "poff" and head and head[0].isdigit() and num(rest, "hold") is None:
+            skip.add(int(head[0]))
+        elif word == "cwc32":
+            skip.update(v for v in (num(rest, "ko"), num(rest, "ic")) if v)
+        elif word == "uecl":
+            add(mkuecl.KO, "cup")
+        elif word in ("central_probe", "leagues_probe") and head:
+            data = [int(x) for x in ((re.search(r"data=([\d,]+)", rest) or [None, ""])[1]).split(",") if x]
+            at = {("central_probe", "4"): 1, ("leagues_probe", "2"): 46}.get((word, head[0]))
+            if at is not None and len(data) > at:
+                add(data[at], "cup")
+    return [(r, "super" if r in supers else k) for r, k in finals.items() if r not in skip]
+
+
+def two_legged_finals(pl, db):
+    """the knockout regulations whose final is two legs: the legs mode both (KO_LEGS_BOTH) in the
+    built tables, or a play-off's final or grand final of two legs (the Final del FUTVE ida y vuelta:
+    fl26swiss dates it as two)"""
+    out = {(pl.get("cup_ids") or {}).get("ccup:" + h["code"], {}).get("ko")
+           for h in pl.get("home_cups") or [] if h.get("legs") == 2 and h.get("code")}
+    if db:
+        raw = M.load(db, "CompetitionRegulation.bin")
+        for i in range(0, len(raw), M.REG):
+            d10 = int.from_bytes(raw[i + 0x10:i + 0x14], "little")
+            if (d10 >> KO_LEGS_SHIFT) & KO_LEGS_MASK == KO_LEGS_BOTH:
+                out.add(u16(raw, i + M.R_ID))
+    return out - {None}
+
+
+def tmap_lines(pl, db=None, lines=(), uecl=False):
+    """the world file's `tmap <reg> <tournament> [noleg0]` lines (fl26swiss.dll's tournament map) and
+    `tmapall` after them: every final of the world ends in the trophy ceremony (mato 03.12.2026: the
+    Copa Sudamericana, the Recopa, the Supercopa do Brasil ... had none). First the finals of the
+    leagues with "ceremony" as before (30: the national cup and super cup, the play-offs' finals and
+    grand final), then every other final world_finals finds in the world's other lines: a cup's 30
+    (CEREMONY_TOURNAMENT), a super cup's 31 (CEREMONY_SUPER). noleg0: a two-legged final, whose
+    first leg ends in none. `tmapall` tells fl26swiss.lua the lines are the whole map (a world
+    without it is from before: the Lua side derives its finals itself)."""
+    out, seen = [], set()
+    two = two_legged_finals(pl, db)
+
+    def add(reg, tid, leg=False):
+        if reg and reg not in seen:
+            seen.add(reg)
+            out.append("tmap %d %d%s" % (reg, tid, " noleg0" if leg or reg in two else ""))
     ids = pl.get("cup_ids") or {}
     for p in pl["leagues"]:
         if not p.get("ceremony"):
             continue
         c = p.get("own_cup") or {}
-        regs = [(c.get("reg"), 0), (c.get("super_reg"), 0)]
+        add(c.get("reg"), CEREMONY_TOURNAMENT)
+        add(c.get("super_reg"), CEREMONY_TOURNAMENT)
         for h in pl.get("home_cups") or []:
             if h.get("league") != p["rid"] or not (h.get("final") or h.get("kind") == "grand_final"):
                 continue
-            ko = (ids.get("ccup:" + h["code"]) or {}).get("ko")
-            regs.append((ko, 1 if h.get("legs") == 2 else 0))
-        out += ["tmap %d %d%s" % (r, CEREMONY_TOURNAMENT, " noleg0" if leg else "") for r, leg in regs if r]
-    if len(out) > CEREMONY_MAX:
-        raise BuildError("%d finals with a trophy ceremony; fl26swiss.dll takes %d" % (len(out), CEREMONY_MAX))
-    return out
+            add((ids.get("ccup:" + h["code"]) or {}).get("ko"), CEREMONY_TOURNAMENT, h.get("legs") == 2)
+    supers = {(p.get("own_cup") or {}).get("super_reg") for p in pl["leagues"]}
+    supers |= {s.get("reg") for s in pl.get("game_supers") or []}
+    supers |= {c.get("ko") for c in (pl.get("ccups") or []) + (pl.get("home_cups") or []) if c.get("kind") == "super"}
+    supers |= {(ids.get("ccup:" + c["code"]) or {}).get("ko") for c in pl.get("home_cups") or []
+               if c.get("kind") == "super" and c.get("code")}
+    for reg, kind in world_finals(list(lines) + (["uecl"] if uecl else []), supers - {None}):
+        add(reg, CEREMONY_SUPER if kind == "super" else CEREMONY_TOURNAMENT)
+    return out + ["tmapall"] if out else []
 
 
 def cine_lines(pl, game=None, log=print):

@@ -16,6 +16,15 @@ affected: it keeps the same set. (Thanks magronegro_)
 
 ## Fixed
 
+- **Every final now ends in the trophy ceremony when you win it.** On the GigaPack the Copa
+  Sudamericana, the Recopa Sudamericana, the CAF Super Cup, the Supercopa do Brasil and de Chile,
+  the national cups and super cups, the league cups and the play-off finals ended without one:
+  the game only holds the ceremony for its own competitions, and these are Mod Studio's. Now every
+  cup final gets the ceremony of a cup final and every super cup that of a super cup. Relegation
+  play-offs stay without one. Your world does not need a new Build: install the modules of this
+  version (a Build also gives the ceremony to a final of two legs only after its second leg). The
+  "Trophy ceremony" option on a league is no longer needed for it.
+
 - **645 more GigaPack clubs wear their own kit in the Master League menus.** Their kits were drawn
   when the club had another number, and the files still carry it (Brisbane Roar's goalkeeper wore
   Shandong Taishan's kit in Player Info). The menus now find those files too. It takes a Build of

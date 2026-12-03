@@ -282,7 +282,8 @@ with `game.save_root` -- the same rule, checked against each other by `tools/tes
   format, the in-game tests and their sandbox (`tools/futve_test.py`).
 - **The trophy ceremony**: the world file's `tmap` lines give finals of ours a tournament of the base
   game, so they end in the trophy ceremony (`fl26_swiss_tmap`, a hook on the exe's regulation ->
-  tournament map, only in a world with such lines); [futve-playoff.md](futve-playoff.md),
+  tournament map, a table of 1024 regulations; every final of a world since 0.5.1, found by the Lua
+  in an older world's lines); [futve-playoff.md](futve-playoff.md),
   `test_ceremony.c`.
 - **Title leagues** (the grand final): a split league whose phases feed a final of two cups (`src=`)
   has that final's winner as its champion -- its title, its super cup, its honours -- any number of
