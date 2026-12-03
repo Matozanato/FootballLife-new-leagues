@@ -1739,6 +1739,8 @@ class DivisionConnector(QWidget):
                 painter.drawLine(points[0], split, points[-1], split)
             for x in points:
                 painter.drawLine(x, split, x, y)
+        if self.upper.columns > 1 or self.lower.columns > 1:
+            painter.fillRect(middle - 1, split - 1, 3, 3, QColor(theme.DIM))
 
 
 class LeagueDialog(Dialog):
@@ -3232,7 +3234,8 @@ class LeagueDialog(Dialog):
                 _logo, caption, text = self.pyramid_rows[rid]
                 league = preview.rows[rid]
                 indicator = "D%d" % league["tier"] if league["tier"] else _("Unresolved division")
-                caption.setText(" · ".join((indicator, league["name"])) + (" · " + role if rid == own else ""))
+                selected = " ·\u00a0" + role.replace(" ", "\u00a0") if rid == own else ""
+                caption.setText(" · ".join((indicator, league["name"])) + selected)
                 caption.setAccessibleName(" · ".join((indicator, league["name"], role)))
                 text.setText(details)
                 text.setVisible(bool(details))
