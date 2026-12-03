@@ -16,7 +16,7 @@ from .. import competition_guides as G
 from .. import qualification_data as Q
 from ..editor_containers import SectionTabs
 from ..i18n import _
-from ..ui import hint, row, ask, run_job
+from ..ui import Fold, hint, row, ask, run_job
 from .builder import PictureField, CompetitionLogoVariant
 from .cup_editors import CupConflict
 
@@ -152,7 +152,7 @@ class ContinentalEditor(QWidget):
         self.name.setMaxLength(60)
         self.name.textChanged.connect(self.name_changed)
         identity_form.addRow(_("Name"), self.name)
-        self.logo = PictureField(None, 64)
+        self.logo = PictureField(None, 40, asset_sources=True)
         self.logo.changed = self.logo_changed
         identity_form.addRow(_("Logo"), self.logo)
         self.variant_logos = {}
@@ -162,7 +162,12 @@ class ContinentalEditor(QWidget):
             self.variant_logos[mode] = picture
             identity_form.addRow(_(label), picture)
         right.addWidget(self.identity_body)
-        right.addWidget(hint(_("Empty name or logo uses the existing default. Changes reach the game after Build and install.")))
+        self.format_heading = QLabel(_("Format and stages"))
+        self.format_heading.setObjectName("section")
+        right.addWidget(self.format_heading)
+        self.stage_flow = hint("")
+        self.stage_flow.setTextFormat(Qt.RichText)
+        right.addWidget(self.stage_flow)
         self.details = {}
         form = QFormLayout()
         form.setRowWrapPolicy(QFormLayout.WrapLongRows)
@@ -171,22 +176,20 @@ class ContinentalEditor(QWidget):
             label.setWordWrap(True)
             label.setTextFormat(Qt.PlainText)
             label.setTextInteractionFlags(Qt.TextSelectableByMouse)
-            form.addRow(_(key), label)
+            if key == "Format and stages":
+                form.addRow(label)
+            else:
+                form.addRow(_(key), label)
             self.details[key] = label
         right.addLayout(form)
-        self.check_plan = QPushButton(_("Check current competition plan"))
-        self.check_plan.clicked.connect(lambda _checked: self.request_plan())
-        self.plan_note = hint(_("Exact generated fields are available from the current plan. Checking it does not build or save the world."))
-        right.addWidget(self.plan_note)
-        right.addWidget(self.check_plan)
-        self.system_title = QLabel(_("How this system works"))
-        self.system_title.setObjectName("section")
-        right.addWidget(self.system_title)
+        guide = Fold("How this system works")
+        self.system_title = guide
+        right.addWidget(guide)
         self.system_guide = QLabel()
         self.system_guide.setWordWrap(True)
         self.system_guide.setTextFormat(Qt.RichText)
         self.system_guide.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        right.addWidget(self.system_guide)
+        guide.body.addWidget(self.system_guide)
         right.addStretch()
         scroll.setWidget(detail)
         self.splitter.addWidget(scroll)
@@ -199,6 +202,13 @@ class ContinentalEditor(QWidget):
         pending.setContentsMargins(0, 0, 0, 0)
         self.tabs.addTab(self.qualification_host, _("Qualification"))
         self.tabs.currentChanged.connect(self.qualification_tab)
+        self.check_plan = QPushButton(_("Check current competition plan"))
+        self.check_plan.setObjectName("primary")
+        self.check_plan.clicked.connect(lambda _checked: self.request_plan())
+        self.plan_note = hint(_("Exact generated fields are available from the current plan. Checking it does not build or save the world."))
+        right.insertWidget(right.count() - 1, self.plan_note)
+        self.check_plan.setToolTip(self.plan_note.text())
+        self.tabs.setCornerWidget(self.check_plan, Qt.TopRightCorner)
         self.confederation.currentIndexChanged.connect(self.show_confederation)
         self.list.currentItemChanged.connect(self.show_competition)
         self.show_confederation()
@@ -418,7 +428,7 @@ class ContinentalEditor(QWidget):
         self._generation += 1
         self._plan = None
         self.details["Current plan"].setText(_("Not checked for the current values."))
-        self.plan_note.setText(_("Values changed while checking. Check the plan again for current information.")
+        self.set_plan_note(_("Values changed while checking. Check the plan again for current information.")
                                if self._checking else
                                _("Exact generated fields are available from the current plan. Checking it does not build or save the world."))
         self.check_plan.setEnabled(self.project.base is not None and not self._checking)
@@ -434,7 +444,11 @@ class ContinentalEditor(QWidget):
     def refresh_competition_information(self, recipe):
         if self._selected is None:
             return
-        data = dict(C.information(self.competitions[self._selected], recipe, self._plan))
+        competition = self.competitions[self._selected]
+        data = dict(C.information(competition, recipe, self._plan))
+        stages = G.progression(competition, C.modern(recipe))
+        self.stage_flow.setVisible(bool(stages))
+        self.stage_flow.setText(" &nbsp; &#8594; &nbsp; ".join("<b>%s</b>" % escape(stage) for stage in stages))
         for key, label in self.details.items():
             label.setText(data.get(key, _("Not checked for the current values.") if key == "Current plan" else ""))
         sections = G.sections(self.confederation.currentData(), recipe, C.modern(recipe))
@@ -447,6 +461,10 @@ class ContinentalEditor(QWidget):
 
     def invalidate_player_validation(self):
         self._player_validation = None
+
+    def set_plan_note(self, text):
+        self.plan_note.setText(text)
+        self.check_plan.setToolTip(text)
 
     def request_plan(self, *, overview=False):
         if self._checking or not self.project.base:
@@ -465,7 +483,7 @@ class ContinentalEditor(QWidget):
             validation = self._player_validation[1]
         self._checking = True
         self.check_plan.setEnabled(False)
-        self.plan_note.setText(_("Checking the current competition plan..."))
+        self.set_plan_note(_("Checking the current competition plan..."))
 
         def done(result):
             if not isValid(self):
@@ -474,9 +492,9 @@ class ContinentalEditor(QWidget):
             if (owner is self.project.recipe and base == self.project.base and generation == self._generation
                     and context == apart.planning_context(self.project)):
                 self._plan = result
-                self.plan_note.setText(_("Plan checked for the current values. Nothing was built or saved."))
+                self.set_plan_note(_("Plan checked for the current values. Nothing was built or saved."))
             else:
-                self.plan_note.setText(_("Values changed while checking. Check the plan again for current information."))
+                self.set_plan_note(_("Values changed while checking. Check the plan again for current information."))
             self.refresh_information()
 
         def check(_progress):

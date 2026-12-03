@@ -83,3 +83,34 @@ PROVIDERS = {2: european, 4: conmebol}
 def sections(confederation, recipe, modern):
     provider = PROVIDERS.get(confederation)
     return provider(recipe, modern) if provider else ()
+
+
+def progression(competition, modern):
+    """Display only stage sequences the selected competition implements."""
+    import leaguebuilder as B
+
+    kind = competition.information
+    n = competition.number
+    knockout = ("Round of 16", "Quarter-finals", "Semi-finals", "Final")
+    if kind in ("uefa", "uecl"):
+        stages = ("League phase (36 clubs)", "Knockout play-off", *knockout)
+    elif kind == "libertadores" and modern:
+        stages = ("Phase 1 (6 clubs)", "Phase 2 (16 clubs)", "Phase 3 (8 clubs)", "Group stage (32 clubs)", *knockout)
+    elif kind == "sudamericana" and modern:
+        stages = ("First stage (32 clubs)", "Group stage (32 clubs)", "Post-group play-off", *knockout)
+    elif kind == "libertadores":
+        stages = ("Qualifying", "Group stage", "Knockout")
+    elif kind == "sudamericana":
+        stages = ("Group stage", "Knockout")
+    elif kind == "recopa" and modern:
+        stages = ("Final",)
+    elif competition.confederation == 6 and competition.storage == "generated":
+        stages = {
+            B.concacaf.TARGET: ("Champions Cup (27 clubs)", "Round One", *knockout),
+            -14: ("League phase (36 clubs)", "Quarter-finals", "Semi-finals", "Final"),
+            -15: ("Group stage (20 clubs)", "Quarter-finals", "Semi-finals", "Final"),
+            -13: ("Group stage (10 clubs)", "Semi-finals", "Final"),
+        }.get(n, ())
+    else:
+        stages = ()
+    return tuple(_(stage) for stage in stages)

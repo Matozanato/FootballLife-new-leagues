@@ -210,6 +210,35 @@ def stable_proposals():
         ok("confederation %d proposal is byte-for-byte equivalent to the pre-UX fixture" % conf, digest == golden)
 
 
+def clear_confederation():
+    recipe = T.data()
+    recipe["leagues"].append(dict(name="North Two", country="Canada", clubs=16))
+    recipe["leagues"][0]["europe"] = [[1, 0]]
+    recipe["concacaf"] = Q.read_concacaf(recipe)
+    app, page, editor, q = T.page_for(recipe, conf=6)
+    T.choose(q, "league", "North")
+    ok("empty CONCACAF access cannot be cleared", not q.clear_button.isEnabled())
+    q.table.set_places([[1, Q.B.concacaf.ROUND_OF_16]])
+    ok("adding a CONCACAF place immediately enables Clear all", q.clear_button.isEnabled())
+    T.choose(q, "league", "North Two")
+    q.table.set_places([[1, Q.B.concacaf.TARGET]])
+    with patch.object(UI, "ask", return_value=False):
+        q.clear_all()
+    ok("declining clear preserves the assignments", q.clear_button.isEnabled() and bool(q.table.places()))
+    with patch.object(UI, "ask", return_value=True):
+        q.clear_all()
+    view = Q.QualificationView(editor.preview())
+    ok("clear removes both sources and refreshes the table and button",
+       not any(view.concacaf["champions_access"].values()) and not q.table.places() and not q.clear_button.isEnabled())
+    ok("clear affects only the draft and active confederation",
+       view["leagues"][0]["europe"] == [[1, 0]] and app.project.recipe == recipe)
+    editor.confederation.setCurrentIndex(editor.confederation.findData(5))
+    T.choose(q, "league", "Africa A")
+    q.table.set_places([[1, 6]])
+    ok("African edits also update Clear all immediately", q.clear_button.isEnabled())
+    page.close()
+
+
 if __name__ == "__main__":
     with patch.object(Q, "metadata", return_value=(T.NATIVES, T.ASSOCIATIONS, T.CONF)), \
             patch.object(T.C.B, "game_competitions", side_effect=lambda base: T.NATIVE if base else []), \
@@ -218,5 +247,6 @@ if __name__ == "__main__":
         removed_sources()
         readable_preview()
         counters_and_states()
+        clear_confederation()
         stable_proposals()
     print("test_qualification_ux: ok (%d)" % N)

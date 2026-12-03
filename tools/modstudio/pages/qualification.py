@@ -17,7 +17,7 @@ from .. import conmebol_allocation as A
 from .. import concacaf_allocation as CA
 from ..editor_containers import EditorStack
 from ..i18n import _
-from ..ui import hint, row, run_job, Fold, error, ask
+from ..ui import FlowLayout, hint, row, run_job, Fold, error, ask
 from .qualification_presentation import (PresetPreview, UefaReview, AllocationOverview, allocation_rows,
                                          UEFA_COMPETITIONS, compact_uefa, configured_uefa,
                                          configured_uefa_totals, destination_name, uefa_breakdown)
@@ -617,7 +617,7 @@ class QualificationEditor(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 8, 0, 0)
         self.toolbar = QWidget()
-        tools = QHBoxLayout(self.toolbar)
+        tools = FlowLayout(self.toolbar)
         tools.setContentsMargins(0, 0, 0, 0)
         tools.setSpacing(6)
         self.generate_button = QPushButton(_("Generate preset..."))
@@ -634,7 +634,6 @@ class QualificationEditor(QWidget):
         self.clear_button.clicked.connect(self.clear_all)
         for button in (self.generate_button, self.rank_button, self.first_button, self.clear_button):
             tools.addWidget(button)
-        tools.addStretch()
         layout.addWidget(self.toolbar)
         self.stack = EditorStack()
         layout.addWidget(self.stack, 1)
@@ -664,7 +663,19 @@ class QualificationEditor(QWidget):
         self.title = QLabel()
         self.title.setObjectName("cardtitle")
         self.title.setWordWrap(True)
-        self.right_layout.addWidget(self.title)
+        self.source_logo = QLabel()
+        self.source_logo.setFixedSize(32, 32)
+        self.source_logo.hide()
+        self.source_flag = QLabel()
+        self.source_flag.setFixedSize(25, 16)
+        self.source_flag.hide()
+        self.right_layout.addWidget(row(self.source_logo, self.source_flag, self.title))
+        self.art_request = None
+        self.world_art_plan = None
+        self.world_art_index = {}
+        self.flag_cache = {}
+        self.flag_pending = set()
+        self.active_flag = None
         self.description = hint("")
         self.right_layout.addWidget(self.description)
         self.removed_notice = hint("")
@@ -705,9 +716,14 @@ class QualificationEditor(QWidget):
         self.right_layout.addWidget(self.warning)
         self.summary_title = QLabel(_("Allocation overview"))
         self.summary_title.setObjectName("section")
-        self.right_layout.addWidget(self.summary_title)
+        self.overview_body = QWidget()
+        overview_layout = QVBoxLayout(self.overview_body)
+        overview_layout.setContentsMargins(4, 0, 4, 4)
+        overview_layout.addWidget(self.summary_title)
         self.summary = AllocationOverview()
-        self.right_layout.addWidget(self.summary)
+        overview_layout.addWidget(self.summary)
+        overview_layout.addStretch(1)
+        self.right_layout.addWidget(self.overview_body)
         self.explanation = Fold("How qualification works")
         self.explanation_text = hint("")
         self.explanation.body.addWidget(self.explanation_text)
@@ -717,13 +733,110 @@ class QualificationEditor(QWidget):
         self.right_layout.addStretch()
         self.scroll.setWidget(right)
         self.splitter.addWidget(self.scroll)
-        self.splitter.setStretchFactor(0, 1)
-        self.splitter.setStretchFactor(1, 3)
+        self.overview_scroll = QScrollArea()
+        self.overview_scroll.setWidgetResizable(True)
+        self.overview_scroll.setFrameShape(QScrollArea.NoFrame)
+        self.overview_scroll.setMinimumWidth(280)
+        self.overview_scroll.hide()
+        self.splitter.addWidget(self.overview_scroll)
+        self.splitter.setStretchFactor(1, 2)
+        self.splitter.setStretchFactor(2, 2)
         self.splitter.setSizes([240, 650])
         self.stack.addWidget(self.splitter)
         self.state = hint("")
         self.state.hide()
         layout.addWidget(self.state)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        wide = event.size().width() >= 1200
+        if wide == (self.overview_scroll.widget() is self.overview_body):
+            return
+        if wide:
+            self.right_layout.removeWidget(self.overview_body)
+            self.overview_scroll.setWidget(self.overview_body)
+            self.overview_scroll.show()
+            self.splitter.setSizes([210, 550, 380])
+        else:
+            self.overview_scroll.takeWidget()
+            self.overview_scroll.hide()
+            self.right_layout.insertWidget(self.right_layout.indexOf(self.explanation), self.overview_body)
+        self.overview_body.show()
+
+    def source_artwork(self, source):
+        from .. import league_artwork
+        from .builder import built_league_index, built_plan, league_logo_preview, pixmap, world_dir, world_logo
+
+        project = self.owner.project
+        game = getattr(getattr(project, "app", None), "game", None)
+        recipe = project.recipe
+        world = recipe.get("world")
+        league = project.league(source.key) if source and source.kind == "league" else None
+        country = source.country if source else ""
+        key = (source.draft_key if source else None, id(game), world, country, (league or {}).get("logo"))
+        if key == self.art_request:
+            return
+        self.art_request = key
+        self.active_flag = None
+        self.source_logo.hide()
+        self.source_flag.hide()
+        if source is None:
+            return
+
+        def current():
+            return isValid(self) and self.art_request == key
+
+        def logo_ready():
+            if not current():
+                return
+            directory = world_dir(game, world) if game else ""
+            preview = None
+            if league:
+                plan = built_plan(game, world, then=logo_ready) if directory else None
+                if plan is not self.world_art_plan:
+                    self.world_art_plan = plan
+                    self.world_art_index = built_league_index(plan)
+                preview = league_logo_preview(league, 30, directory, self.world_art_index)
+            elif source.kind == "game":
+                rid = int(source.key)
+                game_rid = project.split_of.get(rid, rid)
+                cid = next((cid for r, cid, _name, _teams in project.game_lgs if r == game_rid), None)
+                custom = ((recipe.get("edits") or {}).get("leagues") or {}).get(str(game_rid), {})
+                preview = pixmap(custom.get("logo"), 30) or pixmap(world_logo(directory, cid), 30)
+                stock = league_artwork.for_game(game)
+                if not preview and stock and cid is not None:
+                    preview = stock.preview(cid, 30)
+                    if not preview:
+                        stock.request(game, [cid], self, logo_ready)
+            self.source_logo.setPixmap(preview or QPixmap())
+            self.source_logo.setVisible(bool(preview))
+
+        logo_ready()
+        flag_path = (league or {}).get("flag")
+        flag_key = (id(game), project.base, world, country, flag_path)
+        self.active_flag = flag_key
+        def flag_ready(images):
+            if not isValid(self):
+                return
+            self.flag_pending.discard(flag_key)
+            photo = QPixmap()
+            if images.get(country):
+                photo.loadFromData(images[country])
+            self.flag_cache[flag_key] = photo
+            show_flag(photo)
+
+        def show_flag(photo):
+            if self.active_flag == flag_key:
+                self.source_flag.setPixmap(photo.scaled(25, 16, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+                self.source_flag.setVisible(not photo.isNull())
+
+        if flag_key in self.flag_cache:
+            show_flag(self.flag_cache[flag_key])
+        elif country and flag_key not in self.flag_pending and (flag_path or getattr(game, "folder", "")):
+            base = project.base
+            self.flag_pending.add(flag_key)
+            run_job(lambda _progress: gamecrest.country_flags(game, base, {country: source.country_id or 0},
+                    world or "", {country: flag_path}), flag_ready, lambda _trace: flag_ready({}))
 
     def set_state(self, text):
         self.state.setText(text)
@@ -846,6 +959,7 @@ class QualificationEditor(QWidget):
             self._selected = None
             self.title.setText(_("No eligible qualification sources in this confederation."))
             self.description.clear()
+            self.source_artwork(None)
             self.own.hide()
             self.legacy_association.hide()
             self.table_host.hide()
@@ -856,7 +970,6 @@ class QualificationEditor(QWidget):
         self.generate_button.setEnabled(not self._loading and not self._auto_running and
                                         (self.conf in (4, 6) or bool(self.list.topLevelItemCount())))
         self.rank_button.setEnabled(not self._loading and bool(self.list.topLevelItemCount()))
-        self.clear_button.setEnabled(not self._loading and not self._auto_running and bool(self.clear_changes()))
         if self._pending_tool and not self._loading:
             tool, self._pending_tool = self._pending_tool, None
             self.open_tool(tool)
@@ -892,6 +1005,7 @@ class QualificationEditor(QWidget):
         if source is None:
             return
         self._mounting = True
+        self.source_artwork(source)
         if recipe is None:
             recipe = Q.QualificationView(self.recipe())
         concacaf = source.confederation == 6
@@ -1094,6 +1208,7 @@ class QualificationEditor(QWidget):
     def refresh_summary(self, recipe=None):
         if recipe is None:
             recipe = Q.QualificationView(self.recipe())
+        self.clear_button.setEnabled(not self._loading and not self._auto_running and bool(self.clear_changes(recipe)))
         removed = self.owner.removed_draft_keys()
         self.removed_notice.setText(_("Drafts for removed leagues are kept: %s. Undo the deletion to recover them, or discard only those drafts.")
                                     % ", ".join(sorted(str(k[2]) for k in removed)) if removed else "")
@@ -1132,20 +1247,36 @@ class QualificationEditor(QWidget):
             return
         self.review_ranking(PresetDialog)
 
-    def clear_changes(self):
+    def clear_changes(self, recipe=None):
         """what Clear all places does to the confederation's sources: {draft key: value}, only the
         ones that change -- our leagues (True, []): europe [], no places; the game's leagues and the
         associations (False, None): the game's own places, none"""
-        recipe, out = self.recipe(), {}
+        recipe = Q.QualificationView(self.recipe()) if recipe is None else recipe
+        out = {}
+        if self.conf == 6:
+            refs = {ref for source in self.sources if source.confederation == 6 and source.kind != "association" and not source.invalid_link
+                    for ref in (str(source.key), "cup:" + str(source.key))}
+            config = Q.read_concacaf(recipe)
+            for key, branch in Q.CONCACAF_ACCESS.items():
+                rows = config[branch].get(key, [])
+                kept = [row for row in rows if str(row["source"]) not in refs]
+                if kept != rows:
+                    out["qualification", "concacaf", key] = (bool(kept), kept or None)
+            if (recipe.get("concacaf") or {}).get("version") in (2, 3):
+                return out
+        leagues = {league.get("name"): league for league in recipe.get("leagues", ())}
+        qualifying = Q.qualifying_cups(self.conf, True)
+        roots = {"game": "game_europe", "association": "conmebol_associations"}
         for s in self.sources:
-            if s.confederation != self.conf:
+            if s.confederation != self.conf or s.invalid_link:
                 continue
             want = (True, []) if s.kind == "league" else (False, None)
-            now = Q.state(recipe, s.draft_key)[0]
-            if (bool(now[0]), list(now[1] or []) if now[0] else None) != (want[0], want[1]):
+            league = leagues.get(s.key, {})
+            removable = bool(league.get("europe")) if s.kind == "league" else s.key in (recipe.get(roots[s.kind]) or {})
+            if removable:
                 out[s.draft_key] = want
-            if s.kind == "league" and Q.qualifying_cups(self.conf, True):
-                marks = Q.source_preliminary(s, recipe)
+            if s.kind == "league" and qualifying:
+                marks = league.get("europe_pre") or []
                 kept = Q.merge_preliminary(marks, [], Q.QUALIFYING_NAMES)
                 if marks != kept:
                     out[("qualification", "pre", s.key)] = (bool(kept), kept or None)
@@ -1158,7 +1289,10 @@ class QualificationEditor(QWidget):
         if not changes:
             return
         name = self.owner.confederation.currentText()
-        sources = {("league" if kind == "pre" else kind, key) for _, kind, key in changes}
+        sources = {("league" if kind == "pre" else kind, key) for _, kind, key in changes if kind != "concacaf"}
+        if any(kind == "concacaf" for _, kind, _key in changes):
+            recipe = Q.QualificationView(self.recipe())
+            sources.update((s.kind, s.key) for s in self.sources if s.confederation == 6 and Q.concacaf_rows(s, recipe))
         q = _("Clear every continental place of %s?\n\n%d leagues and associations change: your leagues and the "
               "associations get no places, the game's leagues go back to the game's own places. Nothing changes "
               "in your world until you press Apply; Discard changes brings the places back.") % (name, len(sources))
@@ -1218,6 +1352,7 @@ class QualificationEditor(QWidget):
         tables = self.table_stamp()
         self._auto_running = True
         self.generate_button.setEnabled(False)
+        self.clear_button.setEnabled(False)
 
         def calculate(_progress):
             try:
@@ -1229,6 +1364,7 @@ class QualificationEditor(QWidget):
             if not isValid(self):
                 return
             self._auto_running = False
+            self.clear_button.setEnabled(not self._loading and bool(self.clear_changes()))
             if owner is not self.owner.project.recipe or base != self.owner.project.base:
                 return
             self.generate_button.setEnabled(not self._loading)
