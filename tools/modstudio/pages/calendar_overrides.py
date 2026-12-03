@@ -2,12 +2,12 @@
 from copy import deepcopy
 
 from PySide6.QtCore import QLocale, QSignalBlocker, Qt, Signal
-from PySide6.QtWidgets import QComboBox, QLabel, QPushButton, QSizePolicy, QToolButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QComboBox, QPushButton, QSizePolicy, QToolButton, QVBoxLayout, QWidget
 
 import leaguebuilder as B
 from .. import i18n, theme
 from ..i18n import _
-from ..month_day import MonthDayEdit, YEAR_START
+from ..month_day import MonthDayEdit, YEAR_START, month_day_row
 from ..ui import FlowLayout, hint, row
 
 FIRST_DAY, LAST_DAY = 1, 363
@@ -66,7 +66,7 @@ class CalendarOverrides(QWidget):
         edit_layout = self.stack(self.editor)
         self.edit_title = hint("")
         edit_layout.addWidget(self.edit_title)
-        self.edit_form = FlowLayout(spacing=6)
+        self.edit_form = FlowLayout(columns=2)
         edit_layout.addLayout(self.edit_form)
         self.validation = hint("")
         self.validation.setStyleSheet("color: %s;" % theme.WARN)
@@ -203,10 +203,7 @@ class CalendarOverrides(QWidget):
                 day = fallback
             field = MonthDayEdit(day, FIRST_DAY, LAST_DAY)
             field.dateChanged.connect(self.validate_dates)
-            label = QLabel(_("Matchday %d") % (index + 1))
-            label.setBuddy(field)
-            field.setAccessibleName(label.text())
-            self.edit_form.addWidget(row(label, field, stretch=False))
+            self.edit_form.addWidget(month_day_row(_("Matchday %d") % (index + 1), field))
             self.date_fields.append(field)
         self.update_mode()
 

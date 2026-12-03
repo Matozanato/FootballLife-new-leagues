@@ -1,5 +1,13 @@
 {
  "text": {
+  "Custom dates": "Prilagođeni datumi",
+  "Saved dates are invalid. Edit the dates or switch to automatic scheduling.": "Spremljeni datumi nisu valjani. Uredite ih ili prijeđite na automatski raspored.",
+  "First round": "Prvo kolo",
+  "Second round": "Drugo kolo",
+  "Third round": "Treće kolo",
+  "Quarter-final": "Četvrtfinale",
+  "Semi-final": "Polufinale",
+  "Final": "Finale",
   "Season scheduling": "Raspored sezone",
   "Scheduling mode": "Način raspoređivanja",
   "Apertura regular season": "Ligaški dio Aperture",

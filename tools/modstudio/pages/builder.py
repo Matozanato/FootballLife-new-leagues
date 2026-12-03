@@ -28,6 +28,7 @@ from .. import access
 from .. import apart
 from .. import filecache, gamecrest, league_artwork
 from ..i18n import _, tr
+from ..month_day import CupDateEditor
 from ..pickers import LeaguePicker, recipe_league_choices, search_text
 from ..competition_catalog import CONFEDERATIONS, set_modern_mode, MODERN_WARNING
 from .. import qualification_data as Q
@@ -2077,25 +2078,22 @@ class LeagueDialog(Dialog):
         self.lcup_name.setPlaceholderText(_("(the league's name + League Cup)"))
         self.lcup_note = hint(_("Single-match knockout for this division and the one below, up to 44 clubs.")
                               + " " + _("Default cup dates follow the domestic season."))
-        self.lcup_days = QLineEdit(days_text(L.get("league_cup_days")))
+        self.lcup_days = CupDateEditor(L.get("league_cup_days"), B.LEAGUE_KO_DAYS)
         cups.addRow(self.lcup_note)
         cups.addRow(self.lcup)
         cups.addRow(_("Name"), self.lcup_name)
-        cups.addRow(_("Cup days"), self.lcup_days)
+        cups.addRow(self.lcup_days)
         self.trophy_heading = self.heading(cups, "Third cup")
         self.trophy = QCheckBox(_("Enable third cup"))
         self.trophy.setChecked(bool(L.get("trophy")))
         self.trophy_name = QLineEdit(L.get("trophy_name", ""))
         self.trophy_name.setPlaceholderText(_("(the league's name + Trophy)"))
         self.trophy_note = hint(_("August-season knockout for this lower division and the one below, up to 44 clubs."))
-        self.trophy_days = QLineEdit(days_text(L.get("trophy_days")))
+        self.trophy_days = CupDateEditor(L.get("trophy_days"), B.TROPHY_DAYS)
         cups.addRow(self.trophy_note)
         cups.addRow(self.trophy)
         cups.addRow(_("Name"), self.trophy_name)
-        cups.addRow(_("Cup days"), self.trophy_days)
-        for w, days in ((self.lcup_days, B.LEAGUE_KO_DAYS), (self.trophy_days, B.TROPHY_DAYS)):
-            w.setPlaceholderText(days_text([B.day_md(x) for x in days]))
-            w.setToolTip(_("Enter six day.month dates in season order, or clear the field to use the dates shown."))
+        cups.addRow(self.trophy_days)
         self.fl27_note = hint(_("Custom cup dates and the third cup require FL 2027."))
         cups.addRow("", self.fl27_note)
         # #155: the league's finals in the trophy ceremony, with the cinematics they are given
@@ -2468,7 +2466,7 @@ class LeagueDialog(Dialog):
             self.cup.isChecked(), self.supercup.isChecked(), self.lcup.isChecked(), self.trophy.isChecked(),
             self.cup_join.isChecked(), self.cup_name.text().strip(), self.supercup_name.text().strip(),
             self.lcup_name.text().strip(), self.trophy_name.text().strip(),
-            self.lcup_days.text().strip(), self.trophy_days.text().strip(),
+            self.lcup_days.value(), self.trophy_days.value(),
             self.logo.path, self.flag.path, tuple(self.logo_paths.values()), self.formation.value(),
             self.europe.places(), self.europe.preliminary_marks(), self.europe.legacy_preliminary_marks(),
             # rel-050 (#155, #168, afac362f..9bb7cb0c): the finals, cinematics, ceremony, days by hand and
@@ -3434,12 +3432,9 @@ class LeagueDialog(Dialog):
             if not self.fl27:
                 continue
             try:
-                days = parse_days(w.text()) if on else []
+                days = w.value() if on else []
                 if days:
                     B.cup_days(days, L["name"], what, self.season.currentData() == "calendar")
-            except ValueError as exc:
-                self.invalid(self.CUPS, _("%s days: %s is not a day.month date.") % (what, exc), w)
-                return
             except B.BuildError as exc:
                 self.invalid(self.CUPS, tr(str(exc)), w)
                 return
@@ -3590,34 +3585,6 @@ class LeagueDialog(Dialog):
         if isinstance(a, int):
             return self.division() == 3
         return self.fl27 and a is not None and self.division() == 3
-
-
-def days_text(days):
-    """a cup's own days ("MM-DD", the recipe's) as the dialog shows them: "06.10, 10.11, ..." """
-    out = []
-    for d in days or []:
-        m, _s, dd = str(d).partition("-")
-        out.append("%s.%s" % (dd, m))
-    return ", ".join(out)
-
-
-def parse_days(text):
-    """the dialog's "6.10, 10.11 ..." (day.month) as the recipe's ["10-06", "11-10", ...]; ValueError
-    naming the first one that is not a date"""
-    import datetime
-    out = []
-    for w in re.split(r"[,;\s]+", text.strip()):
-        if not w:
-            continue
-        m = re.fullmatch(r"(\d{1,2})[./](\d{1,2})\.?", w)
-        try:
-            day = datetime.date(2026, int(m.group(2)), int(m.group(1))) if m else None
-        except ValueError:
-            day = None
-        if day is None:
-            raise ValueError(w)
-        out.append(day.strftime("%m-%d"))
-    return out
 
 
 def stadium_lib(app):

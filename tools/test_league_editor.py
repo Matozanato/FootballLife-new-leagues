@@ -913,7 +913,7 @@ class LeagueEditorTests(unittest.TestCase):
         lower.cup_join.setChecked(True)
         lower.trophy.setChecked(True)
         lower.trophy_name.setText("Third cup name")
-        lower.trophy_days.setText(UI.days_text([UI.B.day_md(day) for day in UI.B.TROPHY_DAYS]))
+        lower.trophy_days.mode.setCurrentIndex(1)
         lower.ok()
         self.assertTrue(lower.league["cup_join"], lower.validation_message.text())
         self.assertTrue(lower.league["trophy"])
@@ -949,6 +949,61 @@ class LeagueEditorTests(unittest.TestCase):
         self.assertTrue(self.project.redo())
         self.assertEqual(self.project.recipe["leagues"][1]["above"], "Renamed")
 
+    def test_domestic_cup_date_editors_defaults_and_layout(self):
+        self.addCleanup(i18n.set_language, "en")
+        self.project.parents = [(17, "Original Second Division")]
+        self.project.parent_tiers = {17: 2}
+        for language, _name in i18n.LANGUAGES:
+            i18n.set_language(language)
+            for options, attribute, defaults in (
+                ({"league_cup": True}, "lcup_days", UI.B.LEAGUE_KO_DAYS),
+                ({"above": "17", "trophy": True}, "trophy_days", UI.B.TROPHY_DAYS),
+            ):
+                d = self.dialog(self.league(**options))
+                field = getattr(d, attribute)
+                self.assertEqual(field.value(), [])
+                field.mode.setCurrentIndex(1)
+                self.assertEqual(field.value(), [UI.B.day_md(day) for day in defaults])
+                d.setStyleSheet(theme.qss())
+                d.show()
+                d.navigation.setCurrentRow(d.CUPS)
+                scroll = d.stack.currentWidget()
+                for width, height in ((640, 385), (850, 640)):
+                    with self.subTest(language=language, field=attribute, width=width):
+                        d.resize(width, height)
+                        qa.processEvents()
+                        self.assertEqual(scroll.horizontalScrollBar().maximum(), 0)
+                        self.assertTrue(field.isVisible())
+                        viewport = scroll.viewport()
+                        bar = scroll.verticalScrollBar()
+                        self.assertGreaterEqual(field.custom.height(),
+                                                field.custom.layout().heightForWidth(field.custom.width()))
+                        self.assertEqual(field.date_fields[0].mapTo(field, field.date_fields[0].rect().topLeft()).y(),
+                                         field.date_fields[1].mapTo(field, field.date_fields[1].rect().topLeft()).y())
+                        for date in field.date_fields:
+                            bottom = date.mapTo(viewport, date.rect().bottomRight())
+                            bar.setValue(bar.value() + bottom.y() - viewport.height() + 1)
+                            self.assertTrue(viewport.rect().contains(date.mapTo(viewport, date.rect().bottomRight())))
+                        self.assertFalse(scroll.viewport().grab().isNull())
+                field.mode.setCurrentIndex(0)
+                self.assertEqual(field.value(), [])
+                d.close()
+        i18n.set_language("en")
+        old_game = self.dialog(self.league(league_cup=True), fl27=False)
+        self.assertTrue(old_game.lcup_days.isHidden())
+
+    def test_domestic_cup_dates_keep_legacy_recipe_representation(self):
+        dates = [UI.B.day_md(day) for day in UI.B.LEAGUE_KO_DAYS]
+        league = self.league(league_cup=True, league_cup_days=dates)
+        d = self.dialog(deepcopy(league))
+        self.assertEqual(d.lcup_days.value(), dates)
+        d.ok()
+        self.assertEqual(d.league, league)
+        d = self.dialog(deepcopy(league))
+        d.lcup_days.mode.setCurrentIndex(0)
+        d.ok()
+        self.assertNotIn("league_cup_days", d.league)
+
     def test_cup_state_dates_and_picture_round_trip(self):
         d = self.dialog(self.league())
         d.cup.setChecked(True)
@@ -959,11 +1014,14 @@ class LeagueEditorTests(unittest.TestCase):
         d.cup.setChecked(True)
         self.assertTrue(d.supercup.isChecked())
         d.lcup.setChecked(True)
-        d.lcup_days.setText("not a date")
+        d.lcup_days.mode.setCurrentIndex(1)
+        first, second = d.lcup_days.date_fields[:2]
+        original_date = second.date()
+        second.setDate(first.date())
         d.ok()
         self.assertEqual(d.navigation.currentRow(), d.CUPS)
         self.assertNotIn("cup", d.league)
-        d.lcup_days.setText(UI.days_text([UI.B.day_md(day) for day in UI.B.LEAGUE_KO_DAYS]))
+        second.setDate(original_date)
         with TemporaryDirectory() as tmp:
             name = str(Path(tmp) / "logo.png")
             logo = QImage(16, 16, QImage.Format_RGB32)

@@ -30,10 +30,11 @@ class FlowLayout(QLayout):
     """widgets in a row that goes on in the next line when the window is too narrow for them all
     (0.2.4: a page with many buttons ran out of the window at 1280 px)"""
 
-    def __init__(self, parent=None, spacing=6):
+    def __init__(self, parent=None, spacing=6, columns=None):
         super().__init__(parent)
         self._items = []
         self._gap = spacing
+        self._columns = columns
         self.setContentsMargins(0, 0, 0, 0)
 
     def addItem(self, item):
@@ -74,16 +75,17 @@ class FlowLayout(QLayout):
     def _place(self, rect, move):
         m = self.contentsMargins()
         r = rect.adjusted(m.left(), m.top(), -m.right(), -m.bottom())
-        x, y, line = r.x(), r.y(), 0
+        x, y, line, used = r.x(), r.y(), 0, 0
         for it in self._items:
             if it.widget() is not None and it.widget().isHidden():
                 continue
             hint = it.sizeHint()
-            if x + hint.width() > r.right() + 1 and line > 0:
-                x, y, line = r.x(), y + line + self._gap, 0
+            if used and (used == self._columns or x + hint.width() > r.right() + 1):
+                x, y, line, used = r.x(), y + line + self._gap, 0, 0
             if move:
                 it.setGeometry(QRect(QPoint(x, y), hint))
             x += hint.width() + self._gap
+            used += 1
             line = max(line, hint.height())
         return y + line - rect.y() + m.bottom()
 

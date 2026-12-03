@@ -1,5 +1,13 @@
 {
  "text": {
+  "Custom dates": "Dates personnalisées",
+  "Saved dates are invalid. Edit the dates or switch to automatic scheduling.": "Les dates enregistrées sont invalides. Modifiez-les ou repassez en mode automatique.",
+  "First round": "Premier tour",
+  "Second round": "Deuxième tour",
+  "Third round": "Troisième tour",
+  "Quarter-final": "Quart de finale",
+  "Semi-final": "Demi-finale",
+  "Final": "Finale",
   "Season scheduling": "Calendrier de la saison",
   "Scheduling mode": "Mode de planification",
   "Apertura regular season": "Saison régulière de l’Apertura",
