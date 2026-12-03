@@ -16,6 +16,7 @@ from PySide6.QtWidgets import QApplication, QDialogButtonBox, QVBoxLayout, QWidg
 
 from modstudio import i18n, pickers
 from modstudio.pages.builder import NewClubs
+from modstudio.pages.leagues import Leagues
 from modstudio.pages.players import Players
 from modstudio.pickers import ClubChoice, ClubPicker, ClubPickerDialog, LeagueChoice, LeaguePicker
 from modstudio.project import NATIONAL, OTHERS, Project
@@ -81,6 +82,68 @@ class PickerTests(unittest.TestCase):
         self.assertEqual(picker.currentData(), other.key)
         self.assertFalse(picker.popup.isVisible())
 
+    def test_both_league_pickers_follow_sidebar_order(self):
+        p = Project(None)
+        p.base = "offline-tables"
+        p.countries = ["Chile", "England", "France"]
+        p.confeds = {"Chile": 4, "England": 2, "France": 2}
+        p.game_lgs = [(15, 101, "A English second", []), (7, 102, "Z English first", [])]
+        p.game_confeds = {101: 2, 102: 2}
+        p.parent_tiers = {15: 2, 7: 1}
+        p.squads = lambda: None
+        p.recipe["leagues"] = [
+            {"name": "A Chilean", "country": "Chile", "clubs": 0},
+            {"name": "A English third", "country": "England", "clubs": 0, "above": 15},
+            {"name": "French first", "country": "France", "clubs": 0},
+            {"name": "Z English second added", "country": "England", "clubs": 0, "above": 7},
+        ]
+        original_recipe_order = list(p.recipe["leagues"])
+        app = SimpleNamespace(project=p, game=SimpleNamespace(ok=lambda: False), pages={},
+                              page=lambda _: None, open_page=lambda _: None, say=lambda *_: None)
+        sidebar, players, clubs = Leagues(app), Players(app), NewClubs(app)
+        for page in (sidebar, players, clubs):
+            self.addCleanup(page.close)
+        countries = {7: "England", 15: "England"}
+
+        def check_order(expected):
+            with patch.object(pickers.B, "game_league_countries", return_value=countries), \
+                    patch.object(pickers.B, "game_info", return_value={}):
+                sidebar_rows = sidebar.entries()
+                players.fill_leagues()
+                clubs.refresh()
+            self.assertEqual([row[2] for row in sidebar_rows], expected)
+            self.assertEqual([players.league_choices[key].name for key in players.lg.panel.visible_keys], expected)
+            self.assertEqual(clubs.combo.panel.visible_keys, [row[2] for row in sidebar_rows if row[3] == "ours"])
+            self.assertEqual(p.recipe["leagues"], original_recipe_order)
+
+        check_order(["Z English first", "A English second", "Z English second added",
+                     "A English third", "French first", "A Chilean"])
+        p.recipe["league_order"] = ["oA English third", "oFrench first", "g102", "g101",
+                                    "oZ English second added", "oA Chilean"]
+        check_order(["A English third", "French first", "Z English first", "A English second",
+                     "Z English second added", "A Chilean"])
+        picker = players.lg
+        picker.setCurrentIndex(picker.findData(("new", "A English third")))
+        picker.following.click()
+        self.assertEqual(picker.currentText(), "French first")
+        picker.following.click()
+        self.assertEqual(picker.currentData(), ("game", 7))
+        picker.showPopup()
+        europe = picker.panel.view.topLevelItem(0)
+        self.assertEqual([europe.child(i).text(0) for i in range(europe.childCount())],
+                         ["England", "France", "England"])
+        picker.panel.search.setText("England")
+        europe = picker.panel.view.topLevelItem(0)
+        self.assertEqual(picker.panel.view.topLevelItemCount(), 1)
+        self.assertEqual(europe.childCount(), 1)
+        self.assertTrue(europe.isExpanded() and europe.child(0).isExpanded())
+        self.assertTrue(picker.panel.rows[("new", "A English third")].text(1).startswith("D3 "))
+        self.assertTrue(picker.panel.rows[("game", 15)].text(1).startswith("D2 "))
+        self.assertEqual(picker.neighbours(), (("new", "A English third"), ("game", 15)))
+        self.assertEqual(picker.currentData(), ("game", 7))
+        self.assertEqual(p.recipe["league_order"], ["oA English third", "oFrench first", "g102", "g101",
+                                                   "oZ English second added", "oA Chilean"])
+
     def test_flag_on_country_heading_with_a_custom_picture(self):
         picker = LeaguePicker()
         self.host(picker)
@@ -96,7 +159,7 @@ class PickerTests(unittest.TestCase):
             picker.set_flag_source(SimpleNamespace(), project, [choice])
             with patch.object(pickers, "run_job", side_effect=lambda job, ready: ready(job(None))):
                 picker.showPopup()
-            self.assertFalse(picker.panel.groups["England"].icon(0).isNull())
+            self.assertFalse(dict(picker.panel.groups)["England"].icon(0).isNull())
 
     def test_selected_league_logo_follows_navigation(self):
         picker = LeaguePicker()

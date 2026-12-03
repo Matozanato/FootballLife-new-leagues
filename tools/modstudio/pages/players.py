@@ -17,6 +17,7 @@ import leaguebuilder as B
 import playeredit as E
 from .. import filecache, gamecrest, theme
 from ..i18n import _, tr
+from ..league_order import LeagueOrder, continent_code
 from ..pickers import ClubChoice, ClubCrests, ClubPicker, ClubPickerDialog, LeagueChoice, LeaguePicker, recipe_league_choices, search_text
 from ..pitch import Pitch, default_places
 from ..project import built_team_ids
@@ -863,15 +864,23 @@ class Players(BuilderPage):
                 countries = {}
             self.league_countries = (P_.base, id(P_.game_lgs), countries)
         countries = self.league_countries[2]
-        choices = recipe_league_choices(P_, lambda name: ("new", name))
+        order = LeagueOrder(P_)
+        choices = recipe_league_choices(P_, lambda name: ("new", name), order)
         league_edits = (P_.recipe.get("edits") or {}).get("leagues") or {}
         for rid, cid, name, _teams in P_.game_lgs:
             edit = league_edits.get(str(rid), {})
-            choices.append(LeagueChoice(("game", rid), edit.get("name", name), countries.get(rid, ""),
-                                        original=True, competition_id=cid, logo=edit.get("logo")))
+            name = edit.get("name", name)
+            country = order.country(countries.get(rid, ""))
+            continent = continent_code(P_.game_confeds.get(cid, 0))
+            division = P_.parent_tiers.get(rid)
+            choices.append(LeagueChoice(("game", rid), name, country,
+                                        original=True, competition_id=cid, logo=edit.get("logo"),
+                                        continent=continent, division=division,
+                                        display_order=order.key(f"g{cid}", continent, country, division, name)))
         for gid, name, teams in P_.game_groups():   # the game's "Others" sections
             choices.append(LeagueChoice(("game", gid), "%s  (%d)" % (name, len(teams)),
-                                        original=True, special=True))
+                                        original=True, special=True, continent=0,
+                                        display_order=order.key(f"x{gid}", 0, "", None, name)))
         self.league_choices = {choice.key: choice for choice in choices}
         previous = self.lg.currentData()
         saved = self._pending_selection or {}

@@ -1,5 +1,6 @@
 """Searchable selectors for caller-supplied leagues and clubs."""
 from dataclasses import dataclass
+from itertools import groupby
 import unicodedata
 
 from PySide6.QtCore import QAbstractTableModel, QEvent, QPoint, QSignalBlocker, QSize, QTimer, QStringListModel, Qt, Signal
@@ -12,6 +13,7 @@ from shiboken6 import isValid
 import leaguebuilder as B
 from . import gamecrest, theme
 from .i18n import _
+from .league_order import CONTINENTS, LeagueOrder, added_division, continent_code, division_label
 from .ui import run_job
 
 
@@ -25,17 +27,20 @@ def country_text(country):
                                             if name.casefold() == country.casefold()]))
 
 
-def recipe_league_choices(project, key):
-    countries = {label.casefold(): name for label, name in B.country_choices(project.countries)}
-    countries.update({alias.casefold(): name for alias, name in B.COUNTRY_ALIASES.items()
-                      if name.casefold() in countries})
+def recipe_league_choices(project, key, order=None):
+    order = order if order is not None else LeagueOrder(project)
     choices = []
     for league in project.recipe["leagues"]:
         name = league["name"]
-        country = (league.get("country") or "").strip()
-        choices.append(LeagueChoice(key(name), name, countries.get(country.casefold(), country),
+        raw_country = league.get("country") or ""
+        country = order.country(raw_country)
+        continent = continent_code(project.confeds.get(raw_country, 0))
+        division = added_division(project, league)
+        choices.append(LeagueChoice(key(name), name, country,
                                     special=bool(league.get("others")),
-                                    former_keys=tuple(key(old) for old in league.get("built_as") or [])))
+                                    former_keys=tuple(key(old) for old in league.get("built_as") or []),
+                                    continent=continent, division=division,
+                                    display_order=order.key("o" + name, continent, country, division, name)))
     return choices
 
 
@@ -49,6 +54,9 @@ class LeagueChoice:
     former_keys: tuple = ()
     competition_id: int | None = None
     logo: str | None = None
+    continent: int | None = None
+    division: int | None = None
+    display_order: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -139,7 +147,7 @@ class LeagueResults(Results):
         self.filtered = []
         self.visible_keys = []
         self.rows = {}
-        self.groups = {}
+        self.groups = []
         self.flags = {}
         self.logo_for = None
         self.selected_key = None
@@ -150,11 +158,22 @@ class LeagueResults(Results):
 
     def set_entries(self, entries, selected):
         self.selected_key = selected
-        grouped = {}
-        for choice in entries:
-            group = (choice.special, "" if choice.special else choice.country)
-            grouped.setdefault(group, []).append((choice, search_text(choice.name), country_text(choice.country)))
-        self.entries = list(grouped.items())
+        def group_key(choice):
+            special = choice.special and (choice.continent is None or not choice.country)
+            return choice.continent, special, "" if special else choice.country
+
+        def searchable(choice):
+            return choice, search_text(choice.name), country_text(choice.country)
+
+        if entries and all(choice.display_order for choice in entries):
+            # Preserve contiguous country runs when a saved drag order interleaves them.
+            self.entries = [(key, [searchable(choice) for choice in group])
+                            for key, group in groupby(entries, key=group_key)]
+        else:
+            grouped = {}
+            for choice in entries:
+                grouped.setdefault(group_key(choice), []).append(searchable(choice))
+            self.entries = list(grouped.items())
         both = len({choice.original for choice in entries}) > 1
         self.source.setVisible(both)
         if not both:
@@ -167,13 +186,16 @@ class LeagueResults(Results):
         source = self.source.currentData()
         self.filtered = []
         for key, group in self.entries:
-            special, country = key
+            _continent, special, country = key
             heading = search_text(_("Others") if special else country or _("Unknown country"))
             matching = [entry for entry, name, aliases in group
                         if (source is None or entry.original == source)
                         and (query in name or query in aliases or query in heading)]
             if matching:
-                self.filtered.append((key, matching))
+                if self.filtered and self.filtered[-1][0] == key:
+                    self.filtered[-1][1].extend(matching)
+                else:
+                    self.filtered.append((key, matching))
         self.visible_keys = [entry.key for _key, matching in self.filtered for entry in matching]
         if self.isVisible():
             choice = self.current_choice()
@@ -184,20 +206,26 @@ class LeagueResults(Results):
         self.view.clear()
         self.rows.clear()
         self.groups.clear()
-        for (special, country), matching in self.filtered:
-            heading = QTreeWidgetItem([_("Others") if special else country or _("Unknown country")])
-            heading.setFlags(Qt.ItemIsEnabled)
-            heading.setForeground(0, QBrush(QColor(theme.SUBTLE)))
-            font = heading.font(0)
-            font.setBold(True)
-            heading.setFont(0, font)
-            self.view.addTopLevelItem(heading)
+        continents = {}
+        continent_names = dict(CONTINENTS)
+        for (continent, special, country), matching in self.filtered:
+            heading = self.heading(_("Others") if special else country or _("Unknown country"))
+            if continent is None:
+                self.view.addTopLevelItem(heading)
+            else:
+                if continent not in continents:
+                    parent = self.heading(_(continent_names[continent]).upper())
+                    self.view.addTopLevelItem(parent)
+                    parent.setFirstColumnSpanned(True)
+                    parent.setExpanded(True)
+                    continents[continent] = parent
+                continents[continent].addChild(heading)
             heading.setFirstColumnSpanned(True)
             if country:
-                self.groups[country] = heading
+                self.groups.append((country, heading))
                 heading.setIcon(0, self.flags.get(country, QIcon()))
             for entry in matching:
-                item = QTreeWidgetItem([entry.name, source_text(entry)])
+                item = QTreeWidgetItem([entry.name, division_label(entry.division, source_text(entry))])
                 item.setData(0, self.KEY, entry)
                 item.setToolTip(0, entry.name)
                 if self.logo_for is not None:
@@ -208,6 +236,16 @@ class LeagueResults(Results):
             heading.setExpanded(True)
         self.show_matches(len(self.rows))
         self.select(selected)
+
+    @staticmethod
+    def heading(label):
+        heading = QTreeWidgetItem([label])
+        heading.setFlags(Qt.ItemIsEnabled)
+        heading.setForeground(0, QBrush(QColor(theme.SUBTLE)))
+        font = heading.font(0)
+        font.setBold(True)
+        heading.setFont(0, font)
+        return heading
 
     def select(self, key):
         item = self.rows.get(key) or next(iter(self.rows.values()), None)
@@ -245,7 +283,7 @@ class LeagueResults(Results):
 
     def set_flags(self, flags):
         self.flags = flags
-        for country, item in self.groups.items():
+        for country, item in self.groups:
             item.setIcon(0, flags.get(country, QIcon()))
 
 
@@ -586,6 +624,8 @@ class LeaguePicker(PopupPicker):
         self.update_arrows()
 
     def set_choices(self, entries, selected=None):
+        if entries and all(entry.display_order for entry in entries):
+            entries = sorted(entries, key=lambda entry: entry.display_order)
         keep = self.currentData() if selected is None else selected
         if keep is not None and not any(entry.key == keep for entry in entries):
             keep = next((entry.key for entry in entries if keep in entry.former_keys), keep)
@@ -636,7 +676,8 @@ class LeaguePicker(PopupPicker):
 
     def set_flag_source(self, game, project, entries):
         self.logo_source = game, project
-        countries = {entry.country: 0 for entry in entries if entry.country and not entry.special}
+        countries = {entry.country: 0 for entry in entries
+                     if entry.country and (entry.continent is not None or not entry.special)}
         added = {entry.name: entry.country for entry in entries if not entry.original and not entry.special}
         custom = {added[l["name"]]: l["flag"] for l in project.recipe["leagues"]
                   if l.get("flag") and added.get(l["name"])}
