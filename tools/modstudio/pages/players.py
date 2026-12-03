@@ -25,7 +25,8 @@ from ..ui import hint, row, ask, error, info, section, run_job, denied, copy_id
 from .builder import BuilderPage, game_club_editor, pixmap, tier_of, world_crest, world_dir
 from .player_bulk import BulkPlayerEditor, attribute_groups, bulk_plan, bulk_preview, snapshot_attributes
 from .squad_operations import RosterPlayer, SquadSelection, draft_removal, draft_transfer, review_roster
-from .players_workspace import AdaptiveGrid, BasicInfoGrid, SquadItem, SquadTree, position_colour, rating_colour
+from .players_workspace import (AdaptiveGrid, BasicInfoGrid, PLAYER_INFO_GROUPS, SquadItem, SquadTree,
+                                ability_heading, position_colour, rating_colour)
 
 RATING = ["-", "B", "A"]          # position ratings 0 1 2, as the game's Edit mode shows them
 NEW = "+"                          # key prefix of a player added to a game club: "+0", "+1" ...
@@ -379,6 +380,8 @@ class Players(BuilderPage):
         self.ability_grid.set_column_limit(5 if self._expanded else 3)
         self.skill_grid.set_column_limit(len(SKILLS) if self._expanded else 3,
                                          preferred_width=140 if self._expanded else 200, fit_all=self._expanded)
+        if self.bulk_editor is not None:
+            self.bulk_editor.set_expanded(self._expanded)
         self.expand_editor.setText(_("Restore split") if self._expanded else _("Expand editor"))
         self.resize_position_pitch()
 
@@ -574,11 +577,9 @@ class Players(BuilderPage):
         self.ed["Playing Style"].setToolTip(_("Playing style is the game's number: copy it from a player with that style "
                                              "(Export CSV shows it). The CSV keeps the country's number for nationality."))
         nat.setToolTip(self.ed["Playing Style"].toolTip())
-        groups = (
-            ("Position & performance", (0, 1, 9, 11)),
-            ("Personal information", (2, 3, 4, 5)),
-            ("Foot & fitness", (6, 7, 8, 10)),
-        )
+        order = ("Registered Position", "Rating", "Nationality", "Age", "Height (cm)", "Weight (kg)",
+                 "Stronger Foot", "Weak Foot Usage", "Weak Foot Accuracy", "Form", "Injury Resistance", "Playing Style")
+        groups = [(title, tuple(order.index(key) for key in keys)) for title, keys in PLAYER_INFO_GROUPS]
         self.basic_info_grid = BasicInfoGrid(fields, groups)
         layout.addWidget(self.basic_info_grid)
 
@@ -645,11 +646,7 @@ class Players(BuilderPage):
         for title, keys in ABILITIES:
             card, rows = self.tab_body()
             rows.setContentsMargins(0, 0, 4, 0)
-            heading = section(title)
-            heading.setObjectName("section_o")
-            heading.setContentsMargins(0, 0, 0, 4)
-            heading.setStyleSheet("border-bottom: 1px solid " + theme.BORDER)
-            rows.addWidget(heading)
+            rows.addWidget(ability_heading(title))
             form = QGridLayout()
             form.setHorizontalSpacing(8)
             form.setVerticalSpacing(3)
@@ -1605,6 +1602,7 @@ class Players(BuilderPage):
         self.bulk_editor.preview.connect(self.preview_bulk)
         self.bulk_editor.canceled.connect(self.close_bulk)
         self.workspace.addWidget(self.bulk_editor)
+        self.bulk_editor.set_expanded(self._expanded)
         self.set_workspace_mode(0, save=False)
         self.update_selection_controls()
 

@@ -1,5 +1,10 @@
 {
  "text": {
+  "Goalkeeper": "Vratar",
+  "Defense": "Obrana",
+  "Midfield": "Sredina",
+  "Attack": "Napad",
+  "Enabled fields: %d": "Broj aktivnih polja: %d",
   "Choose nationality": "Odaberi državljanstvo",
   "Find a country": "Pronađi državu",
   "Check a field to edit it. Unchecked fields keep each player's value.": "Označite polje za uređivanje. Neoznačena polja zadržavaju vrijednost svakog igrača.",

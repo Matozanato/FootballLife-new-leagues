@@ -187,6 +187,7 @@ class BulkPlayerTests(TestCase):
         editor.active_basics["Age"].setChecked(True)
         self.assertIsNone(editor.operations())
         self.assertFalse(editor.preview_button.isEnabled())
+        self.assertEqual(editor.enabled_basics.text(), "Enabled fields: 1")
         age.setText("90")
         self.assertIn("Age", editor.feedback.text())
         with patch.object(players, "bulk_preview") as preview:
@@ -196,6 +197,7 @@ class BulkPlayerTests(TestCase):
         self.assertTrue(editor.preview_button.isEnabled())
         editor.active_basics["Age"].setChecked(False)
         self.assertEqual(editor.operations(), {})
+        self.assertEqual(editor.enabled_basics.text(), "Enabled fields: 0")
 
         cb, _ = editor.controls["CB"]
         for val, mark in (("2", "A"), ("1", "B"), ("0", "-"), (None, "")):
@@ -209,6 +211,7 @@ class BulkPlayerTests(TestCase):
 
         mode, amount = editor.controls["Finishing"]
         self.assertTrue(amount.isHidden())
+        self.assertTrue(amount.sizePolicy().retainSizeWhenHidden())
         for action, num in (("set", "75"), ("increase", "4"), ("decrease", "8")):
             mode.setCurrentIndex(mode.findData(action))
             self.assertIsNone(editor.operations())

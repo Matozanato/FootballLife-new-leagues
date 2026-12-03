@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from PySide6.QtCore import QEvent, Qt, Signal
 from PySide6.QtGui import QIcon, QPixmap
 from shiboken6 import isValid
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QHeaderView,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFrame, QGridLayout, QHeaderView,
                                QLabel, QLineEdit, QListWidget, QListWidgetItem, QPushButton,
                                QScrollArea, QSizePolicy, QTabWidget, QTreeWidget,
                                QTreeWidgetItem, QVBoxLayout, QWidget)
@@ -16,7 +16,7 @@ from ..i18n import _, tr
 from ..pickers import search_text
 from ..pitch import Pitch
 from ..ui import hint, row, run_job, section
-from .players_workspace import AdaptiveGrid, position_colour, rating_colour
+from .players_workspace import AdaptiveGrid, PLAYER_INFO_GROUPS, ability_heading, position_colour, rating_colour
 
 BASICS = ("Nationality", "Age", "Height (cm)", "Weight (kg)", "Rating", "Stronger Foot",
           "Weak Foot Usage", "Weak Foot Accuracy", "Form", "Injury Resistance", "Playing Style")
@@ -25,6 +25,9 @@ SKILL_NAMES = {name for name, _bit in E.SKILLS}
 POSITION_NAMES = set(E.POSITIONS)
 DISCRETE_FIELDS = SKILL_NAMES | POSITION_NAMES
 FAMILIARITY = ("-", "B", "A")
+POSITION_STATES = {None: "#A5AEB7", "0": "#DC999E", "1": "#E7BE73", "2": "#8CC9A3"}
+POSITION_GROUPS = tuple(zip(("Goalkeeper", "Defense", "Midfield", "Attack"),
+                            (E.POSITIONS[:1], E.POSITIONS[1:4], E.POSITIONS[4:9], E.POSITIONS[9:])))
 ATTRIBUTE_GROUPS = {
     "Abilities": tuple(name for name, _bit in E.ABILITIES),
     "Positions": ("Registered Position", *E.POSITIONS),
@@ -373,29 +376,57 @@ class BulkPlayerEditor(QWidget):
 
         self.nationality = NationalityPicker(self.countries, project)
         self.nationality.changed.connect(self.validate_draft)
-        self.add_tab("Basics", self.group_grid((
-            ("Position & performance", ("Rating", "Form", "Playing Style")),
-            ("Personal information", ("Nationality", "Age", "Height (cm)", "Weight (kg)")),
-            ("Foot & fitness", ("Stronger Foot", "Weak Foot Usage", "Weak Foot Accuracy", "Injury Resistance")),
-        ), self.basic_field, 205), _("Check a field to edit it. Unchecked fields keep each player's value."))
+        self.expanded = False
+        self.enabled_basics = hint("")
+        basics = QWidget()
+        basic_layout = self.content_layout(basics)
+        basic_layout.addWidget(self.enabled_basics)
+        cards = []
+        for title, fields in PLAYER_INFO_GROUPS:
+            card = QFrame()
+            card.setObjectName("bulkBasicsGroup")
+            card.setStyleSheet("QFrame#bulkBasicsGroup { background: %s; border: 1px solid %s; border-radius: 4px; }"
+                               % (theme.PANEL, theme.BORDER))
+            column = self.content_layout(card)
+            column.setContentsMargins(7, 5, 7, 6)
+            column.addWidget(section(title))
+            column.addWidget(AdaptiveGrid([self.basic_field(key) for key in fields if key in BASICS],
+                                          133, max_columns=2))
+            cards.append(card)
+        self.basics_grid = AdaptiveGrid(cards, 200)
+        basic_layout.addWidget(self.basics_grid)
+        self.add_tab("Basics", basics, 1000, _("Check a field to edit it. Unchecked fields keep each player's value."))
 
         self.position_pitch = Pitch()
-        self.position_pitch.setFixedHeight(250)
+        self.position_pitch.setMinimumHeight(205)
+        self.position_pitch.setFixedHeight(205)
         self.position_pitch.setAttribute(Qt.WA_TransparentForMouseEvents)
         self.position_places = position_places
-        positions = [self.labelled(name, self.choice(name, [(_("Set A"), "2"), (_("Set B"), "1"), (_("Unavailable"), "0")],
-                                                     keep="Keep")) for name in E.POSITIONS]
-        self.add_tab("Positions", AdaptiveGrid((self.position_pitch, AdaptiveGrid(positions, 125)), 280, max_columns=2),
-                     _("The pitch shows pending edits only. A is natural, B is playable and - is unavailable."))
+        positions = self.group_grid(POSITION_GROUPS, self.position_field, 125, self.position_heading)
+        positions.set_column_limit(4)
+        self.position_grid = AdaptiveGrid((self.position_pitch, positions), 330, max_columns=1)
+        legend = hint("")
+        legend.setTextFormat(Qt.RichText)
+        labels = (("Keep", None), ("A", "2"), ("B", "1"), ("Unavailable", "0"))
+        legend.setText(" &nbsp; ".join(f'<span style="color:{POSITION_STATES[key]}">{_(text)}</span>'
+                                        for text, key in labels))
+        body = QWidget()
+        body_layout = self.content_layout(body)
+        body_layout.addWidget(legend)
+        body_layout.addWidget(self.position_grid)
+        self.positions_scroll = self.add_tab("Positions", body, 1200,
+                       _("The pitch shows pending edits only. A is natural, B is playable and - is unavailable."))
+        self.positions_scroll.viewport().installEventFilter(self)
         for name in E.POSITIONS:
             self.controls[name][0].currentIndexChanged.connect(self.update_pitch)
         self.update_pitch()
 
+        self.ability_grid = self.group_grid(ability_groups, self.ability_field, 238,
+                                           lambda title, _names: ability_heading(title))
+        self.add_tab("Abilities", self.ability_grid, 1580, _("Rating is applied before individual ability adjustments."))
         groups = [(title, names.split("|")) for title, names in skill_groups]
-        self.add_tab("Skills", self.group_grid(groups, lambda key: self.labelled(
-            key, self.choice(key, [(_("Add"), "1"), (_("Remove"), "0")], keep="Keep")), 220))
-        self.add_tab("Abilities", self.group_grid(ability_groups, self.ability_field, 240),
-                     _("Rating is applied before individual ability adjustments."))
+        self.skill_grid = self.group_grid(groups, self.skill_field, 203)
+        self.add_tab("Skills", self.skill_grid, 1600)
 
         self.feedback = hint("")
         self.feedback.setStyleSheet("color: " + theme.DANGER)
@@ -412,49 +443,99 @@ class BulkPlayerEditor(QWidget):
         self.selection.setText(_("%(selected)d selected · %(hidden)d hidden") % {"selected": count, "hidden": hidden})
         self.validate_draft()
 
-    def add_tab(self, title, content, note=None):
+    def set_expanded(self, expanded):
+        self.expanded = expanded
+        self.position_grid.set_column_limit(2 if expanded else 1)
+        self.ability_grid.set_column_limit(5 if expanded else 3)
+        self.skill_grid.set_column_limit(len(self.skill_grid.items) if expanded else 3,
+                                        preferred_width=190 if expanded else 203)
+        self.resize_pitch()
+
+    def eventFilter(self, watched, event):
+        if event.type() == QEvent.Resize and watched is self.positions_scroll.viewport():
+            self.resize_pitch()
+        return super().eventFilter(watched, event)
+
+    def resize_pitch(self):
+        width = min(1200, self.positions_scroll.viewport().width() - 16)
+        if self.expanded and width >= 666:
+            width = (width - 6) // 2
+        height = min(320, int((width - 16) / 1.75) + 16)
+        self.position_pitch.setFixedHeight(max(205, height) if self.expanded else 205)
+
+    @staticmethod
+    def content_layout(parent):
+        layout = QVBoxLayout(parent)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(3)
+        return layout
+
+    def add_tab(self, title, content, maximum, note=None):
         body = QWidget()
         layout = QVBoxLayout(body)
         layout.setContentsMargins(8, 6, 8, 6)
         layout.setSpacing(5)
         if note:
             layout.addWidget(hint(note))
-        layout.addWidget(content)
+        content.setMaximumWidth(maximum)
+        strip = row(content, stretch=True)
+        strip.layout().setStretch(0, 1)
+        strip.layout().setStretch(1, 0)
+        layout.addWidget(strip)
         layout.addStretch(1)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setWidget(body)
         scroll.setFrameShape(QScrollArea.NoFrame)
         self.tabs.addTab(scroll, _(title))
+        return scroll
 
-    @staticmethod
-    def group_grid(groups, make, width):
+    def group_grid(self, groups, place, width, heading=None):
         cards = []
         for title, names in groups:
             card = QWidget()
-            column = QVBoxLayout(card)
-            column.setContentsMargins(0, 0, 0, 0)
-            column.setSpacing(3)
-            heading = section(title)
-            heading.setStyleSheet("border-bottom: 1px solid " + theme.BORDER)
-            column.addWidget(heading)
-            for name in names:
-                column.addWidget(make(name))
+            column = self.content_layout(card)
+            column.addWidget(heading(title, names) if heading else section(title))
+            grid = QGridLayout()
+            grid.setHorizontalSpacing(6)
+            grid.setVerticalSpacing(3)
+            grid.setColumnStretch(3, 1)
+            column.addLayout(grid)
+            for index, name in enumerate(names):
+                place(grid, index, name)
             cards.append(card)
         return AdaptiveGrid(cards, width)
 
     @staticmethod
-    def labelled(key, widget):
-        caption = QLabel(_(key))
-        caption.setWordWrap(True)
-        caption.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
-        caption.setBuddy(widget)
-        return row(caption, widget, stretch=False)
+    def position_heading(title, positions):
+        heading = section(title)
+        heading.setStyleSheet("color: " + position_colour(positions[0]))
+        return heading
+
+    @staticmethod
+    def place_choice(grid, index, key, control, colour=None):
+        caption = QLabel(_(key).replace("&", "&&"))
+        caption.setWordWrap(colour is None)
+        caption.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Minimum)
+        caption.setBuddy(control)
+        if colour:
+            caption.setStyleSheet("color: " + colour)
+        grid.addWidget(caption, index, 0)
+        grid.addWidget(control, index, 1, Qt.AlignLeft)
+
+    def position_field(self, grid, index, key):
+        control = self.choice(key, [(_("Set A"), "2"), (_("Set B"), "1"), (_("Unavailable"), "0")], keep="Keep")
+        self.place_choice(grid, index, key, control, position_colour(key))
+
+    def skill_field(self, grid, index, key):
+        control = self.choice(key, [(_("Add"), "1"), (_("Remove"), "0")], keep="Keep")
+        self.place_choice(grid, index, key, control)
 
     def choice(self, key, choices, keep="Unchanged"):
         combo = QComboBox()
         combo.setAccessibleName(_(key))
         combo.setSizeAdjustPolicy(QComboBox.AdjustToContents)
+        combo.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
         combo.addItem(_(keep), None)
         for text, value in choices:
             combo.addItem(text, value)
@@ -483,21 +564,30 @@ class BulkPlayerEditor(QWidget):
         self.active_basics[key] = active
         if key == "Nationality":
             field = self.nationality
-            field.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+            field.setFixedWidth(max(130, field.sizeHint().width()))
         elif key == "Stronger Foot":
             field = self.choice(key, [(_("Right"), "Right"), (_("Left"), "Left")], keep="Choose a value")
         else:
             field = self.number(key, (40, 99) if key == "Rating" else E.LIMITS[key])
         field.setEnabled(False)
         self.controls[key] = field, None
+        active.setStyleSheet("QCheckBox:checked { color: " + theme.ACCENT + "; }")
         active.toggled.connect(field.setEnabled)
         active.toggled.connect(self.validate_draft)
-        return row(active, field, stretch=False)
+        cell = QWidget()
+        column = self.content_layout(cell)
+        column.addWidget(active)
+        column.addWidget(field, 0, Qt.AlignLeft)
+        return cell
 
-    def ability_field(self, key):
+    def ability_field(self, grid, index, key):
         mode = self.choice(key, [(_("Set"), "set"), (_("Increase"), "increase"), (_("Decrease"), "decrease")])
         value = self.number(key, E.LIMITS[key])
         self.controls[key] = mode, value
+        value.setFixedWidth(55)
+        policy = value.sizePolicy()
+        policy.setRetainSizeWhenHidden(True)
+        value.setSizePolicy(policy)
         value.hide()
 
         def changed():
@@ -506,21 +596,12 @@ class BulkPlayerEditor(QWidget):
             self.validate_draft()
 
         mode.currentIndexChanged.connect(changed)
-        field = QWidget()
-        form = QFormLayout(field)
-        form.setContentsMargins(0, 0, 0, 0)
-        form.setSpacing(3)
-        form.setRowWrapPolicy(QFormLayout.WrapLongRows)
-        form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
-        label = QLabel(_(key))
-        label.setBuddy(mode)
-        form.addRow(label, row(mode, value, stretch=False))
-        return field
+        self.place_choice(grid, index, key, mode)
+        grid.addWidget(value, index, 2, Qt.AlignLeft)
 
     def update_pitch(self, *_args):
         levels = [self.controls[pos][0].currentData() for pos in E.POSITIONS]
-        colours = {i: {None: "#A5AEB7", "0": "#DC999E", "1": "#E7BE73", "2": "#8CC9A3"}[level]
-                   for i, level in enumerate(levels)}
+        colours = {i: POSITION_STATES[level] for i, level in enumerate(levels)}
         markers = {i: "" if level is None else FAMILIARITY[int(level)] for i, level in enumerate(levels)}
         label_colours = {i: position_colour(pos) for i, pos in enumerate(E.POSITIONS)}
         self.position_pitch.show_places(self.position_places, colours=colours, markers=markers, label_colours=label_colours)
@@ -556,6 +637,7 @@ class BulkPlayerEditor(QWidget):
 
     def validate_draft(self, *_args):
         result, problems = self.read_draft()
+        self.enabled_basics.setText(_("Enabled fields: %d") % sum(box.isChecked() for box in self.active_basics.values()))
         self.feedback.setText(problems[0] if problems else "")
         self.feedback.setVisible(bool(problems))
         self.preview_button.setEnabled(self.selected_count > 0 and bool(result) and not problems)

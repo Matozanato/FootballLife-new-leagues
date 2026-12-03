@@ -1,5 +1,10 @@
 {
  "text": {
+  "Goalkeeper": "Gardien",
+  "Defense": "Défense",
+  "Midfield": "Milieu",
+  "Attack": "Attaque",
+  "Enabled fields: %d": "%d champs activés",
   "Choose nationality": "Choisir la nationalité",
   "Find a country": "Rechercher un pays",
   "Check a field to edit it. Unchecked fields keep each player's value.": "Cochez un champ pour le modifier. Les champs non cochés gardent la valeur de chaque joueur.",
