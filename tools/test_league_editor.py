@@ -817,7 +817,7 @@ class LeagueEditorTests(unittest.TestCase):
             d.show()
             d.navigation.setCurrentRow(d.FORMAT)
             editor = d.calendar_editor
-            editor.overview.findChild(QToolButton).click()
+            next(button for button in editor.overview.findChildren(QToolButton) if button.isVisible()).click()
             self.assertIn("final_apertura", editor.expanded_phases)
             editor.phase.setCurrentIndex(editor.phase.findData("apertura"))
             editor.edit_button.click()
@@ -834,6 +834,11 @@ class LeagueEditorTests(unittest.TestCase):
                     for label in editor.overview.findChildren(QLabel):
                         if label.isVisible() and label.text():
                             self.assertGreaterEqual(label.height(), label.heightForWidth(label.width()), label.text())
+                    for button in editor.overview.findChildren(QPushButton):
+                        if button.isVisible():
+                            self.assertGreaterEqual(button.height(), button.minimumSizeHint().height())
+                            self.assertTrue(editor.overview.rect().contains(
+                                button.mapTo(editor.overview, button.rect().bottomRight())))
                     last = editor.date_fields[-1]
                     self.assertTrue(editor.date_rows.rect().contains(
                         last.mapTo(editor.date_rows, last.rect().bottomRight())))

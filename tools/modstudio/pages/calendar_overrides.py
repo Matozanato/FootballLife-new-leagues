@@ -1,7 +1,7 @@
 """Visual date overrides for the Apertura/Clausura calendar."""
 from copy import deepcopy
 
-from PySide6.QtCore import QLocale, QSignalBlocker, Qt, Signal
+from PySide6.QtCore import QEvent, QLocale, QSignalBlocker, Qt, Signal
 from PySide6.QtWidgets import QComboBox, QPushButton, QSizePolicy, QToolButton, QVBoxLayout, QWidget
 
 import leaguebuilder as B
@@ -20,6 +20,18 @@ def phase_labels():
         "final_apertura": _("Apertura final"), "final_clausura": _("Clausura final"),
         "grand_final": _("Grand final"), "cup": _("National cup"), "supercup": _("Super cup"),
     }
+
+
+class PhaseOverview(QWidget):
+    """Keep phase rows at their full height when an expanded detail changes the layout."""
+    def event(self, event):
+        result = super().event(event)
+        layout = self.layout()
+        if layout is not None and event.type() in (QEvent.Resize, QEvent.Show, QEvent.LayoutRequest):
+            height = max(layout.minimumSize().height(), layout.heightForWidth(self.width()))
+            if height != self.minimumHeight():
+                self.setMinimumHeight(height)
+        return result
 
 
 class CalendarOverrides(QWidget):
@@ -52,8 +64,10 @@ class CalendarOverrides(QWidget):
         self.custom = QWidget()
         custom = self.stack(self.custom)
         layout.addWidget(self.custom)
-        self.overview = QWidget()
+        self.overview = PhaseOverview()
+        self.overview.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Maximum)
         self.overview_rows = self.stack(self.overview)
+        self.overview_rows.setAlignment(Qt.AlignTop)
         custom.addWidget(self.overview)
         self.phase = QComboBox()
         self.phase.setAccessibleName(_("Competition phase"))
