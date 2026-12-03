@@ -67,6 +67,7 @@ class CupEditor(QWidget):
         self.project = project
 
     def setup(self):
+        self.table.setSelectionMode(QTableWidget.SelectionMode.NoSelection)
         self.search = QLineEdit()
         self.search.setPlaceholderText(_("Find a league or country"))
         self._search_rows = None

@@ -353,8 +353,44 @@ def country_search():
     page.close()
 
 
+def table_interaction():
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QStyle, QStyleOptionButton
+
+    app = App()
+    app.project.recipe = recipe()
+    page = app.cups = Cups(app)
+    page.show()
+    page.shown()
+    for index, section in enumerate(page.sections):
+        page.tabs.setCurrentIndex(index)
+        qa.processEvents()
+        table = section["editor"].table
+        cell = table.visualItemRect(table.item(0, 0)).center()
+        QTest.mouseClick(table.viewport(), Qt.LeftButton, pos=cell)
+        assert table.currentRow() == 0 and not table.selectedIndexes()
+        QTest.keyClick(table, Qt.Key_Down)
+        assert table.currentRow() == 1 and not table.selectedIndexes()
+        checkbox = table.cellWidget(0, 1)
+        before = checkbox.isChecked()
+        option = QStyleOptionButton()
+        option.initFrom(checkbox)
+        indicator = checkbox.style().subElementRect(QStyle.SubElement.SE_CheckBoxIndicator, option, checkbox)
+        QTest.mouseClick(checkbox, Qt.LeftButton, pos=indicator.center())
+        assert checkbox.isChecked() != before
+        name = table.cellWidget(0, 2)
+        name.setFocus()
+        name.selectAll()
+        QTest.keyClicks(name, "Edited cup")
+        assert name.text() == "Edited cup" and page.apply_button.isEnabled()
+    ok("domestic tables keep keyboard navigation, checkboxes and edits without cell selection", True)
+    page.close()
+
+
 if __name__ == "__main__":
     with patch.object(B.B, "game_tops", return_value=[(1, "Alpha Game", False), (2, "Beta Game", True)]):
         run()
         country_search()
+        table_interaction()
     print("test_cups_page: ok (%d)" % N)
