@@ -47,7 +47,7 @@ class LeagueEditorTests(unittest.TestCase):
                              europe=[[1, 3], [3, 9], [5, 9], [6, 3], [0, 3]])
         d = self.dialog(league)
         self.assertFalse(d.porder.isHidden())
-        left, right, _note = d.finals_priority_preview().split("\n\n")
+        left, right = (d.priority_groups[number][1].text() for number in (3, 9))
         self.assertIn("Position 1", left)
         self.assertIn("Clausura final loser", left)
         self.assertIn("National runner-up", right)
@@ -56,22 +56,48 @@ class LeagueEditorTests(unittest.TestCase):
         d.noabroad.click()
         self.assertIn("No clubs enter", d.first_season_preview.text())
         self.assertFalse(d.reassignment_note.isHidden())
-        self.assertIn("Normal qualification", d.following_seasons_preview.text())
+        self.assertNotEqual(d.first_season_status.text(), d.special_status_markup(True))
         d.europe.set_places([[2, 3]])
-        self.assertIn("Best eligible club", d.finals_preview.text())
-        self.assertNotIn("National champion", d.finals_preview.text())
+        self.assertIn("Best eligible club", d.priority_groups[3][1].text())
+        self.assertNotIn("National champion", d.priority_groups[3][1].text())
         self.project.recipe.pop("conmebol")
         d.special_qualification_state()
         self.assertTrue(d.porder.isHidden())
+        self.assertFalse(d.special_heading.isHidden())
+        self.assertIn("Modern CONMEBOL", d.finals_requirements.text())
+        self.assertTrue(d.first_season_requirements.isHidden())
         self.assertTrue(d.porder.isChecked())
         self.assertFalse(d.noabroad.isHidden())
         d.gf.setCurrentIndex(0)
         self.assertTrue(d.noabroad.isHidden())
+        self.assertNotIn("Modern CONMEBOL", d.first_season_requirements.text())
         self.assertTrue(d.noabroad.isChecked())
         self.assertFalse(d.clear_special.isHidden())
         d.clear_special.click()
         self.assertFalse(d.porder.isChecked())
         self.assertFalse(d.noabroad.isChecked())
+
+    def test_special_qualification_uses_competition_artwork(self):
+        with TemporaryDirectory() as tmp:
+            custom = Path(tmp) / "libertadores.png"
+            built = Path(tmp) / "emblem.png"
+            image = QImage(22, 22, QImage.Format_RGB32)
+            image.fill(Qt.green)
+            self.assertTrue(image.save(str(custom)))
+            image.fill(Qt.blue)
+            self.assertTrue(image.save(str(built)))
+            self.project.recipe.update(conmebol=UI.B.CONMEBOL_MODERN, ccup_logos={"3": str(custom)})
+            league = self.league(country="Chile", season="calendar", places_order="finals",
+                                 apertura={"playoff": 8, "playoff_format": "groups", "grand_final": True})
+            d = self.dialog(league)
+            self.assertFalse(d.priority_groups[3][0].pixmap().isNull())
+            self.assertTrue(d.priority_groups[9][0].isHidden())
+            d.app = SimpleNamespace(game=SimpleNamespace(ok=lambda: True, livecpk_dir=tmp))
+            with patch.object(UI, "built_plan", return_value={"ccups": [{"number": 9, "cid": 200}]}), \
+                    patch.object(UI, "world_logo", side_effect=lambda directory, cid: str(built) if cid == 200 else None):
+                d.refresh_priority_artwork()
+            self.assertFalse(d.priority_groups[9][0].pixmap().isNull())
+            self.assertEqual(d.priority_groups[9][0].pixmap().toImage().pixelColor(10, 10).name(), "#0000ff")
 
     def test_special_qualification_compact_layout_in_all_languages(self):
         self.project.recipe["conmebol"] = UI.B.CONMEBOL_MODERN
@@ -88,9 +114,17 @@ class LeagueEditorTests(unittest.TestCase):
                 d.show()
                 d.navigation.setCurrentRow(d.QUALIFICATION)
                 qa.processEvents()
-                self.assertEqual(d.stack.currentWidget().horizontalScrollBar().maximum(), 0)
+                self.assertEqual(d.stack.currentWidget().horizontalScrollBar().maximum(), 0,
+                                 (d.stack.currentWidget().viewport().width(), d.porder.minimumSizeHint().width(),
+                                  d.noabroad.minimumSizeHint().width()))
                 self.assertTrue(d.finals_preview.isVisible())
                 self.assertTrue(d.season_preview.isVisible())
+                d.gf.setCurrentIndex(0)
+                qa.processEvents()
+                self.assertTrue(d.special_heading.isVisible())
+                self.assertTrue(d.finals_requirements.isVisible())
+                self.assertTrue(d.first_season_requirements.isVisible())
+                self.assertEqual(d.stack.currentWidget().horizontalScrollBar().maximum(), 0)
                 if code != "en":
                     self.assertNotEqual(d.special_heading.text(), "Special qualification rules")
                 d.close()

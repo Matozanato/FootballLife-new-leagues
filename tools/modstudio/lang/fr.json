@@ -1,5 +1,13 @@
 {
  "text": {
+  "Use finals results": "Utiliser les résultats des finales",
+  "Skip first season": "Ignorer la première saison",
+  "Continental places in finals order": "Places continentales selon les finales",
+  "First-season continental participation": "Participation continentale en première saison",
+  "Requirements": "Conditions",
+  "Playable top division": "Première division jouable",
+  "Apertura & Clausura with one round per tournament": "Apertura et Clausura avec un aller simple par tournoi",
+  "Two playoff groups of four and a grand final": "Deux groupes de quatre en phase finale et une grande finale",
   "Special qualification rules": "Règles spéciales de qualification",
   "Use finals results for continental places": "Utiliser les résultats des finales pour les places continentales",
   "Finals and overall standings determine who takes the configured league places.": "Les finales et le classement général déterminent les bénéficiaires des places configurées.",

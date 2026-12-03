@@ -1,5 +1,13 @@
 {
  "text": {
+  "Use finals results": "Koristi rezultate finala",
+  "Skip first season": "Preskoči prvu sezonu",
+  "Continental places in finals order": "Kontinentalna mjesta prema finalima",
+  "First-season continental participation": "Kontinentalna natjecanja u prvoj sezoni",
+  "Requirements": "Uvjeti",
+  "Playable top division": "Prva igriva divizija",
+  "Apertura & Clausura with one round per tournament": "Apertura i Clausura s jednim krugom po turniru",
+  "Two playoff groups of four and a grand final": "Dvije skupine po četiri u doigravanju i veliko finale",
   "Special qualification rules": "Posebna pravila kvalifikacija",
   "Use finals results for continental places": "Koristi rezultate finala za kontinentalna mjesta",
   "Finals and overall standings determine who takes the configured league places.": "Finala i ukupni poredak određuju tko dobiva dodijeljena ligaška mjesta.",
