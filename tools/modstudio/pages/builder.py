@@ -3253,13 +3253,23 @@ class LeagueDialog(Dialog):
                      and self.po_fmt.currentData() == "groups" and self.gf.currentData() is not None
                      and not self.lcup.isChecked())
         phases = B.calendar_phase_counts(*self.calendar_configuration()) if supported else {}
-        for editor in self.calendar_editors:
-            editor.set_phases(phases)
+        reason = ""
+        if not supported:
+            reason = (_("Disable League Cup to use custom dates on the February to December calendar.")
+                      if applicable and self.lcup.isChecked() else
+                      _("Custom dates require a February to December Apertura & Clausura league with two play-off groups of four, a grand final and one meeting per opponent."))
+        self.calendar_editor.set_phases(phases, reason)
         self.forms[self.FORMAT].setRowVisible(self.caldays_row,
                                              applicable or bool(self.calendar_editor.saved_overrides()))
-        for editor, panel in ((self.cup_calendar, self.cup_calendar_panel),
-                              (self.supercup_calendar, self.supercup_calendar_panel)):
-            self.forms[self.CUPS].setRowVisible(panel, bool(editor.phases or editor.saved_overrides()))
+        top = self.playable() and self.above.currentData() is None
+        for editor, panel, enabled, cup_note in (
+            (self.cup_calendar, self.cup_calendar_panel, self.cup.isChecked(),
+             _("Enable the national cup to set its dates.")),
+            (self.supercup_calendar, self.supercup_calendar_panel, self.cup.isChecked() and self.supercup.isChecked(),
+             _("Enable both the national cup and super cup to set super cup dates.")),
+        ):
+            editor.set_phases(phases, reason if enabled else cup_note)
+            self.forms[self.CUPS].setRowVisible(panel, top or bool(editor.saved_overrides()))
         self.ap_regular_note.setText(
             _("February to December requires one meeting per opponent, two play-off groups of four and a grand final.")
             if calendar else _("FL26 supports one meeting per opponent in each tournament.") if not self.fl27 else "")

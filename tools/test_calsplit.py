@@ -133,8 +133,7 @@ def dialog():
     assert not said and d.league["season"] == "calendar" and d.league["calendar_days"] == L["calendar_days"], (said, d.league)
     d = PB.LeagueDialog(None, Project(), dict(L))
     editor = d.calendar_editor
-    editor.phase.setCurrentIndex(editor.phase.findData("grand_final"))
-    editor.edit_button.click()
+    editor.phase_buttons["grand_final"].click()
     editor.date_fields[1].setDate(editor.date_fields[0].date())
     assert not editor.apply_dates.isEnabled()
     assert d.calendar_days_value() == L["calendar_days"]

@@ -1,5 +1,11 @@
 {
  "text": {
+  "Phase": "Fase",
+  "Dates required": "Fechas necesarias",
+  "Custom": "Personalizado",
+  "Disable League Cup to use custom dates on the February to December calendar.": "Desactiva la Copa de la Liga para usar fechas personalizadas en el calendario de febrero a diciembre.",
+  "Enable the national cup to set its dates.": "Activa la copa nacional para fijar sus fechas.",
+  "Enable both the national cup and super cup to set super cup dates.": "Activa la copa nacional y la supercopa para fijar las fechas de la supercopa.",
   "National cup dates": "Fechas de la copa nacional",
   "Super cup dates": "Fechas de la supercopa",
   "Custom dates": "Fechas personalizadas",

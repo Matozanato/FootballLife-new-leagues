@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from PySide6.QtCore import QDate, Qt
 from PySide6.QtGui import QImage
-from PySide6.QtWidgets import QDialog, QDialogButtonBox, QLabel, QPushButton, QSizePolicy, QToolButton, QWidget
+from PySide6.QtWidgets import QDialog, QDialogButtonBox, QLabel, QPushButton, QSizePolicy, QWidget
 
 from test_qualification import qa
 from modstudio import gamecrest, i18n, qualification_data as Q, theme
@@ -738,7 +738,7 @@ class LeagueEditorTests(unittest.TestCase):
         d = self.dialog(dict(league, calendar_days={"final_apertura": [157], "grand_final": [342, 345]}))
         editor = d.calendar_editor
         self.assertTrue(editor.mode.currentData())
-        edit = lambda key: (editor.phase.setCurrentIndex(editor.phase.findData(key)), editor.edit_button.click())
+        edit = lambda key: editor.phase_buttons[key].click()
         edit("final_apertura")
         self.assertEqual(editor.date_fields[0].date(), QDate(2026, 6, 7))
         editor.date_fields[0].setDate(QDate(2026, 2, 29))
@@ -755,12 +755,12 @@ class LeagueEditorTests(unittest.TestCase):
         editor.apply_dates.click()
         self.assertEqual(d.calendar_days_value()["grand_final"], [342, 346])
         d.po_fmt.setCurrentIndex(d.po_fmt.findData("knockout"))
-        self.assertEqual(editor.phase.count(), 0)
+        self.assertEqual(len(editor.phases), 0)
         self.assertEqual(d.calendar_days_value()["final_apertura"], [158])
         d.po_fmt.setCurrentIndex(d.po_fmt.findData("groups"))
-        self.assertGreater(editor.phase.count(), 0)
+        self.assertGreater(len(editor.phases), 0)
         d.supercup.setChecked(False)
-        self.assertEqual(d.supercup_calendar.phase.count(), 0)
+        self.assertEqual(len(d.supercup_calendar.phases), 0)
         editor.remove_phase("grand_final")
         self.assertEqual(d.calendar_days_value(), {"final_apertura": [158]})
         editor.reset_button.click()
@@ -776,7 +776,7 @@ class LeagueEditorTests(unittest.TestCase):
         d.setStyleSheet(theme.qss())
         d.show()
         d.navigation.setCurrentRow(d.CUPS)
-        d.supercup_calendar.edit_button.click()
+        d.supercup_calendar.phase_buttons["supercup"].click()
         scroll = d.stack.currentWidget()
         for width, height in ((640, 385), (850, 640), (1120, 760)):
             with self.subTest(width=width):
@@ -797,13 +797,39 @@ class LeagueEditorTests(unittest.TestCase):
         d.cup_calendar.reset_button.click()
         self.assertEqual(d.calendar_days_value(), {"supercup": [27]})
         d.cup.setChecked(False)
-        self.assertEqual(d.supercup_calendar.phase.count(), 0)
+        self.assertEqual(len(d.supercup_calendar.phases), 0)
         self.assertEqual(d.calendar_days_value(), {"supercup": [27]})
         d.supercup_calendar.reset_button.click()
         self.assertEqual(d.calendar_days_value(), {})
         d = self.dialog(league)
         d.ok()
         self.assertEqual(d.league["calendar_days"], saved)
+
+    def test_domestic_calendar_visibility_follows_unsaved_format_and_cups(self):
+        d = self.dialog(self.league(country="Chile", clubs=14))
+        d.show()
+        d.navigation.setCurrentRow(d.CUPS)
+        self.assertTrue(d.cup_calendar_panel.isVisible())
+        self.assertIn("Enable the national cup", d.cup_calendar.note.text())
+        d.cup.setChecked(True)
+        d.supercup.setChecked(True)
+        self.assertFalse(d.cup_calendar.mode.isEnabled())
+        self.assertIn("Apertura", d.cup_calendar.note.text())
+        d.ap.setChecked(True)
+        d.season.setCurrentIndex(d.season.findData("calendar"))
+        d.po_fmt.setCurrentIndex(d.po_fmt.findData("groups"))
+        d.gf.setCurrentIndex(d.gf.findData("two_legs"))
+        qa.processEvents()
+        self.assertTrue(d.cup_calendar.mode.isEnabled())
+        self.assertTrue(d.supercup_calendar.mode.isEnabled())
+        for editor, key, count in ((d.cup_calendar, "cup", 7), (d.supercup_calendar, "supercup", 1)):
+            editor.mode.setCurrentIndex(1)
+            editor.phase_buttons[key].click()
+            self.assertEqual(len(editor.date_fields), count)
+            editor.cancel_dates.click()
+        d.rr.setChecked(True)
+        self.assertFalse(d.supercup_calendar.mode.isEnabled())
+        self.assertIn("Apertura", d.supercup_calendar.note.text())
 
     def test_calendar_override_editor_layouts_in_all_languages(self):
         self.addCleanup(i18n.set_language, "en")
@@ -817,10 +843,7 @@ class LeagueEditorTests(unittest.TestCase):
             d.show()
             d.navigation.setCurrentRow(d.FORMAT)
             editor = d.calendar_editor
-            next(button for button in editor.overview.findChildren(QToolButton) if button.isVisible()).click()
-            self.assertIn("final_apertura", editor.expanded_phases)
-            editor.phase.setCurrentIndex(editor.phase.findData("apertura"))
-            editor.edit_button.click()
+            editor.phase_buttons["apertura"].click()
             self.assertEqual(len(editor.date_fields), 13)
             scroll = d.stack.currentWidget()
             viewport = scroll.viewport()

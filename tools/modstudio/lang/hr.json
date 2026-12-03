@@ -1,5 +1,11 @@
 {
  "text": {
+  "Phase": "Faza",
+  "Dates required": "Potrebni datumi",
+  "Custom": "Prilagođeno",
+  "Disable League Cup to use custom dates on the February to December calendar.": "Isključite Liga kup za prilagođene datume u kalendaru od veljače do prosinca.",
+  "Enable the national cup to set its dates.": "Uključite nacionalni kup za postavljanje datuma.",
+  "Enable both the national cup and super cup to set super cup dates.": "Uključite nacionalni kup i superkup za postavljanje datuma superkupa.",
   "National cup dates": "Datumi nacionalnog kupa",
   "Super cup dates": "Datumi superkupa",
   "Custom dates": "Prilagođeni datumi",

@@ -1,8 +1,8 @@
 """Visual date overrides for the Apertura/Clausura calendar."""
 from copy import deepcopy
 
-from PySide6.QtCore import QEvent, QLocale, QSignalBlocker, Qt, Signal
-from PySide6.QtWidgets import QComboBox, QPushButton, QSizePolicy, QToolButton, QVBoxLayout, QWidget
+from PySide6.QtCore import QEvent, QLocale, Qt, QTimer, Signal
+from PySide6.QtWidgets import QComboBox, QGridLayout, QLabel, QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
 
 import leaguebuilder as B
 from .. import i18n, theme
@@ -34,6 +34,17 @@ class PhaseOverview(QWidget):
         return result
 
 
+class PhaseCell(QLabel):
+    def __init__(self, text):
+        super().__init__(text)
+        self.setWordWrap(True)
+        self.setContentsMargins(5, 3, 5, 3)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.setMinimumHeight(self.heightForWidth(event.size().width()))
+
+
 class CalendarOverrides(QWidget):
     changed = Signal()
 
@@ -45,7 +56,8 @@ class CalendarOverrides(QWidget):
         self.phases = {}
         self.editing = None
         self.date_fields = []
-        self.expanded_phases = set()
+        self.phase_buttons = {}
+        self.unavailable_reason = ""
         self.labels = phase_labels()
         layout = self.stack(self)
         self.mode = QComboBox()
@@ -66,18 +78,13 @@ class CalendarOverrides(QWidget):
         layout.addWidget(self.custom)
         self.overview = PhaseOverview()
         self.overview.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Maximum)
-        self.overview_rows = self.stack(self.overview)
+        self.overview_rows = QGridLayout(self.overview)
+        self.overview_rows.setContentsMargins(0, 0, 0, 0)
+        self.overview_rows.setSpacing(0)
+        self.overview_rows.setColumnStretch(0, 2)
+        self.overview_rows.setColumnStretch(2, 1)
         self.overview_rows.setAlignment(Qt.AlignTop)
         custom.addWidget(self.overview)
-        self.phase = QComboBox()
-        self.phase.setAccessibleName(_("Competition phase"))
-        self.edit_button = QPushButton(_("Edit dates"))
-        self.phase_actions = QWidget()
-        phase_buttons = FlowLayout(self.phase_actions)
-        phase_buttons.addWidget(self.phase)
-        self.phase.setVisible(cup_phase is None)
-        phase_buttons.addWidget(self.edit_button)
-        custom.addWidget(self.phase_actions)
         self.editor = QWidget()
         edit_layout = self.stack(self.editor)
         self.edit_title = self.description("")
@@ -90,12 +97,14 @@ class CalendarOverrides(QWidget):
         edit_layout.addWidget(self.validation)
         self.apply_dates = QPushButton(_("Apply dates"))
         self.cancel_dates = QPushButton(_("Cancel"))
-        edit_layout.addWidget(row(self.apply_dates, self.cancel_dates, "stretch", stretch=False))
+        self.remove_dates = QPushButton(_("Remove"))
+        self.remove_dates.setAutoDefault(False)
+        self.remove_dates.clicked.connect(lambda: self.remove_phase(self.editing))
+        edit_layout.addWidget(row(self.apply_dates, self.cancel_dates, self.remove_dates, "stretch", stretch=False))
         custom.addWidget(self.editor)
-        for button in (self.edit_button, self.reset_button, self.apply_dates, self.cancel_dates):
+        for button in (self.reset_button, self.apply_dates, self.cancel_dates):
             button.setAutoDefault(False)
         self.mode.currentIndexChanged.connect(self.update_mode)
-        self.edit_button.clicked.connect(self.begin_edit)
         self.reset_button.clicked.connect(self.reset)
         self.cancel_dates.clicked.connect(self.finish_edit)
         self.apply_dates.clicked.connect(self.save_dates)
@@ -121,18 +130,12 @@ class CalendarOverrides(QWidget):
     def saved_overrides(self):
         return {phase: dates for phase, dates in self.overrides.items() if self.owns_phase(phase)}
 
-    def set_phases(self, phases):
+    def set_phases(self, phases, unavailable_reason=""):
         phases = {key: count for key, count in phases.items() if self.owns_phase(key)}
-        if phases == self.phases:
-            return
-        self.phases = phases
-        selected = self.phase.currentData()
-        with QSignalBlocker(self.phase):
-            self.phase.clear()
-            for key, count in phases.items():
-                self.phase.addItem(self.labels[key], key)
-            self.phase.setCurrentIndex(max(0, self.phase.findData(selected)))
-        self.update_overview()
+        if phases != self.phases:
+            self.phases = phases
+            self.update_overview()
+        self.unavailable_reason = unavailable_reason
         self.update_mode()
 
     def update_mode(self, *_args):
@@ -140,75 +143,71 @@ class CalendarOverrides(QWidget):
         available = bool(self.phases)
         self.custom.setVisible(manual)
         self.mode.setEnabled(available or bool(self.saved_overrides()))
-        self.note.setText(
-            _("Custom dates replace the automatic schedule for selected phases only.")
-            if manual else _("Build schedules all matches automatically."))
-        if not available:
-            self.note.setText(_("Custom dates require a February to December Apertura & Clausura league with two play-off groups of four, a grand final and one meeting per opponent."))
-        self.phase_actions.setVisible(available)
+        self.note.setText(self.unavailable_reason if not available and self.unavailable_reason else
+                          _("Custom dates replace the automatic schedule for selected phases only.")
+                          if manual else _("Build schedules all matches automatically."))
         self.reset_button.setVisible(manual)
         if self.editing is not None:
             self.validate_dates()
         self.editor.setVisible(manual and self.editing is not None)
-        self.edit_button.setEnabled(self.editing is None)
-        self.phase.setEnabled(self.editing is None)
+        self.remove_dates.setVisible(self.editing in self.overrides)
+        for button in self.phase_buttons.values():
+            button.setEnabled(self.editing is None)
 
     def update_overview(self):
         while self.overview_rows.count():
             item = self.overview_rows.takeAt(0)
             item.widget().hide()
             item.widget().deleteLater()
+        self.phase_buttons.clear()
         keys = dict.fromkeys((*self.phases, *self.saved_overrides()))
-        for key in keys:
+        self.overview.setVisible(bool(keys))
+        if not keys:
+            return
+        for col, title in enumerate((_("Phase"), _("Dates required"), _("Status"))):
+            label = PhaseCell(title)
+            font = label.font()
+            font.setBold(True)
+            label.setFont(font)
+            self.overview_rows.addWidget(label, 0, col)
+        locale = QLocale(i18n.CODE)
+        for index, key in enumerate(keys, 1):
             count = self.phases.get(key)
-            days = self.overrides.get(key)
+            saved = key in self.overrides
+            status = _("Unavailable") if count is None else _("Custom") if saved else _("Automatic")
+            title = self.labels.get(key, key)
+            color = theme.ROW if index % 2 else theme.ROW_ALT
+            for col, value in enumerate((title, str(count) if count is not None else "\u2014", status)):
+                label = PhaseCell(value)
+                label.setStyleSheet(f"background-color: {color};")
+                if col == 2 and saved:
+                    days = self.overrides[key]
+                    if isinstance(days, (tuple, list)):
+                        label.setToolTip(", ".join(locale.toString(YEAR_START.addDays(day), "MMM d")
+                                                   if type(day) is int and FIRST_DAY <= day <= LAST_DAY else str(day)
+                                                   for day in days))
+                self.overview_rows.addWidget(label, index, col)
+            button = QPushButton(_("Edit") if count is not None else _("Remove"))
+            button.setAutoDefault(False)
+            button.setAccessibleName(button.text() + " \u00b7 " + title)
             if count is None:
-                status = _("Saved override is unavailable with these settings.")
-            elif key in self.overrides:
-                status = _("Manual dates: %(actual)d/%(expected)d") % {
-                    "actual": len(days) if isinstance(days, (list, tuple)) else 0, "expected": count}
+                button.clicked.connect(lambda _checked=False, phase=key: self.remove_phase(phase))
             else:
-                status = _("Automatic") + " \u00b7 " + _("Dates required: %d") % count
-            title = f"{self.labels.get(key, key)} \u00b7 {status}"
-            label = self.description(title)
-            if key not in self.overrides:
-                self.overview_rows.addWidget(label)
-                continue
-            locale = QLocale(i18n.CODE)
-            dates = hint(", ".join(locale.toString(YEAR_START.addDays(day), "MMM d")
-                                   if type(day) is int and FIRST_DAY <= day <= LAST_DAY else str(day)
-                                   for day in days) if isinstance(days, (list, tuple)) else str(days))
-            dates.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Minimum)
-            expand = QToolButton()
-            expand.setCheckable(True)
-            expand.setAccessibleName(self.labels.get(key, key))
-            expand.setChecked(key in self.expanded_phases)
-
-            def toggle(checked, phase=key, button=expand, detail=dates):
-                button.setArrowType(Qt.DownArrow if checked else Qt.RightArrow)
-                detail.setVisible(checked)
-                if checked:
-                    self.expanded_phases.add(phase)
-                else:
-                    self.expanded_phases.discard(phase)
-
-            toggle(expand.isChecked())
-            expand.toggled.connect(toggle)
-            remove = QPushButton(_("Remove"))
-            remove.setAutoDefault(False)
-            remove.setAccessibleName(_("Remove") + " \u00b7 " + self.labels.get(key, key))
-            remove.clicked.connect(lambda _checked=False, phase=key: self.remove_phase(phase))
-            summary = row(expand, label, remove, stretch=False)
-            summary.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Minimum)
-            summary.layout().setStretch(1, 1)
-            self.overview_rows.addWidget(summary)
-            self.overview_rows.addWidget(dates)
+                button.clicked.connect(lambda _checked=False, phase=key: self.begin_edit(phase))
+            self.phase_buttons[key] = button
+            action = row(button, stretch=False)
+            action.layout().setContentsMargins(4, 2, 4, 2)
+            action.setAttribute(Qt.WA_StyledBackground)
+            action.setObjectName("calendarPhaseAction")
+            action.setStyleSheet(f"QWidget#calendarPhaseAction {{ background-color: {color}; }}")
+            self.overview_rows.addWidget(action, index, 3)
 
     def remove_phase(self, phase):
         if self.editing == phase:
             self.finish_edit()
         self.overrides.pop(phase, None)
         self.update_overview()
+        self.update_mode()
         self.changed.emit()
 
     def reset(self):
@@ -220,8 +219,7 @@ class CalendarOverrides(QWidget):
         self.update_mode()
         self.changed.emit()
 
-    def begin_edit(self):
-        phase = self.phase.currentData()
+    def begin_edit(self, phase):
         if phase not in self.phases:
             return
         self.editing = phase
@@ -240,6 +238,11 @@ class CalendarOverrides(QWidget):
             self.edit_form.addWidget(month_day_row(_("Matchday %d") % (index + 1), field))
             self.date_fields.append(field)
         self.update_mode()
+        parent = self.parentWidget()
+        while parent is not None and not isinstance(parent, QScrollArea):
+            parent = parent.parentWidget()
+        if parent is not None:
+            QTimer.singleShot(0, self, lambda: parent.ensureWidgetVisible(self.edit_title, 0, 8))
 
     def edited_days(self):
         return [field.day() for field in self.date_fields]
@@ -261,6 +264,7 @@ class CalendarOverrides(QWidget):
             self.overrides[self.editing] = self.edited_days()
             self.finish_edit()
             self.update_overview()
+            self.update_mode()
             self.changed.emit()
 
     def finish_edit(self):
