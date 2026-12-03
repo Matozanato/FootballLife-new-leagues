@@ -1863,13 +1863,11 @@ class LeagueDialog(Dialog):
         self.glegs_list = gl if isinstance(gl, list) else None
         self.glegs.setValue(max(gl) if isinstance(gl, list) else gl)
         fmt.addRow(_("Meetings after the split"), self.glegs)
-        self.tournaments_heading = self.heading(fmt, "Tournament settings")
         self.po = QComboBox()
         for n, t in ((8, _("8 clubs")), (4, _("4 clubs")), (0, _("No play-off"))):
             self.po.addItem(t, n)
         ap = L.get("apertura") or {}
         self.po.setCurrentIndex(max(0, self.po.findData(int(ap.get("playoff", 8)) if isinstance(ap, dict) else 8)))
-        fmt.addRow(_("Play-off"), self.po)
         # #155 (Liga FUTVE): the play-off's format, its names and logos, and a grand final
         ap = ap if isinstance(ap, dict) else {}
         self.ap_keep = ap
@@ -1877,12 +1875,11 @@ class LeagueDialog(Dialog):
         self.po_fmt.addItem(_("a knockout"), "knockout")
         self.po_fmt.addItem(_("two groups of four"), "groups")
         self.po_fmt.setCurrentIndex(max(0, self.po_fmt.findData(ap.get("playoff_format") or "knockout")))
-        self.po_fmt_row = row(self.po_fmt, helpmark(
+        self.po_fmt.setToolTip(_(
             "The playoffs of 8 clubs: a knockout (two legs a round, a one-match final), or two groups of "
             "four (1st, 4th, 5th and 8th of the tournament, and 2nd, 3rd, 6th and 7th) playing each other "
             "home and away, and the two group winners in a one-match final. That final is a competition "
             "of its own: its winner gets its own title in the Palmares, with the final's name and logo."))
-        fmt.addRow("", self.po_fmt_row)
         names = ap.get("names") or {}
         self.po_names = {k: QLineEdit(names.get(k, "")) for k in B.PLAYOFF_NAME_KEYS}
         for k, t in (("playoff_apertura", _("(the league's name + Apertura Playoffs)")),
@@ -1893,13 +1890,6 @@ class LeagueDialog(Dialog):
         logos = ap.get("logos") or {}
         self.fa_logo = PictureField(logos.get("final_apertura"), 48)
         self.fc_logo = PictureField(logos.get("final_clausura"), 48)
-        self.po_names_row = row(self.po_names["playoff_apertura"], self.po_names["playoff_clausura"])
-        fmt.addRow(_("Playoff names"), self.po_names_row)
-        self.final_names_row = row(self.po_names["final_apertura"], self.fa_logo,
-                                   self.po_names["final_clausura"], self.fc_logo)
-        fmt.addRow(_("Final names"), self.final_names_row)
-        self.final_names_hint = hint(_("the finals of playoffs of two groups of four, with their logos"))
-        fmt.addRow(self.final_names_hint)
         self.gf = QComboBox()
         for k, t in ((None, _("no grand final")), ("two_legs", _("two legs")), ("single", _("one match"))):
             self.gf.addItem(t, k)
@@ -1907,19 +1897,52 @@ class LeagueDialog(Dialog):
         self.gf.setCurrentIndex(max(0, self.gf.findData("two_legs" if g0 is True else g0 or None)))
         self.po_names["grand_final"].setPlaceholderText(_("(the league's name + Grand Final)"))
         self.gf_logo = PictureField(logos.get("grand_final"), 48)
-        self.gf_row = row(self.gf, self.po_names["grand_final"], self.gf_logo, helpmark(
-            "After the Clausura's final, the Apertura's and the Clausura's final winners meet, over two legs "
-            "or one match. Its winner is the league's champion: the title has the league's name, and it is "
-            "the champion that plays the super cup. A club that won both finals is champion with no match."))
-        fmt.addRow(_("Grand final"), self.gf_row)
+        self.alegs = QSpinBox()
+        self.alegs.setRange(1, 2 if self.fl27 or isinstance(ap, dict) and ap.get("legs") == 2 else 1)
+        self.alegs.setValue(ap.get("legs", 1) if isinstance(ap, dict) else 1)
+        self.ap_regular_note = self.apertura_help("")
+        self.ap_regular_panel = self.special_panel(
+            self.special_title(_("Regular season")),
+            self.apertura_help(_("Apertura and Clausura each start with a league table. These meetings take place before either tournament's play-offs.")),
+            self.apertura_help(_("Meetings per opponent in each tournament")), self.alegs, self.ap_regular_note)
+        self.ap_playoff_note = self.apertura_help("")
+        self.ap_playoff_format = QWidget()
+        style_layout = QVBoxLayout(self.ap_playoff_format)
+        style_layout.setContentsMargins(0, 0, 0, 0)
+        style_layout.setSpacing(4)
+        style_layout.addWidget(self.apertura_help(_("Play-off format")))
+        style_layout.addWidget(self.po_fmt)
+        self.ap_playoff_panel = self.special_panel(
+            self.special_title(_("Tournament play-offs")),
+            self.apertura_help(_("Choose how many clubs advance from each tournament's standings to its own play-offs.")),
+            self.po, self.ap_playoff_format, self.ap_playoff_note)
+        self.ap_tournament_panels = []
+        self.ap_tournament_finals = []
+        for key, title, logo in (("apertura", _("Apertura"), self.fa_logo),
+                                 ("clausura", _("Clausura"), self.fc_logo)):
+            logo.setAccessibleName(title + " \u00b7 " + _("Logo for this tournament final"))
+            final = self.special_panel(self.apertura_help(_("Tournament final name")), self.po_names[f"final_{key}"],
+                                       self.apertura_help(_("Logo for this tournament final")), logo)
+            self.ap_tournament_finals.append(final)
+            panel = self.special_panel(self.special_title(title), self.apertura_help(_("Play-off competition name")),
+                                       self.po_names[f"playoff_{key}"], final)
+            self.ap_tournament_panels.append(panel)
+        self.gf_logo.setAccessibleName(_("Logo for the grand final"))
+        self.ap_grand_fields = self.special_panel(
+            self.apertura_help(_("Grand final name")), self.po_names["grand_final"],
+            self.apertura_help(_("Logo for the grand final")), self.gf_logo)
+        self.ap_grand_requirement = self.apertura_help(_("The grand final requires eight play-off clubs in two groups of four."))
+        self.ap_grand_panel = self.special_panel(
+            self.special_title(_("Grand final")),
+            self.apertura_help(_("The Apertura and Clausura winners meet to decide the league champion. A club that wins both tournaments is champion without a grand final.")),
+            self.ap_grand_requirement, self.gf, self.ap_grand_fields)
+        self.ap_panels = (self.ap_regular_panel, self.ap_playoff_panel, *self.ap_tournament_panels, self.ap_grand_panel)
+        for panel in self.ap_panels:
+            fmt.addRow(panel)
         self.gf.currentIndexChanged.connect(lambda _i: self.playoff_state())
         self.po.currentIndexChanged.connect(lambda _i: self.playoff_state())
         self.po_fmt.currentIndexChanged.connect(lambda _i: self.playoff_state())
         self.playoff_state()
-        self.alegs = QSpinBox()
-        self.alegs.setRange(1, 2 if self.fl27 or isinstance(ap, dict) and ap.get("legs") == 2 else 1)
-        self.alegs.setValue(ap.get("legs", 1) if isinstance(ap, dict) else 1)
-        fmt.addRow(_("Meetings per opponent in each tournament"), self.alegs)
         self.season_heading = self.heading(fmt, "Season summary")
         self.format_note = hint("")
         fmt.addRow(self.format_note)
@@ -1938,13 +1961,19 @@ class LeagueDialog(Dialog):
         cd = L.get("calendar_days") or {}
         self.caldays = QLineEdit("; ".join("%s=%s" % (k, ",".join(map(str, v))) for k, v in cd.items()))
         self.caldays.setPlaceholderText(_("(laid by Build)  e.g. final_apertura=157; grand_final=342,345"))
-        self.caldays_row = row(self.caldays, helpmark(
-            "February to December with Apertura and Clausura: Build lays every day of the season clear of the "
-            "national teams' windows, the Libertadores and the Club World Cup. Here any piece can be given by "
+        self.ap_calendar_note = self.apertura_help("")
+        self.caldays_row = self.special_panel(
+            self.special_title(_("Manual calendar overrides")),
+            self.ap_calendar_note, self.caldays)
+        self.caldays.setAccessibleName(_("Manual calendar overrides"))
+        self.caldays.setToolTip(_(
+            "February to December with Apertura and Clausura: Build lays every day of the "
+            "season clear of the national teams' windows, the Libertadores and the Club World Cup. Here any piece can be given by "
             "hand, as days of the year (0 = 1 January): apertura, clausura (one day a round), groups_apertura, "
             "groups_clausura (6), final_apertura, final_clausura (1), grand_final (1 or 2), cup (7), supercup (1). "
             "The rest is laid around them."))
-        fmt.addRow(_("Days by hand"), self.caldays_row)
+        self.caldays.textChanged.connect(self.apertura_calendar_state)
+        fmt.addRow(self.caldays_row)
 
         self.heading(pyramid, "Division links")
         self.above = LeagueAboveSelector(project, self.country_name, league, L.get("above"))
@@ -2832,15 +2861,14 @@ class LeagueDialog(Dialog):
         for widget, visible in ((self.regular_heading, not loose and not apertura),
                                 (self.legs, not loose and not split and not apertura), (self.slegs, split),
                                 (self.split_heading, split), (self.group_count, split), (self.split_feedback, split),
-                                (self.glegs, split), (self.tournaments_heading, apertura),
-                                (self.po, apertura), (self.alegs, apertura),
-                                (self.po_fmt_row, apertura), (self.po_names_row, apertura),
-                                (self.final_names_row, apertura), (self.final_names_hint, apertura),
-                                (self.gf_row, apertura),
-                                (self.caldays_row, self.playable()),
+                                (self.glegs, split),
                                 (self.format_warning, split or apertura),
                                 (self.season, self.playable())):
             form.setRowVisible(widget, visible)
+        for panel in (self.ap_regular_panel, self.ap_playoff_panel, self.ap_grand_panel):
+            form.setRowVisible(panel, apertura)
+        self.playoff_state()
+        self.apertura_calendar_state()
         selected = self.ap if apertura else self.split if split else self.rr
         self.format_description.setText(self.format_descriptions[selected])
         n = self.clubs.value()
@@ -3110,6 +3138,7 @@ class LeagueDialog(Dialog):
     def season_changed(self, *_args):
         if self.playable() and self.above.currentData() is None:
             self.own_season = self.season.currentData()
+        self.apertura_calendar_state()
         self.update_configuration()
 
     def season_follows(self):
@@ -3164,19 +3193,49 @@ class LeagueDialog(Dialog):
             field.setFocus()
             self.stack.currentWidget().ensureWidgetVisible(field)
 
-    def playoff_state(self):
-        """two groups of four is a playoff of 8 clubs, and only it has finals of its own to name"""
-        eight = self.po.currentData() == B.PLAYOFF_SIZES[0]
-        self.po_fmt.setEnabled(eight and self.po.isEnabled())
-        groups = eight and self.po_fmt.currentData() == "groups" and self.po.isEnabled()
-        for w in (self.po_names["final_apertura"], self.po_names["final_clausura"], self.fa_logo, self.fc_logo,
-                  self.gf):
-            w.setEnabled(groups)
-        for w in (self.po_names["grand_final"], self.gf_logo):
-            w.setEnabled(groups and self.gf.currentData() is not None)
-        for k in ("playoff_apertura", "playoff_clausura"):
-            self.po_names[k].setEnabled(self.po.currentData() != 0 and self.po.isEnabled())
+    @staticmethod
+    def apertura_help(text):
+        label = hint(text)
+        label.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Minimum)
+        return label
 
+    def apertura_calendar_state(self, *_args):
+        calendar = self.season.currentData() == "calendar"
+        apertura = self.playable() and self.ap.isChecked()
+        can_override = apertura and calendar and self.above.currentData() is None
+        self.forms[self.FORMAT].setRowVisible(self.caldays_row, can_override or bool(self.caldays.text().strip()))
+        self.ap_calendar_note.setText(
+            _("Leave this blank to let Build schedule the matches. Enter overrides as days of the year, with 0 for 1 January.")
+            if can_override else _("Manual overrides require a February to December Apertura & Clausura league. Clear this field if you change formats."))
+        self.ap_regular_note.setText(
+            _("February to December requires one meeting per opponent, two play-off groups of four and a grand final.")
+            if calendar else _("FL26 supports one meeting per opponent in each tournament.") if not self.fl27 else "")
+        self.ap_regular_note.setVisible(calendar or not self.fl27)
+
+    def playoff_state(self):
+        """Show the controls for the selected play-off and final formats."""
+        active = bool(self.po.currentData())
+        eight = self.po.currentData() == B.PLAYOFF_SIZES[0]
+        groups = eight and self.po_fmt.currentData() == "groups"
+        self.po_fmt.setEnabled(eight)
+        self.ap_playoff_format.setVisible(eight)
+        self.ap_playoff_note.setText(
+            _("The two group winners meet in a separate tournament final.") if groups else
+            _("Clubs advance by winning knockout ties.") if active else
+            _("Each tournament ends after its regular matches."))
+        for panel in self.ap_tournament_panels:
+            self.forms[self.FORMAT].setRowVisible(panel, self.playable() and self.ap.isChecked() and active)
+        for panel in self.ap_tournament_finals:
+            panel.setVisible(groups)
+        for field in (self.po_names["final_apertura"], self.po_names["final_clausura"], self.fa_logo, self.fc_logo, self.gf):
+            field.setEnabled(groups)
+        for field in (self.po_names["playoff_apertura"], self.po_names["playoff_clausura"]):
+            field.setEnabled(active)
+        has_grand_final = groups and self.gf.currentData() is not None
+        self.ap_grand_requirement.setVisible(not groups)
+        self.ap_grand_fields.setVisible(has_grand_final)
+        self.po_names["grand_final"].setEnabled(has_grand_final)
+        self.gf_logo.setEnabled(has_grand_final)
 
     def calendar_days_value(self):
         """the recipe's "calendar_days" from the field: "piece=day,day; ..." (ValueError otherwise)"""

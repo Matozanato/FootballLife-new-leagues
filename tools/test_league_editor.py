@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QImage
-from PySide6.QtWidgets import QDialog, QDialogButtonBox, QSizePolicy, QWidget
+from PySide6.QtWidgets import QDialog, QDialogButtonBox, QLabel, QSizePolicy, QWidget
 
 from test_qualification import qa
 from modstudio import gamecrest, i18n, qualification_data as Q, theme
@@ -640,6 +640,58 @@ class LeagueEditorTests(unittest.TestCase):
                     self.assertNotEqual(d.format_note.text(), "22 matches per club, 22 matchdays")
         finally:
             i18n.set_language("en")
+
+    def test_apertura_panels_render_and_scroll_in_all_languages(self):
+        league = self.league(country="Chile", season="calendar",
+                             apertura={"playoff": 8, "playoff_format": "groups", "grand_final": True})
+        self.addCleanup(i18n.set_language, "en")
+        for language, _label in i18n.LANGUAGES:
+            i18n.set_language(language)
+            d = self.dialog(league)
+            d.setStyleSheet(theme.qss())
+            d.show()
+            d.navigation.setCurrentRow(d.FORMAT)
+            scroll = d.stack.currentWidget()
+            for width, height in ((640, 385), (850, 640)):
+                with self.subTest(language=language, width=width):
+                    d.resize(width, height)
+                    qa.processEvents()
+                    viewport = scroll.viewport()
+                    scrollbar = scroll.verticalScrollBar()
+                    self.assertEqual(scroll.horizontalScrollBar().maximum(), 0)
+                    for panel in (*d.ap_panels, d.caldays_row):
+                        self.assertTrue(panel.isVisible())
+                        for label in panel.findChildren(QLabel):
+                            if label.isVisible() and label.wordWrap() and label.text():
+                                self.assertGreaterEqual(label.height(), label.heightForWidth(label.width()), label.text())
+                                bottom = label.mapTo(viewport, label.rect().bottomLeft())
+                                scrollbar.setValue(scrollbar.value() + bottom.y() - viewport.height() + 1)
+                                self.assertTrue(viewport.rect().contains(label.mapTo(viewport, label.rect().bottomLeft())))
+                        self.assertFalse(viewport.grab().isNull())
+            if language == "en":
+                self.assertEqual(d.format_note.text(), "Each tournament: 11 matches per club, 11 matchdays\n"
+                                 "Total: 22 matches per club, 22 matchdays\n"
+                                 "Play-offs add matches for clubs that qualify.")
+                d.po.setCurrentIndex(d.po.findData(4))
+                self.assertFalse(d.ap_playoff_format.isVisible())
+                self.assertTrue(all(panel.isVisible() for panel in d.ap_tournament_panels))
+                self.assertTrue(all(not panel.isVisible() for panel in d.ap_tournament_finals))
+                self.assertTrue(d.ap_grand_requirement.isVisible())
+                d.po.setCurrentIndex(d.po.findData(0))
+                self.assertTrue(all(not panel.isVisible() for panel in d.ap_tournament_panels))
+                d.season.setCurrentIndex(d.season.findData("august"))
+                self.assertFalse(d.caldays_row.isVisible())
+            d.close()
+
+    def test_apertura_legacy_recipe_round_trip(self):
+        for spec in (True, {"playoff": 8, "playoff_format": "groups", "grand_final": True,
+                            "names": {"final_apertura": "Apertura Cup"},
+                            "logos": {"final_apertura": "author/apertura.png"}}):
+            league = self.league(clubs=14, apertura=spec)
+            d = self.dialog(deepcopy(league), fl27=False)
+            d.ok()
+            self.assertEqual(d.result(), QDialog.Accepted)
+            self.assertEqual(d.league, league)
 
     def test_round_robin_split_and_apertura(self):
         d = self.dialog(self.league(clubs=13))
