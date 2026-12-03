@@ -956,24 +956,31 @@ class QualificationEditor(QWidget):
 
     def mount_pre(self, source):
         """the league's places in a cup a preliminary round can take, a tick each (FL 2027)"""
-        while self.pre_list.count():
-            w = self.pre_list.takeAt(0).widget()
-            if w:
-                w.setParent(None)
-                w.deleteLater()
         rows = self.table.places() if self.table is not None and source.kind == "league" else []
         key = ("qualification", "pre", source.draft_key[2])
         cups = set(PRE_CUPS)
         if Q.qualifying_cups(source.confederation, True):
             cups.difference_update(Q.QUALIFYING_NAMES)
         places = pre_places(rows, Q.state(self.recipe(), key)[0][1], cups) if self.fl27 else []
+        while self.pre_list.count() > len(places):
+            widget = self.pre_list.takeAt(self.pre_list.count() - 1).widget()
+            widget.hide()
+            widget.deleteLater()
         names = dict(W.COMPETITIONS)
         for i, (p, c, on) in enumerate(places):
-            box = QCheckBox("%s → %s" % (_("Cup winner") if p == B.CUP_WINNER else _("Position %d") % p,
-                                         _(names.get(c, str(c)))))
-            box.setChecked(on)
-            box.toggled.connect(lambda checked, i=i: self.pre_toggled(i, checked))
-            self.pre_list.addWidget(box)
+            item = self.pre_list.itemAt(i)
+            if item is None:
+                box = QCheckBox()
+                box.toggled.connect(lambda checked, i=i: self.pre_toggled(i, checked))
+                self.pre_list.addWidget(box)
+            else:
+                box = item.widget()
+            label = "%s \u2192 %s" % (_("Cup winner") if p == B.CUP_WINNER else _("Position %d") % p,
+                                     _(names.get(c, str(c))))
+            if box.text() != label:
+                box.setText(label)
+            with QSignalBlocker(box):
+                box.setChecked(on)
         self._pre = places
         self.pre_box.setVisible(bool(places))
 
@@ -1008,8 +1015,11 @@ class QualificationEditor(QWidget):
         table.horizontalHeader().ensurePolished()
         # One vertical scroll owner (the source detail panel), even for 40 ranks.
         table.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        table.setFixedHeight(table.horizontalHeader().sizeHint().height() + 2 * table.frameWidth()
-                             + sum(table.rowHeight(i) for i in range(table.rowCount())) + 2)
+        height = (table.horizontalHeader().sizeHint().height() + 2 * table.frameWidth()
+                  + sum(table.rowHeight(i) for i in range(table.rowCount())) + 2)
+        if table.minimumHeight() != height or table.maximumHeight() != height:
+            table.setFixedHeight(height)
+        self._sized_rows = table.rowCount()
 
     def toggle_own(self, enabled):
         if self._mounting:
@@ -1066,7 +1076,8 @@ class QualificationEditor(QWidget):
             self.owner.set_qualification(source.draft_key, (True, rows))
         if source.kind == "league":
             self.mount_pre(source)
-        self.resize_table()
+        if self.table.table.rowCount() != self._sized_rows:
+            self.resize_table()
 
     def mark_sources(self, recipe):
         by_key = {s.draft_key: s for s in self.sources}

@@ -209,6 +209,28 @@ class AutomaticAccess(unittest.TestCase):
             restored = T.choose(T.editor(page).qualification, "league", "North")
             self.assertEqual(restored.places(), [[1, C.TARGET]])
 
+    def test_preliminary_widgets_survive_position_edits(self):
+        recipe = T.data()
+        recipe["concacaf"] = {"version": 3, "champions_access": {
+            "round_one": [{"source": "North", "rank": 1}]}}
+        with patch.object(Q, "metadata", return_value=(T.NATIVES, T.ASSOCIATIONS, T.CONF)), \
+                patch.object(UI, "run_job", side_effect=T.inline), patch.object(UI, "game_is_27", return_value=True), \
+                patch.object(A.B, "game_tops", return_value=[]), patch.object(A.B, "game_competitions", return_value=[]):
+            _, page, _, q = T.page_for(recipe, 6)
+            self.addCleanup(page.close)
+            self.addCleanup(q._overview_plan.stop)
+            table = T.choose(q, "league", "North")
+            box = q.pre_list.itemAt(0).widget()
+            with patch.object(q, "resize_table", wraps=q.resize_table) as resize:
+                table.table.cellWidget(0, 0).setValue(2)
+                self.assertIs(q.pre_list.itemAt(0).widget(), box)
+                self.assertIn("Position 2", box.text())
+                resize.assert_not_called()
+                table.add()
+                table.remove_row(table.table.cellWidget(1, 2))
+                self.assertEqual(resize.call_count, 2)
+                self.assertIs(q.pre_list.itemAt(0).widget(), box)
+
     def test_standard_qt_draft_flow(self):
         recipe = T.data()
         recipe["concacaf"] = {"version": 3, "champions_access": {"round_one": [{"source": "North", "rank": 2}]}}
