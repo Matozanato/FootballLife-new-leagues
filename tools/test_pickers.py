@@ -10,12 +10,13 @@ from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QImage
+from PySide6.QtGui import QColor, QImage
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialogButtonBox, QVBoxLayout, QWidget
 
-from modstudio import gamecrest, i18n, league_artwork, pickers
+from modstudio import gamecrest, i18n, league_artwork, pickers, theme
 from modstudio.pages.builder import NewClubs
+from modstudio.pages import leagues
 from modstudio.pages.leagues import Leagues
 from modstudio.pages.players import Players
 from modstudio.pickers import ClubChoice, ClubPicker, ClubPickerDialog, LeagueChoice, LeaguePicker
@@ -210,6 +211,73 @@ class PickerTests(unittest.TestCase):
                 picker.previous.click()
                 picker.following.click()
                 stock.assert_called_once_with(game, {9})
+
+    def test_sidebar_country_flags_use_the_existing_indentation(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            logo = root / "logo.png"
+            image = QImage(25, 16, QImage.Format_RGB32)
+            image.fill(Qt.blue)
+            self.assertTrue(image.save(str(logo)))
+            flags = {}
+            for country, color in (("England", Qt.red), ("Chile", Qt.green)):
+                path = root / f"{country}.png"
+                image.fill(color)
+                self.assertTrue(image.save(str(path)))
+                flags[country] = path.read_bytes()
+
+            p = Project(None)
+            p.base = folder
+            p.countries = ["England", "Chile"]
+            p.game_lgs = [(7, 101, "Original", [])]
+            p.game_confeds = {101: 2}
+            p.parent_tiers = {7: 1}
+            p.confeds = {"Chile": 4}
+            p.edits("leagues")["7"] = {"logo": str(logo)}
+            p.recipe["leagues"] = [{"name": "Added", "country": "Chile", "clubs": 0,
+                                     "logo": str(logo), "flag": str(root / "Chile.png")}]
+            game = SimpleNamespace(ok=lambda: False, folder=folder)
+            app = SimpleNamespace(project=p, game=game, pages={}, page=lambda _: None)
+            sidebar = Leagues(app)
+            self.addCleanup(sidebar.close)
+            sidebar.setStyleSheet(theme.qss())
+            sidebar.resize(900, 450)
+            jobs = []
+            with patch.object(pickers.B, "game_info", return_value={}), \
+                    patch.object(pickers.B, "game_league_countries", return_value={7: "England"}), \
+                    patch.object(leagues, "run_job", side_effect=lambda work, ready, _: jobs.append((work, ready))), \
+                    patch.object(gamecrest, "country_flags", return_value=flags) as loader:
+                sidebar.show()
+                sidebar.fill()
+                qa.processEvents()
+                tree = sidebar.tree
+                self.assertEqual(tree.topLevelItemCount(), 2)
+                rows = [tree.topLevelItem(i).child(0) for i in range(2)]
+                self.assertTrue(all(not row.icon(0).isNull() and not row.childCount() for row in rows))
+                before = tree.viewport().grab().toImage()
+                bounds = [tree.visualItemRect(row) for row in rows]
+                headers = [tree.visualItemRect(tree.topLevelItem(i)) for i in range(2)]
+                self.assertEqual(len(jobs), 1)
+                work, ready = jobs[0]
+                ready(work(None))
+                qa.processEvents()
+                after = tree.viewport().grab().toImage()
+                self.assertEqual([tree.visualItemRect(row) for row in rows], bounds)
+                for rect, color in zip(bounds, (Qt.red, Qt.green)):
+                    x = rect.left() - tree.indentation() // 2
+                    y = rect.center().y()
+                    self.assertNotEqual(before.pixelColor(x, y), QColor(color))
+                    self.assertEqual(after.pixelColor(x, y), QColor(color))
+                    self.assertEqual(after.copy(rect), before.copy(rect))
+                for rect in headers:
+                    self.assertEqual(after.copy(rect), before.copy(rect))
+
+                sidebar.search.setText("Chile")
+                sidebar.fill(places=False)
+                self.assertEqual(tree.topLevelItemCount(), 1)
+                self.assertEqual(len(jobs), 1)
+                loader.assert_called_once_with(game, p.base, {"England": 0, "Chile": 0}, p.recipe["world"],
+                                               {"Chile": str(root / "Chile.png")})
 
     def test_original_league_artwork_is_batched_and_shared(self):
         with TemporaryDirectory() as folder:

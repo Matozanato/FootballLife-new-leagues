@@ -24,6 +24,7 @@ from .builder import (BuilderPage, GameLeagues, fmt_text, europe_text, tier_of, 
 
 ROLE = Qt.UserRole
 CONTINENT_ROLE = ROLE + 1
+COUNTRY_ROLE = ROLE + 2
 
 
 def keep_continent_places(leagues, keys, confeds):
@@ -66,6 +67,7 @@ class LeagueTree(QTreeWidget):
         self.setHeaderHidden(True)
         self.setColumnCount(2)
         self.collapsed_continents = set()
+        self.country_flags = {}
         self.searching = False
         self.itemExpanded.connect(self._remember_expansion)
         self.itemCollapsed.connect(self._remember_expansion)
@@ -73,6 +75,24 @@ class LeagueTree(QTreeWidget):
         self.setDefaultDropAction(Qt.MoveAction)
         self.setSelectionMode(QAbstractItemView.SingleSelection)
         self.setDropIndicatorShown(True)
+
+    def set_country_flags(self, flags):
+        self.country_flags = flags
+        self.viewport().update()
+
+    def drawBranches(self, painter, rect, index):
+        super().drawBranches(painter, rect, index)
+        if not self.country_flags:
+            return
+        flag = self.country_flags.get(index.data(COUNTRY_ROLE))
+        width = min(rect.width(), self.indentation())
+        if flag is None or flag.width() > width:
+            return
+        # Paint in the leaf's last indentation slot before the normal item decoration.
+        left = rect.left() if self.isRightToLeft() else rect.right() + 1 - width
+        x = left + (width - flag.width()) // 2
+        y = rect.top() + (rect.height() - flag.height()) // 2
+        painter.drawPixmap(x, y, flag)
 
     def _remember_expansion(self, item):
         code = item.data(0, CONTINENT_ROLE)
@@ -611,6 +631,7 @@ class Leagues(BuilderPage):
         self.project.changed.connect(self.on_change(self.fill))
         self._countries = (None, None, {})        # (tables, {game league's regulation id: country})
         self._list_filtered = False
+        self._flag_source = None
 
     def confederation_logos(self):
         from .world_presentation import ConfederationLogosDialog
@@ -637,7 +658,7 @@ class Leagues(BuilderPage):
             self.fill()
 
     # ---- the list ----
-    def entries(self):
+    def entries(self, order=None):
         """[(key, continent, name, kind, payload)] in the order to show: kind "game" / "ours";
         key "g<competition id>" / "o<name>"; payload the game's row or the recipe's index"""
         P = self.project
@@ -660,7 +681,7 @@ class Leagues(BuilderPage):
                 out.append(("x%d" % gid, 0, name, "group", (gid, None, name, teams)))
         for i, L in enumerate(P.recipe["leagues"]):
             out.append(("o" + L["name"], P.confeds.get(L.get("country", ""), 0), L["name"], "ours", i))
-        order = LeagueOrder(P)
+        order = order if order is not None else LeagueOrder(P)
         return sorted(out, key=lambda e: order.key(e[0], e[1], order.country(self.country(e)),
                                                    self.division(e), e[2]))
 
@@ -702,6 +723,30 @@ class Leagues(BuilderPage):
             return matched[country]
 
         return matches
+
+    def load_country_flags(self, countries, custom):
+        game = self.app.game
+        base, world = self.project.base, self.project.recipe.get("world", "")
+        source = game, getattr(game, "sider_dir", ""), base, world, countries, custom
+        if source == self._flag_source:
+            return
+        self._flag_source = source
+        self.tree.set_country_flags({})
+        if not countries or not (custom or getattr(game, "folder", "")):
+            return
+
+        def ready(images):
+            if not isValid(self) or self._flag_source is not source:
+                return
+            flags = {}
+            for country, data in images.items():
+                preview = QPixmap()
+                if preview.loadFromData(data):
+                    flags[country] = preview.scaled(16, 11, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+            self.tree.set_country_flags(flags)
+
+        run_job(lambda _progress: gamecrest.country_flags(game, base, countries, world, custom),
+                ready, lambda _trace: None)
 
     def fill(self, places=True):
         """the list of leagues; places: the places table too and the league on the right shown
@@ -756,13 +801,19 @@ class Leagues(BuilderPage):
         stock = league_artwork.for_game(game)
         missing_logos = []
         game_edits = self.project.edits("leagues")
-        for e in self.entries():
+        order = LeagueOrder(self.project)
+        countries = {}
+        for e in self.entries(order):
             k, conf, name, kind, payload = e
+            country = self.country(e)
+            flag_country = order.country(country)
+            if flag_country:
+                countries[flag_country] = 0
             total += 1
             kinds[kind] = kinds.get(kind, 0) + 1
             if want == 1 and kind != "ours" or want == 2 and kind != "changed":
                 continue
-            if matches_country and q not in fold(name) and not matches_country(self.country(e)):
+            if matches_country and q not in fold(name) and not matches_country(country):
                 continue
             it = QTreeWidgetItem(["⠿  " + name, division_label(self.division(e), tags[kind][0])])
             it.setForeground(1, QBrush(QColor(tags[kind][1])))
@@ -771,6 +822,8 @@ class Leagues(BuilderPage):
             it.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable
                         | (Qt.ItemIsDragEnabled if kind != "group" else Qt.NoItemFlags))
             it.setData(0, ROLE, e)
+            if flag_country:
+                it.setData(0, COUNTRY_ROLE, flag_country)
             if kind == "ours":
                 pm = league_logo_preview(r["leagues"][payload], 20, directory, artwork)
             elif kind in ("game", "changed"):
@@ -810,6 +863,9 @@ class Leagues(BuilderPage):
         if top is not None:
             self.tree.verticalScrollBar().setValue(top)
         self.tree.blockSignals(False)
+        custom = {order.country(league.get("country")): league["flag"]
+                  for league in r["leagues"] if league.get("country") and league.get("flag")}
+        self.load_country_flags(countries, custom)
         if missing_logos:
             def show_original_logos():
                 for cid, item in missing_logos:
