@@ -841,9 +841,29 @@ class LeagueEditorTests(unittest.TestCase):
                     for bounds in (table, editor.custom, editor):
                         self.assertTrue(bounds.rect().contains(button.mapTo(bounds, button.rect().bottomRight())),
                                         (attribute, bounds.size(), button.mapTo(bounds, button.rect().bottomRight())))
-                self.assertFalse(table.grab().isNull())
+                for label in table.findChildren(QLabel):
+                    if label.isVisible():
+                        self.assertGreaterEqual(label.height(), label.heightForWidth(label.width()))
+                if attribute != "calendar_editor":
+                    column = d.forms[d.CUPS]
+                    for i in range(column.indexOf(editor) + 1, column.count()):
+                        item = column.itemAt(i)
+                        if not item.isEmpty():
+                            self.assertGreater(item.geometry().top(), editor.geometry().bottom())
+                            break
+                    divider = d.cup_form(d.finals_presentation_heading).itemAt(
+                        d.cup_form(d.finals_presentation_heading).getWidgetPosition(d.finals_presentation_heading)[0] - 1,
+                        UI.QFormLayout.ItemRole.SpanningRole).widget()
+                    self.assertGreater(divider.geometry().top(), editor.geometry().bottom())
+                button = editor.phase_buttons[phase]
+                scroll.ensureWidgetVisible(button)
+                qa.processEvents()
+                viewport = scroll.viewport()
+                hit = viewport.childAt(button.mapTo(viewport, button.rect().center()))
+                self.assertIs(hit, button)
+                self.assertFalse(viewport.grab().isNull())
 
-            for width, height in ((640, 385), (850, 640)):
+            for width, height in ((640, 385), (830, 470), (1010, 470)):
                 with self.subTest(attribute=attribute, width=width):
                     d.resize(width, height)
                     check_table()
@@ -851,6 +871,11 @@ class LeagueEditorTests(unittest.TestCase):
                         editor.phase_buttons[phase].click()
                         qa.processEvents()
                         self.assertTrue(editor.editor.isVisible())
+                        for date in editor.date_fields:
+                            scroll.ensureWidgetVisible(date)
+                            viewport = scroll.viewport()
+                            hit = viewport.childAt(date.mapTo(viewport, date.rect().center()))
+                            self.assertTrue(hit is date or hit is not None and date.isAncestorOf(hit))
                         editor.cancel_dates.click()
                         check_table()
                         self.assertEqual(editor.value(), saved)
@@ -872,6 +897,15 @@ class LeagueEditorTests(unittest.TestCase):
                     editor.mode.setCurrentIndex(1)
                     check_table()
                     saved = editor.value()
+            d.close()
+            qa.processEvents()
+            d = self.dialog(league)
+            d.show()
+            d.navigation.setCurrentRow(d.FORMAT if attribute == "calendar_editor" else d.CUPS)
+            editor = getattr(d, attribute)
+            scroll = d.stack.currentWidget()
+            editor.mode.setCurrentIndex(1)
+            check_table()
             d.close()
 
     def test_domestic_calendar_visibility_follows_unsaved_format_and_cups(self):
@@ -1099,19 +1133,21 @@ class LeagueEditorTests(unittest.TestCase):
 
     def test_domestic_cup_rows_follow_name_logo_schedule_order(self):
         d = self.dialog(self.league())
-        form = d.forms[d.CUPS]
+        column = d.forms[d.CUPS]
         for name, logo, schedule in (
             (d.cup_name, d.cup_logo, d.cup_calendar),
             (d.supercup_name, d.supercup_logo, d.supercup_calendar),
             (d.lcup_name, d.lcup_logo, d.lcup_days),
             (d.trophy_name, d.trophy_logo, d.trophy_days),
         ):
+            form = d.cup_form(name)
             position = form.getWidgetPosition(name)[0]
             labels = [label for label in schedule.mode.parentWidget().findChildren(QLabel)
                       if label.buddy() is schedule.mode]
             self.assertEqual([label.text() for label in labels], ["Cup dates"])
             self.assertEqual(form.getWidgetPosition(d.competition_logos[logo])[0], position + 1)
-            self.assertEqual(form.getWidgetPosition(schedule)[0], position + 2)
+            self.assertEqual(column.itemAt(column.indexOf(schedule) - 1).layout(), form)
+        form = d.cup_form(d.finals_presentation_heading)
         position = form.getWidgetPosition(d.finals_presentation_heading)[0]
         self.assertEqual(position, form.getWidgetPosition(d.fl27_note)[0] + 2)
 

@@ -1744,15 +1744,19 @@ class LeagueDialog(Dialog):
         self.navigation.setMaximumWidth(195)
         self.stack = QStackedWidget()
         self.forms = []
-        for section in self.SECTIONS:
+        for index, section in enumerate(self.SECTIONS):
             self.navigation.addItem(_(section))
             page = QWidget()
-            layout = QFormLayout(page)
-            layout.setRowWrapPolicy(QFormLayout.WrapLongRows)
-            layout.setFieldGrowthPolicy(QFormLayout.ExpandingFieldsGrow)
+            layout = QVBoxLayout(page) if index == self.CUPS else QFormLayout(page)
             layout.setContentsMargins(14, 10, 14, 12)
-            layout.setHorizontalSpacing(12)
-            layout.setVerticalSpacing(8)
+            if isinstance(layout, QFormLayout):
+                layout.setRowWrapPolicy(QFormLayout.WrapLongRows)
+                layout.setFieldGrowthPolicy(QFormLayout.ExpandingFieldsGrow)
+                layout.setHorizontalSpacing(12)
+                layout.setVerticalSpacing(8)
+            else:
+                layout.setSpacing(8)
+                layout.setAlignment(Qt.AlignTop)
             scroll = QScrollArea()
             scroll.setAccessibleName(_(section))
             scroll.setWidgetResizable(True)
@@ -2049,35 +2053,41 @@ class LeagueDialog(Dialog):
         self.playoff_preview.horizontalHeader().sectionResized.connect(self.fit_playoff_preview)
         pyramid.addRow(self.playoff_preview)
 
-        self.national_heading = self.heading(cups, "National cup")
+        # Place dynamic schedulers directly in the vertical section stack.
+        # Each form only aligns the labels and fields within its own cup.
+        self.cup_forms = []
+        national = self.add_cup_form(cups)
+        self.national_heading = self.heading(national, "National cup")
         self.national_admin = hint(_("The top division manages the national cup. Original game cups are managed by the game."))
-        cups.addRow(self.national_admin)
+        national.addRow(self.national_admin)
         self.cup = QCheckBox(_("Enable national cup"))
         self.cup.setChecked(bool(L.get("cup")))
         self.cup_name = QLineEdit(L.get("cup_name", ""))
         self.cup_name.setPlaceholderText(_("(the league's name + Cup)"))
         self.national_note = hint(_("Knockout cup for the top division and eligible lower divisions."))
-        cups.addRow(self.national_note)
-        cups.addRow(self.cup)
-        cups.addRow(_("Name"), self.cup_name)
-        cups.addRow(self.cup_calendar)
-        self.supercup_heading = self.heading(cups, "Super cup")
+        national.addRow(self.national_note)
+        national.addRow(self.cup)
+        national.addRow(_("Name"), self.cup_name)
+        cups.addWidget(self.cup_calendar)
+        self.cup_join = QCheckBox(_("Send the best clubs to the national cup"))
+        self.cup_join.setChecked(bool(L.get("cup_join")))
+        self.cup_join.setToolTip(_("Eligible third divisions can send clubs to the national cup, up to 44 in the field."))
+        cups.addWidget(self.cup_join)
+        super_cup = self.add_cup_form(cups)
+        self.supercup_heading = self.heading(super_cup, "Super cup")
         self.supercup = QCheckBox(_("Enable super cup"))
         self.supercup.setChecked(bool(L.get("supercup")))
         self.supercup_name = QLineEdit(L.get("supercup_name", ""))
         self.supercup_name.setPlaceholderText(_("(the league's name + Super Cup)"))
         self.supercup_note = hint(_("One match before the season between the league champion and national cup winner."))
-        cups.addRow(self.supercup_note)
+        super_cup.addRow(self.supercup_note)
         self.supercup_dependency = hint(_("Enable the national cup to use the super cup."))
-        cups.addRow(self.supercup_dependency)
-        cups.addRow(self.supercup)
-        cups.addRow(_("Name"), self.supercup_name)
-        cups.addRow(self.supercup_calendar)
-        self.cup_join = QCheckBox(_("Send the best clubs to the national cup"))
-        self.cup_join.setChecked(bool(L.get("cup_join")))
-        self.cup_join.setToolTip(_("Eligible third divisions can send clubs to the national cup, up to 44 in the field."))
-        cups.insertRow(cups.getWidgetPosition(self.supercup_heading)[0], self.cup_join)
-        self.lcup_heading = self.heading(cups, "League cup")
+        super_cup.addRow(self.supercup_dependency)
+        super_cup.addRow(self.supercup)
+        super_cup.addRow(_("Name"), self.supercup_name)
+        cups.addWidget(self.supercup_calendar)
+        league_cup = self.add_cup_form(cups)
+        self.lcup_heading = self.heading(league_cup, "League cup")
         self.lcup = QCheckBox(_("Enable league cup"))
         self.lcup.setChecked(bool(L.get("league_cup")))
         self.lcup_name = QLineEdit(L.get("league_cup_name", ""))
@@ -2087,11 +2097,12 @@ class LeagueDialog(Dialog):
         from .calendar_overrides import CupRoundDates
         self.lcup_days = CupRoundDates(L.get("league_cup_days"), B.LEAGUE_KO_DAYS, _("League cup"),
                                        lambda days: self.validate_cup_dates(days, _("League cup")))
-        cups.addRow(self.lcup_note)
-        cups.addRow(self.lcup)
-        cups.addRow(_("Name"), self.lcup_name)
-        cups.addRow(self.lcup_days)
-        self.trophy_heading = self.heading(cups, "Third cup")
+        league_cup.addRow(self.lcup_note)
+        league_cup.addRow(self.lcup)
+        league_cup.addRow(_("Name"), self.lcup_name)
+        cups.addWidget(self.lcup_days)
+        third_cup = self.add_cup_form(cups)
+        self.trophy_heading = self.heading(third_cup, "Third cup")
         self.trophy = QCheckBox(_("Enable third cup"))
         self.trophy.setChecked(bool(L.get("trophy")))
         self.trophy_name = QLineEdit(L.get("trophy_name", ""))
@@ -2099,22 +2110,23 @@ class LeagueDialog(Dialog):
         self.trophy_note = hint(_("August-season knockout for this lower division and the one below, up to 44 clubs."))
         self.trophy_days = CupRoundDates(L.get("trophy_days"), B.TROPHY_DAYS, _("Third cup"),
                                          lambda days: self.validate_cup_dates(days, _("Third cup")))
-        cups.addRow(self.trophy_note)
-        cups.addRow(self.trophy)
-        cups.addRow(_("Name"), self.trophy_name)
-        cups.addRow(self.trophy_days)
+        third_cup.addRow(self.trophy_note)
+        third_cup.addRow(self.trophy)
+        third_cup.addRow(_("Name"), self.trophy_name)
+        cups.addWidget(self.trophy_days)
         self.fl27_note = hint(_("Custom cup dates and the third cup require FL 2027."))
-        cups.addRow("", self.fl27_note)
+        finals = self.add_cup_form(cups)
+        finals.addRow("", self.fl27_note)
         divider = QFrame()
         divider.setFrameShape(QFrame.HLine)
         divider.setFixedHeight(1)
         divider.setStyleSheet("background: %s; border: none;" % theme.BORDER)
-        cups.addRow(divider)
-        self.finals_presentation_heading = self.heading(cups, "Finals presentation")
+        finals.addRow(divider)
+        self.finals_presentation_heading = self.heading(finals, "Finals presentation")
         # #155: the league's finals in the trophy ceremony, with the cinematics they are given
         self.cer = QCheckBox(_("the finals end in the trophy ceremony"))
         self.cer.setChecked(bool(L.get("ceremony")))
-        cups.addRow(_("Trophy ceremony"), row(self.cer, helpmark(
+        finals.addRow(_("Trophy ceremony"), row(self.cer, helpmark(
             "The league's finals end like a big final of the game, with the trophy and the celebration: the "
             "national cup's and the super cup's, the playoffs' finals (two groups of four) and the grand "
             "final, after its second leg. The game knows no final of a new league; this one borrows a final "
@@ -2135,17 +2147,17 @@ class LeagueDialog(Dialog):
             c.setCurrentIndex(max(0, c.findData(v)))
             self.cine[k] = c
         # one final a row: #174's sections are as wide as the dialog, no sideways scroll
-        cups.addRow(hint(_("Cinematics")))
-        cups.addRow(_("Cup"), row(self.cine["cup"], helpmark(
+        finals.addRow(hint(_("Cinematics")))
+        finals.addRow(_("Cup"), row(self.cine["cup"], helpmark(
             "The scenes of the league's finals -- the entrance, the stadium dressing, the trophy ceremony -- "
             "from a folder of the game's cinematics packs (SiderAddons\\content\\cinematics: LIB, UEFA Champions "
             "League F ...). The cup: its final; the super cup, the playoffs' finals and the grand final: every "
             "match. (the game's): the scenes the game gives it.")))
         for k, label in (("super_cup", "Super cup"), ("final_apertura", "Apertura final"),
                          ("final_clausura", "Clausura final"), ("grand_final", "Grand final")):
-            cups.addRow(_(label), row(self.cine[k]))
+            finals.addRow(_(label), row(self.cine[k]))
         self.cups_note = hint(_("Domestic cups require an eligible playable division."))
-        cups.addRow(self.cups_note)
+        finals.addRow(self.cups_note)
 
         self.heading(appearance, "League identity")
         self.logo = PictureField(L.get("logo"), 52, "Generated at build time", kept=built_logo(project, league),
@@ -2156,12 +2168,13 @@ class LeagueDialog(Dialog):
         appearance.addRow(_("Country flag"), self.flag)
         self.heading(appearance, "Competition graphics")
         self.competition_logos = {}
+        self.competition_logo_forms = {}
         self.logo_paths = {}
         for attr, key, label, form, after in (
-            ("cup_logo", "cup_logo", "National cup", cups, self.cup_name),
-            ("supercup_logo", "supercup_logo", "Super cup", cups, self.supercup_name),
-            ("lcup_logo", "league_cup_logo", "League cup", cups, self.lcup_name),
-            ("trophy_logo", "trophy_logo", "Third cup", cups, self.trophy_name),
+            ("cup_logo", "cup_logo", "National cup", national, self.cup_name),
+            ("supercup_logo", "supercup_logo", "Super cup", super_cup, self.supercup_name),
+            ("lcup_logo", "league_cup_logo", "League cup", league_cup, self.lcup_name),
+            ("trophy_logo", "trophy_logo", "Third cup", third_cup, self.trophy_name),
             ("po_logo", "playoff_logo", "Play-offs", pyramid, self.playoff_preview),
         ):
             self.logo_paths[key] = L.get(key)
@@ -2172,6 +2185,7 @@ class LeagueDialog(Dialog):
             field.preview_changed.connect(lambda other=duplicate: other.show_it(notify=False))
             duplicate.preview_changed.connect(lambda other=field: other.show_it(notify=False))
             self.competition_logos[field] = duplicate
+            self.competition_logo_forms[duplicate] = form
             setattr(self, attr, field)
 
         from ..pitch import FormationPick
@@ -3077,8 +3091,21 @@ class LeagueDialog(Dialog):
         table.setFixedHeight(table.horizontalHeader().sizeHint().height() + 2 * table.frameWidth()
                              + sum(table.rowHeight(r) for r in range(table.rowCount())))
 
+    def add_cup_form(self, column):
+        form = QFormLayout()
+        form.setContentsMargins(0, 0, 0, 0)
+        form.setRowWrapPolicy(QFormLayout.WrapLongRows)
+        form.setFieldGrowthPolicy(QFormLayout.ExpandingFieldsGrow)
+        form.setHorizontalSpacing(12)
+        form.setVerticalSpacing(8)
+        column.addLayout(form)
+        self.cup_forms.append(form)
+        return form
+
+    def cup_form(self, widget):
+        return next(form for form in self.cup_forms if form.getWidgetPosition(widget)[0] >= 0)
+
     def cup_state(self, *_args):
-        form = self.forms[self.CUPS]
         top = self.playable() and self.above.currentData() is None
         joins = self.playable() and self.joins_cup()
         third = self.playable() and self.fl27 and not top
@@ -3093,18 +3120,18 @@ class LeagueDialog(Dialog):
             ((self.cup, self.national_note, self.supercup_heading, self.supercup, self.supercup_note,
               self.lcup_heading, self.lcup, self.lcup_note), top),
             ((self.supercup_dependency,), top and not self.cup.isChecked()),
-            ((self.cup_join,), joins),
             ((self.trophy_heading, self.trophy, self.trophy_note), third),
             ((self.fl27_note,), self.playable() and not self.fl27),
             ((self.cups_note,), not self.playable()),
         ):
             for widget in widgets:
-                form.setRowVisible(widget, visible)
+                self.cup_form(widget).setRowVisible(widget, visible)
         for button, field in ((self.cup, self.cup_name), (self.supercup, self.supercup_name),
                               (self.lcup, self.lcup_name), (self.trophy, self.trophy_name)):
-            form.setRowVisible(field, button.isEnabled() and button.isChecked())
-        form.setRowVisible(self.lcup_days, top and self.fl27 and self.lcup.isChecked())
-        form.setRowVisible(self.trophy_days, third and self.trophy.isChecked())
+            self.cup_form(field).setRowVisible(field, button.isEnabled() and button.isChecked())
+        self.cup_join.setVisible(joins)
+        self.lcup_days.setVisible(top and self.fl27 and self.lcup.isChecked())
+        self.trophy_days.setVisible(third and self.trophy.isChecked())
         self.apertura_calendar_state()
         self.appearance_state()
         self.qualification_options()
@@ -3136,7 +3163,7 @@ class LeagueDialog(Dialog):
                 if duplicate.asset_active != active:
                     duplicate.asset_active = active
                     duplicate.show_it(notify=False)
-                form = duplicate.parentWidget().layout()
+                form = self.competition_logo_forms[duplicate]
                 form.setRowVisible(duplicate, contextual)
         self.update_configuration()
 
@@ -3276,7 +3303,7 @@ class LeagueDialog(Dialog):
              _("Enable both the national cup and super cup to set super cup dates.")),
         ):
             editor.set_phases(phases, reason if enabled else cup_note)
-            self.forms[self.CUPS].setRowVisible(editor, top or bool(editor.saved_overrides()))
+            editor.setVisible(top or bool(editor.saved_overrides()))
         self.ap_regular_note.setText(
             _("February to December requires one meeting per opponent, two play-off groups of four and a grand final.")
             if calendar else _("FL26 supports one meeting per opponent in each tournament.") if not self.fl27 else "")
