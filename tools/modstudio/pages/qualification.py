@@ -950,18 +950,16 @@ class QualificationEditor(QWidget):
                                  _("No editable rows. The game's inherited access is explained in How qualification works."))
         self.empty_state.setVisible(empty)
         self._mounting = False
-        self.mount_pre(source)
+        self.mount_pre(source, recipe)
         self.resize_table()
         self.refresh_summary(recipe)
 
-    def mount_pre(self, source):
-        """the league's places in a cup a preliminary round can take, a tick each (FL 2027)"""
-        rows = self.table.places() if self.table is not None and source.kind == "league" else []
-        key = ("qualification", "pre", source.draft_key[2])
-        cups = set(PRE_CUPS)
-        if Q.qualifying_cups(source.confederation, True):
-            cups.difference_update(Q.QUALIFYING_NAMES)
-        places = pre_places(rows, Q.state(self.recipe(), key)[0][1], cups) if self.fl27 else []
+    def mount_pre(self, source, recipe):
+        """Only the legacy generic CONCACAF cup still uses separate preliminary marks."""
+        self._legacy_pre = self.fl27 and source.kind == "league" and "concacaf" not in recipe
+        places = []
+        if self._legacy_pre:
+            places = pre_places(self.table.places(), Q.source_preliminary(source, recipe), {B.concacaf.TARGET})
         while self.pre_list.count() > len(places):
             widget = self.pre_list.takeAt(self.pre_list.count() - 1).widget()
             widget.hide()
@@ -994,8 +992,7 @@ class QualificationEditor(QWidget):
         saved = Q.state(self.owner.project.recipe, key)[0][1] or []
         current = Q.state(self.recipe(), key)[0][1] or []
         marks = pre_marks(self._pre, saved + current)
-        if Q.qualifying_cups(source.confederation, True):
-            marks = Q.merge_preliminary(current, marks, set(PRE_CUPS) - Q.QUALIFYING_NAMES.keys())
+        marks = Q.merge_preliminary(current, marks, {B.concacaf.TARGET})
         self.owner.set_qualification(key, (bool(marks), marks or None))
 
     def review_linked_association(self):
@@ -1074,8 +1071,8 @@ class QualificationEditor(QWidget):
                 self.owner.set_qualification_batch(changes)
         else:
             self.owner.set_qualification(source.draft_key, (True, rows))
-        if source.kind == "league":
-            self.mount_pre(source)
+        if self._legacy_pre:
+            self.mount_pre(source, self.recipe())
         if self.table.table.rowCount() != self._sized_rows:
             self.resize_table()
 

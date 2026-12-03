@@ -183,6 +183,25 @@ class QualificationDestinationsTest(unittest.TestCase):
         self.assertEqual(Q.source_preliminary(q.current_source(), editor.preview()), [[1, 13, 27]])
         self.assertEqual(app.project.league("North")["europe_pre"], [[1, 13, 27]])
 
+    def test_modern_concacaf_uses_destinations_and_keeps_legacy_marks(self):
+        recipe = data()
+        recipe["concacaf"] = {"version": 3, "champions_access": {
+            "round_one": [{"source": "North", "rank": 1}]}}
+        app, page, editor, q = T.page_for(recipe, 6)
+        self.addCleanup(page.close)
+        q.fl27 = True
+        table = T.choose(q, "league", "North")
+        self.assertTrue(q.pre_box.isHidden())
+        self.assertEqual(q.pre_list.count(), 0)
+        combo = row(table, 1)[1]
+        self.assertNotEqual(combo.findData(13), -1)
+        direct = combo.findData(Q.B.concacaf.ROUND_OF_16)
+        self.assertNotEqual(direct, -1)
+        combo.setCurrentIndex(direct)
+        self.assertEqual(Q.source_preliminary(q.current_source(), editor.preview()), [[1, 13, 27]])
+        T.apply(page)
+        self.assertEqual(app.project.league("North")["europe_pre"], [[1, 13, 27]])
+
     def test_saved_foreign_rows_and_their_preliminary_marks_survive(self):
         recipe = data()
         league = next(L for L in recipe["leagues"] if L["name"] == "Africa A")
