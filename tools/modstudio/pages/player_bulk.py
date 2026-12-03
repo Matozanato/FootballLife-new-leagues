@@ -1,16 +1,22 @@
 """Draft, validate and preview squad edits before the Players page changes the recipe."""
 from dataclasses import dataclass, field
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QEvent, Qt, Signal
+from PySide6.QtGui import QIcon, QPixmap
+from shiboken6 import isValid
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QHeaderView,
-                               QScrollArea, QSpinBox, QTabWidget, QTreeWidget,
+                               QLabel, QLineEdit, QListWidget, QListWidgetItem, QPushButton,
+                               QScrollArea, QSizePolicy, QTabWidget, QTreeWidget,
                                QTreeWidgetItem, QVBoxLayout, QWidget)
 
 import lbplayers as P
 import playeredit as E
+from .. import gamecrest, theme
 from ..i18n import _, tr
-from ..ui import hint, row, section
-from .players_workspace import AdaptiveGrid
+from ..pickers import search_text
+from ..pitch import Pitch
+from ..ui import hint, row, run_job, section
+from .players_workspace import AdaptiveGrid, position_colour, rating_colour
 
 BASICS = ("Nationality", "Age", "Height (cm)", "Weight (kg)", "Rating", "Stronger Foot",
           "Weak Foot Usage", "Weak Foot Accuracy", "Form", "Injury Resistance", "Playing Style")
@@ -223,120 +229,340 @@ def bulk_plan(targets, operations, nationality_ids, *, copy_registered=False):
     return plan
 
 
+class NationalityPicker(QPushButton):
+    """Choose an existing game country ID. Search never commits a value."""
+    changed = Signal()
+    flags_ready = Signal()
+
+    def __init__(self, countries, project):
+        super().__init__(_("Choose nationality"))
+        self.countries = sorted(countries.items(), key=lambda entry: (search_text(entry[1]), int(entry[0])))
+        self.project = project
+        self.country_id = None
+        self.flags = {}
+        self.loading_flags = False
+        self.flags_loaded = False
+        self.setAccessibleName(_("Nationality"))
+        self.clicked.connect(self.choose)
+
+    def currentData(self):
+        return self.country_id
+
+    def load_flags(self):
+        if self.flags_loaded or self.loading_flags or self.project is None:
+            return
+        project = self.project
+        game = getattr(getattr(project, "app", None), "game", None)
+        countries = {name: int(key) for key, name in self.countries}
+        recipe = project.recipe
+        world = recipe.get("world", "")
+        custom = {league.get("country"): league["flag"] for league in recipe["leagues"] if league.get("flag")}
+        self.loading_flags = True
+
+        def loaded(flags):
+            if not isValid(self):
+                return
+            self.loading_flags = False
+            self.flags_loaded = True
+            for name, data in flags.items():
+                pixmap = QPixmap()
+                if pixmap.loadFromData(data):
+                    self.flags[name] = QIcon(pixmap)
+            if self.country_id is not None:
+                self.setIcon(self.flags.get(dict(self.countries)[self.country_id], QIcon()))
+            self.flags_ready.emit()
+
+        base = project.base
+        run_job(lambda _progress: gamecrest.country_flags(game, base, countries, world, custom),
+                loaded, lambda _trace: loaded({}))
+
+    def choose(self):
+        dialog = NationalityDialog(self)
+        self.flags_ready.connect(dialog.update_flags)
+        self.load_flags()
+        if dialog.exec() == QDialog.Accepted:
+            item = dialog.results.currentItem()
+            self.country_id = item.data(Qt.UserRole)
+            self.setText(item.text())
+            self.setToolTip(item.text())
+            self.setIcon(item.icon())
+            self.changed.emit()
+        dialog.deleteLater()
+
+
+class NationalityDialog(QDialog):
+    def __init__(self, picker):
+        super().__init__(picker)
+        self.picker = picker
+        self.setObjectName("adddialog")
+        self.setWindowTitle(_("Choose nationality"))
+        layout = QVBoxLayout(self)
+        self.search = QLineEdit()
+        self.search.setPlaceholderText(_("Find a country"))
+        self.search.setAccessibleName(self.search.placeholderText())
+        self.search.installEventFilter(self)
+        layout.addWidget(self.search)
+        self.results = QListWidget()
+        self.results.setAccessibleName(_("Nationality"))
+        layout.addWidget(self.results, 1)
+        buttons = QDialogButtonBox(QDialogButtonBox.Cancel)
+        self.choose_button = buttons.addButton(QDialogButtonBox.Ok)
+        self.choose_button.setAutoDefault(False)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+        self.results.currentItemChanged.connect(lambda item, _old: self.choose_button.setEnabled(item is not None))
+        self.results.itemActivated.connect(lambda _item: self.accept())
+        self.search.textChanged.connect(self.filter_countries)
+        self.search.returnPressed.connect(self.accept)
+        self.filter_countries()
+        self.search.setFocus()
+        self.resize(340, 400)
+
+    def filter_countries(self):
+        query = search_text(self.search.text().strip())
+        self.results.clear()
+        selected = None
+        for key, name in self.picker.countries:
+            if query in search_text(name):
+                item = QListWidgetItem(self.picker.flags.get(name, QIcon()), name)
+                item.setData(Qt.UserRole, key)
+                self.results.addItem(item)
+                if key == self.picker.country_id:
+                    selected = item
+        self.results.setCurrentItem(selected or self.results.item(0))
+        self.choose_button.setEnabled(self.results.currentItem() is not None)
+
+    def update_flags(self):
+        for index in range(self.results.count()):
+            item = self.results.item(index)
+            item.setIcon(self.picker.flags.get(item.text(), QIcon()))
+
+    def eventFilter(self, watched, event):
+        if watched is self.search and event.type() == QEvent.KeyPress and event.key() in (Qt.Key_Up, Qt.Key_Down):
+            step = 1 if event.key() == Qt.Key_Down else -1
+            index = min(self.results.count() - 1, max(0, self.results.currentRow() + step))
+            self.results.setCurrentRow(index)
+            return True
+        return super().eventFilter(watched, event)
+
+    def accept(self):
+        if self.results.currentItem() is not None:
+            super().accept()
+
+
 class BulkPlayerEditor(QWidget):
     preview = Signal()
     canceled = Signal()
 
-    def __init__(self, countries, ability_groups, skill_groups):
+    def __init__(self, countries, ability_groups, skill_groups, position_places, project=None):
         super().__init__()
         self.countries = {str(key): name for key, name in countries}
         self.controls = {}
+        self.active_basics = {}
+        self.bounds = {}
+        self.selected_count = 0
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(6)
-        layout.addWidget(section("Bulk edit"))
         self.selection = hint("")
-        layout.addWidget(self.selection)
+        self.selection.setWordWrap(False)
+        layout.addWidget(row(section("Bulk edit"), "stretch", self.selection, stretch=False))
         self.tabs = QTabWidget()
         layout.addWidget(self.tabs, 1)
 
-        basics = QFormLayout()
-        for key in BASICS:
-            if key in ("Nationality", "Stronger Foot"):
-                choices = countries if key == "Nationality" else [("Right", _("Right")), ("Left", _("Left"))]
-                basics.addRow(_(key), self.choice(key, [(name, str(value)) for value, name in choices]))
-            else:
-                basics.addRow(_(key), self.number(key, (40, 99) if key == "Rating" else E.LIMITS[key]))
-        self.add_tab("Basics", basics)
+        self.nationality = NationalityPicker(self.countries, project)
+        self.nationality.changed.connect(self.validate_draft)
+        self.add_tab("Basics", self.group_grid((
+            ("Position & performance", ("Rating", "Form", "Playing Style")),
+            ("Personal information", ("Nationality", "Age", "Height (cm)", "Weight (kg)")),
+            ("Foot & fitness", ("Stronger Foot", "Weak Foot Usage", "Weak Foot Accuracy", "Injury Resistance")),
+        ), self.basic_field, 205), _("Check a field to edit it. Unchecked fields keep each player's value."))
 
-        positions = QFormLayout()
+        self.position_pitch = Pitch()
+        self.position_pitch.setFixedHeight(250)
+        self.position_pitch.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.position_places = position_places
+        positions = [self.labelled(name, self.choice(name, [(_("Set A"), "2"), (_("Set B"), "1"), (_("Unavailable"), "0")],
+                                                     keep="Keep")) for name in E.POSITIONS]
+        self.add_tab("Positions", AdaptiveGrid((self.position_pitch, AdaptiveGrid(positions, 125)), 280, max_columns=2),
+                     _("The pitch shows pending edits only. A is natural, B is playable and - is unavailable."))
         for name in E.POSITIONS:
-            positions.addRow(_(name), self.choice(name, [("A", "2"), ("B", "1"), (_("Unavailable"), "0")]))
-        self.add_tab("Positions", positions)
+            self.controls[name][0].currentIndexChanged.connect(self.update_pitch)
+        self.update_pitch()
 
-        abilities = QVBoxLayout()
-        abilities.addWidget(hint(_("Rating is applied before individual ability adjustments.")))
-        abilities.addWidget(self.group_grid(ability_groups, lambda key: self.number(key, E.LIMITS[key], relative=True)))
-        abilities.addStretch(1)
-        self.add_tab("Abilities", abilities)
-
-        skills = QVBoxLayout()
         groups = [(title, names.split("|")) for title, names in skill_groups]
-        skills.addWidget(self.group_grid(groups, lambda key: self.choice(key, [(_("Add"), "1"), (_("Remove"), "0")])))
-        skills.addStretch(1)
-        self.add_tab("Skills", skills)
+        self.add_tab("Skills", self.group_grid(groups, lambda key: self.labelled(
+            key, self.choice(key, [(_("Add"), "1"), (_("Remove"), "0")], keep="Keep")), 220))
+        self.add_tab("Abilities", self.group_grid(ability_groups, self.ability_field, 240),
+                     _("Rating is applied before individual ability adjustments."))
 
+        self.feedback = hint("")
+        self.feedback.setStyleSheet("color: " + theme.DANGER)
+        layout.addWidget(self.feedback)
         buttons = QDialogButtonBox(QDialogButtonBox.Cancel)
-        preview = buttons.addButton(_("Preview changes"), QDialogButtonBox.ActionRole)
-        preview.clicked.connect(self.preview.emit)
+        self.preview_button = buttons.addButton(_("Preview changes"), QDialogButtonBox.ActionRole)
+        self.preview_button.clicked.connect(self.preview.emit)
         buttons.rejected.connect(self.canceled.emit)
         layout.addWidget(buttons)
+        self.validate_draft()
 
     def set_selection(self, count, hidden):
+        self.selected_count = count
         self.selection.setText(_("%(selected)d selected · %(hidden)d hidden") % {"selected": count, "hidden": hidden})
+        self.validate_draft()
 
-    def add_tab(self, title, layout):
+    def add_tab(self, title, content, note=None):
         body = QWidget()
-        body.setLayout(layout)
+        layout = QVBoxLayout(body)
+        layout.setContentsMargins(8, 6, 8, 6)
+        layout.setSpacing(5)
+        if note:
+            layout.addWidget(hint(note))
+        layout.addWidget(content)
+        layout.addStretch(1)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setWidget(body)
         scroll.setFrameShape(QScrollArea.NoFrame)
         self.tabs.addTab(scroll, _(title))
 
-    def group_grid(self, groups, make):
+    @staticmethod
+    def group_grid(groups, make, width):
         cards = []
         for title, names in groups:
             card = QWidget()
             column = QVBoxLayout(card)
             column.setContentsMargins(0, 0, 0, 0)
-            column.addWidget(section(title))
-            form = QFormLayout()
-            form.setRowWrapPolicy(QFormLayout.WrapLongRows)
-            for key in names:
-                form.addRow(_(key), make(key))
-            column.addLayout(form)
+            column.setSpacing(3)
+            heading = section(title)
+            heading.setStyleSheet("border-bottom: 1px solid " + theme.BORDER)
+            column.addWidget(heading)
+            for name in names:
+                column.addWidget(make(name))
             cards.append(card)
-        return AdaptiveGrid(cards, 265)
+        return AdaptiveGrid(cards, width)
 
-    def choice(self, key, choices):
+    @staticmethod
+    def labelled(key, widget):
+        caption = QLabel(_(key))
+        caption.setWordWrap(True)
+        caption.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        caption.setBuddy(widget)
+        return row(caption, widget, stretch=False)
+
+    def choice(self, key, choices, keep="Unchanged"):
         combo = QComboBox()
-        combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
-        combo.setMinimumContentsLength(13)
-        combo.addItem(_("Unchanged"), None)
+        combo.setAccessibleName(_(key))
+        combo.setSizeAdjustPolicy(QComboBox.AdjustToContents)
+        combo.addItem(_(keep), None)
         for text, value in choices:
             combo.addItem(text, value)
         self.controls[key] = combo, None
+
+        def changed():
+            value = combo.currentData()
+            combo.setStyleSheet("" if value is None else "color: " + (theme.DANGER if value == "0" else theme.ACCENT))
+            self.validate_draft()
+
+        combo.currentIndexChanged.connect(changed)
         return combo
 
-    def number(self, key, bounds, *, relative=False):
-        choices = [(_("Set value"), "set")]
-        if relative:
-            choices += [(_("Increase by"), "increase"), (_("Decrease by"), "decrease")]
-        combo = self.choice(key, choices)
-        spin = QSpinBox()
-        spin.setFixedWidth(69)
+    def number(self, key, bounds):
+        field = QLineEdit()
+        field.setFixedWidth(65)
+        field.setAccessibleName(_(key))
+        field.setInputMethodHints(Qt.ImhDigitsOnly)
+        field.setAlignment(Qt.AlignRight)
+        self.bounds[key] = bounds
+        field.textChanged.connect(self.validate_draft)
+        return field
 
-        def update():
-            mode = combo.currentData()
-            lo, hi = bounds
-            spin.setRange(0, hi - lo) if mode in ("increase", "decrease") else spin.setRange(lo, hi)
-            spin.setEnabled(mode is not None)
+    def basic_field(self, key):
+        active = QCheckBox(_(key).replace("&", "&&"))
+        self.active_basics[key] = active
+        if key == "Nationality":
+            field = self.nationality
+            field.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+        elif key == "Stronger Foot":
+            field = self.choice(key, [(_("Right"), "Right"), (_("Left"), "Left")], keep="Choose a value")
+        else:
+            field = self.number(key, (40, 99) if key == "Rating" else E.LIMITS[key])
+        field.setEnabled(False)
+        self.controls[key] = field, None
+        active.toggled.connect(field.setEnabled)
+        active.toggled.connect(self.validate_draft)
+        return row(active, field, stretch=False)
 
-        combo.currentIndexChanged.connect(update)
-        update()
-        self.controls[key] = combo, spin
-        return row(combo, spin, stretch=False)
+    def ability_field(self, key):
+        mode = self.choice(key, [(_("Set"), "set"), (_("Increase"), "increase"), (_("Decrease"), "decrease")])
+        value = self.number(key, E.LIMITS[key])
+        self.controls[key] = mode, value
+        value.hide()
+
+        def changed():
+            value.clear()
+            value.setVisible(mode.currentData() is not None)
+            self.validate_draft()
+
+        mode.currentIndexChanged.connect(changed)
+        field = QWidget()
+        form = QFormLayout(field)
+        form.setContentsMargins(0, 0, 0, 0)
+        form.setSpacing(3)
+        form.setRowWrapPolicy(QFormLayout.WrapLongRows)
+        form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
+        label = QLabel(_(key))
+        label.setBuddy(mode)
+        form.addRow(label, row(mode, value, stretch=False))
+        return field
+
+    def update_pitch(self, *_args):
+        levels = [self.controls[pos][0].currentData() for pos in E.POSITIONS]
+        colours = {i: {None: "#A5AEB7", "0": "#DC999E", "1": "#E7BE73", "2": "#8CC9A3"}[level]
+                   for i, level in enumerate(levels)}
+        markers = {i: "" if level is None else FAMILIARITY[int(level)] for i, level in enumerate(levels)}
+        label_colours = {i: position_colour(pos) for i, pos in enumerate(E.POSITIONS)}
+        self.position_pitch.show_places(self.position_places, colours=colours, markers=markers, label_colours=label_colours)
+
+    def read_draft(self):
+        result, problems = {}, []
+        for key, (control, amount) in self.controls.items():
+            if key in self.active_basics and not self.active_basics[key].isChecked():
+                continue
+            choice = control.text().strip() if isinstance(control, QLineEdit) else control.currentData()
+            if key not in self.active_basics and choice is None:
+                continue
+            value = amount.text().strip() if amount is not None else choice
+            if key in self.bounds:
+                lo, hi = self.bounds[key]
+                if choice in ("increase", "decrease"):
+                    lo, hi = 0, hi - lo
+                valid = bool(value) and value.isascii() and value.isdecimal() and len(value) <= 3 and lo <= int(value) <= hi
+                if not valid:
+                    problems.append(_("Enter a value from %(min)d to %(max)d for %(field)s.") %
+                                    {"min": lo, "max": hi, "field": _(key)})
+                else:
+                    value = int(value)
+                if amount is not None:
+                    colour = rating_colour(value) if valid and choice == "set" else theme.TEXT if valid else theme.DANGER
+                    style = "color: " + colour
+                    if amount.styleSheet() != style:
+                        amount.setStyleSheet(style)
+            elif value is None:
+                problems.append(_("Choose a value for %s.") % _(key))
+            result[key] = (choice if amount is not None else "set", value)
+        return result, problems
+
+    def validate_draft(self, *_args):
+        result, problems = self.read_draft()
+        self.feedback.setText(problems[0] if problems else "")
+        self.feedback.setVisible(bool(problems))
+        self.preview_button.setEnabled(self.selected_count > 0 and bool(result) and not problems)
 
     def operations(self):
-        result = {}
-        for key, (combo, spin) in self.controls.items():
-            choice = combo.currentData()
-            if choice is not None:
-                if spin is not None:
-                    spin.interpretText()
-                result[key] = (choice, spin.value()) if spin is not None else ("set", choice)
-        return result
+        result, problems = self.read_draft()
+        return None if problems else result
 
 
 def bulk_preview(parent, plan, countries, summary=""):

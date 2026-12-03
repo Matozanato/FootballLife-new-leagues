@@ -1600,7 +1600,8 @@ class Players(BuilderPage):
         if len(self.selected_refs) < 2 or not self.club or self.bulk_editor is not None:
             return
         self.fill_countries()
-        self.bulk_editor = BulkPlayerEditor(getattr(self, "_country_choices", ()), ABILITIES, SKILLS)
+        self.bulk_editor = BulkPlayerEditor(getattr(self, "_country_choices", ()), ABILITIES, SKILLS,
+                                            POSITION_PLACES, self.project)
         self.bulk_editor.preview.connect(self.preview_bulk)
         self.bulk_editor.canceled.connect(self.close_bulk)
         self.workspace.addWidget(self.bulk_editor)
@@ -1644,8 +1645,8 @@ class Players(BuilderPage):
 
     def preview_bulk(self):
         editor = self.bulk_editor
-        if editor is not None:
-            self.preview_attributes(editor.operations(), editor.countries, parent=editor)
+        if editor is not None and (operations := editor.operations()):
+            self.preview_attributes(operations, editor.countries, parent=editor)
 
     def preview_attributes(self, operations, countries, *, parent, selection=None, summary="", copy_registered=False):
         selection = selection or self.squad_selection()

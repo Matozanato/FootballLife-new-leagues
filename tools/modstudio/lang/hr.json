@@ -1,5 +1,18 @@
 {
  "text": {
+  "Choose nationality": "Odaberi državljanstvo",
+  "Find a country": "Pronađi državu",
+  "Check a field to edit it. Unchecked fields keep each player's value.": "Označite polje za uređivanje. Neoznačena polja zadržavaju vrijednost svakog igrača.",
+  "The pitch shows pending edits only. A is natural, B is playable and - is unavailable.": "Teren prikazuje samo izmjene na čekanju. A označava prirodnu poziciju, B moguću poziciju, a - nedostupnu poziciju.",
+  "Keep": "Zadrži",
+  "Set A": "Postavi A",
+  "Set B": "Postavi B",
+  "Set": "Postavi",
+  "Increase": "Povećaj",
+  "Decrease": "Smanji",
+  "Choose a value": "Odaberi vrijednost",
+  "Enter a value from %(min)d to %(max)d for %(field)s.": "Unesite vrijednost od %(min)d do %(max)d za %(field)s.",
+  "Choose a value for %s.": "Odaberite vrijednost za %s.",
   "%d direct": "%d izravno",
   "%d via play-off": "%d kroz doigravanje",
   "Promotion": "Napredovanje",

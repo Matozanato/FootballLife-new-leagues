@@ -1,5 +1,18 @@
 {
  "text": {
+  "Choose nationality": "Escolher nacionalidade",
+  "Find a country": "Encontrar um país",
+  "Check a field to edit it. Unchecked fields keep each player's value.": "Marque um campo para editá-lo. Os campos desmarcados mantêm o valor de cada jogador.",
+  "The pitch shows pending edits only. A is natural, B is playable and - is unavailable.": "O campo mostra apenas as alterações pendentes. A indica posição natural, B indica posição possível e - indica posição indisponível.",
+  "Keep": "Manter",
+  "Set A": "Definir A",
+  "Set B": "Definir B",
+  "Set": "Definir",
+  "Increase": "Aumentar",
+  "Decrease": "Reduzir",
+  "Choose a value": "Escolher um valor",
+  "Enter a value from %(min)d to %(max)d for %(field)s.": "Informe um valor de %(min)d a %(max)d para %(field)s.",
+  "Choose a value for %s.": "Escolha um valor para %s.",
   "%d direct": "%d diretas",
   "%d via play-off": "%d via repescagem",
   "Promotion": "Acesso",
