@@ -915,10 +915,11 @@ class Leagues(BuilderPage):
         plan = built_plan(self.app.game, r.get("world"), then=self.plan_read)
         b = built_league(self.app.game, r.get("world"), L, plan or {})
         self.o_name.setText(L["name"])
+        qualification = europe_text(L, is_27(self.app.game), recipe=r, conf=P.confeds.get(L.get("country")))
         vals = {"Country": L.get("country", ""), "Clubs": str(L.get("clubs", "")), "Format": fmt_text(L),
                 "Division": ("%d  (%s)" % (t, div)) if t else div,
                 "Up / down": updown_text(r, L, names),
-                "Europe": europe_text(L, is_27(self.app.game)) or "—",
+                "Europe": qualification or "—",
                 "League ID": str(b["cid"]) if b.get("cid") is not None else
                 (_("not built yet") if plan else "—")}
         # B54: a group of clubs in no league (plan["others"], e.g. Other Africa teams) never gets a

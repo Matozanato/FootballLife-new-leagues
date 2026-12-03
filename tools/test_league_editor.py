@@ -58,6 +58,47 @@ class LeagueEditorTests(unittest.TestCase):
         self.assertEqual(d.configuration[d.QUALIFICATION].text(), "Champions League (2)  \u00b7  Europa League (1)")
         self.assertIn("matchdays", d.configuration[d.FORMAT].text())
 
+    def test_concacaf_places_in_both_league_summaries(self):
+        league = self.league(country="Honduras", cup=True, europe=[[4, 13]])
+        name = league["name"]
+        self.project.countries.append("Honduras")
+        self.project.confeds["Honduras"] = 6
+        self.project.recipe["leagues"] = [league]
+        game = SimpleNamespace(folder="", ok=lambda: False)
+        app = SimpleNamespace(project=self.project, game=game, page=lambda _page: None)
+        page = league_page.Leagues(app)
+        self.addCleanup(page.close)
+        summary = page.o_rows["Europe"]
+
+        for version in (2, 3):
+            with self.subTest(version=version):
+                self.project.recipe["concacaf"] = {
+                    "version": version, "modules": {"central_american_cup": True},
+                    "champions_access": {
+                        "round_of_16": [{"source": name, "rank": 2}],
+                        "round_one": [{"source": "cup:" + name, "rank": 1}]},
+                    "regional_access": {
+                        "central_american_cup": [{"source": name, "places" if version == 2 else "rank": 1}]}}
+                before = deepcopy(self.project.recipe)
+                page.show_ours(0)
+                d = self.dialog(league)
+                for value in (summary.text(), d.configuration[d.QUALIFICATION].text()):
+                    self.assertIn("Position 2: CONCACAF Champions Cup (Round of 16)", value)
+                    self.assertIn("Cup winner: CONCACAF Champions Cup (Round One)", value)
+                    self.assertIn("Position 1: CONCACAF Central American Cup", value)
+                    self.assertNotIn("4 CONCACAF", value)
+                d.name.setText("Renamed draft")
+                self.assertIn("Round of 16", d.configuration[d.QUALIFICATION].text())
+                d.cup.setChecked(False)
+                self.assertNotIn("Cup winner:", d.configuration[d.QUALIFICATION].text())
+                self.assertEqual(self.project.recipe, before)
+
+        self.project.recipe.pop("concacaf")
+        page.show_ours(0)
+        self.assertEqual(summary.text(), "4 CONCACAF")
+        d = self.dialog(league, fl27=False)
+        self.assertIn("CONCACAF Champions Cup (1)", d.configuration[d.QUALIFICATION].text())
+
     def test_logo_pick_and_clear_update_both_sections(self):
         parent = self.league()
         self.project.recipe["leagues"] = [parent]

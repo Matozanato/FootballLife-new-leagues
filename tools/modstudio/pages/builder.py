@@ -359,14 +359,15 @@ def apply_league_removal(project, changes):
     project.touch(separate_undo=True)
 
 
-def europe_text(L, fl27=False):
+def europe_text(L, fl27=False, *, recipe=None, conf=None):
     marks = Q.preliminary_index(L.get("europe_pre")) if fl27 else {}
     parts = []
-    for pos, comp in sorted(L.get("europe") or [], key=lambda e: (int(e[0]) == B.CUP_WINNER, e[0])):
+    rows, concacaf = Q.league_concacaf_summary(recipe or {}, L, conf, L.get("europe") or [])
+    for pos, comp in sorted(rows, key=lambda e: (int(e[0]) == B.CUP_WINNER, e[0])):
         destination = Q.qualify_destination(int(pos), int(comp), marks)
         label = _(Q.QUALIFYING_NAMES[destination[0]]) if isinstance(destination, tuple) else SHORT.get(comp, comp)
         parts.append("%s %s" % (_("cup winner") if int(pos) == B.CUP_WINNER else pos, label))
-    return ", ".join(parts)
+    return ", ".join(parts + concacaf)
 
 
 def world_dir(g, world):
@@ -2349,7 +2350,13 @@ class LeagueDialog(Dialog):
         ) if path]
         competition_names = dict(fl26world.COMPETITIONS)
         places = Counter()
-        for _position, destination in self.europe.places():
+        country = self.country_name()
+        source = dict(name=(self.orig or {}).get("name", ""),
+                      country=country, clubs=self.clubs.value(), cup=self.cup.isChecked(),
+                      above=self.above.currentData(), exhibition=not playable)
+        rows, concacaf = Q.league_concacaf_summary(
+            self.project.recipe, source, self.project.confeds.get(country), self.europe.places())
+        for _position, destination in rows:
             competition = fl26world.PLAYOFFS[destination][0] if destination in fl26world.PLAYOFFS else destination
             if competition == 4:
                 competition = 3
@@ -2360,7 +2367,7 @@ class LeagueDialog(Dialog):
         values = (
             dot.join(format_parts), dot.join(movement) or _("None"), dot.join(cups) or _("None"),
             dot.join(artwork) or _("Default"), self.formation.display_name() if self.formation.value() else _("Automatic"),
-            dot.join("%s (%d)" % (name, count) for name, count in places.items()) or _("None"),
+            dot.join(["%s (%d)" % (name, count) for name, count in places.items()] + concacaf) or _("None"),
         )
         for index, value in zip(self.configuration, values):
             self.configuration[index].setText(value)

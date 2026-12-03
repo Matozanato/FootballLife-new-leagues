@@ -309,7 +309,7 @@ def read_concacaf(recipe):
     return B.concacaf.integration_draft(recipe)
 
 
-def concacaf_destinations(recipe, source=None):
+def concacaf_destinations(recipe, source=None, *, include_inactive=False):
     config = read_concacaf(recipe)
     if source and (source.kind == "association" or source.confederation != 6):
         return []
@@ -320,7 +320,8 @@ def concacaf_destinations(recipe, source=None):
                     (B.concacaf.TARGET, _("%s (Round One)") % name)])
     for number in (-15, -13):
         key = B.concacaf.ACCESS_TARGETS[number]
-        if config["modules"][key] and (not source or B.concacaf.region(source.country) == B.concacaf.PATH_REGION[key]):
+        if include_inactive or (config["modules"][key] and
+                                (not source or B.concacaf.region(source.country) == B.concacaf.PATH_REGION[key])):
             choices.append((number, aliases.get(str(number)) or B.concacaf.CUP_NAMES[number]))
     return choices
 
@@ -337,6 +338,24 @@ def concacaf_rows(source, recipe):
             elif source.cup and ref == "cup:" + str(source.key):
                 rows.append([0, target])
     return rows
+
+
+def league_concacaf_summary(recipe, league, conf, local_rows):
+    """Keep the local draft rows and show the access assigned through Qualification."""
+    if conf != 6 or not eligible(league) or (recipe.get("concacaf") or {}).get("version") not in (2, 3):
+        return local_rows, []
+    source = Source("league", league["name"], league["name"], league.get("country", ""),
+                    conf, int(league.get("clubs") or 0), bool(league.get("cup")))
+    view = QualificationView(recipe)
+    rows = concacaf_rows(source, view)
+    names = dict(concacaf_destinations(view, source, include_inactive=True)) if rows else {}
+    places = []
+    for position, target in sorted(rows, key=lambda row: (row[0] == B.CUP_WINNER, row[0])):
+        label = _("Cup winner") if position == B.CUP_WINNER else _("Position %d") % position
+        places.append(f"{label}: {_(names[target])}")
+    # Integrated worlds take these destinations from access, even if a legacy row survived.
+    return [row for row in local_rows
+            if (pair := place_key(row)) is None or pair[1] not in B.concacaf.ACCESS_TARGETS], places
 
 
 def concacaf_changes(source, recipe, rows):
