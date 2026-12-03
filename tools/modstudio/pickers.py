@@ -47,6 +47,8 @@ class LeagueChoice:
     original: bool = False
     special: bool = False
     former_keys: tuple = ()
+    competition_id: int | None = None
+    logo: str | None = None
 
 
 @dataclass(frozen=True)
@@ -573,6 +575,10 @@ class LeaguePicker(PopupPicker):
         self.flag_request = None
         self.flag_source = None
         self.logo_source = None
+        self.choices_by_key = {}
+        self.original_logos = {}
+        self.pending_original_logos = set()
+        self.currentIndexChanged.connect(self.refresh_logos)
         self.previous = self.arrow(Qt.LeftArrow, "Previous league", -1)
         self.following = self.arrow(Qt.RightArrow, "Next league", 1)
         self.currentIndexChanged.connect(self.update_arrows)
@@ -583,6 +589,7 @@ class LeaguePicker(PopupPicker):
         keep = self.currentData() if selected is None else selected
         if keep is not None and not any(entry.key == keep for entry in entries):
             keep = next((entry.key for entry in entries if keep in entry.former_keys), keep)
+        self.choices_by_key = {entry.key: entry for entry in entries}
         super().set_choices(entries, keep)
 
     def arrow(self, direction, label, delta):
@@ -638,25 +645,77 @@ class LeaguePicker(PopupPicker):
             self.flag_request = None
             self.panel.set_flags({})
             self.flag_source = source
+        self.refresh_logos()
 
-    def refresh_logos(self):
-        if not isValid(self) or not self.popup.isVisible() or self.logo_source is None:
+    def refresh_logos(self, *_args):
+        if not isValid(self) or self.logo_source is None:
             return
-        from .pages.builder import built_league_index, built_plan, league_logo_preview, world_dir
+        from .pages.builder import built_league_index, built_plan, league_logo_preview, pixmap, world_dir, world_logo
 
         game, project = self.logo_source
         world = project.recipe.get("world")
-        plan = built_plan(game, world, then=self.refresh_logos) if hasattr(game, "ok") else None
+        opened = self.popup.isVisible()
+        selected = self.choices_by_key.get(self.currentData())
+        directory = world_dir(game, world) if hasattr(game, "ok") else ""
+        selected_league = project.league(selected.name) if selected and not selected.original else None
+        local_preview = pixmap(selected_league.get("logo"), 20) if selected_league else None
+        plan = None
+        if directory and (opened or selected_league and not local_preview):
+            plan = built_plan(game, world, then=self.refresh_logos)
         index = built_league_index(plan)
-        directory = world_dir(game, world) if index else ""
-        leagues = {league["name"]: league for league in project.recipe["leagues"]}
+        leagues = {league["name"]: league for league in project.recipe["leagues"]} if opened else {}
 
         def logo_for(entry):
-            league = leagues.get(entry.name) if not entry.original else None
-            preview = league_logo_preview(league, 20, directory, index) if league else None
+            if entry.special:
+                return QIcon()
+            if entry.original:
+                cid = entry.competition_id
+                if cid is None:
+                    return QIcon()
+                preview = pixmap(entry.logo, 20) or pixmap(world_logo(directory, cid), 20)
+                if not preview:
+                    key = getattr(game, "folder", ""), cid
+                    return self.original_logos.get(key, QIcon())
+            else:
+                league = leagues.get(entry.name) if opened else selected_league
+                preview = league_logo_preview(league, 20, directory, index) if league else None
             return QIcon(preview) if preview else QIcon()
 
-        self.panel.set_logos(logo_for)
+        if opened:
+            self.panel.set_logos(logo_for)
+        if selected is not None:
+            icon = logo_for(selected)
+            self.setItemIcon(self.currentIndex(), icon)
+            if icon.isNull() and selected.original and selected.competition_id is not None:
+                self.load_original_logo(game, selected.competition_id)
+
+    def load_original_logo(self, game, cid):
+        import flpaths
+        import lbassets
+
+        folder = getattr(game, "folder", "")
+        key = folder, cid
+        if not folder or folder != flpaths.GAME_DIR or key in self.original_logos or key in self.pending_original_logos:
+            return
+        self.pending_original_logos.add(key)
+
+        def read(_progress):
+            if flpaths.GAME_DIR != folder:
+                return None
+            variants = lbassets.game_emblem_files(cid)
+            return variants.get("_l") or variants.get("_ll") or next(iter(variants.values()), None)
+
+        def ready(data):
+            if not isValid(self):
+                return
+            self.pending_original_logos.discard(key)
+            preview = QPixmap()
+            if data and preview.loadFromData(data):
+                preview = preview.scaled(20, 20, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+            self.original_logos[key] = QIcon(preview)
+            self.refresh_logos()
+
+        run_job(read, ready, lambda _trace: ready(None))
 
     def showPopup(self):
         super().showPopup()

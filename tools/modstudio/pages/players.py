@@ -865,9 +865,10 @@ class Players(BuilderPage):
         countries = self.league_countries[2]
         choices = recipe_league_choices(P_, lambda name: ("new", name))
         league_edits = (P_.recipe.get("edits") or {}).get("leagues") or {}
-        for rid, _cid, name, _teams in P_.game_lgs:
-            name = league_edits.get(str(rid), {}).get("name", name)
-            choices.append(LeagueChoice(("game", rid), name, countries.get(rid, ""), original=True))
+        for rid, cid, name, _teams in P_.game_lgs:
+            edit = league_edits.get(str(rid), {})
+            choices.append(LeagueChoice(("game", rid), edit.get("name", name), countries.get(rid, ""),
+                                        original=True, competition_id=cid, logo=edit.get("logo")))
         for gid, name, teams in P_.game_groups():   # the game's "Others" sections
             choices.append(LeagueChoice(("game", gid), "%s  (%d)" % (name, len(teams)),
                                         original=True, special=True))

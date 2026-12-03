@@ -93,7 +93,6 @@ def main():
             widget.show()
             widget.refresh()
         clubs.combo.setCurrentIndex(clubs.combo.findData(name))
-        clubs.combo.showPopup()
         until = time.monotonic() + 5
         while PB._PLAN_READS and time.monotonic() < until:
             QApplication.processEvents()
@@ -104,6 +103,9 @@ def main():
                     for j in range(sidebar.tree.topLevelItem(i).childCount())
                     if sidebar.tree.topLevelItem(i).child(j).data(0, PL.ROLE)[0] == "o" + name)
         ok("the imported league logo appears in the Leagues sidebar", not item.icon(0).isNull())
+        ok("the collapsed picker shows the imported league logo before opening the popup",
+           not clubs.combo.itemIcon(clubs.combo.currentIndex()).isNull())
+        clubs.combo.showPopup()
         ok("the imported league logo appears in the League Picker",
            not clubs.combo.panel.rows[name].icon(0).isNull())
         ok("the imported crest appears in the Clubs table",

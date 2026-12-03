@@ -98,6 +98,33 @@ class PickerTests(unittest.TestCase):
                 picker.showPopup()
             self.assertFalse(picker.panel.groups["England"].icon(0).isNull())
 
+    def test_selected_league_logo_follows_navigation(self):
+        picker = LeaguePicker()
+        self.host(picker)
+        project = Project(None)
+        with TemporaryDirectory() as folder:
+            image = QImage(32, 32, QImage.Format_RGB32)
+            image.fill(Qt.green)
+            path = str(Path(folder) / "league.png")
+            self.assertTrue(image.save(path))
+            project.recipe["leagues"] = [{"name": "Added", "logo": path}]
+            added = LeagueChoice("Added", "Added", "England")
+            original = LeagueChoice(("game", 7), "Original", "England", original=True, competition_id=9)
+            entries = [added, original]
+            picker.set_choices(entries, added.key)
+            game = SimpleNamespace(folder=folder)
+            picker.set_flag_source(game, project, entries)
+            self.assertFalse(picker.itemIcon(picker.currentIndex()).isNull())
+            with patch("flpaths.GAME_DIR", folder), \
+                    patch("lbassets.game_emblem_files", return_value={"_l": Path(path).read_bytes()}) as stock, \
+                    patch.object(pickers, "run_job", side_effect=lambda job, ready, failed: ready(job(None))):
+                picker.following.click()
+                self.assertEqual(picker.currentData(), original.key)
+                self.assertFalse(picker.itemIcon(picker.currentIndex()).isNull())
+                picker.previous.click()
+                picker.following.click()
+                stock.assert_called_once_with(9)
+
     def test_compact_club_search_stays_scrollable_and_keeps_ids(self):
         picker = ClubPicker()
         self.host(picker)
