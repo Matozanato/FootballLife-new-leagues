@@ -144,6 +144,29 @@ class PickerTests(unittest.TestCase):
         self.assertEqual(p.recipe["league_order"], ["oA English third", "oFrench first", "g102", "g101",
                                                    "oZ English second added", "oA Chilean"])
 
+    def test_preseason_tournament_is_excluded_from_league_navigation(self):
+        p = Project(None)
+        p.game_lgs = [(7, 101, "First league", [1, 2]),
+                      (8, 102, "Pre-season friendly Cup", [1, 4]),
+                      (9, 103, "Second league", [3, 4])]
+        p.game_confeds = {101: 2, 102: 2, 103: 2}
+        p.parent_tiers = {7: 1, 8: 1, 9: 2}
+        p.squads = lambda: None
+        app = SimpleNamespace(project=p, game=SimpleNamespace(ok=lambda: False), pages={},
+                              page=lambda _: None, open_page=lambda _: None, say=lambda *_: None)
+        players = Players(app)
+        self.addCleanup(players.close)
+        players.fill_leagues()
+        picker = players.lg
+        self.assertEqual(picker.panel.visible_keys, [("game", 7), ("game", 9)])
+        picker.following.click()
+        self.assertEqual(picker.currentData(), ("game", 9))
+        picker.previous.click()
+        self.assertEqual(picker.currentData(), ("game", 7))
+        picker.panel.search.setText("Pre-season")
+        self.assertEqual(picker.panel.visible_keys, [])
+        self.assertEqual(p.game_lgs[1], (8, 102, "Pre-season friendly Cup", [1, 4]))
+
     def test_flag_on_country_heading_with_a_custom_picture(self):
         picker = LeaguePicker()
         self.host(picker)

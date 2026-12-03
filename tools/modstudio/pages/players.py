@@ -867,7 +867,10 @@ class Players(BuilderPage):
         order = LeagueOrder(P_)
         choices = recipe_league_choices(P_, lambda name: ("new", name), order)
         league_edits = (P_.recipe.get("edits") or {}).get("leagues") or {}
+        friendly = B.friendly_cids(P_.game_lgs)
         for rid, cid, name, _teams in P_.game_lgs:
+            if cid in friendly:
+                continue
             edit = league_edits.get(str(rid), {})
             name = edit.get("name", name)
             country = order.country(countries.get(rid, ""))
