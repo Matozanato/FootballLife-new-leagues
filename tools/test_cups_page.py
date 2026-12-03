@@ -321,9 +321,40 @@ def run():
         qa.processEvents()
         page.grab().save(os.environ["CUPS_SNAPSHOT"])
     page.close()
-    print("test_cups_page: ok (%d)" % N)
+
+
+def country_search():
+    app = App()
+    project = app.project
+    project.recipe = recipe()
+    project.recipe["leagues"][0]["country"] = "C\u00f4te D'ivoire"
+    page = app.cups = Cups(app)
+    page.show()
+    page.shown()
+    qa.processEvents()
+    game, ours = [section["editor"] for section in page.sections]
+    with patch.object(B.B, "game_league_countries", return_value={1: "Usa", 2: "Spain"}) as lookup:
+        for text in ("United States", "USA", "Alpha"):
+            game.search.setText(text)
+            assert not game.table.isRowHidden(0) and game.table.isRowHidden(1), text
+        ok("Game Countries searches by country, alias and league with one table lookup",
+           lookup.call_count == 1)
+    ours.rows[0][1][1].setText("Unapplied cup name")
+    for text in ("Cote D'ivoire", "Ivory Coast", "Alpha"):
+        ours.search.setText(text)
+        assert not ours.table.isRowHidden(0) and ours.table.isRowHidden(1), text
+    ours.search.setText("no match")
+    ok("Our Countries searches by league and accent-folded country aliases and keeps hidden drafts",
+       ours.table.isRowHidden(0) and ours.rows[0][1][1].text() == "Unapplied cup name")
+    for editor in (game, ours):
+        editor.search.clear()
+        assert all(not editor.table.isRowHidden(row) for row in range(editor.table.rowCount()))
+        assert editor.search.placeholderText() == "Find a league or country"
+    page.close()
 
 
 if __name__ == "__main__":
     with patch.object(B.B, "game_tops", return_value=[(1, "Alpha Game", False), (2, "Beta Game", True)]):
         run()
+        country_search()
+    print("test_cups_page: ok (%d)" % N)

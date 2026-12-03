@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QLineEdit, QTableWidget,
                               QTableWidgetItem, QCheckBox, QHeaderView)
 import leaguebuilder as B
 from ..i18n import _
+from ..pickers import country_text, search_text
 from ..ui import hint
 from .builder import PictureField, OWN_CUP_FIELDS, own_cup_values
 
@@ -67,7 +68,8 @@ class CupEditor(QWidget):
 
     def setup(self):
         self.search = QLineEdit()
-        self.search.setPlaceholderText(_("Find a league..."))
+        self.search.setPlaceholderText(_("Find a league or country"))
+        self._search_rows = None
         self.search.textChanged.connect(self.filter_rows)
         self.v.insertWidget(1, self.search)
         # Let the table own horizontal scrolling, not the outer page. Names share spare width.
@@ -121,9 +123,17 @@ class CupEditor(QWidget):
                     widget.show_it()
 
     def filter_rows(self, text):
-        want = text.strip().casefold()
+        want = search_text(text)
+        if want and self._search_rows is None:
+            countries = self.search_countries()
+            aliases = {search_text(alias): country for alias, country in B.COUNTRY_ALIASES.items()}
+            self._search_rows = []
+            for row, country in enumerate(countries):
+                canonical = aliases.get(search_text(country), country)
+                name = search_text(self.table.item(row, 0).text())
+                self._search_rows.append((name, country_text(canonical)))
         for row in range(self.table.rowCount()):
-            self.table.setRowHidden(row, want not in self.table.item(row, 0).text().casefold())
+            self.table.setRowHidden(row, bool(want) and all(want not in text for text in self._search_rows[row]))
 
     def dirty_keys(self):
         return {k for k, v in self.state().items() if v != self._initial.get(k)}
@@ -296,6 +306,16 @@ class GameCupsEditor(CupEditor):
         self.v.insertWidget(1, self.table, 1)
         self.setup()
 
+    def search_countries(self):
+        countries = {}
+        if self.project.base and self.tops:
+            try:
+                countries = B.game_league_countries(self.project.base, self.project.game_lgs or None)
+            except (OSError, ValueError, B.BuildError, SystemExit):
+                # The CLI table reader raises SystemExit if Country.bin is missing.
+                pass
+        return [countries.get(rid, "") for rid, _name, _has_super in self.tops]
+
     def value(self):
         cups = []
         for rid, lc, ln, lg, sc, sn, sg in self.rows:
@@ -319,13 +339,12 @@ class OurCupsEditor(CupEditor):
 
     @staticmethod
     def refresh_inputs(project):
-        return [league_source(L) for L in project.recipe.get("leagues") or []
+        return [dict(league_source(L), country=L.get("country") or "") for L in project.recipe.get("leagues") or []
                 if L.get("above") in (None, "") and not L.get("exhibition") and not L.get("others")]
 
     def __init__(self, parent, project, draft=None):
         super().__init__(parent, project)
-        self.leagues = draft["leagues"] if draft else [league_source(L) for L in project.recipe.get("leagues") or []
-                        if L.get("above") in (None, "") and not L.get("exhibition") and not L.get("others")]
+        self.leagues = draft["leagues"] if draft else self.refresh_inputs(project)
         self.v.insertWidget(0, hint(_("The cups of your own leagues in one place: for each top division its "
                                       "national cup (the league and the division below it), the super cup "
                                       "(champion v cup winner, it needs the national cup) and a league cup. "
@@ -378,6 +397,10 @@ class OurCupsEditor(CupEditor):
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.setUpdatesEnabled(True)
         self.setup()
+
+    def search_countries(self):
+        current = {league["name"]: league.get("country") or "" for league in self.project.recipe["leagues"]}
+        return [current.get(league["name"], league.get("country", "")) for league in self.leagues]
 
     def value(self):
         result = {}
