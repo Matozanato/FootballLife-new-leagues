@@ -1026,6 +1026,21 @@ class LeagueEditorTests(unittest.TestCase):
         self.assertTrue(self.project.redo())
         self.assertEqual(self.project.recipe["leagues"][1]["above"], "Renamed")
 
+    def test_domestic_cup_rows_follow_name_logo_schedule_order(self):
+        d = self.dialog(self.league())
+        form = d.forms[d.CUPS]
+        for name, logo, schedule in (
+            (d.cup_name, d.cup_logo, d.cup_calendar_panel),
+            (d.supercup_name, d.supercup_logo, d.supercup_calendar_panel),
+            (d.lcup_name, d.lcup_logo, d.lcup_days),
+            (d.trophy_name, d.trophy_logo, d.trophy_days),
+        ):
+            position = form.getWidgetPosition(name)[0]
+            self.assertEqual(form.getWidgetPosition(d.competition_logos[logo])[0], position + 1)
+            self.assertEqual(form.getWidgetPosition(schedule)[0], position + 2)
+        position = form.getWidgetPosition(d.finals_presentation_heading)[0]
+        self.assertEqual(position, form.getWidgetPosition(d.fl27_note)[0] + 2)
+
     def test_domestic_cup_date_editors_defaults_and_layout(self):
         self.addCleanup(i18n.set_language, "en")
         self.project.parents = [(17, "Original Second Division")]
@@ -1062,8 +1077,8 @@ class LeagueEditorTests(unittest.TestCase):
                         for date in field.date_fields:
                             self.assertTrue(field.dates.rect().contains(
                                 date.mapTo(field.dates, date.rect().bottomRight())))
-                            self.assertLess(date.mapTo(d, date.rect().bottomLeft()).y(),
-                                            artwork.mapTo(d, artwork.rect().topLeft()).y())
+                            self.assertLess(artwork.mapTo(d, artwork.rect().bottomLeft()).y(),
+                                            date.mapTo(d, date.rect().topLeft()).y())
                         viewport = scroll.viewport()
                         bar = scroll.verticalScrollBar()
                         self.assertGreaterEqual(field.custom.height(),

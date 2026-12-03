@@ -2105,6 +2105,12 @@ class LeagueDialog(Dialog):
         cups.addRow(self.trophy_days)
         self.fl27_note = hint(_("Custom cup dates and the third cup require FL 2027."))
         cups.addRow("", self.fl27_note)
+        divider = QFrame()
+        divider.setFrameShape(QFrame.HLine)
+        divider.setFixedHeight(1)
+        divider.setStyleSheet("background: %s; border: none;" % theme.BORDER)
+        cups.addRow(divider)
+        self.finals_presentation_heading = self.heading(cups, "Finals presentation")
         # #155: the league's finals in the trophy ceremony, with the cinematics they are given
         self.cer = QCheckBox(_("the finals end in the trophy ceremony"))
         self.cer.setChecked(bool(L.get("ceremony")))
@@ -2129,14 +2135,15 @@ class LeagueDialog(Dialog):
             c.setCurrentIndex(max(0, c.findData(v)))
             self.cine[k] = c
         # one final a row: #174's sections are as wide as the dialog, no sideways scroll
-        cups.addRow(_("Cinematics"), row(QLabel(_("Cup")), self.cine["cup"], helpmark(
+        cups.addRow(hint(_("Cinematics")))
+        cups.addRow(_("Cup"), row(self.cine["cup"], helpmark(
             "The scenes of the league's finals -- the entrance, the stadium dressing, the trophy ceremony -- "
             "from a folder of the game's cinematics packs (SiderAddons\\content\\cinematics: LIB, UEFA Champions "
             "League F ...). The cup: its final; the super cup, the playoffs' finals and the grand final: every "
             "match. (the game's): the scenes the game gives it.")))
         for k, label in (("super_cup", "Super cup"), ("final_apertura", "Apertura final"),
                          ("final_clausura", "Clausura final"), ("grand_final", "Grand final")):
-            cups.addRow("", row(QLabel(_(label)), self.cine[k]))
+            cups.addRow(_(label), row(self.cine[k]))
         self.cups_note = hint(_("Domestic cups require an eligible playable division."))
         cups.addRow(self.cups_note)
 
@@ -2153,8 +2160,8 @@ class LeagueDialog(Dialog):
         for attr, key, label, form, after in (
             ("cup_logo", "cup_logo", "National cup", cups, self.cup_name),
             ("supercup_logo", "supercup_logo", "Super cup", cups, self.supercup_name),
-            ("lcup_logo", "league_cup_logo", "League cup", cups, self.lcup_days),
-            ("trophy_logo", "trophy_logo", "Third cup", cups, self.trophy_days),
+            ("lcup_logo", "league_cup_logo", "League cup", cups, self.lcup_name),
+            ("trophy_logo", "trophy_logo", "Third cup", cups, self.trophy_name),
             ("po_logo", "playoff_logo", "Play-offs", pyramid, self.playoff_preview),
         ):
             self.logo_paths[key] = L.get(key)
