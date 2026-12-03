@@ -14,7 +14,7 @@ from PySide6.QtGui import QImage
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialogButtonBox, QVBoxLayout, QWidget
 
-from modstudio import i18n, pickers
+from modstudio import gamecrest, i18n, league_artwork, pickers
 from modstudio.pages.builder import NewClubs
 from modstudio.pages.leagues import Leagues
 from modstudio.pages.players import Players
@@ -201,15 +201,94 @@ class PickerTests(unittest.TestCase):
             game = SimpleNamespace(folder=folder)
             picker.set_flag_source(game, project, entries)
             self.assertFalse(picker.itemIcon(picker.currentIndex()).isNull())
-            with patch("flpaths.GAME_DIR", folder), \
-                    patch("lbassets.game_emblem_files", return_value={"_l": Path(path).read_bytes()}) as stock, \
-                    patch.object(pickers, "run_job", side_effect=lambda job, ready, failed: ready(job(None))):
+            with patch.object(gamecrest, "league_logos", return_value={9: Path(path).read_bytes()}) as stock, \
+                    patch.object(league_artwork, "run_job", side_effect=lambda job, ready, failed: ready(job(None))):
                 picker.following.click()
+                qa.processEvents()
                 self.assertEqual(picker.currentData(), original.key)
                 self.assertFalse(picker.itemIcon(picker.currentIndex()).isNull())
                 picker.previous.click()
                 picker.following.click()
-                stock.assert_called_once_with(9)
+                stock.assert_called_once_with(game, {9})
+
+    def test_original_league_artwork_is_batched_and_shared(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            project = Project(None)
+            project.game_lgs = [(7, 101, "First", []), (8, 102, "Second", []),
+                                (9, 103, "Custom", []), (10, 104, "Imported", [])]
+            project.game_confeds = dict.fromkeys(range(101, 105), 2)
+            project.squads = lambda: None
+            game = SimpleNamespace(ok=lambda: True, folder=folder, livecpk_dir=folder)
+            app = SimpleNamespace(project=project, game=game, pages={}, page=lambda _: None,
+                                  open_page=lambda _: None, say=lambda *_: None)
+            sidebar, players = Leagues(app), Players(app)
+            self.addCleanup(sidebar.close)
+            self.addCleanup(players.close)
+            self.addCleanup(players.lg.hidePopup)
+            emblem_dir = "common/render/symbol/emblemLc"
+            world_logos = root / project.recipe["world"] / emblem_dir
+            world_logos.mkdir(parents=True)
+
+            def picture(path, color):
+                image = QImage(32, 32, QImage.Format_RGB32)
+                image.fill(color)
+                self.assertTrue(image.save(str(path)))
+                return path
+
+            custom = picture(root / "custom.png", Qt.red)
+            picture(world_logos / "emb_0103_l.png", Qt.blue)
+            picture(world_logos / "emb_0104_l.png", Qt.blue)
+            first = picture(root / "first.png", Qt.green).read_bytes()
+            second = picture(root / "second.png", Qt.yellow).read_bytes()
+            edits = project.edits("leagues")
+            edits.update({"9": {"logo": str(custom)}, "10": {"logo": "author/missing.png"}})
+            archive = str(root / "art.cpk")
+            Path(archive).touch()
+            wanted = [f"{emblem_dir}/emb_0101_l.png", f"{emblem_dir}/emb_0102_ll.png"]
+
+            def unpack(_archive, destination, parts):
+                for entry in parts:
+                    path = Path(destination) / entry
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_bytes(first if entry == wanted[0] else second)
+
+            def verify(item, color):
+                self.assertEqual(item.toImage().pixelColor(item.width() // 2, item.height() // 2), color)
+
+            original_reader = gamecrest.league_logos
+            with patch.object(gamecrest, "_cpks", return_value=[archive]), \
+                    patch("cpkread.names", return_value=wanted) as index, \
+                    patch("cpkread.extract", side_effect=unpack) as extracts, \
+                    patch.object(gamecrest, "league_logos",
+                                 side_effect=lambda game, cids: original_reader(game, cids, root / "cache")) as reader:
+                sidebar.game.fill()
+                sidebar.fill()
+                sidebar.show_key("g101")
+                sidebar.show_key("g102")
+                players.fill_leagues()
+                picker = players.lg
+                picker.setCurrentIndex(picker.findData(("game", 7)))
+                picker.showPopup()
+                for _ in range(100):
+                    qa.processEvents()
+                    if not picker.itemIcon(picker.currentIndex()).isNull():
+                        break
+                    time.sleep(0.01)
+                index.assert_called_once_with(archive)
+                extracts.assert_called_once()
+                self.assertEqual(extracts.call_args.args[2], wanted)
+                reader.assert_called_once_with(game, {101, 102})
+                verify(sidebar.game.logo.view.pixmap(), Qt.yellow)
+                verify(picker.itemIcon(picker.currentIndex()).pixmap(20), Qt.green)
+                for row, color in enumerate((Qt.green, Qt.yellow, Qt.red, Qt.blue)):
+                    rid = 7 + row
+                    verify(picker.panel.rows[("game", rid)].icon(0).pixmap(20), color)
+                    sidebar.show_key(f"g{101 + row}")
+                    verify(sidebar.tree.currentItem().icon(0).pixmap(20), color)
+                    verify(sidebar.game.logo.view.pixmap(), color)
+                self.assertEqual(sidebar.game.logo.path, "author/missing.png")
+                self.assertEqual(edits["10"]["logo"], "author/missing.png")
 
     def test_compact_club_search_stays_scrollable_and_keeps_ids(self):
         picker = ClubPicker()

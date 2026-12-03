@@ -26,7 +26,7 @@ from .. import servers as S
 from .. import newlife as N
 from .. import access
 from .. import apart
-from .. import filecache, gamecrest
+from .. import filecache, gamecrest, league_artwork
 from ..i18n import _, tr
 from ..pickers import LeaguePicker, recipe_league_choices, search_text
 from ..competition_catalog import CONFEDERATIONS, set_modern_mode, MODERN_WARNING
@@ -919,6 +919,13 @@ class PictureField(QWidget):
                            "this picture. Pick picture... to use another one.") % self.path)
                 self.preview_changed.emit()
                 return
+        if not pm and self.default_preview:
+            self.view.setPixmap(self.default_preview)
+            tip = (_("Picture file not available on this PC: %s") % self.path if self.path else _(self.empty))
+            self.say("", tip)
+            if notify:
+                self.preview_changed.emit()
+            return
         self.say("", "")
         if pm:
             self.view.setPixmap(pm)
@@ -7363,12 +7370,7 @@ class GameLeagues(BuilderPage):
         self.b_undo.setEnabled(league)
         self.lwas.setText((_("In the game: %s") % name) if league else "")
         if league:
-            kept = None
-            if e.get("logo") and not os.path.exists(e["logo"]):     # a world from a zip, as LeagueDialog
-                g = getattr(self.app, "game", None)
-                kept = world_logo(world_dir(g, self.project.recipe.get("world")), cid) if g else None
-            self.logo = PictureField(e.get("logo"), 64, "(the game's own)", kept=kept, project=self.project)
-            self.logo_box.addWidget(self.logo)
+            self.show_league_logo(cid, e.get("logo"))
         q = self.search.text().strip().lower()
         cl = self.project.game_cl
         managers = club_managers(self.project)
@@ -7386,6 +7388,38 @@ class GameLeagues(BuilderPage):
                 if tid == keep:
                     self.tree.setCurrentItem(it)
         self.filter_table()
+
+    def show_league_logo(self, cid, path):
+        game = getattr(self.app, "game", None)
+        directory = world_dir(game, self.project.recipe.get("world")) if game else ""
+        built = world_logo(directory, cid)
+        field = self.logo = PictureField(path, 64, "(the game's own)", kept=built if path else None,
+                                         project=self.project)
+        self.logo_box.addWidget(field)
+        if not path and built:
+            field.default_preview = pixmap(built, field.size)
+            field.show_it(notify=False)
+        stock = league_artwork.for_game(game)
+        if not stock:
+            return
+
+        def show_preview():
+            if not isValid(self) or self.logo is not field:
+                return
+            preview = stock.preview(cid, field.size)
+            if preview:
+                field.default_preview = preview
+                field.show_it(notify=False)
+
+        def load_preview():
+            shown = field.view.pixmap()
+            if shown is None or shown.isNull():
+                show_preview()
+                if field.default_preview is None:
+                    stock.request(game, [cid], self, show_preview)
+
+        field.changed = load_preview
+        load_preview()
 
     def filter_table(self, *_args):
         filter_clubs(self.tree, self.club_search.text(), (1, 2, 0))

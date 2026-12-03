@@ -3,6 +3,7 @@ in the order they are dragged into.  The one picked is edited on the right: a le
 in the game's leagues panel, a league of ours with the league window."""
 from PySide6.QtCore import QSignalBlocker, Qt, QTimer, Signal
 from PySide6.QtGui import QBrush, QColor, QPixmap
+from shiboken6 import isValid
 from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QDialog, QDialogButtonBox, QHeaderView,
                                QHBoxLayout, QLabel, QLineEdit, QMenu, QPlainTextEdit,
                                QPushButton, QSplitter, QStackedWidget, QToolButton, QTreeWidget,
@@ -15,11 +16,11 @@ from ..i18n import _
 from ..league_order import CONTINENTS, LeagueOrder, added_division, division_label, fold
 from ..project import OTHERS, is_27
 from ..ui import hint, row, in_steps, next_turn
-from .. import anim, qualification_data as Q, theme
+from .. import anim, league_artwork, qualification_data as Q, theme
 from .builder import (BuilderPage, GameLeagues, fmt_text, europe_text, tier_of, pixmap, others_labels,
                       built_plan, built_league, select_team_text, place_box,
                       apply_league_removal, plan_league_removal, conmebol_lost_text,
-                      built_league_index, league_logo_preview, world_dir)
+                      built_league_index, league_logo_preview, world_dir, world_logo)
 
 ROLE = Qt.UserRole
 CONTINENT_ROLE = ROLE + 1
@@ -673,7 +674,11 @@ class Leagues(BuilderPage):
         world = r.get("world")
         plan = built_plan(self.app.game, world, then=self.plan_read)
         artwork = built_league_index(plan)
-        directory = world_dir(self.app.game, world) if artwork else ""
+        game = self.app.game
+        directory = world_dir(game, world)
+        stock = league_artwork.for_game(game)
+        missing_logos = []
+        game_edits = self.project.edits("leagues")
         for e in self.entries():
             k, conf, name, kind, payload = e
             total += 1
@@ -691,8 +696,18 @@ class Leagues(BuilderPage):
             it.setData(0, ROLE, e)
             if kind == "ours":
                 pm = league_logo_preview(r["leagues"][payload], 20, directory, artwork)
-                if pm:
-                    it.setIcon(0, pm)
+            elif kind in ("game", "changed"):
+                rid, cid, _original, _teams = payload
+                path = game_edits.get(str(rid), {}).get("logo")
+                pm = pixmap(path, 20) or pixmap(world_logo(directory, cid), 20)
+                if not pm and stock:
+                    pm = stock.preview(cid, 20)
+                    if not pm:
+                        missing_logos.append((cid, it))
+            else:
+                pm = None
+            if pm:
+                it.setIcon(0, pm)
             heads.get(conf, heads[0]).addChild(it)
             shown += 1
             if k == key:
@@ -718,6 +733,13 @@ class Leagues(BuilderPage):
         if top is not None:
             self.tree.verticalScrollBar().setValue(top)
         self.tree.blockSignals(False)
+        if missing_logos:
+            def show_original_logos():
+                for cid, item in missing_logos:
+                    if isValid(item) and (preview := stock.preview(cid, 20)):
+                        item.setIcon(0, preview)
+
+            stock.request(game, (cid for cid, _item in missing_logos), self.tree, show_original_logos)
         now = pick.data(0, ROLE)[0] if pick and pick.data(0, ROLE) else None
         if places or now != key or now is None:
             self.show_current()

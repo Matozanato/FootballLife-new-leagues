@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QDial
 from shiboken6 import isValid
 
 import leaguebuilder as B
-from . import gamecrest, theme
+from . import gamecrest, league_artwork, theme
 from .i18n import _
 from .league_order import CONTINENTS, LeagueOrder, added_division, continent_code, division_label
 from .ui import run_job
@@ -149,7 +149,6 @@ class LeagueResults(Results):
         self.rows = {}
         self.groups = []
         self.flags = {}
-        self.logo_for = None
         self.selected_key = None
         self.search.textChanged.connect(self.filter)
         self.source.currentIndexChanged.connect(self.filter)
@@ -228,8 +227,6 @@ class LeagueResults(Results):
                 item = QTreeWidgetItem([entry.name, division_label(entry.division, source_text(entry))])
                 item.setData(0, self.KEY, entry)
                 item.setToolTip(0, entry.name)
-                if self.logo_for is not None:
-                    item.setIcon(0, self.logo_for(entry))
                 item.setForeground(1, QBrush(QColor(theme.ACCENT if not entry.original else theme.SUBTLE)))
                 heading.addChild(item)
                 self.rows[entry.key] = item
@@ -277,7 +274,6 @@ class LeagueResults(Results):
         return super().eventFilter(watched, event)
 
     def set_logos(self, logo_for):
-        self.logo_for = logo_for
         for item in self.rows.values():
             item.setIcon(0, logo_for(item.data(0, self.KEY)))
 
@@ -614,13 +610,12 @@ class LeaguePicker(PopupPicker):
         self.flag_source = None
         self.logo_source = None
         self.choices_by_key = {}
-        self.original_logos = {}
-        self.pending_original_logos = set()
         self.currentIndexChanged.connect(self.refresh_logos)
         self.previous = self.arrow(Qt.LeftArrow, "Previous league", -1)
         self.following = self.arrow(Qt.RightArrow, "Next league", 1)
         self.currentIndexChanged.connect(self.update_arrows)
         self.panel.changed.connect(self.update_arrows)
+        self.panel.changed.connect(lambda: self.refresh_logos() if self.popup.isVisible() else None)
         self.update_arrows()
 
     def set_choices(self, entries, selected=None):
@@ -705,6 +700,8 @@ class LeaguePicker(PopupPicker):
             plan = built_plan(game, world, then=self.refresh_logos)
         index = built_league_index(plan)
         leagues = {league["name"]: league for league in project.recipe["leagues"]} if opened else {}
+        stock = league_artwork.for_game(game)
+        missing = set()
 
         def logo_for(entry):
             if entry.special:
@@ -714,9 +711,10 @@ class LeaguePicker(PopupPicker):
                 if cid is None:
                     return QIcon()
                 preview = pixmap(entry.logo, 20) or pixmap(world_logo(directory, cid), 20)
-                if not preview:
-                    key = getattr(game, "folder", ""), cid
-                    return self.original_logos.get(key, QIcon())
+                if not preview and stock:
+                    preview = stock.preview(cid, 20)
+                    if not preview:
+                        missing.add(cid)
             else:
                 league = leagues.get(entry.name) if opened else selected_league
                 preview = league_logo_preview(league, 20, directory, index) if league else None
@@ -725,44 +723,14 @@ class LeaguePicker(PopupPicker):
         if opened:
             self.panel.set_logos(logo_for)
         if selected is not None:
-            icon = logo_for(selected)
-            self.setItemIcon(self.currentIndex(), icon)
-            if icon.isNull() and selected.original and selected.competition_id is not None:
-                self.load_original_logo(game, selected.competition_id)
-
-    def load_original_logo(self, game, cid):
-        import flpaths
-        import lbassets
-
-        folder = getattr(game, "folder", "")
-        key = folder, cid
-        if not folder or folder != flpaths.GAME_DIR or key in self.original_logos or key in self.pending_original_logos:
-            return
-        self.pending_original_logos.add(key)
-
-        def read(_progress):
-            if flpaths.GAME_DIR != folder:
-                return None
-            variants = lbassets.game_emblem_files(cid)
-            return variants.get("_l") or variants.get("_ll") or next(iter(variants.values()), None)
-
-        def ready(data):
-            if not isValid(self):
-                return
-            self.pending_original_logos.discard(key)
-            preview = QPixmap()
-            if data and preview.loadFromData(data):
-                preview = preview.scaled(20, 20, Qt.KeepAspectRatio, Qt.SmoothTransformation)
-            self.original_logos[key] = QIcon(preview)
-            self.refresh_logos()
-
-        run_job(read, ready, lambda _trace: ready(None))
+            self.setItemIcon(self.currentIndex(), logo_for(selected))
+        if missing:
+            stock.request(game, missing, self, self.refresh_logos)
 
     def showPopup(self):
         super().showPopup()
         if not self.popup.isVisible():
             return
-        self.panel.logo_for = None
         self.panel.render(self.currentData())
         self.refresh_logos()
         if self.flag_source is None or self.flag_request is self.flag_source:
