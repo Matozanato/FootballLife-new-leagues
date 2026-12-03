@@ -69,18 +69,10 @@ def on_disk(path):
 
 def rows(page):
     """the entries of the Leagues list on screen, [(key, name, kind)]"""
-    out = []
-    for i in range(page.tree.topLevelItemCount()):
-        h = page.tree.topLevelItem(i)
-        for j in range(h.childCount()):
-            k, _c, name, kind, _p = h.child(j).data(0, page_role())
-            out.append((k, name, kind))
-    return out
-
-
-def page_role():
     from modstudio.pages import leagues as PL
-    return PL.ROLE
+
+    return [(key, name, kind) for key, _continent, name, kind, _payload in
+            (item.data(0, PL.ROLE) for item in PL.league_items(page.tree.invisibleRootItem()))]
 
 
 def clubs(game):

@@ -86,11 +86,9 @@ def main():
             how = "dragged order" if dragged else "by country"
 
             def rows():
-                h = tree.topLevelItem(0)
-                return [h.child(j).text(0).replace("⠿  ", "") for j in range(h.childCount())]
+                return [item.text(0).replace("⠿  ", "") for item in PL.league_items(tree.invisibleRootItem())]
             ok("%s: 80 leagues, the list scrolls" % how, len(rows()) == 80 and bar.maximum() > 0)
-            h = tree.topLevelItem(0)
-            tree.setCurrentItem(h.child(40))
+            tree.setCurrentItem(list(PL.league_items(tree.invisibleRootItem()))[40])
             bar.setValue(bar.maximum() // 2)
             top, name, before = bar.value(), rows()[40], rows()
             settle(qa)
@@ -113,7 +111,7 @@ def main():
                cur is not None and cur.text(0).endswith(nxt) and len(rows()) == 79)
             ok("%s: removed -- the list did not jump to its top (%d, was %d)" % (how, bar.value(), top), bar.value() == top)
 
-            last = tree.topLevelItem(0).child(78)
+            last = list(PL.league_items(tree.invisibleRootItem()))[78]
             tree.setCurrentItem(last)
             prev = rows()[77]
             page.on_ours("remove")

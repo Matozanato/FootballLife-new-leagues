@@ -98,10 +98,8 @@ def main():
             QApplication.processEvents()
             time.sleep(0.01)
         QApplication.processEvents()
-        item = next(sidebar.tree.topLevelItem(i).child(j)
-                    for i in range(sidebar.tree.topLevelItemCount())
-                    for j in range(sidebar.tree.topLevelItem(i).childCount())
-                    if sidebar.tree.topLevelItem(i).child(j).data(0, PL.ROLE)[0] == "o" + name)
+        item = next(item for item in PL.league_items(sidebar.tree.invisibleRootItem())
+                    if item.data(0, PL.ROLE)[0] == "o" + name)
         ok("the imported league logo appears in the Leagues sidebar", not item.icon(0).isNull())
         ok("the collapsed picker shows the imported league logo before opening the popup",
            not clubs.combo.itemIcon(clubs.combo.currentIndex()).isNull())

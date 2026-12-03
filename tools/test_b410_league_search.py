@@ -73,9 +73,9 @@ def main():
             calls["crests"] += 1
             return real_crests(*a, **k)
         page.fill_places, page.show_crests = places, crests
-        names = lambda: [page.tree.topLevelItem(i).child(j).data(0, PL.ROLE)[2]
-                         for i in range(page.tree.topLevelItemCount())
-                         for j in range(page.tree.topLevelItem(i).childCount())]
+        def names():
+            return [item.data(0, PL.ROLE)[2] for item in PL.league_items(page.tree.invisibleRootItem())]
+
         ok("three leagues of ours in the list", sorted(names()) == ["Primera Dos", "Primera Uno", "Segunda Tres"])
         cur = page.current()[2]
         for i in range(1, len("primera") + 1):
@@ -127,7 +127,8 @@ def main():
                       (13, 103, "MLS First Round", [])]
         p.game_confeds = {101: 4, 102: 4, 103: 6}
         p.edits("leagues")["12"] = {"name": "Liga Profesional"}
-        p.recipe["league_order"] = ["oTorneo Federal", "oPrimera Dos", "g102", "g101"]
+        p.parent_tiers = {11: 1, 12: 2, 13: 1}
+        p.recipe["leagues"][3]["above"] = 12
         p.game_other = [1]
 
         def groups():
@@ -146,7 +147,19 @@ def main():
         game_countries = {11: "Argentina", 12: "Argentina", 13: "Usa"}
         with patch("leaguebuilder.game_info", return_value={}), patch(
                 "leaguebuilder.game_league_countries", return_value=game_countries) as countries:
+            recipe_leagues = list(p.recipe["leagues"])
             page.filter.button(0).click()
+            argentina = groups()[4].child(0)
+            ok("original and added leagues share a country group in division order",
+               argentina.text(0) == "Argentina"
+               and [row.data(0, PL.ROLE)[0] for row in PL.league_items(argentina)]
+               == ["g101", "g102", "oTorneo Federal"])
+            ok("division indicators include added leagues under original parents",
+               [row.text(1).split()[0] for row in PL.league_items(argentina)] == ["D1", "D2", "D3"])
+            ok("display sorting leaves recipe order intact",
+               p.recipe["leagues"] == recipe_leagues and not p.recipe.get("league_order"))
+            p.recipe["league_order"] = ["oTorneo Federal", "oPrimera Dos", "g102", "g101"]
+            page.fill(places=False)
             ok("all continent groups start expanded", all(h.isExpanded() for h in groups().values()))
             page.show_key("oPrimera Dos")
             click_indicator(groups()[2])
@@ -159,12 +172,12 @@ def main():
             click_indicator(groups()[4])
             ok("the indicator expands its own continent", groups()[4].isExpanded() and not groups()[2].isExpanded())
             click_indicator(groups()[4])
-            ok("an unfiltered list with saved order does not read country metadata", countries.call_count == 0)
+            ok("the country map is loaded once for grouping", countries.call_count == 1)
 
             search("  ArGeNtInA  ")
             ok("a country search finds custom, renamed and original leagues in saved order",
                names() == ["Torneo Federal", "Liga Profesional", "Primera División"])
-            ok("search expands a matching continent", set(groups()) == {4} and groups()[4].isExpanded())
+            ok("search expands a matching continent", set(groups()) == {4} and groups()[4].isExpanded() and groups()[4].child(0).isExpanded())
             page.filter.button(2).click()
             ok("Changed filter works with country search", names() == ["Liga Profesional"])
             page.filter.button(1).click()
@@ -185,7 +198,7 @@ def main():
             ok("a search with no results clears the selection", page.current() is None)
             search("")
             ok("clearing a search with no matches selects a visible league",
-               page.tree.currentItem().parent() is groups()[6] and not groups()[2].isExpanded()
+               PL.continent_item(page.tree.currentItem()) is groups()[6] and not groups()[2].isExpanded()
                and not groups()[4].isExpanded())
             for query in ("United States", "USA"):
                 search(query)
@@ -201,7 +214,7 @@ def main():
             ok("results still displayed while clear-search debounce is pending",
                names() == ["Torneo Federal", "Liga Profesional", "Primera División"])
             # The drop handler reorders the children before invoking save_order.
-            argentina = groups()[4]
+            argentina = groups()[4].child(0)
             argentina.insertChild(0, argentina.takeChild(1))
             with patch.object(p, "touch"):
                 page.save_order()
@@ -209,7 +222,7 @@ def main():
                p.recipe["league_order"] == reordered)
             settle(qa, 0.35)
             ok("the reordered leagues are displayed after clearing search",
-               groups()[4].child(0).data(0, PL.ROLE)[0] == "g102")
+               next(PL.league_items(groups()[4])).data(0, PL.ROLE)[0] == "g102")
             for group in groups().values():
                 group.setExpanded(False)
             search("nothing matches this")
