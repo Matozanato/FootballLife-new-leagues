@@ -441,7 +441,7 @@ class InternationalEditor(QWidget):
             it.setText(v["old_name"] if on else _(B.CWC_OLD_NAME))
 
     # ---- Apply ----
-    def apply(self, recipe):
+    def apply(self, recipe, *, install=True):
         v = self._values
         if self.needs_pick():
             raise CupConflict(_("No free competition id for the Intercontinental Cup. Pick a cup for it to take "
@@ -467,7 +467,7 @@ class InternationalEditor(QWidget):
         after = json.dumps(recipe.get(CWC), sort_keys=True)
         changed = changed or after != before
         changed = put_ic_logo(recipe, v.get(IC_LOGO)) or changed
-        if v["on"] and not self._initial["on"]:
+        if install and v["on"] and not self._initial["on"]:
             # the 32-club draw is fl26swiss.dll's and the rankings fl26contrank's / fl26cwc's: Mod
             # Studio's modules of this version must be in the game (Build and install puts them too)
             app = getattr(self.project, "app", None)

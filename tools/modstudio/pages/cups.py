@@ -2,11 +2,11 @@
 import os
 from copy import deepcopy
 from PySide6.QtCore import QTimer, Qt
-from PySide6.QtWidgets import (QWidget, QVBoxLayout, QSizePolicy)
+from PySide6.QtWidgets import (QWidget, QVBoxLayout, QSizePolicy, QMessageBox)
 from ..i18n import _
 from .. import filecache, i18n, theme
 from ..editor_containers import SectionTabs
-from ..ui import hint
+from ..ui import error, hint
 from .builder import BuilderPage, PictureField
 from .cup_editors import GameCupsEditor, OurCupsEditor, CupConflict
 from .continental import ContinentalEditor
@@ -203,6 +203,7 @@ class Cups(BuilderPage):
         section["pictures"] = {}
         section["inputs"] = None
         section["owed"] = (view, draft)
+        self.update_draft_tab(section, bool(draft))
         self._owed_timer.start()
 
     def pay(self, section):
@@ -259,11 +260,75 @@ class Cups(BuilderPage):
         section["apply"].setToolTip(status)
         section["discard"].setToolTip(status)
 
+    def update_draft_tab(self, section, dirty):
+        if section is self.continental_section or section is self.international_section:
+            index = self.all_sections.index(section)
+            title = _("Continental") if section is self.continental_section else _("International")
+            self.tabs.setTabText(index, title + (" *" if dirty else ""))
+
     def update_section(self, section):
         editor = section["editor"]
         dirty = editor is not None and bool(editor.dirty_keys())
-        self.message(section, _("No leagues available.") if not dirty and editor is not None and not editor.rows else "")
+        self.update_draft_tab(section, dirty)
+        if dirty and section is self.continental_section:
+            status = _("Unapplied changes (kept until closing).")
+        else:
+            status = _("No leagues available.") if not dirty and editor is not None and not editor.rows else ""
+        self.message(section, status)
         self.update_buttons(section)
+
+    def confirm_build_drafts(self, parent):
+        if self._recipe is not self.project.recipe:
+            self.refresh()
+        self.capture()
+        drafts = self._drafts.get(self.project_key(), {})
+        pending = [(section, title) for section, title in ((self.continental_section, "Continental"),
+                   (self.international_section, "International")) if self.all_sections.index(section) in drafts]
+        if not pending:
+            return True
+        dialog = QMessageBox(parent)
+        dialog.setWindowTitle(_("Unapplied changes (kept until closing)."))
+        dialog.setText(_("Unapplied changes in %s.") % ", ".join(_(title) for _section, title in pending))
+        cancel = dialog.addButton(QMessageBox.Cancel)
+        saved = dialog.addButton(_("Build without applying"), QMessageBox.DestructiveRole)
+        apply = dialog.addButton(_("Apply and build"), QMessageBox.AcceptRole)
+        dialog.setDefaultButton(cancel)
+        dialog.exec()
+        if dialog.clickedButton() is saved:
+            return True
+        if dialog.clickedButton() is not apply:
+            return False
+        if self._recipe is not self.project.recipe:
+            self.refresh()
+        return self.apply_build_drafts(pending, parent)
+
+    def apply_build_drafts(self, pending, parent):
+        recipe = self.project.recipe
+        # Cup editors do not write player data. Avoid copying the largest part of big worlds.
+        proposed = deepcopy({key: value for key, value in recipe.items() if key != "players"})
+        if "players" in recipe:
+            proposed["players"] = recipe["players"]
+        changed = False
+        for section, title in pending:
+            editor = section["editor"]
+            if editor is None:
+                return False
+            try:
+                applied = editor.apply(proposed, install=False) if isinstance(editor, InternationalEditor) else editor.apply(proposed)
+            except CupConflict as exc:
+                self.message(section, str(exc))
+                error(parent, title, str(exc))
+                return False
+            changed |= applied
+        if changed:
+            recipe.clear()
+            recipe.update(proposed)
+        for section, _title in pending:
+            self.replace_editor(section)
+        self.capture()
+        if changed:
+            self.project.touch(separate_undo=True)
+        return True
 
     def refresh(self):
         if not hasattr(self, "sections"):

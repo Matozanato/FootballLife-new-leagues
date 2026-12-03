@@ -9181,7 +9181,13 @@ class Build(BuilderPage):
             return
         if self.stale_tables(self.do_build):
             return
+        if not self.cup_drafts_ready():
+            return
         self.plan_bg(self._build_planned, _("Getting the Build ready"))
+
+    def cup_drafts_ready(self):
+        cups = getattr(self.app, "pages", {}).get("Cups")
+        return cups is None or cups.confirm_build_drafts(self)
 
     def _build_planned(self, pl):
         if not can_write(self, self.app.game):       # a game under Program Files (B14)
@@ -9225,6 +9231,8 @@ class Build(BuilderPage):
         if self.ready_blocks():
             return
         if self.stale_tables(self.build_all):
+            return
+        if not self.cup_drafts_ready():
             return
         self.plan_bg(self._build_all_planned, _("Getting the Build ready"))
 

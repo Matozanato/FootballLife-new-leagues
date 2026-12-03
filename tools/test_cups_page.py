@@ -403,9 +403,35 @@ def table_interaction():
     page.close()
 
 
+def build_draft_transaction():
+    app = App()
+    page = Cups(app)
+    app.cups = page
+    section = page.continental_section
+    other = page.international_section
+    before = copy.deepcopy(app.project.recipe)
+    def apply_first(recipe):
+        recipe["ccup_names"] = {"6": "Draft name"}
+        return True
+    def fail(_recipe):
+        raise CupConflict("Invalid draft")
+    editors = (SimpleNamespace(apply=apply_first), SimpleNamespace(apply=fail))
+    section["editor"], other["editor"] = editors
+    with patch("modstudio.pages.cups.error"):
+        ok("Build applies no draft when another fails validation",
+           not page.apply_build_drafts([(section, "Continental"), (other, "International")], page)
+           and before == app.project.recipe and section["editor"] is editors[0])
+    with patch.object(page, "replace_editor"), patch.object(page, "capture"), patch.object(app.project, "touch") as touch:
+        ok("valid Build drafts are committed together in one Undo step",
+           page.apply_build_drafts([(section, "Continental")], page)
+           and app.project.recipe["ccup_names"] == {"6": "Draft name"} and touch.call_count == 1)
+    page.close()
+
+
 if __name__ == "__main__":
     with patch.object(B.B, "game_tops", return_value=[(1, "Alpha Game", False), (2, "Beta Game", True)]):
         run()
         country_search()
         table_interaction()
+        build_draft_transaction()
     print("test_cups_page: ok (%d)" % N)
