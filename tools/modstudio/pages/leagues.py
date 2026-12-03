@@ -19,7 +19,8 @@ from ..ui import hint, row, in_steps, next_turn
 from .. import anim, theme
 from .builder import (BuilderPage, GameLeagues, fmt_text, europe_text, tier_of, pixmap, others_labels,
                       built_plan, built_league, select_team_text, place_box,
-                      apply_league_removal, plan_league_removal, conmebol_lost_text)
+                      apply_league_removal, plan_league_removal, conmebol_lost_text,
+                      built_league_index, league_logo_preview, world_dir)
 
 CONTINENTS = ((2, "Europe"), (3, "Asia"), (4, "South America"), (5, "Africa"),
               (6, "North and Central America"), (7, "Oceania"), (0, "Other"))
@@ -691,6 +692,11 @@ class Leagues(BuilderPage):
                 "changed": (_("changed"), theme.WARN), "group": (_("no league"), theme.SUBTLE)}
         pick, shown, total = None, 0, 0
         kinds, items = {}, {}
+        r = self.project.recipe
+        world = r.get("world")
+        plan = built_plan(self.app.game, world, then=self.plan_read)
+        artwork = built_league_index(plan)
+        directory = world_dir(self.app.game, world) if artwork else ""
         for e in self.entries():
             k, conf, name, kind, payload = e
             total += 1
@@ -707,7 +713,7 @@ class Leagues(BuilderPage):
                         | (Qt.ItemIsDragEnabled if kind != "group" else Qt.NoItemFlags))
             it.setData(0, ROLE, e)
             if kind == "ours":
-                pm = pixmap(self.project.recipe["leagues"][payload].get("logo"), 20)
+                pm = league_logo_preview(r["leagues"][payload], 20, directory, artwork)
                 if pm:
                     it.setIcon(0, pm)
             heads.get(conf, heads[0]).addChild(it)
@@ -740,7 +746,6 @@ class Leagues(BuilderPage):
             self.show_current()
         # B93 (vmican, 16.10.): a group of clubs in no league ("Other Europe") is not a league --
         # it is counted apart, and the leagues with a place in Select Team are counted too
-        r = self.project.recipe
         groups = sum(1 for L in r["leagues"] if L.get("others"))
         ours = len(r["leagues"]) - groups
         groups += kinds.get("group", 0)         # the game's own clubs in no league (#140)
@@ -752,7 +757,6 @@ class Leagues(BuilderPage):
         if groups:
             text += "  " + (_("%d group of clubs in no league.") if groups == 1 else
                             _("%d groups of clubs in no league.")) % groups
-        plan = built_plan(self.app.game, r.get("world"), then=self.plan_read)   # (B480: not read here)
         if plan:
             placed = sum(1 for p in plan.get("leagues") or [] if not p.get("others")
                          and p.get("slot") not in (None, fl26world.NO_SLOT))

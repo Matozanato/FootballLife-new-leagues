@@ -139,6 +139,7 @@ class LeagueResults(Results):
         self.rows = {}
         self.groups = {}
         self.flags = {}
+        self.logo_for = None
         self.selected_key = None
         self.search.textChanged.connect(self.filter)
         self.source.currentIndexChanged.connect(self.filter)
@@ -197,6 +198,8 @@ class LeagueResults(Results):
                 item = QTreeWidgetItem([entry.name, source_text(entry)])
                 item.setData(0, self.KEY, entry)
                 item.setToolTip(0, entry.name)
+                if self.logo_for is not None:
+                    item.setIcon(0, self.logo_for(entry))
                 item.setForeground(1, QBrush(QColor(theme.ACCENT if not entry.original else theme.SUBTLE)))
                 heading.addChild(item)
                 self.rows[entry.key] = item
@@ -232,6 +235,11 @@ class LeagueResults(Results):
                 self.select(self.visible_keys[min(len(self.visible_keys) - 1, max(0, at))])
                 return True
         return super().eventFilter(watched, event)
+
+    def set_logos(self, logo_for):
+        self.logo_for = logo_for
+        for item in self.rows.values():
+            item.setIcon(0, logo_for(item.data(0, self.KEY)))
 
     def set_flags(self, flags):
         self.flags = flags
@@ -497,6 +505,7 @@ class LeaguePicker(PopupPicker):
         self.setMinimumContentsLength(14)
         self.flag_request = None
         self.flag_source = None
+        self.logo_source = None
         self.previous = self.arrow(Qt.LeftArrow, "Previous league", -1)
         self.following = self.arrow(Qt.RightArrow, "Next league", 1)
         self.currentIndexChanged.connect(self.update_arrows)
@@ -552,6 +561,7 @@ class LeaguePicker(PopupPicker):
             super().keyPressEvent(event)
 
     def set_flag_source(self, game, project, entries):
+        self.logo_source = game, project
         countries = {entry.country: 0 for entry in entries if entry.country and not entry.special}
         added = {entry.name: entry.country for entry in entries if not entry.original and not entry.special}
         custom = {added[l["name"]]: l["flag"] for l in project.recipe["leagues"]
@@ -562,11 +572,32 @@ class LeaguePicker(PopupPicker):
             self.panel.set_flags({})
             self.flag_source = source
 
+    def refresh_logos(self):
+        if not isValid(self) or not self.popup.isVisible() or self.logo_source is None:
+            return
+        from .pages.builder import built_league_index, built_plan, league_logo_preview, world_dir
+
+        game, project = self.logo_source
+        world = project.recipe.get("world")
+        plan = built_plan(game, world, then=self.refresh_logos) if hasattr(game, "ok") else None
+        index = built_league_index(plan)
+        directory = world_dir(game, world) if index else ""
+        leagues = {league["name"]: league for league in project.recipe["leagues"]}
+
+        def logo_for(entry):
+            league = leagues.get(entry.name) if not entry.original else None
+            preview = league_logo_preview(league, 20, directory, index) if league else None
+            return QIcon(preview) if preview else QIcon()
+
+        self.panel.set_logos(logo_for)
+
     def showPopup(self):
         super().showPopup()
         if not self.popup.isVisible():
             return
+        self.panel.logo_for = None
         self.panel.render(self.currentData())
+        self.refresh_logos()
         if self.flag_source is None or self.flag_request is self.flag_source:
             return
         game, base, countries, world, custom = self.flag_source

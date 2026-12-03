@@ -545,15 +545,27 @@ def built_league(g, world, name, built=None):
     """what the last Build gave a league: its ids (cid, rid) and its clubs' team ids (teams);
     {} before the first Build, and for a league added since. `name` may be the league itself: one
     renamed since is found under a name it had (built_as, as leaguebuilder.plan finds it)"""
-    was = []
-    if isinstance(name, dict):
-        name, was = name.get("name"), list(name.get("built_as") or [])
     built = built if built is not None else built_plan(g, world)
-    ps = {p.get("name"): p for p in (built or {}).get("leagues") or [] if isinstance(p, dict)}
-    for n in [name] + was[::-1]:
-        if n in ps:
-            return ps[n]
-    return {}
+    return find_built_league(built_league_index(built), name)
+
+
+def built_league_index(plan):
+    return {row.get("name"): row for row in (plan or {}).get("leagues") or [] if isinstance(row, dict)}
+
+
+def find_built_league(index, league):
+    if isinstance(league, dict):
+        names = [league.get("name"), *reversed(league.get("built_as") or [])]
+    else:
+        names = [league]
+    return next((index[name] for name in names if name in index), {})
+
+
+def league_logo_preview(league, size, directory, index):
+    preview = pixmap(league.get("logo"), size)
+    if preview is not None:
+        return preview
+    return pixmap(world_logo(directory, find_built_league(index, league).get("cid")), size)
 
 
 def built_logo(project, L):
@@ -6131,12 +6143,9 @@ class NewClubs(BuilderPage):
             result.append(v)
         return tuple(result)
 
-    def built_ids(self, L):
+    def built_ids(self, L, got):
         """the team ids a build gave this league's clubs, or []: ids are handed out at Build,
         after the game's own clubs"""
-        from ..project import built_team_ids
-        got = built_team_ids(built_league(self.app.game, self.project.recipe.get("world"), L),
-                             list(L.get("club_names") or []), L.get("clubs"))     # B305: by name, not by place
         if got and all(got):
             return got
         planned = self.plan_ids(L)
@@ -6162,6 +6171,10 @@ class NewClubs(BuilderPage):
             out.append(tid)
         return out
 
+    def club_artwork_ready(self):
+        if isValid(self) and self.isVisible():
+            self.show_clubs()
+
     def show_clubs(self):
         cur = self.tree.currentItem()
         cur = cur.data(0, Qt.UserRole) if cur else None
@@ -6173,16 +6186,23 @@ class NewClubs(BuilderPage):
         names, abbrs, crests = self.lists(L, prepare=False)
         coaches = L.get("club_coaches") or []
         pl = self.project.players()
-        ids = self.built_ids(L)
+        world = self.project.recipe.get("world")
+        plan = built_plan(self.app.game, world, then=self.club_artwork_ready)
+        built = built_league(self.app.game, world, L, plan or {})
+        from ..project import built_team_ids
+        built_ids = built_team_ids(built, names, L["clubs"])
+        ids = self.built_ids(L, built_ids)
         game = self.game_places(L)
         managers = club_managers(self.project) if game else {}
         # the crests wait while the page is behind another one: a world opened meanwhile (Put in the
         # game) read 15 pictures of its first league here, 0.2-0.5 s of a window standing still
         # (11.11.). shown() fills the page again when it is opened
         pictures = self.isVisible() or not self.window().isVisible()
+        directory = world_dir(self.app.game, world) if pictures else ""
+        kits = L.get("club_kits") or []
         for k in range(L["clubs"]):
             if k in game:
-                it = self.game_row(k, game[k], pl, managers)
+                it = self.game_row(k, game[k], pl, managers, directory=directory, pictures=pictures)
                 self.tree.addTopLevelItem(it)
                 if k == cur:
                     self.tree.setCurrentItem(it)
@@ -6196,8 +6216,9 @@ class NewClubs(BuilderPage):
             if not names[k]:
                 it.setForeground(1, QBrush(QColor(theme.SUBTLE)))
             it.setToolTip(1, _("Team ID: %s") % it.text(3) + ("   " + _("Crest: %s") % it.text(4) if it.text(4) else ""))
-            kits = L.get("club_kits") or []
             pm = pixmap(crests[k], 28, kits[k] if k < len(kits) else None) if pictures else None
+            if pm is None and k < len(built_ids):
+                pm = pixmap(world_crest(directory, built_ids[k]), 28)
             if pm:
                 it.setIcon(1, pm)
             it.setData(0, Qt.UserRole, k)
@@ -6211,7 +6232,7 @@ class NewClubs(BuilderPage):
         """{place: {"at", "id", "swap"}} of the league's clubs of the game"""
         return {int(e.get("at", -1)): e for e in L.get("game_clubs") or []}
 
-    def game_row(self, k, e, pl, managers=None):
+    def game_row(self, k, e, pl, managers=None, *, directory="", pictures=True):
         tid = int(e["id"])
         name, short = self.project.game_cl.get(tid, (str(tid), ""))
         ed = (self.project.recipe.get("edits", {}).get("clubs") or {}).get(str(tid), {})
@@ -6240,7 +6261,8 @@ class NewClubs(BuilderPage):
         for c in range(self.tree.columnCount()):
             it.setToolTip(c, tip)
         it.setForeground(4, QBrush(QColor(theme.SUBTLE)))
-        pm = pixmap(ed.get("crest"), 28, ed.get("kit") or None)
+        pm = (pixmap(ed.get("crest"), 28, ed.get("kit") or None)
+              or pixmap(world_crest(directory, tid), 28)) if pictures else None
         if pm:
             it.setIcon(1, pm)
         it.setData(0, Qt.UserRole, k)
