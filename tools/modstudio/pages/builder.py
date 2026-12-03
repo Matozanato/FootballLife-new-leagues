@@ -359,15 +359,16 @@ def apply_league_removal(project, changes):
     project.touch(separate_undo=True)
 
 
-def europe_text(L, fl27=False, *, recipe=None, conf=None):
+def europe_text(L, fl27=False, *, rows=None):
     marks = Q.preliminary_index(L.get("europe_pre")) if fl27 else {}
     parts = []
-    rows, concacaf = Q.league_concacaf_summary(recipe or {}, L, conf, L.get("europe") or [])
+    if rows is None:
+        rows = L.get("europe") or []
     for pos, comp in sorted(rows, key=lambda e: (int(e[0]) == B.CUP_WINNER, e[0])):
         destination = Q.qualify_destination(int(pos), int(comp), marks)
         label = _(Q.QUALIFYING_NAMES[destination[0]]) if isinstance(destination, tuple) else SHORT.get(comp, comp)
         parts.append("%s %s" % (_("cup winner") if int(pos) == B.CUP_WINNER else pos, label))
-    return ", ".join(parts + concacaf)
+    return ", ".join(parts)
 
 
 def world_dir(g, world):
@@ -2366,7 +2367,7 @@ class LeagueDialog(Dialog):
         source = dict(name=(self.orig or {}).get("name", ""),
                       country=country, clubs=self.clubs.value(), cup=self.cup.isChecked(),
                       above=self.above.currentData(), exhibition=not playable)
-        rows, concacaf = Q.league_concacaf_summary(
+        rows, concacaf, qualification_details = Q.league_concacaf_summary(
             self.project.recipe, source, self.project.confeds.get(country), self.europe.places())
         for _position, destination in rows:
             competition = fl26world.PLAYOFFS[destination][0] if destination in fl26world.PLAYOFFS else destination
@@ -2376,16 +2377,20 @@ class LeagueDialog(Dialog):
                 competition = 9 if destination == fl26world.SUD_FIRST else 3
             places[_(competition_names[competition]) if competition in competition_names
                    else _("Unavailable destination")] += 1
+        qualification = ["%s (%d)" % (name, count) for name, count in places.items()]
+        if concacaf:
+            qualification.append(", ".join(concacaf))
         values = (
             dot.join(format_parts), dot.join(movement) or _("None"), dot.join(cups) or _("None"),
             dot.join(artwork) or _("Default"), self.formation.display_name() if self.formation.value() else _("Automatic"),
-            dot.join(["%s (%d)" % (name, count) for name, count in places.items()] + concacaf) or _("None"),
+            dot.join(qualification) or _("None"),
         )
         for index, value in zip(self.configuration, values):
             self.configuration[index].setText(value)
             shortcut, _heading = self.configuration_rows[index]
-            shortcut.setToolTip(value)
-            shortcut.setAccessibleDescription(value)
+            detail = "\n".join(qualification_details) if index == self.QUALIFICATION else ""
+            shortcut.setToolTip(detail or value)
+            shortcut.setAccessibleDescription(detail or value)
 
     def editor_values(self):
         """Compare draft values so unchanged legacy recipes keep their original representation."""

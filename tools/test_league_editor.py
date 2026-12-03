@@ -82,15 +82,18 @@ class LeagueEditorTests(unittest.TestCase):
                 before = deepcopy(self.project.recipe)
                 page.show_ours(0)
                 d = self.dialog(league)
-                for value in (summary.text(), d.configuration[d.QUALIFICATION].text()):
-                    self.assertIn("Position 2: CONCACAF Champions Cup (Round of 16)", value)
-                    self.assertIn("Cup winner: CONCACAF Champions Cup (Round One)", value)
-                    self.assertIn("Position 1: CONCACAF Central American Cup", value)
-                    self.assertNotIn("4 CONCACAF", value)
+                expected = "1 CAC, 2 CCC-R16, Cup winner CCC-R1"
+                self.assertEqual(summary.text(), expected)
+                self.assertEqual(d.configuration[d.QUALIFICATION].text(), expected)
+                shortcut, _ = d.configuration_rows[d.QUALIFICATION]
+                for tooltip in (summary.toolTip(), shortcut.toolTip()):
+                    self.assertIn("Position 2: CONCACAF Champions Cup (Round of 16)", tooltip)
+                    self.assertIn("Cup winner: CONCACAF Champions Cup (Round One)", tooltip)
+                    self.assertIn("Position 1: CONCACAF Central American Cup", tooltip)
                 d.name.setText("Renamed draft")
-                self.assertIn("Round of 16", d.configuration[d.QUALIFICATION].text())
+                self.assertEqual(d.configuration[d.QUALIFICATION].text(), expected)
                 d.cup.setChecked(False)
-                self.assertNotIn("Cup winner:", d.configuration[d.QUALIFICATION].text())
+                self.assertEqual(d.configuration[d.QUALIFICATION].text(), "1 CAC, 2 CCC-R16")
                 self.assertEqual(self.project.recipe, before)
 
         self.project.recipe.pop("concacaf")

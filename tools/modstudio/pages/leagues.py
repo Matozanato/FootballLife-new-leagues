@@ -16,7 +16,7 @@ import leaguebuilder as B
 from ..i18n import _
 from ..project import OTHERS, is_27
 from ..ui import hint, row, in_steps, next_turn
-from .. import anim, theme
+from .. import anim, qualification_data as Q, theme
 from .builder import (BuilderPage, GameLeagues, fmt_text, europe_text, tier_of, pixmap, others_labels,
                       built_plan, built_league, select_team_text, place_box,
                       apply_league_removal, plan_league_removal, conmebol_lost_text,
@@ -919,7 +919,11 @@ class Leagues(BuilderPage):
         plan = built_plan(self.app.game, r.get("world"), then=self.plan_read)
         b = built_league(self.app.game, r.get("world"), L, plan or {})
         self.o_name.setText(L["name"])
-        qualification = europe_text(L, is_27(self.app.game), recipe=r, conf=P.confeds.get(L.get("country")))
+        rows, concacaf, qualification_details = Q.league_concacaf_summary(
+            r, L, P.confeds.get(L.get("country")), L.get("europe") or [])
+        local = europe_text(L, is_27(self.app.game), rows=rows)
+        qualification = ", ".join(([local] if local else []) + concacaf)
+        self.o_rows["Continental qualification"].setToolTip("\n".join(qualification_details))
         vals = {"Country": L.get("country", ""), "Clubs": str(L.get("clubs", "")), "Format": fmt_text(L),
                 "Division": ("%d  (%s)" % (t, div)) if t else div,
                 "Up / down": updown_text(r, L, names),
