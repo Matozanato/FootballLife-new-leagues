@@ -5,8 +5,9 @@ from PySide6.QtCore import QEvent, QLocale, Qt, QTimer, Signal
 from PySide6.QtWidgets import QComboBox, QGridLayout, QLabel, QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
 
 import leaguebuilder as B
+import realcal
 from .. import i18n, theme
-from ..i18n import _
+from ..i18n import _, tr
 from ..month_day import DateRows, MonthDayEdit, YEAR_START, cup_date_mode_row, month_day_row
 from ..ui import FlowLayout, hint, row
 
@@ -47,6 +48,7 @@ class PhaseCell(QLabel):
 
 class CalendarOverrides(QWidget):
     changed = Signal()
+    day_bounds = FIRST_DAY, LAST_DAY
 
     def __init__(self, overrides, suggested_dates, cup_phase=None):
         super().__init__()
@@ -156,6 +158,7 @@ class CalendarOverrides(QWidget):
         self.remove_dates.setVisible(self.editing in self.overrides)
         for button in self.phase_buttons.values():
             button.setEnabled(self.editing is None)
+        self.updateGeometry()
 
     def update_overview(self):
         while self.overview_rows.count():
@@ -232,13 +235,13 @@ class CalendarOverrides(QWidget):
         saved = saved if isinstance(saved, (list, tuple)) else []
         defaults = self.suggested_dates().get(phase, [])
         for index in range(count):
-            fallback = defaults[index] if index < len(defaults) else FIRST_DAY
+            first, last = self.day_bounds
+            fallback = defaults[index] if index < len(defaults) else first
             day = saved[index] if index < len(saved) else fallback
-            if not isinstance(day, int) or not FIRST_DAY <= day <= LAST_DAY:
-                day = fallback
-            field = MonthDayEdit(day, FIRST_DAY, LAST_DAY)
+            day = self.initial_day(day, fallback)
+            field = MonthDayEdit(day, first, last)
             field.dateChanged.connect(self.validate_dates)
-            self.edit_form.addWidget(month_day_row(_("Matchday %d") % (index + 1), field))
+            self.edit_form.addWidget(month_day_row(self.date_label(index), field))
             self.date_fields.append(field)
         self.update_mode()
         parent = self.parentWidget()
@@ -247,6 +250,16 @@ class CalendarOverrides(QWidget):
         if parent is not None:
             QTimer.singleShot(0, self, lambda: parent.ensureWidgetVisible(self.edit_title, 0, 8))
 
+    def initial_day(self, day, fallback):
+        first, last = self.day_bounds
+        return day if isinstance(day, int) and first <= day <= last else fallback
+
+    def date_label(self, index):
+        return _("Matchday %d") % (index + 1)
+
+    def date_problem(self, days):
+        return _("Choose different dates in chronological order.") if days != sorted(set(days)) else ""
+
     def edited_days(self):
         return [field.day() for field in self.date_fields]
 
@@ -254,10 +267,8 @@ class CalendarOverrides(QWidget):
         days = self.edited_days()
         if self.phases.get(self.editing) != len(days):
             problem = _("This phase changed. Cancel and reopen it to edit the required dates.")
-        elif days != sorted(set(days)):
-            problem = _("Choose different dates in chronological order.")
         else:
-            problem = ""
+            problem = self.date_problem(days)
         self.validation.setText(problem)
         self.validation.setVisible(bool(problem))
         self.apply_dates.setEnabled(not problem)
@@ -281,3 +292,40 @@ class CalendarOverrides(QWidget):
 
     def value(self):
         return deepcopy(self.saved_overrides()) if self.mode.currentData() else {}
+
+class CupRoundDates(CalendarOverrides):
+    """The shared scheduling interface for a cup whose recipe stores six MM-DD strings."""
+    day_bounds = 0, 364
+
+    def __init__(self, saved, defaults, phase_title, validate):
+        self.rounds = (_("First round"), _("Second round"), _("Third round"),
+                       _("Quarter-final"), _("Semi-final"), _("Final"))
+        self.validate_cup = validate
+        super().__init__({"cup": list(saved)} if saved else {}, lambda: {"cup": defaults}, cup_phase="cup")
+        self.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Maximum)
+        self.labels["cup"] = phase_title
+        self.set_phases({"cup": len(defaults)})
+
+    def initial_day(self, day, fallback):
+        if isinstance(day, str):
+            try:
+                day = realcal.day(day)
+            except ValueError:
+                day = fallback
+        return super().initial_day(day, fallback)
+
+    def date_label(self, index):
+        return self.rounds[index]
+
+    def edited_days(self):
+        return [field.month_day() for field in self.date_fields]
+
+    def date_problem(self, days):
+        try:
+            self.validate_cup(days)
+        except B.BuildError as error:
+            return tr(str(error))
+        return ""
+
+    def value(self):
+        return super().value().get("cup", [])

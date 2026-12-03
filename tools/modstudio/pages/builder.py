@@ -28,7 +28,6 @@ from .. import access
 from .. import apart
 from .. import filecache, gamecrest, league_artwork
 from ..i18n import _, tr
-from ..month_day import CupDateEditor
 from ..pickers import LeaguePicker, recipe_league_choices, search_text
 from ..competition_catalog import CONFEDERATIONS, set_modern_mode, MODERN_WARNING
 from .. import qualification_data as Q
@@ -2085,7 +2084,9 @@ class LeagueDialog(Dialog):
         self.lcup_name.setPlaceholderText(_("(the league's name + League Cup)"))
         self.lcup_note = hint(_("Single-match knockout for this division and the one below, up to 44 clubs.")
                               + " " + _("Default cup dates follow the domestic season."))
-        self.lcup_days = CupDateEditor(L.get("league_cup_days"), B.LEAGUE_KO_DAYS)
+        from .calendar_overrides import CupRoundDates
+        self.lcup_days = CupRoundDates(L.get("league_cup_days"), B.LEAGUE_KO_DAYS, _("League cup"),
+                                       lambda days: self.validate_cup_dates(days, _("League cup")))
         cups.addRow(self.lcup_note)
         cups.addRow(self.lcup)
         cups.addRow(_("Name"), self.lcup_name)
@@ -2096,7 +2097,8 @@ class LeagueDialog(Dialog):
         self.trophy_name = QLineEdit(L.get("trophy_name", ""))
         self.trophy_name.setPlaceholderText(_("(the league's name + Trophy)"))
         self.trophy_note = hint(_("August-season knockout for this lower division and the one below, up to 44 clubs."))
-        self.trophy_days = CupDateEditor(L.get("trophy_days"), B.TROPHY_DAYS)
+        self.trophy_days = CupRoundDates(L.get("trophy_days"), B.TROPHY_DAYS, _("Third cup"),
+                                         lambda days: self.validate_cup_dates(days, _("Third cup")))
         cups.addRow(self.trophy_note)
         cups.addRow(self.trophy)
         cups.addRow(_("Name"), self.trophy_name)
@@ -3305,6 +3307,9 @@ class LeagueDialog(Dialog):
         self.po_names["grand_final"].setEnabled(has_grand_final)
         self.gf_logo.setEnabled(has_grand_final)
 
+    def validate_cup_dates(self, days, title):
+        B.cup_days(days, self.name.text().strip(), title, self.season.currentData() == "calendar")
+
     def calendar_days_value(self):
         return {key: days for editor in self.calendar_editors for key, days in editor.value().items()}
 
@@ -3462,10 +3467,13 @@ class LeagueDialog(Dialog):
                                  ("trophy_days", self.trophy_days, L.get("trophy"), _("Third cup"))):
             if not self.fl27:
                 continue
+            if on and w.mode.currentData() and w.editing is not None:
+                self.invalid(self.CUPS, _("Apply or cancel the date edits before saving."), w)
+                return
             try:
                 days = w.value() if on else []
                 if days:
-                    B.cup_days(days, L["name"], what, self.season.currentData() == "calendar")
+                    self.validate_cup_dates(days, what)
             except B.BuildError as exc:
                 self.invalid(self.CUPS, tr(str(exc)), w)
                 return
