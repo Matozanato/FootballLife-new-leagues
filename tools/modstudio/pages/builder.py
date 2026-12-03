@@ -2172,7 +2172,8 @@ class LeagueDialog(Dialog):
         qualification.addRow(self.qualification_totals)
         qualification.addRow(hint(_("The competition plan can route clubs to a different stage from their configured destination.")))
         self.special_heading = self.heading(qualification, "Special qualification rules")
-        qualification.addRow(hint(_("Optional rules for special league formats, such as Venezuela\u2019s Liga FUTVE.")))
+        qualification.addRow(hint(_("Optional rules for special league formats, such as Venezuela\u2019s Liga FUTVE.")
+                                  + " " + _("Neither option is required to create or build a league.")))
         self.porder = QCheckBox(_("Use finals results"))
         self.porder.setChecked(str(L.get("places_order") or "").strip().lower() == "finals")
         self.finals_note = hint(_("Normally, league places follow the overall standings. With this rule, finals results take priority for some places."))
@@ -2658,11 +2659,13 @@ class LeagueDialog(Dialog):
         missing = [section for _label, met, section in requirements if not met]
         widget.setVisible(bool(missing))
         if missing:
-            count = _("Requirements met: %d/%d") % (len(requirements) - len(missing), len(requirements))
+            count = _("Unavailable \u2014 %d of %d requirements met") % (len(requirements) - len(missing), len(requirements))
             checklist = "<br>".join(f"{self.special_status_markup(met)} {html.escape(label)}"
                                     for label, met, _section in requirements)
             locations = _("Change settings in %s.") % ", ".join(dict.fromkeys(missing))
-            widget.setText(f"<b>{html.escape(count)}</b><br>{checklist}<br>{html.escape(locations)}")
+            unlock = _("Meet all the requirements below to unlock this option.")
+            widget.setText(f"<b>&#128274; {html.escape(count)}</b><br>{html.escape(unlock)}<br>"
+                           f"{checklist}<br>{html.escape(locations)}")
 
     def clear_incompatible_qualification(self):
         finals, first_season = self.special_qualification_eligibility()
@@ -2685,8 +2688,9 @@ class LeagueDialog(Dialog):
                   _("Cups") + " \u2192 " + _("Continental"))
         self.show_special_requirements(self.finals_requirements, [*requirements, modern])
         self.show_special_requirements(self.first_season_requirements, requirements)
-        for widget, visible in ((self.porder, finals),
-                                (self.finals_preview, preview_finals), (self.noabroad, first_season),
+        self.porder.setEnabled(finals)
+        self.noabroad.setEnabled(first_season)
+        for widget, visible in ((self.finals_preview, preview_finals),
                                 (self.season_preview, first_season), (self.reassignment_note, first_season and skip),
                                 (self.incompatible_special, unavailable), (self.clear_special, unavailable)):
             widget.setVisible(visible)

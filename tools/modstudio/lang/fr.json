@@ -1,5 +1,8 @@
 {
  "text": {
+  "Neither option is required to create or build a league.": "Aucune de ces options n’est nécessaire pour créer ou générer une ligue.",
+  "Unavailable — %d of %d requirements met": "Indisponible — %d conditions remplies sur %d",
+  "Meet all the requirements below to unlock this option.": "Remplissez toutes les conditions ci-dessous pour débloquer cette option.",
   "Optional rules for special league formats, such as Venezuela’s Liga FUTVE.": "Règles facultatives pour les formats particuliers, comme celui de la Liga FUTVE au Venezuela.",
   "Normally, league places follow the overall standings. With this rule, finals results take priority for some places.": "Normalement, les places suivent le classement général. Avec cette règle, les résultats des finales priment pour certaines places.",
   "The league skips continental cups in the first season of a new career. Normal qualification resumes in the second season.": "La ligue ne participe pas aux coupes continentales durant la première saison d’une nouvelle carrière. La qualification normale reprend à la deuxième saison.",

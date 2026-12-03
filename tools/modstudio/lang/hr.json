@@ -1,5 +1,8 @@
 {
  "text": {
+  "Neither option is required to create or build a league.": "Nijedna opcija nije potrebna za stvaranje ili izgradnju lige.",
+  "Unavailable — %d of %d requirements met": "Nedostupno — ispunjeno %d od %d uvjeta",
+  "Meet all the requirements below to unlock this option.": "Ispunite sve uvjete u nastavku da biste otključali ovu opciju.",
   "Optional rules for special league formats, such as Venezuela’s Liga FUTVE.": "Neobavezna pravila za posebne formate liga, poput venezuelanske Lige FUTVE.",
   "Normally, league places follow the overall standings. With this rule, finals results take priority for some places.": "Mjesta se obično dodjeljuju prema ukupnom poretku. Uz ovo pravilo rezultati finala imaju prednost za neka mjesta.",
   "The league skips continental cups in the first season of a new career. Normal qualification resumes in the second season.": "Liga preskače kontinentalne kupove u prvoj sezoni nove karijere. U drugoj sezoni nastavljaju se uobičajene kvalifikacije.",
