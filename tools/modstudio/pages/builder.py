@@ -2172,9 +2172,8 @@ class LeagueDialog(Dialog):
         formation.addRow(hint(_("Individual clubs can override the league default.")))
         self.formation = FormationPick(project.formations(), L.get("formation", ""),
                                        first=_("Automatic from each club's squad"),
-                                       resolve=getattr(project, "formation_reference", None))
-        self.formation.pitch.setFixedHeight(246)
-        self.formation.pitch.setMaximumWidth(450)
+                                       resolve=getattr(project, "formation_reference", None),
+                                       league_preview=True)
         self.formation.layout().setAlignment(self.formation.pitch, Qt.AlignHCenter)
         formation.addRow(self.formation)
         self.formation_note = self.formation.note

@@ -702,7 +702,7 @@ class LeagueEditorTests(unittest.TestCase):
                                    (d.split, (d.regular_panel, d.split_panel, d.calendar_panel)),
                                    (d.ap, (*d.ap_panels, d.calendar_panel))):
                 button.setChecked(True)
-                for width, height in ((640, 385), (850, 640)):
+                for width, height in ((640, 385), (850, 640), (1120, 760)):
                     with self.subTest(language=language, format=button.text(), width=width):
                         d.resize(width, height)
                         qa.processEvents()
@@ -1022,7 +1022,7 @@ class LeagueEditorTests(unittest.TestCase):
                 d.show()
                 d.navigation.setCurrentRow(d.CUPS)
                 scroll = d.stack.currentWidget()
-                for width, height in ((640, 385), (850, 640)):
+                for width, height in ((640, 385), (850, 640), (1120, 760)):
                     with self.subTest(language=language, field=attribute, width=width):
                         d.resize(width, height)
                         qa.processEvents()
@@ -1108,6 +1108,30 @@ class LeagueEditorTests(unittest.TestCase):
                                                    "league_cup_logo", "playoff_logo")}, {name})
         self.assertTrue(d.league["supercup"])
         self.assertEqual(d.league["cup_name"], "National")
+
+    def test_league_formation_pitch_sizes_to_content(self):
+        d = self.dialog(self.league())
+        d.setStyleSheet(theme.qss())
+        d.show()
+        d.navigation.setCurrentRow(d.FORMATION)
+        scroll = d.stack.currentWidget()
+        pitch = d.formation.pitch
+        sizes = []
+        for width, height in ((640, 385), (850, 640), (1120, 760)):
+            with self.subTest(width=width):
+                d.resize(width, height)
+                qa.processEvents()
+                self.assertEqual(scroll.horizontalScrollBar().maximum(), 0)
+                field = pitch._field()
+                self.assertAlmostEqual(field.width() / field.height(), 105 / 68)
+                self.assertGreaterEqual(pitch.height(), pitch.heightForWidth(pitch.width()))
+                self.assertLessEqual(pitch.height(), 350)
+                self.assertFalse(pitch.grab().isNull())
+                sizes.append((field.width(), pitch._rad(), pitch._label_font().pointSizeF()))
+        self.assertGreater(sizes[1][0], sizes[0][0])
+        self.assertGreater(sizes[1][1], sizes[0][1])
+        self.assertGreater(sizes[1][2], sizes[0][2])
+        self.assertEqual(sizes[2], sizes[1])
 
     def test_formation_selection_and_competition_type(self):
         d = self.dialog(self.league())
