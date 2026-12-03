@@ -1,5 +1,10 @@
 {
  "text": {
+  "Optional rules for special league formats, such as Venezuela’s Liga FUTVE.": "Neobavezna pravila za posebne formate liga, poput venezuelanske Lige FUTVE.",
+  "Normally, league places follow the overall standings. With this rule, finals results take priority for some places.": "Mjesta se obično dodjeljuju prema ukupnom poretku. Uz ovo pravilo rezultati finala imaju prednost za neka mjesta.",
+  "The league skips continental cups in the first season of a new career. Normal qualification resumes in the second season.": "Liga preskače kontinentalne kupove u prvoj sezoni nove karijere. U drugoj sezoni nastavljaju se uobičajene kvalifikacije.",
+  "Requirements met: %d/%d": "Ispunjeni uvjeti: %d/%d",
+  "Change settings in %s.": "Promijenite postavke u odjeljku %s.",
   "Use finals results": "Koristi rezultate finala",
   "Skip first season": "Preskoči prvu sezonu",
   "Continental places in finals order": "Kontinentalna mjesta prema finalima",

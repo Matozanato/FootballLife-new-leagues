@@ -1,5 +1,10 @@
 {
  "text": {
+  "Optional rules for special league formats, such as Venezuela’s Liga FUTVE.": "Regras opcionais para formatos especiais, como o da Liga FUTVE da Venezuela.",
+  "Normally, league places follow the overall standings. With this rule, finals results take priority for some places.": "Normalmente, as vagas seguem a classificação geral. Com esta regra, os resultados das finais têm prioridade em algumas vagas.",
+  "The league skips continental cups in the first season of a new career. Normal qualification resumes in the second season.": "A liga não disputa copas continentais na primeira temporada de uma nova carreira. A classificação normal volta na segunda.",
+  "Requirements met: %d/%d": "Requisitos cumpridos: %d/%d",
+  "Change settings in %s.": "Altere as configurações em %s.",
   "Use finals results": "Usar resultados das finais",
   "Skip first season": "Pular a primeira temporada",
   "Continental places in finals order": "Vagas continentais pela ordem das finais",
