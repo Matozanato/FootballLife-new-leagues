@@ -787,7 +787,11 @@ class LeagueEditorTests(unittest.TestCase):
                     d.resize(width, height)
                     qa.processEvents()
                     self.assertEqual(scroll.horizontalScrollBar().maximum(), 0)
+                    self.assertGreaterEqual(editor.date_rows.height(),
+                                            editor.edit_form.heightForWidth(editor.date_rows.width()))
                     last = editor.date_fields[-1]
+                    self.assertTrue(editor.date_rows.rect().contains(
+                        last.mapTo(editor.date_rows, last.rect().bottomRight())))
                     scroll.ensureWidgetVisible(last)
                     self.assertTrue(viewport.rect().contains(last.mapTo(viewport, last.rect().bottomRight())))
                     scroll.ensureWidgetVisible(editor.apply_dates)
@@ -974,6 +978,19 @@ class LeagueEditorTests(unittest.TestCase):
                         qa.processEvents()
                         self.assertEqual(scroll.horizontalScrollBar().maximum(), 0)
                         self.assertTrue(field.isVisible())
+                        field.mode.setCurrentIndex(0)
+                        qa.processEvents()
+                        automatic_height = field.height()
+                        self.assertFalse(field.dates.isVisible())
+                        field.mode.setCurrentIndex(1)
+                        qa.processEvents()
+                        self.assertGreater(field.height(), automatic_height)
+                        artwork = d.competition_logos[d.lcup_logo if attribute == "lcup_days" else d.trophy_logo]
+                        for date in field.date_fields:
+                            self.assertTrue(field.dates.rect().contains(
+                                date.mapTo(field.dates, date.rect().bottomRight())))
+                            self.assertLess(date.mapTo(d, date.rect().bottomLeft()).y(),
+                                            artwork.mapTo(d, artwork.rect().topLeft()).y())
                         viewport = scroll.viewport()
                         bar = scroll.verticalScrollBar()
                         self.assertGreaterEqual(field.custom.height(),
@@ -984,6 +1001,8 @@ class LeagueEditorTests(unittest.TestCase):
                             bottom = date.mapTo(viewport, date.rect().bottomRight())
                             bar.setValue(bar.value() + bottom.y() - viewport.height() + 1)
                             self.assertTrue(viewport.rect().contains(date.mapTo(viewport, date.rect().bottomRight())))
+                            hit = viewport.childAt(date.mapTo(viewport, date.rect().center()))
+                            self.assertTrue(hit is date or hit is not None and date.isAncestorOf(hit))
                         self.assertFalse(scroll.viewport().grab().isNull())
                 field.mode.setCurrentIndex(0)
                 self.assertEqual(field.value(), [])

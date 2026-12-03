@@ -7,7 +7,7 @@ from PySide6.QtWidgets import QComboBox, QPushButton, QSizePolicy, QToolButton, 
 import leaguebuilder as B
 from .. import i18n, theme
 from ..i18n import _
-from ..month_day import MonthDayEdit, YEAR_START, month_day_row
+from ..month_day import DateRows, MonthDayEdit, YEAR_START, month_day_row
 from ..ui import FlowLayout, hint, row
 
 FIRST_DAY, LAST_DAY = 1, 363
@@ -66,8 +66,9 @@ class CalendarOverrides(QWidget):
         edit_layout = self.stack(self.editor)
         self.edit_title = hint("")
         edit_layout.addWidget(self.edit_title)
-        self.edit_form = FlowLayout(columns=2)
-        edit_layout.addLayout(self.edit_form)
+        self.date_rows = DateRows()
+        self.edit_form = self.date_rows.rows
+        edit_layout.addWidget(self.date_rows)
         self.validation = hint("")
         self.validation.setStyleSheet("color: %s;" % theme.WARN)
         edit_layout.addWidget(self.validation)

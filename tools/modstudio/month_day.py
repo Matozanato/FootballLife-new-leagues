@@ -1,5 +1,5 @@
 """Reusable month/day controls using the Builder's fixed, non-leap calendar."""
-from PySide6.QtCore import QDate, QLocale
+from PySide6.QtCore import QDate, QEvent, QLocale
 from PySide6.QtWidgets import QComboBox, QDateEdit, QLabel, QSizePolicy, QVBoxLayout, QWidget
 
 import realcal
@@ -32,10 +32,26 @@ def month_day_row(text, field, label_width=0):
     return row(label, field, stretch=False)
 
 
+class DateRows(QWidget):
+    """Reserve the wrapped rows' height even when an enclosing form ignores height-for-width."""
+    def __init__(self):
+        super().__init__()
+        self.rows = FlowLayout(self, columns=2)
+
+    def event(self, event):
+        result = super().event(event)
+        if event.type() in (QEvent.Resize, QEvent.Show, QEvent.LayoutRequest):
+            height = self.rows.heightForWidth(self.width())
+            if self.minimumHeight() != height:
+                self.setMinimumHeight(height)
+        return result
+
+
 class CupDateEditor(QWidget):
     """Six phase dates in season order, or the cup's existing default schedule."""
     def __init__(self, saved, defaults):
         super().__init__()
+        self.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Maximum)
         self.saved = list(saved or [])
         self.edited = False
         self.date_fields = []
@@ -58,8 +74,8 @@ class CupDateEditor(QWidget):
         self.warning.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Minimum)
         self.warning.setStyleSheet("color: %s;" % theme.WARN)
         custom_layout.addWidget(self.warning)
-        dates = FlowLayout(columns=2)
-        custom_layout.addLayout(dates)
+        self.dates = DateRows()
+        custom_layout.addWidget(self.dates)
         self.invalid_saved = bool(self.saved) and len(self.saved) != len(defaults)
         phases = (_("First round"), _("Second round"), _("Third round"), _("Quarter-final"), _("Semi-final"), _("Final"))
         label_width = max(self.fontMetrics().horizontalAdvance(title) for title in phases)
@@ -72,7 +88,7 @@ class CupDateEditor(QWidget):
                     self.invalid_saved = True
             field = MonthDayEdit(day)
             field.dateChanged.connect(self.dates_changed)
-            dates.addWidget(month_day_row(title, field, label_width))
+            self.dates.rows.addWidget(month_day_row(title, field, label_width))
             self.date_fields.append(field)
         layout.addWidget(self.custom)
         self.mode.currentIndexChanged.connect(self.update_mode)
@@ -85,6 +101,7 @@ class CupDateEditor(QWidget):
 
     def update_mode(self, *_args):
         self.custom.setVisible(bool(self.mode.currentData()))
+        self.updateGeometry()
 
     def value(self):
         if not self.mode.currentData():
