@@ -6,9 +6,9 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QDate, Qt
 from PySide6.QtGui import QImage
-from PySide6.QtWidgets import QDialog, QDialogButtonBox, QLabel, QPushButton, QSizePolicy, QWidget
+from PySide6.QtWidgets import QDialog, QDialogButtonBox, QLabel, QPushButton, QSizePolicy, QToolButton, QWidget
 
 from test_qualification import qa
 from modstudio import gamecrest, i18n, qualification_data as Q, theme
@@ -715,6 +715,85 @@ class LeagueEditorTests(unittest.TestCase):
                         if button is d.ap:
                             self.assertTrue(all(not panel.isVisible() for panel in d.ap_tournament_finals))
                             self.assertFalse(d.ap_grand_fields.isVisible())
+            d.close()
+
+    def test_calendar_overrides_modes_dates_and_format_changes(self):
+        league = self.league(country="Chile", clubs=14, season="calendar", cup=True, supercup=True,
+                             apertura={"playoff": 8, "playoff_format": "groups", "grand_final": True})
+        d = self.dialog(league)
+        editor = d.calendar_editor
+        self.assertFalse(editor.mode.currentData())
+        self.assertEqual(d.calendar_days_value(), {})
+        self.assertEqual(editor.phases["apertura"], 13)
+        self.assertEqual(editor.phases["groups_apertura"], 6)
+        self.assertEqual(editor.phases["cup"], 7)
+        self.assertEqual(editor.phases["supercup"], 1)
+        d.ok()
+        self.assertNotIn("calendar_days", d.league)
+
+        d = self.dialog(dict(league, calendar_days={"final_apertura": [157], "grand_final": [342, 345]}))
+        editor = d.calendar_editor
+        self.assertTrue(editor.mode.currentData())
+        edit = lambda key: (editor.phase.setCurrentIndex(editor.phase.findData(key)), editor.edit_button.click())
+        edit("final_apertura")
+        self.assertEqual(editor.date_fields[0].date(), QDate(2026, 6, 7))
+        editor.date_fields[0].setDate(QDate(2026, 2, 29))
+        self.assertTrue(editor.date_fields[0].date().isValid())
+        editor.date_fields[0].setDate(QDate(2026, 6, 8))
+        editor.apply_dates.click()
+        self.assertEqual(d.calendar_days_value()["final_apertura"], [158])
+        edit("grand_final")
+        first, second = editor.date_fields
+        second.setDate(first.date())
+        self.assertFalse(editor.apply_dates.isEnabled())
+        second.setDate(QDate(2026, 12, 13))
+        self.assertTrue(editor.apply_dates.isEnabled())
+        editor.apply_dates.click()
+        self.assertEqual(d.calendar_days_value()["grand_final"], [342, 346])
+        d.po_fmt.setCurrentIndex(d.po_fmt.findData("knockout"))
+        self.assertEqual(editor.phase.count(), 0)
+        self.assertEqual(d.calendar_days_value()["final_apertura"], [158])
+        d.po_fmt.setCurrentIndex(d.po_fmt.findData("groups"))
+        self.assertGreater(editor.phase.count(), 0)
+        d.supercup.setChecked(False)
+        self.assertEqual(editor.phase.findData("supercup"), -1)
+        editor.remove_phase("grand_final")
+        self.assertEqual(d.calendar_days_value(), {"final_apertura": [158]})
+        editor.reset_button.click()
+        self.assertFalse(editor.mode.currentData())
+        self.assertEqual(d.calendar_days_value(), {})
+
+    def test_calendar_override_editor_layouts_in_all_languages(self):
+        self.addCleanup(i18n.set_language, "en")
+        league = self.league(country="Chile", clubs=14, season="calendar",
+                             apertura={"playoff": 8, "playoff_format": "groups", "grand_final": True},
+                             calendar_days={"final_apertura": [157]})
+        for language, _name in i18n.LANGUAGES:
+            i18n.set_language(language)
+            d = self.dialog(league)
+            d.setStyleSheet(theme.qss())
+            d.show()
+            d.navigation.setCurrentRow(d.FORMAT)
+            editor = d.calendar_editor
+            editor.overview.findChild(QToolButton).click()
+            self.assertIn("final_apertura", editor.expanded_phases)
+            editor.phase.setCurrentIndex(editor.phase.findData("apertura"))
+            editor.edit_button.click()
+            self.assertEqual(len(editor.date_fields), 13)
+            scroll = d.stack.currentWidget()
+            viewport = scroll.viewport()
+            for width, height in ((640, 385), (850, 640)):
+                with self.subTest(language=language, width=width):
+                    d.resize(width, height)
+                    qa.processEvents()
+                    self.assertEqual(scroll.horizontalScrollBar().maximum(), 0)
+                    last = editor.date_fields[-1]
+                    scroll.ensureWidgetVisible(last)
+                    self.assertTrue(viewport.rect().contains(last.mapTo(viewport, last.rect().bottomRight())))
+                    scroll.ensureWidgetVisible(editor.apply_dates)
+                    self.assertTrue(viewport.rect().contains(editor.apply_dates.mapTo(
+                        viewport, editor.apply_dates.rect().bottomRight())))
+                    self.assertFalse(viewport.grab().isNull())
             d.close()
 
     def test_apertura_legacy_recipe_round_trip(self):

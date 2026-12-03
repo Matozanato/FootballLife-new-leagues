@@ -132,9 +132,13 @@ def dialog():
     d.ok()
     assert not said and d.league["season"] == "calendar" and d.league["calendar_days"] == L["calendar_days"], (said, d.league)
     d = PB.LeagueDialog(None, Project(), dict(L))
-    d.caldays.setText("final=1")
-    d.ok()
-    assert said and "Days by hand" in said[-1], said
+    editor = d.calendar_editor
+    editor.phase.setCurrentIndex(editor.phase.findData("grand_final"))
+    editor.edit_button.click()
+    editor.date_fields[1].setDate(editor.date_fields[0].date())
+    assert not editor.apply_dates.isEnabled()
+    assert d.calendar_days_value() == L["calendar_days"]
+    editor.cancel_dates.click()
     d = PB.LeagueDialog(None, Project(), dict(L, apertura={"playoff": 8, "playoff_format": "groups"}))
     d.ok()
     assert "grand final" in d.validation_message.text(), d.validation_message.text()   # #174: said in the window

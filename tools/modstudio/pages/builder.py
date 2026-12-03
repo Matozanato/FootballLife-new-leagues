@@ -1962,23 +1962,13 @@ class LeagueDialog(Dialog):
             self.apertura_help(_("Choose when the league starts and ends its season.")),
             self.season_fields, self.calendar_note)
         fmt.addRow(self.calendar_panel)
-        # #155: February to December with Apertura and Clausura (Liga FUTVE)
-        cd = L.get("calendar_days") or {}
-        self.caldays = QLineEdit("; ".join("%s=%s" % (k, ",".join(map(str, v))) for k, v in cd.items()))
-        self.caldays.setPlaceholderText(_("(laid by Build)  e.g. final_apertura=157; grand_final=342,345"))
-        self.ap_calendar_note = self.apertura_help("")
-        self.caldays_row = self.format_panel(
-            self.special_title(_("Manual calendar overrides")),
-            self.ap_calendar_note, self.caldays)
-        self.caldays.setAccessibleName(_("Manual calendar overrides"))
-        self.caldays.setToolTip(_(
-            "February to December with Apertura and Clausura: Build lays every day of the "
-            "season clear of the national teams' windows, the Libertadores and the Club World Cup. Here any piece can be given by "
-            "hand, as days of the year (0 = 1 January): apertura, clausura (one day a round), groups_apertura, "
-            "groups_clausura (6), final_apertura, final_clausura (1), grand_final (1 or 2), cup (7), supercup (1). "
-            "The rest is laid around them."))
-        self.caldays.textChanged.connect(self.apertura_calendar_state)
+        from .calendar_overrides import CalendarOverrides
+        self.calendar_editor = CalendarOverrides(L.get("calendar_days") or {}, self.suggest_calendar_dates)
+        self.calendar_editor.changed.connect(self.apertura_calendar_state)
+        self.caldays_row = self.format_panel(self.special_title(_("Season scheduling")), self.calendar_editor)
         fmt.addRow(self.caldays_row)
+        self.gf.currentIndexChanged.connect(self.apertura_calendar_state)
+        self.po_fmt.currentIndexChanged.connect(self.apertura_calendar_state)
 
         self.heading(pyramid, "Division links")
         self.above = LeagueAboveSelector(project, self.country_name, league, L.get("above"))
@@ -2485,7 +2475,7 @@ class LeagueDialog(Dialog):
             # the Apertura/Clausura options; without them a change made only there was dropped on OK
             self.cer.isChecked(), tuple(sorted(self.cine_value().items())), self.po_fmt.currentData(),
             tuple((k, e.text().strip()) for k, e in sorted(self.po_names.items())), self.gf.currentData(),
-            self.fa_logo.path, self.fc_logo.path, self.gf_logo.path, self.caldays.text().strip(),
+            self.fa_logo.path, self.fc_logo.path, self.gf_logo.path, self.calendar_days_value(),
             self.porder.isChecked(), self.noabroad.isChecked(),
         )
 
@@ -3102,6 +3092,7 @@ class LeagueDialog(Dialog):
             form.setRowVisible(field, button.isEnabled() and button.isChecked())
         form.setRowVisible(self.lcup_days, top and self.fl27 and self.lcup.isChecked())
         form.setRowVisible(self.trophy_days, third and self.trophy.isChecked())
+        self.apertura_calendar_state()
         self.appearance_state()
         self.qualification_options()
 
@@ -3230,14 +3221,31 @@ class LeagueDialog(Dialog):
         label.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Minimum)
         return label
 
+    def calendar_configuration(self):
+        return (self.clubs.value(), len(B.CALENDAR_CUP_DATE_DAYS) if self.cup.isChecked() else 0,
+                B.GRAND_FINAL_LEGS.get(self.gf.currentData(), 0), self.cup.isChecked() and self.supercup.isChecked())
+
+    def suggest_calendar_dates(self):
+        name = self.name.text().strip()
+        modern = B.modern_busy(self.project.recipe) if Q.modern(self.project.recipe) else ()
+        configuration = self.calendar_configuration()
+        try:
+            return B.cal_layout(name, *configuration, modern, self.calendar_days_value())
+        except B.BuildError:
+            try:
+                return B.cal_layout(name, *configuration, modern)
+            except B.BuildError:
+                return {}
+
     def apertura_calendar_state(self, *_args):
         calendar = self.season.currentData() == "calendar"
         apertura = self.playable() and self.ap.isChecked()
-        can_override = apertura and calendar and self.above.currentData() is None
-        self.forms[self.FORMAT].setRowVisible(self.caldays_row, can_override or bool(self.caldays.text().strip()))
-        self.ap_calendar_note.setText(
-            _("Leave this blank to let Build schedule the matches. Enter overrides as days of the year, with 0 for 1 January.")
-            if can_override else _("Manual overrides require a February to December Apertura & Clausura league. Clear this field if you change formats."))
+        applicable = apertura and calendar and self.above.currentData() is None
+        supported = (applicable and self.alegs.value() == 1 and self.po.currentData() == 8
+                     and self.po_fmt.currentData() == "groups" and self.gf.currentData() is not None
+                     and not self.lcup.isChecked())
+        self.calendar_editor.set_phases(B.calendar_phase_counts(*self.calendar_configuration()) if supported else {})
+        self.forms[self.FORMAT].setRowVisible(self.caldays_row, applicable or bool(self.calendar_editor.overrides))
         self.ap_regular_note.setText(
             _("February to December requires one meeting per opponent, two play-off groups of four and a grand final.")
             if calendar else _("FL26 supports one meeting per opponent in each tournament.") if not self.fl27 else "")
@@ -3269,17 +3277,7 @@ class LeagueDialog(Dialog):
         self.gf_logo.setEnabled(has_grand_final)
 
     def calendar_days_value(self):
-        """the recipe's "calendar_days" from the field: "piece=day,day; ..." (ValueError otherwise)"""
-        out = {}
-        for part in self.caldays.text().replace("\n", ";").split(";"):
-            if not part.strip():
-                continue
-            k, eq, v = part.partition("=")
-            k = k.strip().lower()
-            if not eq or k not in B.CAL_KEYS:
-                raise ValueError(part)
-            out[k] = [int(x) for x in v.replace(" ", "").split(",") if x]
-        return out
+        return self.calendar_editor.value()
 
     def cine_value(self):
         """the recipe's "cinematics": each final's folder chosen (typed, or the game's: left out)"""
@@ -3469,11 +3467,10 @@ class LeagueDialog(Dialog):
             L["season"] = "calendar"
         else:
             L.pop("season", None)
-        try:
-            cd = self.calendar_days_value()
-        except ValueError:
-            error(self, "League", _("Days by hand: piece=day,day; ... -- for example final_apertura=157; grand_final=342,345."))
+        if self.calendar_editor.mode.currentData() and self.calendar_editor.editing is not None:
+            self.invalid(self.FORMAT, _("Apply or cancel the date edits before saving."), self.calendar_editor)
             return
+        cd = self.calendar_days_value()
         if cd and not (L.get("season") == "calendar" and L.get("apertura")):
             error(self, "League", _("Days by hand are for Apertura and Clausura from February to December."))
             return

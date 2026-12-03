@@ -6238,6 +6238,20 @@ def game_cups(recipe, regrow, region_of_cid, base, out):
     return res, supers
 
 
+def calendar_phase_counts(n, cup_rounds, gf_legs, supercup):
+    """Required date counts for every phase scheduled by cal_layout."""
+    r = rounds_of(n)
+    want = {"apertura": r, "clausura": r, "groups_apertura": 6, "final_apertura": 1,
+            "groups_clausura": 6, "final_clausura": 1}
+    if gf_legs:
+        want["grand_final"] = gf_legs
+    if cup_rounds:
+        want["cup"] = cup_rounds
+    if supercup:
+        want["supercup"] = 1
+    return want
+
+
 def cal_layout(name, n, cup_rounds, gf_legs, supercup, modern, manual=None):
     """the days of a January-December Apertura/Clausura league of n clubs: {key: [day, ...]} for
     CAL_KEYS (cup and supercup only when it has them, grand_final with gf_legs > 0). A key of `manual`
@@ -6248,15 +6262,7 @@ def cal_layout(name, n, cup_rounds, gf_legs, supercup, modern, manual=None):
     and CAL_SPACE from each other. BuildError when a piece does not fit: fewer clubs, or its days by
     hand."""
     manual = manual or {}
-    r = rounds_of(n)
-    want = {"apertura": r, "clausura": r, "groups_apertura": 6, "final_apertura": 1,
-            "groups_clausura": 6, "final_clausura": 1}
-    if gf_legs:
-        want["grand_final"] = gf_legs
-    if cup_rounds:
-        want["cup"] = cup_rounds
-    if supercup:
-        want["supercup"] = 1
+    want = calendar_phase_counts(n, cup_rounds, gf_legs, supercup)
     bad = sorted(set(manual) - set(want))
     if bad:
         raise BuildError("%s: no calendar_days %s -- this league has %s" % (name, ", ".join(bad), ", ".join(want)))
