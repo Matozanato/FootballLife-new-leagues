@@ -2061,8 +2061,7 @@ class LeagueDialog(Dialog):
         cups.addRow(self.national_note)
         cups.addRow(self.cup)
         cups.addRow(_("Name"), self.cup_name)
-        self.cup_calendar_panel = self.format_panel(self.special_title(_("National cup dates")), self.cup_calendar)
-        cups.addRow(self.cup_calendar_panel)
+        cups.addRow(self.cup_calendar)
         self.supercup_heading = self.heading(cups, "Super cup")
         self.supercup = QCheckBox(_("Enable super cup"))
         self.supercup.setChecked(bool(L.get("supercup")))
@@ -2074,8 +2073,7 @@ class LeagueDialog(Dialog):
         cups.addRow(self.supercup_dependency)
         cups.addRow(self.supercup)
         cups.addRow(_("Name"), self.supercup_name)
-        self.supercup_calendar_panel = self.format_panel(self.special_title(_("Super cup dates")), self.supercup_calendar)
-        cups.addRow(self.supercup_calendar_panel)
+        cups.addRow(self.supercup_calendar)
         self.cup_join = QCheckBox(_("Send the best clubs to the national cup"))
         self.cup_join.setChecked(bool(L.get("cup_join")))
         self.cup_join.setToolTip(_("Eligible third divisions can send clubs to the national cup, up to 44 in the field."))
@@ -3269,14 +3267,14 @@ class LeagueDialog(Dialog):
         self.forms[self.FORMAT].setRowVisible(self.caldays_row,
                                              applicable or bool(self.calendar_editor.saved_overrides()))
         top = self.playable() and self.above.currentData() is None
-        for editor, panel, enabled, cup_note in (
-            (self.cup_calendar, self.cup_calendar_panel, self.cup.isChecked(),
+        for editor, enabled, cup_note in (
+            (self.cup_calendar, self.cup.isChecked(),
              _("Enable the national cup to set its dates.")),
-            (self.supercup_calendar, self.supercup_calendar_panel, self.cup.isChecked() and self.supercup.isChecked(),
+            (self.supercup_calendar, self.cup.isChecked() and self.supercup.isChecked(),
              _("Enable both the national cup and super cup to set super cup dates.")),
         ):
             editor.set_phases(phases, reason if enabled else cup_note)
-            self.forms[self.CUPS].setRowVisible(panel, top or bool(editor.saved_overrides()))
+            self.forms[self.CUPS].setRowVisible(editor, top or bool(editor.saved_overrides()))
         self.ap_regular_note.setText(
             _("February to December requires one meeting per opponent, two play-off groups of four and a grand final.")
             if calendar else _("FL26 supports one meeting per opponent in each tournament.") if not self.fl27 else "")

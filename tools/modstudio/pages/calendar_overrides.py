@@ -7,7 +7,7 @@ from PySide6.QtWidgets import QComboBox, QGridLayout, QLabel, QPushButton, QScro
 import leaguebuilder as B
 from .. import i18n, theme
 from ..i18n import _
-from ..month_day import DateRows, MonthDayEdit, YEAR_START, month_day_row
+from ..month_day import DateRows, MonthDayEdit, YEAR_START, cup_date_mode_row, month_day_row
 from ..ui import FlowLayout, hint, row
 
 FIRST_DAY, LAST_DAY = 1, 363
@@ -66,10 +66,13 @@ class CalendarOverrides(QWidget):
         self.mode.addItem(_("Custom calendar overrides"), True)
         self.mode.setCurrentIndex(int(bool(self.saved_overrides())))
         self.reset_button = QPushButton(_("Reset to automatic"))
-        mode_actions = FlowLayout()
-        mode_actions.addWidget(self.mode)
-        mode_actions.addWidget(self.reset_button)
-        layout.addLayout(mode_actions)
+        if cup_phase:
+            layout.addWidget(cup_date_mode_row(self.mode, self.reset_button))
+        else:
+            mode_actions = FlowLayout()
+            mode_actions.addWidget(self.mode)
+            mode_actions.addWidget(self.reset_button)
+            layout.addLayout(mode_actions)
         self.note = hint("")
         self.note.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Minimum)
         layout.addWidget(self.note)

@@ -47,6 +47,18 @@ class DateRows(QWidget):
         return result
 
 
+def cup_date_mode_row(mode, *actions):
+    controls = QWidget()
+    layout = FlowLayout(controls)
+    label = QLabel(_("Cup dates"))
+    label.setBuddy(mode)
+    layout.addWidget(label)
+    layout.addWidget(mode)
+    for action in actions:
+        layout.addWidget(action)
+    return controls
+
+
 class CupDateEditor(QWidget):
     """Six phase dates in season order, or the cup's existing default schedule."""
     def __init__(self, saved, defaults):
@@ -63,9 +75,7 @@ class CupDateEditor(QWidget):
         self.mode.addItem(_("Automatic (recommended)"), False)
         self.mode.addItem(_("Custom dates"), True)
         self.mode.setCurrentIndex(int(bool(self.saved)))
-        label = QLabel(_("Cup days"))
-        label.setBuddy(self.mode)
-        layout.addWidget(row(label, self.mode, "stretch", stretch=False))
+        layout.addWidget(cup_date_mode_row(self.mode))
         self.custom = QWidget()
         custom_layout = QVBoxLayout(self.custom)
         custom_layout.setContentsMargins(0, 0, 0, 0)

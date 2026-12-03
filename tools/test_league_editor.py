@@ -809,7 +809,7 @@ class LeagueEditorTests(unittest.TestCase):
         d = self.dialog(self.league(country="Chile", clubs=14))
         d.show()
         d.navigation.setCurrentRow(d.CUPS)
-        self.assertTrue(d.cup_calendar_panel.isVisible())
+        self.assertTrue(d.cup_calendar.isVisible())
         self.assertIn("Enable the national cup", d.cup_calendar.note.text())
         d.cup.setChecked(True)
         d.supercup.setChecked(True)
@@ -1030,12 +1030,15 @@ class LeagueEditorTests(unittest.TestCase):
         d = self.dialog(self.league())
         form = d.forms[d.CUPS]
         for name, logo, schedule in (
-            (d.cup_name, d.cup_logo, d.cup_calendar_panel),
-            (d.supercup_name, d.supercup_logo, d.supercup_calendar_panel),
+            (d.cup_name, d.cup_logo, d.cup_calendar),
+            (d.supercup_name, d.supercup_logo, d.supercup_calendar),
             (d.lcup_name, d.lcup_logo, d.lcup_days),
             (d.trophy_name, d.trophy_logo, d.trophy_days),
         ):
             position = form.getWidgetPosition(name)[0]
+            labels = [label for label in schedule.mode.parentWidget().findChildren(QLabel)
+                      if label.buddy() is schedule.mode]
+            self.assertEqual([label.text() for label in labels], ["Cup dates"])
             self.assertEqual(form.getWidgetPosition(d.competition_logos[logo])[0], position + 1)
             self.assertEqual(form.getWidgetPosition(schedule)[0], position + 2)
         position = form.getWidgetPosition(d.finals_presentation_heading)[0]
