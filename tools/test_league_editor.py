@@ -68,7 +68,7 @@ class LeagueEditorTests(unittest.TestCase):
         app = SimpleNamespace(project=self.project, game=game, page=lambda _page: None)
         page = league_page.Leagues(app)
         self.addCleanup(page.close)
-        summary = page.o_rows["Europe"]
+        summary = page.o_rows["Continental qualification"]
 
         for version in (2, 3):
             with self.subTest(version=version):
@@ -98,6 +98,22 @@ class LeagueEditorTests(unittest.TestCase):
         self.assertEqual(summary.text(), "4 CONCACAF")
         d = self.dialog(league, fl27=False)
         self.assertIn("CONCACAF Champions Cup (1)", d.configuration[d.QUALIFICATION].text())
+
+    def test_leagues_summary_label_in_all_languages(self):
+        game = SimpleNamespace(folder="", ok=lambda: False)
+        app = SimpleNamespace(project=self.project, game=game, page=lambda _page: None)
+        self.addCleanup(i18n.set_language, i18n.CODE)
+        for language, expected in (
+            ("en", "Continental qualification"), ("es", "Clasificaci\u00f3n continental"),
+            ("fr", "Qualification continentale"), ("hr", "Kontinentalne kvalifikacije"),
+            ("pt", "Classifica\u00e7\u00e3o continental"),
+        ):
+            with self.subTest(language=language):
+                i18n.set_language(language)
+                page = league_page.Leagues(app)
+                self.addCleanup(page.close)
+                field = page.o_rows["Continental qualification"]
+                self.assertEqual(page.o_form.labelForField(field).text(), expected)
 
     def test_logo_pick_and_clear_update_both_sections(self):
         parent = self.league()

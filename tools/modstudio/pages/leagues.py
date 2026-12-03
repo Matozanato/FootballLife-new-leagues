@@ -472,7 +472,7 @@ class Leagues(BuilderPage):
         f.setVerticalSpacing(8)
         self.o_form = f
         self.o_rows = {}
-        for key in ("Country", "Clubs", "Format", "Division", "Up / down", "Europe", "League ID"):
+        for key in ("Country", "Clubs", "Format", "Division", "Up / down", "Continental qualification", "League ID"):
             lab = QLabel("")
             lab.setWordWrap(True)
             self.o_rows[key] = lab
@@ -919,7 +919,7 @@ class Leagues(BuilderPage):
         vals = {"Country": L.get("country", ""), "Clubs": str(L.get("clubs", "")), "Format": fmt_text(L),
                 "Division": ("%d  (%s)" % (t, div)) if t else div,
                 "Up / down": updown_text(r, L, names),
-                "Europe": qualification or "—",
+                "Continental qualification": qualification or "—",
                 "League ID": str(b["cid"]) if b.get("cid") is not None else
                 (_("not built yet") if plan else "—")}
         # B54: a group of clubs in no league (plan["others"], e.g. Other Africa teams) never gets a
@@ -929,7 +929,7 @@ class Leagues(BuilderPage):
             vals["League ID"] = _("no league (%s)") % others_labels().get(others, others)
         for k, v in vals.items():
             self.o_rows[k].setText(v)
-        for k in ("Format", "Division", "Up / down", "Europe"):
+        for k in ("Format", "Division", "Up / down", "Continental qualification"):
             self.o_form.setRowVisible(self.o_rows[k], not others)
         self.o_low.setEnabled(not others)
         # B89: a world installed from a zip carries no source pictures (the recipe's paths are the
