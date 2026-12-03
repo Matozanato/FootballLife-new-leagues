@@ -34,7 +34,7 @@ from .. import qualification_data as Q
 from .division_exchange import DivisionExchange
 from ..backups import snapshot
 from ..ui import Fold, Page, section, hint, row, ask, error, info, run_job, helpmark, helped, can_write, denied_box, denied, copy_id
-from ..ui import save_switch, save_note, in_steps, next_turn, shown_world, old_set_ok, suppress_cell_highlight
+from ..ui import FlowLayout, save_switch, save_note, in_steps, next_turn, shown_world, old_set_ok, suppress_cell_highlight
 from ..project import is_27, follow_club_renames
 
 EURO_WORLD = "_FL26Euro"
@@ -2002,17 +2002,24 @@ class LeagueDialog(Dialog):
         pyramid.addWidget(self.promotion_controls)
 
         self.relegation_mode = QComboBox()
+        self.relegation_mode.setSizeAdjustPolicy(QComboBox.AdjustToContents)
         self.relegation_mode.addItem(_("Automatic"), False)
         self.relegation_mode.addItem(_("Fixed"), True)
+        mode_label = QLabel(_("Relegation mode"))
+        mode_label.setBuddy(self.relegation_mode)
+        self.relegation_mode.setAccessibleName(mode_label.text())
         fixed = int(L.get("relegate") or 0)
         self.relegation_mode.setCurrentIndex(int(bool(fixed)))
         self.relegate = QSpinBox()
         self.relegate.setRange(1, 12)
         self.relegate.setValue(fixed or 1)
-        self.relegation_count = self.pyramid_field("Relegation places", self.relegate)
+        self.relegate.setAccessibleName(_("Relegation places"))
+        self.relegate.setToolTip(self.relegate.accessibleName())
         self.relegation_note = self.pyramid_note()
-        relegation_fields = row(self.pyramid_field("Relegation mode", self.relegation_mode),
-                               self.relegation_count, stretch=False)
+        relegation_fields = QWidget()
+        relegation_row = FlowLayout(relegation_fields)
+        relegation_row.addWidget(row(mode_label, self.relegation_mode, stretch=False))
+        relegation_row.addWidget(self.relegate)
         self.relegation_controls = self.format_panel(self.special_title(_("Relegation to lower divisions")),
                                                     relegation_fields, self.relegation_note)
         pyramid.addWidget(self.relegation_controls)
@@ -3006,13 +3013,13 @@ class LeagueDialog(Dialog):
         self.division_exchange = preview
         groups = preview.groups_below(preview.current) if preview else []
         self.relegation_controls.setVisible(playable and (bool(groups) or fixed is not None or bool(self.league.get("relegate"))))
-        self.relegation_count.setVisible(fixed is not None)
+        self.relegate.setVisible(fixed is not None)
         note = (
-            _("Set how many clubs go down. In a parallel exchange, the upper leagues' relegation places must balance all promotions.")
+            _("Set how many clubs this league sends down in a parallel exchange. Total relegations must match total promotions.")
             if fixed is not None else
-            _("Follow the linked groups' promotion counts. If other upper leagues use Fixed, the planner may share the remaining places evenly."))
+            _("Follow the linked groups' promotion counts. The planner may share remaining places evenly to balance fixed counts."))
         if len(groups) == 1:
-            note = _("For a single league-to-league link, the lower league's promotion count sets the exchange.")
+            note += " " + _("With a single league-to-league link, the lower league's promotion count sets the exchange in both modes.")
         self.relegation_note.setText(note)
         direct = exchange - int(bool(mode) and exchange > 0)
         self.exchange_note.setText(self.promotion_counts(direct, exchange - direct))

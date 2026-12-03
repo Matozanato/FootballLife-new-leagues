@@ -588,18 +588,35 @@ class LeagueEditorTests(unittest.TestCase):
                 self.assertTrue(scroll.viewport().rect().contains(point), widget.accessibleName() or widget.objectName())
 
         self.assertEqual(d.division_exchange.down, 2)
-        self.assertTrue(d.relegation_count.isHidden())
+        self.assertTrue(d.relegate.isHidden())
         d.relegation_mode.setCurrentIndex(d.relegation_mode.findData(True))
         d.relegate.setValue(1)
         self.assertIn("Fixed: 1. Effective: 2.", d.pyramid_warning.text())
+        self.assertIn("Set how many clubs", d.relegation_note.text())
+        self.assertIn("sets the exchange in both modes", d.relegation_note.text())
         d.relegation_mode.setCurrentIndex(d.relegation_mode.findData(False))
-        self.assertTrue(d.relegation_count.isHidden())
+        self.assertTrue(d.relegate.isHidden())
         self.assertIsNone(d.fixed_relegation())
         self.assertIn("lower league's promotion count sets the exchange", d.relegation_note.text())
 
         for width, height in ((640, 385), (850, 640), (1100, 720)):
             with self.subTest(width=width):
                 d.resize(width, height)
+                qa.processEvents()
+                mode = d.relegation_mode
+                panel = d.relegation_controls
+                pos = mode.mapTo(panel, mode.rect().topLeft())
+                mode_width = mode.width()
+                mode.setCurrentIndex(mode.findData(True))
+                qa.processEvents()
+                self.assertEqual(mode.mapTo(panel, mode.rect().topLeft()), pos)
+                self.assertEqual(mode.width(), mode_width)
+                count_pos = d.relegate.mapTo(panel, d.relegate.rect().center())
+                mode_pos = mode.mapTo(panel, mode.rect().center())
+                self.assertLessEqual(abs(count_pos.y() - mode_pos.y()), 2)
+                self.assertLessEqual(d.relegate.mapTo(panel, d.relegate.rect().topLeft()).x() - pos.x() - mode_width, 6)
+                assert_fits(d.relegate)
+                mode.setCurrentIndex(mode.findData(False))
                 d.promo_kind.setCurrentIndex(d.promo_kind.findData("places"))
                 d.promo_from.setValue(2)
                 d.promo_to.setValue(5)
