@@ -64,12 +64,12 @@ class CalendarOverrides(QWidget):
         custom.addWidget(self.phase_actions)
         self.editor = QWidget()
         edit_layout = self.stack(self.editor)
-        self.edit_title = hint("")
+        self.edit_title = self.description("")
         edit_layout.addWidget(self.edit_title)
         self.date_rows = DateRows()
         self.edit_form = self.date_rows.rows
         edit_layout.addWidget(self.date_rows)
-        self.validation = hint("")
+        self.validation = self.description("")
         self.validation.setStyleSheet("color: %s;" % theme.WARN)
         edit_layout.addWidget(self.validation)
         self.apply_dates = QPushButton(_("Apply dates"))
@@ -85,6 +85,12 @@ class CalendarOverrides(QWidget):
         self.apply_dates.clicked.connect(self.save_dates)
         self.update_overview()
         self.update_mode()
+
+    @staticmethod
+    def description(text):
+        label = hint(text)
+        label.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Minimum)
+        return label
 
     @staticmethod
     def stack(widget):
@@ -141,7 +147,7 @@ class CalendarOverrides(QWidget):
             else:
                 status = _("Automatic") + " \u00b7 " + _("Dates required: %d") % count
             title = f"{self.labels.get(key, key)} \u00b7 {status}"
-            label = hint(title)
+            label = self.description(title)
             if key not in self.overrides:
                 self.overview_rows.addWidget(label)
                 continue
@@ -169,7 +175,10 @@ class CalendarOverrides(QWidget):
             remove.setAutoDefault(False)
             remove.setAccessibleName(_("Remove") + " \u00b7 " + self.labels.get(key, key))
             remove.clicked.connect(lambda _checked=False, phase=key: self.remove_phase(phase))
-            self.overview_rows.addWidget(row(expand, label, remove, stretch=False))
+            summary = row(expand, label, remove, stretch=False)
+            summary.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Minimum)
+            summary.layout().setStretch(1, 1)
+            self.overview_rows.addWidget(summary)
             self.overview_rows.addWidget(dates)
 
     def remove_phase(self, phase):

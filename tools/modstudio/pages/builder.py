@@ -3188,7 +3188,8 @@ class LeagueDialog(Dialog):
 
     def format_panel(self, *widgets):
         panel = self.special_panel(*widgets)
-        panel.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Maximum)
+        # Let the panel grow to its width-dependent height, but pack its contents at the top.
+        panel.layout().setAlignment(Qt.AlignTop)
         return panel
 
     def format_fields(self, *rows):
@@ -3211,6 +3212,7 @@ class LeagueDialog(Dialog):
     def format_logo(path, title):
         field = PictureField(path, 40, "No custom logo. Build generates one.", asset_sources=True)
         field.setAccessibleName(title)
+        field.note.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Minimum)
         return field
 
     @staticmethod

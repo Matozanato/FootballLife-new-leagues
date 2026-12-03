@@ -652,7 +652,7 @@ class LeagueEditorTests(unittest.TestCase):
             d.show()
             d.navigation.setCurrentRow(d.FORMAT)
             scroll = d.stack.currentWidget()
-            for width, height in ((640, 385), (850, 640)):
+            for width, height in ((640, 385), (850, 640), (1120, 760)):
                 with self.subTest(language=language, width=width):
                     d.resize(width, height)
                     qa.processEvents()
@@ -663,6 +663,8 @@ class LeagueEditorTests(unittest.TestCase):
                         buttons = field.findChildren(QPushButton)
                         self.assertEqual(buttons[0].mapTo(field, buttons[0].rect().topLeft()).y(),
                                          buttons[1].mapTo(field, buttons[1].rect().topLeft()).y())
+                        self.assertGreaterEqual(field.note.height(), field.note.heightForWidth(field.note.width()))
+                        self.assertTrue(field.rect().contains(field.note.mapTo(field, field.note.rect().bottomRight())))
                     for panel in (*d.ap_panels, d.caldays_row):
                         self.assertTrue(panel.isVisible())
                         for label in panel.findChildren(QLabel):
@@ -782,13 +784,16 @@ class LeagueEditorTests(unittest.TestCase):
             self.assertEqual(len(editor.date_fields), 13)
             scroll = d.stack.currentWidget()
             viewport = scroll.viewport()
-            for width, height in ((640, 385), (850, 640)):
+            for width, height in ((640, 385), (850, 640), (1120, 760)):
                 with self.subTest(language=language, width=width):
                     d.resize(width, height)
                     qa.processEvents()
                     self.assertEqual(scroll.horizontalScrollBar().maximum(), 0)
                     self.assertGreaterEqual(editor.date_rows.height(),
                                             editor.edit_form.heightForWidth(editor.date_rows.width()))
+                    for label in editor.overview.findChildren(QLabel):
+                        if label.isVisible() and label.text():
+                            self.assertGreaterEqual(label.height(), label.heightForWidth(label.width()), label.text())
                     last = editor.date_fields[-1]
                     self.assertTrue(editor.date_rows.rect().contains(
                         last.mapTo(editor.date_rows, last.rect().bottomRight())))
