@@ -2,16 +2,19 @@
 import copy
 import os
 import unittest
+from tempfile import TemporaryDirectory
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import QPoint, Qt
+from PySide6.QtGui import QImage
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialog, QDialogButtonBox, QPushButton
 
 from modstudio import i18n, theme
-from modstudio.pages import builder
+from modstudio.pages import builder, leagues
 from modstudio.pages.leagues import Leagues, RemoveLeaguesDialog
 from modstudio.project import Project
 
@@ -66,46 +69,90 @@ class LeagueRemovalTest(unittest.TestCase):
 
     @staticmethod
     def items(dialog):
-        return {item.text(0): item for group in dialog.groups for item in dialog.matching(group)}
+        return {item.text(0): item for country in dialog.country_items.values()
+                for item in dialog.children(country) if not item.isHidden()}
 
     def test_selection_filtering_and_collapse(self):
+        self.project.confeds["Austria"] = 2
+        self.project.recipe["leagues"].append(league("Austrian League", "Austria"))
         d = RemoveLeaguesDialog(self.page)
+        self.addCleanup(d.close)
         d.show()
         items = self.items(d)
         self.assertNotIn("Original League", items)
         self.assertNotIn("Edited original", items)
         self.assertNotIn("Other clubs", items)
         north = items["North"]
-        europe = north.parent()
+        hungary = north.parent()
+        europe = hungary.parent()
         self.assertEqual(europe.text(0), "Europe")
-        self.assertEqual(north.text(2), "Hungary")
+        self.assertEqual(hungary.text(0), "Hungary")
+        self.assertFalse(d.review.isEnabled())
         d.tree.setCurrentItem(north)
         QTest.keyClick(d.tree, Qt.Key_Space)
+        self.assertEqual(hungary.checkState(0), Qt.PartiallyChecked)
         self.assertEqual(europe.checkState(0), Qt.PartiallyChecked)
-        self.assertEqual(d.counter.text(), "1 selected")
-        d.tree.setCurrentItem(europe)
+        self.assertEqual(hungary.text(1), "1/4")
+        self.assertEqual(europe.text(1), "1/5")
+        self.assertIn("Affected countries: 1", d.counter.text())
+        self.assertTrue(d.review.isEnabled())
+        d.tree.setCurrentItem(hungary)
         QTest.keyClick(d.tree, Qt.Key_Space)
         self.assertEqual(d.selected, {"North", "South", "Pyramid", "Third"})
+        self.assertEqual(hungary.checkState(0), Qt.Checked)
+        self.assertEqual(europe.checkState(0), Qt.PartiallyChecked)
+        d.collapse_all.click()
+        self.assertFalse(d.select_visible.isEnabled())
+        self.assertEqual(len(d.selected), 4)
+        d.expand_all.click()
         europe.setExpanded(False)
         d.select_visible.click()
         self.assertEqual(len(d.selected), 6)
         d.deselect_all.click()
+        self.assertEqual(europe.checkState(0), Qt.Unchecked)
+        self.assertFalse(d.review.isEnabled())
         d.select_visible.click()
         self.assertEqual(d.selected, {"Ivory League", "J League"})
         d.search.setText("cote")
         self.assertEqual(set(self.items(d)), {"Ivory League"})
-        items["Ivory League"].parent().setCheckState(0, Qt.Unchecked)
+        ivory = items["Ivory League"].parent()
+        self.assertTrue(ivory.isExpanded() and ivory.parent().isExpanded())
+        ivory.setCheckState(0, Qt.Unchecked)
         self.assertEqual(d.selected, {"J League"})
         d.search.setText("nORth")
         self.assertEqual(set(self.items(d)), {"North"})
-        europe.setCheckState(0, Qt.Checked)
+        d.select_visible.click()
         self.assertEqual(d.selected, {"J League", "North"})
+        hungary.setCheckState(0, Qt.Checked)
+        self.assertEqual(d.selected, {"J League", "North", "South", "Third", "Pyramid"})
+        europe.setCheckState(0, Qt.Checked)
+        self.assertIn("Austrian League", d.selected)
+        self.assertEqual(europe.checkState(0), Qt.Checked)
         d.search.setText("not a match")
-        self.assertEqual(d.counter.text(), "2 selected")
+        self.assertIn("Selected leagues: 6", d.counter.text())
+        self.assertIn("Affected countries: 3", d.counter.text())
         self.assertFalse(d.select_visible.isEnabled())
         d.search.clear()
         self.assertFalse(europe.isExpanded())
-        d.close()
+
+    def test_country_flags_use_shared_worker(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "flag.png"
+            image = QImage(25, 16, QImage.Format_RGB32)
+            image.fill(Qt.green)
+            self.assertTrue(image.save(str(path)))
+            self.project.recipe["leagues"][0]["flag"] = str(path)
+            d = RemoveLeaguesDialog(self.page)
+            self.addCleanup(d.close)
+            with patch.object(leagues.gamecrest, "country_flags", return_value={"Hungary": path.read_bytes()}) as flags, \
+                    patch.object(leagues, "run_job", side_effect=lambda job, ready, failed: ready(job(None))) as worker:
+                d.show()
+                d.hide()
+                d.show()
+            worker.assert_called_once()
+            self.assertEqual(flags.call_args.args[4], {"Hungary": str(path)})
+            self.assertFalse(d.country_items[2, "Hungary"].icon(0).isNull())
+            self.assertTrue(d.country_items[3, "Japan"].icon(0).isNull())
 
     def test_division_column_handles_parallel_and_unresolved_divisions(self):
         self.project.recipe["leagues"].extend([
@@ -122,10 +169,10 @@ class LeagueRemovalTest(unittest.TestCase):
             league("Eighth", above="Seventh"),
         ])
         d = RemoveLeaguesDialog(self.page)
-        columns = d.tree.topLevelItem(0)
-        self.assertEqual([columns.text(i) for i in range(3)], ["LEAGUE", "DIVISION", "COUNTRY"])
-        self.assertEqual(columns.textAlignment(1), Qt.AlignCenter)
-        self.assertLess(d.tree.columnWidth(1), d.tree.columnWidth(2))
+        self.assertEqual(d.tree.columnCount(), 2)
+        hungary = d.country_items[2, "Hungary"]
+        self.assertEqual([item.text(0) for item in d.children(hungary)][:6],
+                         ["North", "South", "Numeric regulation", "Pyramid", "Third", "Fifth"])
         items = self.items(d)
         expected = {"Ivory League": "D1", "Pyramid": "D2", "Numeric regulation": "D2",
                     "North": "D3", "South": "D3", "Third": "D4",
@@ -283,18 +330,21 @@ class LeagueRemovalTest(unittest.TestCase):
                     self.qt.processEvents()
                     self.assertLessEqual(d.height(), 360)
                     self.assertTrue(d.tree.isHeaderHidden())
-                    columns = d.tree.topLevelItem(0)
-                    self.assertIs(d.tree.itemAt(10, 5), columns)
-                    self.assertEqual([columns.text(i) for i in range(3)],
-                                     [i18n._(text).upper() for text in ("League", "Division", "Country")])
+                    self.assertEqual(d.tree.horizontalScrollBar().maximum(), 0)
+                    self.assertTrue(d.tree.topLevelItem(0).isExpanded())
+                    self.assertEqual(d.counter.text(), i18n._(
+                        "Selected leagues: %(leagues)d  \u00b7  Affected countries: %(countries)d")
+                        % {"leagues": 0, "countries": 0})
+                    if code != "en":
+                        for key in ("Expand all", "Collapse all", "Clear selection",
+                                    "Selected leagues: %(leagues)d  \u00b7  Affected countries: %(countries)d"):
+                            self.assertNotEqual(i18n._(key), key)
                     controls = (d.search, d.select_visible, d.deselect_all, d.counter, d.review)
                     positions = [widget.mapTo(d, QPoint()) for widget in controls]
                     scroll = d.tree.verticalScrollBar()
                     self.assertGreater(scroll.maximum(), 0)
                     scroll.setValue(scroll.maximum())
                     self.qt.processEvents()
-                    self.assertIsNot(d.tree.itemAt(10, 5), columns)
-                    self.assertLess(d.tree.visualItemRect(columns).bottom(), 0)
                     self.assertEqual([widget.mapTo(d, QPoint()) for widget in controls], positions)
                     d.select_visible.click()
                     self.assertEqual(len(d.selected), 343)
@@ -302,6 +352,7 @@ class LeagueRemovalTest(unittest.TestCase):
                     self.qt.processEvents()
                     self.assertGreater(d.details.verticalScrollBar().maximum(), 0)
                     self.assertTrue(d.confirm.isVisible())
+                    self.assertTrue(d.counter.isVisible())
                     self.assertTrue(d.findChild(QDialogButtonBox).isVisible())
                     self.assertTrue(d.rect().contains(d.findChild(QDialogButtonBox).geometry()))
                     d.reject()
