@@ -559,69 +559,196 @@ class LeagueEditorTests(unittest.TestCase):
         self.assertEqual(picker.choice, 17)
 
     def test_promotion_preview_and_pyramid_fit(self):
-        up = self.league(name="An original-looking league with a long name for the upper division" * 3)
-        sibling = self.league(name="Group B", above=up["name"])
-        lower = self.league(name="Local Division", above="Group A", exchange=2)
-        current = self.league(name="Group A", above=up["name"], exchange=3)
-        self.project.recipe["leagues"] = [up, sibling, current, lower]
+        upper = self.league(name="A long league name for the division above " * 3)
+        sibling = self.league(name="Group B", above=upper["name"], clubs=16)
+        current = self.league(name="Group A", above=upper["name"], exchange=3)
+        child = self.league(name="Regional Group", above=current["name"], exchange=2)
+        self.project.recipe["leagues"] = [upper, sibling, current, child]
         d = self.dialog(current)
         d.setStyleSheet(theme.qss())
-        d.resize(640, 385)
         d.show()
         d.navigation.setCurrentRow(d.PYRAMID)
-        d.promo_kind.setCurrentIndex(d.promo_kind.findData("places"))
-        d.promo_from.setValue(2)
-        d.promo_to.setValue(5)
-        d.promo_with.setText("Group B")
-        qa.processEvents()
-        self.assertEqual(d.stack.currentWidget().horizontalScrollBar().maximum(), 0)
-        self.assertIn("Division 2", d.tier_lab.text())
-        self.assertIn("Local Division", d.tier_lab.text())
-        self.assertIn("Parallel groups", d.tier_lab.text())
-        self.assertIn("remaining places evenly", d.relegation_note.text())
-        self.assertIn("8 clubs contest", d.playoff_note.text())
-        self.assertIn("Direct promotion places: 2", d.playoff_note.text())
-        self.assertIn("play-off eligibility", d.playoff_preview.item(1, 1).text())
-        self.assertIn("Play-off", d.playoff_preview.item(2, 1).text())
-        d.promo_kind.setCurrentIndex(d.promo_kind.findData("tie"))
-        self.assertIn("Two clubs play", d.playoff_note.text())
-        self.assertFalse(d.promo_from.isVisibleTo(d))
-        self.assertEqual(d.playoff_preview.item(1, 0).text(), "3")
-        d.promo_kind.setCurrentIndex(0)
-        self.assertIn("All 3 promotion places", d.exchange_note.text())
-        self.assertTrue(d.playoff_preview.isHidden())
-        d.exchange.setValue(1)
+        scroll = d.stack.currentWidget()
+
+        def assert_fits(widget):
+            scroll.ensureWidgetVisible(widget, 0, 0)
+            qa.processEvents()
+            self.assertTrue(widget.isVisibleTo(d), widget.objectName())
+            self.assertTrue(widget.parentWidget().rect().contains(widget.geometry()), widget.objectName())
+            self.assertGreaterEqual(widget.height(), widget.minimumSizeHint().height(), widget.objectName())
+            if widget.hasHeightForWidth():
+                self.assertGreaterEqual(widget.height(), widget.heightForWidth(widget.width()), widget.objectName())
+            if widget.focusPolicy() != Qt.NoFocus:
+                point = widget.mapTo(scroll.viewport(), widget.rect().center())
+                if not scroll.viewport().rect().contains(point):
+                    bar = scroll.verticalScrollBar()
+                    bar.setValue(bar.value() + point.y() - scroll.viewport().height() // 2)
+                    qa.processEvents()
+                    point = widget.mapTo(scroll.viewport(), widget.rect().center())
+                self.assertTrue(scroll.viewport().rect().contains(point), widget.accessibleName() or widget.objectName())
+
+        self.assertEqual(d.division_exchange.down, 2)
+        self.assertTrue(d.relegation_count.isHidden())
+        d.relegation_mode.setCurrentIndex(d.relegation_mode.findData(True))
         d.relegate.setValue(1)
-        self.assertIn("contributes one promotion place", d.exchange_note.text())
-        self.assertIn("single promotion place", d.exchange_note.text())
-        self.assertIn("one relegation place", d.relegation_note.text())
+        self.assertIn("Fixed: 1. Effective: 2.", d.pyramid_warning.text())
+        d.relegation_mode.setCurrentIndex(d.relegation_mode.findData(False))
+        self.assertTrue(d.relegation_count.isHidden())
+        self.assertIsNone(d.fixed_relegation())
+        self.assertIn("lower league's promotion count sets the exchange", d.relegation_note.text())
+
+        for width, height in ((640, 385), (850, 640), (1100, 720)):
+            with self.subTest(width=width):
+                d.resize(width, height)
+                d.promo_kind.setCurrentIndex(d.promo_kind.findData("places"))
+                d.promo_from.setValue(2)
+                d.promo_to.setValue(5)
+                d.promo_with.setText("Group B")
+                qa.processEvents()
+                self.assertFalse(d.playoff_warning.isVisible())
+                self.assertIn("2 direct + 1 play-off", d.exchange_note.text())
+                self.assertEqual(d.promotion_logo_title.text(), "Promotion play-off logo")
+                self.assertIn("play-off eligibility", self.playoff_outcomes(d)[2])
+                self.assertEqual(scroll.horizontalScrollBar().maximum(), 0)
+                for field in (d.promo_kind, d.promo_from, d.promo_to, d.promo_with, d.playoff_preview,
+                              d.promotion_logo_note, *d.promotion_logo_panel.findChildren(QPushButton)):
+                    assert_fits(field)
+                preview_bottom = d.playoff_preview.layout().itemAt(d.playoff_preview.layout().count() - 1).widget()
+                self.assertTrue(d.playoff_preview.rect().contains(preview_bottom.geometry()))
+                page = scroll.widget()
+                panel_bottom = d.playoff_controls.mapTo(page, d.playoff_controls.rect().bottomLeft()).y()
+                self.assertGreater(d.promotion_logo_panel.mapTo(page, d.promotion_logo_panel.rect().topLeft()).y(),
+                                   panel_bottom)
+                d.promo_kind.setCurrentIndex(d.promo_kind.findData("tie"))
+                qa.processEvents()
+                self.assertEqual(d.promotion_logo_title.text(), "Relegation play-off logo")
+                self.assertIn("Upper division opponent", self.playoff_outcomes(d)[-1])
+                self.assertTrue(d.promo_positions.isHidden())
+                assert_fits(d.playoff_preview)
+                d.promo_kind.setCurrentIndex(0)
+                qa.processEvents()
+                self.assertTrue(d.playoff_preview.isHidden())
+                self.assertTrue(d.promotion_logo_panel.isHidden())
+                self.assertIn("standings decide", d.playoff_note.text())
+        d.promo_kind.setCurrentIndex(d.promo_kind.findData("places"))
+        d.promo_with.setText("Unlinked Group")
+        self.assertIn("Additional groups must be in this division", d.playoff_warning.text())
+        d.ap.setChecked(True)
+        self.assertIn("format or season", d.playoff_warning.text())
+        d.promo_kind.setCurrentIndex(0)
+        d.po.setCurrentIndex(d.po.findData(4))
+        qa.processEvents()
+        self.assertEqual(d.promotion_logo_title.text(), "Tournament play-off logo")
+        self.assertFalse(d.promotion_logo_panel.isHidden())
+
+    @staticmethod
+    def playoff_outcomes(dialog):
+        layout = dialog.playoff_preview.layout()
+        return [layout.itemAt(i).widget().layout().itemAt(1).widget().text() for i in range(layout.count())]
 
     def test_parallel_groups_preview_updates_with_the_parent_and_name(self):
-        first = self.league(name="Second Division")
-        other = self.league(name="Other Second Division")
-        edited = self.league(name="Third North", above=first["name"])
-        sibling = self.league(name="Third South", above=first["name"])
-        child = self.league(name="Fourth North", above=edited["name"])
-        deeper = self.league(name="Local North", above=child["name"])
-        self.project.recipe["leagues"] = [first, other, edited, sibling, child, deeper]
+        first = self.league(name="First Division")
+        other = self.league(name="Other First Division")
+        edited = self.league(name="Second North", above=first["name"])
+        sibling = self.league(name="Second South", above=first["name"])
+        children = [self.league(name="Third " + group, above=edited["name"], exchange=1)
+                    for group in ("North", "South", "East")]
+        children[0]["zone_clubs"] = ["Home club"]
+        children[1]["playoff"] = {"tie": True}
+        self.project.recipe["leagues"] = [first, other, edited, sibling, *children]
         d = self.dialog(edited)
-        preview = d.tier_lab.text()
-        for name in ("Second Division", "Third North", "Third South", "Fourth North", "Local North"):
-            self.assertIn(name, preview)
-        self.assertIn("Division 4", preview)
-        self.assertIn("Third North (Division 2)</b>", preview)
+
+        def row_text():
+            return " ".join(label.text() for _logo, *labels in d.pyramid_rows.values() for label in labels)
+
+        for name in ("First Division", "Second North", "Second South", "Third North", "Third South", "Third East"):
+            self.assertIn(name, row_text())
+        self.assertIn("D3", row_text())
+        self.assertIn("Combined: 2 direct + 1 play-off", row_text())
+        self.assertIn("Regional assignments configured", row_text())
+        self.assertIn("remaining places evenly", d.relegation_note.text())
+        self.assertEqual(d.division_exchange.down, 3)
+        d.relegation_mode.setCurrentIndex(1)
+        d.relegate.setValue(2)
+        self.assertIsNone(d.division_exchange.down)
+        self.assertIn("groups send 3 clubs up", d.pyramid_warning.text())
+        d.relegate.setValue(3)
+        self.assertEqual(d.division_exchange.down, 3)
+        self.assertTrue(d.pyramid_warning.isHidden())
+        d.relegation_mode.setCurrentIndex(0)
         d.above.setCurrentIndex(d.above.findData(other["name"]))
-        self.assertNotIn("Third South", d.tier_lab.text())
-        self.assertIn("Upper division: Other Second Division", d.tier_lab.text())
-        self.assertIn("Fourth North", d.tier_lab.text())
-        self.assertFalse(d.parallel_help.isHidden())
-        self.assertIn("Third Division North and Third Division South", d.parallel_help.text())
+        self.assertNotIn("Second South", row_text())
+        self.assertIn("Other First Division", row_text())
+        self.assertIn("Third North", row_text())
         d.name.setText("New name")
-        self.assertIn("New name (Division 2)</b>", d.tier_lab.text())
+        self.assertIn("New name", row_text())
         self.assertEqual(edited["above"], first["name"])
         d.above.setCurrentIndex(0)
-        self.assertNotIn("Upper division:", d.tier_lab.text())
-        self.assertIn("New name (Division 1)</b>", d.tier_lab.text())
+        self.assertNotIn("Upper division", row_text())
+        self.assertIn("D1", row_text())
+
+    def test_promotion_preview_keeps_planner_balancing_and_recipe_values(self):
+        top = self.league(name="First Division")
+        north = self.league(name="Second North", above=top["name"], relegate=1)
+        south = self.league(name="Second South", above=top["name"])
+        groups = [self.league(name=f"Third {i}", above=parent["name"], exchange=count)
+                  for i, (parent, count) in enumerate(((north, 1), (north, 1), (south, 2)))]
+        self.project.recipe["leagues"] = [top, north, south, *groups]
+        saved = deepcopy(south)
+        d = self.dialog(south)
+        self.assertEqual(d.division_exchange.down, 3)
+        d.ok()
+        self.assertEqual(d.result(), QDialog.Accepted, d.validation_message.text())
+        self.assertEqual(d.league, saved)
+        d = self.dialog(south)
+        d.relegation_mode.setCurrentIndex(1)
+        d.relegate.setValue(3)
+        d.ok()
+        self.assertEqual(d.league["relegate"], 3)
+        self.project.recipe["leagues"][2] = d.league
+        d = self.dialog(d.league)
+        self.assertEqual(d.fixed_relegation(), 3)
+        d.relegation_mode.setCurrentIndex(0)
+        d.ok()
+        self.assertEqual(d.result(), QDialog.Accepted, d.validation_message.text())
+        self.assertNotIn("relegate", d.league)
+        bottom = self.dialog(groups[0])
+        self.assertTrue(bottom.relegation_controls.isHidden())
+        self.assertEqual(bottom.division_exchange.rows[bottom.division_exchange.current]["tier"], 3)
+        for fl27 in (False, True):
+            with self.subTest(fl27=fl27):
+                top["season"] = "calendar"
+                d = self.dialog(self.project.recipe["leagues"][2], fl27=fl27)
+                self.assertEqual(d.division_exchange.down, 3 if fl27 else None)
+
+    def test_promotion_overview_uses_cached_league_artwork(self):
+        with TemporaryDirectory() as tmp:
+            picture = Path(tmp) / "league.png"
+            image = QImage(22, 22, QImage.Format_RGB32)
+            image.fill(Qt.green)
+            self.assertTrue(image.save(str(picture)))
+            a = self.league(name="Lower North", above="17", logo=str(picture))
+            b = self.league(name="Lower South", above=17, logo="missing-original.png")
+            self.project.recipe["leagues"] = [a, b]
+            self.project.parents = [(17, "Shipped upper league")]
+            self.project.parent_tiers = {17: 1}
+            self.project.game_lgs = [(17, 40, "Shipped upper league", list(range(18)))]
+            d = self.dialog(a)
+            d.app = SimpleNamespace(game=SimpleNamespace(ok=lambda: True, livecpk_dir=tmp))
+            stock = SimpleNamespace(preview=lambda cid, size: UI.pixmap(str(picture), size) if cid == 40 else None)
+            saved = deepcopy(self.project.recipe)
+            with patch.object(UI.league_artwork, "for_game", return_value=stock), \
+                    patch.object(UI, "built_plan", return_value={"leagues": [{"name": b["name"], "cid": 100}]}), \
+                    patch.object(UI, "world_logo", side_effect=lambda _directory, cid: str(picture) if cid == 100 else None), \
+                    patch.object(UI.B, "plan", side_effect=AssertionError("Full planner called")):
+                d.navigation.setCurrentRow(d.PYRAMID)
+                d.exchange.setValue(2)
+                self.assertEqual(d.division_exchange.effective_down(17), 5)
+                for rid, (logo, _name, _details) in d.pyramid_rows.items():
+                    with self.subTest(rid=rid):
+                        self.assertFalse(logo.isHidden())
+                        self.assertFalse(logo.pixmap().isNull())
+            self.assertEqual(self.project.recipe, saved)
 
     def test_localized_sections_and_qualification_labels(self):
         try:

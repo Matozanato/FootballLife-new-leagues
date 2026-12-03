@@ -3445,7 +3445,7 @@ def below_of(out, rid):
     return next((q for q in under if q.get("link", True)), under[0] if under else None)
 
 
-def group_sets(out, regrow, base, errs, names):
+def group_sets(out, regrow, base, errs, names, *, shipped=None, fl27=None):
     """GitHub #98 -- the leagues of one division with groups below them, as sets fl26chain.dll
     moves at once: [{"ups": [(rid, clubs it sends down)], "lows": [(rid, clubs it sends up, the
     league above it)]}]. A division: leagues with the same above, and leagues whose aboves are
@@ -3479,9 +3479,16 @@ def group_sets(out, regrow, base, errs, names):
     for p in lows:
         divs.setdefault(find(p["rid"]), []).append(p)
     ours = {p["rid"]: p for p in out}
-    gname = dict(shipped_parents(base))
+    # The editor has already loaded the shipped leagues. Build still uses the game tables.
+    fl27 = FL27 if fl27 is None else fl27
+    gname = dict(shipped_parents(base)) if shipped is None else {r: row[0] for r, row in shipped.items()}
     label = lambda r: ours[r]["name"] if r in ours else gname.get(r, "regulation %d" % r)
-    size = lambda r: ours[r]["clubs"] if r in ours else (entries_of(base, M.reg_cid(regrow[r])) if r in regrow else 0)
+    def size(r):
+        if r in ours:
+            return ours[r]["clubs"]
+        if shipped is not None:
+            return shipped.get(r, (None, 0, False))[1]
+        return entries_of(base, M.reg_cid(regrow[r])) if r in regrow else 0
     sets = []
     for _k, D in sorted(divs.items()):
         D = sorted(D, key=lambda p: p["rid"])
@@ -3503,7 +3510,7 @@ def group_sets(out, regrow, base, errs, names):
         # league of the game follows its season: follows_calendar is that league's)
         if len(on_cal) > 1:
             bad.append("leagues of a February-December season and of an August-May one together")
-        elif True in on_cal and not FL27:
+        elif True in on_cal and not fl27:
             # (FL 2027 only, as its changelog says: in FL26 such a set was always refused and no
             # season of one was ever played there -- review 11.11.2026)
             bad.append("a February-December season (that is for FL 2027 only)")
@@ -3517,9 +3524,11 @@ def group_sets(out, regrow, base, errs, names):
             # a split league above (FL 2027, 08.11.2026: the Prva liga Srbije over the four Srpska
             # liga groups): the set moves on its total's table and fl26chain brings the regular
             # phase along (splits_post). Not under Apertura/Clausura: its total has no table
-            if q and (q.get("apertura") or (q.get("split") and not FL27)):
+            if q and (q.get("apertura") or (q.get("split") and not fl27)):
                 bad.append("%s above them is %s" % (q["name"], "Apertura/Clausura" if q.get("apertura") else "split"))
-            if q is None and r in regrow and fl26world.fmt(regrow[r]) == fl26world.F_REGULAR:
+            game_split = (shipped.get(r, (None, 0, False))[2] if shipped is not None else
+                          r in regrow and fl26world.fmt(regrow[r]) == fl26world.F_REGULAR)
+            if q is None and game_split:
                 bad.append("%s above them is a split season of the game" % label(r))
         if len(U) > 1 and any(r not in ours for r in U):
             bad.append("the leagues above them are of the game and of the recipe")
