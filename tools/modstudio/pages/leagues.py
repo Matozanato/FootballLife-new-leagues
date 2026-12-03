@@ -12,7 +12,7 @@ import fl26world
 import leaguebuilder as B
 
 from ..i18n import _
-from ..league_order import CONTINENTS, LeagueOrder, added_division, continent_code, division_label, fold
+from ..league_order import CONTINENTS, LeagueOrder, added_division, division_label, fold
 from ..project import OTHERS, is_27
 from ..ui import hint, row, in_steps, next_turn
 from .. import anim, qualification_data as Q, theme
@@ -23,21 +23,6 @@ from .builder import (BuilderPage, GameLeagues, fmt_text, europe_text, tier_of, 
 
 ROLE = Qt.UserRole
 CONTINENT_ROLE = ROLE + 1
-
-
-def league_items(parent):
-    for i in range(parent.childCount()):
-        item = parent.child(i)
-        if item.data(0, ROLE) is not None:
-            yield item
-        else:
-            yield from league_items(item)
-
-
-def continent_item(item):
-    while item.parent() is not None:
-        item = item.parent()
-    return item
 
 
 def keep_continent_places(leagues, keys, confeds):
@@ -100,15 +85,11 @@ class LeagueTree(QTreeWidget):
     def _ok(self, event):
         src = self.currentItem()
         dst = self.itemAt(event.position().toPoint())
-        if not src or src is dst or not dst or not src.flags() & Qt.ItemIsDragEnabled:
+        if not src or not src.parent() or not dst:
             return False
-        continent = continent_item(src)
-        if continent_item(dst) is not continent:
-            return False
-        position = self.dropIndicatorPosition()
-        if dst is continent:
-            return position == QAbstractItemView.BelowItem
-        return dst.data(0, ROLE) is not None and position != QAbstractItemView.OnItem
+        if dst.parent() is None:             # a continent's own row: only the first place under it
+            return dst is src.parent() and self.dropIndicatorPosition() == QAbstractItemView.BelowItem
+        return dst.parent() is src.parent() and self.dropIndicatorPosition() != QAbstractItemView.OnItem
 
     def dragMoveEvent(self, event):
         super().dragMoveEvent(event)
@@ -121,14 +102,12 @@ class LeagueTree(QTreeWidget):
             return
         src = self.currentItem()
         dst = self.itemAt(event.position().toPoint())
-        first = dst.parent() is None
-        if first:
-            dst = next(league_items(dst))
-        parent = dst.parent()
-        src.parent().removeChild(src)
-        at = 0 if first else parent.indexOfChild(dst)
-        if not first and self.dropIndicatorPosition() == QAbstractItemView.BelowItem:
-            at += 1
+        parent = src.parent()
+        parent.removeChild(src)
+        if dst is parent:
+            at = 0
+        else:
+            at = parent.indexOfChild(dst) + (1 if self.dropIndicatorPosition() == QAbstractItemView.BelowItem else 0)
         parent.insertChild(at, src)
         self.setCurrentItem(src)
         # the move is done here; a MoveAction handed back would have the drag remove the source
@@ -664,7 +643,8 @@ class Leagues(BuilderPage):
             key = "o" + renamed.pop(key[1:])
         after = []
         if cur is not None and cur.parent() is not None:
-            rows = [item.data(0, ROLE)[0] for item in league_items(self.tree.invisibleRootItem())]
+            rows = [(h.child(j).data(0, ROLE) or ("",))[0] for i in range(self.tree.topLevelItemCount())
+                    for h in [self.tree.topLevelItem(i)] for j in range(h.childCount())]
             n = rows.index(cur.data(0, ROLE)[0]) if cur.data(0, ROLE) and cur.data(0, ROLE)[0] in rows else -1
             if n >= 0:
                 after = rows[n + 1:] + rows[:n][::-1]
@@ -688,8 +668,7 @@ class Leagues(BuilderPage):
         tags = {"game": (_("game"), theme.SUBTLE), "ours": (_("ours"), theme.ACCENT),
                 "changed": (_("changed"), theme.WARN), "group": (_("no league"), theme.SUBTLE)}
         pick, shown, total = None, 0, 0
-        kinds, items, country_heads = {}, {}, {}
-        order = LeagueOrder(self.project)
+        kinds, items = {}, {}
         r = self.project.recipe
         world = r.get("world")
         plan = built_plan(self.app.game, world, then=self.plan_read)
@@ -714,18 +693,7 @@ class Leagues(BuilderPage):
                 pm = league_logo_preview(r["leagues"][payload], 20, directory, artwork)
                 if pm:
                     it.setIcon(0, pm)
-            head = heads[continent_code(conf)]
-            if kind != "group":
-                country = order.country(self.country(e))
-                last_country, country_head = country_heads.get(head.data(0, CONTINENT_ROLE), (None, None))
-                if country != last_country:
-                    country_head = QTreeWidgetItem([country or _("Unknown country")])
-                    country_head.setFlags(Qt.ItemIsEnabled | Qt.ItemIsDropEnabled)
-                    country_head.setForeground(0, QBrush(QColor(theme.SUBTLE)))
-                    head.addChild(country_head)
-                    country_heads[head.data(0, CONTINENT_ROLE)] = country, country_head
-                head = country_head
-            head.addChild(it)
+            heads.get(conf, heads[0]).addChild(it)
             shown += 1
             if k == key:
                 pick = it
@@ -741,15 +709,11 @@ class Leagues(BuilderPage):
         self.tree.header().setSectionResizeMode(1, self.tree.header().ResizeMode.ResizeToContents)
         expanded = {code for code in heads if q or code not in self.tree.collapsed_continents}
         if pick is None:
-            pick = next((item for code, h in heads.items() if code in expanded for item in league_items(h)), None)
+            pick = next((h.child(0) for code, h in heads.items() if code in expanded and h.childCount()), None)
         if pick:
             self.tree.setCurrentItem(pick)          # signals still blocked: shown once, below
         for code, h in heads.items():
             if h.childCount():
-                for i in range(h.childCount()):
-                    child = h.child(i)
-                    if child.childCount():
-                        child.setExpanded(True)
                 h.setExpanded(code in expanded)
         if top is not None:
             self.tree.verticalScrollBar().setValue(top)
@@ -843,7 +807,7 @@ class Leagues(BuilderPage):
         groups = []
         for i in range(self.tree.topLevelItemCount()):
             h = self.tree.topLevelItem(i)
-            groups.append([item.data(0, ROLE)[0] for item in league_items(h)])
+            groups.append([h.child(j).data(0, ROLE)[0] for j in range(h.childCount())])
         if self._list_filtered:
             # Reorder each continent's displayed keys in their original slots, leaving hidden keys in place.
             full = [e[0] for e in self.entries()]
@@ -869,15 +833,15 @@ class Leagues(BuilderPage):
         (Build's Go there)"""
         if not self.tree.topLevelItemCount():
             self.fill()
-        for it in league_items(self.tree.invisibleRootItem()):
-            if it.data(0, ROLE)[0] == key:
-                parent = it.parent()
-                while parent is not None:
-                    parent.setExpanded(True)
-                    parent = parent.parent()
-                self.tree.setCurrentItem(it)
-                self.tree.scrollToItem(it)
-                return True
+        for i in range(self.tree.topLevelItemCount()):
+            h = self.tree.topLevelItem(i)
+            for it in [h] + [h.child(j) for j in range(h.childCount())]:
+                e = it.data(0, ROLE)
+                if e and e[0] == key:
+                    h.setExpanded(True)
+                    self.tree.setCurrentItem(it)
+                    self.tree.scrollToItem(it)
+                    return True
         return False
 
     def show_game_club(self, tid):
@@ -1066,8 +1030,9 @@ class Leagues(BuilderPage):
             group = self.tree.topLevelItem(i)
             if group.isHidden() or not group.isExpanded():
                 continue
-            for item in league_items(group):
-                if not item.isHidden() and item.parent().isExpanded():
+            for j in range(group.childCount()):
+                item = group.child(j)
+                if not item.isHidden():
                     entry = item.data(0, ROLE)
                     if entry[3] == "ours":
                         order.append(entry[4])
