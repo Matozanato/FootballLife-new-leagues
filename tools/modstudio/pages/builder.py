@@ -2664,7 +2664,7 @@ class LeagueDialog(Dialog):
                                     for label, met, _section in requirements)
             locations = _("Change settings in %s.") % ", ".join(dict.fromkeys(missing))
             unlock = _("Meet all the requirements below to unlock this option.")
-            widget.setText(f"<b>&#128274; {html.escape(count)}</b><br>{html.escape(unlock)}<br>"
+            widget.setText(f"<b>{html.escape(count)}</b><br>{html.escape(unlock)}<br>"
                            f"{checklist}<br>{html.escape(locations)}")
 
     def clear_incompatible_qualification(self):

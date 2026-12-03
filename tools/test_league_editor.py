@@ -67,7 +67,7 @@ class LeagueEditorTests(unittest.TestCase):
         self.assertFalse(d.special_heading.isHidden())
         self.assertIn("Modern CONMEBOL", d.finals_requirements.text())
         self.assertIn("4 of 5 requirements met", d.finals_requirements.text())
-        self.assertIn("&#128274;", d.finals_requirements.text())
+        self.assertNotIn("&#128274;", d.finals_requirements.text())
         self.assertIn("Meet all the requirements below", d.finals_requirements.text())
         self.assertIn("Cups \u2192 Continental", d.finals_requirements.text())
         self.assertFalse(d.finals_note.isHidden())
