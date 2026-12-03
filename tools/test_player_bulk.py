@@ -4,15 +4,17 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from tools import test_players_workspace as fixtures
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QIcon, QPixmap
+from PySide6.QtCore import QPoint, QPointF, Qt
+from PySide6.QtGui import QIcon, QPixmap, QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QDialog, QTreeWidget
 
 import lbplayers as P
 import playeredit as E
+from modstudio import theme
 from modstudio.pages import players
 from modstudio.pages.player_bulk import NationalityDialog, bulk_plan
+from modstudio.optional_spinbox import OptionalSpinBox
 
 qa = fixtures.qa
 
@@ -95,7 +97,7 @@ class BulkPlayerTests(TestCase):
         for key, val in (("Age", 30), ("Height (cm)", 185)):
             field, _ = editor.controls[key]
             editor.active_basics[key].setChecked(True)
-            field.setText(str(val))
+            field.lineEdit().setText(str(val))
         skill, _spin = editor.controls["Captaincy"]
         skill.setCurrentIndex(skill.findData("1"))
         self.assertEqual(self.project.recipe, before)
@@ -181,19 +183,19 @@ class BulkPlayerTests(TestCase):
         page.open_bulk()
         editor = page.bulk_editor
         age, _ = editor.controls["Age"]
-        age.setText("22")
+        age.lineEdit().setText("22")
         self.assertEqual(editor.operations(), {})
         age.clear()
         editor.active_basics["Age"].setChecked(True)
         self.assertIsNone(editor.operations())
         self.assertFalse(editor.preview_button.isEnabled())
         self.assertEqual(editor.enabled_basics.text(), "Enabled fields: 1")
-        age.setText("90")
+        age.lineEdit().setText("90")
         self.assertIn("Age", editor.feedback.text())
         with patch.object(players, "bulk_preview") as preview:
             page.preview_bulk()
         preview.assert_not_called()
-        age.setText("23")
+        age.lineEdit().setText("23")
         self.assertTrue(editor.preview_button.isEnabled())
         editor.active_basics["Age"].setChecked(False)
         self.assertEqual(editor.operations(), {})
@@ -216,7 +218,7 @@ class BulkPlayerTests(TestCase):
             mode.setCurrentIndex(mode.findData(action))
             self.assertIsNone(editor.operations())
             self.assertFalse(amount.isHidden())
-            amount.setText(num)
+            amount.lineEdit().setText(num)
             self.assertEqual(editor.operations(), {"Finishing": (action, int(num))})
         mode.setCurrentIndex(0)
         self.assertTrue(amount.isHidden())
@@ -236,6 +238,32 @@ class BulkPlayerTests(TestCase):
         with patch.object(NationalityDialog, "exec", return_value=QDialog.Rejected):
             picker.choose()
         self.assertEqual(picker.currentData(), "18")
+
+    def test_optional_spinbox_entry_arrows_and_wheel(self):
+        spin = OptionalSpinBox(16, 45)
+        self.addCleanup(spin.close)
+        spin.setStyleSheet(theme.qss())
+        spin.resize(66, 32)
+        spin.show()
+        spin.setFocus()
+        qa.processEvents()
+        self.assertIsNone(spin.draft_value())
+        QTest.keyClicks(spin.lineEdit(), "90")
+        self.assertIsNone(spin.draft_value())
+        spin.clearFocus()
+        self.assertEqual(spin.lineEdit().text(), "90")
+        spin.lineEdit().clear()
+        spin.setFocus()
+        QTest.keyClicks(spin.lineEdit(), "25")
+        self.assertEqual(spin.draft_value(), 25)
+        QTest.mouseClick(spin, Qt.LeftButton, pos=QPoint(spin.width() - 7, 7))
+        self.assertEqual(spin.draft_value(), 26)
+        QTest.mouseClick(spin, Qt.LeftButton, pos=QPoint(spin.width() - 7, spin.height() - 7))
+        self.assertEqual(spin.draft_value(), 25)
+        wheel = QWheelEvent(QPointF(8, 8), QPointF(spin.mapToGlobal(QPoint(8, 8))), QPoint(), QPoint(0, 120),
+                            Qt.NoButton, Qt.NoModifier, Qt.NoScrollPhase, False)
+        qa.sendEvent(spin, wheel)
+        self.assertEqual(spin.draft_value(), 26)
 
     def choose_nationality(self, dialog):
         self.assertEqual([dialog.results.item(i).text() for i in range(3)], ["Austria", "Chile", "Zulu"])

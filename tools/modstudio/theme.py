@@ -148,21 +148,21 @@ QPushButton#statusbtn { background: transparent; border: none; padding: 0 8px; m
 QPushButton#statusbtn:hover { color: white; }
 
 /* inputs */
-QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox, QPlainTextEdit, QTextEdit, QDateEdit {
+QLineEdit, QSpinBox, QAbstractSpinBox#optionalNumber, QDoubleSpinBox, QComboBox, QPlainTextEdit, QTextEdit, QDateEdit {
     background: %(PANEL)s; border: 1px solid %(LINE2)s; border-radius: 0; padding: 4px 6px;
     selection-background-color: %(SELECTION)s; }
-QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus, QPlainTextEdit:focus, QTextEdit:focus { border-color: %(ACCENT)s; }
-QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled { color: %(DIM)s; }
+QLineEdit:focus, QSpinBox:focus, QAbstractSpinBox#optionalNumber:focus, QDoubleSpinBox:focus, QComboBox:focus, QPlainTextEdit:focus, QTextEdit:focus { border-color: %(ACCENT)s; }
+QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled, QAbstractSpinBox#optionalNumber:disabled { color: %(DIM)s; }
 QComboBox#rowbox { padding: 1px 6px; }
 QLabel#picview { border: 1px solid %(BORDER)s; background: %(PANEL)s; }
 QComboBox::drop-down { border: none; width: 18px; }
 QComboBox::down-arrow { image: url("%(ASSETS)s/arrow-down.png"); width: 10px; height: 8px; margin-right: 6px; }
 QComboBox::down-arrow:hover, QComboBox::down-arrow:on { image: url("%(ASSETS)s/arrow-down-hot.png"); }
 QComboBox QAbstractItemView { background: %(PANEL2)s; border: 1px solid %(LINE2)s; selection-background-color: %(SELECTION)s; }
-QSpinBox::up-button, QSpinBox::down-button, QDoubleSpinBox::up-button, QDoubleSpinBox::down-button { background: %(PANEL2)s; border: none; width: 16px; }
-QSpinBox::up-button:hover, QSpinBox::down-button:hover, QDoubleSpinBox::up-button:hover, QDoubleSpinBox::down-button:hover { background: %(SELECTION)s; }
-QSpinBox::up-arrow, QDoubleSpinBox::up-arrow { image: url("%(ASSETS)s/spin-up.png"); width: 8px; height: 6px; }
-QSpinBox::down-arrow, QDoubleSpinBox::down-arrow { image: url("%(ASSETS)s/spin-down.png"); width: 8px; height: 6px; }
+QSpinBox::up-button, QSpinBox::down-button, QAbstractSpinBox#optionalNumber::up-button, QAbstractSpinBox#optionalNumber::down-button, QDoubleSpinBox::up-button, QDoubleSpinBox::down-button { background: %(PANEL2)s; border: none; width: 16px; }
+QSpinBox::up-button:hover, QSpinBox::down-button:hover, QAbstractSpinBox#optionalNumber::up-button:hover, QAbstractSpinBox#optionalNumber::down-button:hover, QDoubleSpinBox::up-button:hover, QDoubleSpinBox::down-button:hover { background: %(SELECTION)s; }
+QSpinBox::up-arrow, QAbstractSpinBox#optionalNumber::up-arrow, QDoubleSpinBox::up-arrow { image: url("%(ASSETS)s/spin-up.png"); width: 8px; height: 6px; }
+QSpinBox::down-arrow, QAbstractSpinBox#optionalNumber::down-arrow, QDoubleSpinBox::down-arrow { image: url("%(ASSETS)s/spin-down.png"); width: 8px; height: 6px; }
 QPlainTextEdit#log { background: %(PANEL)s; font-family: %(MONO_STACK)s; font-size: 9pt; }
 QCheckBox, QRadioButton { spacing: 7px; }
 QCheckBox::indicator, QRadioButton::indicator { width: 12px; height: 12px; border: 1px solid %(LINE2)s; background: %(PANEL2)s; }

@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from PySide6.QtCore import QEvent, Qt, Signal
 from PySide6.QtGui import QIcon, QPixmap
 from shiboken6 import isValid
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFrame, QGridLayout, QHeaderView,
+from PySide6.QtWidgets import (QBoxLayout, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFrame, QGridLayout, QHeaderView, QLayout,
                                QLabel, QLineEdit, QListWidget, QListWidgetItem, QPushButton,
                                QScrollArea, QSizePolicy, QTabWidget, QTreeWidget,
                                QTreeWidgetItem, QVBoxLayout, QWidget)
@@ -14,6 +14,7 @@ import playeredit as E
 from .. import gamecrest, theme
 from ..i18n import _, tr
 from ..pickers import search_text
+from ..optional_spinbox import OptionalSpinBox
 from ..pitch import Pitch
 from ..ui import hint, row, run_job, section
 from .players_workspace import AdaptiveGrid, PLAYER_INFO_GROUPS, ability_heading, position_colour, rating_colour
@@ -25,9 +26,7 @@ SKILL_NAMES = {name for name, _bit in E.SKILLS}
 POSITION_NAMES = set(E.POSITIONS)
 DISCRETE_FIELDS = SKILL_NAMES | POSITION_NAMES
 FAMILIARITY = ("-", "B", "A")
-POSITION_STATES = {None: "#A5AEB7", "0": "#DC999E", "1": "#E7BE73", "2": "#8CC9A3"}
-POSITION_GROUPS = tuple(zip(("Goalkeeper", "Defense", "Midfield", "Attack"),
-                            (E.POSITIONS[:1], E.POSITIONS[1:4], E.POSITIONS[4:9], E.POSITIONS[9:])))
+POSITION_STATES = {None: "#A5AEB7", "0": "#A5AEB7", "1": "#E7BE73", "2": "#8CC9A3"}
 ATTRIBUTE_GROUPS = {
     "Abilities": tuple(name for name, _bit in E.ABILITIES),
     "Positions": ("Registered Position", *E.POSITIONS),
@@ -354,6 +353,30 @@ class NationalityDialog(QDialog):
             super().accept()
 
 
+class PositionChoices(AdaptiveGrid):
+    def reflow(self, width=None):
+        super().reflow(width)
+        # A narrower column beside the pitch can add rows without resizing the outer page.
+        self.setMinimumHeight(self.grid.minimumSize().height())
+
+
+class PositionLayout(QWidget):
+    def __init__(self, pitch, controls):
+        super().__init__()
+        box = QBoxLayout(QBoxLayout.TopToBottom, self)
+        box.setContentsMargins(0, 0, 0, 0)
+        box.setSpacing(6)
+        box.addWidget(pitch, 1, Qt.AlignTop)
+        box.addWidget(controls, 1, Qt.AlignTop)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        direction = QBoxLayout.LeftToRight if event.size().width() >= 666 else QBoxLayout.TopToBottom
+        if direction != self.layout().direction():
+            self.layout().setDirection(direction)
+            self.updateGeometry()
+
+
 class BulkPlayerEditor(QWidget):
     preview = Signal()
     canceled = Signal()
@@ -363,7 +386,6 @@ class BulkPlayerEditor(QWidget):
         self.countries = {str(key): name for key, name in countries}
         self.controls = {}
         self.active_basics = {}
-        self.bounds = {}
         self.selected_count = 0
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -402,21 +424,21 @@ class BulkPlayerEditor(QWidget):
         self.position_pitch.setFixedHeight(205)
         self.position_pitch.setAttribute(Qt.WA_TransparentForMouseEvents)
         self.position_places = position_places
-        positions = self.group_grid(POSITION_GROUPS, self.position_field, 125, self.position_heading)
-        positions.set_column_limit(4)
-        self.position_grid = AdaptiveGrid((self.position_pitch, positions), 330, max_columns=1)
+        positions = PositionChoices([self.position_field(name) for name in E.POSITIONS], 105, max_columns=5)
         legend = hint("")
         legend.setTextFormat(Qt.RichText)
         labels = (("Keep", None), ("A", "2"), ("B", "1"), ("Unavailable", "0"))
         legend.setText(" &nbsp; ".join(f'<span style="color:{POSITION_STATES[key]}">{_(text)}</span>'
                                         for text, key in labels))
-        body = QWidget()
-        body_layout = self.content_layout(body)
-        body_layout.addWidget(legend)
-        body_layout.addWidget(self.position_grid)
-        self.positions_scroll = self.add_tab("Positions", body, 1200,
+        controls = QWidget()
+        controls_layout = self.content_layout(controls)
+        controls_layout.setSizeConstraint(QLayout.SetMinimumSize)
+        controls_layout.addWidget(legend)
+        controls_layout.addWidget(positions)
+        self.position_grid = PositionLayout(self.position_pitch, controls)
+        self.positions_scroll = self.add_tab("Positions", self.position_grid, 1300,
                        _("The pitch shows pending edits only. A is natural, B is playable and - is unavailable."))
-        self.positions_scroll.viewport().installEventFilter(self)
+        self.position_pitch.installEventFilter(self)
         for name in E.POSITIONS:
             self.controls[name][0].currentIndexChanged.connect(self.update_pitch)
         self.update_pitch()
@@ -445,22 +467,20 @@ class BulkPlayerEditor(QWidget):
 
     def set_expanded(self, expanded):
         self.expanded = expanded
-        self.position_grid.set_column_limit(2 if expanded else 1)
         self.ability_grid.set_column_limit(5 if expanded else 3)
         self.skill_grid.set_column_limit(len(self.skill_grid.items) if expanded else 3,
                                         preferred_width=190 if expanded else 203)
         self.resize_pitch()
 
     def eventFilter(self, watched, event):
-        if event.type() == QEvent.Resize and watched is self.positions_scroll.viewport():
+        if event.type() == QEvent.Resize and watched is self.position_pitch and event.oldSize().width() != event.size().width():
             self.resize_pitch()
         return super().eventFilter(watched, event)
 
     def resize_pitch(self):
-        width = min(1200, self.positions_scroll.viewport().width() - 16)
-        if self.expanded and width >= 666:
-            width = (width - 6) // 2
-        height = min(320, int((width - 16) / 1.75) + 16)
+        viewport = self.positions_scroll.viewport()
+        width = self.position_pitch.width()
+        height = min(320, viewport.height() - 12, int((width - 16) / 1.75) + 16)
         self.position_pitch.setFixedHeight(max(205, height) if self.expanded else 205)
 
     @staticmethod
@@ -507,25 +527,28 @@ class BulkPlayerEditor(QWidget):
         return AdaptiveGrid(cards, width)
 
     @staticmethod
-    def position_heading(title, positions):
-        heading = section(title)
-        heading.setStyleSheet("color: " + position_colour(positions[0]))
-        return heading
-
-    @staticmethod
-    def place_choice(grid, index, key, control, colour=None):
+    def place_choice(grid, index, key, control):
         caption = QLabel(_(key).replace("&", "&&"))
-        caption.setWordWrap(colour is None)
+        caption.setWordWrap(True)
         caption.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Minimum)
         caption.setBuddy(control)
-        if colour:
-            caption.setStyleSheet("color: " + colour)
         grid.addWidget(caption, index, 0)
         grid.addWidget(control, index, 1, Qt.AlignLeft)
 
-    def position_field(self, grid, index, key):
+    def position_field(self, key):
         control = self.choice(key, [(_("Set A"), "2"), (_("Set B"), "1"), (_("Unavailable"), "0")], keep="Keep")
-        self.place_choice(grid, index, key, control, position_colour(key))
+        control.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
+        control.setMaximumWidth(130)
+        label = QLabel(_(key))
+        label.setBuddy(control)
+        label.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Minimum)
+        label.setStyleSheet("color: " + position_colour(key))
+        cell = QWidget()
+        column = self.content_layout(cell)
+        column.setSizeConstraint(QLayout.SetMinimumSize)
+        column.addWidget(label)
+        column.addWidget(control)
+        return cell
 
     def skill_field(self, grid, index, key):
         control = self.choice(key, [(_("Add"), "1"), (_("Remove"), "0")], keep="Keep")
@@ -550,13 +573,10 @@ class BulkPlayerEditor(QWidget):
         return combo
 
     def number(self, key, bounds):
-        field = QLineEdit()
-        field.setFixedWidth(65)
+        field = OptionalSpinBox(*bounds)
+        field.setFixedWidth(66)
         field.setAccessibleName(_(key))
-        field.setInputMethodHints(Qt.ImhDigitsOnly)
-        field.setAlignment(Qt.AlignRight)
-        self.bounds[key] = bounds
-        field.textChanged.connect(self.validate_draft)
+        field.lineEdit().textChanged.connect(self.validate_draft)
         return field
 
     def basic_field(self, key):
@@ -584,15 +604,18 @@ class BulkPlayerEditor(QWidget):
         mode = self.choice(key, [(_("Set"), "set"), (_("Increase"), "increase"), (_("Decrease"), "decrease")])
         value = self.number(key, E.LIMITS[key])
         self.controls[key] = mode, value
-        value.setFixedWidth(55)
+        value.setFixedWidth(60)
         policy = value.sizePolicy()
         policy.setRetainSizeWhenHidden(True)
         value.setSizePolicy(policy)
         value.hide()
 
         def changed():
+            action = mode.currentData()
+            lo, hi = E.LIMITS[key]
+            value.setRange(0, hi - lo) if action in ("increase", "decrease") else value.setRange(lo, hi)
             value.clear()
-            value.setVisible(mode.currentData() is not None)
+            value.setVisible(action is not None)
             self.validate_draft()
 
         mode.currentIndexChanged.connect(changed)
@@ -611,22 +634,17 @@ class BulkPlayerEditor(QWidget):
         for key, (control, amount) in self.controls.items():
             if key in self.active_basics and not self.active_basics[key].isChecked():
                 continue
-            choice = control.text().strip() if isinstance(control, QLineEdit) else control.currentData()
+            numeric = amount if amount is not None else control if isinstance(control, OptionalSpinBox) else None
+            choice = control.currentData() if not isinstance(control, OptionalSpinBox) else None
             if key not in self.active_basics and choice is None:
                 continue
-            value = amount.text().strip() if amount is not None else choice
-            if key in self.bounds:
-                lo, hi = self.bounds[key]
-                if choice in ("increase", "decrease"):
-                    lo, hi = 0, hi - lo
-                valid = bool(value) and value.isascii() and value.isdecimal() and len(value) <= 3 and lo <= int(value) <= hi
-                if not valid:
+            value = numeric.draft_value() if numeric is not None else choice
+            if numeric is not None:
+                if value is None:
                     problems.append(_("Enter a value from %(min)d to %(max)d for %(field)s.") %
-                                    {"min": lo, "max": hi, "field": _(key)})
-                else:
-                    value = int(value)
+                                    {"min": numeric.minimum, "max": numeric.maximum, "field": _(key)})
                 if amount is not None:
-                    colour = rating_colour(value) if valid and choice == "set" else theme.TEXT if valid else theme.DANGER
+                    colour = rating_colour(value) if value is not None and choice == "set" else theme.TEXT if value is not None else theme.DANGER
                     style = "color: " + colour
                     if amount.styleSheet() != style:
                         amount.setStyleSheet(style)
