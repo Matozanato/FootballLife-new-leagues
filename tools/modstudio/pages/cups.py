@@ -232,6 +232,8 @@ class Cups(BuilderPage):
         else:
             with theme.quiet(section["body"]):
                 editor = section["factory"](section["body"], self.project, draft=draft)
+                if isinstance(editor, (GameCupsEditor, OurCupsEditor)):
+                    editor.suppress_cell_highlight()
             section["editor"] = editor
             if draft:
                 editor.restore_draft(draft)
