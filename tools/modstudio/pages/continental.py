@@ -99,6 +99,7 @@ class ContinentalEditor(QWidget):
         self._generation = 0
         self._plan = None
         self._checking = False
+        self._player_validation = None
         self._selected = None
         self.qualification = None
         self._qualification_view = {}
@@ -174,7 +175,7 @@ class ContinentalEditor(QWidget):
             self.details[key] = label
         right.addLayout(form)
         self.check_plan = QPushButton(_("Check current competition plan"))
-        self.check_plan.clicked.connect(self.request_plan)
+        self.check_plan.clicked.connect(lambda _checked: self.request_plan())
         self.plan_note = hint(_("Exact generated fields are available from the current plan. Checking it does not build or save the world."))
         right.addWidget(self.plan_note)
         right.addWidget(self.check_plan)
@@ -444,7 +445,10 @@ class ContinentalEditor(QWidget):
             for title, paragraphs in sections))
         self.check_plan.setEnabled(self.project.base is not None and not self._checking)
 
-    def request_plan(self):
+    def invalidate_player_validation(self):
+        self._player_validation = None
+
+    def request_plan(self, *, overview=False):
         if self._checking or not self.project.base:
             return
         generation, owner, base = self._generation, self.project.recipe, self.project.base
@@ -453,6 +457,12 @@ class ContinentalEditor(QWidget):
         uefa = self.confederation.currentData() == 2
         if self.confederation.currentData() == 6 and "concacaf" not in recipe:
             recipe["concacaf"] = C.concacaf_draft(recipe)
+        validation = None
+        if overview:
+            key = (id(owner), getattr(self.project, "_gen", 0), base, context)
+            if self._player_validation is None or self._player_validation[0] != key:
+                self._player_validation = (key, C.PreviewPlayerValidation())
+            validation = self._player_validation[1]
         self._checking = True
         self.check_plan.setEnabled(False)
         self.plan_note.setText(_("Checking the current competition plan..."))
@@ -472,6 +482,8 @@ class ContinentalEditor(QWidget):
         def check(_progress):
             if uefa:
                 return apart.uefa_plan_summary(recipe, base, *context)
+            if validation is not None:
+                return C.plan_summary(recipe, base, plan_recipe=lambda draft: B.plan(draft, base, player_check=validation.check))
             return C.plan_summary(recipe, base)
 
         run_job(check, done,

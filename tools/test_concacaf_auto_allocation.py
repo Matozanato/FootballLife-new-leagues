@@ -124,7 +124,7 @@ class AutomaticAccess(unittest.TestCase):
         # The builder resolves both to one MLS source, as in the stock FL27 tables.
         picker = (*T.NATIVES, Q.Source("game", "166", "MLS First Round", "USA", 6, 30),
                   Q.Source("game", "51", "MLS annual", "USA", 6, 30))
-        def summary(recipe, base):
+        def summary(recipe, base, **_kwargs):
             return {"concacaf_access": self.plan(recipe, base)["concacaf_integration"]["access"]}
         def check(editor, expected):
             q = editor.qualification
@@ -230,6 +230,63 @@ class AutomaticAccess(unittest.TestCase):
                 self.assertEqual(resize.call_count, 2)
                 mount.assert_not_called()
             self.assertEqual(q.pre_list.count(), 0)
+
+    def test_overview_reuses_validation_but_explicit_check_and_project_changes_do_not(self):
+        import lbplayers
+
+        recipe = T.data()
+        recipe["players"] = {"10": {"edits": {"11": {"Age": "21"}}}}
+        def summary(current, base, *, plan_recipe=None):
+            if plan_recipe is None:
+                lbplayers.check(current)
+            else:
+                plan_recipe(current)
+            return {"cups": {}}
+
+        def plan(current, base, *, player_check):
+            player_check(current)
+
+        with patch.object(Q, "metadata", return_value=(T.NATIVES, T.ASSOCIATIONS, T.CONF)), \
+                patch.object(UI, "run_job", side_effect=T.inline), \
+                patch.object(A.B, "game_tops", return_value=[]), patch.object(A.B, "game_competitions", return_value=[]), \
+                patch("modstudio.pages.continental.run_job", side_effect=T.inline), \
+                patch.object(Catalog, "plan_summary", side_effect=summary), patch.object(A.B, "plan", side_effect=plan), \
+                patch.object(lbplayers, "check", wraps=lbplayers.check) as validate:
+            app, page, editor, q = T.page_for(recipe, 6)
+            self.addCleanup(page.close)
+            self.addCleanup(q._overview_plan.stop)
+            editor.request_plan(overview=True)
+            editor.set_qualification(("qualification", "concacaf", "round_one"),
+                                     (True, [{"source": "North", "rank": 2}]))
+            editor.request_plan(overview=True)
+            self.assertEqual(validate.call_count, 1)
+            editor.request_plan()
+            self.assertEqual(validate.call_count, 2)
+            app.project.recipe["players"]["10"]["edits"]["11"]["Age"] = "invalid"
+            app.project.changed.emit()
+            self.assertIsNone(editor._player_validation)
+            editor.request_plan(overview=True)
+            self.assertEqual(validate.call_count, 3)
+            self.assertIn("invalid", editor._player_validation[1].problems[0])
+
+    def test_cached_player_validation_rechecks_external_assets(self):
+        from pathlib import Path
+        import lbplayers
+
+        with tempfile.TemporaryDirectory() as directory:
+            picture = Path(directory) / "portrait.png"
+            recipe = {"leagues": [], "players": {"10": {"edits": {"11": {"portrait": str(picture)}}}}}
+            cache = Catalog.PreviewPlayerValidation()
+            with patch.object(lbplayers, "check", wraps=lbplayers.check) as validate:
+                missing = cache.check(recipe)
+                self.assertIn("no file", missing[0])
+                self.assertEqual(cache.check(recipe), missing)
+                self.assertEqual(validate.call_count, 1)
+                picture.touch()
+                self.assertEqual(cache.check(recipe), ())
+                picture.unlink()
+                self.assertEqual(cache.check(recipe), missing)
+                self.assertEqual(validate.call_count, 3)
 
     def test_standard_qt_draft_flow(self):
         recipe = T.data()

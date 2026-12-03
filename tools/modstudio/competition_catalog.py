@@ -424,6 +424,39 @@ def information(c, recipe, plan=None):
     return details
 
 
+class PreviewPlayerValidation:
+    """Reuse player validation within one unchanged project revision.
+
+    Qualification drafts share the player data. External artwork can change
+    independently, so check it again before reusing any cached errors.
+    """
+    def __init__(self):
+        self.assets = {}
+        self.problems = None
+        self.inputs = None
+
+    def check(self, recipe):
+        import lbplayers
+
+        inputs = (id(recipe.get("players")), B.squad_of(recipe),
+                  tuple((league["name"], league.get("clubs", 0)) for league in recipe["leagues"]))
+        if self.inputs == inputs and all(
+                tuple(lbplayers.check_player_asset(*asset)) == previous
+                for asset, previous in self.assets.items()):
+            return self.problems
+        assets = {}
+
+        def check_asset(kind, path):
+            key = kind, path
+            if key not in assets:
+                assets[key] = tuple(lbplayers.check_player_asset(kind, path))
+            return assets[key]
+
+        problems = tuple(lbplayers.check(recipe, asset_check=check_asset))
+        self.inputs, self.assets, self.problems = inputs, assets, problems
+        return problems
+
+
 def plan_summary(recipe, base, fl27=False, *, plan_recipe=None):
     """Use the actual builder on demand, retaining only a tiny display summary."""
     try:

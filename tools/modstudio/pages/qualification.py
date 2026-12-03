@@ -1089,7 +1089,7 @@ class QualificationEditor(QWidget):
 
     def check_overview_plan(self):
         if self.conf == 6 and self.owner.tabs.currentIndex() == 1 and self.owner._plan is None:
-            self.owner.request_plan()
+            self.owner.request_plan(overview=True)
 
     def refresh_summary(self, recipe=None):
         if recipe is None:

@@ -3937,7 +3937,7 @@ def group_world_lines(pl):
     return fl26world.group_lines([(g["ups"], [(r, n, a) for r, n, a in g["lows"]]) for g in sets],
                                  homes, poff_lines(pl), zone_borders(pl))
 
-def plan(recipe, base, prev=None):
+def plan(recipe, base, prev=None, *, player_check=None):
     """the plan of `recipe`; `prev` is the plan of the world's last Build, whose ids the
     leagues built then keep (prev_pins)"""
     check_newlife_runtime(recipe, base)
@@ -4677,7 +4677,7 @@ def plan(recipe, base, prev=None):
         p["newlife_tid"] = nlt
     import lbplayers
     lbplayers.SQUAD = SQUAD                # a new club's places: the squads Build makes
-    for t in lbplayers.check(full):
+    for t in (player_check or lbplayers.check)(full):
         _problem(errs, names, t)
     # a swap the game's tables made out of date is left out with a note (jibibi: Fortaleza and
     # Remo in the same league now); the others are checked

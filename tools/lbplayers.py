@@ -1109,7 +1109,15 @@ def merged(rows, edits):
     return out
 
 
-def check_edit(ch):
+def check_player_asset(kind, value):
+    if kind == "face":
+        import lbfaces
+        return lbfaces.check(value)
+    problem = portrait_problem(value)
+    return [problem] if problem else []
+
+
+def check_edit(ch, *, asset_check=check_player_asset):
     """problems with one player's changes, as sentences"""
     err = []
     for k, v in ch.items():
@@ -1128,13 +1136,8 @@ def check_edit(ch):
             lo, hi = (1, 99) if k == "shirt" else (0, 63)
             if not (v.isdigit() and lo <= int(v) <= hi):
                 err.append("%s %r is not %d-%d" % (k, v, lo, hi))
-        elif k == "face":
-            import lbfaces
-            err += lbfaces.check(v)
-        elif k == "portrait":
-            bad = portrait_problem(v)
-            if bad:
-                err.append(bad)
+        elif k in ("face", "portrait"):
+            err += asset_check(k, v)
         elif k == "id":
             if not (v.isdigit() and 1 <= int(v) <= PID_MAX):
                 err.append("player id %r is not 1-%d" % (v, PID_MAX))
@@ -1152,7 +1155,7 @@ def check_edit(ch):
     return err
 
 
-def check(recipe):
+def check(recipe, *, asset_check=check_player_asset):
     """every problem in the recipe's player changes, as sentences (empty = fine)"""
     err = []
     names = {L["name"]: L for L in recipe.get("leagues", [])}
@@ -1168,8 +1171,7 @@ def check(recipe):
             if len(set(c.get("remove") or [])) - len(set(c.get("join") or [])) > SQUAD - MIN_SQUAD:
                 err.append("players of %s: a new club keeps at least %d players" % (club, MIN_SQUAD))
         if str(c.get("coach_portrait") or "").strip():
-            bad = portrait_problem(c["coach_portrait"])
-            if bad:
+            for bad in asset_check("portrait", c["coach_portrait"]):
                 err.append("manager of %s: %s" % (club, bad))
         if c.get("stadium"):
             import lbstadiums
@@ -1177,11 +1179,11 @@ def check(recipe):
             if bad:
                 err.append("home stadium of %s: %s" % (club, bad))
         for key, ch in (c.get("edits") or {}).items():
-            err += ["players of %s, player %s: %s" % (club, key, e) for e in check_edit(ch)]
+            err += ["players of %s, player %s: %s" % (club, key, e) for e in check_edit(ch, asset_check=asset_check)]
             if "id" in ch and (club.isdigit() or not key.isdigit()):
                 err.append("players of %s, player %s: only a new player takes an id of your own" % (club, key))
         for ch in c.get("add") or []:
-            err += ["players of %s, new player: %s" % (club, e) for e in check_edit(ch)]
+            err += ["players of %s, new player: %s" % (club, e) for e in check_edit(ch, asset_check=asset_check)]
         refs = [str(r) for r in c.get("join") or []]
         if len(set(refs)) != len(refs):
             err.append("players of %s: a player joins twice" % club)

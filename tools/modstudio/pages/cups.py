@@ -120,6 +120,7 @@ class Cups(BuilderPage):
         # result just because the same editor now survives page navigation.
         editor = dict.get(self.continental_section, "editor")       # (an owed one has no plan yet)
         if editor is not None:
+            editor.invalidate_player_validation()
             editor.invalidate_plan()
         # Player and club edits can emit changed very often. Do not rebuild hidden cup
         # tables for those; switching projects still captures and isolates pending drafts.
