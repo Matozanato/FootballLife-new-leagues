@@ -3,6 +3,17 @@
 The fixes of what you reported since 0.4.1. The version number and the date come when it is
 released; until then this page only collects what is done and tested.
 
+## Before you update: FL 2027 careers from Mod Studio 0.3.0 or older
+
+If you play **FL 2027** and the modules in your game are still those of Mod Studio 0.3.0 or older,
+a Master League career saved with them **does not load** after you install the modules of this
+version (the same goes for 0.4.0 and 0.4.1): the game stays on the loading screen. Since 0.4.0
+FL 2027 gets its own set of limits, and that set keeps a career's save in another layout. Start a
+new Master League after the update. Mod Studio now asks before it installs the modules (Install
+the modules, Build and install, Install of a world zip) when your FL 2027 game still has the old
+modules and a career is saved; it lists the save folders those careers are in. FL26 is not
+affected: it keeps the same set. (Thanks magronegro_)
+
 ## Fixed
 
 - **645 more GigaPack clubs wear their own kit in the Master League menus.** Their kits were drawn

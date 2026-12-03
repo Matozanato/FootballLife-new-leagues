@@ -526,6 +526,48 @@ def caps_set(path):
     return m.group(1) if m else None
 
 
+def old_set_careers(game, root):
+    """the save folders under `root` (the folder that holds the game's save folder: saves.root())
+    whose Master League careers stop loading when Install modules puts this pack's caps set in.
+    That is an FL 2027 game that runs FL26's caps set -- the one Mod Studio 0.3.x installed in every
+    game (sider/fl26caps.lua; FL 2027's own set, fl26caps.fl27.lua, came with 0.4.0) -- while the
+    pack has FL 2027's: the two sets lay a career's save out differently, and the game loads a
+    career of the old set without end (magronegro_, 03.12.2026: the calendar walk at 0x1412aab30
+    never reaches the save's date). [] when the game is not FL 2027, its set is FL 2027's already,
+    none of ours is in, the pack has no FL 2027 set, or no folder holds a career (ML* files): save
+    and the save_<world> folders kept aside (modstudio/saves.py)"""
+    if not game or not is_fl27(game):
+        return []
+    try:
+        mods = os.path.join(siderdir.find(game), "modules")
+    except Exception:
+        return []
+    have = os.path.join(mods, "fl26caps.lua")
+    if not os.path.isfile(have) or ".fl27" in (caps_set(have) or ""):
+        return []
+    try:
+        ships = caps_set(shipped_source(os.path.join(pack_dir(), "modules"), "fl26caps.lua", game))
+    except (BuildError, OSError):
+        return []
+    if ".fl27" not in (ships or ""):
+        return []
+    out = []
+    try:
+        names = sorted(os.listdir(root)) if root else []
+    except OSError:
+        names = []
+    for n in names:
+        d = os.path.join(root, n)
+        if n.lower() != "save" and not n.lower().startswith("save_"):
+            continue
+        try:
+            if os.path.isdir(d) and any(f.upper().startswith("ML") for f in os.listdir(d)):
+                out.append(d)
+        except OSError:
+            pass
+    return out
+
+
 def cid_wide(game):
     """the game's caps set reads the competition id's high byte (patchset.py step cidwide,
     tools/cidwide.py): the fl26caps.lua in its Sider modules has it, and so does the copy Install

@@ -33,7 +33,7 @@ from ..competition_catalog import CONFEDERATIONS, set_modern_mode, MODERN_WARNIN
 from .. import qualification_data as Q
 from ..backups import snapshot
 from ..ui import Fold, Page, section, hint, row, ask, error, info, run_job, helpmark, helped, can_write, denied_box, denied, copy_id
-from ..ui import save_switch, save_note, in_steps, next_turn, shown_world
+from ..ui import save_switch, save_note, in_steps, next_turn, shown_world, old_set_ok
 from ..project import is_27, follow_club_renames
 
 EURO_WORLD = "_FL26Euro"
@@ -8615,6 +8615,8 @@ class Build(BuilderPage):
     def _build_all_planned(self, pl):
         if not can_write(self, self.app.game):
             return
+        if not old_set_ok(self, self.app.game.folder, "Build and install"):
+            return
         game = self.app.game.folder
         w = pl["world"]
         replace = os.path.exists(os.path.join(self.app.game.livecpk_dir, w))
@@ -8734,6 +8736,8 @@ class Build(BuilderPage):
 
     def do_install(self):
         if not can_write(self, self.app.game):
+            return
+        if not old_set_ok(self, self.app.game.folder):
             return
         if ask(self, "Install the modules",
                _("Copy Mod Studio's modules into %s and load them from sider.ini? "

@@ -12,7 +12,7 @@ from .. import installer as I, saves, theme
 from ..i18n import _
 from ..roots import human
 from ..ui import (Page, Fold, section, hint, row, ask, error, info, run_job, can_write, denied, save_switch, save_note,
-                  next_turn, shown_world)
+                  next_turn, shown_world, old_set_ok)
 
 ROW = Qt.UserRole
 KIND = {"root": "Content folder (livecpk)", "content": "Content server files", "module": "Lua module",
@@ -623,6 +623,10 @@ class Install(Page):
             error(self, "Import your world", _("There is no sider.ini in SiderAddons."))
             return
         if not can_write(self, self.app.game):        # a game under Program Files (B14)
+            return
+        # a world goes in with this version's modules (world_on): careers of Mod Studio 0.3.x's
+        # caps set do not load after that (magronegro_, 03.12.2026)
+        if any(p.kind == "world" for p in chosen) and not old_set_ok(self, self.app.game.folder, "Import your world"):
             return
         # a world goes in switched on, and its save folder with it (mato 15.10.): the world in the
         # game now, before the install writes the new one's line, and refused here when the save

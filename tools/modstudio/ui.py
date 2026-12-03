@@ -446,6 +446,26 @@ def ask(parent, title, text):
     return QMessageBox.question(parent, _(title), text) == QMessageBox.Yes
 
 
+def old_set_ok(parent, game_folder, title="Install the modules"):
+    """True unless the install would leave careers that do not load and the player says No: an FL
+    2027 game on Mod Studio 0.3.x's caps set with careers saved (leaguebuilder.old_set_careers;
+    magronegro_, 03.12.2026: such a career loaded without end after Install modules of 0.4.1).
+    Asked before every install of the modules -- Install the modules, Build and install, a world zip"""
+    import leaguebuilder as B
+    from . import saves
+    try:
+        where = B.old_set_careers(game_folder, saves.root())
+    except Exception:
+        return True
+    if not where:
+        return True
+    text = _("This FL 2027 game has the modules of Mod Studio 0.3.x. Master League careers saved with them "
+             "do not load after this install: the game stays on the loading screen. They are in:\n%s\n\n"
+             "Start a new Master League after the install. Install anyway?") % "\n".join(where)
+    return QMessageBox.question(parent, _(title), text,
+                                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) == QMessageBox.Yes
+
+
 def info(parent, title, text):
     QMessageBox.information(parent, _(title), text)
 

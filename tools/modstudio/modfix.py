@@ -7,7 +7,7 @@ from PySide6.QtWidgets import QApplication
 from . import checks
 from .backups import snapshot
 from .i18n import _
-from .ui import error, info
+from .ui import error, info, old_set_ok
 
 
 def summary(state):
@@ -85,6 +85,8 @@ def install_now(page):
     app = page.app
     if not app.game.ok():
         error(page, _("Install the modules"), _("Choose the game folder first (Settings)."))
+        return False
+    if not old_set_ok(page, app.game.folder):
         return False
     lines = []
 
