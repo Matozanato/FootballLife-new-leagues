@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QImage
-from PySide6.QtWidgets import QDialog, QDialogButtonBox, QLabel, QSizePolicy, QWidget
+from PySide6.QtWidgets import QDialog, QDialogButtonBox, QLabel, QPushButton, QSizePolicy, QWidget
 
 from test_qualification import qa
 from modstudio import gamecrest, i18n, qualification_data as Q, theme
@@ -659,6 +659,10 @@ class LeagueEditorTests(unittest.TestCase):
                     viewport = scroll.viewport()
                     scrollbar = scroll.verticalScrollBar()
                     self.assertEqual(scroll.horizontalScrollBar().maximum(), 0)
+                    for field in (d.fa_logo, d.fc_logo, d.gf_logo):
+                        buttons = field.findChildren(QPushButton)
+                        self.assertEqual(buttons[0].mapTo(field, buttons[0].rect().topLeft()).y(),
+                                         buttons[1].mapTo(field, buttons[1].rect().topLeft()).y())
                     for panel in (*d.ap_panels, d.caldays_row):
                         self.assertTrue(panel.isVisible())
                         for label in panel.findChildren(QLabel):
@@ -681,6 +685,36 @@ class LeagueEditorTests(unittest.TestCase):
                 self.assertTrue(all(not panel.isVisible() for panel in d.ap_tournament_panels))
                 d.season.setCurrentIndex(d.season.findData("august"))
                 self.assertFalse(d.caldays_row.isVisible())
+            d.close()
+
+    def test_format_panel_layouts_at_both_sizes(self):
+        self.addCleanup(i18n.set_language, "en")
+        for language, _label in i18n.LANGUAGES:
+            i18n.set_language(language)
+            d = self.dialog(self.league())
+            d.setStyleSheet(theme.qss())
+            d.show()
+            d.navigation.setCurrentRow(d.FORMAT)
+            scroll = d.stack.currentWidget()
+            for button, panels in ((d.rr, (d.regular_panel, d.calendar_panel)),
+                                   (d.split, (d.regular_panel, d.split_panel, d.calendar_panel)),
+                                   (d.ap, (*d.ap_panels, d.calendar_panel))):
+                button.setChecked(True)
+                for width, height in ((640, 385), (850, 640)):
+                    with self.subTest(language=language, format=button.text(), width=width):
+                        d.resize(width, height)
+                        qa.processEvents()
+                        self.assertEqual(scroll.horizontalScrollBar().maximum(), 0)
+                        for panel in panels:
+                            self.assertTrue(panel.isVisible())
+                            scroll.ensureWidgetVisible(panel, 0, 0)
+                            for label in panel.findChildren(QLabel):
+                                if label.isVisible() and label.wordWrap() and label.text():
+                                    self.assertGreaterEqual(label.height(), label.heightForWidth(label.width()))
+                            self.assertFalse(scroll.viewport().grab().isNull())
+                        if button is d.ap:
+                            self.assertTrue(all(not panel.isVisible() for panel in d.ap_tournament_finals))
+                            self.assertFalse(d.ap_grand_fields.isVisible())
             d.close()
 
     def test_apertura_legacy_recipe_round_trip(self):

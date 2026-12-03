@@ -1,5 +1,12 @@
 {
  "text": {
+  "Final name": "Naziv finala",
+  "Choose how many times each club plays every opponent in the regular season.": "Odaberite koliko puta svaki klub igra protiv svakog suparnika u ligaškom dijelu.",
+  "Clubs are placed in groups by their regular-season standings. The highest finishers go into the top group, then the next clubs fill the following group.": "Klubovi se raspoređuju prema poretku ligaškog dijela. Najbolji idu u prvu skupinu, a sljedeći popunjavaju iduću.",
+  "Apertura final logo": "Logotip finala Aperture",
+  "Clausura final logo": "Logotip finala Clausure",
+  "Choose when the league starts and ends its season.": "Odaberite kada sezona počinje i završava.",
+  "No custom logo. Build generates one.": "Nema prilagođenog logotipa. Izgradnja će ga izraditi.",
   "Apertura and Clausura each start with a league table. These meetings take place before either tournament's play-offs.": "Apertura i Clausura počinju zasebnom ligaškom tablicom. Ove se utakmice igraju prije doigravanja svakog turnira.",
   "Play-off format": "Format doigravanja",
   "Tournament play-offs": "Doigravanje turnira",

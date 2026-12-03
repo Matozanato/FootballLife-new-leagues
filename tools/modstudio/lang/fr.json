@@ -1,5 +1,12 @@
 {
  "text": {
+  "Final name": "Nom de la finale",
+  "Choose how many times each club plays every opponent in the regular season.": "Choisissez combien de fois chaque club affronte chaque adversaire en saison régulière.",
+  "Clubs are placed in groups by their regular-season standings. The highest finishers go into the top group, then the next clubs fill the following group.": "Les groupes suivent le classement de la saison régulière. Les mieux classés intègrent le premier groupe, puis les suivants remplissent le groupe suivant.",
+  "Apertura final logo": "Logo de la finale de l’Apertura",
+  "Clausura final logo": "Logo de la finale du Clausura",
+  "Choose when the league starts and ends its season.": "Choisissez quand commence et se termine la saison.",
+  "No custom logo. Build generates one.": "Aucun logo personnalisé. La génération en crée un.",
   "Apertura and Clausura each start with a league table. These meetings take place before either tournament's play-offs.": "L’Apertura et le Clausura commencent chacun par un championnat. Ces matchs précèdent la phase finale de chaque tournoi.",
   "Play-off format": "Format de la phase finale",
   "Tournament play-offs": "Phases finales des tournois",
