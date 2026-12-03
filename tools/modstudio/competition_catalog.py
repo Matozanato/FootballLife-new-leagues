@@ -354,7 +354,7 @@ INFORMATION = {
 }
 
 
-def information(c, recipe, plan=None):
+def information(c, recipe, plan=None, *, native_limits=True):
     supercup = c.information in ("native-super", "recopa", "caf-super")
     status = _("Depends on configured places. Check the current plan to see whether it is generated.")
     concacaf_info = concacaf_information(c.number) if c.confederation == 6 and c.storage == "generated" else None
@@ -370,7 +370,7 @@ def information(c, recipe, plan=None):
         format_text, status, qualification = concacaf_info
     else:
         format_text = INFORMATION[c.information](c, recipe)
-    if c.information in ("native", "native-super", "afc-elite") and c.native_stages:
+    if native_limits and c.information in ("native", "native-super", "afc-elite") and c.native_stages:
         kinds = {1: _("Qualifying"), 2: _("Group stage"), 3: _("Knockout")}
         source = "; ".join(_("%s: table limit %d clubs (regulation %d)") %
                            (kinds.get(kind, _("Stage")), count, rid)

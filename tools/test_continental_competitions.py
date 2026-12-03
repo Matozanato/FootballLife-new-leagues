@@ -215,7 +215,7 @@ def run():
         p.tables_changed.emit()
         qa.processEvents()
     ok("table refresh updates stage metadata while preserving drafts", editor(page).name.text()
-       == "AFC pending while tables refresh" and "table limit 16 clubs" in editor(page).details["Format and stages"].text())
+       == "AFC pending while tables refresh" and "table limit 16 clubs" in editor(page).system_guide.text())
     with patch.object(C.B, "game_competitions", return_value=[c for c in NATIVE if c[0] != 8]):
         p.tables_changed.emit()
         qa.processEvents()
@@ -358,6 +358,8 @@ def plan_tests():
     app, page = make_page()
     e = select(page, "generated:6")
     baseline = copy.deepcopy(app.project.recipe)
+    ok("unchecked format is read-only and displays a stage diagram",
+       e.stage_layout.count() > 0 and "Not checked" in e.details["Current plan"].text())
     fake_plan = {"leagues": [], "uecl": True,
                  "ccups": [{"number": 6, "groups": 2, "entry": list(range(8))}]}
     with patch.object(C.B, "plan", return_value=fake_plan) as backend, \
@@ -365,6 +367,7 @@ def plan_tests():
         e.request_plan()
     ok("exact information uses the existing plan backend", backend.call_count == 1
        and "8 participants; 2 groups" in e.details["Current plan"].text()
+       and "Nothing has been built" in e.details["Current plan"].text()
        and app.project.recipe == baseline and not app.project.can_undo())
     jobs = []
     with patch.object(UI, "run_job", side_effect=lambda fn, done, failed: jobs.append(done)):
@@ -373,6 +376,12 @@ def plan_tests():
     jobs[0]({"cups": {6: {"participants": 32, "groups": 8}}})
     ok("stale asynchronous plan results are ignored", "32 participants" not in e.details["Current plan"].text()
        and "Values changed" in e.plan_note.text())
+    with patch.object(C, "plan_summary", return_value={"error": "internal detail"}), \
+            patch.object(UI, "run_job", side_effect=lambda fn, done, failed: done(fn(lambda _x: None))):
+        e.request_plan()
+    ok("an incomplete check shows its status without exposing internal details",
+       "Plan incomplete" in e.details["Current plan"].text()
+       and "internal detail" not in e.details["Current plan"].text())
     preview = C.preview_recipe(app.project.recipe, e.changes(), e.competitions)
     ok("preview does not copy or mutate large player data", preview["players"] is app.project.recipe["players"]
        and app.project.recipe == baseline)

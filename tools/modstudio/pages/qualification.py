@@ -675,7 +675,7 @@ class QualificationEditor(QWidget):
         self.source_flag = QLabel()
         self.source_flag.setFixedSize(25, 16)
         self.source_flag.hide()
-        self.right_layout.addWidget(row(self.source_logo, self.source_flag, self.title))
+        self.right_layout.addWidget(row(self.source_flag, self.source_logo, self.title))
         self.art_request = None
         self.world_art_plan = None
         self.world_art_index = {}
@@ -1011,7 +1011,7 @@ class QualificationEditor(QWidget):
             self.list.addTopLevelItem(group)
             for source in group_sources:
                 custom = recipe.source_marked(source)
-                item = QTreeWidgetItem([("● " if custom else "") + source.name])
+                item = QTreeWidgetItem([source.name + (" ●" if custom else "")])
                 item.setData(0, Qt.UserRole, source.draft_key)
                 item.setToolTip(0, source.country)
                 group.addChild(item)
@@ -1278,7 +1278,7 @@ class QualificationEditor(QWidget):
             for j in range(group.childCount()):
                 item = group.child(j)
                 source = by_key[tuple(item.data(0, Qt.UserRole))]
-                label = ("● " if recipe.source_marked(source) else "") + source.name
+                label = source.name + (" ●" if recipe.source_marked(source) else "")
                 if item.text(0) != label:
                     item.setText(0, label)
 

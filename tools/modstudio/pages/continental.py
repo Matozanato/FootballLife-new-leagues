@@ -2,22 +2,24 @@
 from dataclasses import replace
 from html import escape
 from copy import deepcopy
-from PySide6.QtCore import Qt, Signal, QEvent
+from PySide6.QtCore import Qt, Signal, QEvent, QSize, QTimer
+from PySide6.QtGui import QIcon
 from shiboken6 import isValid
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QComboBox,
                               QListWidget, QListWidgetItem, QSplitter, QLineEdit, QLabel,
-                              QFormLayout, QScrollArea, QCheckBox, QPushButton, QSizePolicy,
-                              QLayout)
+                              QScrollArea, QCheckBox, QPushButton, QSizePolicy,
+                              QFrame, QLayout)
 
 import leaguebuilder as B
-from .. import apart
+from .. import apart, league_artwork, theme
 from .. import competition_catalog as C
 from .. import competition_guides as G
 from .. import qualification_data as Q
 from ..editor_containers import SectionTabs
-from ..i18n import _
-from ..ui import Fold, hint, row, ask, run_job
-from .builder import PictureField, CompetitionLogoVariant
+from ..i18n import _, tr
+from ..ui import FlowLayout, Fold, hint, row, ask, run_job
+from .builder import (PictureField, CompetitionLogoVariant, built_plan, pixmap, world_copy,
+                      world_dir, world_logo)
 from .cup_editors import CupConflict
 
 
@@ -28,6 +30,9 @@ class CompetitionList(QListWidget):
     def __init__(self, pane):
         super().__init__(pane)
         self.setMinimumWidth(160)
+        self.setIconSize(QSize(22, 22))
+        self.setTextElideMode(Qt.ElideRight)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         pane.installEventFilter(self)
         self.model().rowsInserted.connect(self.fit_height)
@@ -39,9 +44,7 @@ class CompetitionList(QListWidget):
         margins = self.contentsMargins()
         viewport = self.viewportMargins()
         frame = max(2 * self.frameWidth(), margins.top() + margins.bottom())
-        horizontal = (self.horizontalScrollBar().sizeHint().height()
-                      if self.sizeHintForColumn(0) > self.viewport().width() else 0)
-        return rows + frame + viewport.top() + viewport.bottom() + horizontal
+        return rows + frame + viewport.top() + viewport.bottom()
 
     def fit_height(self, *_args):
         self.ensurePolished()
@@ -103,6 +106,9 @@ class ContinentalEditor(QWidget):
         self._selected = None
         self.qualification = None
         self._qualification_view = {}
+        self._competition_sizes = None
+        self._competition_items = {}
+        self._stages = None
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         self.confederation = QComboBox()
@@ -124,6 +130,8 @@ class ContinentalEditor(QWidget):
         self.tabs = SectionTabs()
         layout.addWidget(self.tabs, 1)
         self.splitter = QSplitter(Qt.Horizontal)
+        self.splitter.setChildrenCollapsible(False)
+        self.splitter.installEventFilter(self)
         list_pane = QWidget()
         list_pane.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Ignored)
         left = QVBoxLayout(list_pane)
@@ -144,58 +152,73 @@ class ContinentalEditor(QWidget):
         self.original_name.setObjectName("cardtitle")
         self.original_name.setWordWrap(True)
         right.addWidget(self.original_name)
+        right.addWidget(self.section_heading("Appearance"))
         self.identity_body = QWidget()
-        identity_form = QFormLayout(self.identity_body)
-        identity_form.setContentsMargins(0, 0, 0, 0)
-        identity_form.setRowWrapPolicy(QFormLayout.WrapLongRows)
+        identity = QVBoxLayout(self.identity_body)
+        identity.setContentsMargins(0, 0, 0, 0)
+        identity.setSpacing(6)
         self.name = QLineEdit()
         self.name.setMaxLength(60)
+        self.name.setMinimumWidth(150)
+        self.name.setMaximumWidth(360)
+        name_label = QLabel(_("Name"))
+        name_label.setBuddy(self.name)
         self.name.textChanged.connect(self.name_changed)
-        identity_form.addRow(_("Name"), self.name)
+        name_row = row(name_label, self.name)
+        name_row.layout().setStretch(1, 2)
+        identity.addWidget(name_row)
         self.logo = PictureField(None, 40, asset_sources=True)
         self.logo.changed = self.logo_changed
-        identity_form.addRow(_("Logo"), self.logo)
+        self.logo.preview_changed.connect(self.update_selected_icon)
         self.variant_logos = {}
-        for mode, label in (("dark", "Dark Mode Logo"), ("light", "Light Mode Logo")):
-            picture = CompetitionLogoVariant(mode)
-            picture.changed = lambda mode=mode: self.variant_changed(mode)
-            self.variant_logos[mode] = picture
-            identity_form.addRow(_(label), picture)
-        right.addWidget(self.identity_body)
-        self.format_heading = QLabel(_("Format and stages"))
-        self.format_heading.setObjectName("section")
-        right.addWidget(self.format_heading)
-        self.stage_flow = hint("")
-        self.stage_flow.setTextFormat(Qt.RichText)
-        right.addWidget(self.stage_flow)
-        self.details = {}
-        form = QFormLayout()
-        form.setRowWrapPolicy(QFormLayout.WrapLongRows)
-        for key in ("Type", "Source", "Format and stages", "Availability", "Qualification overview", "Current plan"):
-            label = QLabel()
-            label.setWordWrap(True)
-            label.setTextFormat(Qt.PlainText)
-            label.setTextInteractionFlags(Qt.TextSelectableByMouse)
-            if key == "Format and stages":
-                form.addRow(label)
+        artwork = QWidget()
+        artwork.setLayout(FlowLayout(spacing=14))
+        artwork.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Maximum)
+        for mode, label in (("main", "Logo"), ("dark", "Dark Mode Logo"), ("light", "Light Mode Logo")):
+            panel = QWidget()
+            panel_layout = QVBoxLayout(panel)
+            panel_layout.setContentsMargins(0, 0, 0, 0)
+            panel_layout.setSpacing(3)
+            panel_layout.addWidget(QLabel(_(label)))
+            if mode == "main":
+                picture = self.logo
             else:
-                form.addRow(_(key), label)
-            self.details[key] = label
-        right.addLayout(form)
-        guide = Fold("How this system works")
-        self.system_title = guide
-        right.addWidget(guide)
+                picture = CompetitionLogoVariant(mode)
+                picture.changed = lambda mode=mode: self.variant_changed(mode)
+                self.variant_logos[mode] = picture
+            panel_layout.addWidget(picture)
+            artwork.layout().addWidget(panel)
+        identity.addWidget(artwork)
+        right.addWidget(self.identity_body)
+
+        right.addWidget(self.section_heading("Competition Format"))
+        self.stage_flow = QWidget()
+        self.stage_layout = FlowLayout(self.stage_flow, spacing=5)
+        self.stage_flow.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Maximum)
+        right.addWidget(self.stage_flow)
+        self.details = {key: hint("") for key in
+                        ("Format and stages", "Availability", "Qualification overview", "Current plan")}
+        right.addWidget(self.details["Format and stages"])
+        right.addWidget(self.section_heading("Qualification Requirements"))
+        for key in ("Availability", "Qualification overview", "Current plan"):
+            right.addWidget(self.details[key])
+        self.requirements = QWidget()
+        self.requirements_layout = FlowLayout(self.requirements, spacing=6)
+        self.requirements.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Maximum)
+        right.addWidget(self.requirements)
+        self.system_title = Fold("How this system works")
+        right.addWidget(self.system_title)
         self.system_guide = QLabel()
         self.system_guide.setWordWrap(True)
         self.system_guide.setTextFormat(Qt.RichText)
         self.system_guide.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        guide.body.addWidget(self.system_guide)
+        self.system_title.body.addWidget(self.system_guide)
         right.addStretch()
         scroll.setWidget(detail)
         self.splitter.addWidget(scroll)
-        self.splitter.setStretchFactor(0, 1)
-        self.splitter.setStretchFactor(1, 3)
-        self.splitter.setSizes([240, 650])
+        self.splitter.setStretchFactor(0, 0)
+        self.splitter.setStretchFactor(1, 1)
+        self.splitter.splitterMoved.connect(lambda *_: self.remember_competition_sizes())
         self.tabs.addTab(self.splitter, _("Competitions"))
         self.qualification_host = QWidget()
         pending = QVBoxLayout(self.qualification_host)
@@ -206,12 +229,96 @@ class ContinentalEditor(QWidget):
         self.check_plan.setObjectName("primary")
         self.check_plan.clicked.connect(lambda _checked: self.request_plan())
         self.plan_note = hint(_("Exact generated fields are available from the current plan. Checking it does not build or save the world."))
-        right.insertWidget(right.count() - 1, self.plan_note)
+        self.plan_note.setParent(self)
+        self.plan_note.hide()
         self.check_plan.setToolTip(self.plan_note.text())
         self.tabs.setCornerWidget(self.check_plan, Qt.TopRightCorner)
         self.confederation.currentIndexChanged.connect(self.show_confederation)
         self.list.currentItemChanged.connect(self.show_competition)
         self.show_confederation()
+
+    @staticmethod
+    def section_heading(text):
+        label = QLabel(_(text))
+        label.setObjectName("section")
+        return label
+
+    def remember_competition_sizes(self):
+        self._competition_sizes = self.splitter.sizes()
+
+    def eventFilter(self, watched, event):
+        if (watched is self.splitter and event.type() in (QEvent.Show, QEvent.Resize)
+                and self._competition_sizes is None):
+            QTimer.singleShot(0, self.initialize_competition_sizes)
+        return super().eventFilter(watched, event)
+
+    def initialize_competition_sizes(self):
+        if not self.splitter.isVisible() or self._competition_sizes is not None:
+            return
+        width = self.splitter.width() - self.splitter.handleWidth()
+        if width > 400:
+            sidebar = round(width * 0.25)
+            self.splitter.setSizes([sidebar, width - sidebar])
+
+    def update_selected_icon(self):
+        item = self._competition_items.get(self._selected)
+        if item is not None and self.logo.path:
+            preview = self.logo.view.pixmap()
+            if preview and not preview.isNull():
+                item.setIcon(QIcon(preview))
+
+    def load_competition_icons(self):
+        items = self._competition_items
+        stock = None
+        game = getattr(getattr(self.project, "app", None), "game", None)
+        world = self.project.recipe.get("world", "")
+        directory = world_dir(game, world) if game else ""
+        if game:
+            stock = league_artwork.for_game(game)
+
+        def current():
+            return isValid(self) and items is self._competition_items
+
+        def set_icon(key, preview, default=False):
+            if not preview:
+                return
+            items[key].setIcon(QIcon(preview))
+            if default and key == self._selected and not self.logo.path:
+                self.logo.default_preview = preview
+                self.logo.show_it()
+
+        def load():
+            if not current():
+                return
+            plan = built_plan(game, world, then=load) if directory else None
+            installed = {c["number"]: c.get("cid") for c in (plan or {}).get("ccups", ()) if "number" in c}
+            missing = []
+            for key, item in items.items():
+                c = self.competitions[key]
+                path = self._values[("identity", key, "logo")]
+                cid = (c.number if c.storage == "game" else B.UECL_CID if c.storage == "uecl"
+                       else installed.get(c.number))
+                preview = pixmap(path, 40)
+                if path and not preview:
+                    preview = pixmap(world_copy(self.project, path, then=load), 40)
+                if not preview:
+                    preview = pixmap(world_logo(directory, cid), 40)
+                if not preview and stock and c.storage == "game":
+                    preview = stock.preview(cid, 40)
+                    if not preview:
+                        missing.append((cid, key, path))
+                item.setIcon(QIcon())
+                set_icon(key, preview, default=not path)
+            if missing:
+                def ready():
+                    if current():
+                        for cid, key, path in missing:
+                            if self._values[("identity", key, "logo")] == path and items[key].icon().isNull():
+                                set_icon(key, stock.preview(cid, 40), default=not path)
+
+                stock.request(game, (cid for cid, _key, _path in missing), self.list, ready)
+
+        load()
 
     def read(self, recipe):
         values, sources = {}, {}
@@ -289,7 +396,7 @@ class ContinentalEditor(QWidget):
 
     def view_state(self):
         return {"confederation": self.confederation.currentData(), "selected": self._selected,
-                "tab": self.tabs.currentIndex(), "sizes": self.splitter.sizes(),
+                "tab": self.tabs.currentIndex(), "sizes": self._competition_sizes,
                 "qualification": self.qualification.view_state() if self.qualification else self._qualification_view}
 
     def restore_view(self, view):
@@ -306,7 +413,8 @@ class ContinentalEditor(QWidget):
         if self.tabs.currentIndex() == 1:
             self.qualification_tab(1)
         if view.get("sizes"):
-            self.splitter.setSizes(view["sizes"])
+            self._competition_sizes = view["sizes"]
+            self.splitter.setSizes(self._competition_sizes)
 
     def draft(self):
         return {"values": deepcopy(self._values), "initial": deepcopy(self._initial),
@@ -353,18 +461,22 @@ class ContinentalEditor(QWidget):
         preview = C.preview_recipe(self.project.recipe, self.changes(), self.competitions)
         self.list.blockSignals(True)
         self.list.clear()
+        self._competition_items = {}
         for c in self.rows:
             if c.confederation != conf or not C.visible(c, preview):
                 continue
             item = QListWidgetItem(self.list_title(c))
             item.setData(Qt.UserRole, c.key)
+            item.setToolTip(item.text())
             self.list.addItem(item)
+            self._competition_items[c.key] = item
             if c.key == selected:
                 self.list.setCurrentItem(item)
         if self.list.currentRow() < 0:
             self.list.setCurrentRow(0)
         self.list.fit_height()
         self.list.blockSignals(False)
+        self.load_competition_icons()
         self.show_competition(self.list.currentItem())
         if self.qualification is not None:
             self.qualification.activate(conf)
@@ -385,7 +497,10 @@ class ContinentalEditor(QWidget):
         self.name.setText(self._values[("identity", c.key, "name")])
         self.logo.empty = "(the game's own)" if c.storage == "game" else "(made for you)"
         # a world from a zip: its own copy where the logo's file is not on this PC (antonimus 26.11.)
-        self.logo.open_path(self._values[("identity", c.key, "logo")], self.project)
+        icon = item.icon()
+        path = self._values[("identity", c.key, "logo")]
+        self.logo.default_preview = icon.pixmap(40) if not path and not icon.isNull() else None
+        self.logo.open_path(path, self.project)
         for mode, picture in self.variant_logos.items():
             picture.open_path(self._values[("identity", c.key, mode)], self.project)
         self.identity_body.setEnabled(c.available)
@@ -399,6 +514,7 @@ class ContinentalEditor(QWidget):
         item = self.list.currentItem()
         if item:
             item.setText(self.list_title(self.competitions[self._selected]))
+            item.setToolTip(item.text())
         self.refresh_information(qualification_changed=qualification_changed)
         self.changed.emit()
 
@@ -410,6 +526,9 @@ class ContinentalEditor(QWidget):
     def logo_changed(self):
         if not self._loading and self._selected:
             self._values[("identity", self._selected, "logo")] = self.logo.path
+            self.logo.default_preview = None
+            self.logo.show_it()
+            self.load_competition_icons()
             self.edited()
 
     def variant_changed(self, mode):
@@ -441,23 +560,125 @@ class ContinentalEditor(QWidget):
                 self.qualification.mark_sources(recipe)
             self.qualification.refresh_summary(recipe)
 
+    @staticmethod
+    def update_cards(layout, cards, *, progression=False):
+        while layout.count():
+            widget = layout.takeAt(0).widget()
+            widget.hide()
+            widget.deleteLater()
+        for index, (title, text) in enumerate(cards):
+            card = QFrame()
+            card.setObjectName("continentalStage")
+            card.setStyleSheet("QFrame#continentalStage { border: 1px solid %s; border-radius: 4px; background: %s; }"
+                               % (theme.BORDER, theme.PANEL2))
+            content = QVBoxLayout(card)
+            content.setContentsMargins(8, 4, 8, 4)
+            content.setSpacing(1)
+            heading = QLabel(title)
+            heading.setObjectName("section")
+            content.addWidget(heading)
+            if text:
+                content.addWidget(hint(text))
+            layout.addWidget(row(QLabel(chr(0x2192)), card) if progression and index else card)
+        layout.invalidate()
+        layout.parentWidget().updateGeometry()
+
     def refresh_competition_information(self, recipe):
         if self._selected is None:
             return
-        competition = self.competitions[self._selected]
-        data = dict(C.information(competition, recipe, self._plan))
-        stages = G.progression(competition, C.modern(recipe))
-        self.stage_flow.setVisible(bool(stages))
-        self.stage_flow.setText(" &nbsp; &#8594; &nbsp; ".join("<b>%s</b>" % escape(stage) for stage in stages))
-        for key, label in self.details.items():
-            label.setText(data.get(key, _("Not checked for the current values.") if key == "Current plan" else ""))
-        sections = G.sections(self.confederation.currentData(), recipe, C.modern(recipe))
-        self.system_title.setVisible(bool(sections))
-        self.system_guide.setVisible(bool(sections))
+        c = self.competitions[self._selected]
+        plan = self._plan or {}
+        field = (plan.get("cups") or {}).get(c.number)
+        modern = C.modern(recipe)
+        stages = G.progression(c, modern, field)
+        if stages != self._stages:
+            self._stages = stages
+            self.update_cards(self.stage_layout, stages, progression=True)
+
+        data = dict(C.information(c, recipe, native_limits=False))
+        availability = data["Availability"]
+        if c.storage == "generated" and c.confederation != 6:
+            if c.information not in ("recopa", "caf-super") or C.visible(c, recipe):
+                availability = _("Field depends on qualification and the current plan.")
+        if c.storage == "uecl":
+            availability = _("Enabled in this configuration.")
+        self.details["Availability"].setText(availability)
+        self.details["Format and stages"].setText(data["Format and stages"])
+        access_key = "champions_cup" if c.number == B.concacaf.TARGET else c.visibility_setting
+        access = plan.get("concacaf_access", {}).get(access_key)
+        overview = data["Qualification overview"]
+        cards = []
+        if c.confederation == 6 and c.storage == "generated":
+            if access_key == "leagues_cup":
+                cards.append((_("Automatic entry"), _("%d clubs") % 36))
+            elif access_key in ("champions_cup", "central_american_cup", "caribbean_cup"):
+                config = Q.read_concacaf(recipe)
+                if access_key == "champions_cup":
+                    required = access["required"] if access else {}
+                    for key, target in B.concacaf.ACCESS_TARGETS.items():
+                        if target not in B.concacaf.ACCESS_STAGES:
+                            continue
+                        n = len(config["champions_access"].get(target, ()))
+                        title = dict(Q.destinations(6, recipe)).get(key, str(key))
+                        cards.append((title, self.assigned(n, required.get(target))))
+                else:
+                    n = len(config["regional_access"].get(access_key, ()))
+                    cards.append((_("Domestic entries"), self.assigned(n, B.concacaf.REGIONAL_TOTALS[access_key])))
+        elif c.targets:
+            overview = _("Edit domestic places in Qualification. Inherited and automatic entries are resolved by the plan.")
+            if c.confederation == 4 and modern:
+                for target in c.targets:
+                    if target in Q.MODERN_TOTALS and Q.MODERN_TOTALS[target]:
+                        title = dict(Q.destinations(4, recipe)).get(target, c.name)
+                        cards.append((title, self.assigned(C.configured_places(recipe, (target,)), Q.MODERN_TOTALS[target])))
+            else:
+                cards.append((_("Domestic entries"), self.assigned(C.configured_places(recipe, c.targets), None)))
+        self.details["Qualification overview"].setText(overview)
+        if getattr(self, "_requirement_cards", None) != cards:
+            self._requirement_cards = cards
+            self.update_cards(self.requirements_layout, cards)
+        self.requirements.setVisible(bool(cards))
+
+        if self._checking:
+            status = _("Checking the current competition plan...")
+        elif not self._plan:
+            status = _("Not checked for the current values.")
+        elif plan.get("error") or access is not None and not access["ready"]:
+            status = _("Plan incomplete. Review qualification or check the Build page for details.")
+        elif c.storage == "game" and not c.available:
+            status = _("Unavailable in the selected game.")
+        elif c.storage == "generated" and not field and access is None:
+            status = _("Plan validated. This competition is not included.")
+        else:
+            status = _("Plan validated. Nothing has been built.")
+        if field:
+            stats = (_("%d participants; %d groups.") % (field["participants"], field["groups"]) if field["groups"]
+                     else _("%d participants.") % field["participants"])
+            status += " " + stats
+        self.details["Current plan"].setText(status)
+        sections = list(G.sections(self.confederation.currentData(), recipe, modern))
+        metadata = [data["Type"], data["Source"]]
+        if c.native_stages:
+            metadata.append(dict(C.information(c, recipe))["Format and stages"])
+        if access and access.get("errors"):
+            sections.insert(0, (_("Qualification Requirements"), [tr(error) for error in access["errors"]]))
+        if self._plan and not plan.get("error") and c.information in ("uefa", "uecl"):
+            technical = dict(C.information(c, recipe, plan)).get("Current plan", "")
+            if technical:
+                metadata.append(technical)
+        sections.insert(0, (_("Competition Format"), metadata))
         self.system_guide.setText("".join(
             "<h3>%s</h3><ul>%s</ul>" % (escape(title), "".join("<li>%s</li>" % escape(p) for p in paragraphs))
             for title, paragraphs in sections))
         self.check_plan.setEnabled(self.project.base is not None and not self._checking)
+
+    @staticmethod
+    def assigned(count, required):
+        if required is None:
+            return _("%d assigned") % count
+        status = (_("Complete") if count == required else _("%d still to assign") % (required - count)
+                  if count < required else _("%d above capacity") % (count - required))
+        return _("%d / %d places") % (count, required) + " / " + status
 
     def invalidate_player_validation(self):
         self._player_validation = None
@@ -484,6 +705,7 @@ class ContinentalEditor(QWidget):
         self._checking = True
         self.check_plan.setEnabled(False)
         self.set_plan_note(_("Checking the current competition plan..."))
+        self.details["Current plan"].setText(self.plan_note.text())
 
         def done(result):
             if not isValid(self):
@@ -492,7 +714,9 @@ class ContinentalEditor(QWidget):
             if (owner is self.project.recipe and base == self.project.base and generation == self._generation
                     and context == apart.planning_context(self.project)):
                 self._plan = result
-                self.set_plan_note(_("Plan checked for the current values. Nothing was built or saved."))
+                self.set_plan_note(_("Plan incomplete. Review qualification or check the Build page for details.")
+                                   if result.get("error") else
+                                   _("Plan checked for the current values. Nothing was built or saved."))
             else:
                 self.set_plan_note(_("Values changed while checking. Check the plan again for current information."))
             self.refresh_information()

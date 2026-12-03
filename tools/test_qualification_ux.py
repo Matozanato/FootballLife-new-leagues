@@ -220,6 +220,8 @@ def clear_confederation():
     ok("empty CONCACAF access cannot be cleared", not q.clear_button.isEnabled())
     q.table.set_places([[1, Q.B.concacaf.ROUND_OF_16]])
     ok("adding a CONCACAF place immediately enables Clear all", q.clear_button.isEnabled())
+    ok("the assignment marker follows the league name",
+       q.list.currentItem().text(0) == "North " + chr(0x25cf))
     T.choose(q, "league", "North Two")
     q.table.set_places([[1, Q.B.concacaf.TARGET]])
     with patch.object(UI, "ask", return_value=False):
