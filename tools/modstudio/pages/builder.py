@@ -1938,24 +1938,6 @@ class LeagueDialog(Dialog):
         cd = L.get("calendar_days") or {}
         self.caldays = QLineEdit("; ".join("%s=%s" % (k, ",".join(map(str, v))) for k, v in cd.items()))
         self.caldays.setPlaceholderText(_("(laid by Build)  e.g. final_apertura=157; grand_final=342,345"))
-        self.porder = QCheckBox(_("continental places in the order of the finals"))
-        self.porder.setChecked(L.get("places_order") == "finals")
-        self.porder_row = row(self.porder, helpmark(
-            "February to December with Apertura and Clausura and the modern CONMEBOL competitions: the league's "
-            "continental places go as the real Liga FUTVE gives them -- 1 the champion (the grand final's winner), 2 "
-            "the best of the table besides it and the runner-up, 3 the runner-up, 4 the next of the table, 5 and 6 "
-            "the Apertura's and the Clausura's final losers, 7 and 8 the next two of the table. Off: the table's "
-            "order."))
-        fmt.addRow("", self.porder_row)
-        self.noabroad = QCheckBox(_("nobody abroad in the first season"))
-        self.noabroad.setChecked(L.get("first_season_abroad") is False)
-        self.noabroad_row = row(self.noabroad, helpmark(
-            "February to December with Apertura and Clausura: in a new career's first season the league has no "
-            "final table yet, so it sends no club to the continental cups, as the real Liga FUTVE's first year. Its "
-            "Libertadores places stay with the other leagues' clubs; a place of a qualifying round goes to the next "
-            "club of another league of that round, one with no continental place. From the second season the "
-            "league's places go as usual."))
-        fmt.addRow("", self.noabroad_row)
         self.caldays_row = row(self.caldays, helpmark(
             "February to December with Apertura and Clausura: Build lays every day of the season clear of the "
             "national teams' windows, the Libertadores and the Club World Cup. Here any piece can be given by "
@@ -2189,6 +2171,29 @@ class LeagueDialog(Dialog):
         self.qualification_totals.setTextFormat(Qt.PlainText)
         qualification.addRow(self.qualification_totals)
         qualification.addRow(hint(_("The competition plan can route clubs to a different stage from their configured destination.")))
+        self.special_heading = self.heading(qualification, "Special qualification rules")
+        self.porder = QCheckBox(_("Use finals results for continental places"))
+        self.porder.setChecked(str(L.get("places_order") or "").strip().lower() == "finals")
+        self.finals_note = hint(_("Finals and overall standings determine who takes the configured league places."))
+        self.finals_preview = hint("")
+        self.finals_preview.setTextFormat(Qt.PlainText)
+        self.noabroad = QCheckBox(_("Skip continental cups in the first season"))
+        self.noabroad.setChecked(L.get("first_season_abroad") is False)
+        self.first_season_preview = hint("")
+        self.following_seasons_preview = hint(_("Following seasons") + "\n" + _("Normal qualification rules apply."))
+        self.season_preview = row(self.first_season_preview, self.following_seasons_preview)
+        self.reassignment_note = hint(_("Vacant qualifying-round places go to the next eligible clubs from other leagues in that round."))
+        self.incompatible_special = hint(_("Some saved qualification rules are unavailable with these settings."))
+        self.incompatible_special.setStyleSheet("color: %s" % theme.WARN)
+        self.clear_special = QPushButton(_("Clear incompatible rules"))
+        self.clear_special.setAutoDefault(False)
+        for widget in (self.porder, self.finals_note, self.finals_preview, self.noabroad, self.season_preview,
+                       self.reassignment_note, self.incompatible_special, self.clear_special):
+            qualification.addRow(widget)
+        self.clear_special.clicked.connect(self.clear_incompatible_qualification)
+        for signal in (self.porder.toggled, self.noabroad.toggled, self.season.currentIndexChanged,
+                       self.po_fmt.currentIndexChanged, self.gf.currentIndexChanged):
+            signal.connect(self.special_qualification_state)
         self.europe.changed = self.qualification_warning_state
 
         self.heading(general, "Configuration summary")
@@ -2579,7 +2584,66 @@ class LeagueDialog(Dialog):
         changed_country = self.country_name() != B.country_of(self.initial_country, self.project.countries)
         self.keep_legacy_places.setVisible(bool(incompatible) and changed_country and self.playable()
                                           and self.above.currentData() is None)
+        self.special_qualification_state()
         self.update_configuration()
+
+    def special_qualification_eligibility(self):
+        calendar = (self.playable() and self.above.currentData() is None and self.ap.isChecked()
+                    and self.season.currentData() == "calendar" and self.alegs.value() == 1
+                    and self.po.currentData() == 8 and self.po_fmt.currentData() == "groups"
+                    and self.gf.currentData() is not None)
+        return calendar and Q.modern(self.project.recipe), calendar
+
+    def clear_incompatible_qualification(self):
+        finals, first_season = self.special_qualification_eligibility()
+        if not finals:
+            self.porder.setChecked(False)
+        if not first_season:
+            self.noabroad.setChecked(False)
+
+    def special_qualification_state(self, *_args):
+        form = self.forms[self.QUALIFICATION]
+        finals, first_season = self.special_qualification_eligibility()
+        preview_finals = finals and self.porder.isChecked()
+        skip = self.noabroad.isChecked()
+        unavailable = (self.porder.isChecked() and not finals) or (skip and not first_season)
+        for widget, visible in ((self.special_heading, finals or first_season or unavailable),
+                                (self.porder, finals), (self.finals_note, finals),
+                                (self.finals_preview, preview_finals), (self.noabroad, first_season),
+                                (self.season_preview, first_season), (self.reassignment_note, first_season and skip),
+                                (self.incompatible_special, unavailable), (self.clear_special, unavailable)):
+            form.setRowVisible(widget, visible)
+        if first_season:
+            self.first_season_preview.setText(_("First season") + "\n" +
+                                              (_("No clubs enter continental cups.") if skip
+                                               else _("Normal qualification rules apply.")))
+        if preview_finals:
+            self.finals_preview.setText(self.finals_priority_preview())
+
+    def finals_priority_preview(self):
+        # fl26swiss.c:futve_cont_club remaps ranks 1 through 8, independently of the configured destination.
+        next_club = _("Next eligible club in the overall standings")
+        priorities = (_("National champion"), _("Best eligible club in the overall standings"),
+                      _("National runner-up"), next_club, _("Apertura final loser"), _("Clausura final loser"),
+                      next_club, next_club)
+        groups = (
+            (_("Copa Libertadores"), {3, fl26world.LIB_F1, fl26world.LIB_F2, fl26world.LIB_F3}),
+            (_("Copa Sudamericana"), {9, fl26world.SUD_FIRST}),
+        )
+        lines = []
+        places = sorted(self.europe.place_rows(), key=lambda row: row[0])
+        for title, destinations in groups:
+            entries = []
+            for rank, combo in places:
+                destination = combo.currentData()
+                if isinstance(destination, tuple):
+                    destination = destination[0]
+                if rank > 0 and destination in destinations and combo.model().item(combo.currentIndex()).isEnabled():
+                    role = priorities[rank - 1] if rank <= len(priorities) else _("Overall standings")
+                    entries.append(_("Position %d") % rank + " \u00b7 " + role + " \u00b7 " + combo.currentText())
+            lines.append(title + "\n" + "\n".join(entries or [_("No continental places configured.")]))
+        return "\n\n".join(lines) + "\n\n" + _(
+            "If a finalist is unavailable, the next eligible club in the standings takes the place.")
 
     def refresh_split_groups(self, *_args):
         count = self.group_count.currentData()
@@ -2665,7 +2729,6 @@ class LeagueDialog(Dialog):
                                 (self.po_fmt_row, apertura), (self.po_names_row, apertura),
                                 (self.final_names_row, apertura), (self.final_names_hint, apertura),
                                 (self.gf_row, apertura),
-                                (self.porder_row, self.playable()), (self.noabroad_row, self.playable()),
                                 (self.caldays_row, self.playable()),
                                 (self.format_warning, split or apertura),
                                 (self.season, self.playable())):
@@ -3226,7 +3289,7 @@ class LeagueDialog(Dialog):
                                         "from February to December."))
                 return
             L["places_order"] = "finals"
-        else:
+        elif L.get("places_order") != "table":
             L.pop("places_order", None)
         if self.noabroad.isChecked():
             if not (L.get("season") == "calendar" and L.get("apertura")):
@@ -3234,7 +3297,7 @@ class LeagueDialog(Dialog):
                                         "February to December."))
                 return
             L["first_season_abroad"] = False
-        else:
+        elif L.get("first_season_abroad") is not True:
             L.pop("first_season_abroad", None)
         if self.formation.value():
             L["formation"] = self.formation.value()

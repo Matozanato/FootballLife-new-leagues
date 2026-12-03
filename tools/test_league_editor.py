@@ -40,6 +40,61 @@ class LeagueEditorTests(unittest.TestCase):
         box = list(dialog.europe.place_rows())[-1][1]
         return {box.itemData(i) for i in range(box.count()) if box.model().item(i).isEnabled()}
 
+    def test_special_qualification_preview_and_eligibility(self):
+        self.project.recipe["conmebol"] = UI.B.CONMEBOL_MODERN
+        league = self.league(country="Chile", season="calendar", places_order="finals",
+                             apertura={"playoff": 8, "playoff_format": "groups", "grand_final": True},
+                             europe=[[1, 3], [3, 9], [5, 9], [6, 3], [0, 3]])
+        d = self.dialog(league)
+        self.assertFalse(d.porder.isHidden())
+        left, right, _note = d.finals_priority_preview().split("\n\n")
+        self.assertIn("Position 1", left)
+        self.assertIn("Clausura final loser", left)
+        self.assertIn("National runner-up", right)
+        self.assertIn("Apertura final loser", right)
+        self.assertNotIn("Position 0", left)
+        d.noabroad.click()
+        self.assertIn("No clubs enter", d.first_season_preview.text())
+        self.assertFalse(d.reassignment_note.isHidden())
+        self.assertIn("Normal qualification", d.following_seasons_preview.text())
+        d.europe.set_places([[2, 3]])
+        self.assertIn("Best eligible club", d.finals_preview.text())
+        self.assertNotIn("National champion", d.finals_preview.text())
+        self.project.recipe.pop("conmebol")
+        d.special_qualification_state()
+        self.assertTrue(d.porder.isHidden())
+        self.assertTrue(d.porder.isChecked())
+        self.assertFalse(d.noabroad.isHidden())
+        d.gf.setCurrentIndex(0)
+        self.assertTrue(d.noabroad.isHidden())
+        self.assertTrue(d.noabroad.isChecked())
+        self.assertFalse(d.clear_special.isHidden())
+        d.clear_special.click()
+        self.assertFalse(d.porder.isChecked())
+        self.assertFalse(d.noabroad.isChecked())
+
+    def test_special_qualification_compact_layout_in_all_languages(self):
+        self.project.recipe["conmebol"] = UI.B.CONMEBOL_MODERN
+        league = self.league(country="Chile", season="calendar", places_order="finals", first_season_abroad=False,
+                             apertura={"playoff": 8, "playoff_format": "groups", "grand_final": True},
+                             europe=[[1, 3], [5, 9]])
+        self.addCleanup(i18n.set_language, "en")
+        for code, _name in i18n.LANGUAGES:
+            with self.subTest(language=code):
+                i18n.set_language(code)
+                d = self.dialog(league)
+                d.setStyleSheet(theme.qss())
+                d.resize(640, 385)
+                d.show()
+                d.navigation.setCurrentRow(d.QUALIFICATION)
+                qa.processEvents()
+                self.assertEqual(d.stack.currentWidget().horizontalScrollBar().maximum(), 0)
+                self.assertTrue(d.finals_preview.isVisible())
+                self.assertTrue(d.season_preview.isVisible())
+                if code != "en":
+                    self.assertNotEqual(d.special_heading.text(), "Special qualification rules")
+                d.close()
+
     def test_configuration_summary_tracks_draft_and_opens_sections(self):
         d = self.dialog(self.league())
         for index, (button, _heading) in d.configuration_rows.items():
