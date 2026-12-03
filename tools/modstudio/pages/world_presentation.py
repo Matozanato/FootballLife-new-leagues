@@ -10,7 +10,7 @@ import continental_emblems as E
 import leaguebuilder as B
 from ..i18n import _
 from ..project import is_27
-from ..ui import hint, row
+from ..ui import hint, row, suppress_cell_highlight
 from .builder import Dialog, PictureField, PlaceBox, pixmap, world_dir
 
 
@@ -190,6 +190,7 @@ class LeagueNavigationPreview(QDialog):
             title.setWordWrap(True)
             column.addWidget(title)
             tree = QTreeWidget()
+            suppress_cell_highlight(tree)
             tree.header().hide()
             tree.setAccessibleName(title.text())
             tree.setMinimumHeight(125)

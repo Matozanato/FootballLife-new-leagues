@@ -4,12 +4,12 @@ from dataclasses import dataclass
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QLabel, QCheckBox, QTreeWidget,
-                              QTreeWidgetItem, QHeaderView, QAbstractItemView,
+                              QTreeWidgetItem, QHeaderView,
                               QLineEdit, QPlainTextEdit)
 import fl26world as W
 from .. import qualification_data as Q, i18n
 from ..i18n import _
-from ..ui import hint, Fold
+from ..ui import hint, Fold, suppress_cell_highlight
 from .leagues import fold
 
 CHANGE_COLOR = "#f5ad40"
@@ -193,7 +193,7 @@ class AllocationOverview(QTreeWidget):
         self.setColumnCount(3)
         self.setHeaderLabels([_("Competition"), _("Places"), _("Status")])
         self.setRootIsDecorated(False)
-        self.setSelectionMode(QAbstractItemView.NoSelection)
+        suppress_cell_highlight(self)
         self.setWordWrap(True)
         self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
@@ -245,6 +245,7 @@ class PresetPreview(QWidget):
         self.legend.setStyleSheet("color: %s;" % CHANGE_COLOR)
         layout.addWidget(self.legend)
         self.tree = QTreeWidget()
+        suppress_cell_highlight(self.tree)
         self.tree.setColumnCount(3)
         self.tree.setHeaderLabels([_("Qualification source"), _("Current"), _("Proposed")])
         self.tree.setWordWrap(True)
@@ -362,6 +363,7 @@ class UefaReview(QWidget):
         layout.addWidget(self.search)
 
         self.tree = QTreeWidget()
+        suppress_cell_highlight(self.tree)
         self.tree.setHeaderLabels([_("Association / position"), _("Change"), _("Current"), _("Proposed")])
         self.tree.setWordWrap(True)
         self.tree.setIconSize(QSize(26, 18))

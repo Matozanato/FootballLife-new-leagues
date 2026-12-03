@@ -33,7 +33,7 @@ from ..competition_catalog import CONFEDERATIONS, set_modern_mode, MODERN_WARNIN
 from .. import qualification_data as Q
 from ..backups import snapshot
 from ..ui import Fold, Page, section, hint, row, ask, error, info, run_job, helpmark, helped, can_write, denied_box, denied, copy_id
-from ..ui import save_switch, save_note, in_steps, next_turn, shown_world, old_set_ok
+from ..ui import save_switch, save_note, in_steps, next_turn, shown_world, old_set_ok, suppress_cell_highlight
 from ..project import is_27, follow_club_renames
 
 EURO_WORLD = "_FL26Euro"
@@ -2032,8 +2032,7 @@ class LeagueDialog(Dialog):
         self.playoff_preview.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
         self.playoff_preview.verticalHeader().hide()
         self.playoff_preview.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        self.playoff_preview.setSelectionMode(QAbstractItemView.NoSelection)
-        self.playoff_preview.setFocusPolicy(Qt.NoFocus)
+        suppress_cell_highlight(self.playoff_preview)
         self.playoff_preview.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.playoff_preview.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.playoff_preview.horizontalHeader().sectionResized.connect(self.fit_playoff_preview)
@@ -4361,6 +4360,7 @@ class CompetitionIdsDialog(Dialog):
         self.v.insertWidget(1, self.find)
         self.table = QTreeWidget()
         self.table.setHeaderLabels([_("Name"), _("Kind"), _("Competition ID"), _("Regulation IDs"), _("New")])
+        suppress_cell_highlight(self.table)
         self.table.setRootIsDecorated(False)
         self.table.setSortingEnabled(True)
         self.v.insertWidget(2, self.table, 1)

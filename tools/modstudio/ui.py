@@ -3,9 +3,27 @@ import sys, traceback
 from html import escape as _html_escape
 from PySide6.QtCore import Qt, QObject, QPoint, QRect, QRunnable, QSize, QThreadPool, QTimer, Signal
 from PySide6.QtWidgets import (QFrame, QHBoxLayout, QApplication, QLabel, QMessageBox, QPushButton, QToolTip,
-                               QVBoxLayout, QWidget, QSizePolicy, QFileDialog, QToolButton, QLayout)
+                               QVBoxLayout, QWidget, QSizePolicy, QFileDialog, QToolButton, QLayout,
+                               QAbstractItemView, QStyle, QStyledItemDelegate, QStyleOptionViewItem)
 from .i18n import _
 from . import theme
+
+
+class PlainCellDelegate(QStyledItemDelegate):
+    def paint(self, painter, option, index):
+        option = QStyleOptionViewItem(option)
+        option.state &= ~(QStyle.StateFlag.State_HasFocus | QStyle.StateFlag.State_MouseOver
+                          | QStyle.StateFlag.State_Selected)
+        super().paint(painter, option, index)
+
+
+def suppress_cell_highlight(view):
+    """Keep cell backgrounds and status colors. Embedded widgets paint their own focus."""
+    view.setSelectionMode(QAbstractItemView.NoSelection)
+    view.setItemDelegate(PlainCellDelegate(view))
+    view.setProperty("plainCells", True)
+    view.setStyleSheet(view.styleSheet() +
+                       '\nQAbstractItemView[plainCells="true"]::item:hover { background: transparent; }')
 
 
 class FlowLayout(QLayout):

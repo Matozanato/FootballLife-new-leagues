@@ -4,12 +4,11 @@ Drafts contain only cup fields, never whole leagues, players or project snapshot
 """
 from PySide6.QtCore import Qt, Signal, QEvent
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QLineEdit, QTableWidget,
-                              QTableWidgetItem, QCheckBox, QHeaderView, QStyledItemDelegate,
-                              QStyle, QStyleOptionViewItem)
+                              QTableWidgetItem, QCheckBox, QHeaderView)
 import leaguebuilder as B
 from ..i18n import _
 from ..pickers import country_text, search_text
-from ..ui import hint
+from ..ui import hint, suppress_cell_highlight
 from .builder import PictureField, OWN_CUP_FIELDS, own_cup_values
 
 OUR_FIELDS = OWN_CUP_FIELDS
@@ -23,14 +22,6 @@ def league_source(league):
 
 class CupConflict(ValueError):
     pass
-
-
-class CupCellDelegate(QStyledItemDelegate):
-    def paint(self, painter, option, index):
-        # Paint static cells in their normal row colors. Cell widgets paint their own focus.
-        option = QStyleOptionViewItem(option)
-        option.state &= ~(QStyle.StateFlag.State_HasFocus | QStyle.StateFlag.State_MouseOver)
-        super().paint(painter, option, index)
 
 
 class CupTable(QTableWidget):
@@ -76,8 +67,7 @@ class CupEditor(QWidget):
         self.project = project
 
     def suppress_cell_highlight(self):
-        self.table.setItemDelegate(CupCellDelegate(self.table))
-        self.table.setStyleSheet("QTableWidget::item:hover { background: transparent; }")
+        suppress_cell_highlight(self.table)
 
     def setup(self):
         self.table.setSelectionMode(QTableWidget.SelectionMode.NoSelection)
