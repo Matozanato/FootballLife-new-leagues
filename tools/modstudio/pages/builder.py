@@ -4616,7 +4616,7 @@ class GameClubDialog(Dialog):
         self.swap_club = QComboBox()
         self.swap_club.setMinimumWidth(320)
         for t, n, s in self.clubs:
-            if not self.info["entries"].get(t):
+            if B.plays_in_nothing(self.info, t):
                 self.swap_club.addItem("%s (%s, %d)" % (n, s, t), t)
         self.rb_new = QRadioButton(_("Its place goes to a new club, named:"))
         self.rb_new.setToolTip(_("Build makes a club of that name for the competitions the club leaves, with a "

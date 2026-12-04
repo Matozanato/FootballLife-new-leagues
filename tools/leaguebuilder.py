@@ -2641,6 +2641,13 @@ def game_club_where(info, tid, keep=False):
     return [info["comp_names"].get(c, "competition %d" % c) for c in cids]
 
 
+def plays_in_nothing(info, tid):
+    """True when club tid of the game is in no competition of the tables but pre-season
+    tournaments (toro_04: El Ahly, only in FL 2027's Pre-season friendly Cup, showed "Plays in"
+    empty but was not offered to take a moved club's place); such a club can take that place"""
+    return not set(info["entries"].get(tid) or []) - info.get("friendly_cids", set())
+
+
 def game_places(p):
     """{place (0-based): {"id": team id, "swap": ...}} of the clubs of the game in league p"""
     return {int(k): v for k, v in (p.get("game_clubs") or {}).items()}
@@ -5176,7 +5183,7 @@ def game_club_checks(out, base, errs=None):
             if bad:
                 bad_("%s, club %d: the club taking %s's place: %s" % (p["name"], at + 1, name, bad))
                 continue
-            if info["entries"].get(sid):
+            if not plays_in_nothing(info, sid):
                 bad_("%s, club %d: %s already plays in %s; the club taking %s's place must be one"
                                  " that plays in nothing" % (p["name"], at + 1, info["clubs"][sid][0],
                                                             ", ".join(game_club_where(info, sid)), name))
@@ -8360,7 +8367,11 @@ def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=
                     log("  %s keeps its place in %s" % (info["clubs"][tid][0],
                                                        ", ".join(info["comp_names"].get(c, str(c)) for c in kept)))
                 if g["swap_id"]:
-                    n = swap_entries(ents, tid, g["swap_id"], CONTINENTAL_CIDS if g.get("keep") else ())
+                    # a pre-season tournament the club taking the place already plays stays the
+                    # moved club's (no club twice in one competition)
+                    skip = set(CONTINENTAL_CIDS if g.get("keep") else ()) | (
+                        set(info["entries"].get(g["swap_id"]) or []) & info["friendly_cids"])
+                    n = swap_entries(ents, tid, g["swap_id"], skip)
                     played_league = any(c in info["league_cids"] for c in info["entries"].get(tid) or [])
                     if played_league and not isinstance(sw, dict):
                         nopool.append(g["swap_id"])
