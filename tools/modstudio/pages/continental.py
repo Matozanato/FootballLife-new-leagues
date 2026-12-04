@@ -696,7 +696,7 @@ class ContinentalEditor(QWidget):
         status = {
             "unchecked": (_("Not checked"), theme.SUBTLE, QStyle.SP_MessageBoxInformation),
             "checking": (_("Checking"), theme.ACCENT, QStyle.SP_BrowserReload),
-            "validated": (_("Validated"), theme.GOOD, QStyle.SP_DialogApplyButton),
+            "validated": (_("Plan validated"), theme.GOOD, QStyle.SP_DialogApplyButton),
             "issues": (_("Validation issues"), theme.DANGER, QStyle.SP_MessageBoxCritical),
             "warnings": (_("Validated with warnings"), theme.WARN, QStyle.SP_MessageBoxWarning),
         }
@@ -781,7 +781,9 @@ class ContinentalEditor(QWidget):
         access = plan.get("concacaf_access", {})
         totals = Q.concacaf_totals(access)
         for key, cup in access.items():
-            if cup["ready"]:
+            configured = cup.get("configured")
+            empty = (not any(configured.values()) if isinstance(configured, dict) else configured == 0)
+            if cup["ready"] or (empty and not cup.get("errors")):
                 continue
             number = B.concacaf.CUP_NUMBERS[key]
             c = next((item for item in self.rows if item.number == number and item.confederation == 6), None)

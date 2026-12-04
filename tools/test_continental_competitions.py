@@ -367,7 +367,7 @@ def plan_tests():
         e.request_plan()
     ok("exact information uses the existing plan backend", backend.call_count == 1
        and "8 participants; 2 groups" in e.details["Current plan"].text()
-       and e.plan_status.text() == "Validated"
+       and e.plan_status.text() == "Plan validated"
        and app.project.recipe == baseline and not app.project.can_undo())
     jobs = []
     with patch.object(UI, "run_job", side_effect=lambda fn, done, failed: jobs.append(done)):
@@ -383,11 +383,16 @@ def plan_tests():
        e.plan_status.text() == "Validation issues" and not e.plan_details.isHidden()
        and e._plan_issues[0][2] == ["internal detail"]
        and "internal detail" not in e.details["Current plan"].text())
-    for count, expected in ((0, "Validated with warnings"), (4, "Validated with warnings"), (5, "Validated")):
+    for count, expected in ((0, "Plan validated"), (4, "Validated with warnings"), (5, "Plan validated")):
         reported = {"ready": count == 5, "errors": [], "configured": {"round_one": count, "round_of_16": count},
                     "required": {"round_one": 5, "round_of_16": 5}}
         e.accept_plan_status({"concacaf_access": {"champions_cup": reported}})
-        ok("CONCACAF counts %d classify omitted cups as warnings only" % count, e.plan_status.text() == expected)
+        ok("CONCACAF counts %d produce the expected validation status" % count, e.plan_status.text() == expected)
+    unconfigured = {"ready": False, "configured": {"round_one": 0, "round_of_16": 0},
+                    "required": {"round_one": 5, "round_of_16": 5}, "errors": ["Invalid access"]}
+    e.accept_plan_status({"concacaf_access": {"champions_cup": unconfigured}})
+    ok("zero assigned places do not suppress an actual access error",
+       e.plan_status.text() == "Validated with warnings" and "Invalid access" in e._plan_issues[0][2])
     report = {"champions_cup": {"ready": False, "errors": ["Example eligibility diagnostic"],
                                "configured": {"round_one": 3, "round_of_16": 6},
                                "required": {"round_one": 5, "round_of_16": 5}}}
