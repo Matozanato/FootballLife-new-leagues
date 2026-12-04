@@ -10,6 +10,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import QPoint, QPointF, Qt, QMimeData
 from PySide6.QtGui import QDropEvent, QFontDatabase, QImage
 from PySide6.QtTest import QTest
+from time import monotonic, sleep
 from PySide6.QtWidgets import QApplication, QMenu, QScrollArea
 
 from modstudio import app as studio, gamecrest, i18n, theme
@@ -29,6 +30,7 @@ class PlayerWorkspaceTests(unittest.TestCase):
             {"name": "First league", "country": "England", "clubs": 2, "club_names": ["Town", "City"]},
             {"name": "Second league", "country": "Chile", "clubs": 1, "club_names": ["Athletic"]},
         ]
+        self.project.confeds.update(England=2, Chile=4)
         self.project.game_cl = {91: ("Original club", "ORG"), 92: ("Loose club", "LOO")}
         self.project.game_lgs = [(7, 100, "Original league", [91])]
         self.rows = []
@@ -45,12 +47,16 @@ class PlayerWorkspaceTests(unittest.TestCase):
                                    settings={}, pages=self.pages, page=self.pages.get,
                                    open_page=lambda _: None, say=lambda *_: None)
 
-    def page(self, app=None, width=1120, height=620):
+    def page(self, app=None, width=1120, height=620, *, initial_league=("new", "First league")):
         page = UI.Players(app or self.app)
         self.addCleanup(page.close)
         page.resize(width, height)
         page.show()
         page.fill_leagues()
+        if initial_league is not None:
+            index = page.lg.findData(initial_league)
+            if index >= 0:
+                page.lg.setCurrentIndex(index)
         qa.processEvents()
         return page
 
@@ -226,6 +232,10 @@ class PlayerWorkspaceTests(unittest.TestCase):
             picture.fill(Qt.green)
             self.assertTrue(picture.save(path))
             page.set_portrait(path)
+            deadline = monotonic() + 3
+            while page.player_portrait.pixmap().isNull() and monotonic() < deadline:
+                qa.processEvents()
+                sleep(0.01)
             self.assertFalse(page.player_portrait.pixmap().isNull())
 
     def test_edit_club_keeps_legacy_manager_portrait_and_undo_all_clears_it(self):
@@ -266,7 +276,7 @@ class PlayerWorkspaceTests(unittest.TestCase):
             page.set_workspace_mode(1)
             restarted = SimpleNamespace(**{**vars(self.app), "settings": studio.load_settings(),
                                            "save_settings": lambda: None})
-            reopened = self.page(restarted)
+            reopened = self.page(restarted, initial_league=None)
             self.assertEqual(reopened.workspace.currentIndex(), 1)
             self.assertEqual(reopened.lg.currentData(), ("new", "First league"))
             self.assertEqual(reopened.club, "First league/1")
