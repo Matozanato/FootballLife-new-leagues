@@ -8,7 +8,7 @@ that "the game's FL_2026.exe" was changed. Now checks.exe_problems names the oth
 to do; a failure no other module explains keeps the old texts.
 
 Also (21.11.): on FL27 the texts named "the Steam FL_2026.exe". They now name FL_2027.exe and the
-build Mod Studio is tested on (FL27 with update 1.1), from sider.log's "Filename match" line.
+build Mod Studio is tested on (FL27 with update 1.2 since 04.12.2026; 1.1 before), from sider.log's "Filename match" line.
 
 A fake sider.log in a temporary folder; the lines are the shape the modules print (the newblood
 lines as that player's sider.log has them, the game folder left out).
@@ -114,9 +114,9 @@ REFUSE = ("[fl26caps.lua] fl26caps: MISMATCH at 0x140001000: found 00, expected 
           "[fl26caps.lua] fl26caps: ABORTED, 412 of 900 sites did not match.\n"
           "[fl26regs600.lua] fl26caps: ABORTED, 1 of 9 sites did not match.\n")
 got = run(HEAD27 + REFUSE)
-ok("FL27, fl26caps refused: FL_2027.exe and update 1.1, no Steam / FL_2026.exe",
+ok("FL27, fl26caps refused: FL_2027.exe and update 1.2, no Steam / FL_2026.exe",
    len(got) == 1 and got[0][0] == "err" and "fl26caps.lua, fl26regs600.lua" in got[0][2]
-   and "FL_2027.exe" in got[0][2] and "update 1.1" in got[0][2]
+   and "FL_2027.exe" in got[0][2] and "update 1.2" in got[0][2]
    and "Steam" not in got[0][2] and "FL_2026" not in got[0][2])
 got = run(HEAD26 + REFUSE)
 ok("FL26 keeps its text (the Steam FL_2026.exe, by-hand A6)",
