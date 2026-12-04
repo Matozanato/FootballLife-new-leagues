@@ -139,6 +139,16 @@ try:
     I.keep_edited(g, ["_FL26NotEdited"])
     check(len(WL.backups_of(sd)) <= n + 1, "no backup of a world that is not edited")
     check(I.worlds_of({"world": "A", "parts": [["world", "B"], ["root", "C"]]}) == ["A", "B"], "worlds_of")
+    check(I.worlds_of({"world": "A", "parts": [["world", "A"], ["world", "B"]]}) == ["A", "B"],
+          "worlds_of names a world once (GigaPack's record has it as world and as a part)")
+    rec = {"world": W, "parts": [["world", W]], "name": "twice"}
+    calls, real_backup = [], WL.backup
+    WL.backup = lambda *a, **k: calls.append(a[1]) or real_backup(*a, **k)
+    try:
+        I.keep_edited(g, I.worlds_of(rec))
+    finally:
+        WL.backup = real_backup
+    check(calls == [W], "Remove of such a record: one copy in Restore points, not two (%s)" % calls)
 
     # 5. B189 (SladeBR 21.10.): a file of the world whose backup path is past 260 characters (a pack's
     # scoreboard with the game in Program Files); Windows stops there unless long paths are on

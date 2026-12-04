@@ -1934,9 +1934,15 @@ def keep_edited(game, worlds_in, log=lambda t: None):
 
 
 def worlds_of(rec):
-    """the ready worlds an install record brought in"""
-    return [w for w in [rec.get("world")] + [p[1] for p in (rec.get("parts") or [])
-                                             if isinstance(p, (list, tuple)) and len(p) > 1 and p[0] == "world"] if w]
+    """the ready worlds an install record brought in, each once: GigaPack's record names its world
+    as rec["world"] and again among its parts, and Remove copied a made-editable GigaPack to
+    Restore points twice (167 772 files each, ~3 minutes at "0 files", 27.11.2026)"""
+    out = []
+    for w in [rec.get("world")] + [p[1] for p in (rec.get("parts") or [])
+                                   if isinstance(p, (list, tuple)) and len(p) > 1 and p[0] == "world"]:
+        if w and w not in out:
+            out.append(w)
+    return out
 
 
 def header_pack(recs, live):
