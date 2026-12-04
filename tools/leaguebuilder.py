@@ -11999,6 +11999,12 @@ def picture_jobs(pl, base, log=print, gone=None, missing=None):
             targets[E.key("generated", int(number))] = ids
         if pl.get("uecl"):
             targets["uecl"] = [UECL_CID]
+        if cwc:
+            targets[E.key("international", "club_world_cup")] = [CLUB_WORLD_CUP_CID]
+            if ic_cid:
+                targets[E.key("international", "intercontinental")] = [ic_cid]
+        else:
+            targets[E.key("international", "intercontinental")] = [CLUB_WORLD_CUP_CID]
         # the confederation rows of Select Team (fl26confgroups, FL 2027): their logos too, black
         # lettering (UEFA, AFC, Concacaf) was gone on the dark background (Vicentico 10.11.)
         targets.update({E.key("conf", CONF_GROUP_NAMES[g]): [CONF_EMBLEM_CID + g] for g in conf_sources})

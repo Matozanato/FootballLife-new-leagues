@@ -1,5 +1,13 @@
 {
  "text": {
+  "Every December": "Svakog prosinca",
+  "No third-place match": "Bez utakmice za treće mjesto",
+  "Scheduled editions": "Zakazana izdanja",
+  "Draw: late November %d": "Žrijeb: krajem studenoga %d.",
+  "Competition ID: %d": "ID natjecanja: %d",
+  "Competition ID availability is unknown until the game tables are available.": "Dostupnost ID-jeva nije poznata dok se ne učitaju tablice igre.",
+  "Last Build: first edition %d, every %d years.": "Zadnja izgradnja: prvo izdanje %d., svake %d godine.",
+  "%d matches": "%d utakmica",
   "Direct": "Izravno",
   "Preliminary": "Preliminarno",
   "Configured": "Postavljeno",

@@ -39,7 +39,7 @@ class Bus(QObject):
 
 class App:
     settings = None
-    game = SimpleNamespace(livecpk_dir="")
+    game = SimpleNamespace(ok=lambda: False, livecpk_dir="")
 
     def __init__(self):
         self.bus = Bus()
@@ -176,6 +176,28 @@ def run():
         jobs = LB.picture_jobs(pl, None, log=lambda *x: None)[0]
         ok("Build: no Intercontinental logo -- the game's own emblem of competition 1",
            [j[1] for j in jobs if j[0] == "game_emblem"] == [(77, "Intercontinental Cup", 1)])
+
+        pl[I.E.ROOT] = {"international:intercontinental": {"dark": a},
+                        "international:club_world_cup": {"light": b}}
+        jobs = LB.picture_jobs(pl, None, log=lambda *x: None)[0]
+        variants = {tuple(j[1]) for j in jobs if j[0] == "continental_variant"}
+        ok("dark and light variants follow the relocated Intercontinental and original Club World Cup ID",
+           variants == {(77, "dark", a), (1, "light", b)})
+        pl.pop("club_world_cup")
+        jobs = LB.picture_jobs(pl, None, log=lambda *x: None)[0]
+        ok("without the 32-club cup only the original Intercontinental variant uses game ID 1",
+           [tuple(j[1]) for j in jobs if j[0] == "continental_variant"] == [(1, "dark", a)])
+
+    ed = page.current_section()["editor"]
+    ed.cwc_name.setText("World Club Championship")
+    ed.set((I.CWC, "light"), "light.png")
+    ed.set((I.IC, "dark"), "dark.png")
+    ok("the current draft shows the first four editions", ed._years == (2030, 2034, 2038, 2042))
+    page.apply_section(page.current_section())
+    ok("international appearance saves names and both variants independently",
+       I.config(project.recipe)["cwc_name"] == "World Club Championship"
+       and I.config(project.recipe)[I.CWC, "light"] == "light.png"
+       and I.config(project.recipe)[I.IC, "dark"] == "dark.png")
 
     project._snap_at = 0  # Remove is a user action of its own for Undo
     ed = page.current_section()["editor"]

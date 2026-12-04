@@ -270,7 +270,7 @@ class Cups(BuilderPage):
         editor = section["editor"]
         dirty = editor is not None and bool(editor.dirty_keys())
         self.update_draft_tab(section, dirty)
-        if dirty and section is self.continental_section:
+        if dirty and (section is self.continental_section or section is self.international_section):
             status = _("Unapplied changes (kept until closing).")
         else:
             status = _("No leagues available.") if not dirty and editor is not None and not editor.rows else ""

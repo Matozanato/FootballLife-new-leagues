@@ -1,6 +1,7 @@
 """Optional continental emblem paths; competition IDs and generated cup numbers are distinct.
 
 Recipe: continental_emblems[game:<CID>|generated:<number>|uecl|conf:<UEFA...OFC>][dark|light].
+international:<key> selects the Intercontinental or 32-team Club World Cup by identity.
 conf:<name> is a confederation row's logo (confederation_logos, FL 2027 only).
 Only overlays the existing asset pipeline; absent variants keep its previous output.
 """

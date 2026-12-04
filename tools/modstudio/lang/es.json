@@ -1,5 +1,13 @@
 {
  "text": {
+  "Every December": "Cada diciembre",
+  "No third-place match": "Sin partido por el tercer puesto",
+  "Scheduled editions": "Ediciones programadas",
+  "Draw: late November %d": "Sorteo: finales de noviembre de %d",
+  "Competition ID: %d": "ID de competición: %d",
+  "Competition ID availability is unknown until the game tables are available.": "La disponibilidad de IDs depende de las tablas del juego.",
+  "Last Build: first edition %d, every %d years.": "Último Build: primera edición en %d, cada %d años.",
+  "%d matches": "%d partidos",
   "Direct": "Directas",
   "Preliminary": "Preliminares",
   "Configured": "Configuradas",
