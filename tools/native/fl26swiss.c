@@ -5578,9 +5578,15 @@ static int ccup_like_ok(const ccup_t* c);
 /* the two-legged league cup's days before 0.2.0 (leaguebuilder LEAGUE_CUP_DAYS): a single-match
    cup of the world file played the old way by a career with the old row (ccup_size) */
 static const uint32_t LCUP_OLD_DAYS[7] = { 256, 287, 291, 314, 326, 340, 356 };
+static int like_days(const ccup_t* c, uint32_t* days, int* eu, int* byes);
 static uint32_t ccup_day(const ccup_t* c, int ko, int j)
 {
   if (ko && c->like && !ccup_like_ok(c)) return LCUP_OLD_DAYS[j < 7 ? j : 6];
+  if (ko && c->nd && c->like && !c->groups) {     /* B579: the days its records get (like_move) */
+    uint32_t d[CCUP_MAX_DAYS]; int eu, byes;
+    like_days(c, d, &eu, &byes);
+    return d[j < c->nd ? j : c->nd - 1];
+  }
   if (ko && c->nd) return c->days[j < c->nd ? j : c->nd - 1];
   int cr = ccup_region((ccup_t*)c);
   return ko ? CCUP_KO_DAYS[cr][ccup_tier(c)][j] : CCUP_GROUP_DAYS[cr][ccup_tier(c)][j];
@@ -9591,6 +9597,115 @@ static int like_slot(uint32_t round)
   }
   return -1;
 }
+/* ---- B579: a single-match league cup and the clubs in Europe ----
+ * naiveoctopus 04.12.2026 (GigaPack, Rangers): the cup's first round is 27 August (leaguebuilder
+ * LEAGUE_KO_DAYS: 238), clear of FL26's European days, but FL27 plays its qualifying in 218..244
+ * (qr_fl27: 2026 the play-off on 238 and 244) -- the club had the Scottish League Cup and the
+ * Europa League play-off on one day, the game played the cup and simulated the European match.
+ * mato 04.12. ("klubovi u Europi bye"): as the Scottish League Cup and the Carabao Cup do, the
+ * clubs in Europe take the cup's byes first (cup_draw, cd_europe); a cup with more European places
+ * among its clubs than byes has its rounds on a European day moved to the first free midweek
+ * after it (like_move), the rounds after it on as far as they must. */
+static int like_byes(unsigned n)
+{
+  unsigned p = 1;
+  while (p < n) p *= 2;
+  return p == n ? 0 : (int)(p - n);
+}
+/* the European places of the clubs a cup takes: the access lines of a league position it has, and
+   a cup winner's of a league it draws from */
+static int like_euro_places(const ccup_t* c)
+{
+  int n = 0;
+  for (size_t i = 0; i < g_naccess; i++) {
+    const access_t* a = &g_access[i];
+    int ak = q_of_comp(a->comp) >= 0 ? q_of_comp(a->comp) : a->comp;
+    if (ak < 0 || ak > 2) continue;
+    if (!a->rank && (a->reg == R_UCLKO || a->reg == R_UELKO || a->reg == UECL_KO)) continue;
+    for (int e = 0; e < c->n && e < CCUP_MAX_ENTRY; e++)
+      if (a->rank ? (c->ereg[e] == a->reg && c->erank[e] == a->rank) : c->ereg[e] == a->alt) { n++; break; }
+  }
+  return n;
+}
+/* FL27's own league phases (regs 3 and 5, kept as shipped): their days every season, measured
+   (sider.log of B579: "reg 3 -- FL27's own, its 16 date(s) kept", reg 5 the same) */
+static const uint16_t FL27_LP_DAYS[] = { 250, 251, 252, 257, 258, 259, 271, 272, 273, 285, 286, 287, 292, 293, 294,
+                                         306, 307, 308, 327, 328, 329, 341, 342, 343 };
+static int natcup_clear(uint32_t d);
+static uint32_t natcup_day(int i);
+static int euro_near(uint32_t d);
+/* a day a cup round may move to: Tuesday to Thursday, three days from every European day of ours
+   (natcup_clear) and FL27's league phases, two from the national cups' rounds */
+static int like_free(uint32_t d, int sy)
+{
+  int w = wday_in(d, sy);
+  if (d >= 365 || w < 1 || w > 3 || !natcup_clear(d)) return 0;
+  if (g_native_uefa)
+    for (size_t i = 0; i < sizeof FL27_LP_DAYS / sizeof *FL27_LP_DAYS; i++)
+      if ((d > FL27_LP_DAYS[i] ? d - FL27_LP_DAYS[i] : FL27_LP_DAYS[i] - d) < 3) return 0;
+  for (int i = 0; i < 12; i++) {
+    uint32_t n = natcup_day(i);
+    if ((d > n ? d - n : n - d) <= 2) return 0;
+  }
+  return 1;
+}
+static int like_euro_day(uint32_t d)
+{
+  if (euro_near(d)) return 1;
+  if (g_native_uefa)
+    for (size_t i = 0; i < sizeof FL27_LP_DAYS / sizeof *FL27_LP_DAYS; i++) if (FL27_LP_DAYS[i] == d) return 1;
+  return 0;
+}
+static uint32_t like_pos(uint32_t d) { return d >= 182 ? d - 182 : d + 183; }   /* July first */
+/* days[nd] (a cup's own days, in the season's order): a round on or next to a European day moves to
+   the first free day after it (like_free), the rounds after it on as far as three days after the
+   one before -- only for a cup whose clubs hold more European places than it has byes. The final
+   (the last day) never moves. Answers how many moved, -1 when there was no room (left as given). */
+static int like_move(const ccup_t* c, uint32_t* days, int nd, int* eu, int* byes)
+{
+  *eu = like_euro_places(c); *byes = like_byes(c->n);
+  /* FL27 only: FL26's days were chosen clear of its own European weeks, and there is no FL26 rig
+     to see a change through (since 21.11.) */
+  if (!g_native_uefa || *eu <= *byes || nd < 2) return 0;
+  uint32_t out[CCUP_MAX_DAYS]; int moved = 0, sy = season_year();
+  for (int j = 0; j < nd; j++) {
+    out[j] = days[j];
+    int late = j && like_pos(out[j]) < like_pos(out[j - 1]) + 3;
+    if (j == nd - 1) { if (late) return -1; continue; }   /* the final: never moved */
+    if (!late && !like_euro_day(out[j])) continue;
+    uint32_t from = late ? (out[j - 1] + 3) % 365 : out[j], d = from;
+    int ok = 0;
+    for (int s = 0; s <= 45 && !ok; s++) { d = (from + (uint32_t)s) % 365; ok = like_free(d, sy); }
+    if (!ok || like_pos(d) + 3 > like_pos(days[nd - 1])) return -1;
+    out[j] = d; moved++;
+  }
+  for (int j = 0; j < nd; j++) days[j] = out[j];
+  return moved;
+}
+/* a single-match cup's days this season: the world file's, like_move'd */
+static int like_days(const ccup_t* c, uint32_t* days, int* eu, int* byes)
+{
+  /* once a season and world file: ccup_day asks it for every day of every league's calendar (busy_days) */
+  static int key_y[MAX_CCUP], mv_[MAX_CCUP], eu_[MAX_CCUP], byes_[MAX_CCUP];
+  static unsigned key_g[MAX_CCUP]; static size_t key_a[MAX_CCUP];
+  static uint32_t days_[MAX_CCUP][CCUP_MAX_DAYS];
+  int k = (int)(c - g_ccup), nd = c->nd < CCUP_MAX_DAYS ? c->nd : CCUP_MAX_DAYS, sy = season_year();
+  if (k < 0 || k >= MAX_CCUP) {
+    for (int j = 0; j < nd; j++) days[j] = c->days[j];
+    *eu = *byes = 0;
+    return 0;
+  }
+  if (key_y[k] != sy + 1 || key_g[k] != g_ccup_gen || key_a[k] != g_naccess) {
+    for (int j = 0; j < nd; j++) days_[k][j] = c->days[j];
+    eu_[k] = byes_[k] = 0;
+    mv_[k] = c->like && !c->groups ? like_move(c, days_[k], nd, &eu_[k], &byes_[k]) : 0;
+    key_y[k] = sy + 1; key_g[k] = g_ccup_gen; key_a[k] = g_naccess;
+  }
+  for (int j = 0; j < nd; j++) days[j] = days_[k][j];
+  *eu = eu_[k]; *byes = byes_[k];
+  return mv_[k];
+}
+
 /* The dates of a cup borrowed from a shipped one -- a single-match league cup's (`like`, whole
    cup) or a league play-off's knockout (`kolike`): the shipped regulation's own calendar, its
    records mapped by round to the days given in the world file (the last day for a final). */
@@ -9621,6 +9736,21 @@ static uint64_t ccup_borrowed_dates(int k, uint16_t id, uint64_t reg, void* vec,
     have = 2;
     if (!said[k]) logf("fl26swiss: cup reg %u: reg %u's one-match final made two legs (ida y vuelta)", (unsigned)id, (unsigned)shipped);
   }
+  uint32_t days[CCUP_MAX_DAYS]; int nd = cc->nd < CCUP_MAX_DAYS ? cc->nd : CCUP_MAX_DAYS;
+  for (int j = 0; j < nd; j++) days[j] = cc->days[j];
+  if (shipped == cc->like && !cc->groups) {        /* B579: off the European days */
+    int eu = 0, byes = 0, mv = like_days(cc, days, &eu, &byes);
+    static int said_mv[MAX_CCUP];
+    int key = season_year() * 4 + (mv < 0 ? 2 : mv > 0);
+    if (eu && said_mv[k] != key) {
+      said_mv[k] = key;
+      char b[160]; int o = 0;
+      for (int j = 0; j < nd && o < 150; j++) o += snprintf(b + o, sizeof b - o, " %u", days[j]);
+      logf("fl26swiss: cup reg %u -- %d European place(s) among its clubs, %d bye(s): %s; days%s (B579)", (unsigned)id, eu,
+           byes, mv > 0 ? "rounds moved off the European days" : mv < 0 ? "no free days to move to, left as they are"
+           : eu <= byes ? "the clubs in Europe take the byes" : "none on a European day", b);
+    }
+  }
   for (size_t i = 0; i < have; i++) {
     /* as many records as days (a two-legged final, days=167,171 from the Spanish Super Cup's two
        legs): one day each, in order -- by round both legs are the final and took the last day */
@@ -9629,8 +9759,8 @@ static uint64_t ccup_borrowed_dates(int k, uint16_t id, uint64_t reg, void* vec,
     if (j < 0) j = (int)(have > 1 ? i * 5 / (have - 1) : 5);    /* by order, the last the final */
     if (!said[k])
       logf("fl26swiss: cup reg %u borrowed record %u: day %u round %#x kind %#x -> day %u", (unsigned)id, (unsigned)i,
-           r[i].day, r[i].round, r[i].kind, (unsigned)cc->days[j < cc->nd ? j : cc->nd - 1]);
-    r[i].day = cc->days[j < cc->nd ? j : cc->nd - 1];
+           r[i].day, r[i].round, r[i].kind, (unsigned)days[j < nd ? j : nd - 1]);
+    r[i].day = days[j < nd ? j : nd - 1];
   }
   if (!said[k])
     logf("fl26swiss: cup reg %u dated as reg %u (%s): %u record(s), days %u..%u", (unsigned)id, (unsigned)shipped,
@@ -11730,6 +11860,14 @@ static int lc_info_side(uint16_t reg)
   return -1;
 }
 
+/* B579: a club in Europe this season -- a league phase's direct entrant or a qualifying round's new
+   one (the access lists q_prepare builds) */
+static int cd_in_europe(uint32_t club)
+{
+  for (int k = 0; k < 3; k++) if (has_club(g_acc[k], g_nacc[k], club)) return 1;
+  for (int qi = 0; qi < NQR; qi++) if (has_club(g_q[qi], g_nq[qi], club)) return 1;
+  return 0;
+}
 /* 1 = drawn now, 0 = nothing to do (not made yet, or under way), -1 = done for the season */
 static int cup_draw(cupdraw_t* c)
 {
@@ -11846,6 +11984,23 @@ static int cup_draw(cupdraw_t* c)
       cd_shuffle(order + a, b - a);
       a = b;
     }
+  /* B579: a single-match league cup whose first round is on a European day -- the clubs in Europe
+     this season first, in the order drawn, so the byes are theirs (the Scottish League Cup's way) */
+  int neuro = 0;
+  if (c->mode == 3) {
+    int ko_ = 0, ci = ccup_of(c->reg, &ko_);
+    if (ci >= 0 && g_ccup[ci].like && !g_ccup[ci].groups && g_ccup[ci].nd && like_euro_day(g_ccup[ci].days[0])) {
+      q_prepare();
+      uint32_t o2[CD_CLUBS]; int k2[CD_CLUBS], t2[CD_CLUBS], m = 0;
+      for (int pass = 0; pass < 2; pass++)
+        for (int k = 0; k < nc; k++)
+          if (cd_in_europe(order[k]) == !pass) {
+            o2[m] = order[k]; k2[m] = ord_key[k]; t2[m] = ord_tier[k]; m++;
+            neuro += !pass;
+          }
+      for (int k = 0; k < nc; k++) { order[k] = o2[k]; ord_key[k] = k2[k]; ord_tier[k] = t2[k]; }
+    }
+  }
   uint32_t want[CD_CLUBS];
   if (c->mode == 2) {
     cd_shuffle(order, nc);
@@ -11902,6 +12057,7 @@ static int cup_draw(cupdraw_t* c)
   }
   logf("fl26swiss: cup %d drawn %s: %d place(s) in %d round(s), %d club(s) moved, %d division(s), %d entry list place(s) rewritten; day %d",
        c->reg, c->mode == 2 ? "at random" : c->mode == 3 ? "at random, the byes to the top division" : "with seeds", np, nr, moved, ntiers_seen, relisted, today());
+  if (neuro) logf("fl26swiss:   cup %d: %d club(s) in Europe first for the byes (B579)", c->reg, neuro);
   for (int k = 0; k < np; k++) {
     if (!pl[k].both)
       logf("fl26swiss:   cup %d round %#x slot: %06x through", c->reg, kinds[pl[k].round], want[k] & KO_TBD);
