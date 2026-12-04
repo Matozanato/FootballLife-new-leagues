@@ -288,9 +288,15 @@ class Cups(BuilderPage):
         self.update_buttons(section)
 
     def confirm_build_drafts(self, parent):
+        # Ask the editors for drafts first: only a pending draft needs the page rebuilt. A
+        # refresh on every Build click rebuilt every cup editor and loaded the game's tables
+        # on the click (PR #177 review: 2-5 s stall, no Build without the game's tables).
+        self.capture()
+        if not self._drafts.get(self.project_key()) and not self._drafts.get(self._key):
+            return True
         if self._recipe is not self.project.recipe:
             self.refresh()
-        self.capture()
+            self.capture()
         drafts = self._drafts.get(self.project_key(), {})
         pending = [(section, title) for section, title in ((self.continental_section, "Continental"),
                    (self.international_section, "International")) if self.all_sections.index(section) in drafts]

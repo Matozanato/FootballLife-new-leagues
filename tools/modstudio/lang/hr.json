@@ -536,7 +536,7 @@
   "Appearance": "Izgled",
   "Formation": "Formacija",
   "Continental qualification": "Kontinentalne kvalifikacije",
-  "%d clubs": "%d klubova",
+  "%d clubs": "klubova: %d",
   "%(matches)d matches per club, %(days)d matchdays": "%(matches)d utakmica po klubu, %(days)d kola",
   "A custom picture replaces the game's flag for this country while the world is active.": "Prilagođena slika zamjenjuje zastavu zemlje dok je svijet aktivan.",
   "Apertura & Clausura": "Apertura i Clausura",
@@ -1335,7 +1335,7 @@
   "What it is": "Što je",
   "What it switches on": "Što uključuje",
   "What was done so far is in Restore points.": "Ono što je dosad napravljeno nalazi se u Točkama vraćanja.",
-"To try again, choose the zip again (Import a world zip).": "Za novi pokušaj ponovno odaberi zip (Uvezi zip svijeta).",
+  "To try again, choose the zip again (Import a world zip).": "Za novi pokušaj ponovno odaberi zip (Uvezi zip svijeta).",
   "When": "Kada",
   "Where": "Gdje",
   "Which ball a competition or a home club uses, with its finals ball and its winter ball. The ball id is read from the ball folder when you pick one.": "Koju loptu koristi natjecanje ili domaći klub, uz loptu za finale i zimsku loptu. ID lopte se čita iz mape lopte kad je odabereš.",
@@ -1520,10 +1520,8 @@
   "two tournaments a season, September to early January and January to May, everyone meeting once in each and starting from zero points; the whole season's table decides promotion and relegation. 18 clubs at most": "dva turnira u sezoni, od rujna do početka siječnja i od siječnja do svibnja; u svakom se svi sastaju jednom i kreću od nula bodova; ukupna tablica sezone odlučuje o ulasku i ispadanju. Najviše 18 klubova",
   "Put the strongest player for each place of the club's formation at the top of the squad order": "Stavi najjačeg igrača za svako mjesto u formaciji kluba na vrh redoslijeda momčadi",
   "The strongest eleven for the club's formation now head the squad order.": "Najjačih jedanaest za formaciju kluba sada je na vrhu redoslijeda momčadi.",
-  "Formation": "Formacija",
   "how the league's clubs line up: a copy of the tactics of a club of the game with that formation; a club can have its own (Edit club)": "kako se klubovi lige postavljaju: kopija taktike kluba iz igre s tom formacijom; klub može imati svoju (Uredi klub)",
   "Picked from each club's squad": "Izabrana prema momčadi svakog kluba",
-  "%d clubs": "klubova: %d",
   "As the league (%s)": "Kao liga (%s)",
   "As the league (picked from the club's squad)": "Kao liga (izabrana prema momčadi kluba)",
   "The first eleven in the club's formation. Select a player in the list, then click a place to put that player there.": "Prvih jedanaest u formaciji kluba. Odaberi igrača na popisu, pa klikni mjesto da ga staviš tamo.",
@@ -3404,7 +3402,12 @@
   "This is the world in the game now. Take it out and the game starts with its own leagues: the world and Mod Studio's modules are switched off, nothing is deleted, and Put in the game brings it back as it was.": "Ovo je svijet koji je sada u igri. Izvadi ga i igra se pokreće sa svojim ligama: svijet i moduli Mod Studija se isključuju, ništa se ne briše, a Stavi u igru vraća ga kakav je bio.",
   "Your mods go back on as they were before %s.": "Tvoji modovi se opet uključuju kakvi su bili prije: %s.",
   "A profile remembers which content folders and modules are switched on, and in what order. Save one for each way you play (a full patch, a league test, no extras) and switch in one click. \"As found\" is the setup the program found the first time. GAME > Play the original game switches every mod off, and GAME > Back to my mods puts them back.": "Profil pamti koje su mape sadržaja i moduli uključeni, i kojim redom. Spremi jedan za svaki način igranja (cijeli patch, test lige, bez dodataka) i prebaci se jednim klikom. \"Zatečeno\" je postava koju je program našao prvi put. IGRA > Igraj originalnu igru isključuje sve modove, a IGRA > Natrag na moje modove ih vraća.",
-  "Take out": "Izvadi"
+  "Take out": "Izvadi",
+  "Apertura": "Apertura",
+  "Clausura": "Clausura",
+  "Continental": "Kontinentalno",
+  "Direct places": "Izravna mjesta",
+  "Warning": "Upozorenje"
  },
  "log": [
   [

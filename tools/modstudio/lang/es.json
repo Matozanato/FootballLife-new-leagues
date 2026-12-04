@@ -1663,7 +1663,7 @@
   "What it is": "Qué es",
   "What it switches on": "Qué activa",
   "What was done so far is in Restore points.": "Lo hecho hasta ahora está en Puntos de restauración.",
-"To try again, choose the zip again (Import a world zip).": "Para intentarlo de nuevo, elige el zip otra vez (Importar un zip de mundo).",
+  "To try again, choose the zip again (Import a world zip).": "Para intentarlo de nuevo, elige el zip otra vez (Importar un zip de mundo).",
   "When": "Cuándo",
   "Where": "Dónde",
   "Which ball a competition or a home club uses, with its finals ball and its winter ball. The ball id is read from the ball folder when you pick one.": "Qué balón usa una competición o un club local, con su balón de finales y su balón de invierno. El id del balón se lee de la carpeta del balón cuando eliges uno.",
@@ -1848,10 +1848,8 @@
   "two tournaments a season, September to early January and January to May, everyone meeting once in each and starting from zero points; the whole season's table decides promotion and relegation. 18 clubs at most": "dos torneos por temporada, de septiembre a principios de enero y de enero a mayo; en cada uno todos se enfrentan una vez y empiezan de cero puntos; la tabla de toda la temporada decide ascensos y descensos. 18 clubes como máximo",
   "Put the strongest player for each place of the club's formation at the top of the squad order": "Pone al jugador más fuerte para cada puesto de la formación del club al principio del orden de la plantilla",
   "The strongest eleven for the club's formation now head the squad order.": "Los once más fuertes para la formación del club encabezan ahora el orden de la plantilla.",
-  "Formation": "Formación",
   "how the league's clubs line up: a copy of the tactics of a club of the game with that formation; a club can have its own (Edit club)": "cómo forman los clubes de la liga: una copia de la táctica de un club del juego con esa formación; un club puede tener la suya (Editar club)",
   "Picked from each club's squad": "Elegida según la plantilla de cada club",
-  "%d clubs": "%d clubes",
   "As the league (%s)": "Como la liga (%s)",
   "As the league (picked from the club's squad)": "Como la liga (elegida según la plantilla del club)",
   "The first eleven in the club's formation. Select a player in the list, then click a place to put that player there.": "Los once primeros en la formación del club. Elige un jugador en la lista y haz clic en un puesto para ponerlo ahí.",
@@ -3452,7 +3450,11 @@
   "This is the world in the game now. Take it out and the game starts with its own leagues: the world and Mod Studio's modules are switched off, nothing is deleted, and Put in the game brings it back as it was.": "Este es el mundo que está ahora en el juego. Sácalo y el juego empieza con sus propias ligas: el mundo y los módulos de Mod Studio se apagan, no se borra nada, y Poner en el juego lo devuelve tal como estaba.",
   "Your mods go back on as they were before %s.": "Tus mods vuelven a activarse como estaban antes de: %s.",
   "A profile remembers which content folders and modules are switched on, and in what order. Save one for each way you play (a full patch, a league test, no extras) and switch in one click. \"As found\" is the setup the program found the first time. GAME > Play the original game switches every mod off, and GAME > Back to my mods puts them back.": "Un perfil recuerda qué carpetas de contenido y módulos están activados, y en qué orden. Guarda uno para cada forma de jugar (un parche completo, una prueba de liga, sin extras) y cambia con un clic. \"Como estaba\" es la configuración que el programa encontró la primera vez. JUEGO > Jugar al juego original apaga todos los mods, y JUEGO > Volver a mis mods los devuelve.",
-  "Take out": "Sacar"
+  "Take out": "Sacar",
+  "Apertura": "Apertura",
+  "Clausura": "Clausura",
+  "Direct places": "Plazas directas",
+  "Warning": "Aviso"
  },
  "log": [
   [

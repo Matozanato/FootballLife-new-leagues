@@ -103,7 +103,7 @@ class RemoveReview(unittest.TestCase):
 
         def look(dialog):
             dialog.show()
-            items = {it.text(0): it for g in dialog.groups for it in dialog.matching(g)}
+            items = dialog.league_rows      # PR #177: the picker is a continent > country tree
             items["Liga 1"].setCheckState(0, Qt.Checked)
             dialog.review.click()
             seen["text"] = dialog.details.toPlainText()

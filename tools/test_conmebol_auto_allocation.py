@@ -209,7 +209,7 @@ def workflow():
        toolbar() == ["Auto-assign qualification places", "Clear all places..."])
     e.confederation.setCurrentIndex(e.confederation.findData(4))
     ok("CONMEBOL has only automatic qualification allocation", toolbar() == ["Auto-assign qualification places", "Clear all places..."])
-    ok("Competitions retains its connected plan button", e.check_plan.text() == "Check current competition plan"
+    ok("Competitions retains its connected plan button", e.check_plan.text() == "Check Competition Plan"
        and e.check_plan.receivers("2clicked(bool)") > 0)
     before = copy.deepcopy(app.project.recipe)
     pending = ("qualification", "league", "European custom")

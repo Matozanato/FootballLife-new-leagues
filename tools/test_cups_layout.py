@@ -249,6 +249,7 @@ def scrolling():
         settle()
         ok(feature + " restores exact content height", e.list.height() == before and e.list.count() == count)
     e = select(page, "game:libertadores")
+    e.system_title.set_open(True)    # PR #177: the guide sits behind "How this system works"
     outer.resize(1000, 420)
     settle()
     scroll = e.detail_scroll
