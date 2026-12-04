@@ -11958,6 +11958,7 @@ static void nt_keep_user(void)
 }
 
 /* called by the loader every few dozen file opens; cheap outside spring */
+static void cal_orphans_today(void);   /* B555, with cal_dedupe below */
 __declspec(dllexport) void fl26_swiss_ko_tick(void)
 {
   if (!g_base) return;
@@ -11978,6 +11979,7 @@ __declspec(dllexport) void fl26_swiss_ko_tick(void)
       rows_heal("day loop");
       ko_sync_all("day loop");
       nt_keep_user();
+      cal_orphans_today();                        /* B555: before the day hook, which a stuck day never reaches */
       for (int i = 0; i < 3; i++) if (cup_on(i) || lb_native(g_native_uefa, i)) lb_keep(&CUPS[i], d);
     }
   }
@@ -18574,6 +18576,21 @@ static void cal_orphans(unsigned char* blk, int d)
   g_orphans_total += removed;
   logf("fl26swiss: day %d -- %d match(es) of a cup registered twice taken off the day (both sides to be decided, their round drawn; B555):%s",
        d, removed, exs);
+#endif
+}
+/* B555 (FL Testovi 04.12.2026, k050q on dingodrum's save, hub on 4 July = day 184): the day hook
+ * never came -- Next stood on the hub with the orphans on today's list before the game's day check,
+ * so the day-loop call above never ran. Today's list is swept from the loader's tick too (a save
+ * loaded, the hub), once the game's career blocks are there (the standings block +0x78, as
+ * cont_begin). Today only, as in the day loop: on a later day a round of a fixed bracket can still
+ * have a match whose two clubs are not known while another of the round has its clubs. */
+static void cal_orphans_today(void)
+{
+#ifndef FL26_RCAL_TEST
+  unsigned char* o = (unsigned char*)((owner_fn)(uintptr_t)(g_base + OWNER_RVA))();
+  unsigned char* blk = o ? *(unsigned char**)(o + 0x48) : 0;
+  if (!blk || !*(void**)(o + 0x78)) return;
+  cal_orphans(blk, today());
 #endif
 }
 static void cal_dedupe(void)
