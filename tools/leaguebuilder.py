@@ -1768,6 +1768,22 @@ def qualification_regulation_id(key):
         return None
 
 
+def stale_game_europe(ge, tops):
+    """(kept, dropped): ge without the keys whose regulation the tables do not have.
+
+    A key the recipe spells with a non-number is kept -- game_europe() raises its own error for
+    it. tops is the dict or set of regulation ids the game's tables have. The kept dict is new;
+    the keys keep their spelling and the values are not changed."""
+    kept, dropped = {}, []
+    for key, value in (ge or {}).items():
+        rid = qualification_regulation_id(key)
+        if rid is not None and rid not in tops:
+            dropped.append(rid)
+            continue
+        kept[key] = value
+    return kept, sorted(dropped)
+
+
 def season_sums(recipe, regrow):
     """[[total, half, ...]] of the seasons of two tournaments the recipe's game_europe gives
     places to as a whole -- the world file's seasonsum lines"""
@@ -4714,6 +4730,20 @@ def plan(recipe, base, prev=None, *, player_check=None):
         _problem(errs, names, "trophies: " + t)
     if errs:
         raise PlanProblems(errs)
+    # A game_europe key of a league these game tables do not have at all (Denmark's regulation
+    # 141 in a game database with its league removed) is out of date. Leave its places out with
+    # a note instead of stopping Build. A league the tables do have but below the top division
+    # still goes through game_europe's own error.
+    tops = game_place_leagues(base, regrow)
+    kept, bad = stale_game_europe(recipe.get("game_europe"), tops)
+    if bad:
+        recipe = dict(recipe)
+        recipe["game_europe"] = kept
+        if not kept:
+            recipe.pop("game_europe", None)
+        for rid in bad:
+            fnotes.append("European places: regulation %d is not a league in these game tables "
+                          "-- its places are left out" % rid)
     # CONMEBOL is opt-in as one complete package. If the recipe never touches
     # South American continental access, keep FL26's vanilla Libertadores and do
     # not build Sudamericana/Recopa or the modern qualifying phases.
