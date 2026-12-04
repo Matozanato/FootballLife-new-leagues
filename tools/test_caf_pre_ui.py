@@ -57,15 +57,20 @@ def main(tables):
     import modstudio.project as MP
     MP.is_27 = lambda game: game == "FL 2027"      # the game's folder stands in (no game here)
 
+    class Game(str):
+        """the game's name stands in for the game (is_27 above); no game folder (PR #177's icons ask ok())"""
+        def ok(self):
+            return False
+
     class App:
-        game = "FL 2027"
+        game = Game("FL 2027")
 
     def editor(game):
         p = Project(None)
         p.load_tables(tables)
         assert p.base and p.countries, "the tables in %s: %s" % (tables, p.tables_error)
         p.app = App()
-        App.game = game
+        App.game = Game(game) if isinstance(game, str) else game
         p.confeds = B.country_confederations(p.base)
         caf = sorted(c for c in p.countries if p.confeds.get(c) == 5)
 

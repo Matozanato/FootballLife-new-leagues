@@ -76,17 +76,19 @@ def main(tables):
     QP.ask = lambda *a: (asked.append(a[2]), False)[1]
     qe.clear_all()
     ok("it asks first, and No changes nothing", len(asked) == 1 and not ed.dirty_keys())
-    ok("the question names the confederation and the count", "CAF" in asked[0] and "2 leagues" in asked[0])
+    ok("the question names the confederation and the count", "CAF" in asked[0] and "1 leagues" in asked[0])
+    # PR #177 (UI-12, 04.12.2026): a league with no "europe" changes nothing -- the Build reads no
+    # "europe" as [] (leaguebuilder: L.get("europe") or []) -- so it is not counted nor drafted
 
     QP.ask = lambda *a: True
     qe.clear_all()
-    ok("Yes: the two African leagues in the draft", {k[2] for k in ed.dirty_keys()} == {"Afro One", "Afro Two"})
+    ok("Yes: the African league with places in the draft", {k[2] for k in ed.dirty_keys()} == {"Afro One"})
     ok("the recipe is not written before Apply", p.recipe["leagues"][0]["europe"] == [[6, 1], [7, 2]])
     ok("nothing left to clear: the button is off", wait(lambda: not qe.clear_button.isEnabled(), 10))
     changed = ed.apply(p.recipe)
     by = {L["name"]: L for L in p.recipe["leagues"]}
     ok("Apply: Afro One has no places (%r)" % by["Afro One"].get("europe"), changed and by["Afro One"].get("europe") == [])
-    ok("Apply: Afro Two no places (%r)" % by["Afro Two"].get("europe"), by["Afro Two"].get("europe") == [])
+    ok("Apply: Afro Two still no places (%r)" % by["Afro Two"].get("europe"), not by["Afro Two"].get("europe"))
     ok("the European league keeps its places", by["Euro One"]["europe"] == [[0, 1], [1, 2]])
     ed.close()
     print("%d passed" % N)
