@@ -64,6 +64,25 @@ fin = src[src.index("    def finish(self):"):src.index("    def add_buttons(self
 code = "\n".join(l for l in fin.splitlines() if not l.strip().startswith("#"))
 ok("B478: Dialog.finish asks for no window handle before the dialog is shown",
    "dark_title_bar(" not in code and "winId" not in code)
+# B443 (juanjose6124, beta 3, 12.11.): Edit league closed with the X of its window, then the
+# league could not be opened again until Mod Studio was started again -- the same native
+# windows as B478 (0.3.0's finish asked for the dark title bar before the dialog was shown).
+# The X twice, a button of the page between: it takes its click each time
+hits = [0]
+edit = QPushButton("Edit")
+pl.addWidget(edit)
+edit.clicked.connect(lambda: hits.__setitem__(0, hits[0] + 1))
+qa.processEvents()
+for n in range(2):
+    d = builder.Dialog(page, "League")
+    QTimer.singleShot(150, d.close)
+    r = d.finish()
+    qa.processEvents()
+    ok("B443: the X of the dialog gives False (%d)" % (n + 1), r is False)
+    ok("B443: after the X no widget of the page is a native window (%d)" % len(natives(main)), not natives(main))
+    edit.click()
+    qa.processEvents()
+    ok("B443: the page's Edit button takes the click again", hits[0] == n + 1)
 
 # ---- B476 ----
 on, ticks, clicks, told = [], [0], [0], []
