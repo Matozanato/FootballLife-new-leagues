@@ -1282,8 +1282,21 @@ class QualificationEditor(QWidget):
                 if item.text(0) != label:
                     item.setText(0, label)
 
+    def showEvent(self, event):
+        super().showEvent(event)
+        if self.overview_plan_pending() and not self.owner._checking:
+            self._overview_plan.start()
+
+    def hideEvent(self, event):
+        self._overview_plan.stop()
+        super().hideEvent(event)
+
+    def overview_plan_pending(self):
+        return (self.conf == 6 and self.owner._plan is None and self.owner.project.base is not None
+                and self.owner.tabs.currentIndex() == 1)
+
     def check_overview_plan(self):
-        if self.conf == 6 and self.owner.tabs.currentIndex() == 1 and self.owner._plan is None:
+        if self.isVisible() and self.overview_plan_pending():
             self.owner.request_plan(overview=True)
 
     def refresh_summary(self, recipe=None):
@@ -1296,8 +1309,8 @@ class QualificationEditor(QWidget):
         self.removed_notice.setVisible(bool(removed))
         self.discard_removed.setVisible(bool(removed))
         plan = self.owner._plan
-        pending = self.conf == 6 and plan is None and self.owner.project.base is not None
-        if pending and not self.owner._checking:
+        pending = self.overview_plan_pending()
+        if pending and self.isVisible() and not self.owner._checking:
             self._overview_plan.start()
         access = (plan or {}).get("concacaf_access")
         routes = (plan or {}).get("uefa_routes")

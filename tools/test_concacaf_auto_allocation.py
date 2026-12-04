@@ -169,7 +169,9 @@ class AutomaticAccess(unittest.TestCase):
                 patch.object(A.B, "game_tops", return_value=[]), patch.object(A.B, "game_competitions", return_value=[]), \
                 patch("modstudio.pages.continental.run_job", side_effect=lambda job, done, fail: pending.append(done)):
             app, page, editor, q = T.page_for(recipe, 6)
+            self.addCleanup(page.deleteLater)
             self.addCleanup(page.close)
+            self.addCleanup(q._overview_plan.stop)
             saved = deepcopy(app.project.recipe)
             table = T.choose(q, "league", "North")
             overview_row = q.summary.panels[C.TARGET]
@@ -205,8 +207,14 @@ class AutomaticAccess(unittest.TestCase):
             table.remove_row(table.table.cellWidget(0, 2))
             self.assertFalse(q.list.currentItem().text(0).endswith("●"))
             T.discard(page)
-            restored = T.choose(T.editor(page).qualification, "league", "North")
+            replacement = T.editor(page).qualification
+            self.addCleanup(replacement._overview_plan.stop)
+            restored = T.choose(replacement, "league", "North")
             self.assertEqual(restored.places(), [[1, C.TARGET]])
+            page.hide()
+            replacement.check_overview_plan()
+            self.assertFalse(replacement._overview_plan.isActive())
+            self.assertEqual(pending, [])
 
     def test_modern_position_edits_skip_preliminary_widgets(self):
         recipe = T.data()
