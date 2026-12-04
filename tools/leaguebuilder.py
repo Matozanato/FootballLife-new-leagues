@@ -13928,6 +13928,55 @@ def refused_in_exe(lines, mods, mdir=None):
     return [mod for mod in mods if missed.get(mod) and not any(
         a < b + bn and b < a + an for a, an in missed[mod] for b, bn in wrote)]
 
+
+def modules_not_shipped(game):
+    """[(file sider.ini loads it as, what is wrong)] of our modules in the game that are not this
+    Mod Studio's own bytes: a switched-on lua.module line of a module of the pack that loads
+    another file (a subfolder of another package's) and a .lua or .dll of the pack in
+    SiderAddons\\modules that differs from the pack's copy (its FL 2027 copy in an FL_2027.exe
+    folder). [] without a pack or a Sider folder.
+
+    msterenergy_ (ticket 24.11.2026, GigaPack 1.0 + another package): a package of others shipped
+    fl26swiss and friends changed by an unmerged pull request, the career crashed after two matches
+    and the check after a start said the world works as built"""
+    try:
+        src = os.path.join(pack_dir(), "modules")
+        mdir = os.path.join(siderdir.find(game), "modules")
+        _ini, lines = ini_lines(game)
+    except (BuildError, OSError):
+        return []
+    if not os.path.isdir(src) or not os.path.isdir(mdir):
+        return []
+
+    def same(a, b):
+        try:
+            if os.path.getsize(a) != os.path.getsize(b):
+                return False
+            with open(a, "rb") as x, open(b, "rb") as y:
+                return x.read() == y.read()
+        except OSError:
+            return False
+    files = shipped_files(src)
+    ours = {f[:-4].lower() for f in files if f.lower().endswith(".lua")}
+    out, seen = [], set()
+    for l in lines:
+        m, on = module_of(l)
+        if not m or not on:
+            continue
+        rel = m.replace("/", "\\")
+        stem = rel.rpartition("\\")[2]
+        if stem in ours and rel != stem and stem not in seen:
+            seen.add(stem)
+            out.append((rel + ".lua", "loaded from another folder"))
+    for f in files:
+        b = os.path.join(mdir, f)
+        if f[:-4].lower() in seen or not os.path.isfile(b):
+            continue
+        if not same(shipped_source(src, f, game), b):
+            out.append((f, "not the bytes Mod Studio installs"))
+    return out
+
+
 def check(game, log=print):
     path = os.path.join(siderdir.find(game), "sider.log")
     wf = os.path.join(siderdir.find(game), "modules", MARK)
@@ -13993,6 +14042,14 @@ def check(game, log=print):
             ok = ok and same
         for l in bad:
             log("      " + l.split("] ", 1)[-1])
+    other = modules_not_shipped(game)
+    for f, why in other:
+        log("  %-14s %s" % (f, why))
+    if other:
+        log("  a module of ours that is not this Mod Studio's: another package changed it, or it is an "
+            "older version. Home > Install now puts Mod Studio's own back (a package that needs its own "
+            "copy may stop working then: ask its author)")
+        ok = False
     log("the world works as built" if ok else "something is wrong -- see the lines above")
     return ok
 
