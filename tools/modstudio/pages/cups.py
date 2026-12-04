@@ -4,7 +4,7 @@ from copy import deepcopy
 from PySide6.QtCore import QTimer, Qt
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QSizePolicy, QMessageBox)
 from ..i18n import _
-from .. import filecache, i18n, theme
+from .. import filecache, i18n, theme, qualification_data as Q
 from ..editor_containers import SectionTabs
 from ..ui import error, hint
 from .builder import BuilderPage, PictureField
@@ -319,6 +319,8 @@ class Cups(BuilderPage):
         if "players" in recipe:
             proposed["players"] = recipe["players"]
         changed = False
+        qualification_changes = {}
+        replaced_domestic_cup = None
         for section, title in pending:
             editor = section["editor"]
             if editor is None:
@@ -330,6 +332,21 @@ class Cups(BuilderPage):
                 error(parent, title, str(exc))
                 return False
             changed |= applied
+            if isinstance(editor, ContinentalEditor) and applied:
+                qualification_changes = {key: value for key, value in editor.changes().items()
+                                         if key[0] == "qualification"}
+            if isinstance(editor, InternationalEditor) and applied:
+                replacement = (proposed.get("club_world_cup") or {}).get("replace") or ""
+                if replacement.startswith("cup:"):
+                    replaced_domestic_cup = replacement[4:]
+        if replaced_domestic_cup and any(league.get("cup") and league["name"].strip() == replaced_domestic_cup
+                                         for league in recipe.get("leagues") or ()):
+            try:
+                self.validate_replacement_access(recipe, proposed, qualification_changes, replaced_domestic_cup)
+            except CupConflict as exc:
+                self.message(self.international_section, str(exc))
+                error(parent, _("International"), str(exc))
+                return False
         if changed:
             recipe.clear()
             recipe.update(proposed)
@@ -339,6 +356,28 @@ class Cups(BuilderPage):
         if changed:
             self.project.touch(separate_undo=True)
         return True
+
+    def validate_replacement_access(self, original, proposed, changes, replaced_league):
+        try:
+            sources = Q.sources(proposed, self.project.base, self.project.confeds)
+            before = Q.sources(original, self.project.base, self.project.confeds)
+        except (OSError, ValueError, Q.B.BuildError) as exc:
+            raise CupConflict(_("Qualification sources could not be validated; the draft is kept. %s") % str(exc))
+        access = {key: value for key, value in changes.items()
+                  if key[1] in ("game", "league", "association", "concacaf", "pre")}
+        errors = Q.validate_changes(original, proposed, access, sources) if access else []
+        surviving_cups = {source.draft_key for source in sources if source.cup}
+        # Also protect existing cup winners, even if the Continental draft edited a different field.
+        for source in before:
+            if (source.kind == "league" and str(source.key).strip() == replaced_league and source.cup
+                    and source.draft_key not in surviving_cups):
+                if any((place := Q.place_key(row)) and place[0] == 0 for row in Q.effective(source, proposed)):
+                    ref = "cup:" + str(source.key) if source.confederation == 6 else source.name
+                    problem = _("Unavailable qualification source: %s") % ref
+                    if problem not in errors:
+                        errors.append(problem)
+        if errors:
+            raise CupConflict("\n".join(errors))
 
     def refresh(self):
         if not hasattr(self, "sections"):

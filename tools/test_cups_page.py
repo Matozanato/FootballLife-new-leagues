@@ -428,10 +428,49 @@ def build_draft_transaction():
     page.close()
 
 
+def build_draft_cup_winner_conflict():
+    import test_qualification as T
+    from modstudio.pages import international as I
+
+    with patch.object(T.Q, "metadata", return_value=(T.NATIVES, T.ASSOCIATIONS, T.CONF)), \
+            patch.object(T.UI, "run_job", side_effect=T.inline), \
+            patch.object(T.C.B, "game_competitions", return_value=T.NATIVE), \
+            patch.object(I, "ask", return_value=True), patch("modstudio.pages.cups.error") as report:
+        app, page, editor, _overview = T.page_for(T.data(), 6)
+        international = page.international_section["editor"]
+        international.add_cwc()
+        international.set("replace", "cup:North")
+        key = ("qualification", "concacaf", "round_one")
+        editor.set_qualification(key, (True, [{"source": "cup:North", "rank": 1}]))
+        before = copy.deepcopy(app.project.recipe)
+        pending = [(page.continental_section, "Continental"), (page.international_section, "International")]
+        with patch.object(app.project, "touch", wraps=app.project.touch) as touch:
+            started = []
+            build = SimpleNamespace(ready_blocks=lambda: False, stale_tables=lambda _again: False,
+                                    cup_drafts_ready=lambda: page.apply_build_drafts(pending, page),
+                                    plan_bg=lambda *args: started.append(args), _build_planned=None)
+            build.do_build = lambda: B.Build.do_build(build)
+            build.do_build()
+            ok("combined Build rejects a replaced domestic cup used for qualification",
+               not started and "cup:North" in report.call_args.args[-1])
+            ok("a rejected combination preserves the saved recipe, drafts and Undo state",
+               app.project.recipe == before and touch.call_count == 0
+               and editor.dirty_keys() and international.dirty_keys()
+               and page.continental_section["editor"] is editor
+               and page.international_section["editor"] is international)
+            editor.set_qualification(key, (True, [{"source": "North", "rank": 1}]))
+            ok("combined Build accepts a valid replacement and a league-position allocation in one Undo step",
+               page.apply_build_drafts(pending, page) and touch.call_count == 1
+               and not app.project.league("North").get("cup")
+               and T.Q.state(app.project.recipe, key)[0][1] == [{"source": "North", "rank": 1}])
+        page.close()
+
+
 if __name__ == "__main__":
     with patch.object(B.B, "game_tops", return_value=[(1, "Alpha Game", False), (2, "Beta Game", True)]):
         run()
         country_search()
         table_interaction()
         build_draft_transaction()
+        build_draft_cup_winner_conflict()
     print("test_cups_page: ok (%d)" % N)
