@@ -12172,6 +12172,60 @@ def drawn_before(jobs, old, gone):
     return same
 
 
+def _draw_picture(job):
+    """one of pictures' draw jobs in a worker process (vmican, PR share-2026-12, 30.11.2026)"""
+    root, i, fn, args, rels = job
+    import lbassets
+    getattr(lbassets, fn)(root, *args)
+    return i, rels
+
+
+PARALLEL_DRAWS = 64     # fewer jobs than this: the workers' start costs more than they save
+
+
+def draw_all(root, draws, log=print):
+    """draw pictures' jobs (i, fn, args, rels); returns (i, rels) of each. With many jobs they are
+    drawn by worker processes (vmican's idea, FL26_JOBS = how many, 1 = none). A file written by
+    more than one job keeps the last job's picture, so those jobs are drawn afterwards here, in
+    their order; a worker that fails sends its jobs back to be drawn here."""
+    import collections, lbassets
+    try:
+        workers = int(os.environ.get("FL26_JOBS") or 0) or max(1, min(8, (os.cpu_count() or 2) - 1))
+    except ValueError:
+        workers = 1
+    count = collections.Counter(r for _i, _fn, _a, rels in draws for r in rels)
+    apart = [d for d in draws if all(count[r] == 1 for r in d[3])]
+    if workers < 2 or len(apart) < PARALLEL_DRAWS:
+        apart = []
+    ids = {d[0] for d in apart}
+    done = []
+    if apart:
+        import multiprocessing
+        from concurrent.futures import ProcessPoolExecutor
+        me = multiprocessing.current_process()
+        daemon = me._config.get("daemon")
+        try:
+            # Mod Studio's Build runs in a daemon process (modstudio/apart.py), which multiprocessing
+            # does not let start processes; its workers end with it all the same (they read a pipe
+            # that closes with it)
+            me._config["daemon"] = False
+            with ProcessPoolExecutor(max_workers=workers, mp_context=multiprocessing.get_context("spawn")) as pool:
+                done = list(pool.map(_draw_picture, [(root, i, fn, args, rels) for i, fn, args, rels in apart],
+                                     chunksize=max(1, len(apart) // (workers * 8))))
+            log("  %d pictures drawn by %d worker processes" % (len(done), workers))
+        except Exception as e:
+            log("  pictures: worker processes failed (%s), drawn here" % e)
+            done = []
+            ids = set()
+        finally:
+            me._config["daemon"] = daemon
+    for i, fn, args, rels in draws:
+        if i not in ids:
+            getattr(lbassets, fn)(root, *args)
+            done.append((i, rels))
+    return done
+
+
 def pictures(pl, root, base, log=print, game=None, gone=None, old=None, known=None):
     """league logos, club crests and kits for the new leagues (tools/lbassets.py); gone (a set):
     the files of every picture whose source is not on this PC go in it (have_picture). The
@@ -12204,8 +12258,7 @@ def pictures(pl, root, base, log=print, game=None, gone=None, old=None, known=No
     got = pcopy.copy_files([(os.path.join(old, rel), os.path.join(root, rel)) for rel in own_at], keep=True)
     own = {rel: got[os.path.join(root, rel)] for rel in own_at}
     again = set()
-    for i, fn, args, rels in draws:
-        getattr(lbassets, fn)(root, *args)
+    for i, rels in draw_all(root, draws, log):
         again.update(r for r in rels if own_at.get(r, -1) > i)
     for rel in sorted(again):
         with open(os.path.join(root, rel), "wb") as f:
