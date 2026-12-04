@@ -382,6 +382,29 @@ static int league_matches(uint16_t id)
   }
   return n;
 }
+/* B555/B546: the match records of competition id dated in calendar year `year` in a table of cap
+   records (+4 u16 regulation, +8 u16 year, as the fixture list reads them; a free slot starts 0xffff) */
+static int table_year_count(const unsigned char* tbl, uint32_t cap, uint16_t id, int year)
+{
+  int n = 0;
+  for (uint32_t i = 0; i < cap; i++) {
+    const unsigned char* m = tbl + (size_t)i * MATCH_STRIDE;
+    if (*(const uint16_t*)m != 0xffff && *(const uint16_t*)(m + 4) == id && *(const uint16_t*)(m + 8) == year) n++;
+  }
+  return n;
+}
+/* the same in the game's table; -1: the table is not where it was */
+static int matches_in_year(uint16_t id, int year)
+{
+  const unsigned char* bs = (const unsigned char*)(uintptr_t)(g_base + MATCH_BASE_SITE);
+  const unsigned char* cs = (const unsigned char*)(uintptr_t)(g_base + MATCH_CAP_SITE);
+  if (bs[0] != 0x48 || bs[1] != 0x8d || bs[2] != 0x88 || cs[0] != 0x81 || cs[1] != 0xff) return -1;
+  uint32_t base = *(const uint32_t*)(bs + 3), cap = *(const uint32_t*)(cs + 2);
+  void** owner = *(void***)(uintptr_t)(g_base + OWNER_RVA);
+  const unsigned char* blk = owner ? (const unsigned char*)owner[0x48 / 8] : 0;
+  if (!blk || !cap || cap > 200000) return -1;
+  return table_year_count(blk + base, cap, id, year);
+}
 static int live_rounds(uint16_t id, const unsigned char* rec)
 {
   if (!has_rounds(rec)) return 0;
@@ -545,7 +568,15 @@ vec16_t* join_pre(vec16_t* in)
     g_list[n++] = g_ids[i]; added++;
     if (calyr(g_ids[i])) added_cal++;
   }
-  /* B318: the cups of a January-December country of ours, behind its leagues (see g_extra_yes) */
+  /* B318: the cups of a January-December country of ours, behind its leagues (see g_extra_yes).
+   * B555/B546 (dingodrum, drusinho, erick; 04.12.2026): g_extra_yes is memory only. Saved between
+   * the New Year build (the builder let 23 of the 60 in, each with this year's rounds) and the first
+   * calendar register_all, quit and loaded, it was all 0 and all 60 went in again: those 23 had two
+   * editions this year, the builder's (ids 1292xx-1298xx in the GigaPack, its later rounds never
+   * given clubs, "to be decided" on their days -- the day stood still) and ours. What the save
+   * holds is the edition itself: a cup with a match dated this year is in this year already. */
+  int ny = game_date(), kept_saved = 0;
+  ny = ny >= 0 ? ny / 365 : -1;
   for (int i = 0; added_cal && i < g_nbuilder_extra && n < MAX_LIST; i++) {
     uint16_t id = g_builder_extra[i];
     if (g_extra_yes[i]) continue;
@@ -553,6 +584,11 @@ vec16_t* join_pre(vec16_t* in)
     for (int j = 0; j < n; j++) if (g_list[j] == id) { dup = 1; break; }
     unsigned char* rec = (unsigned char*)find_record(id);
     if (dup || !rec) continue;
+    if (ny > 0 && matches_in_year(id, ny) > 0) {
+      g_extra_yes[i] = 1;
+      if (kept_saved++ < 64) logf("register_all: calendar cup %u has this year's (%d) matches in the save -- already in, not appended (B555)", id, ny);
+      continue;
+    }
     uint32_t* fl = (uint32_t*)(rec + 0x304);
     if (!((*fl >> 8) & 1)) *fl |= 1u << 8;
     logf("register_all: calendar cup %u behind our January-December leagues -- appended", id);
