@@ -8,10 +8,14 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QLineEdit, QTableWidget,
 import leaguebuilder as B
 from ..i18n import _
 from ..pickers import country_text, search_text
-from ..ui import hint, suppress_cell_highlight
+from ..ui import hint, suppress_cell_highlight, in_steps
 from .builder import PictureField, OWN_CUP_FIELDS, own_cup_values
 
 OUR_FIELDS = OWN_CUP_FIELDS
+# The rows a cup table makes at once (the ones on screen); the rest come a few per turn of the
+# event loop (ui.in_steps). Cups on a GigaPack (174 top divisions, 9 widgets a row) stood the
+# window still 0.6 s at its first opening (FL26_STALLS, exe 0.4.1c, 27.11.2026)
+FIRST_ROWS = 14             # 52 px rows: what a 1080p window shows of the table
 GAME_FIELDS = ("league_cup", "super_cup", "name", "logo", "super_name", "super_logo")
 
 
@@ -69,6 +73,77 @@ class CupEditor(QWidget):
     def suppress_cell_highlight(self):
         suppress_cell_highlight(self.table)
 
+    def start_rows(self, keys, make):
+        """the table's rows, keys[i] the row's key: make(i) -> (row tuple, [widgets of columns 1..])
+        builds one. The first FIRST_ROWS now, the rest while the window goes on answering; until a
+        row is built, its state is the recipe's (initial_row) or what restore() put aside for it"""
+        self._keys, self._make = list(keys), make
+        self._rows = [None] * len(self._keys)
+        self._pending, self._wired = {}, False
+        for i in range(min(FIRST_ROWS, len(self._keys))):
+            self.build_row(i)
+        in_steps(self, "cup-rows", [lambda i=i: self.build_row(i) for i in range(FIRST_ROWS, len(self._keys))],
+                 first=0)
+
+    def build_row(self, i):
+        if self._rows[i] is not None:
+            return
+        try:
+            self.table.rowCount()
+        except RuntimeError:            # the editor is gone (Discard, a refresh) before its last rows
+            return
+        row, cells = self._make(i)
+        for col, w in enumerate(cells, 1):
+            self.table.setCellWidget(i, col, w)
+        self._rows[i] = row
+        if self._wired:
+            self.wire(cells)
+        if i in self._pending:
+            self.set_row(i, self._pending.pop(i))
+
+    def finish_rows(self):
+        for i in range(len(self._rows)):
+            self.build_row(i)
+
+    @property
+    def rows(self):
+        """every row's tuple of widgets (all built first)"""
+        self.finish_rows()
+        return self._rows
+
+    def row_count(self):
+        return len(self._keys)
+
+    def wire(self, cells):
+        for widget in cells:
+            if isinstance(widget, QCheckBox):
+                widget.toggled.connect(self.changed)
+            elif isinstance(widget, QLineEdit):
+                widget.textChanged.connect(self.changed)
+            elif isinstance(widget, PictureField):
+                widget.changed = self.changed.emit
+
+    def row_state(self, row):
+        if self._rows[row] is None:
+            return self._pending.get(row) or self.initial_row(row)
+        values = []
+        for col in range(1, self.table.columnCount()):
+            widget = self.table.cellWidget(row, col)
+            values.append(widget.isChecked() if isinstance(widget, QCheckBox) else
+                          widget.text() if isinstance(widget, QLineEdit) else widget.path)
+        return tuple(values)
+
+    def set_row(self, row, values):
+        for col, value in enumerate(values, 1):
+            widget = self.table.cellWidget(row, col)
+            if isinstance(widget, QCheckBox):
+                widget.setChecked(value)
+            elif isinstance(widget, QLineEdit):
+                widget.setText(value)
+            else:
+                widget.path = value
+                widget.show_it()
+
     def setup(self):
         self.table.setSelectionMode(QTableWidget.SelectionMode.NoSelection)
         self.search = QLineEdit()
@@ -88,43 +163,30 @@ class CupEditor(QWidget):
         self._sources = self.sources(self.project.recipe)
         self._values = self.row_values()
         self._base = self.project.base
-        for row in range(self.table.rowCount()):
-            for col in range(1, self.table.columnCount()):
-                widget = self.table.cellWidget(row, col)
-                if isinstance(widget, QCheckBox):
-                    widget.toggled.connect(self.changed)
-                elif isinstance(widget, QLineEdit):
-                    widget.textChanged.connect(self.changed)
-                elif isinstance(widget, PictureField):
-                    widget.changed = self.changed.emit
+        self._wired = True
+        for row in self._rows:
+            if row is not None:
+                self.wire(row[1:] if isinstance(self, GameCupsEditor) else row[1])
 
     def keys(self):
-        return [r[0] for r in self.rows] if isinstance(self, GameCupsEditor) else [L["name"] for L, _ in self.rows]
+        return list(self._keys)
 
     def state(self):
-        result = {}
-        for row, key in enumerate(self.keys()):
-            values = []
-            for col in range(1, self.table.columnCount()):
-                widget = self.table.cellWidget(row, col)
-                values.append(widget.isChecked() if isinstance(widget, QCheckBox) else
-                              widget.text() if isinstance(widget, QLineEdit) else widget.path)
-            result[key] = tuple(values)
-        return result
+        return {key: self.row_state(row) for row, key in enumerate(self._keys)}
 
     def restore(self, state):
-        for row, key in enumerate(self.keys()):
+        later = False
+        for row, key in enumerate(self._keys):
             if key not in state:
                 continue
-            for col, value in enumerate(state[key], 1):
-                widget = self.table.cellWidget(row, col)
-                if isinstance(widget, QCheckBox):
-                    widget.setChecked(value)
-                elif isinstance(widget, QLineEdit):
-                    widget.setText(value)
-                else:
-                    widget.path = value
-                    widget.show_it()
+            if self._rows[row] is None:
+                values = tuple(state[key])
+                later = later or values != self.row_state(row)
+                self._pending[row] = values
+            else:
+                self.set_row(row, state[key])
+        if later:
+            self.changed.emit()
 
     def filter_rows(self, text):
         want = search_text(text)
@@ -280,12 +342,16 @@ class GameCupsEditor(CupEditor):
         self.table.setHorizontalHeaderLabels([_("League"), _("League cup"), _("Name"), _("Logo"),
                                               _("Super cup"), _("Name"), _("Logo")])
         self.table.verticalHeader().hide()
-        self.rows = []
+        self._have = have
         for i, (rid, name, has_super) in enumerate(self.tops):
-            c = have.get(rid, {})
             item = QTableWidgetItem(name)
             item.setFlags(item.flags() & ~Qt.ItemIsEditable)
             self.table.setItem(i, 0, item)
+            self.table.setRowHeight(i, 52)
+
+        def make(i):
+            rid, name, has_super = self.tops[i]
+            c = have.get(rid, {})
             lc, ln = QCheckBox(), QLineEdit(c.get("name", ""))
             lc.setChecked(bool(c) and bool(c.get("league_cup", True)))
             sc, sn = QCheckBox(), QLineEdit(c.get("super_name", ""))
@@ -297,10 +363,8 @@ class GameCupsEditor(CupEditor):
             sc.setEnabled(not has_super)
             sn.setEnabled(not has_super)
             sg.setEnabled(not has_super)
-            for col, w in ((1, lc), (2, ln), (3, lg), (4, sc), (5, sn), (6, sg)):
-                self.table.setCellWidget(i, col, w)
-            self.table.setRowHeight(i, 52)
-            self.rows.append((rid, lc, ln, lg, sc, sn, sg))
+            return (rid, lc, ln, lg, sc, sn, sg), [lc, ln, lg, sc, sn, sg]
+        self.start_rows([rid for rid, _n, _s in self.tops], make)
         self.table.resizeColumnsToContents()
         pic = PictureField(None, 32, compact=True).sizeHint().width() + 12
         for col, w in ((2, 220), (5, 220), (3, pic), (6, pic)):
@@ -320,18 +384,25 @@ class GameCupsEditor(CupEditor):
                 pass
         return [countries.get(rid, "") for rid, _name, _has_super in self.tops]
 
+    def initial_row(self, i):
+        """the row's state as make() builds it, from the recipe"""
+        rid, _name, has_super = self.tops[i]
+        c = self._have.get(rid, {})
+        return (bool(c) and bool(c.get("league_cup", True)), c.get("name", ""), c.get("logo") or None,
+                bool(c.get("super_cup")) and not has_super, c.get("super_name", ""), c.get("super_logo") or None)
+
     def value(self):
         cups = []
-        for rid, lc, ln, lg, sc, sn, sg in self.rows:
-            if not (lc.isChecked() or sc.isChecked()):
+        for rid, (lc, ln, lg, sc, sn, sg) in zip(self._keys, (self.row_state(i) for i in range(len(self._keys)))):
+            if not (lc or sc):
                 continue
-            c = {"league": rid, "league_cup": lc.isChecked(), "super_cup": sc.isChecked()}
-            for key, w in (("name", ln), ("super_name", sn)):
-                if w.text().strip():
-                    c[key] = w.text().strip()
-            for key, f in (("logo", lg), ("super_logo", sg)):
-                if f.path:
-                    c[key] = f.path
+            c = {"league": rid, "league_cup": lc, "super_cup": sc}
+            for key, t in (("name", ln), ("super_name", sn)):
+                if t.strip():
+                    c[key] = t.strip()
+            for key, path in (("logo", lg), ("super_logo", sg)):
+                if path:
+                    c[key] = path
             cups.append(c)
         return cups
 
@@ -364,11 +435,14 @@ class OurCupsEditor(CupEditor):
         self.table.setMinimumSize(0, 300)
         self.v.insertWidget(1, self.table, 1)
         self.table.setUpdatesEnabled(False)
-        self.rows = []
         for i, L in enumerate(self.leagues):
             item = QTableWidgetItem(L.get("name", ""))
             item.setFlags(item.flags() & ~Qt.ItemIsEditable)
             self.table.setItem(i, 0, item)
+            self.table.setRowHeight(i, 52)
+
+        def make(i):
+            L = self.leagues[i]
             name = L.get("name", "")
             cells = []
             for key, ph in (("cup", " Cup"), ("supercup", " Super Cup"), ("league_cup", " League Cup")):
@@ -388,10 +462,8 @@ class OurCupsEditor(CupEditor):
                 lcup.setChecked(bool(L.get("league_cup")))
                 lcup.setEnabled(bool(L.get("league_cup")))
                 lcup.setToolTip(_("A league playing February to December has no split or league cup yet."))
-            for col, w in enumerate(cells, 1):
-                self.table.setCellWidget(i, col, w)
-            self.table.setRowHeight(i, 52)
-            self.rows.append((L, cells))
+            return (L, cells), cells
+        self.start_rows([L["name"] for L in self.leagues], make)
         self.table.resizeColumnsToContents()
         pic = PictureField(None, 32, compact=True).sizeHint().width() + 12
         for col in (2, 5, 8):
@@ -406,11 +478,17 @@ class OurCupsEditor(CupEditor):
         current = {league["name"]: league.get("country") or "" for league in self.project.recipe["leagues"]}
         return [current.get(league["name"], league.get("country", "")) for league in self.leagues]
 
+    def initial_row(self, i):
+        """the row's state as make() builds it, from the recipe"""
+        L = self.leagues[i]
+        out = []
+        for key in ("cup", "supercup", "league_cup"):
+            out += [bool(L.get(key)), L.get(key + "_name", ""), L.get(key + "_logo") or None]
+        return tuple(out)
+
     def value(self):
         result = {}
-        for source, cells in self.rows:
-            result[source["name"]] = own_cup_values([
-                (cells[n].isChecked(), cells[n + 1].text(), cells[n + 2].path)
-                for n in (0, 3, 6)
-            ])
+        for i, key in enumerate(self._keys):
+            t = self.row_state(i)
+            result[key] = own_cup_values([(t[n], t[n + 1], t[n + 2]) for n in (0, 3, 6)])
         return result

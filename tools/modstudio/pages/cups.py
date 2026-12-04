@@ -283,7 +283,8 @@ class Cups(BuilderPage):
         if dirty and (section is self.continental_section or section is self.international_section):
             status = _("Unapplied changes (kept until closing).")
         else:
-            status = _("No leagues available.") if not dirty and editor is not None and not editor.rows else ""
+            empty = editor is not None and not (editor.row_count() if hasattr(editor, "row_count") else editor.rows)
+            status = _("No leagues available.") if not dirty and empty else ""
         self.message(section, status)
         self.update_buttons(section)
 
