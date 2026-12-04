@@ -1,8 +1,9 @@
 """Searchable selectors for caller-supplied leagues and clubs."""
 from dataclasses import dataclass
+from itertools import groupby
 import unicodedata
 
-from PySide6.QtCore import QAbstractTableModel, QEvent, QPoint, QSignalBlocker, QSize, QStringListModel, Qt, Signal
+from PySide6.QtCore import QAbstractTableModel, QEvent, QPoint, QSignalBlocker, QSize, QTimer, QStringListModel, Qt, Signal
 from PySide6.QtGui import QBrush, QColor, QIcon, QPixmap
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QDialog, QDialogButtonBox, QFrame,
                                QHeaderView, QHBoxLayout, QLabel, QLineEdit, QListView, QTableView, QToolButton,
@@ -10,8 +11,9 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QDial
 from shiboken6 import isValid
 
 import leaguebuilder as B
-from . import gamecrest, theme
+from . import gamecrest, league_artwork, theme
 from .i18n import _
+from .league_order import CONTINENTS, LeagueOrder, added_division, continent_code, division_label
 from .ui import run_job
 
 
@@ -25,17 +27,20 @@ def country_text(country):
                                             if name.casefold() == country.casefold()]))
 
 
-def recipe_league_choices(project, key):
-    countries = {label.casefold(): name for label, name in B.country_choices(project.countries)}
-    countries.update({alias.casefold(): name for alias, name in B.COUNTRY_ALIASES.items()
-                      if name.casefold() in countries})
+def recipe_league_choices(project, key, order=None):
+    order = order if order is not None else LeagueOrder(project)
     choices = []
     for league in project.recipe["leagues"]:
         name = league["name"]
-        country = (league.get("country") or "").strip()
-        choices.append(LeagueChoice(key(name), name, countries.get(country.casefold(), country),
+        raw_country = league.get("country") or ""
+        country = order.country(raw_country)
+        continent = continent_code(project.confeds.get(raw_country, 0))
+        division = added_division(project, league)
+        choices.append(LeagueChoice(key(name), name, country,
                                     special=bool(league.get("others")),
-                                    former_keys=tuple(key(old) for old in league.get("built_as") or [])))
+                                    former_keys=tuple(key(old) for old in league.get("built_as") or []),
+                                    continent=continent, division=division,
+                                    display_order=order.key("o" + name, continent, country, division, name)))
     return choices
 
 
@@ -47,6 +52,11 @@ class LeagueChoice:
     original: bool = False
     special: bool = False
     former_keys: tuple = ()
+    competition_id: int | None = None
+    logo: str | None = None
+    continent: int | None = None
+    division: int | None = None
+    display_order: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -137,7 +147,7 @@ class LeagueResults(Results):
         self.filtered = []
         self.visible_keys = []
         self.rows = {}
-        self.groups = {}
+        self.groups = []
         self.flags = {}
         self.selected_key = None
         self.search.textChanged.connect(self.filter)
@@ -147,11 +157,22 @@ class LeagueResults(Results):
 
     def set_entries(self, entries, selected):
         self.selected_key = selected
-        grouped = {}
-        for choice in entries:
-            group = (choice.special, "" if choice.special else choice.country)
-            grouped.setdefault(group, []).append((choice, search_text(choice.name), country_text(choice.country)))
-        self.entries = list(grouped.items())
+        def group_key(choice):
+            special = choice.special and (choice.continent is None or not choice.country)
+            return choice.continent, special, "" if special else choice.country
+
+        def searchable(choice):
+            return choice, search_text(choice.name), country_text(choice.country)
+
+        if entries and all(choice.display_order for choice in entries):
+            # Preserve contiguous country runs when a saved drag order interleaves them.
+            self.entries = [(key, [searchable(choice) for choice in group])
+                            for key, group in groupby(entries, key=group_key)]
+        else:
+            grouped = {}
+            for choice in entries:
+                grouped.setdefault(group_key(choice), []).append(searchable(choice))
+            self.entries = list(grouped.items())
         both = len({choice.original for choice in entries}) > 1
         self.source.setVisible(both)
         if not both:
@@ -164,13 +185,16 @@ class LeagueResults(Results):
         source = self.source.currentData()
         self.filtered = []
         for key, group in self.entries:
-            special, country = key
+            _continent, special, country = key
             heading = search_text(_("Others") if special else country or _("Unknown country"))
             matching = [entry for entry, name, aliases in group
                         if (source is None or entry.original == source)
                         and (query in name or query in aliases or query in heading)]
             if matching:
-                self.filtered.append((key, matching))
+                if self.filtered and self.filtered[-1][0] == key:
+                    self.filtered[-1][1].extend(matching)
+                else:
+                    self.filtered.append((key, matching))
         self.visible_keys = [entry.key for _key, matching in self.filtered for entry in matching]
         if self.isVisible():
             choice = self.current_choice()
@@ -181,20 +205,26 @@ class LeagueResults(Results):
         self.view.clear()
         self.rows.clear()
         self.groups.clear()
-        for (special, country), matching in self.filtered:
-            heading = QTreeWidgetItem([_("Others") if special else country or _("Unknown country")])
-            heading.setFlags(Qt.ItemIsEnabled)
-            heading.setForeground(0, QBrush(QColor(theme.SUBTLE)))
-            font = heading.font(0)
-            font.setBold(True)
-            heading.setFont(0, font)
-            self.view.addTopLevelItem(heading)
+        continents = {}
+        continent_names = dict(CONTINENTS)
+        for (continent, special, country), matching in self.filtered:
+            heading = self.heading(_("Others") if special else country or _("Unknown country"))
+            if continent is None:
+                self.view.addTopLevelItem(heading)
+            else:
+                if continent not in continents:
+                    parent = self.heading(_(continent_names[continent]).upper())
+                    self.view.addTopLevelItem(parent)
+                    parent.setFirstColumnSpanned(True)
+                    parent.setExpanded(True)
+                    continents[continent] = parent
+                continents[continent].addChild(heading)
             heading.setFirstColumnSpanned(True)
             if country:
-                self.groups[country] = heading
+                self.groups.append((country, heading))
                 heading.setIcon(0, self.flags.get(country, QIcon()))
             for entry in matching:
-                item = QTreeWidgetItem([entry.name, source_text(entry)])
+                item = QTreeWidgetItem([entry.name, division_label(entry.division, source_text(entry))])
                 item.setData(0, self.KEY, entry)
                 item.setToolTip(0, entry.name)
                 item.setForeground(1, QBrush(QColor(theme.ACCENT if not entry.original else theme.SUBTLE)))
@@ -203,6 +233,16 @@ class LeagueResults(Results):
             heading.setExpanded(True)
         self.show_matches(len(self.rows))
         self.select(selected)
+
+    @staticmethod
+    def heading(label):
+        heading = QTreeWidgetItem([label])
+        heading.setFlags(Qt.ItemIsEnabled)
+        heading.setForeground(0, QBrush(QColor(theme.SUBTLE)))
+        font = heading.font(0)
+        font.setBold(True)
+        heading.setFont(0, font)
+        return heading
 
     def select(self, key):
         item = self.rows.get(key) or next(iter(self.rows.values()), None)
@@ -233,10 +273,73 @@ class LeagueResults(Results):
                 return True
         return super().eventFilter(watched, event)
 
+    def set_logos(self, logo_for):
+        for item in self.rows.values():
+            item.setIcon(0, logo_for(item.data(0, self.KEY)))
+
     def set_flags(self, flags):
         self.flags = flags
-        for country, item in self.groups.items():
+        for country, item in self.groups:
             item.setIcon(0, flags.get(country, QIcon()))
+
+
+class ClubCrests:
+    """Resolve only requested club artwork, off the GUI thread for world and game files."""
+    def __init__(self, parent):
+        self.parent = parent
+        self.context = None
+        self.icons = {}
+        self.pending = {}
+        self.inflight = {}
+        self.running = False
+        self.timer = QTimer(parent, singleShot=True, interval=0)
+        self.timer.timeout.connect(self.load)
+
+    def icon(self, choice, ready):
+        context = self.parent.club_crest_context()
+        if self.context != context:
+            self.context = context
+            self.icons.clear()
+            self.pending.clear()
+            self.inflight = {}
+        if choice.key in self.icons:
+            return self.icons[choice.key]
+        request = self.inflight.get(choice.key)
+        if request is None:
+            request = self.pending.setdefault(choice.key, (choice, set()))
+        request[1].add(ready)
+        if not self.running and not self.timer.isActive():
+            self.timer.start()
+        return QIcon()
+
+    def load(self):
+        if not self.pending:
+            return
+        context = self.context
+        batch, self.pending = self.pending, {}
+        self.inflight = batch
+        resolve = self.parent.club_crest_loader([choice for choice, _ in batch.values()])
+        self.running = True
+
+        def ready(artwork):
+            if not isValid(self.parent):
+                return
+            self.running = False
+            self.inflight = {}
+            if self.context == context == self.parent.club_crest_context():
+                from .pages.builder import pixmap
+                callbacks = set()
+                for key, (_, listeners) in batch.items():
+                    path, kit = artwork.get(key, (None, None))
+                    photo = pixmap(path, 24, kit)
+                    self.icons[key] = QIcon(photo) if photo else QIcon()
+                    callbacks.update(listeners)
+                for callback in callbacks:
+                    callback()
+            if self.pending:
+                self.timer.start()
+
+        run_job(resolve, ready, lambda _trace: ready({}))
 
 
 class ClubTable(QAbstractTableModel):
@@ -258,7 +361,15 @@ class ClubTable(QAbstractTableModel):
         if orientation == Qt.Horizontal and role == Qt.DisplayRole:
             return _(self.headers[section])
 
+    crests = None
+
+    def artwork_ready(self):
+        if isValid(self) and self.rows:
+            self.dataChanged.emit(self.index(0, 0), self.index(len(self.rows) - 1, 0), [Qt.DecorationRole])
+
     def data(self, index, role=Qt.DisplayRole):
+        if index.isValid() and role == Qt.DecorationRole and self.columns[index.column()] == 0 and self.crests:
+            return self.crests.icon(self.rows[index.row()], self.artwork_ready)
         if not index.isValid() or role not in (Qt.DisplayRole, Qt.ToolTipRole):
             return None
         choice = self.rows[index.row()]
@@ -497,16 +608,23 @@ class LeaguePicker(PopupPicker):
         self.setMinimumContentsLength(14)
         self.flag_request = None
         self.flag_source = None
+        self.logo_source = None
+        self.choices_by_key = {}
+        self.currentIndexChanged.connect(self.refresh_logos)
         self.previous = self.arrow(Qt.LeftArrow, "Previous league", -1)
         self.following = self.arrow(Qt.RightArrow, "Next league", 1)
         self.currentIndexChanged.connect(self.update_arrows)
         self.panel.changed.connect(self.update_arrows)
+        self.panel.changed.connect(lambda: self.refresh_logos() if self.popup.isVisible() else None)
         self.update_arrows()
 
     def set_choices(self, entries, selected=None):
+        if entries and all(entry.display_order for entry in entries):
+            entries = sorted(entries, key=lambda entry: entry.display_order)
         keep = self.currentData() if selected is None else selected
         if keep is not None and not any(entry.key == keep for entry in entries):
             keep = next((entry.key for entry in entries if keep in entry.former_keys), keep)
+        self.choices_by_key = {entry.key: entry for entry in entries}
         super().set_choices(entries, keep)
 
     def arrow(self, direction, label, delta):
@@ -552,7 +670,9 @@ class LeaguePicker(PopupPicker):
             super().keyPressEvent(event)
 
     def set_flag_source(self, game, project, entries):
-        countries = {entry.country: 0 for entry in entries if entry.country and not entry.special}
+        self.logo_source = game, project
+        countries = {entry.country: 0 for entry in entries
+                     if entry.country and (entry.continent is not None or not entry.special)}
         added = {entry.name: entry.country for entry in entries if not entry.original and not entry.special}
         custom = {added[l["name"]]: l["flag"] for l in project.recipe["leagues"]
                   if l.get("flag") and added.get(l["name"])}
@@ -561,12 +681,58 @@ class LeaguePicker(PopupPicker):
             self.flag_request = None
             self.panel.set_flags({})
             self.flag_source = source
+        self.refresh_logos()
+
+    def refresh_logos(self, *_args):
+        if not isValid(self) or self.logo_source is None:
+            return
+        from .pages.builder import built_league_index, built_plan, league_logo_preview, pixmap, world_dir, world_logo
+
+        game, project = self.logo_source
+        world = project.recipe.get("world")
+        opened = self.popup.isVisible()
+        selected = self.choices_by_key.get(self.currentData())
+        directory = world_dir(game, world) if hasattr(game, "ok") else ""
+        selected_league = project.league(selected.name) if selected and not selected.original else None
+        local_preview = pixmap(selected_league.get("logo"), 20) if selected_league else None
+        plan = None
+        if directory and (opened or selected_league and not local_preview):
+            plan = built_plan(game, world, then=self.refresh_logos)
+        index = built_league_index(plan)
+        leagues = {league["name"]: league for league in project.recipe["leagues"]} if opened else {}
+        stock = league_artwork.for_game(game)
+        missing = set()
+
+        def logo_for(entry):
+            if entry.special:
+                return QIcon()
+            if entry.original:
+                cid = entry.competition_id
+                if cid is None:
+                    return QIcon()
+                preview = pixmap(entry.logo, 20) or pixmap(world_logo(directory, cid), 20)
+                if not preview and stock:
+                    preview = stock.preview(cid, 20)
+                    if not preview:
+                        missing.add(cid)
+            else:
+                league = leagues.get(entry.name) if opened else selected_league
+                preview = league_logo_preview(league, 20, directory, index) if league else None
+            return QIcon(preview) if preview else QIcon()
+
+        if opened:
+            self.panel.set_logos(logo_for)
+        if selected is not None:
+            self.setItemIcon(self.currentIndex(), logo_for(selected))
+        if missing:
+            stock.request(game, missing, self, self.refresh_logos)
 
     def showPopup(self):
         super().showPopup()
         if not self.popup.isVisible():
             return
         self.panel.render(self.currentData())
+        self.refresh_logos()
         if self.flag_source is None or self.flag_request is self.flag_source:
             return
         game, base, countries, world, custom = self.flag_source
@@ -591,6 +757,19 @@ class ClubPicker(PopupPicker):
         super().__init__(ClubResults(pick_on_click=True), "Club", 430, 310, parent)
         self.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
         self.setMinimumContentsLength(15)
+        self.currentIndexChanged.connect(self.update_crest)
+
+    def set_choices(self, entries, selected=None):
+        self.choices_by_key = {choice.key: choice for choice in entries}
+        super().set_choices(entries, selected)
+        self.update_crest()
+
+    def update_crest(self, *_args):
+        if not isValid(self) or not self.panel.model.crests:
+            return
+        index = self.currentIndex()
+        if index >= 0 and (choice := self.choices_by_key.get(self.currentData())):
+            self.setItemIcon(index, self.panel.model.crests.icon(choice, self.update_crest))
 
     def navigation_layout(self):
         layout = QHBoxLayout()
@@ -645,6 +824,7 @@ class ClubPickerDialog(QDialog):
         self.setWindowTitle(_(title))
         self.choice = None
         self.panel = ClubResults(global_mode=True, columns=columns, require_selection=require_selection)
+        self.panel.model.crests = getattr(parent, "picker_crests", None)
         self.panel.set_entries(entries, selected)
         self.panel.chosen.connect(self.choose)
         buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)

@@ -291,7 +291,7 @@ def cups_uefa_allocations():
             editor.request_plan()
         ok("the UEFA overview uses the isolated read-only planner on the current recipe",
            planner.call_args.args == (editor.preview(), app.project.base, *UI.apart.planning_context(app.project))
-           and "12 league-phase entries" in q.summary.topLevelItem(1).text(2))
+           and "12 league-phase entries" in q.summary.route_text.text())
         page.close()
 
     recipe, ranked, excluded = world(53)
@@ -500,19 +500,20 @@ def localized_allocation_overview():
         for code, _name in i18n.LANGUAGES[1:]:
             i18n.set_language(code)
             tr = i18n._
-            table = P.AllocationOverview()
-            table.display(P.allocation_rows([], {}, 2, True), uefa_routes=True)
-            pending_text = table.topLevelItem(0).text(2)
-            table.display(P.allocation_rows([], {}, 2, True, {c: (17, 23, 1) for c in (0, 1, 2)}),
-                          uefa_routes=True)
+            _app, page, _editor, q = T.page_for(conf=2)
+            overview = q.summary
+            overview.display(P.allocation_rows([], {}, 2, True), 2, {}, (), True)
+            pending_text = overview.route_text.text()
+            overview.display(P.allocation_rows([], {}, 2, True, {c: (17, 23, 1) for c in (0, 1, 2)}),
+                             2, {}, (), True)
             notes = Q.overview([], {}, 2, True)
             ok("all six Allocation Overview messages load and format in %s" % code,
                all(tr(key) != key for key in (header, pending, checked, overflow, explanation, totals))
-               and table.headerItem().text(2) == tr(header) and pending_text == tr(pending)
-               and table.topLevelItem(0).text(2) == (tr(checked) % dict(phase=17, qualifying=23)
-                                                    + " / " + tr(overflow) % 1)
+               and overview.routes.text == tr(header) and tr(pending) in pending_text
+               and (tr(checked) % dict(phase=17, qualifying=23)
+                    + " / " + tr(overflow) % 1) in overview.route_text.text()
                and notes[:2] == [tr(explanation), tr(totals) % (tr("Champions League"), 0)])
-            table.close()
+            page.close()
     finally:
         i18n.set_language("en")
 

@@ -39,7 +39,7 @@ class Bus(QObject):
 
 class App:
     settings = None
-    game = SimpleNamespace(livecpk_dir="")
+    game = SimpleNamespace(ok=lambda: False, livecpk_dir="")
 
     def __init__(self):
         self.bus = Bus()
@@ -99,6 +99,34 @@ def run():
     ok("and hides the button", not ed.add_button.isVisibleTo(ed))
     ok("and selects it", ed.list.currentItem().data(Qt.UserRole) == I.CWC and ed.cwc_body.isVisibleTo(ed))
     ok("the field text names the OFC place", "1 OFC" in I.CWC_FIELD and "4 CAF" in I.CWC_FIELD)
+    for label, ids, zero, afc, global_count in (
+        ("all available", (6, 13, 14), (), 5, 0),
+        ("no CONCACAF", (6, 14), ("CONCACAF",), 5, 4),
+        ("no OFC", (6, 13), ("OFC",), 6, 0),
+        ("multiple missing", (), ("CAF", "CONCACAF", "OFC"), 6, 8),
+    ):
+        counts, transfers = I.allocation_projection({"ccups": [{"number": n} for n in ids]})
+        unassigned = sum(n for _conf, destination, n in transfers if destination is None)
+        ok(label + " preserves the 32 places and existing fallback destinations",
+           tuple(conf for conf, n in counts.items() if not n) == zero and counts["AFC"] == afc
+           and unassigned == global_count and sum(counts.values()) + unassigned == 32)
+    ok("unchecked draft shows only standard quotas", ed.quota_labels["CONCACAF"].text() == "4")
+    continental = page.continental_section["editor"]
+    continental._plan = {"cups": {6: {}, 14: {}}}
+    continental.plan_changed.emit()
+    ok("existing plan populates the current preview without a new planner call",
+       ed.quota_labels["CONCACAF"].text() == "0 / 4" and "CONCACAF to Global ranking: 4" in ed.quota_fallback.text())
+    continental.invalidate_plan()
+    ok("invalidated plan restores unverified draft labeling", "has not been checked" in ed.quota_scope.text()
+       and ed.quota_labels["CONCACAF"].text() == "4")
+    prior_plan = ed.plan
+    ed.plan = {I.CWC: {"first": 2029, "every": 4}, "ccups": [{"number": n} for n in (6, 13)]}
+    ed.refresh_quotas()
+    ok("Last Build separately identifies its OFC transfer and unchecked current configuration",
+       ed.quota_scope.text().startswith("Last Build") and "has not been checked" in ed.quota_scope.text()
+       and ed.quota_labels["OFC"].text() == "0 / 1" and "OFC to AFC: 1" in ed.quota_fallback.text())
+    ed.plan = prior_plan
+    ed.refresh_quotas()
     ok("Apply is on", bool(ed.dirty_keys()) and page.apply_button.isEnabled())
     ed.every.setValue(4)
     ed.first.setValue(2030)
@@ -176,6 +204,28 @@ def run():
         jobs = LB.picture_jobs(pl, None, log=lambda *x: None)[0]
         ok("Build: no Intercontinental logo -- the game's own emblem of competition 1",
            [j[1] for j in jobs if j[0] == "game_emblem"] == [(77, "Intercontinental Cup", 1)])
+
+        pl[I.E.ROOT] = {"international:intercontinental": {"dark": a},
+                        "international:club_world_cup": {"light": b}}
+        jobs = LB.picture_jobs(pl, None, log=lambda *x: None)[0]
+        variants = {tuple(j[1]) for j in jobs if j[0] == "continental_variant"}
+        ok("dark and light variants follow the relocated Intercontinental and original Club World Cup ID",
+           variants == {(77, "dark", a), (1, "light", b)})
+        pl.pop("club_world_cup")
+        jobs = LB.picture_jobs(pl, None, log=lambda *x: None)[0]
+        ok("without the 32-club cup only the original Intercontinental variant uses game ID 1",
+           [tuple(j[1]) for j in jobs if j[0] == "continental_variant"] == [(1, "dark", a)])
+
+    ed = page.current_section()["editor"]
+    ed.cwc_name.setText("World Club Championship")
+    ed.set((I.CWC, "light"), "light.png")
+    ed.set((I.IC, "dark"), "dark.png")
+    ok("the current draft shows the first four editions", ed._years == (2030, 2034, 2038, 2042))
+    page.apply_section(page.current_section())
+    ok("international appearance saves names and both variants independently",
+       I.config(project.recipe)["cwc_name"] == "World Club Championship"
+       and I.config(project.recipe)[I.CWC, "light"] == "light.png"
+       and I.config(project.recipe)[I.IC, "dark"] == "dark.png")
 
     project._snap_at = 0  # Remove is a user action of its own for Undo
     ed = page.current_section()["editor"]

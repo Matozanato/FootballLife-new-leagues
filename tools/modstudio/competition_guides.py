@@ -83,3 +83,64 @@ PROVIDERS = {2: european, 4: conmebol}
 def sections(confederation, recipe, modern):
     provider = PROVIDERS.get(confederation)
     return provider(recipe, modern) if provider else ()
+
+
+def progression(competition, modern, field=None):
+    """Return stage labels with facts supported by the selected format."""
+    import leaguebuilder as B
+    import fl26world as W
+
+    kind = competition.information
+    n = competition.number
+    knockout = (("Round of 16", 16), ("Quarter-finals", 8), ("Semi-finals", 4), ("Final", 2))
+    legs = (_("One match"), _("Two legs"))
+    if kind in ("uefa", "uecl"):
+        rows = (("League phase", 36), ("Knockout play-off", 16, legs[1]),
+                (knockout[0][0], 16, _("%d enter directly") % 8), *knockout[1:])
+    elif kind == "libertadores" and modern:
+        rows = (("Phase 1", 6, legs[1]),
+                ("Phase 2", 16, _("%d enter directly") % 13, legs[1]),
+                ("Phase 3", 8, legs[1]),
+                ("Group stage", 32, _("%d enter directly") % 26, _("8 groups of 4")),
+                *((label, count, legs[0 if label == "Final" else 1]) for label, count in knockout))
+    elif kind == "sudamericana" and modern:
+        rows = (("First stage", 32, legs[0]),
+                ("Group stage", 32, _("%d enter directly") % 12, _("8 groups of 4")),
+                ("Post-group play-off", 16, legs[1]),
+                ("Round of 16", 16, _("8 group winners enter directly"), legs[1]),
+                ("Quarter-finals", 8, legs[1]), ("Semi-finals", 4, legs[1]), ("Final", 2, legs[0]))
+    elif kind == "libertadores":
+        rows = (("Qualifying", None), ("Group stage", None), ("Knockout", None))
+    elif kind == "sudamericana" and not field:
+        rows = (("Group stage", None), ("Knockout", None))
+    elif kind in ("native-super", "recopa", "caf-super"):
+        rows = (("Final", 2, legs[0]),) if kind == "recopa" or not competition.native_stages else ()
+    elif competition.confederation == 6 and competition.storage == "generated":
+        play = (("Quarter-finals", 8, legs[1]), ("Semi-finals", 4, legs[1]), ("Final", 2, legs[0]))
+        rows = {
+            B.concacaf.TARGET: (("Round One", 22, legs[1]),
+                               ("Round of 16", 16, _("%d enter directly") % 5, legs[1]), *play),
+            -14: (("League phase", 36), *knockout[1:3], ("Final and third-place match", 4)),
+            -15: (("Group stage", 20), *knockout[1:3], ("Final and play-ins", None)),
+            -13: (("Group stage", 10), knockout[2], ("Final and third-place match", 4)),
+        }.get(n, ())
+    elif kind in ("generated", "sudamericana"):
+        count = field["participants"] if field else None
+        groups = field["groups"] if field else None
+        if groups:
+            rows = (("Group stage", count), ("Knockout", None))
+        elif field or n in W.CCUP_KNOCKOUT:
+            rows = (("Knockout", count),)
+        else:
+            rows = (("Group stage or knockout", None),)
+    else:
+        rows = ()
+    if not rows and competition.native_stages:
+        order = {1: "Qualifying", 2: "Group stage", 3: "Knockout"}
+        rows = [(name, None, _("Up to %d clubs per table stage") % max(counts))
+                for kind_id, name in order.items()
+                if (counts := [count for _, stage, count in competition.native_stages if stage == kind_id and count])]
+    if not rows:
+        rows = (("Game format", None),)
+    return tuple((_(name), " / ".join([*([_("%d clubs") % count] if count else []), *notes]))
+                 for name, count, *notes in rows)

@@ -3,10 +3,10 @@
 Places are mktactics' (place, role, depth, width): depth 3 (the goal line) .. 46 (up front),
 width 0 (left) .. 100 (right) as the team attacks -- drawn attacking up the widget, or, when the
 widget is wider than tall, attacking to the right (room for the names under a squad list)."""
-from PySide6.QtCore import Qt, QMimeData, QPointF, QRectF, Signal
+from PySide6.QtCore import Qt, QMimeData, QPointF, QRectF, QSize, Signal
 from PySide6.QtGui import QColor, QDrag, QFont, QFontMetrics, QPainter, QPen
 from dataclasses import dataclass
-from PySide6.QtWidgets import QComboBox, QLabel, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QComboBox, QLabel, QSizePolicy, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
 import mktactics
 import lbplayers
@@ -82,6 +82,11 @@ class Pitch(QWidget):
         f = self._field()
         return max(10.0, min(f.width(), f.height()) / 22)
 
+    def _label_font(self):
+        font = QFont(self.font())
+        font.setPointSizeF(max(8.0, font.pointSizeF() - 0.5))
+        return font
+
     def paintEvent(self, _e):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
@@ -116,8 +121,7 @@ class Pitch(QWidget):
             gw, gh = f.width() * 0.26, f.height() * 0.055
             y = f.top() if top else f.bottom() - gh
             p.drawRect(QRectF(f.center().x() - gw / 2, y, gw, gh))
-        small = QFont(self.font())
-        small.setPointSizeF(max(8.0, self.font().pointSizeF() - 0.5))
+        small = self._label_font()
         bold = QFont(small)
         bold.setBold(True)
         rad = self._rad()
@@ -262,6 +266,46 @@ class Pitch(QWidget):
             self.dropped.emit(place)
 
 
+class LeagueFormationPitch(Pitch):
+    """Responsive landscape preview for the League Editor."""
+    ASPECT = 105 / 68
+    MARGIN = 8
+    MAX_WIDTH = 525
+
+    def __init__(self):
+        super().__init__()
+        self.setMinimumSize(220, 0)
+        self.setMaximumWidth(self.MAX_WIDTH)
+        policy = QSizePolicy(QSizePolicy.Preferred, QSizePolicy.Maximum)
+        policy.setHeightForWidth(True)
+        self.setSizePolicy(policy)
+
+    def heightForWidth(self, width):
+        margin = 2 * self.MARGIN
+        return round((min(width, self.MAX_WIDTH) - margin) / self.ASPECT) + margin
+
+    def sizeHint(self):
+        return QSize(self.MAX_WIDTH, self.heightForWidth(self.width()))
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.setMinimumHeight(self.heightForWidth(event.size().width()))
+
+    def _flat(self):
+        return True
+
+    def _field(self):
+        field = QRectF(self.rect()).adjusted(self.MARGIN, self.MARGIN, -self.MARGIN, -self.MARGIN)
+        width = min(field.width(), field.height() * self.ASPECT)
+        height = width / self.ASPECT
+        return QRectF(field.center().x() - width / 2, field.center().y() - height / 2, width, height)
+
+    def _label_font(self):
+        font = super()._label_font()
+        font.setPointSizeF(font.pointSizeF() * max(1.0, min(1.2, self._field().width() / 400)))
+        return font
+
+
 @dataclass(frozen=True)
 class FormationChoice:
     key: object
@@ -352,7 +396,7 @@ class FormationPick(QWidget):
     """A searchable formation selector with a preview of the saved or inherited choice."""
 
     def __init__(self, formations, current="", first=None, first_places=None, parent=None, *,
-                 resolve=None, inherited="", show_automatic_note=True):
+                 resolve=None, inherited="", show_automatic_note=True, league_preview=False):
         super().__init__(parent)
         self.formations = formations
         self.resolve = resolve
@@ -380,8 +424,9 @@ class FormationPick(QWidget):
         self.note.setObjectName("hint")
         self.note.setWordWrap(True)
         v.addWidget(self.note)
-        self.pitch = Pitch()
-        self.pitch.setFixedHeight(260)
+        self.pitch = LeagueFormationPitch() if league_preview else Pitch()
+        if not league_preview:
+            self.pitch.setFixedHeight(260)
         v.addWidget(self.pitch)
         self.combo.currentIndexChanged.connect(self.redraw)
         self.redraw()

@@ -3,8 +3,8 @@ dash for the game's clubs in a league of yours -- Zamora, Deportivo Tachira in t
 as the world holds only the crests Build drew). Looked for as the game does: in the folders
 sider.ini switches on (a crest pack first), then in the game's own .cpk files (download, then
 Data, newest first). What comes out of a .cpk is kept in %APPDATA%\FL26ModStudio\cache\crests,
-so it is read once. Country flags share the archive indexes and use a separate image cache."""
-import glob, hashlib, io, os, re, threading
+so it is read once. Country flags and league logos share the archive indexes and use separate image caches."""
+import glob, hashlib, io, os, re, struct, threading, zlib
 
 from . import filecache
 
@@ -15,6 +15,8 @@ CACHE = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "FL26Mo
 _toc, _lock = {}, threading.Lock()
 _flag_lock = threading.Lock()
 FLAG_CACHE = os.path.join(os.path.dirname(CACHE), "flags")
+LEAGUE_LOGO_CACHE = os.path.join(os.path.dirname(CACHE), "league_logos")
+_league_logo_lock = threading.Lock()
 PORTRAIT_CACHE = os.path.join(os.path.dirname(CACHE), "portraits")
 _portrait_lock = threading.Lock()
 
@@ -81,18 +83,22 @@ def crest(game, tid, cache=CACHE):
     return None
 
 
-def player_portrait(game, pid, cache=PORTRAIT_CACHE):
-    """Find a player's loose or packed DDS portrait using the existing archive indexes."""
+PLAYER_PORTRAIT = "common/render/symbol/player/"
+
+
+def player_portrait(game, pid, cache=PORTRAIT_CACHE, *, read=None):
+    """Find a player's loose or packed portrait. A reader can skip invalid images."""
     folder = getattr(game, "folder", "") or ""
     if not folder or not os.path.isdir(folder):
         return None
-    entry = "common/render/symbol/player/%d.dds" % int(pid)
+    read = read or (lambda path: path)
+    entry = f"{PLAYER_PORTRAIT}{int(pid)}.dds"
     parts = entry.split("/")
     sider = getattr(game, "sider_dir", "") or ""
     for root in (_roots(sider) if sider else []) + [folder]:
         path = os.path.join(root, *parts)
-        if os.path.isfile(path):
-            return path
+        if os.path.isfile(path) and (image := read(path)):
+            return image
     for archive in _cpks(folder):
         if entry not in _names(archive):
             continue
@@ -103,10 +109,13 @@ def player_portrait(game, pid, cache=PORTRAIT_CACHE):
             if not os.path.isfile(path):
                 import cpkread
                 try:
-                    cpkread.extract(archive, destination, [entry])
+                    index = filecache.by_files("player-portrait-index", [archive],
+                                               lambda: cpkread.file_index(archive, PLAYER_PORTRAIT))
+                    cpkread.extract(archive, destination, [entry], index=index)
                 except (OSError, ValueError, KeyError, IndexError):
-                    return None
-        return path if os.path.isfile(path) else None
+                    continue
+        if os.path.isfile(path) and (image := read(path)):
+            return image
     return None
 
 
@@ -115,26 +124,79 @@ def _flag_rels(fid):
             for size in ("", "_l", "_ll") for ident in dict.fromkeys(("%03d" % fid, str(fid)))]
 
 
-def _flag_preview(path):
+def _image_preview(path, size, cache_key, *, opener=None):
     """Small transparent PNG for a GUI icon. This can be decoded off the GUI thread."""
     from PIL import Image
 
     def read():
-        with Image.open(path) as source:
+        with (opener or Image.open)(path) as source:
             image = source.convert("RGBA")
             bounds = image.getchannel("A").getbbox()
             if not bounds:
                 return None
             image = image.crop(bounds)
-            image.thumbnail((48, 32), Image.Resampling.LANCZOS)
+            image.thumbnail(size, Image.Resampling.LANCZOS)
             data = io.BytesIO()
             image.save(data, "PNG")
             return data.getvalue()
 
     try:
-        return filecache.by_files("game-flag-preview", [path], read) if os.path.isfile(path) else None
+        if not os.path.isfile(path):
+            return None
+        return filecache.by_files(cache_key, [path], read) if cache_key else read()
     except (OSError, ValueError, Image.DecompressionBombError):
         return None
+
+
+def portrait_preview(path):
+    """The original game's minifaces may wrap a DDS texture in WESYS compression."""
+    from PIL import Image
+    import pesdb
+
+    def open_portrait(filename):
+        with open(filename, "rb") as source:
+            if source.read(8)[3:] == b"WESYS":
+                source.seek(0)
+                try:
+                    return Image.open(io.BytesIO(pesdb.wesys_unpack(source.read())))
+                except (AssertionError, struct.error, zlib.error) as exc:
+                    raise ValueError("Invalid wrapped portrait") from exc
+        return Image.open(filename)
+
+    return _image_preview(path, (46, 46), None, opener=open_portrait) if path else None
+
+
+def _flag_preview(path):
+    return _image_preview(path, (48, 32), "game-flag-preview")
+
+
+def _league_logo_preview(path):
+    return _image_preview(path, (64, 64), "game-league-logo-preview")
+
+
+def league_logos(game, cids, cache=LEAGUE_LOGO_CACHE):
+    """Read a batch of original competition emblems off the GUI thread."""
+    from mkemblems import VARIANTS
+
+    folder = getattr(game, "folder", "")
+    if not folder:
+        return {}
+    sider = getattr(game, "sider_dir", "")
+    roots = [root for root in (_roots(sider) if sider else [])
+             if not os.path.isfile(os.path.join(root, "leaguebuilder-plan.json"))]
+    roots.append(folder)
+    pictures, missing = {}, {}
+    suffixes = [suffix for suffix, _size in VARIANTS] + ["", "_b", "_w"]
+    for cid in cids:
+        rels = [f"common/render/symbol/emblemLc/emb_{cid:04d}{suffix}.png" for suffix in suffixes]
+        photo = next((image for root in roots for rel in rels
+                      if (image := _league_logo_preview(os.path.join(root, rel)))), None)
+        if photo:
+            pictures[cid] = photo
+        else:
+            missing[cid] = rels
+    pictures.update(_packed_previews(folder, missing, cache, _league_logo_lock, _league_logo_preview))
+    return pictures
 
 
 def country_flags(game, base, countries, world="", custom=None, cache=FLAG_CACHE, *, include_world=True):
@@ -182,18 +244,24 @@ def country_flags(game, base, countries, world="", custom=None, cache=FLAG_CACHE
             pictures[name] = photo
         else:
             missing[name] = rels
+    pictures.update(_packed_previews(folder, missing, cache, _flag_lock, _flag_preview))
+    return pictures
+
+
+def _packed_previews(folder, missing, cache, lock, preview):
+    """Read at most one batch per archive, sharing the cached TOCs with club crests."""
+    pictures = {}
     if not missing or not folder or not os.path.isdir(folder):
         return pictures
 
     archives = _cpks(folder)
     identity = repr((os.path.normcase(os.path.abspath(folder)), archives, filecache.stamps(archives)))
     destination = os.path.join(cache, hashlib.sha256(identity.encode()).hexdigest()[:20])
-    # One extraction per archive for the whole batch. Reuse the crest loader's cached TOCs.
-    with _flag_lock:
+    with lock:
         def read_missing():
             for name, rels in list(missing.items()):
                 image = next((data for rel in rels
-                              if (data := _flag_preview(os.path.join(destination, *rel.split("/"))))), None)
+                              if (data := preview(os.path.join(destination, *rel.split("/"))))), None)
                 if image:
                     pictures[name] = image
                     del missing[name]

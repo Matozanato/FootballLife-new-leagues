@@ -354,7 +354,7 @@ INFORMATION = {
 }
 
 
-def information(c, recipe, plan=None):
+def information(c, recipe, plan=None, *, native_limits=True):
     supercup = c.information in ("native-super", "recopa", "caf-super")
     status = _("Depends on configured places. Check the current plan to see whether it is generated.")
     concacaf_info = concacaf_information(c.number) if c.confederation == 6 and c.storage == "generated" else None
@@ -370,7 +370,7 @@ def information(c, recipe, plan=None):
         format_text, status, qualification = concacaf_info
     else:
         format_text = INFORMATION[c.information](c, recipe)
-    if c.information in ("native", "native-super", "afc-elite") and c.native_stages:
+    if native_limits and c.information in ("native", "native-super", "afc-elite") and c.native_stages:
         kinds = {1: _("Qualifying"), 2: _("Group stage"), 3: _("Knockout")}
         source = "; ".join(_("%s: table limit %d clubs (regulation %d)") %
                            (kinds.get(kind, _("Stage")), count, rid)
@@ -424,6 +424,39 @@ def information(c, recipe, plan=None):
     return details
 
 
+class PreviewPlayerValidation:
+    """Reuse player validation within one unchanged project revision.
+
+    Qualification drafts share the player data. External artwork can change
+    independently, so check it again before reusing any cached errors.
+    """
+    def __init__(self):
+        self.assets = {}
+        self.problems = None
+        self.inputs = None
+
+    def check(self, recipe):
+        import lbplayers
+
+        inputs = (id(recipe.get("players")), B.squad_of(recipe),
+                  tuple((league["name"], league.get("clubs", 0)) for league in recipe["leagues"]))
+        if self.inputs == inputs and all(
+                tuple(lbplayers.check_player_asset(*asset)) == previous
+                for asset, previous in self.assets.items()):
+            return self.problems
+        assets = {}
+
+        def check_asset(kind, path):
+            key = kind, path
+            if key not in assets:
+                assets[key] = tuple(lbplayers.check_player_asset(kind, path))
+            return assets[key]
+
+        problems = tuple(lbplayers.check(recipe, asset_check=check_asset))
+        self.inputs, self.assets, self.problems = inputs, assets, problems
+        return problems
+
+
 def plan_summary(recipe, base, fl27=False, *, plan_recipe=None):
     """Use the actual builder on demand, retaining only a tiny display summary."""
     try:
@@ -436,7 +469,9 @@ def plan_summary(recipe, base, fl27=False, *, plan_recipe=None):
             cups[-13] = {"participants": 10, "groups": 2}
         summary = {"cups": cups,
                    "concacaf_access": (plan.get("concacaf_integration") or {}).get("access", {}),
-                   "uefa_rounds": sorted(B.qual_rounds(plan))}
+                   "uefa_rounds": sorted(B.qual_rounds(plan)),
+                   "warnings": [note for note in (plan.get("skipped") or ())
+                                if not note.startswith("CONCACAF: omitting ")]}
         if fl27:
             # Fit no rows: inspect the composed access list without changing
             # any accepted, transferred or overflowing domestic destinations.

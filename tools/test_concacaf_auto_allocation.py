@@ -124,14 +124,13 @@ class AutomaticAccess(unittest.TestCase):
         # The builder resolves both to one MLS source, as in the stock FL27 tables.
         picker = (*T.NATIVES, Q.Source("game", "166", "MLS First Round", "USA", 6, 30),
                   Q.Source("game", "51", "MLS annual", "USA", 6, 30))
-        def summary(recipe, base):
+        def summary(recipe, base, **_kwargs):
             return {"concacaf_access": self.plan(recipe, base)["concacaf_integration"]["access"]}
         def check(editor, expected):
             q = editor.qualification
             q._overview_plan.stop()
             q.check_overview_plan()
-            overview = {q.summary.topLevelItem(i).text(0): q.summary.topLevelItem(i).text(1)
-                        for i in range(q.summary.topLevelItemCount())}
+            overview = {row.name: row.places for row in q.summary.rows}
             self.assertEqual([overview[C.NAME + stage] for stage in (" (Round of 16)", " (Round One)")], expected)
         with patch.object(Q, "metadata", return_value=(picker, T.ASSOCIATIONS, T.CONF)), \
                 patch.object(UI, "run_job", side_effect=T.inline), \
@@ -155,6 +154,146 @@ class AutomaticAccess(unittest.TestCase):
             self.assertTrue(page.project.redo())
             check(T.editor(page), ["1 / 2", "13 / 13"])
             page.close()
+
+    def test_rapid_position_edits_refresh_once_and_reject_stale_plan(self):
+        from PySide6.QtTest import QTest
+
+        recipe = T.data()
+        recipe["leagues"].extend(dict(name=f"North {i}", clubs=16, country="Canada")
+                                 for i in range(40))
+        recipe["concacaf"] = {"version": 3, "champions_access": {
+            "round_one": [{"source": "North", "rank": 1}]}}
+        pending = []
+        with patch.object(Q, "metadata", return_value=(T.NATIVES, T.ASSOCIATIONS, T.CONF)), \
+                patch.object(UI, "run_job", side_effect=T.inline), \
+                patch.object(A.B, "game_tops", return_value=[]), patch.object(A.B, "game_competitions", return_value=[]), \
+                patch("modstudio.pages.continental.run_job", side_effect=lambda job, done, fail: pending.append(done)):
+            app, page, editor, q = T.page_for(recipe, 6)
+            self.addCleanup(page.deleteLater)
+            self.addCleanup(page.close)
+            self.addCleanup(q._overview_plan.stop)
+            saved = deepcopy(app.project.recipe)
+            table = T.choose(q, "league", "North")
+            overview_row = q.summary.panels[C.TARGET]
+            position = table.table.cellWidget(0, 0)
+            self.assertTrue(q.list.currentItem().text(0).endswith("●"))
+            q.check_overview_plan()
+            self.assertEqual(len(pending), 1)
+            with patch.object(q, "refresh_summary", wraps=q.refresh_summary) as refresh, \
+                    patch.object(C, "integration_draft", wraps=C.integration_draft) as normalize:
+                for rank in range(2, 8):
+                    position.setValue(rank)
+                    self.assertEqual(refresh.call_count, rank - 1)
+                # Includes composing the old/new draft previews. Work must be independent
+                # of the forty other sources in the tree.
+                self.assertLessEqual(normalize.call_count, 4 * refresh.call_count)
+            self.assertIs(q.summary.panels[C.TARGET], overview_row)
+            self.assertEqual(app.project.recipe, saved)
+            self.assertTrue(editor.dirty_keys())
+            pending.pop()({"error": "stale planner result"})
+            self.assertIsNone(editor._plan)
+            self.assertNotIn("stale planner result", q.warning.text())
+            QTest.qWait(400)
+            self.assertEqual(len(pending), 1)
+            pending.pop()({"error": "current planner result"})
+            self.assertIn("current planner result", q.warning.text())
+            T.choose(q, "league", "North 0")
+            self.assertFalse(q.list.currentItem().text(0).endswith("●"))
+            editor.tabs.setCurrentIndex(0)
+            editor.tabs.setCurrentIndex(1)
+            table = T.choose(q, "league", "North")
+            self.assertEqual(table.places(), [[7, C.TARGET]])
+            self.assertTrue(q.list.currentItem().text(0).endswith("●"))
+            table.remove_row(table.table.cellWidget(0, 2))
+            self.assertFalse(q.list.currentItem().text(0).endswith("●"))
+            T.discard(page)
+            replacement = T.editor(page).qualification
+            self.addCleanup(replacement._overview_plan.stop)
+            restored = T.choose(replacement, "league", "North")
+            self.assertEqual(restored.places(), [[1, C.TARGET]])
+            page.hide()
+            replacement.check_overview_plan()
+            self.assertFalse(replacement._overview_plan.isActive())
+            self.assertEqual(pending, [])
+
+    def test_modern_position_edits_skip_preliminary_widgets(self):
+        recipe = T.data()
+        recipe["concacaf"] = {"version": 3, "champions_access": {
+            "round_one": [{"source": "North", "rank": 1}]}}
+        with patch.object(Q, "metadata", return_value=(T.NATIVES, T.ASSOCIATIONS, T.CONF)), \
+                patch.object(UI, "run_job", side_effect=T.inline), patch.object(UI, "game_is_27", return_value=True), \
+                patch.object(A.B, "game_tops", return_value=[]), patch.object(A.B, "game_competitions", return_value=[]):
+            _, page, _, q = T.page_for(recipe, 6)
+            self.addCleanup(page.close)
+            self.addCleanup(q._overview_plan.stop)
+            table = T.choose(q, "league", "North")
+            self.assertTrue(q.pre_box.isHidden())
+            with patch.object(q, "mount_pre", wraps=q.mount_pre) as mount, \
+                    patch.object(q, "resize_table", wraps=q.resize_table) as resize:
+                table.table.cellWidget(0, 0).setValue(2)
+                resize.assert_not_called()
+                table.add()
+                table.remove_row(table.table.cellWidget(1, 2))
+                self.assertEqual(resize.call_count, 2)
+                mount.assert_not_called()
+            self.assertEqual(q.pre_list.count(), 0)
+
+    def test_overview_reuses_validation_but_explicit_check_and_project_changes_do_not(self):
+        import lbplayers
+
+        recipe = T.data()
+        recipe["players"] = {"10": {"edits": {"11": {"Age": "21"}}}}
+        def summary(current, base, *, plan_recipe=None):
+            if plan_recipe is None:
+                lbplayers.check(current)
+            else:
+                plan_recipe(current)
+            return {"cups": {}}
+
+        def plan(current, base, *, player_check):
+            player_check(current)
+
+        with patch.object(Q, "metadata", return_value=(T.NATIVES, T.ASSOCIATIONS, T.CONF)), \
+                patch.object(UI, "run_job", side_effect=T.inline), \
+                patch.object(A.B, "game_tops", return_value=[]), patch.object(A.B, "game_competitions", return_value=[]), \
+                patch("modstudio.pages.continental.run_job", side_effect=T.inline), \
+                patch.object(Catalog, "plan_summary", side_effect=summary), patch.object(A.B, "plan", side_effect=plan), \
+                patch.object(lbplayers, "check", wraps=lbplayers.check) as validate:
+            app, page, editor, q = T.page_for(recipe, 6)
+            self.addCleanup(page.close)
+            self.addCleanup(q._overview_plan.stop)
+            editor.request_plan(overview=True)
+            editor.set_qualification(("qualification", "concacaf", "round_one"),
+                                     (True, [{"source": "North", "rank": 2}]))
+            editor.request_plan(overview=True)
+            self.assertEqual(validate.call_count, 1)
+            editor.request_plan()
+            self.assertEqual(validate.call_count, 2)
+            app.project.recipe["players"]["10"]["edits"]["11"]["Age"] = "invalid"
+            app.project.changed.emit()
+            self.assertIsNone(editor._player_validation)
+            editor.request_plan(overview=True)
+            self.assertEqual(validate.call_count, 3)
+            self.assertIn("invalid", editor._player_validation[1].problems[0])
+
+    def test_cached_player_validation_rechecks_external_assets(self):
+        from pathlib import Path
+        import lbplayers
+
+        with tempfile.TemporaryDirectory() as directory:
+            picture = Path(directory) / "portrait.png"
+            recipe = {"leagues": [], "players": {"10": {"edits": {"11": {"portrait": str(picture)}}}}}
+            cache = Catalog.PreviewPlayerValidation()
+            with patch.object(lbplayers, "check", wraps=lbplayers.check) as validate:
+                missing = cache.check(recipe)
+                self.assertIn("no file", missing[0])
+                self.assertEqual(cache.check(recipe), missing)
+                self.assertEqual(validate.call_count, 1)
+                picture.touch()
+                self.assertEqual(cache.check(recipe), ())
+                picture.unlink()
+                self.assertEqual(cache.check(recipe), missing)
+                self.assertEqual(validate.call_count, 3)
 
     def test_standard_qt_draft_flow(self):
         recipe = T.data()

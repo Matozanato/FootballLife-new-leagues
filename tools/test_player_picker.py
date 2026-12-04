@@ -123,13 +123,17 @@ class PickerTests(unittest.TestCase):
 
     def test_all_filters_use_known_ids_and_reset(self):
         d = self.dialog()
+        self.assertIsNone(d.nat.currentData())
+        self.assertTrue(d.nat.itemIcon(d.nat.currentIndex()).isNull())
         d.nat.showPopup()
+        self.assertIsNone(d.nat.panel.matches[0].key)
         d.nat.panel.search.setText("south korea")
         self.assertEqual([choice.key for choice in d.nat.panel.matches], [2])
         d.nat.panel.choose_current()
         d.fill()
         self.assertEqual(self.visible(d), ["12"])
         d.reset.click()
+        self.assertIsNone(d.nat.currentData())
         d.club.setCurrentIndex(d.club.findData("World League/0"))
         d.fill()
         self.assertCountEqual(self.visible(d), ["13", "World League/0/0"])

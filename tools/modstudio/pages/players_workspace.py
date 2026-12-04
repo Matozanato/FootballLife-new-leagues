@@ -8,6 +8,21 @@ from .. import theme
 from ..ui import section
 
 
+PLAYER_INFO_GROUPS = (
+    ("Position & performance", ("Registered Position", "Rating", "Form", "Playing Style")),
+    ("Personal information", ("Nationality", "Age", "Height (cm)", "Weight (kg)")),
+    ("Foot & fitness", ("Stronger Foot", "Weak Foot Usage", "Weak Foot Accuracy", "Injury Resistance")),
+)
+
+
+def ability_heading(title):
+    heading = section(title)
+    heading.setObjectName("section_o")
+    heading.setContentsMargins(0, 0, 0, 4)
+    heading.setStyleSheet("border-bottom: 1px solid " + theme.BORDER)
+    return heading
+
+
 def rating_colour(value):
     if value >= 90:
         return "#72D6AD"

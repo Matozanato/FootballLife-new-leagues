@@ -9,7 +9,7 @@ from .. import theme, roots as R, worlds as WL
 from ..i18n import _
 from ..siderini import norm, root_path
 from ..ui import Page, section, hint, ask, run_job, pick_dir, row, error, can_write, denied, save_switch, save_note
-from ..ui import shown_world
+from ..ui import shown_world, suppress_cell_highlight
 
 WORLD_PREFIX = "_fl26"
 
@@ -185,6 +185,7 @@ class Roots(Page):
         rv.addSpacing(8)
         rv.addWidget(section("Overrides"))
         self.i_conf = QTreeWidget()
+        suppress_cell_highlight(self.i_conf)
         self.i_conf.setHeaderLabels([_("File"), _("Winner")])
         self.i_conf.setRootIsDecorated(False)
         self.i_conf.setColumnWidth(0, 260)

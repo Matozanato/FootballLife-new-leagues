@@ -10,7 +10,7 @@ The page in this process (QT_QPA_PLATFORM=offscreen), a Project with no tables, 
 No game.
 """
 import os, shutil, sys, tempfile, time, types
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -73,9 +73,10 @@ def main():
             calls["crests"] += 1
             return real_crests(*a, **k)
         page.fill_places, page.show_crests = places, crests
-        names = lambda: [page.tree.topLevelItem(i).child(j).data(0, PL.ROLE)[2]
-                         for i in range(page.tree.topLevelItemCount())
-                         for j in range(page.tree.topLevelItem(i).childCount())]
+        def names():
+            return [h.child(j).data(0, PL.ROLE)[2] for i in range(page.tree.topLevelItemCount())
+                    for h in [page.tree.topLevelItem(i)] for j in range(h.childCount())]
+
         ok("three leagues of ours in the list", sorted(names()) == ["Primera Dos", "Primera Uno", "Segunda Tres"])
         cur = page.current()[2]
         for i in range(1, len("primera") + 1):
@@ -127,7 +128,8 @@ def main():
                       (13, 103, "MLS First Round", [])]
         p.game_confeds = {101: 4, 102: 4, 103: 6}
         p.edits("leagues")["12"] = {"name": "Liga Profesional"}
-        p.recipe["league_order"] = ["oTorneo Federal", "oPrimera Dos", "g102", "g101"]
+        p.parent_tiers = {11: 1, 12: 2, 13: 1}
+        p.recipe["leagues"][3]["above"] = 12
         p.game_other = [1]
 
         def groups():
@@ -146,7 +148,21 @@ def main():
         game_countries = {11: "Argentina", 12: "Argentina", 13: "Usa"}
         with patch("leaguebuilder.game_info", return_value={}), patch(
                 "leaguebuilder.game_league_countries", return_value=game_countries) as countries:
+            recipe_leagues = list(p.recipe["leagues"])
             page.filter.button(0).click()
+            south_america = groups()[4]
+            rows = [south_america.child(i) for i in range(south_america.childCount())]
+            ok("the sidebar has only league rows under its continent headers",
+               all(h.child(j).data(0, PL.ROLE) and h.child(j).childCount() == 0
+                   for h in groups().values() for j in range(h.childCount())))
+            ok("original and added leagues are in division order",
+               [row.data(0, PL.ROLE)[0] for row in rows] == ["g101", "g102", "oTorneo Federal"])
+            ok("compact division indicators retain the source tags",
+               [row.text(1) for row in rows] == ["D1 \u00b7 game", "D2 \u00b7 changed", "D3 \u00b7 ours"])
+            ok("display sorting leaves recipe order intact",
+               p.recipe["leagues"] == recipe_leagues and not p.recipe.get("league_order"))
+            p.recipe["league_order"] = ["oTorneo Federal", "oPrimera Dos", "g102", "g101"]
+            page.fill(places=False)
             ok("all continent groups start expanded", all(h.isExpanded() for h in groups().values()))
             page.show_key("oPrimera Dos")
             click_indicator(groups()[2])
@@ -159,7 +175,7 @@ def main():
             click_indicator(groups()[4])
             ok("the indicator expands its own continent", groups()[4].isExpanded() and not groups()[2].isExpanded())
             click_indicator(groups()[4])
-            ok("an unfiltered list with saved order does not read country metadata", countries.call_count == 0)
+            ok("the country map is loaded once for grouping", countries.call_count == 1)
 
             search("  ArGeNtInA  ")
             ok("a country search finds custom, renamed and original leagues in saved order",
@@ -200,16 +216,23 @@ def main():
             page.search.clear()
             ok("results still displayed while clear-search debounce is pending",
                names() == ["Torneo Federal", "Liga Profesional", "Primera División"])
-            # The drop handler reorders the children before invoking save_order.
             argentina = groups()[4]
-            argentina.insertChild(0, argentina.takeChild(1))
-            with patch.object(p, "touch"):
-                page.save_order()
+            page.tree.setCurrentItem(argentina.child(1))
+            drop = Mock()
+            with patch.object(page.tree, "dropIndicatorPosition", return_value=PL.QAbstractItemView.AboveItem):
+                with patch.object(page.tree, "itemAt", return_value=argentina.child(0)), patch.object(p, "touch"):
+                    page.tree.dropEvent(drop)
+            ok("dragging between leagues in the same continent succeeds",
+               drop.accept.call_count == 1 and argentina.child(0).data(0, PL.ROLE)[0] == "g102")
             ok("saving a move with clear pending preserves hidden keys in their positions",
                p.recipe["league_order"] == reordered)
             settle(qa, 0.35)
             ok("the reordered leagues are displayed after clearing search",
                groups()[4].child(0).data(0, PL.ROLE)[0] == "g102")
+            page.tree.setCurrentItem(groups()[4].child(0))
+            with patch.object(page.tree, "dropIndicatorPosition", return_value=PL.QAbstractItemView.AboveItem), \
+                    patch.object(page.tree, "itemAt", return_value=groups()[2].child(0)):
+                ok("dragging across continents is rejected", not page.tree._ok(Mock()))
             for group in groups().values():
                 group.setExpanded(False)
             search("nothing matches this")

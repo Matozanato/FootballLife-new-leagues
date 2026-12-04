@@ -7,12 +7,14 @@ import unittest
 from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-from PySide6.QtCore import QPoint, QPointF, Qt, QMimeData
+from PySide6.QtCore import QEvent, QPoint, QPointF, Qt, QMimeData, QThreadPool
 from PySide6.QtGui import QDropEvent, QFontDatabase, QImage
 from PySide6.QtTest import QTest
+from time import monotonic, sleep
 from PySide6.QtWidgets import QApplication, QMenu, QScrollArea
 
 from modstudio import app as studio, gamecrest, i18n, theme
+from modstudio import player_artwork
 from modstudio.pages import builder as clubs, players as UI
 from modstudio.pages.players_workspace import position_colour, rating_colour
 from modstudio.project import Project
@@ -28,6 +30,7 @@ class PlayerWorkspaceTests(unittest.TestCase):
             {"name": "First league", "country": "England", "clubs": 2, "club_names": ["Town", "City"]},
             {"name": "Second league", "country": "Chile", "clubs": 1, "club_names": ["Athletic"]},
         ]
+        self.project.confeds.update(England=2, Chile=4)
         self.project.game_cl = {91: ("Original club", "ORG"), 92: ("Loose club", "LOO")}
         self.project.game_lgs = [(7, 100, "Original league", [91])]
         self.rows = []
@@ -44,14 +47,27 @@ class PlayerWorkspaceTests(unittest.TestCase):
                                    settings={}, pages=self.pages, page=self.pages.get,
                                    open_page=lambda _: None, say=lambda *_: None)
 
-    def page(self, app=None, width=1120, height=620):
+    def page(self, app=None, width=1120, height=620, *, initial_league=("new", "First league")):
         page = UI.Players(app or self.app)
-        self.addCleanup(page.close)
+        self.addCleanup(self.dispose_page, page)
         page.resize(width, height)
         page.show()
         page.fill_leagues()
+        if initial_league is not None:
+            index = page.lg.findData(initial_league)
+            if index >= 0:
+                page.lg.setCurrentIndex(index)
         qa.processEvents()
         return page
+
+    def dispose_page(self, page):
+        # Closing a standalone test widget only hides it. Destroy its queued
+        # timers, then let already submitted artwork jobs finish before the next mock.
+        page.close()
+        page.deleteLater()
+        qa.sendPostedEvents(page, QEvent.DeferredDelete.value)
+        self.assertTrue(QThreadPool.globalInstance().waitForDone(5000), "Players fixture jobs did not finish")
+        qa.processEvents()
 
     @staticmethod
     def item(page, key):
@@ -225,6 +241,10 @@ class PlayerWorkspaceTests(unittest.TestCase):
             picture.fill(Qt.green)
             self.assertTrue(picture.save(path))
             page.set_portrait(path)
+            deadline = monotonic() + 3
+            while page.player_portrait.pixmap().isNull() and monotonic() < deadline:
+                qa.processEvents()
+                sleep(0.01)
             self.assertFalse(page.player_portrait.pixmap().isNull())
 
     def test_edit_club_keeps_legacy_manager_portrait_and_undo_all_clears_it(self):
@@ -265,7 +285,7 @@ class PlayerWorkspaceTests(unittest.TestCase):
             page.set_workspace_mode(1)
             restarted = SimpleNamespace(**{**vars(self.app), "settings": studio.load_settings(),
                                            "save_settings": lambda: None})
-            reopened = self.page(restarted)
+            reopened = self.page(restarted, initial_league=None)
             self.assertEqual(reopened.workspace.currentIndex(), 1)
             self.assertEqual(reopened.lg.currentData(), ("new", "First league"))
             self.assertEqual(reopened.club, "First league/1")
@@ -304,12 +324,13 @@ class PlayerWorkspaceTests(unittest.TestCase):
             game = SimpleNamespace(folder=str(root))
             entry = "common/render/symbol/player/550.dds"
 
-            def extract(_archive, destination, files):
+            def extract(_archive, destination, files, *, index):
                 path = Path(destination, *files[0].split("/"))
                 path.parent.mkdir(parents=True)
                 Image.new("RGBA", (32, 32), (20, 200, 40, 255)).save(path)
 
             with patch.object(gamecrest, "_names", return_value={entry}), \
+                    patch.object(cpkread, "file_index", return_value=(0, {})), \
                     patch.object(cpkread, "extract", side_effect=extract) as call:
                 cache = str(Path(tmp) / "cache")
                 first = gamecrest.player_portrait(game, 550, cache)
@@ -317,6 +338,58 @@ class PlayerWorkspaceTests(unittest.TestCase):
                 self.assertEqual(gamecrest.player_portrait(game, 550, cache), first)
                 self.assertIsNone(gamecrest.player_portrait(game, 551, cache))
                 call.assert_called_once()
+
+    def test_portrait_resolution_prefers_custom_then_installed_world(self):
+        from io import BytesIO
+        from PIL import Image
+        import pesdb
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            custom = root / "portrait.png"
+            installed = root / "World" / "common/render/symbol/player/550.dds"
+            installed.parent.mkdir(parents=True)
+            Image.new("RGB", (20, 20), "blue").save(custom)
+            texture = BytesIO()
+            Image.new("RGBA", (32, 32), "red").save(texture, format="DDS", pixel_format="DXT5")
+            installed.write_bytes(pesdb.wesys_pack(texture.getvalue()))
+            source = str(custom), "", 550
+            corrupt = str(root / "missing.png"), "", 550
+            game = SimpleNamespace(folder=tmp, livecpk_dir=tmp)
+            for request, colour in ((source, Qt.blue), (corrupt, Qt.red)):
+                image = player_artwork.portrait_image(game, "World", *request)
+                self.assertEqual(QImage.fromData(image).pixelColor(0, 0), colour)
+
+    def test_header_portrait_ignores_stale_results_and_keeps_squad_text_only(self):
+        page = self.page()
+        artwork = page.portraits
+        jobs = []
+        image = QImage(20, 20, QImage.Format_RGB32)
+        image.fill(Qt.red)
+        first = page.tree.topLevelItem(0)
+        height = page.tree.visualItemRect(first).height()
+        with TemporaryDirectory() as tmp, patch.object(player_artwork, "run_job", side_effect=lambda _job, done, _fail: jobs.append(done)):
+            path = Path(tmp) / "red.png"
+            self.assertTrue(image.save(str(path)))
+            artwork.select(pid=80)
+            artwork.load()
+            self.assertEqual(len(jobs), 1)
+            artwork.select(pid=90)
+            jobs.pop(0)(path.read_bytes())
+            self.assertTrue(page.player_portrait.pixmap().isNull())
+            artwork.load()
+            jobs.pop(0)(path.read_bytes())
+            self.assertEqual(page.player_portrait.pixmap().toImage().pixelColor(0, 0), Qt.red)
+            artwork.select(pid=91)
+            artwork.load()
+            jobs.pop(0)(None)
+            self.assertTrue(page.player_portrait.pixmap().isNull())
+            artwork.select(pid=90)
+            artwork.select(pid=91)
+            artwork.load()
+            self.assertFalse(jobs)
+            self.assertTrue(first.icon(2).isNull())
+            self.assertEqual(page.tree.visualItemRect(first).height(), height)
 
     def test_adaptive_editor_and_squad_at_two_window_sizes(self):
         self.addCleanup(i18n.set_language, "en")
