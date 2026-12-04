@@ -13,6 +13,7 @@ class LeagueArtwork:
         self.previews = {}
         self.waiting = {}
         self.loading = False
+        self.retired = False
 
     def preview(self, cid, size):
         image = self.images.get(cid)
@@ -24,6 +25,8 @@ class LeagueArtwork:
         return self.previews[key]
 
     def request(self, game, cids, owner, ready):
+        if self.retired:
+            return
         missing = set(cids).difference(self.images)
         if missing:
             self.waiting[owner] = missing, ready
@@ -32,9 +35,13 @@ class LeagueArtwork:
                 QTimer.singleShot(0, lambda: self.load(game))
 
     def load(self, game):
+        if self.retired:
+            return
         cids = set().union(*(ids for ids, _ready in self.waiting.values())).difference(self.images)
 
         def finished(images):
+            if self.retired:
+                return
             for cid in cids:
                 image = QPixmap()
                 if cid in images:
@@ -54,6 +61,17 @@ class LeagueArtwork:
 
 
 _artwork = {}
+
+
+def invalidate(game):
+    """Drop the decoded hits and misses when the game's data is reloaded."""
+    key = getattr(game, "folder", ""), getattr(game, "sider_dir", "")
+    old = _artwork.pop(key, None)
+    if old is not None:
+        old.retired = True
+        old.images.clear()
+        old.previews.clear()
+        old.waiting.clear()
 
 
 def for_game(game):

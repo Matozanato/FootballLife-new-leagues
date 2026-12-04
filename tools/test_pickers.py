@@ -358,6 +358,56 @@ class PickerTests(unittest.TestCase):
                 self.assertEqual(sidebar.game.logo.path, "author/missing.png")
                 self.assertEqual(edits["10"]["logo"], "author/missing.png")
 
+    def test_reload_invalidates_cached_original_artwork_and_misses(self):
+        from modstudio import league_artwork
+
+        with TemporaryDirectory() as folder:
+            game = SimpleNamespace(folder=folder, sider_dir="")
+            owner = QWidget()
+            self.addCleanup(owner.close)
+            archive = Path(folder) / "original.cpk"
+            archive.write_bytes(b"initial")
+
+            def picture(color):
+                image = QImage(24, 24, QImage.Format_RGB32)
+                image.fill(color)
+                path = Path(folder) / (color.name() + ".png")
+                self.assertTrue(image.save(str(path)))
+                return path.read_bytes()
+
+            initial, updated = picture(QColor(Qt.red)), picture(QColor(Qt.green))
+            completed = []
+            pending = []
+            with patch.object(league_artwork, "run_job", side_effect=lambda fn, done, _fail: pending.append((fn, done))):
+                old = league_artwork.for_game(game)
+                old.request(game, (101, 102), owner, lambda: completed.append("original"))
+                qa.processEvents()
+                pending.pop()[1]({101: initial})
+                self.assertIsNone(old.preview(102, 20))
+                old.request(game, (102,), owner, lambda: self.fail("cached miss was queried"))
+                old.request(game, (103,), owner, lambda: self.fail("retired result was delivered"))
+                qa.processEvents()
+                obsolete = pending.pop()[1]
+                archive.write_bytes(b"replacement")
+                project = Project(None)
+                project.app = SimpleNamespace(game=game)
+                from modstudio.pages.builder import B
+                with patch.object(project, "tables_dir", return_value=folder), \
+                        patch.object(project, "own_tables", return_value=folder), \
+                        patch.object(project, "_tables_of", return_value=folder), \
+                        patch.object(B, "KITS_FALLBACK", []), \
+                        patch.object(B, "base_dir", side_effect=B.BuildError("fixture has no tables")):
+                    project.load_tables()
+                current = league_artwork.for_game(game)
+                current.request(game, (101, 102), owner, lambda: completed.append("updated"))
+                qa.processEvents()
+                obsolete({103: initial})
+                pending.pop()[1]({101: updated, 102: updated})
+                self.assertEqual(completed, ["original", "updated"])
+                for cid in (101, 102):
+                    self.assertEqual(current.preview(cid, 20).toImage().pixelColor(10, 10), QColor(Qt.green))
+                self.assertIsNone(current.preview(103, 20))
+
     def test_compact_club_search_stays_scrollable_and_keeps_ids(self):
         picker = ClubPicker()
         self.host(picker)

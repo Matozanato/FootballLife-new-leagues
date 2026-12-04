@@ -290,6 +290,8 @@ class Project(QObject):
         self._names = None
         self._formation_reference_base = None
         self._formation_references = {}
+        from . import league_artwork
+        league_artwork.invalidate(getattr(self.app, "game", None))
         self.tables_changed.emit()
         return self.base
 
