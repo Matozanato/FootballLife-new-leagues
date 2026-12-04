@@ -1359,7 +1359,17 @@ class QualificationEditor(QWidget):
             if (recipe.get("concacaf") or {}).get("version") in (2, 3):
                 return out
         leagues = {league.get("name"): league for league in recipe.get("leagues", ())}
-        qualifying = Q.qualifying_cups(self.conf, True)
+        qualifying = set(Q.qualifying_cups(self.conf, True))
+        if self.conf == 6 and "concacaf" not in recipe:
+            # B547 (antonimus_, 03.12.): the generic CONCACAF cup's Preliminary round marks are
+            # marks too; Clear all left them
+            qualifying.add(B.concacaf.TARGET)
+        if self.conf == 2:
+            # B549 (03.12.): the UEFA ranking's choices (Rank leagues) go with the places, or a game's
+            # league it took out stays without its UEFA places after Clear all
+            for k in Q.ROOTS:
+                if k in recipe:
+                    out[("qualification", "root", k)] = (False, None)
         roots = {"game": "game_europe", "association": "conmebol_associations"}
         for s in self.sources:
             if s.confederation != self.conf or s.invalid_link:
@@ -1371,7 +1381,7 @@ class QualificationEditor(QWidget):
                 out[s.draft_key] = want
             if s.kind == "league" and qualifying:
                 marks = league.get("europe_pre") or []
-                kept = Q.merge_preliminary(marks, [], Q.QUALIFYING_NAMES)
+                kept = Q.merge_preliminary(marks, [], set(Q.QUALIFYING_NAMES) | qualifying)
                 if marks != kept:
                     out[("qualification", "pre", s.key)] = (bool(kept), kept or None)
         return out
@@ -1383,7 +1393,7 @@ class QualificationEditor(QWidget):
         if not changes:
             return
         name = self.owner.confederation.currentText()
-        sources = {("league" if kind == "pre" else kind, key) for _, kind, key in changes if kind != "concacaf"}
+        sources = {("league" if kind == "pre" else kind, key) for _, kind, key in changes if kind not in ("concacaf", "root")}
         if any(kind == "concacaf" for _, kind, _key in changes):
             recipe = Q.QualificationView(self.recipe())
             sources.update((s.kind, s.key) for s in self.sources if s.confederation == 6 and Q.concacaf_rows(s, recipe))

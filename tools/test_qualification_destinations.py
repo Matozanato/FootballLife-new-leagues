@@ -254,6 +254,28 @@ class QualificationDestinationsTest(unittest.TestCase):
         invalid = {key: (True, [[11, 6]])}
         self.assertTrue(Q.validate_changes(recipe, Q.preview(recipe, invalid), invalid, q.sources))
 
+    def test_b547_clear_all_takes_the_generic_concacaf_marks(self):
+        app, _page, editor, q = self.page(6)
+        self.assertNotIn("concacaf", app.project.recipe)
+        changes = q.clear_changes()
+        self.assertIn(("qualification", "pre", "North"), changes)
+        editor.set_qualification_batch(changes)
+        self.assertFalse(Q.state(editor.preview(), ("qualification", "pre", "North"))[0][1])
+
+    def test_b549_clear_all_takes_the_uefa_ranking_choices(self):
+        recipe = data()
+        recipe.update(uefa_rank=["g:17"], uefa_suppressed=["g:17"], uefa_replaced=["g:18"])
+        app, page, editor, q = T.page_for(recipe, 2)
+        self.addCleanup(page.close)
+        changes = q.clear_changes()
+        for k in ("uefa_rank", "uefa_suppressed", "uefa_replaced"):
+            self.assertEqual(changes.get(("qualification", "root", k)), (False, None))
+        self.assertNotIn(("qualification", "root", "uefa_seed"), changes)     # not in the recipe
+        editor.set_qualification_batch(changes)
+        self.assertNotIn("uefa_suppressed", editor.preview())
+        _app, _page, _editor, caf = self.page(5)
+        self.assertFalse(any(key[1] == "root" for key in caf.clear_changes()))
+
     def test_translations_cover_new_destinations(self):
         try:
             for code, _ in i18n.LANGUAGES[1:]:
