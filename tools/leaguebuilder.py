@@ -5197,6 +5197,7 @@ def newlife_tids(leagues, base, pins=None, avoid=(), new_avoid=()):
     clash = id_mask_clash(have)
     rows = []
     catalog_seen = set()
+    seen_where = {}          # B576: the league and club that took a catalog id first
     native_clubs = {int.from_bytes(raw[o + W.T_ID:o + W.T_ID + 4], "little")
                     for o in range(0, len(raw), W.T_REC) if not raw[o + T_NATIONAL] & 0x80}
     known_pins = {Catalog.decimal(k) for k in (pins or {})}
@@ -5227,10 +5228,18 @@ def newlife_tids(leagues, base, pins=None, avoid=(), new_avoid=()):
                 continue
             if category:
                 if cid in catalog_seen:
-                    raise BuildError(f"Duplicate NewLife catalog club ID {cid} in this world.")
+                    # B576 (_jibibi01, beta 0.5.0): say which two leagues, or nobody finds them
+                    first = seen_where.get(cid, ("?", "?"))
+                    names = L.get("club_names") or []
+                    here = (L.get("name", "league"), names[k] if k < len(names) and names[k] else "club %d" % (k + 1))
+                    raise BuildError(f"Duplicate NewLife catalog club ID {cid} in this world: {first[1]} in "
+                                     f"{first[0]} and {here[1]} in {here[0]}. The same club can be in one league "
+                                     f"only: take it out of one of them (Leagues > Edit).")
                 if k in gc:
                     raise BuildError(f"NewLife catalog club ID {cid} also has a native club at its slot.")
                 catalog_seen.add(cid)
+                names = L.get("club_names") or []
+                seen_where[cid] = (L.get("name", "league"), names[k] if k < len(names) and names[k] else "club %d" % (k + 1))
                 if k < len(ids) and ids[k]:
                     explicit_world[cid] = ids[k]
             nl.append(cid)

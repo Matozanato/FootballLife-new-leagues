@@ -122,6 +122,14 @@ def main(base, official=None):
         assert B.newlife_tids(back["leagues"],base,back["newlife_ids"])[0][199999] == pins["199999"]
         for ids in ([98304,98304],[114687,200000],[400000],[81920],[True]):
             raises(B.BuildError, lambda: B.newlife_tids(fixture(ids)["leagues"],base))
+        # B576 (_jibibi01): the error names both leagues and both clubs
+        two = [{"name": "Liga Uno", "clubs": 2, "club_names": ["Alfa", "Beta"], "newlife": {"clubs": [98305, 98306]}},
+               {"name": "Liga Dos", "clubs": 2, "club_names": ["Gamma", "Beta B"], "newlife": {"clubs": [98307, 98306]}}]
+        try:
+            B.newlife_tids(two, base)
+            raise AssertionError("a catalog club in two leagues built")
+        except B.BuildError as e:
+            assert "Beta in Liga Uno and Beta B in Liga Dos" in str(e), str(e)
 
         swapped = root / "swapped"
         rows = [r for gid,cid in SWAPS.items() for r in (
