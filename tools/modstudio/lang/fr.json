@@ -1,5 +1,14 @@
 {
  "text": {
+  "Direct": "Directes",
+  "Preliminary": "Préliminaires",
+  "Configured": "Configurées",
+  "Check Competition Plan": "Vérifier le plan des compétitions",
+  "Validated with warnings": "Validé avec avertissements",
+  "Blocking validation error": "Erreur de validation bloquante",
+  "%s omitted from the plan": "%s est hors plan",
+  "World-wide plan check. UEFA also checks effective entry routes where supported.": "Vérifie le plan du monde entier. UEFA vérifie aussi les voies d’accès effectives si elles sont disponibles.",
+  "Configured places show the represented entry routes. Check the competition plan for the final field.": "Les places configurées correspondent aux voies d’accès affichées. Vérifiez le plan pour connaître le plateau final.",
   "Not checked": "Non vérifié",
   "Validated": "Validé",
   "Validation issues": "Problèmes de validation",

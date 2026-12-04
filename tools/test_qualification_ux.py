@@ -286,5 +286,10 @@ if __name__ == "__main__":
         counters_and_states()
         clear_confederation()
         splitter_drafts()
+        app, page, editor, q = T.page_for(conf=3)
+        ok("AFC native Elite and generated Champions League Two have distinct identities",
+           q.summary.identity(5)[0] == "game:afc" and q.summary.identity(8)[0] == "generated:8"
+           and len(q.summary.panels) == 3)
+        page.close()
         stable_proposals()
     print("test_qualification_ux: ok (%d)" % N)

@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QComboBox,
                               QListWidget, QListWidgetItem, QSplitter, QLineEdit, QLabel,
                               QScrollArea, QCheckBox, QPushButton, QSizePolicy,
                               QApplication, QDialog, QDialogButtonBox, QFrame, QLayout,
-                              QPlainTextEdit, QStyle)
+                              QStyle)
 
 import leaguebuilder as B
 from .. import apart, league_artwork, theme
@@ -227,7 +227,7 @@ class ContinentalEditor(QWidget):
         pending.setContentsMargins(0, 0, 0, 0)
         self.tabs.addTab(self.qualification_host, _("Qualification"))
         self.tabs.currentChanged.connect(self.qualification_tab)
-        self.check_plan = QPushButton(_("Check current competition plan"))
+        self.check_plan = QPushButton(_("Check Competition Plan"))
         self.check_plan.setObjectName("primary")
         self.check_plan.clicked.connect(lambda _checked: self.request_plan())
         self.plan_note = hint("")
@@ -236,10 +236,9 @@ class ContinentalEditor(QWidget):
         self.plan_icon = QLabel()
         self.plan_status = QLabel()
         self.plan_details = QPushButton()
-        self.plan_details.setFlat(True)
         self._plan_issues = []
         self.plan_details.clicked.connect(self.show_plan_details)
-        self.plan_controls = row(self.check_plan, self.plan_icon, self.plan_status, self.plan_details, stretch=False)
+        self.plan_controls = row(self.plan_icon, self.plan_status, self.plan_details, self.check_plan, stretch=False)
         self.set_plan_status("unchecked")
         self.tabs.setCornerWidget(self.plan_controls, Qt.TopRightCorner)
         self.confederation.currentIndexChanged.connect(self.show_confederation)
@@ -692,47 +691,93 @@ class ContinentalEditor(QWidget):
         self._player_validation = None
 
     def set_plan_status(self, state, note=""):
-        if state != "issues":
+        if state not in ("issues", "warnings"):
             self._plan_issues = []
         status = {
             "unchecked": (_("Not checked"), theme.SUBTLE, QStyle.SP_MessageBoxInformation),
             "checking": (_("Checking"), theme.ACCENT, QStyle.SP_BrowserReload),
             "validated": (_("Validated"), theme.GOOD, QStyle.SP_DialogApplyButton),
-            "issues": (_("Validation issues"), theme.WARN, QStyle.SP_MessageBoxWarning),
+            "issues": (_("Validation issues"), theme.DANGER, QStyle.SP_MessageBoxCritical),
+            "warnings": (_("Validated with warnings"), theme.WARN, QStyle.SP_MessageBoxWarning),
         }
         text, color, graphic = status[state]
         icon = self.style().standardIcon(graphic)
         self.plan_note.setText(note)
-        self.check_plan.setToolTip(note)
+        scope = _("World-wide plan check. UEFA also checks effective entry routes where supported.")
+        self.check_plan.setToolTip(scope + ("\n" + note if note else ""))
         self.plan_icon.setPixmap(icon.pixmap(14))
         self.plan_icon.show()
         self.plan_status.setText(text)
-        self.plan_status.setToolTip(note)
+        self.plan_status.setToolTip(self.check_plan.toolTip())
         self.plan_status.setStyleSheet("color: %s;" % color)
         self.plan_details.setText(_("View Details"))
-        self.plan_details.setVisible(state == "issues")
+        self.plan_details.setVisible(state in ("issues", "warnings"))
 
     def show_plan_details(self):
         if not self._plan_issues:
             return
-        report = "\n\n".join(self._plan_issues)
+        from .qualification_presentation import AllocationBar
+
+        scope = _("World-wide plan check. UEFA also checks effective entry routes where supported.")
+        summary = self.plan_status.text()
+        report = [summary, scope]
         dialog = QDialog(self)
         dialog.setWindowTitle(_("Competition plan diagnostics"))
         layout = QVBoxLayout(dialog)
-        text = QPlainTextEdit(report)
-        text.setReadOnly(True)
-        text.setAccessibleName(_("Competition plan diagnostics"))
-        layout.addWidget(text)
+        heading = self.section_heading(summary)
+        heading.setStyleSheet("color: %s;" % (theme.DANGER if summary == _("Validation issues") else theme.WARN))
+        layout.addWidget(heading)
+        layout.addWidget(hint(scope))
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
+        content = QWidget()
+        body = QVBoxLayout(content)
+        body.setContentsMargins(0, 0, 4, 0)
+        previous = None
+        for group, title, notes, allocations in sorted(self._plan_issues, key=lambda issue: issue[0]):
+            if group != previous:
+                body.addWidget(self.section_heading(group))
+                report.append(group)
+                previous = group
+            panel = QFrame()
+            panel.setStyleSheet("QFrame#planDiagnostic { background: %s; border: 1px solid %s; }"
+                                % (theme.PANEL, theme.BORDER))
+            panel.setObjectName("planDiagnostic")
+            card = QVBoxLayout(panel)
+            card.setContentsMargins(7, 5, 7, 5)
+            card.setSpacing(3)
+            card.addWidget(self.section_heading(title))
+            lines = []
+            for stage, assigned, required in allocations:
+                line = stage + ": " + self.assigned(assigned, required)
+                lines.append(line)
+                card.addWidget(hint(line))
+                if required:
+                    color = theme.GOOD if assigned == required else theme.WARN if assigned < required else theme.DANGER
+                    card.addWidget(AllocationBar([(min(assigned / required, 1), color)]))
+            for note in notes:
+                label = hint(note)
+                label.setTextFormat(Qt.PlainText)
+                label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+                card.addWidget(label)
+            report.append("\n".join([title, *lines, *notes]))
+            body.addWidget(panel)
+        body.addStretch(1)
+        scroll.setWidget(content)
+        layout.addWidget(scroll)
         actions = QDialogButtonBox(QDialogButtonBox.Close)
         copy_report = actions.addButton(_("Copy Report"), QDialogButtonBox.ActionRole)
-        copy_report.clicked.connect(lambda: QApplication.clipboard().setText(report))
+        copy_report.clicked.connect(lambda: QApplication.clipboard().setText("\n\n".join(report)))
         actions.rejected.connect(dialog.reject)
         layout.addWidget(actions)
         dialog.resize(480, 300)
         dialog.exec()
 
     def accept_plan_status(self, plan):
-        issues = [tr(plan["error"])] if plan.get("error") else []
+        issues = [(_("World"), _("Blocking validation error"), [tr(plan["error"])], ())] if plan.get("error") else []
+        for note in plan.get("warnings", ()):
+            issues.append((_("World"), _("Warning"), [tr(note)], ()))
         access = plan.get("concacaf_access", {})
         totals = Q.concacaf_totals(access)
         for key, cup in access.items():
@@ -741,23 +786,21 @@ class ContinentalEditor(QWidget):
             number = B.concacaf.CUP_NUMBERS[key]
             c = next((item for item in self.rows if item.number == number and item.confederation == 6), None)
             name = (self._values[("identity", c.key, "name")] if c else None) or _(B.concacaf.CUP_NAMES[number])
-            lines = [name, *(tr(message) for message in cup.get("errors", ()))]
+            lines = [tr(message) for message in cup.get("errors", ())]
             if key == "champions_cup":
                 stages = (("round_of_16", _("Round of 16")), ("round_one", _("Round One")))
             else:
                 stages = ((key, _("Domestic entries")),)
-            for stage, label in stages:
-                if stage in totals:
-                    lines.append(label + ": " + self.assigned(*totals[stage]))
-            if len(lines) > 1 and any(stage in totals and totals[stage][0] != totals[stage][1] for stage, _label in stages):
+            allocations = tuple((label, *totals[stage]) for stage, label in stages if stage in totals)
+            if any(assigned != required for _label, assigned, required in allocations):
                 lines.append(_("Edit domestic places in Qualification. Inherited and automatic entries are resolved by the plan."))
-            issues.append("\n".join(lines))
+            issues.append(("CONCACAF", _("%s omitted from the plan") % name, lines, allocations))
         for target, (_direct, _qualifying, overflow) in (plan.get("uefa_routes") or {}).items():
             if overflow:
                 name = _("Champions League") if target == 0 else _("Europa League") if target == 1 else _("Conference League")
-                issues.append(name + ": " + _("%d without a planner slot") % overflow)
+                issues.append(("UEFA", name, [_("%d without a planner slot") % overflow], ()))
         self._plan_issues = issues
-        self.set_plan_status("issues" if issues else "validated",
+        self.set_plan_status("issues" if plan.get("error") else "warnings" if issues else "validated",
                              "" if issues else _("Plan checked for the current values. Nothing was built or saved."))
 
     def request_plan(self, *, overview=False):

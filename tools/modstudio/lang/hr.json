@@ -1,5 +1,14 @@
 {
  "text": {
+  "Direct": "Izravno",
+  "Preliminary": "Preliminarno",
+  "Configured": "Postavljeno",
+  "Check Competition Plan": "Provjeri plan natjecanja",
+  "Validated with warnings": "Provjereno uz upozorenja",
+  "Blocking validation error": "Pogreška koja zaustavlja provjeru",
+  "%s omitted from the plan": "%s je izostavljen iz plana",
+  "World-wide plan check. UEFA also checks effective entry routes where supported.": "Provjerava plan cijelog svijeta. Za UEFA-u provjerava i stvarne ulazne putove kad su dostupni.",
+  "Configured places show the represented entry routes. Check the competition plan for the final field.": "Postavljena mjesta odgovaraju prikazanim ulaznim putovima. Provjerite plan za konačan popis sudionika.",
   "Not checked": "Nije provjereno",
   "Validated": "Provjereno",
   "Validation issues": "Problemi s provjerom",

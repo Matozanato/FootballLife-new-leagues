@@ -247,6 +247,9 @@ class AllocationOverview(QWidget):
         self.groups.setSpacing(5)
         self.layout_body.addLayout(self.groups)
         self.routes = Fold("Effective entry routes")
+        self.field_help = Fold("How qualification works")
+        self.field_help.body.addWidget(hint(_("Configured places show the represented entry routes. Check the competition plan for the final field.")))
+        self.layout_body.addWidget(self.field_help)
         self.route_text = hint("")
         self.routes.body.addWidget(self.route_text)
         self.layout_body.addWidget(self.routes)
@@ -257,8 +260,11 @@ class AllocationOverview(QWidget):
             key = ("game:ucl", "game:uel", "uecl")[target]
         else:
             conf = self.owner.confederation.currentData()
-            key = next((c.key for c in self.owner.rows if c.confederation == conf
-                        and (c.number == target or target in c.targets)), None)
+            candidates = [c for c in self.owner.rows if c.confederation == conf]
+            match = next((c for c in candidates if target in c.targets), None)
+            if match is None:
+                match = next((c for c in candidates if c.storage == "generated" and c.number == target), None)
+            key = match.key if match else None
         c = self.owner.competitions.get(key)
         if c is None:
             return None, ""
@@ -339,6 +345,27 @@ class AllocationOverview(QWidget):
                 layout.addWidget(AllocationBar(segments))
                 guidance.append(name + ": " + stages[0][1].status)
                 continue
+            if conf in (3, 5, 7):
+                direct = sum(r.assigned or 0 for _stage, r in stages if not isinstance(r.target, tuple))
+                preliminary = next((r.assigned for _stage, r in stages if isinstance(r.target, tuple)), None)
+                total = direct + (preliminary or 0)
+                metrics = QHBoxLayout()
+                for caption, value, color in (("Direct", direct, theme.ACCENT),
+                                               ("Preliminary", preliminary, theme.WARN),
+                                               ("Configured", total, theme.TEXT)):
+                    if value is None:
+                        continue
+                    column = QVBoxLayout()
+                    column.setSpacing(1)
+                    column.addWidget(hint(_(caption)))
+                    number = QLabel(str(value))
+                    number.setStyleSheet("color: %s;" % color)
+                    column.addWidget(number)
+                    metrics.addLayout(column, 1)
+                layout.addLayout(metrics)
+                layout.addWidget(AllocationBar([(direct / total, theme.ACCENT),
+                                                ((preliminary or 0) / total, theme.WARN)] if total else []))
+                continue
             for stage, row in stages:
                 label = hint((stage + "  /  " if stage else "") +
                              (_("%d / %d places") % (row.assigned, row.required) if row.required is not None else
@@ -352,6 +379,7 @@ class AllocationOverview(QWidget):
                     status.setStyleSheet("color: %s;" % color)
                     if row.required > 0:
                         layout.addWidget(AllocationBar([(min(1.0, row.assigned / row.required), color)]))
+        self.field_help.setVisible(conf in (3, 5, 7))
         self.routes.setVisible(bool(guidance))
         if guidance:
             self.route_text.setText("\n".join(guidance + uefa_entry_stage_notes(fl27, recipe.get("uecl", True))))

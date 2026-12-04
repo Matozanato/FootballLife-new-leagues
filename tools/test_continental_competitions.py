@@ -381,8 +381,13 @@ def plan_tests():
         e.request_plan()
     ok("an incomplete check shows its status without exposing internal details",
        e.plan_status.text() == "Validation issues" and not e.plan_details.isHidden()
-       and e._plan_issues == ["internal detail"]
+       and e._plan_issues[0][2] == ["internal detail"]
        and "internal detail" not in e.details["Current plan"].text())
+    for count, expected in ((0, "Validated with warnings"), (4, "Validated with warnings"), (5, "Validated")):
+        reported = {"ready": count == 5, "errors": [], "configured": {"round_one": count, "round_of_16": count},
+                    "required": {"round_one": 5, "round_of_16": 5}}
+        e.accept_plan_status({"concacaf_access": {"champions_cup": reported}})
+        ok("CONCACAF counts %d classify omitted cups as warnings only" % count, e.plan_status.text() == expected)
     report = {"champions_cup": {"ready": False, "errors": ["Example eligibility diagnostic"],
                                "configured": {"round_one": 3, "round_of_16": 6},
                                "required": {"round_one": 5, "round_of_16": 5}}}
@@ -391,7 +396,7 @@ def plan_tests():
 
     def inspect_report():
         dialog = qa.activeModalWidget()
-        captured["text"] = dialog.findChild(UI.QPlainTextEdit).toPlainText()
+        captured["text"] = "\n".join(label.text() for label in dialog.findChildren(UI.QLabel))
         buttons = dialog.findChild(UI.QDialogButtonBox)
         next(button for button in buttons.buttons() if button.text() == "Copy Report").click()
         captured["copy"] = qa.clipboard().text()
@@ -401,8 +406,8 @@ def plan_tests():
         QTimer.singleShot(0, inspect_report)
         e.plan_details.click()
     ok("the diagnostics dialog copies existing affected competitions, issues and totals without checking again",
-       not request.called and captured["copy"] == captured["text"]
-       and all(value in captured["text"] for value in
+       not request.called and "Validated with warnings" in captured["text"]
+       and all(value in captured["copy"] for value in
                (C.B.concacaf.NAME, "Example eligibility diagnostic", "2 still to assign",
                 "1 above capacity", "Edit domestic places in Qualification")))
     e.name.setText("Changed after diagnostics")

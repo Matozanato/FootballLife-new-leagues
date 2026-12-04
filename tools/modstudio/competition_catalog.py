@@ -469,7 +469,9 @@ def plan_summary(recipe, base, fl27=False, *, plan_recipe=None):
             cups[-13] = {"participants": 10, "groups": 2}
         summary = {"cups": cups,
                    "concacaf_access": (plan.get("concacaf_integration") or {}).get("access", {}),
-                   "uefa_rounds": sorted(B.qual_rounds(plan))}
+                   "uefa_rounds": sorted(B.qual_rounds(plan)),
+                   "warnings": [note for note in (plan.get("skipped") or ())
+                                if not note.startswith("CONCACAF: omitting ")]}
         if fl27:
             # Fit no rows: inspect the composed access list without changing
             # any accepted, transferred or overflowing domestic destinations.
