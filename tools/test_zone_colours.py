@@ -179,7 +179,22 @@ def expected(text):
             continue
         for r, p in entries(rest):
             put(r, p, comp)
+    # B567: the game's own rights rows (FL_2027.exe 0x1434f1fa0) of a shipped league with no uefa
+    # line of the world: 3 Libertadores (blue), 4 Sudamericana (orange), 5 AFC Champions League
+    with_lines = set()
+    for l in lines:
+        m = re.match(r"\s*uefa\s+(\d+)\s+(\d+)\s", l)
+        if m and int(m.group(2)) > 0:
+            with_lines.add(int(m.group(1)))
+    for reg, a, b, comp in GAME_RIGHTS:
+        if reg not in with_lines:
+            for p in range(a, b + 1):
+                put(reg, p, comp)
     return want, kos, seen
+
+
+GAME_RIGHTS = [(29, 1, 4, 3), (29, 5, 6, 9), (30, 1, 4, 3), (30, 5, 5, 9), (67, 1, 1, 3), (67, 2, 3, 9),
+               (52, 1, 3, 5), (120, 1, 3, 5), (162, 1, 1, 5)]
 
 
 class Native:

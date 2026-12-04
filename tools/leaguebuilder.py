@@ -7084,6 +7084,8 @@ def ccup_plan(own, clubs=None, sums=None, *, modern_conmebol=False, pre=None, co
             if cup:
                 cups.append(cup)
                 continue
+        if c in fl26world.CCUP_OWN_TOPUP and not fill:
+            mine = ccup_topup(c, name, mine, own, places, clubs or {}, notes)
         size = next((s for s in CCUP_SIZES if s <= len(mine) + len(fill)
                      and (s <= CCUP_KNOCKOUT_MAX or c not in fl26world.CCUP_KNOCKOUT)), 0)
         if not size:
@@ -7100,6 +7102,50 @@ def ccup_plan(own, clubs=None, sums=None, *, modern_conmebol=False, pre=None, co
         cups.append({"number": c, "name": name, "code": code, "conf": conf,
                      "groups": 0 if knockout else size // 4, "entry": field})
     return cups, notes
+
+
+def ccup_topup(c, name, mine, own, places, clubs, notes):
+    """B567 (mato 04.12.2026): a cup of fl26world.CCUP_OWN_TOPUP with no shipped league to fill it
+    (the AFC Challenge League: the GigaPack's 31 places would have made a field of 16) brought up to
+    the next field when CCUP_TOPUP_MAX or fewer are missing: the next position no competition
+    claims of the leagues already in it, a league at a time in the cup's order. A league has the
+    positions its clubs give (`clubs`: {league: its clubs}). Returns the places."""
+    target = min((s for s in CCUP_SIZES if s >= len(mine)), default=0)
+    gap = target - len(mine)
+    if not mine or gap <= 0 or gap > fl26world.CCUP_TOPUP_MAX:
+        return mine
+    claimed = {}
+    for r, pos, _comp, _a in own:
+        if pos != CUP_WINNER:
+            claimed.setdefault(r, set()).add(pos)
+    for es in places.values():
+        for e in es:
+            if e[0] != "cup":
+                claimed.setdefault(e[0], set()).add(e[1])
+    leagues = []
+    for e in mine:
+        if entry_league(e) not in leagues:
+            leagues.append(entry_league(e))
+    nxt, pad = {r: max(claimed.setdefault(r, {0})) for r in leagues}, []
+    while len(pad) < gap:
+        before = len(pad)
+        for r in leagues:
+            if len(pad) >= gap:
+                break
+            pos = nxt[r] + 1
+            while pos in claimed[r]:
+                pos += 1
+            if pos <= clubs.get(r, 0):
+                nxt[r] = pos
+                claimed[r].add(pos)
+                pad.append((r, pos))
+        if len(pad) == before:
+            break
+    if len(pad) < gap:
+        return mine
+    notes.append("%s: brought up to %d clubs with the next places of its own leagues (%s)"
+                 % (name, target, ", ".join("%d %d" % e for e in pad)))
+    return sorted(mine + pad, key=entry_key)
 
 
 CUP_WINNER = 0           # a European place's position 0: the country's cup winner

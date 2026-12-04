@@ -554,8 +554,13 @@ _COL_SEASON = 119                 # Colombia's whole season (168 + 169), when a 
 CCUPS = [
     (6, "CAF Champions League", "FL_CAFCL", 5, []),
     (7, "CAF Confederation Cup", "FL_CAFCC", 5, []),
+    # B567 (rin_10 04.12.2026, mato "nek bude realno"): the real ACL Two place of each first -- the
+    # 4th, the place after the game's own AFC Champions League rows (J1 and China 1st-3rd, Saudi
+    # Arabia 1st; Japan 2025/26: three ACL Elite places and one ACL Two) -- then, only for a world
+    # whose own places leave the field short, the places after it as before
     (8, "AFC Champions League Two", "FL_AFCCL2", 3,
-     [(r, p) for k in range(6) for r, p in ((_J1, 5 + k), (_CSL, 4 + k), (_SPL, 5 + k))]),
+     [(_J1, 4), (_CSL, 4), (_SPL, 4)]
+     + [(r, p) for k in range(5) for r, p in ((_J1, 5 + k), (_CSL, 5 + k), (_SPL, 5 + k))]),
     (9, "Copa Sudamericana", "FL_SUDAM", 4,
      [(r, p) for k in range(8) for r, p in ((_BRA, 7 + k), (_ARG, 7 + k), (_CHI, 3 + k), (_COL, 3 + k))]),
     # 0.2.0: North and Central America and Oceania, asked for since 0.1.5 (#81: MLS to a CONCACAF
@@ -565,10 +570,14 @@ CCUPS = [
     (13, "CONCACAF Champions Cup", "FL_CONCACAF", 6, []),
     (14, "OFC Champions League", "FL_OFCCL", 7, []),
     # 0.2.0: the AFC's third cup, under the Champions League Two (Discord, 2026-10-07: "acl, acl 2
-    # and Challenge League"); the shipped Asian leagues fill it from the places after ACL Two's.
-    (15, "AFC Challenge League", "FL_AFCCHL", 3,
-     [(r, p) for k in range(4) for r, p in ((_J1, 11 + k), (_CSL, 10 + k), (_SPL, 11 + k))]),
+    # and Challenge League"). B567 (rin_10 04.12.2026: J1's 11th in it): no club of Japan, China or
+    # Saudi Arabia plays it (Japan 2025/26: no Challenge League place), so no shipped league fills
+    # it; a world a few places short of a field takes the next places of its own leagues
+    # (CCUP_OWN_TOPUP, mato 04.12.2026: "nas klub umjesto J1").
+    (15, "AFC Challenge League", "FL_AFCCHL", 3, []),
 ]
+CCUP_OWN_TOPUP = {15}             # cups brought up to the next field by their own leagues' next places
+CCUP_TOPUP_MAX = 4                # ... when that many or fewer are missing
 CCUP_KNOCKOUT = {13}              # cups that play no groups: a knockout of 16 (or 8, 4) from the start
 #                                   (CONCACAF: only its generic cup, a world without CONCACAF settings)
 LEGACY_CONCACAF_FILL = [(_MLS, p) for p in range(1, 13)]  # the generic cup 13 of a world without CONCACAF settings (as in 0.4.x) and old plan recovery

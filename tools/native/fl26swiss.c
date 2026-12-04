@@ -21650,6 +21650,26 @@ __declspec(dllexport) int fl26_swiss_ccup_zone(const uint16_t* v, int n)
   }
   return g_nczone;
 }
+/* B567 (rin_10 04.12.2026, the GigaPack's J1: 5th orange, 11th teal, 1st-3rd nothing): the places
+   the game's own rights table (0x1434f1fa0, read from FL_2027.exe 1.2 on 04.12.2026: rows 78-111,
+   targets 3 Libertadores, 4 Sudamericana, 7 AFC Champions League) gives the shipped leagues. They
+   play without a line of the world -- the game fills those cups itself -- so a league with no uefa
+   line of its own showed none of them. A league the world gives uefa lines has them from there. */
+static const struct { uint16_t reg; uint8_t from, to, zone; } ZGAME[] = {
+  { 29, 1, 4, ZONE_CL }, { 29, 5, 6, ZONE_EL },     /* Brazil: Libertadores, Sudamericana */
+  { 30, 1, 4, ZONE_CL }, { 30, 5, 5, ZONE_EL },     /* Argentina */
+  { 67, 1, 1, ZONE_CL }, { 67, 2, 3, ZONE_EL },     /* Chile */
+  { 52, 1, 3, ZONE_CL },                            /* J1: AFC Champions League (Elite) */
+  { 120, 1, 3, ZONE_CL },                           /* China */
+  { 162, 1, 1, ZONE_CL },                           /* Saudi Arabia */
+};
+static int zone_game_rights(uint16_t reg, unsigned rank)
+{
+  for (size_t k = 0; k < g_naccess; k++) if (g_access[k].reg == reg && g_access[k].rank) return -1;
+  for (size_t k = 0; k < sizeof ZGAME / sizeof ZGAME[0]; k++)
+    if (ZGAME[k].reg == reg && rank >= ZGAME[k].from && rank <= ZGAME[k].to) return ZGAME[k].zone;
+  return -1;
+}
 /* the continental place of league reg's place rank, or -1: the access list in use (the uefa
    lines, or the shipped list), then the continental cups of ours by their entries (the ccup
    lines' entry=, with the cup's comp=), then the pre-rounds by theirs (the lpre lines: cup=0 a
@@ -21705,7 +21725,7 @@ static int zone_access(uint16_t reg, unsigned rank)
       if (c->ereg[j] == reg && c->erank[j] > 0 && c->erank[j] < 255
           && c->erank[j] == rank) return ZONE_EL;
   }
-  return -1;
+  return zone_game_rights(reg, rank);
 }
 static int zone_down(uint16_t reg, unsigned i)
 {
