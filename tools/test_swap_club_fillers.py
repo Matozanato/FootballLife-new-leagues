@@ -33,15 +33,16 @@ def offline(P):
                                                    "2": {"id": 7, "swap": {"name": "Not built yet"}}}}],
           "others": [{"name": "B", "game_clubs": {"3": {"id": 8, "swap": {"name": "Other FC"}, "swap_id": 901}}}]}
     ok("swap_clubs: the new clubs with an id, in leagues and others; not a club of the game, not one without an id",
-       P.swap_clubs(pl) == {900, 901})
-    ok("swap_clubs of a plan without game clubs", P.swap_clubs({"leagues": [{"name": "x"}]}) == set())
+       P.swap_clubs(pl) == {"A/swap0": 900, "B/swap3": 901})
+    ok("swap_clubs of a plan without game clubs", P.swap_clubs({"leagues": [{"name": "x"}]}) == {})
 
 
 def tables(B, P, base):
     import pesdb
     info = B.game_info(base)
     lg = [t for t in sorted(info["league_of"]) if B.game_club_problem(info, t) is None and t not in info["national"]]
-    moved = lg[0]
+    tiers = P.game_club_tiers(base)
+    moved = next((t for t in lg if tiers.get(t, 0) >= 3), None) or next((t for t in lg if tiers.get(t, 0) >= 2), lg[0])
     recipe = {"world": "_FL26SwapFill", "leagues": [
         {"name": "Zel Top", "country": "San Marino", "clubs": 18, "legs": 2, "exchange": 0,
          "game_clubs": [{"at": 0, "id": moved, "swap": {"name": "Swapfield Town"}}]}]}
@@ -58,10 +59,10 @@ def tables(B, P, base):
             ok("plan and build with a swap club: %s" % e, False)
             return
         sid = P.swap_clubs(pl)
-        ok("Build gave the swap club an id (%s)" % sorted(sid), len(sid) == 1)
+        ok("Build gave the swap club an id (%s)" % sid, len(sid) == 1)
         if len(sid) != 1:
             return
-        sid = sid.pop()
+        sid = list(sid.values())[0]
         db = None
         for root, _d, files in os.walk(game):
             if "Player.bin" in files and "PlayerAssignment.bin" in files:
@@ -82,6 +83,14 @@ def tables(B, P, base):
         ok("the swap club has a squad (%d)" % len(squad), len(squad) >= 18)
         ok("no 'FL P' name in it (%s)" % [n for n in names if FL_P.match(n)][:3],
            names and not any(FL_P.match(n) or not n.strip() for n in names))
+        tier = P.game_club_tiers(base).get(moved) or 1
+        want = P.TIER_LEVEL[min(tier, len(P.TIER_LEVEL)) - 1]
+        rows = P.Squads(db).squad(sid)
+        lv = sorted(P.level(r) for r in rows)
+        avg = sum(lv) / len(lv) if lv else 0
+        print("# %s (division %d of the game): squad level %.1f, want %d, best %s" % (info["clubs"][moved][0], tier, avg, want, lv[-3:]))
+        ok("the swap club's squad is at the level of the division the moved club left (%.1f ~ %d)" % (avg, want),
+           lv and abs(avg - want) <= 3)
         league_club = next(t for t in pl["leagues"][0]["teams"][1:] if t)
         other = [name.get(int.from_bytes(assigns[o + 4:o + 8], "little"), "") for o in range(0, len(assigns), 16)
                  if int.from_bytes(assigns[o + 8:o + 12], "little") == league_club]

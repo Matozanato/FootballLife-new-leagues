@@ -492,6 +492,26 @@ def tier_of(p, mine):
     return t
 
 
+def game_club_tiers(base):
+    """{team id: division} of the clubs of the game's leagues (1 the top flight; a club in two,
+    the higher); pre-season tournaments left out"""
+    import leaguebuilder as LB
+    import mkleague as M
+    leagues = LB.game_leagues(base)
+    friendly = LB.friendly_cids(leagues)
+    regs = M.load(base, "CompetitionRegulation.bin")
+    tier = {LB.u16(regs[i * M.REG:], M.R_ID): M.get_tier(regs[i * M.REG:(i + 1) * M.REG])
+            for i in range(len(regs) // M.REG)}
+    out = {}
+    for rid, cid, _n, teams in leagues:
+        t = tier.get(rid) or 0
+        if cid in friendly or t < 1:
+            continue
+        for tid in teams:
+            out[tid] = min(out.get(tid, t), t)
+    return out
+
+
 def fill_tiers(pl, base, log=print):
     """pl's "players" with the placeholder squads of the new clubs that have no squad of their
     own (no NewLife squad, not a club of the game) moved to their division's level
@@ -528,6 +548,28 @@ def fill_tiers(pl, base, log=print):
                 del out[new_key(p["name"], k)]
             n += moved
             clubs += 1 if moved else 0
+    swaps = swap_clubs(pl)
+    if swaps:
+        tier_of_club = game_club_tiers(base)
+        for p in (pl.get("leagues") or []) + (pl.get("others") or []):
+            for at, g in (p.get("game_clubs") or {}).items():
+                key = swap_key(p["name"], at)
+                if key not in swaps:
+                    continue
+                # toro_04: the division the moved club played in, which this club plays now
+                t = tier_of_club.get(int(g.get("id") or 0)) or tier_of(p, mine)
+                want = TIER_LEVEL[min(t, len(TIER_LEVEL)) - 1]
+                if proto is None:
+                    proto = Squads(base).proto()
+                    if not proto:
+                        return out
+                c = out.setdefault(key, {})
+                edits = c.setdefault("edits", {})
+                d = round(want - sum(level(r) for r in proto) / len(proto))
+                for place in range(min(SQUAD, len(proto))):
+                    edits.setdefault(str(place), at_level(proto[place], level(proto[place]) + d))
+                n += len(edits)
+                clubs += 1
     if n:
         log("  placeholder squads of %d clubs brought to their division's level (%s)"
             % (clubs, ", ".join("%d. %d" % (i + 1, v) for i, v in enumerate(TIER_LEVEL))))
@@ -1222,14 +1264,20 @@ def portrait_problem(path):
     return None
 
 
+def swap_key(league, at):
+    """the key of the new club that takes the place of the club of the game at place `at` of
+    league (game_clubs "swap" with a name): it has a squad like a new club, by place"""
+    return "%s/swap%d" % (league, int(at))
+
+
 def swap_clubs(pl):
-    """the team ids of the new clubs Build made to take a moved club of the game's place
+    """{swap_key: team id} of the new clubs Build made to take a moved club of the game's place
     (game_clubs "swap" with a name; Build writes the id into swap_id)"""
-    out = set()
+    out = {}
     for p in (pl.get("leagues") or []) + (pl.get("others") or []):
-        for g in (p.get("game_clubs") or {}).values():
+        for at, g in (p.get("game_clubs") or {}).items():
             if isinstance(g, dict) and isinstance(g.get("swap"), dict) and isinstance(g.get("swap_id"), int):
-                out.add(g["swap_id"])
+                out[swap_key(p["name"], at)] = g["swap_id"]
     return out
 
 
@@ -1861,6 +1909,10 @@ def apply(pl, base, db, cap, log=print, faces=None, lineups=None, ids=None, port
         for k, tid in enumerate(p.get("teams") or []):
             if k not in game:                          # a club of the game goes by its team id
                 tids[new_key(p["name"], k)] = tid
+    # toro_04 (04.12.2026): the new club that takes a moved club of the game's place is in no
+    # league's teams, so its placeholder squad kept mkplayers' "FL P00001" names and the level of
+    # the squad it was copied from; it goes by its swap_key like any new club now
+    tids.update(swap_clubs(pl))
     if not has_players(pl) and not tids:
         return 0
     src = db if os.path.exists(os.path.join(db, "Player.bin")) else base
@@ -1956,10 +2008,6 @@ def apply(pl, base, db, cap, log=print, faces=None, lineups=None, ids=None, port
     # _keep_ids may have moved a clone to keep his id from the last Build, so the set is made
     # from the ids it left in `first`.
     filler_ids = {pid for pids in first.values() for pid in pids}
-    # toro_04 (04.12.2026): the new club that takes a moved club of the game's place (game_clubs
-    # "swap": {"name": ...}) is in no league's teams, so its placeholder squad kept mkplayers'
-    # "FL P00001" names; its players are fillers like any new club's
-    filler_ids |= {pid for tid in swap_clubs(pl) for _o, pid, _a in squad_of(tid)}
 
     def named(pid, ch):
         """a filler the recipe gave a name of its own is a real player now"""
