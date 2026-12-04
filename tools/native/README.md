@@ -58,7 +58,7 @@ source in this folder at the 0.2.0 commit:
 | `fl26join.dll` | `279475866af983a6c9147f212c08afa578c4830930f61c330944b86139f51477` |
 | `fl26clubs.dll` | `db5a7f6307406c1651c95a63cb198ac26ad960fc03a764a44daa1b02eb7ad315` |
 | `fl26chain.dll` | `4d02be33e8d99a299842c8f55dfe4eef82cc85bd17e83afa55dabbe4097d44c4` |
-| `fl26swiss.dll` | `eff8a52f39bde53ae1b01b2d5ac7648aa026fb659410945d1e9dc3300836c866` |
+| `fl26swiss.dll` | `0f9d1e5ce419c9e640b04e337f045974da979b9ecfb46dec77903434bff0931b` |
 | `fl26regen.dll` | `234edc1def515f565a72bd07dffcd746bbb251fbe2cae4a2aa54a32f07a7ff68` |
 | `fl26edit.dll` | `fd3787f66ef7f5b030f43fb694651d5ae99081fef3fe258814c638c6e046b53d` |
 

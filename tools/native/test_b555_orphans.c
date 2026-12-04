@@ -1,6 +1,6 @@
-/* B546/B555 (04.12.2026): orphans_day, the day list's matches of a national cup registered twice
-   (both sides still to be decided while a match of the same competition and round on that day has
-   its clubs) taken off the day; nothing else on the list touched. Without the game:
+/* B546/B555 (04.12.2026): orphans_day, today's list: every match with a side still to be decided
+   (both, or one: they cannot be played) taken off the day; nothing else on the list touched.
+   Without the game:
 
      zig cc -O2 -fno-sanitize=undefined test_b555_orphans.c -o test_b555_orphans.exe && test_b555_orphans.exe
 
@@ -8,10 +8,10 @@
    R0L probe of dingodrum's save (reg 538, Copa Paraguay, its quarter-finals on 4 July):
      - 4 matches with clubs and 4 with none of reg 538 round 51, a league match with clubs between:
        the 4 empty ones go, the order of the rest is kept, the count drops by 4;
-     - a round not drawn yet (all its matches empty, no twin with clubs): kept;
-     - an empty match whose twin with clubs is another round, or another competition: kept;
-     - a match with one side known (a bracket half filled): kept, and it keeps no other off;
-     - an id the record lookup does not give back (no record): kept. */
+     - k050r, dingodrum's 4 July still standing: a match with one side known (reg 670 round 51,
+       TBD v 72003) and a round with no match drawn (reg 283) go too;
+     - matches with both clubs, and an id the record lookup does not give back (no record): kept;
+     - a day of one match with a side to be decided: it goes. */
 #define FL26_RCAL_TEST
 #define FL26_STATE_TEST
 #include "fl26swiss.c"
@@ -94,23 +94,31 @@ int main(void)
     expect(same(after, 5), "the rest keep their order, the count is 5, the slots after them empty");
     expect(run() == 0, "a second pass finds nothing");
   }
-  printf("kept\n");
+  printf("k050r: one side known, a round not drawn\n");
   nrec = 0;
-  add(10, 538, 52, TBD, TBD); add(11, 538, 52, TBD, TBD);           /* a round not drawn yet */
-  add(12, 538, 53, c, c + 1);                                       /* another round with clubs */
-  add(13, 539, 52, c + 2, c + 3);                                   /* another competition, same round */
-  add(14, 538, 52, c + 4, TBD);                                     /* one side known */
-  add(15, 540, 47, TBD, TBD); add(16, 540, 47, c + 6, TBD);         /* its twin has one side only */
+  add(10, 283, 51, TBD, TBD); add(11, 283, 51, TBD, TBD);           /* a round with no match drawn */
+  add(12, 670, 51, c, c + 1);                                       /* a match with its clubs */
+  add(13, 539, 52, c + 2, c + 3);                                   /* another competition with clubs */
+  add(14, 670, 51, TBD, c + 4);                                     /* one side known (TBD v 72003) */
+  add(15, 670, 51, c + 6, TBD);                                     /* the other side known */
   {
-    uint16_t v[] = { 10, 11, 12, 13, 14, 15, 16, 777 };             /* 777: no record */
-    list(v, 8);
-    expect(run() == 0, "nothing taken off: no empty match has a twin of its round with both clubs");
-    expect(same(v, 8), "the list is as it was");
+    uint16_t v[] = { 10, 12, 11, 13, 14, 777, 15 };                 /* 777: no record */
+    uint16_t after[] = { 12, 13, 777 };
+    list(v, 7);
+    expect(run() == 4, "both empty matches and both half-known ones are taken off");
+    expect(same(after, 3), "the matches with clubs and the id with no record stay, in order");
+    expect(run() == 0, "a second pass finds nothing");
+  }
+  printf("kept\n");
+  {
+    uint16_t v[] = { 12, 13, 777 };
+    list(v, 3);
+    expect(run() == 0 && same(v, 3), "a day with every match's clubs known is left alone");
   }
   {
     uint16_t v[] = { 10 };
     list(v, 1);
-    expect(run() == 0 && same(v, 1), "a day of one match is left alone");
+    expect(run() == 1 && cnt == 0 && day[0] == 0xffff, "a day of one match with no clubs: it goes");
   }
   printf(fails ? "FAILED: %d\n" : "all passed\n", fails);
   return fails ? 1 : 0;

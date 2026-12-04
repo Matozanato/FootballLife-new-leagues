@@ -18495,20 +18495,20 @@ static uint16_t* cal_count(unsigned char* day) { return (uint16_t*)(day + CAL_CO
  * keys 0xffffffff, +0x14/+0x18) in the day lists of their days, next to the same round of the first
  * set with its clubs, and on that day the game can stand still (nullguard16 keeps them from being
  * played, the day does not end). A new career has one set and passes those days.
- * So, every day loop, on today's list: a match with both sides still to be decided, when a match of
- * the same competition and round on the same list has both its clubs, can never be played (its round
- * is drawn: its twin has the clubs) -- it is taken off the list. Nothing else is touched: a round
- * not drawn yet has no match with clubs, and a round's matches on another day are left as they are. */
+ * So, on today's list (the day loop, and the loader's tick at the hub): a match with a side still to
+ * be decided can never be played -- the clubs of a day's round are known by its eve (the game fills a
+ * round when the one before it is over, our cups on their fill day, the day before), and nullguard16
+ * leaves such a match unplayed anyway -- so it is taken off the list and the day can end. k050r
+ * (FL Testovi 04.12.) took off only the empty ones with a twin of their round with clubs (36 of 48)
+ * and dingodrum's 4 July still stood: a match with one side known (reg 670 round 51, TBD v 72003)
+ * and rounds with no match drawn at all (283, 276, 541) were left. Other days are not touched: a
+ * round of a later day is drawn later. */
 #define MREC_REG   4              /* u16 the competition's regulation */
 #define MREC_STAGE 6              /* u8 the round */
 #define MREC_HOME  0x14           /* u32 keys; 0xffffffff: to be decided */
 #define MREC_AWAY  0x18
 static int g_orphans_total;
 typedef unsigned char* (*orph_rec_fn)(void* ctx, uint32_t id);
-static int orph_tbd(const unsigned char* m)
-{
-  return m && *(const uint32_t*)(m + MREC_HOME) == 0xffffffffu && *(const uint32_t*)(m + MREC_AWAY) == 0xffffffffu;
-}
 static int orph_set(const unsigned char* m)
 {
   return m && *(const uint32_t*)(m + MREC_HOME) != 0xffffffffu && *(const uint32_t*)(m + MREC_AWAY) != 0xffffffffu;
@@ -18523,28 +18523,23 @@ static int orphans_day(unsigned char* day, int cap, uint16_t* cnt, orph_rec_fn r
   size_t el = 0;
   if (exn) exs[0] = 0;
   while (n < cap && lay_day_id(day, n) != 0xffff) n++;
-  if (n <= 1 || n > (int)(sizeof rec / sizeof rec[0])) return 0;
+  if (n < 1 || n > (int)(sizeof rec / sizeof rec[0])) return 0;
   for (int i = 0; i < n; i++) {
     uint32_t v = lay_day_id(day, i);
     unsigned char* m = rec_of(ctx, v);
     if (m && (lay_day_elem() == 4 ? *(uint32_t*)m : *(uint16_t*)m) != v) m = 0;
     rec[i] = m;
-    tbd += orph_tbd(m);
+    tbd += m && !orph_set(m);
   }
   if (!tbd) return 0;
   for (int i = 0; i < n; i++) {
     unsigned char* m = rec[i];
     gone[i] = 0;
-    if (!orph_tbd(m)) continue;
-    uint16_t reg = *(uint16_t*)(m + MREC_REG);
-    uint8_t st = m[MREC_STAGE];
-    for (int j = 0; j < n; j++)
-      if (orph_set(rec[j]) && *(uint16_t*)(rec[j] + MREC_REG) == reg && rec[j][MREC_STAGE] == st) {
-        gone[i] = 1;
-        removed++;
-        if (exn && el + 28 < exn) el += snprintf(exs + el, exn - el, " %u(reg %u r%u)", lay_day_id(day, i), reg, st);
-        break;
-      }
+    if (!m || orph_set(m)) continue;
+    gone[i] = 1;
+    removed++;
+    if (exn && el + 28 < exn) el += snprintf(exs + el, exn - el, " %u(reg %u r%u)", lay_day_id(day, i),
+                                             *(uint16_t*)(m + MREC_REG), m[MREC_STAGE]);
   }
   if (!removed) return 0;
   int w = 0;
@@ -18574,7 +18569,7 @@ static void cal_orphans(unsigned char* blk, int d)
   int removed = orphans_day(day, CAL_IDCAP, cal_count(day), orph_game_rec, blk, exs, sizeof exs);
   if (!removed) return;
   g_orphans_total += removed;
-  logf("fl26swiss: day %d -- %d match(es) of a cup registered twice taken off the day (both sides to be decided, their round drawn; B555):%s",
+  logf("fl26swiss: day %d -- %d match(es) with a side still to be decided taken off the day (they cannot be played; B555):%s",
        d, removed, exs);
 #endif
 }
