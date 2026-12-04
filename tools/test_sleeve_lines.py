@@ -123,5 +123,25 @@ ok("the next world: its line in, the first world's out: %s" % sorted(m),
 lbservers.write({"world": "_FL26Empty", "leagues": []}, sider, said.append, None)
 back = open(mp, encoding="utf-8", newline="").read()
 ok("a world with no competition: their file as it came", back == THEIRS.replace("\n", "\r\n"))
+
+# 6. B574 (laracroft7826): SmokePatch's stock map (above "# end of map") has 138 "ger2", FL26's 2. Bundesliga;
+#    FL 2027 has no league there and the Build gave 138 to a Swedish league, which wore the German badge
+STOCK = THEIRS + '\t#GERMANY\n\t138, "ger2"\n\t53, "gerc"\n# end of map\n555, "MyOwnBadge"\n'
+with open(mp, "w", encoding="utf-8", newline="") as f:
+    f.write(STOCK.replace("\n", "\r\n"))
+with open(os.path.join(root2, "fl26world.txt"), "w", encoding="utf-8") as f:
+    f.write("world _FL26Other\nleague 138 cid=130 cup=53 name=Allsvenskan\nleague 555 cid=131 name=Superettan\n")
+sw = {"world": "_FL26Other", "leagues": [{"name": "Allsvenskan", "rid": 138, "teams": []},
+                                         {"name": "Superettan", "rid": 555, "teams": []}]}
+lbservers.write(sw, sider, said.append, root2)
+m = lua_map(mp)
+ok("a league of the world on a stock line's id: ours, the stock line off (138)", m.get(138) == "_FL26Other")
+ok("a cup on a stock line's id stays theirs (53: it can be the game's own cup)", m.get(53) == "gerc")
+ok("a line of your own below '# end of map' stays (555)", m.get(555) == "MyOwnBadge")
+lbservers.write(sw, sider, said.append, root2)
+ok("written again: the same lines", lua_map(mp) == m)
+lbservers.write({"world": "_FL26Empty", "leagues": []}, sider, said.append, None)
+ok("the world gone: the stock map as it came (138 ger2 back)",
+   open(mp, encoding="utf-8", newline="").read() == STOCK.replace("\n", "\r\n"))
 shutil.rmtree(tmp, ignore_errors=True)
 print("all %d checks passed" % N)

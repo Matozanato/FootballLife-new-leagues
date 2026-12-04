@@ -970,7 +970,10 @@ def _map(path, mine, log, what, world="", sider=None, keep=None):
         if TAG in l:
             continue
         if l.endswith(OFF):
-            l = re.sub(r"^(\s*)#\s*", r"\1", l[:-len(OFF)], count=1)
+            # switched off below as "#" + the line: only that "#" goes, the line's own lead (a tab
+            # in SmokePatch's SleeveBadge map, B574) stays
+            l = l[:-len(OFF)]
+            l = l[1:] if l.startswith("#") else re.sub(r"^(\s*)#\s*", r"\1", l, count=1)
         rows.append(l)
     taken = {key for key, _t in mine}
     out, off = [], 0
@@ -1753,16 +1756,37 @@ def sleeves(pl, sider, world, root=None, log=print):
     world's competitions with no line there gets one of ours, to the folder <world> (no badge in
     it: the match is played with no sleeve badge, as before, and with no error; a badge put in
     content\\SleeveBadge\\<world>\\badge is worn). A line of SmokePatch's or of yours is never
-    switched off for one of ours. Returns how many lines were written."""
+    switched off for one of ours -- but a stock line on the id of a league of the world (B574,
+    below). Returns how many lines were written."""
     path = os.path.join(sider, SLEEVES, "map.txt")
     if not os.path.isfile(path):
         return 0
-    theirs = set()
+    theirs, stock, ended = set(), set(), False
     for l in lbstadiums.read(path)[0]:
-        m = LINE.match(l)
-        if m and not m.group(1) and TAG not in l and not l.endswith(OFF):
+        if re.match(r"\s*#\s*end of map\b", l, re.I):
+            ended = True
+        m = LINE.match(l[:-len(OFF)] if l.endswith(OFF) else l)
+        if not m or TAG in l:
+            continue
+        if l.endswith(OFF):
+            stock.add(int(m.group(2)))         # SmokePatch's, off for a league of ours (below)
+        elif not m.group(1):
             theirs.add(int(m.group(2)))
-    mine = [(i, '%d, "%s"   %s %s' % (i, world, TAG, name)) for i, name in sleeve_ids(pl, root) if i not in theirs]
+            if not ended:
+                stock.add(int(m.group(2)))
+    if not ended:
+        stock = set()
+    # B574 (laracroft7826, beta 0.5.0, 02.12.2026): Swedish clubs wore the 2. Bundesliga's sleeve badge.
+    # SmokePatch's stock map (the lines above "# end of map") names FL26's leagues: 138 "ger2", which
+    # FL 2027 has no league on, so the Build gave 138 to a league of the world. A league of the world
+    # only ever takes an id the game has no league on (leaguebuilder: the free ids), so a stock line
+    # on it badges another country's league: it is switched off while the world is on (_map, and back
+    # on with the next world). A cup can be the game's own (a league joining its country's cup), and
+    # a line of your own (below "# end of map") is kept as before
+    leagues = {int(q["rid"]) for q in pl.get("leagues") or [] if q.get("rid") is not None}
+    leagues |= {i for i, name in sleeve_ids(pl, root) if name.endswith("(split)")}
+    mine = [(i, '%d, "%s"   %s %s' % (i, world, TAG, name)) for i, name in sleeve_ids(pl, root)
+            if i not in theirs or (i in stock and i in leagues)]
     return _map(path, mine, log, "sleeve badges", world, sider)
 
 
