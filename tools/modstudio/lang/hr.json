@@ -1,5 +1,12 @@
 {
  "text": {
+  "Checked configuration: effective / standard places": "Provjerena konfiguracija: efektivna / standardna mjesta",
+  "Last Build: effective / standard places. Current configuration has not been checked.": "Zadnji Build: efektivna / standardna mjesta. Trenutačna konfiguracija nije provjerena.",
+  "Standard quotas. Current competition availability has not been checked.": "Standardne kvote. Trenutačna dostupnost natjecanja nije provjerena.",
+  "Global ranking": "Svjetska ljestvica",
+  "%(source)s to %(destination)s: %(count)d": "%(source)s prema %(destination)s: %(count)d",
+  "Total: %d places": "Ukupno: %d mjesta",
+  "Availability projection only. Career rankings determine the final field and any further fallback.": "Projekcija prema dostupnosti. Ljestvice u karijeri određuju konačne sudionike i dodatne preraspodjele.",
   "Plan validated": "Plan je provjeren",
   "Every December": "Svakog prosinca",
   "No third-place match": "Bez utakmice za treće mjesto",

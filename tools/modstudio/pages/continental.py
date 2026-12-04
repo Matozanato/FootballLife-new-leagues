@@ -73,6 +73,7 @@ class CompetitionList(QListWidget):
 class ContinentalEditor(QWidget):
     changed = Signal()
     competition_artwork_changed = Signal()
+    plan_changed = Signal()
     requires_tables = False
 
     @staticmethod
@@ -563,7 +564,10 @@ class ContinentalEditor(QWidget):
 
     def invalidate_plan(self):
         self._generation += 1
+        had_plan = self._plan is not None
         self._plan = None
+        if had_plan:
+            self.plan_changed.emit()
         self.set_plan_status("unchecked", _("Values changed while checking. Check the plan again for current information.")
                              if self._checking else "")
         self.check_plan.setEnabled(self.project.base is not None and not self._checking)
@@ -832,6 +836,7 @@ class ContinentalEditor(QWidget):
                     and context == apart.planning_context(self.project)):
                 self._plan = result
                 self.accept_plan_status(result)
+                self.plan_changed.emit()
             else:
                 self.set_plan_status("unchecked",
                                      _("Values changed while checking. Check the plan again for current information."))

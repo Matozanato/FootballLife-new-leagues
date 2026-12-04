@@ -41,6 +41,23 @@ VARIANTS = {(cup, mode): (E.ROOT, E.key("international", cup), mode)
             for cup in (IC, CWC) for mode in E.MODES}
 
 
+CWC_QUOTAS = {"UEFA": 12, "CONMEBOL": 6, "AFC": 5, "CAF": 4, "CONCACAF": 4, "OFC": 1}
+
+
+def allocation_projection(plan):
+    """Availability projection, using the same missing-cup check as Build's warning."""
+    effective = dict(CWC_QUOTAS)
+    transfers = []
+    missing = dict(B.cwc_short_confeds(plan))
+    for conf, count in missing.items():
+        effective[conf] = 0
+        destination = "AFC" if conf == "OFC" else None
+        if destination:
+            effective[destination] += count
+        transfers.append((conf, destination, count))
+    return effective, transfers
+
+
 def cwc_name(recipe):
     return ((recipe.get("edits") or {}).get("competitions") or {}).get(IC_CID, {}).get("name") or ""
 
@@ -149,6 +166,7 @@ class InternationalEditor(QWidget):
         self._initial = dict(self._values)
         self._loading = False
         self._manual_sizes = None
+        self._checked_plan = None
         self.logo_fields = {}
         self.plan, self.db = last_build(project)
         self.last_ids = self.plan.get("cup_ids") or {}
@@ -225,10 +243,6 @@ class InternationalEditor(QWidget):
         cv.addWidget(guide)
         self.last_edition = hint("")
         cv.addWidget(self.last_edition)
-        self.cwc_short = QLabel("")         # the confederations the last Build has no cup for
-        self.cwc_short.setWordWrap(True)
-        self.cwc_short.setStyleSheet("color: #c0392b;")
-        cv.addWidget(self.cwc_short)
         f2 = QFormLayout()
         f2.setRowWrapPolicy(QFormLayout.WrapLongRows)
         self.every = QSpinBox()
@@ -324,7 +338,10 @@ class InternationalEditor(QWidget):
         directory = world_dir(game, self.project.recipe.get("world")) if callable(getattr(game, "ok", None)) else ""
         defaults = B.conf_logo_defaults()
         custom = self.project.recipe.get("confederation_logos") or {}
-        for conf, count in (("UEFA", 12), ("CONMEBOL", 6), ("AFC", 5), ("CAF", 4), ("CONCACAF", 4), ("OFC", 1)):
+        self.quota_labels = {}
+        self.quota_scope = hint("")
+        layout.addWidget(self.quota_scope)
+        for conf in CWC_QUOTAS:
             name = next(group for group in B.CONF_GROUP_NAMES if group.upper() == conf)
             gid = B.CONF_GROUP_NAMES.index(name)
             picture = pixmap(custom.get(name), 22) or pixmap(world_logo(directory, B.CONF_EMBLEM_CID + gid), 22)
@@ -343,11 +360,60 @@ class InternationalEditor(QWidget):
                 panel.addWidget(row(logo, caption, stretch=False))
             else:
                 panel.addWidget(caption)
-            count_label = QLabel(str(count))
+            count_label = QLabel()
             count_label.setObjectName("section")
             panel.addWidget(count_label)
+            self.quota_labels[conf] = count_label
             flow.addWidget(card)
         layout.addWidget(body)
+
+        self.quota_fallback = hint("")
+        layout.addWidget(self.quota_fallback)
+        self.quota_build = hint("")
+        layout.addWidget(self.quota_build)
+
+    def set_checked_plan(self, plan):
+        self._checked_plan = plan if plan and not plan.get("error") and "cups" in plan else None
+        self.refresh_quotas()
+
+    def refresh_quotas(self):
+        built = self.plan if self.plan.get(CWC) else None
+        plan = self._checked_plan
+        if plan is not None:
+            source = {"ccups": [{"number": number} for number in plan["cups"]]}
+            scope = _("Checked configuration: effective / standard places")
+        elif built:
+            source = built
+            scope = _("Last Build: effective / standard places. Current configuration has not been checked.")
+        else:
+            source = None
+            scope = _("Standard quotas. Current competition availability has not been checked.")
+        self.quota_scope.setText(scope)
+        effective, transfers = allocation_projection(source) if source is not None else (None, ())
+        global_places = sum(count for _conf, destination, count in transfers if destination is None)
+        for conf, standard in CWC_QUOTAS.items():
+            self.quota_labels[conf].setText(str(standard) if effective is None else f"{effective[conf]} / {standard}")
+        lines = []
+        if transfers:
+            for conf, destination, count in transfers:
+                route = destination or _("Global ranking")
+                lines.append(_("%(source)s to %(destination)s: %(count)d") %
+                             dict(source=conf, destination=route, count=count))
+        if source is not None:
+            lines.append(_("Total: %d places") % (sum(effective.values()) + global_places))
+            lines.append(_("Availability projection only. Career rankings determine the final field and any further fallback."))
+        self.quota_fallback.setText("\n".join(lines))
+        self.quota_fallback.setVisible(bool(lines))
+        if plan is not None and built:
+            prior, prior_transfers = allocation_projection(built)
+            line = ", ".join(f"{conf} {count}" for conf, count in prior.items())
+            remainder = sum(count for _conf, destination, count in prior_transfers if destination is None)
+            if remainder:
+                line += ", " + _("Global ranking") + f" {remainder}"
+            self.quota_build.setText(_("Last Build: %s") % line)
+        else:
+            self.quota_build.clear()
+        self.quota_build.setVisible(bool(self.quota_build.text()))
 
     def update_list_icon(self, cup, field):
         item = self.list.item(0 if cup == IC else 1)
@@ -574,10 +640,7 @@ class InternationalEditor(QWidget):
         self.last_edition.setText(_("Last Build: first edition %d, every %d years.") % (built["first"], built["every"])
                                   if built and "first" in built and "every" in built else "")
         self.last_edition.setVisible(bool(self.last_edition.text()))
-        short = B.cwc_short_confeds(self.plan) if built else []
-        self.cwc_short.setText(_("Last Build: %s") % " ".join(
-            _(B.cwc_short_text([s])) for s in short) if short else "")
-        self.cwc_short.setVisible(bool(short))
+        self.refresh_quotas()
         if not on:
             text = _("Competition ID: %d") % B.CLUB_WORLD_CUP_CID + ". " + _(IC_ALONE)
         elif not keep:

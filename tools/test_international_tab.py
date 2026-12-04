@@ -99,6 +99,34 @@ def run():
     ok("and hides the button", not ed.add_button.isVisibleTo(ed))
     ok("and selects it", ed.list.currentItem().data(Qt.UserRole) == I.CWC and ed.cwc_body.isVisibleTo(ed))
     ok("the field text names the OFC place", "1 OFC" in I.CWC_FIELD and "4 CAF" in I.CWC_FIELD)
+    for label, ids, zero, afc, global_count in (
+        ("all available", (6, 13, 14), (), 5, 0),
+        ("no CONCACAF", (6, 14), ("CONCACAF",), 5, 4),
+        ("no OFC", (6, 13), ("OFC",), 6, 0),
+        ("multiple missing", (), ("CAF", "CONCACAF", "OFC"), 6, 8),
+    ):
+        counts, transfers = I.allocation_projection({"ccups": [{"number": n} for n in ids]})
+        unassigned = sum(n for _conf, destination, n in transfers if destination is None)
+        ok(label + " preserves the 32 places and existing fallback destinations",
+           tuple(conf for conf, n in counts.items() if not n) == zero and counts["AFC"] == afc
+           and unassigned == global_count and sum(counts.values()) + unassigned == 32)
+    ok("unchecked draft shows only standard quotas", ed.quota_labels["CONCACAF"].text() == "4")
+    continental = page.continental_section["editor"]
+    continental._plan = {"cups": {6: {}, 14: {}}}
+    continental.plan_changed.emit()
+    ok("existing plan populates the current preview without a new planner call",
+       ed.quota_labels["CONCACAF"].text() == "0 / 4" and "CONCACAF to Global ranking: 4" in ed.quota_fallback.text())
+    continental.invalidate_plan()
+    ok("invalidated plan restores unverified draft labeling", "has not been checked" in ed.quota_scope.text()
+       and ed.quota_labels["CONCACAF"].text() == "4")
+    prior_plan = ed.plan
+    ed.plan = {I.CWC: {"first": 2029, "every": 4}, "ccups": [{"number": n} for n in (6, 13)]}
+    ed.refresh_quotas()
+    ok("Last Build separately identifies its OFC transfer and unchecked current configuration",
+       ed.quota_scope.text().startswith("Last Build") and "has not been checked" in ed.quota_scope.text()
+       and ed.quota_labels["OFC"].text() == "0 / 1" and "OFC to AFC: 1" in ed.quota_fallback.text())
+    ed.plan = prior_plan
+    ed.refresh_quotas()
     ok("Apply is on", bool(ed.dirty_keys()) and page.apply_button.isEnabled())
     ed.every.setValue(4)
     ed.first.setValue(2030)

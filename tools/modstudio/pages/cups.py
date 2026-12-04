@@ -109,6 +109,12 @@ class Cups(BuilderPage):
         self.tabs.updateGeometry()
         self.update_buttons(self.current_section())
 
+    def sync_international_plan(self):
+        continental = dict.get(self.continental_section, "editor")
+        international = dict.get(self.international_section, "editor")
+        if international is not None:
+            international.set_checked_plan(continental._plan if continental is not None else None)
+
     @staticmethod
     def message(section, text):
         section["message"].setText(text)
@@ -242,6 +248,10 @@ class Cups(BuilderPage):
             else:
                 editor.restore_view(view)
             editor.changed.connect(lambda s=section: self.update_section(s))
+            if isinstance(editor, ContinentalEditor):
+                editor.plan_changed.connect(self.sync_international_plan)
+            if isinstance(editor, (ContinentalEditor, InternationalEditor)):
+                self.sync_international_plan()
             section["layout"].addWidget(editor, 1)
             self.update_section(section)
         self.update_buttons(section)

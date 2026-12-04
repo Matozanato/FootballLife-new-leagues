@@ -1,5 +1,12 @@
 {
  "text": {
+  "Checked configuration: effective / standard places": "Configuration vérifiée : places effectives / standard",
+  "Last Build: effective / standard places. Current configuration has not been checked.": "Dernier Build : places effectives / standard. La configuration actuelle reste à vérifier.",
+  "Standard quotas. Current competition availability has not been checked.": "Quotas standard. La disponibilité actuelle des compétitions reste à vérifier.",
+  "Global ranking": "Classement mondial",
+  "%(source)s to %(destination)s: %(count)d": "%(source)s vers %(destination)s : %(count)d",
+  "Total: %d places": "Total : %d places",
+  "Availability projection only. Career rankings determine the final field and any further fallback.": "Projection selon la disponibilité. Les classements de la carrière déterminent les participants et les réattributions supplémentaires.",
   "Plan validated": "Plan validé",
   "Every December": "Chaque décembre",
   "No third-place match": "Sans match pour la troisième place",
