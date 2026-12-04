@@ -91,6 +91,34 @@ def tables(B, P, base):
         print("# %s (division %d of the game): squad level %.1f, want %d, best %s" % (info["clubs"][moved][0], tier, avg, want, lv[-3:]))
         ok("the swap club's squad is at the level of the division the moved club left (%.1f ~ %d)" % (avg, want),
            lv and abs(avg - want) <= 3)
+        # a second Build after a change elsewhere (the league gets its cup; the last Build's plan
+        # given, as Mod Studio does): the swap club's players keep their ids and names (a career
+        # goes on with the same people)
+        import copy, json
+        planfile = os.path.join(game, "SiderAddons", "livecpk", recipe["world"], "leaguebuilder-plan.json")
+        with open(planfile, encoding="utf-8") as f:
+            prev = json.load(f)
+        recipe2 = copy.deepcopy(recipe)
+        recipe2["leagues"][0]["cup"] = True
+        try:
+            pl2 = B.plan(recipe2, base, prev)
+            B.build(pl2, base, game, True, log=lambda t: None)
+            with open(planfile, encoding="utf-8") as f:
+                pl2 = json.load(f)
+        except B.BuildError as e:
+            ok("second Build: %s" % e, False)
+            return
+        players2 = pesdb.wesys_unpack(open(os.path.join(db, "Player.bin"), "rb").read())
+        assigns2 = pesdb.wesys_unpack(open(os.path.join(db, "PlayerAssignment.bin"), "rb").read())
+        name2 = {int.from_bytes(players2[o + P.P_ID:o + P.P_ID + 4], "little"):
+                 bytes(players2[o + 0x44:o + 0x44 + 0x3d]).split(b"\0")[0].decode("utf-8", "replace")
+                 for o in range(0, len(players2), P.P_REC)}
+        sid2 = list(P.swap_clubs(pl2).values())
+        squad2 = [int.from_bytes(assigns2[o + 4:o + 8], "little") for o in range(0, len(assigns2), 16)
+                  if sid2 and int.from_bytes(assigns2[o + 8:o + 12], "little") == sid2[0]]
+        ok("second Build: the swap club keeps its id (%s)" % sid2, sid2 == [sid])
+        ok("second Build: the same player ids", sorted(squad2) == sorted(squad))
+        ok("second Build: the same names", [name2.get(p) for p in squad] == names)
         league_club = next(t for t in pl["leagues"][0]["teams"][1:] if t)
         other = [name.get(int.from_bytes(assigns[o + 4:o + 8], "little"), "") for o in range(0, len(assigns), 16)
                  if int.from_bytes(assigns[o + 8:o + 12], "little") == league_club]
