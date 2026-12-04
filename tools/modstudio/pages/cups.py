@@ -2,11 +2,11 @@
 import os
 from copy import deepcopy
 from PySide6.QtCore import QTimer, Qt
-from PySide6.QtWidgets import (QWidget, QVBoxLayout, QSizePolicy)
+from PySide6.QtWidgets import (QWidget, QVBoxLayout, QSizePolicy, QMessageBox)
 from ..i18n import _
-from .. import filecache, i18n, theme
+from .. import filecache, i18n, theme, qualification_data as Q
 from ..editor_containers import SectionTabs
-from ..ui import hint
+from ..ui import error, hint
 from .builder import BuilderPage, PictureField
 from .cup_editors import GameCupsEditor, OurCupsEditor, CupConflict
 from .continental import ContinentalEditor
@@ -109,6 +109,12 @@ class Cups(BuilderPage):
         self.tabs.updateGeometry()
         self.update_buttons(self.current_section())
 
+    def sync_international_plan(self):
+        continental = dict.get(self.continental_section, "editor")
+        international = dict.get(self.international_section, "editor")
+        if international is not None:
+            international.set_checked_plan(continental._plan if continental is not None else None)
+
     @staticmethod
     def message(section, text):
         section["message"].setText(text)
@@ -120,6 +126,7 @@ class Cups(BuilderPage):
         # result just because the same editor now survives page navigation.
         editor = dict.get(self.continental_section, "editor")       # (an owed one has no plan yet)
         if editor is not None:
+            editor.invalidate_player_validation()
             editor.invalidate_plan()
         # Player and club edits can emit changed very often. Do not rebuild hidden cup
         # tables for those; switching projects still captures and isolates pending drafts.
@@ -202,6 +209,7 @@ class Cups(BuilderPage):
         section["pictures"] = {}
         section["inputs"] = None
         section["owed"] = (view, draft)
+        self.update_draft_tab(section, bool(draft))
         self._owed_timer.start()
 
     def pay(self, section):
@@ -232,12 +240,18 @@ class Cups(BuilderPage):
         else:
             with theme.quiet(section["body"]):
                 editor = section["factory"](section["body"], self.project, draft=draft)
+                if isinstance(editor, (GameCupsEditor, OurCupsEditor)):
+                    editor.suppress_cell_highlight()
             section["editor"] = editor
             if draft:
                 editor.restore_draft(draft)
             else:
                 editor.restore_view(view)
             editor.changed.connect(lambda s=section: self.update_section(s))
+            if isinstance(editor, ContinentalEditor):
+                editor.plan_changed.connect(self.sync_international_plan)
+            if isinstance(editor, (ContinentalEditor, InternationalEditor)):
+                self.sync_international_plan()
             section["layout"].addWidget(editor, 1)
             self.update_section(section)
         self.update_buttons(section)
@@ -256,11 +270,114 @@ class Cups(BuilderPage):
         section["apply"].setToolTip(status)
         section["discard"].setToolTip(status)
 
+    def update_draft_tab(self, section, dirty):
+        if section is self.continental_section or section is self.international_section:
+            index = self.all_sections.index(section)
+            title = _("Continental") if section is self.continental_section else _("International")
+            self.tabs.setTabText(index, title + (" *" if dirty else ""))
+
     def update_section(self, section):
         editor = section["editor"]
         dirty = editor is not None and bool(editor.dirty_keys())
-        self.message(section, _("No leagues available.") if not dirty and editor is not None and not editor.rows else "")
+        self.update_draft_tab(section, dirty)
+        if dirty and (section is self.continental_section or section is self.international_section):
+            status = _("Unapplied changes (kept until closing).")
+        else:
+            status = _("No leagues available.") if not dirty and editor is not None and not editor.rows else ""
+        self.message(section, status)
         self.update_buttons(section)
+
+    def confirm_build_drafts(self, parent):
+        if self._recipe is not self.project.recipe:
+            self.refresh()
+        self.capture()
+        drafts = self._drafts.get(self.project_key(), {})
+        pending = [(section, title) for section, title in ((self.continental_section, "Continental"),
+                   (self.international_section, "International")) if self.all_sections.index(section) in drafts]
+        if not pending:
+            return True
+        dialog = QMessageBox(parent)
+        dialog.setWindowTitle(_("Unapplied changes (kept until closing)."))
+        dialog.setText(_("Unapplied changes in %s.") % ", ".join(_(title) for _section, title in pending))
+        cancel = dialog.addButton(QMessageBox.Cancel)
+        saved = dialog.addButton(_("Build without applying"), QMessageBox.DestructiveRole)
+        apply = dialog.addButton(_("Apply and build"), QMessageBox.AcceptRole)
+        dialog.setDefaultButton(cancel)
+        dialog.exec()
+        if dialog.clickedButton() is saved:
+            return True
+        if dialog.clickedButton() is not apply:
+            return False
+        if self._recipe is not self.project.recipe:
+            self.refresh()
+        return self.apply_build_drafts(pending, parent)
+
+    def apply_build_drafts(self, pending, parent):
+        recipe = self.project.recipe
+        # Cup editors do not write player data. Avoid copying the largest part of big worlds.
+        proposed = deepcopy({key: value for key, value in recipe.items() if key != "players"})
+        if "players" in recipe:
+            proposed["players"] = recipe["players"]
+        changed = False
+        qualification_changes = {}
+        replaced_domestic_cup = None
+        for section, title in pending:
+            editor = section["editor"]
+            if editor is None:
+                return False
+            try:
+                applied = editor.apply(proposed, install=False) if isinstance(editor, InternationalEditor) else editor.apply(proposed)
+            except CupConflict as exc:
+                self.message(section, str(exc))
+                error(parent, title, str(exc))
+                return False
+            changed |= applied
+            if isinstance(editor, ContinentalEditor) and applied:
+                qualification_changes = {key: value for key, value in editor.changes().items()
+                                         if key[0] == "qualification"}
+            if isinstance(editor, InternationalEditor) and applied:
+                replacement = (proposed.get("club_world_cup") or {}).get("replace") or ""
+                if replacement.startswith("cup:"):
+                    replaced_domestic_cup = replacement[4:]
+        if replaced_domestic_cup and any(league.get("cup") and league["name"].strip() == replaced_domestic_cup
+                                         for league in recipe.get("leagues") or ()):
+            try:
+                self.validate_replacement_access(recipe, proposed, qualification_changes, replaced_domestic_cup)
+            except CupConflict as exc:
+                self.message(self.international_section, str(exc))
+                error(parent, _("International"), str(exc))
+                return False
+        if changed:
+            recipe.clear()
+            recipe.update(proposed)
+        for section, _title in pending:
+            self.replace_editor(section)
+        self.capture()
+        if changed:
+            self.project.touch(separate_undo=True)
+        return True
+
+    def validate_replacement_access(self, original, proposed, changes, replaced_league):
+        try:
+            sources = Q.sources(proposed, self.project.base, self.project.confeds)
+            before = Q.sources(original, self.project.base, self.project.confeds)
+        except (OSError, ValueError, Q.B.BuildError) as exc:
+            raise CupConflict(_("Qualification sources could not be validated; the draft is kept. %s") % str(exc))
+        access = {key: value for key, value in changes.items()
+                  if key[1] in ("game", "league", "association", "concacaf", "pre")}
+        errors = Q.validate_changes(original, proposed, access, sources) if access else []
+        surviving_cups = {source.draft_key for source in sources if source.cup}
+        # Also protect existing cup winners, even if the Continental draft edited a different field.
+        for source in before:
+            if (source.kind == "league" and str(source.key).strip() == replaced_league and source.cup
+                    and source.draft_key not in surviving_cups):
+                if any((place := Q.place_key(row)) and place[0] == 0 for row in Q.effective(source, proposed)):
+                    ref = "cup:" + str(source.key) if source.confederation == 6 else source.name
+                    problem = _("Unavailable qualification source: %s") % ref
+                    if problem not in errors:
+                        errors.append(problem)
+        if errors:
+            raise CupConflict("\n".join(errors))
 
     def refresh(self):
         if not hasattr(self, "sections"):

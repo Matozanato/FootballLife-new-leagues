@@ -210,6 +210,72 @@ def stable_proposals():
         ok("confederation %d proposal is byte-for-byte equivalent to the pre-UX fixture" % conf, digest == golden)
 
 
+def clear_confederation():
+    recipe = T.data()
+    recipe["leagues"].append(dict(name="North Two", country="Canada", clubs=16))
+    recipe["leagues"][0]["europe"] = [[1, 0]]
+    recipe["concacaf"] = Q.read_concacaf(recipe)
+    app, page, editor, q = T.page_for(recipe, conf=6)
+    T.choose(q, "league", "North")
+    ok("empty CONCACAF access cannot be cleared", not q.clear_button.isEnabled())
+    q.table.set_places([[1, Q.B.concacaf.ROUND_OF_16]])
+    ok("adding a CONCACAF place immediately enables Clear all", q.clear_button.isEnabled())
+    ok("the assignment marker follows the league name",
+       q.list.currentItem().text(0) == "North " + chr(0x25cf))
+    T.choose(q, "league", "North Two")
+    q.table.set_places([[1, Q.B.concacaf.TARGET]])
+    with patch.object(UI, "ask", return_value=False):
+        q.clear_all()
+    ok("declining clear preserves the assignments", q.clear_button.isEnabled() and bool(q.table.places()))
+    with patch.object(UI, "ask", return_value=True):
+        q.clear_all()
+    view = Q.QualificationView(editor.preview())
+    ok("clear removes both sources and refreshes the table and button",
+       not any(view.concacaf["champions_access"].values()) and not q.table.places() and not q.clear_button.isEnabled())
+    ok("clear affects only the draft and active confederation",
+       view["leagues"][0]["europe"] == [[1, 0]] and app.project.recipe == recipe)
+    editor.confederation.setCurrentIndex(editor.confederation.findData(5))
+    T.choose(q, "league", "Africa A")
+    q.table.set_places([[1, 6]])
+    ok("African edits also update Clear all immediately", q.clear_button.isEnabled())
+    page.close()
+
+
+def splitter_drafts():
+    app, page, editor, q = T.page_for(conf=6)
+    page.resize(1366, 768)
+    settle()
+    initial = q.splitter.sizes()
+    ok("wide Qualification starts near 25/45/30", all(
+        abs(size / sum(initial) - ratio) < 0.035
+        for size, ratio in zip(initial, (0.25, 0.45, 0.30))))
+    q.splitter.setSizes([315, 475, 520])
+    adjusted = q.splitter.sizes()
+    T.choose(q, "league", "North")
+    q.table.set_places([[1, Q.B.concacaf.ROUND_OF_16]])
+    ok("editing retains the splitter widths", q.splitter.sizes() == adjusted)
+    T.apply(page)
+    replacement = T.editor(page)
+    q = replacement.qualification
+    settle()
+    ok("Apply rebuilds the editor and preserves the splitter widths",
+       replacement is not editor and q.splitter.sizes() == adjusted)
+    T.choose(q, "league", "North")
+    q.table.set_places([])
+    T.discard(page)
+    editor = T.editor(page)
+    q = editor.qualification
+    settle()
+    ok("Discard rebuilds the editor and preserves the splitter widths",
+       editor is not replacement and q.splitter.sizes() == adjusted)
+    editor.tabs.setCurrentIndex(0)
+    editor.confederation.setCurrentIndex(editor.confederation.findData(5))
+    editor.tabs.setCurrentIndex(1)
+    settle()
+    ok("switching tabs and confederations preserves widths", q.splitter.sizes() == adjusted)
+    page.close()
+
+
 if __name__ == "__main__":
     with patch.object(Q, "metadata", return_value=(T.NATIVES, T.ASSOCIATIONS, T.CONF)), \
             patch.object(T.C.B, "game_competitions", side_effect=lambda base: T.NATIVE if base else []), \
@@ -218,5 +284,12 @@ if __name__ == "__main__":
         removed_sources()
         readable_preview()
         counters_and_states()
+        clear_confederation()
+        splitter_drafts()
+        app, page, editor, q = T.page_for(conf=3)
+        ok("AFC native Elite and generated Champions League Two have distinct identities",
+           q.summary.identity(5)[0] == "game:afc" and q.summary.identity(8)[0] == "generated:8"
+           and len(q.summary.panels) == 3)
+        page.close()
         stable_proposals()
     print("test_qualification_ux: ok (%d)" % N)

@@ -14,7 +14,7 @@ picked or cleared is the new one; a league with no built copy still says the fil
 The New leagues page in this process (QT_QPA_PLATFORM=offscreen), a Project with no tables, a fake
 game folder holding the built world (its plan and the emblem Build wrote). No game.
 """
-import copy, json, os, shutil, sys, tempfile, types
+import copy, json, os, shutil, sys, tempfile, time, types
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -78,10 +78,45 @@ def main():
             {"name": "Kategoria e Parë", "country": "Albania", "clubs": 10, "legs": 2, "format": "league",
              "above": "Kategoria Superiore", "exchange": 2, "logo": LOGO,
              "club_names": ["P%d" % k for k in range(10)]}]
-        before = dump(p.recipe)
+        flag = os.path.join(wdir, "common", "render", "symbol", "flag")
+        os.makedirs(flag)
+        assert im.save(os.path.join(flag, "e_000110_r.png"))
+        p.recipe["leagues"][1]["club_crests"] = ["source/crest.png"]
         app = types.SimpleNamespace(project=p, game=game, settings={}, page=lambda n: None,
                                     pages={"NewLife": types.SimpleNamespace(rel=None)},
                                     open_page=lambda n: None, say=lambda *a, **k: None, busy=lambda *a: None)
+        from modstudio.pages import leagues as PL
+        sidebar = PL.Leagues(app)
+        clubs = PB.NewClubs(app)
+        name = p.recipe["leagues"][1]["name"]
+        for widget in (sidebar, clubs):
+            widget.show()
+            widget.refresh()
+        clubs.combo.setCurrentIndex(clubs.combo.findData(name))
+        until = time.monotonic() + 5
+        while PB._PLAN_READS and time.monotonic() < until:
+            QApplication.processEvents()
+            time.sleep(0.01)
+        QApplication.processEvents()
+        item = next(sidebar.tree.topLevelItem(i).child(j)
+                    for i in range(sidebar.tree.topLevelItemCount())
+                    for j in range(sidebar.tree.topLevelItem(i).childCount())
+                    if sidebar.tree.topLevelItem(i).child(j).data(0, PL.ROLE)[0] == "o" + name)
+        ok("the imported league logo appears in the Leagues sidebar", not item.icon(0).isNull())
+        ok("the collapsed picker shows the imported league logo before opening the popup",
+           not clubs.combo.itemIcon(clubs.combo.currentIndex()).isNull())
+        clubs.combo.showPopup()
+        ok("the imported league logo appears in the League Picker",
+           not clubs.combo.panel.rows[name].icon(0).isNull())
+        ok("the imported crest appears in the Clubs table",
+           not clubs.tree.topLevelItem(0).icon(1).isNull() and clubs.tree.topLevelItem(1).icon(1).isNull())
+        ok("list and picker previews preserve the recipe paths",
+           p.recipe["leagues"][1]["logo"] == LOGO and
+           p.recipe["leagues"][1]["club_crests"] == ["source/crest.png"])
+        clubs.combo.hidePopup()
+        clubs.close()
+        sidebar.close()
+        before = dump(p.recipe)
         page = PB.NewLeagues(app)
         seen = {}
         real_finish = PB.LeagueDialog.finish

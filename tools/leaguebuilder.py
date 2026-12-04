@@ -3452,7 +3452,7 @@ def below_of(out, rid):
     return next((q for q in under if q.get("link", True)), under[0] if under else None)
 
 
-def group_sets(out, regrow, base, errs, names):
+def group_sets(out, regrow, base, errs, names, *, shipped=None, fl27=None):
     """GitHub #98 -- the leagues of one division with groups below them, as sets fl26chain.dll
     moves at once: [{"ups": [(rid, clubs it sends down)], "lows": [(rid, clubs it sends up, the
     league above it)]}]. A division: leagues with the same above, and leagues whose aboves are
@@ -3486,9 +3486,16 @@ def group_sets(out, regrow, base, errs, names):
     for p in lows:
         divs.setdefault(find(p["rid"]), []).append(p)
     ours = {p["rid"]: p for p in out}
-    gname = dict(shipped_parents(base))
+    # The editor has already loaded the shipped leagues. Build still uses the game tables.
+    fl27 = FL27 if fl27 is None else fl27
+    gname = dict(shipped_parents(base)) if shipped is None else {r: row[0] for r, row in shipped.items()}
     label = lambda r: ours[r]["name"] if r in ours else gname.get(r, "regulation %d" % r)
-    size = lambda r: ours[r]["clubs"] if r in ours else (entries_of(base, M.reg_cid(regrow[r])) if r in regrow else 0)
+    def size(r):
+        if r in ours:
+            return ours[r]["clubs"]
+        if shipped is not None:
+            return shipped.get(r, (None, 0, False))[1]
+        return entries_of(base, M.reg_cid(regrow[r])) if r in regrow else 0
     sets = []
     for _k, D in sorted(divs.items()):
         D = sorted(D, key=lambda p: p["rid"])
@@ -3510,7 +3517,7 @@ def group_sets(out, regrow, base, errs, names):
         # league of the game follows its season: follows_calendar is that league's)
         if len(on_cal) > 1:
             bad.append("leagues of a February-December season and of an August-May one together")
-        elif True in on_cal and not FL27:
+        elif True in on_cal and not fl27:
             # (FL 2027 only, as its changelog says: in FL26 such a set was always refused and no
             # season of one was ever played there -- review 11.11.2026)
             bad.append("a February-December season (that is for FL 2027 only)")
@@ -3524,9 +3531,11 @@ def group_sets(out, regrow, base, errs, names):
             # a split league above (FL 2027, 08.11.2026: the Prva liga Srbije over the four Srpska
             # liga groups): the set moves on its total's table and fl26chain brings the regular
             # phase along (splits_post). Not under Apertura/Clausura: its total has no table
-            if q and (q.get("apertura") or (q.get("split") and not FL27)):
+            if q and (q.get("apertura") or (q.get("split") and not fl27)):
                 bad.append("%s above them is %s" % (q["name"], "Apertura/Clausura" if q.get("apertura") else "split"))
-            if q is None and r in regrow and fl26world.fmt(regrow[r]) == fl26world.F_REGULAR:
+            game_split = (shipped.get(r, (None, 0, False))[2] if shipped is not None else
+                          r in regrow and fl26world.fmt(regrow[r]) == fl26world.F_REGULAR)
+            if q is None and game_split:
                 bad.append("%s above them is a split season of the game" % label(r))
         if len(U) > 1 and any(r not in ours for r in U):
             bad.append("the leagues above them are of the game and of the recipe")
@@ -3944,7 +3953,7 @@ def group_world_lines(pl):
     return fl26world.group_lines([(g["ups"], [(r, n, a) for r, n, a in g["lows"]]) for g in sets],
                                  homes, poff_lines(pl), zone_borders(pl))
 
-def plan(recipe, base, prev=None):
+def plan(recipe, base, prev=None, *, player_check=None):
     """the plan of `recipe`; `prev` is the plan of the world's last Build, whose ids the
     leagues built then keep (prev_pins)"""
     check_newlife_runtime(recipe, base)
@@ -4684,7 +4693,7 @@ def plan(recipe, base, prev=None):
         p["newlife_tid"] = nlt
     import lbplayers
     lbplayers.SQUAD = SQUAD                # a new club's places: the squads Build makes
-    for t in lbplayers.check(full):
+    for t in (player_check or lbplayers.check)(full):
         _problem(errs, names, t)
     # a swap the game's tables made out of date is left out with a note (jibibi: Fortaleza and
     # Remo in the same league now); the others are checked
@@ -6245,6 +6254,20 @@ def game_cups(recipe, regrow, region_of_cid, base, out):
     return res, supers
 
 
+def calendar_phase_counts(n, cup_rounds, gf_legs, supercup):
+    """Required date counts for every phase scheduled by cal_layout."""
+    r = rounds_of(n)
+    want = {"apertura": r, "clausura": r, "groups_apertura": 6, "final_apertura": 1,
+            "groups_clausura": 6, "final_clausura": 1}
+    if gf_legs:
+        want["grand_final"] = gf_legs
+    if cup_rounds:
+        want["cup"] = cup_rounds
+    if supercup:
+        want["supercup"] = 1
+    return want
+
+
 def cal_layout(name, n, cup_rounds, gf_legs, supercup, modern, manual=None):
     """the days of a January-December Apertura/Clausura league of n clubs: {key: [day, ...]} for
     CAL_KEYS (cup and supercup only when it has them, grand_final with gf_legs > 0). A key of `manual`
@@ -6255,15 +6278,7 @@ def cal_layout(name, n, cup_rounds, gf_legs, supercup, modern, manual=None):
     and CAL_SPACE from each other. BuildError when a piece does not fit: fewer clubs, or its days by
     hand."""
     manual = manual or {}
-    r = rounds_of(n)
-    want = {"apertura": r, "clausura": r, "groups_apertura": 6, "final_apertura": 1,
-            "groups_clausura": 6, "final_clausura": 1}
-    if gf_legs:
-        want["grand_final"] = gf_legs
-    if cup_rounds:
-        want["cup"] = cup_rounds
-    if supercup:
-        want["supercup"] = 1
+    want = calendar_phase_counts(n, cup_rounds, gf_legs, supercup)
     bad = sorted(set(manual) - set(want))
     if bad:
         raise BuildError("%s: no calendar_days %s -- this league has %s" % (name, ", ".join(bad), ", ".join(want)))
@@ -12076,6 +12091,12 @@ def picture_jobs(pl, base, log=print, gone=None, missing=None):
             targets[E.key("generated", int(number))] = ids
         if pl.get("uecl"):
             targets["uecl"] = [UECL_CID]
+        if cwc:
+            targets[E.key("international", "club_world_cup")] = [CLUB_WORLD_CUP_CID]
+            if ic_cid:
+                targets[E.key("international", "intercontinental")] = [ic_cid]
+        else:
+            targets[E.key("international", "intercontinental")] = [CLUB_WORLD_CUP_CID]
         # the confederation rows of Select Team (fl26confgroups, FL 2027): their logos too, black
         # lettering (UEFA, AFC, Concacaf) was gone on the dark background (Vicentico 10.11.)
         targets.update({E.key("conf", CONF_GROUP_NAMES[g]): [CONF_EMBLEM_CID + g] for g in conf_sources})

@@ -1,17 +1,22 @@
 """Offline squad multi-selection and atomic player batch editing regressions."""
 from copy import deepcopy
+from io import BytesIO
+from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import patch
 
 from tools import test_players_workspace as fixtures
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPoint, QPointF, Qt
+from PySide6.QtGui import QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QDialog, QTreeWidget
 
 import lbplayers as P
 import playeredit as E
+from modstudio import country_picker, theme
 from modstudio.pages import players
 from modstudio.pages.player_bulk import bulk_plan
+from modstudio.optional_spinbox import OptionalSpinBox
 
 qa = fixtures.qa
 
@@ -92,9 +97,9 @@ class BulkPlayerTests(TestCase):
         self.assertEqual(editor.operations(), {})
         self.assertIn("1 hidden", editor.selection.text())
         for key, val in (("Age", 30), ("Height (cm)", 185)):
-            option, spin = editor.controls[key]
-            option.setCurrentIndex(option.findData("set"))
-            spin.setValue(val)
+            field, _ = editor.controls[key]
+            editor.active_basics[key].setChecked(True)
+            field.lineEdit().setText(str(val))
         skill, _spin = editor.controls["Captaincy"]
         skill.setCurrentIndex(skill.findData("1"))
         self.assertEqual(self.project.recipe, before)
@@ -165,12 +170,124 @@ class BulkPlayerTests(TestCase):
             self.assertTrue(any("Clamped" in detail[3] for detail in row.detail))
         rated = bulk_plan(targets, {"Rating": ("set", 85)}, {18})[0]
         self.assertEqual(P.rating(dict(source, **rated.values)), 85)
+        ordered = bulk_plan(targets, {"Finishing": ("increase", 4), "Rating": ("set", 85)}, {18})[0]
+        self.assertEqual(int(ordered.values["Finishing"]), int(rated.values["Finishing"]) + 4)
         for key, operation in (("Age", ("set", 90)), ("Captaincy", ("set", 2)),
                                ("Nationality", ("set", 99)), ("CF", ("set", 0)),
                                ("id", ("set", 900)), ("Speed", ("set", 130))):
             with self.subTest(key=key):
                 self.assertTrue(bulk_plan(targets, {key: operation}, {18})[0].problems)
         self.assertEqual(source["Finishing"], "70")
+
+    def test_draft_requires_explicit_valid_values_and_preserves_operations(self):
+        page = self.fixture.page()
+        self.select(page, "0", "1")
+        page.open_bulk()
+        editor = page.bulk_editor
+        age, _ = editor.controls["Age"]
+        age.lineEdit().setText("22")
+        self.assertEqual(editor.operations(), {})
+        age.clear()
+        editor.active_basics["Age"].setChecked(True)
+        self.assertIsNone(editor.operations())
+        self.assertFalse(editor.preview_button.isEnabled())
+        self.assertEqual(editor.enabled_basics.text(), "Enabled fields: 1")
+        age.lineEdit().setText("90")
+        self.assertIn("Age", editor.feedback.text())
+        with patch.object(players, "bulk_preview") as preview:
+            page.preview_bulk()
+        preview.assert_not_called()
+        age.lineEdit().setText("23")
+        self.assertTrue(editor.preview_button.isEnabled())
+        editor.active_basics["Age"].setChecked(False)
+        self.assertEqual(editor.operations(), {})
+        self.assertEqual(editor.enabled_basics.text(), "Enabled fields: 0")
+
+        cb, _ = editor.controls["CB"]
+        for val, mark in (("2", "A"), ("1", "B"), ("0", "-"), (None, "")):
+            cb.setCurrentIndex(cb.findData(val))
+            self.assertEqual(editor.position_pitch.markers[E.POSITIONS.index("CB")], mark)
+            self.assertEqual(editor.operations(), {"CB": ("set", val)} if val is not None else {})
+        skill, _ = editor.controls["Captaincy"]
+        for val in ("1", "0", None):
+            skill.setCurrentIndex(skill.findData(val))
+            self.assertEqual(editor.operations(), {"Captaincy": ("set", val)} if val is not None else {})
+
+        mode, amount = editor.controls["Finishing"]
+        self.assertTrue(amount.isHidden())
+        self.assertTrue(amount.sizePolicy().retainSizeWhenHidden())
+        for action, num in (("set", "75"), ("increase", "4"), ("decrease", "8")):
+            mode.setCurrentIndex(mode.findData(action))
+            self.assertIsNone(editor.operations())
+            self.assertFalse(amount.isHidden())
+            amount.lineEdit().setText(num)
+            self.assertEqual(editor.operations(), {"Finishing": (action, int(num))})
+        mode.setCurrentIndex(0)
+        self.assertTrue(amount.isHidden())
+        self.assertEqual(editor.operations(), {})
+
+    def test_nationality_dropdown_search_keyboard_and_ids(self):
+        from PIL import Image
+
+        game = SimpleNamespace(folder="country-picker-test")
+        project = SimpleNamespace(app=SimpleNamespace(game=game), base=None, recipe={})
+        editor = players.BulkPlayerEditor([(42, "Zulu"), (18, "Chile"), (2, "Austria")],
+                                          players.ABILITIES, players.SKILLS, players.POSITION_PLACES, project)
+        self.addCleanup(editor.close)
+        editor.show()
+        editor.set_selection(2, 0)
+        editor.active_basics["Nationality"].setChecked(True)
+        self.assertIsNone(editor.operations())
+        picker = editor.nationality
+        icon = BytesIO()
+        Image.new("RGB", (20, 12), "red").save(icon, format="PNG")
+        with patch.object(country_picker, "run_job", side_effect=lambda _job, ready, _fail: ready({"Chile": icon.getvalue()})):
+            picker.showPopup()
+            self.assertEqual([entry.name for entry in picker.panel.matches], ["Austria", "Chile", "Zulu"])
+            picker.panel.search.setText("L")
+            self.assertEqual([entry.key for entry in picker.panel.matches], ["18", "42"])
+            qa.processEvents()
+            flag = picker.panel.model.index(0, 0).data(Qt.DecorationRole)
+            self.assertFalse(flag.isNull())
+            picker.panel.search.setText("unknown")
+            self.assertFalse(picker.panel.matches)
+            picker.panel.search.setText("L")
+            QTest.keyClick(picker.panel.search, Qt.Key_Down)
+            QTest.keyClick(picker.panel.view, Qt.Key_Up)
+            QTest.keyClick(picker.panel.view, Qt.Key_Return)
+        self.assertEqual(picker.currentData(), "18")
+        self.assertFalse(picker.itemIcon(picker.currentIndex()).isNull())
+        self.assertEqual(editor.operations(), {"Nationality": ("set", "18")})
+        picker.showPopup()
+        picker.panel.search.setText("zulu")
+        QTest.keyClick(picker.panel.search, Qt.Key_Escape)
+        self.assertEqual(picker.currentData(), "18")
+
+    def test_optional_spinbox_entry_arrows_and_wheel(self):
+        spin = OptionalSpinBox(16, 45)
+        self.addCleanup(spin.close)
+        spin.setStyleSheet(theme.qss())
+        spin.resize(66, 32)
+        spin.show()
+        spin.setFocus()
+        qa.processEvents()
+        self.assertIsNone(spin.draft_value())
+        QTest.keyClicks(spin.lineEdit(), "90")
+        self.assertIsNone(spin.draft_value())
+        spin.clearFocus()
+        self.assertEqual(spin.lineEdit().text(), "90")
+        spin.lineEdit().clear()
+        spin.setFocus()
+        QTest.keyClicks(spin.lineEdit(), "25")
+        self.assertEqual(spin.draft_value(), 25)
+        QTest.mouseClick(spin, Qt.LeftButton, pos=QPoint(spin.width() - 7, 7))
+        self.assertEqual(spin.draft_value(), 26)
+        QTest.mouseClick(spin, Qt.LeftButton, pos=QPoint(spin.width() - 7, spin.height() - 7))
+        self.assertEqual(spin.draft_value(), 25)
+        wheel = QWheelEvent(QPointF(8, 8), QPointF(spin.mapToGlobal(QPoint(8, 8))), QPoint(), QPoint(0, 120),
+                            Qt.NoButton, Qt.NoModifier, Qt.NoScrollPhase, False)
+        qa.sendEvent(spin, wheel)
+        self.assertEqual(spin.draft_value(), 26)
 
     def test_real_national_call_up_edit_stays_local_to_the_national_squad(self):
         self.project.game_nat = [92]

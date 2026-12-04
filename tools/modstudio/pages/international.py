@@ -12,17 +12,21 @@ import os
 import re
 from copy import deepcopy
 
-from PySide6.QtCore import Qt, Signal, QTimer
+from PySide6.QtCore import Qt, Signal, QTimer, QEvent
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QListWidgetItem, QSplitter, QLabel,
-                               QFormLayout, QScrollArea, QCheckBox, QPushButton, QSizePolicy, QLayout,
+                               QFormLayout, QScrollArea, QFrame, QCheckBox, QPushButton, QSizePolicy, QLayout,
                                QSpinBox, QLineEdit, QTreeWidget, QTreeWidgetItem, QAbstractItemView)
 
 import leaguebuilder as B
-from .. import filecache
+import continental_emblems as E
+from .. import filecache, league_artwork, theme
+from ..competition_catalog import put
 from ..i18n import _
-from ..ui import hint, row, ask, helped
-from .builder import PictureField
-from .continental import CompetitionList
+from ..ui import FlowLayout, Fold, hint, row, ask, helped
+from .builder import (PictureField, CompetitionLogoVariant, pixmap,
+                      world_dir, world_logo)
+from .continental import CompetitionList, ContinentalEditor
 from .cup_editors import CupConflict
 
 IC, CWC = "intercontinental", "club_world_cup"
@@ -32,6 +36,31 @@ DEFAULTS = {"on": False, "every": 4, "first": 2029, "keep_old": True, "old_name"
 # as Competition Names keeps it, whether the cup of 32 is on or not (leaguebuilder.picture_jobs)
 IC_LOGO = "ic_logo"
 IC_CID = str(B.CLUB_WORLD_CUP_CID)
+CWC_NAME = ("edits", "competitions", IC_CID, "name")
+VARIANTS = {(cup, mode): (E.ROOT, E.key("international", cup), mode)
+            for cup in (IC, CWC) for mode in E.MODES}
+
+
+CWC_QUOTAS = {"UEFA": 12, "CONMEBOL": 6, "AFC": 5, "CAF": 4, "CONCACAF": 4, "OFC": 1}
+
+
+def allocation_projection(plan):
+    """Availability projection, using the same missing-cup check as Build's warning."""
+    effective = dict(CWC_QUOTAS)
+    transfers = []
+    missing = dict(B.cwc_short_confeds(plan))
+    for conf, count in missing.items():
+        effective[conf] = 0
+        destination = "AFC" if conf == "OFC" else None
+        if destination:
+            effective[destination] += count
+        transfers.append((conf, destination, count))
+    return effective, transfers
+
+
+def cwc_name(recipe):
+    return ((recipe.get("edits") or {}).get("competitions") or {}).get(IC_CID, {}).get("name") or ""
+
 
 
 def ic_logo(recipe):
@@ -108,6 +137,9 @@ def config(recipe):
         c["old_name"] = B.CWC_OLD_NAME
     out = {k: c.get(k) for k in DEFAULTS}
     out[IC_LOGO] = ic_logo(recipe)
+    out["cwc_name"] = cwc_name(recipe)
+    for key, (_, target, mode) in VARIANTS.items():
+        out[key] = (recipe.get(E.ROOT) or {}).get(target, {}).get(mode)
     return out
 
 
@@ -118,7 +150,9 @@ class InternationalEditor(QWidget):
     @staticmethod
     def refresh_inputs(project):
         recipe = project.recipe
-        return (json.dumps(recipe.get(CWC), sort_keys=True), ic_logo(recipe),
+        return (json.dumps(recipe.get(CWC), sort_keys=True), ic_logo(recipe), cwc_name(recipe),
+                (recipe.get(E.ROOT) or {}).get(E.key("international", IC)),
+                (recipe.get(E.ROOT) or {}).get(E.key("international", CWC)),
                 [((L.get("name") or ""), bool(L.get("cup")), bool(L.get("supercup")))
                  for L in recipe.get("leagues") or []],
                 [(g.get("league"), bool(g.get("super_cup")), bool(g.get("league_cup")))
@@ -131,12 +165,19 @@ class InternationalEditor(QWidget):
         self._values = config(project.recipe)
         self._initial = dict(self._values)
         self._loading = False
+        self._manual_sizes = None
+        self._checked_plan = None
+        self.logo_fields = {}
         self.plan, self.db = last_build(project)
         self.last_ids = self.plan.get("cup_ids") or {}
+        self._free_ids = self.free_ids()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(hint(_("FIFA's club competitions of your world. Changes reach the game after Build and install.")))
+
         self.splitter = QSplitter(Qt.Horizontal)
+        self.splitter.setChildrenCollapsible(False)
+        self.splitter.installEventFilter(self)
+        self.splitter.splitterMoved.connect(self.remember_sizes)
         pane = QWidget()
         pane.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Ignored)
         left = QVBoxLayout(pane)
@@ -165,22 +206,13 @@ class InternationalEditor(QWidget):
         self.ic_body = QWidget()
         icv = QVBoxLayout(self.ic_body)
         icv.setContentsMargins(0, 0, 0, 0)
-        self.ic_info = QLabel(_(IC_INFO))
-        self.ic_info.setWordWrap(True)
-        icv.addWidget(self.ic_info)
-        form = QFormLayout()
-        form.setRowWrapPolicy(QFormLayout.WrapLongRows)
+        self.name = self.name_field("old_name")
+        self.ic_logo = self.appearance(icv, IC, self.name, IC_LOGO)
+        self.add_format(icv, (("Semi-finals", _("%d clubs") % 4), ("Final", _("%d clubs") % 2)),
+                        _("%d matches") % 3 + " / " + _("Every December"))
         self.keep = QCheckBox(_("Keep it, every December, as a cup of its own"))
         self.keep.toggled.connect(lambda on: self.set("keep_old", on))
-        form.addRow(helped(self.keep, _(IC_KEEP_HELP), "Intercontinental Cup"))
-        self.name = QLineEdit()
-        self.name.setMaxLength(60)
-        self.name.textChanged.connect(lambda s: self.set("old_name", s.strip() or B.CWC_OLD_NAME))
-        form.addRow(_("Name"), self.name)
-        self.ic_logo = PictureField(None, 64, empty="(the game's own)")
-        self.ic_logo.changed = lambda: self.set(IC_LOGO, self.ic_logo.path)
-        form.addRow(_("Logo"), self.ic_logo)
-        icv.addLayout(form)
+        icv.addWidget(row(helped(self.keep, _(IC_KEEP_HELP), "Intercontinental Cup")))
         self.ic_state = QLabel("")
         self.ic_state.setWordWrap(True)
         icv.addWidget(self.ic_state)
@@ -196,14 +228,21 @@ class InternationalEditor(QWidget):
         self.cwc_body = QWidget()
         cv = QVBoxLayout(self.cwc_body)
         cv.setContentsMargins(0, 0, 0, 0)
-        for text in (CWC_INFO, CWC_FIELD):
-            label = QLabel(_(text))
-            label.setWordWrap(True)
-            cv.addWidget(label)
-        self.cwc_short = QLabel("")         # the confederations the last Build has no cup for
-        self.cwc_short.setWordWrap(True)
-        self.cwc_short.setStyleSheet("color: #c0392b;")
-        cv.addWidget(self.cwc_short)
+        self.cwc_name = self.name_field("cwc_name")
+        self.cwc_name.setPlaceholderText(_("Club World Cup"))
+        self.cwc_logo = self.appearance(cv, CWC, self.cwc_name, "logo")
+        self.add_format(cv, (("Group stage", _("8 groups of 4")), ("Round of 16", _("%d clubs") % 16),
+                             ("Quarter-finals", _("%d clubs") % 8), ("Semi-finals", _("%d clubs") % 4),
+                             ("Final", _("One match"))),
+                        _("%d clubs") % 32 + " / " + _("%d matches") % 63 + " / " + _("No third-place match"))
+        cv.addWidget(ContinentalEditor.section_heading("Qualification"))
+        self.add_quotas(cv)
+        guide = Fold("How qualification works")
+        guide.body.addWidget(hint(_(CWC_FIELD)))
+        guide.body.addWidget(hint(_(CWC_NOTE)))
+        cv.addWidget(guide)
+        self.last_edition = hint("")
+        cv.addWidget(self.last_edition)
         f2 = QFormLayout()
         f2.setRowWrapPolicy(QFormLayout.WrapLongRows)
         self.every = QSpinBox()
@@ -213,12 +252,13 @@ class InternationalEditor(QWidget):
         self.first.setRange(2000, 2200)
         self.first.valueChanged.connect(lambda v: self.set("first", v))
         f2.addRow(_("Every"), row(self.every, QLabel(_("years, first in")), self.first, "stretch"))
-        self.cwc_logo = PictureField(None, 64, empty="(the game's own)")
-        self.cwc_logo.changed = lambda: self.set("logo", self.cwc_logo.path)
-        f2.addRow(_("Logo"), self.cwc_logo)
+        cv.addWidget(hint(_("Competition ID: %d") % B.CLUB_WORLD_CUP_CID))
+        cv.addWidget(ContinentalEditor.section_heading("Scheduled editions"))
         cv.addLayout(f2)
-        cv.addWidget(hint(_("4 and 2029 as FIFA plays it; 1 plays it every season.")))
-        cv.addWidget(hint(_(CWC_NOTE)))
+        self.editions = QWidget()
+        self.edition_layout = FlowLayout(self.editions, spacing=5)
+        cv.addWidget(self.editions)
+        self._years = None
         self.remove_button = QPushButton(_("Remove Club World Cup"))
         self.remove_button.clicked.connect(self.remove_cwc)
         cv.addWidget(row(self.remove_button, "stretch"))
@@ -226,13 +266,182 @@ class InternationalEditor(QWidget):
         right.addStretch()
         scroll.setWidget(detail)
         self.splitter.addWidget(scroll)
-        self.splitter.setStretchFactor(0, 1)
-        self.splitter.setStretchFactor(1, 3)
-        self.splitter.setSizes([240, 650])
+        self.splitter.setStretchFactor(1, 1)
         layout.addWidget(self.splitter, 1)
         self.list.currentItemChanged.connect(lambda *_a: self.show_selected())
         self.fill_tree()
         self.sync()
+
+    def remember_sizes(self, *_args):
+        self._manual_sizes = self.splitter.sizes()
+
+    def eventFilter(self, watched, event):
+        if (watched is self.splitter and event.type() in (QEvent.Show, QEvent.Resize)
+                and not self._manual_sizes):
+            QTimer.singleShot(0, self.default_sizes)
+        return super().eventFilter(watched, event)
+
+    def default_sizes(self):
+        if self.splitter.isVisible() and not self._manual_sizes:
+            width = self.splitter.width() - self.splitter.handleWidth()
+            if width > 400:
+                self.splitter.setSizes([round(width * .25), round(width * .75)])
+
+    def name_field(self, key):
+        field = QLineEdit()
+        field.setMaxLength(60)
+        field.setMinimumWidth(150)
+        field.setMaximumWidth(360)
+        field.textChanged.connect(lambda value: self.set(key, value.strip() or (B.CWC_OLD_NAME if key == "old_name" else "")))
+        return field
+
+    def appearance(self, layout, cup, name, key):
+        layout.addWidget(ContinentalEditor.section_heading("Appearance"))
+        label = QLabel(_("Name"))
+        label.setBuddy(name)
+        fields = row(label, name)
+        fields.layout().setStretch(1, 2)
+        layout.addWidget(fields)
+        artwork = QWidget()
+        flow = FlowLayout(artwork, spacing=14)
+        for mode, title in (("main", "Logo"), ("dark", "Dark Mode Logo"), ("light", "Light Mode Logo")):
+            panel = QWidget()
+            box = QVBoxLayout(panel)
+            box.setContentsMargins(0, 0, 0, 0)
+            box.setSpacing(3)
+            box.addWidget(QLabel(_(title)))
+            field = (PictureField(None, 40, empty="(the game's own)", asset_sources=True)
+                     if mode == "main" else CompetitionLogoVariant(mode))
+            field_key = key if mode == "main" else (cup, mode)
+            field.changed = lambda k=field_key, picture=field: self.set(k, picture.path)
+            self.logo_fields[field_key] = field
+            if mode == "main":
+                field.preview_changed.connect(lambda c=cup, picture=field: self.update_list_icon(c, picture))
+            box.addWidget(field)
+            flow.addWidget(panel)
+        layout.addWidget(artwork)
+        return self.logo_fields[key]
+
+    @staticmethod
+    def add_format(layout, stages, summary):
+        layout.addWidget(ContinentalEditor.section_heading("Competition Format"))
+        diagram = QWidget()
+        flow = FlowLayout(diagram, spacing=5)
+        ContinentalEditor.update_cards(flow, [(_(name), text) for name, text in stages], progression=True)
+        layout.addWidget(diagram)
+        layout.addWidget(hint(summary))
+
+    def add_quotas(self, layout):
+        body = QWidget()
+        flow = FlowLayout(body, spacing=5)
+        game = getattr(getattr(self.project, "app", None), "game", None)
+        directory = world_dir(game, self.project.recipe.get("world")) if callable(getattr(game, "ok", None)) else ""
+        defaults = B.conf_logo_defaults()
+        custom = self.project.recipe.get("confederation_logos") or {}
+        self.quota_labels = {}
+        self.quota_scope = hint("")
+        layout.addWidget(self.quota_scope)
+        for conf in CWC_QUOTAS:
+            name = next(group for group in B.CONF_GROUP_NAMES if group.upper() == conf)
+            gid = B.CONF_GROUP_NAMES.index(name)
+            picture = pixmap(custom.get(name), 22) or pixmap(world_logo(directory, B.CONF_EMBLEM_CID + gid), 22)
+            picture = picture or pixmap(defaults.get(name, {}).get("default"), 22)
+            card = QFrame()
+            card.setObjectName("internationalQuota")
+            card.setStyleSheet("QFrame#internationalQuota { background: %s; border: 1px solid %s; }"
+                               % (theme.PANEL, theme.BORDER))
+            panel = QVBoxLayout(card)
+            panel.setContentsMargins(7, 4, 7, 4)
+            panel.setSpacing(2)
+            caption = QLabel(conf)
+            if picture:
+                logo = QLabel()
+                logo.setPixmap(picture)
+                panel.addWidget(row(logo, caption, stretch=False))
+            else:
+                panel.addWidget(caption)
+            count_label = QLabel()
+            count_label.setObjectName("section")
+            panel.addWidget(count_label)
+            self.quota_labels[conf] = count_label
+            flow.addWidget(card)
+        layout.addWidget(body)
+
+        self.quota_fallback = hint("")
+        layout.addWidget(self.quota_fallback)
+        self.quota_build = hint("")
+        layout.addWidget(self.quota_build)
+
+    def set_checked_plan(self, plan):
+        self._checked_plan = plan if plan and not plan.get("error") and "cups" in plan else None
+        self.refresh_quotas()
+
+    def refresh_quotas(self):
+        built = self.plan if self.plan.get(CWC) else None
+        plan = self._checked_plan
+        if plan is not None:
+            source = {"ccups": [{"number": number} for number in plan["cups"]]}
+            scope = _("Checked configuration: effective / standard places")
+        elif built:
+            source = built
+            scope = _("Last Build: effective / standard places. Current configuration has not been checked.")
+        else:
+            source = None
+            scope = _("Standard quotas. Current competition availability has not been checked.")
+        self.quota_scope.setText(scope)
+        effective, transfers = allocation_projection(source) if source is not None else (None, ())
+        global_places = sum(count for _conf, destination, count in transfers if destination is None)
+        for conf, standard in CWC_QUOTAS.items():
+            self.quota_labels[conf].setText(str(standard) if effective is None else f"{effective[conf]} / {standard}")
+        lines = []
+        if transfers:
+            for conf, destination, count in transfers:
+                route = destination or _("Global ranking")
+                lines.append(_("%(source)s to %(destination)s: %(count)d") %
+                             dict(source=conf, destination=route, count=count))
+        if source is not None:
+            lines.append(_("Total: %d places") % (sum(effective.values()) + global_places))
+            lines.append(_("Availability projection only. Career rankings determine the final field and any further fallback."))
+        self.quota_fallback.setText("\n".join(lines))
+        self.quota_fallback.setVisible(bool(lines))
+        if plan is not None and built:
+            prior, prior_transfers = allocation_projection(built)
+            line = ", ".join(f"{conf} {count}" for conf, count in prior.items())
+            remainder = sum(count for _conf, destination, count in prior_transfers if destination is None)
+            if remainder:
+                line += ", " + _("Global ranking") + f" {remainder}"
+            self.quota_build.setText(_("Last Build: %s") % line)
+        else:
+            self.quota_build.clear()
+        self.quota_build.setVisible(bool(self.quota_build.text()))
+
+    def update_list_icon(self, cup, field):
+        item = self.list.item(0 if cup == IC else 1)
+        preview = field.view.pixmap()
+        if item is not None and preview and not preview.isNull():
+            item.setIcon(QIcon(preview))
+
+    def update_artwork(self):
+        game = getattr(getattr(self.project, "app", None), "game", None)
+        directory = world_dir(game, self.project.recipe.get("world")) if callable(getattr(game, "ok", None)) else ""
+        stock = league_artwork.for_game(game)
+        relocated = (self.last_ids.get(B.CWC_KEY_IC) or {}).get("cid")
+        built_cwc = bool(self.plan.get(CWC))
+        for index, cup, field in ((0, IC, self.ic_logo), (1, CWC, self.cwc_logo)):
+            item = self.list.item(index)
+            if item is None:
+                continue
+            cid = (relocated if built_cwc else B.CLUB_WORLD_CUP_CID) if cup == IC else (
+                B.CLUB_WORLD_CUP_CID if built_cwc else None)
+            preview = (pixmap(field.path, 40) or pixmap(field.kept, 40)
+                       or (pixmap(world_logo(directory, cid), 40) if not field.path else None))
+            if not preview and not field.path and stock:
+                preview = stock.preview(B.CLUB_WORLD_CUP_CID, 40)
+                if not preview:
+                    stock.request(game, [B.CLUB_WORLD_CUP_CID], self, self.update_artwork)
+            field.default_preview = preview if not field.path else None
+            field.show_it()
+            item.setIcon(QIcon(preview) if preview else QIcon())
 
     # ---- values ----
     def set(self, key, value):
@@ -240,14 +449,16 @@ class InternationalEditor(QWidget):
             return
         self._values[key] = value
         self.show_state()
+        if key in self.logo_fields:
+            self.update_artwork()
         self.changed.emit()
 
     def dirty_keys(self):
         v, i = self._values, self._initial
-        logo = {IC_LOGO} if v.get(IC_LOGO) != i.get(IC_LOGO) else set()   # written on or off
+        logo = {k for k in (IC_LOGO, (IC, "dark"), (IC, "light")) if v.get(k) != i.get(k)}   # written on or off
         if not v["on"] and not i["on"]:
             return logo                               # nothing else of it is written while it is off
-        return {k for k in DEFAULTS if v.get(k) != i.get(k)} | logo
+        return {k for k in (*DEFAULTS, "cwc_name", (CWC, "dark"), (CWC, "light")) if v.get(k) != i.get(k)} | logo
 
     def draft(self):
         return {"values": deepcopy(self._values), "initial": deepcopy(self._initial), "view": self.view_state()}
@@ -261,7 +472,7 @@ class InternationalEditor(QWidget):
 
     def view_state(self):
         it = self.list.currentItem()
-        return {"selected": it.data(Qt.UserRole) if it is not None else IC, "sizes": self.splitter.sizes()}
+        return {"selected": it.data(Qt.UserRole) if it is not None else IC, "sizes": self._manual_sizes}
 
     def restore_view(self, view):
         want = view.get("selected") or IC
@@ -269,13 +480,16 @@ class InternationalEditor(QWidget):
             if self.list.item(i).data(Qt.UserRole) == want:
                 self.list.setCurrentRow(i)
         if view.get("sizes"):
-            self.splitter.setSizes(view["sizes"])
+            self._manual_sizes = view["sizes"]
+            self.splitter.setSizes(self._manual_sizes)
 
     def reconcile(self):
         self.plan, self.db = last_build(self.project)
         self.last_ids = self.plan.get("cup_ids") or {}
+        self._free_ids = self.free_ids()
         self.fill_tree()
         self.show_state()
+        self.update_artwork()
 
     # ---- the list ----
     def sync(self):
@@ -288,7 +502,7 @@ class InternationalEditor(QWidget):
         ic.setData(Qt.UserRole, IC)
         self.list.addItem(ic)
         if v["on"]:
-            it = QListWidgetItem(_("Club World Cup"))
+            it = QListWidgetItem(v["cwc_name"] or _("Club World Cup"))
             it.setData(Qt.UserRole, CWC)
             self.list.addItem(it)
         self.add_button.setVisible(not v["on"])
@@ -296,9 +510,10 @@ class InternationalEditor(QWidget):
         self.name.setText(v["old_name"] if v["old_name"] not in B.CWC_OLD_NAMES else _(B.CWC_OLD_NAME))
         self.every.setValue(int(v["every"]))
         self.first.setValue(int(v["first"]))
-        for field, key in ((self.ic_logo, IC_LOGO), (self.cwc_logo, "logo")):
-            field.path = v.get(key) or None
-            field.show_it()
+        self.cwc_name.setText(v["cwc_name"])
+        for key, field in self.logo_fields.items():
+            field.open_path(v.get(key), self.project)
+        self.update_artwork()
         self._loading = False
         self.restore_view({"selected": keep_sel if v["on"] or keep_sel == IC else IC})
         if self.list.currentRow() < 0:
@@ -310,7 +525,7 @@ class InternationalEditor(QWidget):
         key = it.data(Qt.UserRole) if it is not None else IC
         self.ic_body.setVisible(key == IC)
         self.cwc_body.setVisible(key == CWC)
-        self.title.setText(_("Club World Cup") if key == CWC else
+        self.title.setText((self._values["cwc_name"] or _("Club World Cup")) if key == CWC else
                            (self._values["old_name"] if self._values["on"] else _(B.CWC_OLD_NAME)))
         self.show_state()
 
@@ -401,7 +616,7 @@ class InternationalEditor(QWidget):
         if not (v["on"] and v["keep_old"]) or v.get("replace"):
             return False
         own = self.last_ids.get(B.CWC_KEY_IC)
-        free = self.free_ids()
+        free = self._free_ids
         return not (isinstance(own, dict) and own.get("cid")) and free is not None and not free
 
     def show_state(self):
@@ -411,37 +626,49 @@ class InternationalEditor(QWidget):
             w.setEnabled(on)
         for w in (self.name, self.tree):
             w.setEnabled(on and keep)
-        self.ic_info.setText(_(IC_INFO))
-        short = B.cwc_short_confeds(self.plan) if self.plan else []
-        self.cwc_short.setText(_("Last Build: %s") % " ".join(
-            _(B.cwc_short_text([s])) for s in short) if short else "")
-        self.cwc_short.setVisible(bool(short))
+        years = tuple(v["first"] + i * v["every"] for i in range(4))
+        if years != self._years:
+            self._years = years
+            ContinentalEditor.update_cards(self.edition_layout,
+                                            [(str(year), _("Draw: late November %d") % (year - 1)) for year in years])
+        item = self.list.item(1)
+        if item:
+            item.setText(v["cwc_name"] or _("Club World Cup"))
+            if self.list.currentItem() is item:
+                self.title.setText(item.text())
+        built = self.plan.get(CWC)
+        self.last_edition.setText(_("Last Build: first edition %d, every %d years.") % (built["first"], built["every"])
+                                  if built and "first" in built and "every" in built else "")
+        self.last_edition.setVisible(bool(self.last_edition.text()))
+        self.refresh_quotas()
         if not on:
-            text = _(IC_ALONE)
+            text = _("Competition ID: %d") % B.CLUB_WORLD_CUP_CID + ". " + _(IC_ALONE)
         elif not keep:
             text = _("Not kept: the Club World Cup of 32 is the only one, and no competition id is needed.")
         else:
             own = self.last_ids.get(B.CWC_KEY_IC)
-            free = self.free_ids()
+            free = self._free_ids
             if v.get("replace"):
                 text = _("It takes the place of the cup picked below; that cup is no longer built.")
             elif isinstance(own, dict) and own.get("cid"):
                 text = _("It keeps its competition id of the last Build (%d).") % own["cid"]
             elif free is None:
-                text = _("The world's tables could not be read: pick a cup below to be safe.")
+                text = _("Competition ID availability is unknown until the game tables are available.")
             elif free:
                 text = _("Free competition ids: %d -- it takes one, nothing to pick.") % len(free)
             else:
                 text = _("No free competition id: the world has all the 255 the game takes. Pick a cup below for "
                          "it to take the place of.")
         self.ic_state.setText(text)
-        self.tree.setVisible(on and keep)
+        self.tree.setVisible(on and keep and (bool(v.get("replace")) or self.needs_pick()))
         it = self.list.item(0)
         if it is not None:
             it.setText(v["old_name"] if on else _(B.CWC_OLD_NAME))
+            if self.list.currentItem() is it:
+                self.title.setText(it.text())
 
     # ---- Apply ----
-    def apply(self, recipe):
+    def apply(self, recipe, *, install=True):
         v = self._values
         if self.needs_pick():
             raise CupConflict(_("No free competition id for the Intercontinental Cup. Pick a cup for it to take "
@@ -467,7 +694,14 @@ class InternationalEditor(QWidget):
         after = json.dumps(recipe.get(CWC), sort_keys=True)
         changed = changed or after != before
         changed = put_ic_logo(recipe, v.get(IC_LOGO)) or changed
-        if v["on"] and not self._initial["on"]:
+        if v["on"] and "cwc_name" in self.dirty_keys():
+            put(recipe, CWC_NAME, v["cwc_name"] or None)
+            changed = True
+        for field in self.dirty_keys() & VARIANTS.keys():
+            if v["on"] or field[0] == IC:
+                put(recipe, VARIANTS[field], v[field] or None)
+                changed = True
+        if install and v["on"] and not self._initial["on"]:
             # the 32-club draw is fl26swiss.dll's and the rankings fl26contrank's / fl26cwc's: Mod
             # Studio's modules of this version must be in the game (Build and install puts them too)
             app = getattr(self.project, "app", None)

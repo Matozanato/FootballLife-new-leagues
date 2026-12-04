@@ -16,15 +16,19 @@ import lbplayers as P
 import leaguebuilder as B
 import playeredit as E
 from .. import filecache, gamecrest, theme
+from ..country_picker import CountryChoice, CountryPicker
 from ..i18n import _, tr
-from ..pickers import ClubChoice, ClubPicker, ClubPickerDialog, LeagueChoice, LeaguePicker, recipe_league_choices, search_text
+from ..league_order import LeagueOrder, continent_code
+from ..pickers import ClubChoice, ClubCrests, ClubPicker, ClubPickerDialog, LeagueChoice, LeaguePicker, recipe_league_choices, search_text
 from ..pitch import Pitch, default_places
+from ..player_artwork import PlayerHeaderPortrait
 from ..project import built_team_ids
 from ..ui import hint, row, ask, error, info, section, run_job, denied, copy_id
 from .builder import BuilderPage, game_club_editor, pixmap, tier_of, world_crest, world_dir
 from .player_bulk import BulkPlayerEditor, attribute_groups, bulk_plan, bulk_preview, snapshot_attributes
 from .squad_operations import RosterPlayer, SquadSelection, draft_removal, draft_transfer, review_roster
-from .players_workspace import AdaptiveGrid, BasicInfoGrid, SquadItem, SquadTree, position_colour, rating_colour
+from .players_workspace import (AdaptiveGrid, BasicInfoGrid, PLAYER_INFO_GROUPS, SquadItem, SquadTree,
+                                ability_heading, position_colour, rating_colour)
 
 RATING = ["-", "B", "A"]          # position ratings 0 1 2, as the game's Edit mode shows them
 NEW = "+"                          # key prefix of a player added to a game club: "+0", "+1" ...
@@ -82,13 +86,6 @@ def commit_player_fields(page):
             elif isinstance(widget, QSpinBox) and widget.lineEdit().isModified():
                 widget.lineEdit().setModified(False)
                 widget.interpretText()
-            elif key == "Nationality" and isinstance(widget, QComboBox) and widget.lineEdit().isModified():
-                widget.lineEdit().setModified(False)
-                index = widget.findText(widget.currentText(), Qt.MatchFixedString)
-                if index >= 0:
-                    widget.setCurrentIndex(index)
-                else:
-                    widget.setEditText(widget.itemText(widget.currentIndex()))
     finally:
         page._committing = False
 
@@ -119,12 +116,7 @@ class Players(BuilderPage):
         self._expanded = False
         self._orphan_club = None
         self._club_crest_key = None
-        self._portrait_key = None
         self._club_choices = {}
-        self.portrait_timer = QTimer(self)
-        self.portrait_timer.setInterval(150)
-        self.portrait_timer.setSingleShot(True)
-        self.portrait_timer.timeout.connect(self.load_player_portrait)
         self.b_best = self.action("Best eleven", self.best_eleven, tip="Put the strongest player for each place of the "
                                   "club's formation at the top of the squad order")
         self.b_more = self.more([("Squad level...", self.squad_level, "Raise or lower every ability of the whole squad"),
@@ -153,6 +145,8 @@ class Players(BuilderPage):
         pick.addLayout(self.lg.navigation_layout())
         pick.addWidget(QLabel(_("Club")))
         self.cl = ClubPicker()
+        self.picker_crests = ClubCrests(self)
+        self.cl.panel.model.crests = self.picker_crests
         self.cl.setMinimumWidth(150)
         self.cl.currentIndexChanged.connect(self.club_selected)
         pick.addLayout(self.cl.navigation_layout())
@@ -276,6 +270,7 @@ class Players(BuilderPage):
         rv.addWidget(row(self.workspace_tabs, "stretch", self.expand_editor, stretch=False))
         self.workspace = QStackedWidget()
         self.workspace.addWidget(self._inspector())
+        self.portraits = PlayerHeaderPortrait(self)
         formation_page = QWidget()
         formation_layout = QVBoxLayout(formation_page)
         formation_layout.setContentsMargins(0, 0, 0, 0)
@@ -351,8 +346,8 @@ class Players(BuilderPage):
         if index == 1:
             self.draw_pitch()
         elif self.cur is not None and (current := self.current_view()):
-            self._portrait_key = None
             self.update_player_header(current[0], current[1], current[2])
+        self.portraits.refresh()
         if save:
             self.preference("players_workspace", "formation" if index else "editor")
 
@@ -376,6 +371,8 @@ class Players(BuilderPage):
         self.ability_grid.set_column_limit(5 if self._expanded else 3)
         self.skill_grid.set_column_limit(len(SKILLS) if self._expanded else 3,
                                          preferred_width=140 if self._expanded else 200, fit_all=self._expanded)
+        if self.bulk_editor is not None:
+            self.bulk_editor.set_expanded(self._expanded)
         self.expand_editor.setText(_("Restore split") if self._expanded else _("Expand editor"))
         self.resize_position_pitch()
 
@@ -549,13 +546,8 @@ class Players(BuilderPage):
         self.rating.setToolTip(_("The rating of the list, made of the abilities the position leans on. "
                                  "Changing it moves every ability by the same amount."))
         self.rating.valueChanged.connect(self.set_rating)
-        nat = QComboBox()
-        nat.setEditable(True)
-        nat.setInsertPolicy(QComboBox.NoInsert)
-        nat.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
-        nat.setMinimumContentsLength(12)
+        nat = CountryPicker("Nationality", self.project)
         nat.setMaximumWidth(250)
-        nat.lineEdit().editingFinished.connect(lambda: commit_player_fields(self))
         foot = QComboBox()
         for direction in ("Right", "Left"):
             foot.addItem(_(direction), direction)
@@ -571,11 +563,9 @@ class Players(BuilderPage):
         self.ed["Playing Style"].setToolTip(_("Playing style is the game's number: copy it from a player with that style "
                                              "(Export CSV shows it). The CSV keeps the country's number for nationality."))
         nat.setToolTip(self.ed["Playing Style"].toolTip())
-        groups = (
-            ("Position & performance", (0, 1, 9, 11)),
-            ("Personal information", (2, 3, 4, 5)),
-            ("Foot & fitness", (6, 7, 8, 10)),
-        )
+        order = ("Registered Position", "Rating", "Nationality", "Age", "Height (cm)", "Weight (kg)",
+                 "Stronger Foot", "Weak Foot Usage", "Weak Foot Accuracy", "Form", "Injury Resistance", "Playing Style")
+        groups = [(title, tuple(order.index(key) for key in keys)) for title, keys in PLAYER_INFO_GROUPS]
         self.basic_info_grid = BasicInfoGrid(fields, groups)
         layout.addWidget(self.basic_info_grid)
 
@@ -642,11 +632,7 @@ class Players(BuilderPage):
         for title, keys in ABILITIES:
             card, rows = self.tab_body()
             rows.setContentsMargins(0, 0, 4, 0)
-            heading = section(title)
-            heading.setObjectName("section_o")
-            heading.setContentsMargins(0, 0, 0, 4)
-            heading.setStyleSheet("border-bottom: 1px solid " + theme.BORDER)
-            rows.addWidget(heading)
+            rows.addWidget(ability_heading(title))
             form = QGridLayout()
             form.setHorizontalSpacing(8)
             form.setVerticalSpacing(3)
@@ -773,8 +759,7 @@ class Players(BuilderPage):
         if key in E.POSITIONS:
             return str(w.currentIndex())
         if key == "Nationality":
-            i = w.findText(w.currentText())     # typed text counts only when it names a country
-            return str(w.itemData(i if i >= 0 else w.currentIndex()))
+            return str(w.currentData())
         return w.currentData() if key == "Stronger Foot" else w.currentText()
 
     def _set(self, key, val):
@@ -793,6 +778,7 @@ class Players(BuilderPage):
             i = w.findData(int(val)) if val.isdigit() else -1
             if i < 0 and val.isdigit():           # a number the table does not name: keep it
                 w.addItem("%s (%s)" % (_("unknown country"), val), int(val))
+                w.setEnabled(True)
                 i = w.count() - 1
             w.setCurrentIndex(max(0, i))
         else:
@@ -816,10 +802,7 @@ class Players(BuilderPage):
             self._country_choices = [(fid, name) for name, fid in B.country_ids(base)] if base else []
         except (OSError, ValueError, SystemExit):
             self._country_choices = []
-        with QSignalBlocker(w):
-            w.clear()
-            for fid, name in self._country_choices:
-                w.addItem(name, fid)
+        w.set_countries([CountryChoice(fid, name, name, fid) for fid, name in self._country_choices])
 
     # ---- which club ----
     stale = False       # the recipe changed while the page was hidden (#44)
@@ -831,7 +814,12 @@ class Players(BuilderPage):
         if self.lg.count() == 0 or self.stale:
             self.fill_leagues()
 
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.portraits.refresh()
+
     def refresh(self):
+        self.portraits.reset_cache()
         # B332 (snellejelle_2 05.11.2026, errors.log of 0.3.0): with no game tables (a switch between
         # FL26 and FL27, or before they are unpacked) the squad came from nowhere and a club with
         # players who join it crashed the page ('NoneType' object has no attribute 'row' in
@@ -861,14 +849,26 @@ class Players(BuilderPage):
                 countries = {}
             self.league_countries = (P_.base, id(P_.game_lgs), countries)
         countries = self.league_countries[2]
-        choices = recipe_league_choices(P_, lambda name: ("new", name))
+        order = LeagueOrder(P_)
+        choices = recipe_league_choices(P_, lambda name: ("new", name), order)
         league_edits = (P_.recipe.get("edits") or {}).get("leagues") or {}
-        for rid, _cid, name, _teams in P_.game_lgs:
-            name = league_edits.get(str(rid), {}).get("name", name)
-            choices.append(LeagueChoice(("game", rid), name, countries.get(rid, ""), original=True))
+        friendly = B.friendly_cids(P_.game_lgs)
+        for rid, cid, name, _teams in P_.game_lgs:
+            if cid in friendly:
+                continue
+            edit = league_edits.get(str(rid), {})
+            name = edit.get("name", name)
+            country = order.country(countries.get(rid, ""))
+            continent = continent_code(P_.game_confeds.get(cid, 0))
+            division = P_.parent_tiers.get(rid)
+            choices.append(LeagueChoice(("game", rid), name, country,
+                                        original=True, competition_id=cid, logo=edit.get("logo"),
+                                        continent=continent, division=division,
+                                        display_order=order.key(f"g{cid}", continent, country, division, name)))
         for gid, name, teams in P_.game_groups():   # the game's "Others" sections
             choices.append(LeagueChoice(("game", gid), "%s  (%d)" % (name, len(teams)),
-                                        original=True, special=True))
+                                        original=True, special=True, continent=0,
+                                        display_order=order.key(f"x{gid}", 0, "", None, name)))
         self.league_choices = {choice.key: choice for choice in choices}
         previous = self.lg.currentData()
         saved = self._pending_selection or {}
@@ -1270,6 +1270,44 @@ class Players(BuilderPage):
                 return (crests[k] if k < len(crests) else None, kits[k] if k < len(kits) else None)
         return None, None
 
+    def club_crest_context(self):
+        return getattr(self.project, "_gen", 0), id(self.project.recipe), self.project.recipe.get("world"), id(self.app.game)
+
+    def club_crest_loader(self, choices):
+        from .builder import built_plan, built_league_index, find_built_league, warm
+
+        game = self.app.game
+        world = self.project.recipe.get("world")
+        requests = [(choice, self.club_artwork(choice.key),
+                     self.project.league(choice.league) if not choice.original and not choice.team_id else None)
+                    for choice in choices]
+
+        def load(_progress):
+            directory = world_dir(game, world) if hasattr(game, "ok") else ""
+            index = None
+            ids = {}
+            artwork = {}
+            for choice, (path, kit), league in requests:
+                if path and os.path.isfile(path) or not path and kit:
+                    artwork[choice.key] = path, kit
+                    continue
+                tid = choice.team_id
+                if tid is None and league and directory:
+                    if index is None:
+                        index = built_league_index(built_plan(game, world))
+                    name = league["name"]
+                    if name not in ids:
+                        ids[name] = built_team_ids(find_built_league(index, league),
+                                                   league.get("club_names") or [], league["clubs"])
+                    place = int(choice.key.rsplit("/", 1)[1])
+                    tid = ids[name][place] if place < len(ids[name]) else None
+                found = world_crest(directory, tid) or (gamecrest.crest(game, tid) if choice.original else None)
+                artwork[choice.key] = found, None
+            warm({path for path, _ in artwork.values() if path}, (24,))
+            return artwork
+
+        return load
+
     def update_club_crest(self):
         key = self.club
         path, kit = self.club_artwork(key)
@@ -1547,10 +1585,12 @@ class Players(BuilderPage):
         if len(self.selected_refs) < 2 or not self.club or self.bulk_editor is not None:
             return
         self.fill_countries()
-        self.bulk_editor = BulkPlayerEditor(getattr(self, "_country_choices", ()), ABILITIES, SKILLS)
+        self.bulk_editor = BulkPlayerEditor(getattr(self, "_country_choices", ()), ABILITIES, SKILLS,
+                                            POSITION_PLACES, self.project)
         self.bulk_editor.preview.connect(self.preview_bulk)
         self.bulk_editor.canceled.connect(self.close_bulk)
         self.workspace.addWidget(self.bulk_editor)
+        self.bulk_editor.set_expanded(self._expanded)
         self.set_workspace_mode(0, save=False)
         self.update_selection_controls()
 
@@ -1591,8 +1631,8 @@ class Players(BuilderPage):
 
     def preview_bulk(self):
         editor = self.bulk_editor
-        if editor is not None:
-            self.preview_attributes(editor.operations(), editor.countries, parent=editor)
+        if editor is not None and (operations := editor.operations()):
+            self.preview_attributes(operations, editor.countries, parent=editor)
 
     def preview_attributes(self, operations, countries, *, parent, selection=None, summary="", copy_registered=False):
         selection = selection or self.squad_selection()
@@ -1810,9 +1850,7 @@ class Players(BuilderPage):
             self.ed["id"].setPlaceholderText("")
             self.ed["id"].setToolTip("")
             self.set_copy_id(self.copy_basics_id, None, P.PID_MAX)
-            self.player_portrait.clear()
-            self._portrait_key = None
-            self.portrait_timer.stop()
+            self.portraits.select()
             self.pitch.mark = None
             self.pitch.update()
             self.b_undo.setEnabled(False)
@@ -1887,48 +1925,7 @@ class Players(BuilderPage):
         self.set_copy_id(self.copy_basics_id, shown, P.PID_MAX)
 
     def update_player_portrait(self, values, pid):
-        portrait, folder = values.get("portrait"), values.get("face")
-        game = self.app.game
-        world = self.project.recipe.get("world")
-        signature = (portrait, folder, pid, getattr(game, "folder", ""), world)
-        if signature == self._portrait_key:
-            return
-        self.portrait_timer.stop()
-        self._portrait_key = signature
-        preview = pixmap(portrait, 46)
-        if not preview and folder:
-            import lbfaces
-            try:
-                face = lbfaces.find(folder)
-                preview = pixmap(lbfaces.portrait(face), 46) if face else None
-            except (OSError, ValueError):
-                pass
-        if not preview and pid and pid.isdigit():
-            roots = (world_dir(game, world), getattr(game, "folder", ""))
-            preview = next((image for root in roots if root
-                            if (image := pixmap(os.path.join(root, "common", "render", "symbol", "player",
-                                                           pid + ".dds"), 46))), None)
-        if preview:
-            self.player_portrait.setPixmap(preview)
-        else:
-            self.player_portrait.clear()
-            if pid and pid.isdigit() and getattr(game, "folder", "") and self.workspace.currentIndex() == 0:
-                self.portrait_timer.start()
-
-    def load_player_portrait(self):
-        signature = self._portrait_key
-        if not signature or self.workspace.currentIndex() != 0:
-            return
-        pid = int(signature[2])
-        game = self.app.game
-
-        def ready(path):
-            if isValid(self) and self._portrait_key == signature and path:
-                photo = pixmap(path, 46)
-                if photo:
-                    self.player_portrait.setPixmap(photo)
-
-        run_job(lambda _progress: gamecrest.player_portrait(game, pid), ready, lambda _trace: None)
+        self.portraits.select(values.get("portrait"), values.get("face"), int(pid) if pid and pid.isdecimal() else None)
 
     def show_face_note(self, folder):
         if not folder:

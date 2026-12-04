@@ -13,6 +13,7 @@ import playeredit as E
 from .. import gamecrest
 from ..i18n import _
 from ..pickers import ClubPickerDialog, FilterChoice, FilterPicker, country_text, search_text
+from ..country_picker import CountryChoice, CountryPicker
 from ..ui import hint, row, run_job
 from .builder import pixmap, world_crest, world_dir
 from .playerpick_data import player_catalog, player_source
@@ -133,7 +134,7 @@ class PickPlayers(QDialog):
         self.name.setAccessibleName(_("Find a player or ID..."))
         self.name.setClearButtonEnabled(True)
         self.name.installEventFilter(self)
-        self.nat = FilterPicker("Nationality")
+        self.nat = CountryPicker("Nationality", project, empty="any country", allow_empty=True)
         self.club = FilterPicker("Club")
         self.position = QComboBox()
         self.position.setAccessibleName(_("Position"))
@@ -252,12 +253,11 @@ class PickPlayers(QDialog):
         rows, countries, clubs = result
         self.rows = [player for player in rows if player.ref not in self.skip]
         self.by_ref = {player.ref: player for player in self.rows}
+        choices = [CountryChoice(fid, name, name, fid, country_text(name)) for fid, name in countries.items()]
         if self.country is not None and self.country not in countries:
-            countries = dict(countries)
-            countries[self.country] = "%s (%s)" % (_("unknown country"), self.country)
-        self.nat.set_choices([FilterChoice(None, _("any country"))] + [
-            FilterChoice(fid, name, country_text(name))
-            for fid, name in sorted(countries.items(), key=lambda item: search_text(item[1]))], self.country)
+            name = "%s (%s)" % (_("unknown country"), self.country)
+            choices.append(CountryChoice(self.country, name, ""))
+        self.nat.set_countries(choices, self.country)
         # mato 30.11.2026 (as 0.4.1): the national team's country first, any other one can be picked
         # (a player of two nationalities, or one Team.bin gives another country than his Nationality)
         self.nat.setEnabled(True)

@@ -6,6 +6,7 @@ previews; database reads are cached and called by the UI's background loaders.
 from collections import Counter
 from copy import deepcopy
 from dataclasses import dataclass
+from functools import cached_property
 import os
 
 import leaguebuilder as B
@@ -284,8 +285,32 @@ def sources(recipe, base, fallback_confeds=None):
     return tuple(result)
 
 
-def concacaf_destinations(recipe, source=None):
-    config = B.concacaf.integration_draft(recipe)
+class QualificationView(dict):
+    """One read-only UI preview. Normalize legacy access lazily, once for all its readers."""
+    @cached_property
+    def concacaf(self):
+        return B.concacaf.integration_draft(self)
+
+    @cached_property
+    def concacaf_sources(self):
+        return {str(row["source"]) for key, branch in CONCACAF_ACCESS.items()
+                for row in self.concacaf[branch].get(key, ())}
+
+    def source_marked(self, source):
+        if source.confederation == 6:
+            key = str(source.key)
+            return key in self.concacaf_sources or (source.cup and "cup:" + key in self.concacaf_sources)
+        return state(self, source.draft_key)[0][0]
+
+
+def read_concacaf(recipe):
+    if isinstance(recipe, QualificationView):
+        return recipe.concacaf
+    return B.concacaf.integration_draft(recipe)
+
+
+def concacaf_destinations(recipe, source=None, *, include_inactive=False):
+    config = read_concacaf(recipe)
     if source and (source.kind == "association" or source.confederation != 6):
         return []
     choices = []
@@ -295,13 +320,14 @@ def concacaf_destinations(recipe, source=None):
                     (B.concacaf.TARGET, _("%s (Round One)") % name)])
     for number in (-15, -13):
         key = B.concacaf.ACCESS_TARGETS[number]
-        if config["modules"][key] and (not source or B.concacaf.region(source.country) == B.concacaf.PATH_REGION[key]):
+        if include_inactive or (config["modules"][key] and
+                                (not source or B.concacaf.region(source.country) == B.concacaf.PATH_REGION[key])):
             choices.append((number, aliases.get(str(number)) or B.concacaf.CUP_NAMES[number]))
     return choices
 
 
 def concacaf_rows(source, recipe):
-    config = B.concacaf.integration_draft(recipe)
+    config = read_concacaf(recipe)
     rows = []
     for target, key in B.concacaf.ACCESS_TARGETS.items():
         branch = CONCACAF_ACCESS[key]
@@ -314,8 +340,30 @@ def concacaf_rows(source, recipe):
     return rows
 
 
+def league_concacaf_summary(recipe, league, conf, local_rows):
+    """Keep the local draft rows and show the access assigned through Qualification."""
+    if conf != 6 or not eligible(league) or (recipe.get("concacaf") or {}).get("version") not in (2, 3):
+        return local_rows, [], []
+    source = Source("league", league["name"], league["name"], league.get("country", ""),
+                    conf, int(league.get("clubs") or 0), bool(league.get("cup")))
+    view = QualificationView(recipe)
+    rows = concacaf_rows(source, view)
+    names = dict(concacaf_destinations(view, source, include_inactive=True)) if rows else {}
+    codes = {B.concacaf.TARGET: "CCC-R1", B.concacaf.ROUND_OF_16: "CCC-R16",
+             -15: "CAC", -13: "CAR", -14: "LC"}
+    places, details = [], []
+    for position, target in sorted(rows, key=lambda row: (row[0] == B.CUP_WINNER, row[0])):
+        label = _("Cup winner") if position == B.CUP_WINNER else _("Position %d") % position
+        details.append(f"{label}: {_(names[target])}")
+        rank = label if position == B.CUP_WINNER else str(position)
+        places.append(f"{rank} {codes[target]}")
+    # Integrated worlds take these destinations from access, even if a legacy row survived.
+    return [row for row in local_rows
+            if (pair := place_key(row)) is None or pair[1] not in B.concacaf.ACCESS_TARGETS], places, details
+
+
 def concacaf_changes(source, recipe, rows):
-    config = B.concacaf.integration_draft(recipe)
+    config = read_concacaf(recipe)
     changes = {}
     for target, key in B.concacaf.ACCESS_TARGETS.items():
         branch = CONCACAF_ACCESS[key]

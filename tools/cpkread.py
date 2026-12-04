@@ -7,6 +7,8 @@ frozen .exe needs no Python. extract() writes every file whose path contains one
 """
 import os, struct, sys
 
+_FILE_RECORD = struct.Struct("<QQQ")
+
 
 def read_val(b, p, typ, gstr):
     fmt = {0: (">B", 1), 1: (">b", 1), 2: (">H", 2), 3: (">h", 2), 4: (">I", 4), 5: (">i", 4),
@@ -32,7 +34,7 @@ def utf_decrypt(data):
     return bytes(out)
 
 
-def utf_parse(data):
+def utf_parse(data, *, project=None):
     if data[:4] != b"@UTF" and utf_decrypt(data[:4]) == b"@UTF":
         data = utf_decrypt(data)
     if data[:4] != b"@UTF":
@@ -63,7 +65,7 @@ def utf_parse(data):
                 row[name] = None
             else:
                 row[name], p = read_val(b, p, typ, gstr)
-        rows.append(row)
+        rows.append(row if project is None else project(row))
     return rows
 
 
@@ -107,9 +109,9 @@ def crilayla(src):
     return bytes(head) + bytes(dest)
 
 
-def toc(f, max_metadata=None):
+def toc(f, max_metadata=None, *, project=None):
     """(content base, [row]) of an open .cpk"""
-    def metadata():
+    def metadata(project=None):
         hdr = f.read(16)
         if len(hdr) != 16:
             raise ValueError("not a CPK: %d bytes" % len(hdr))
@@ -119,13 +121,13 @@ def toc(f, max_metadata=None):
         data = f.read(size)
         if len(data) != size:
             raise ValueError("truncated CPK metadata")
-        return utf_parse(data)
+        return utf_parse(data, project=project)
 
     try:
         cpk = metadata()[0]
         t_off, ca = cpk["TocOffset"], cpk.get("ContentOffset", 0)
         f.seek(t_off)
-        return (min(t_off, ca) if ca else t_off), metadata()
+        return (min(t_off, ca) if ca else t_off), metadata(project)
     except (struct.error, IndexError, KeyError, TypeError) as e:
         # a .cpk the reader cannot read (cut short, another packer): ValueError, which every caller
         # passes over -- struct.error stopped a Build in mkcatflags (arnluna, 30.11.2026)
@@ -139,20 +141,40 @@ def path_of(r):
 def names(path):
     """every file path in a .cpk -- the table of contents only, nothing is unpacked"""
     with open(path, "rb") as f:
-        return [path_of(r) for r in toc(f)[1]]
+        return toc(f, project=path_of)[1]
 
 
-def extract(path, outdir, parts=(), log=None):
+def file_index(path, prefix):
+    """Offsets for a requested directory, for repeated exact reads from the same archive."""
+    index = {}
+
+    def record(row):
+        name = path_of(row)
+        if name.startswith(prefix):
+            index[name] = _FILE_RECORD.pack(row["FileOffset"], row["FileSize"], row["ExtractSize"])
+
+    # Keeping the full TOC's temporary dictionaries triggers full garbage collections
+    # in the GUI process when a large world is already in memory.
+    with open(path, "rb") as f:
+        base, _ = toc(f, project=record)
+    return base, index
+
+
+def extract(path, outdir, parts=(), log=None, *, index=None):
     n = 0
     with open(path, "rb") as f:
-        base, rows = toc(f)
-        for r in rows:
-            full = path_of(r)
-            if parts and not any(p in full for p in parts):
-                continue
-            f.seek(base + r["FileOffset"])
-            d = f.read(r["FileSize"])
-            if r["ExtractSize"] > r["FileSize"] and d[:8] == b"CRILAYLA":
+        if index is None:
+            base, rows = toc(f)
+            entries = ((path_of(r), (r["FileOffset"], r["FileSize"], r["ExtractSize"])) for r in rows)
+            if parts:
+                entries = ((name, data) for name, data in entries if any(p in name for p in parts))
+        else:
+            base, index = index
+            entries = ((name, _FILE_RECORD.unpack(index[name])) for name in parts if name in index)
+        for full, (offset, size, unpacked) in entries:
+            f.seek(base + offset)
+            d = f.read(size)
+            if unpacked > size and d[:8] == b"CRILAYLA":
                 d = crilayla(d)
             op = os.path.join(outdir, full.replace("/", os.sep))
             os.makedirs(os.path.dirname(op), exist_ok=True)

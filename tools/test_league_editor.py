@@ -6,9 +6,9 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QDate, Qt
 from PySide6.QtGui import QImage
-from PySide6.QtWidgets import QDialog, QDialogButtonBox, QWidget
+from PySide6.QtWidgets import QDialog, QDialogButtonBox, QLabel, QPushButton, QSizePolicy, QWidget
 
 from test_qualification import qa
 from modstudio import gamecrest, i18n, qualification_data as Q, theme
@@ -40,6 +40,138 @@ class LeagueEditorTests(unittest.TestCase):
         box = list(dialog.europe.place_rows())[-1][1]
         return {box.itemData(i) for i in range(box.count()) if box.model().item(i).isEnabled()}
 
+    def test_special_qualification_preview_and_eligibility(self):
+        self.project.recipe["conmebol"] = UI.B.CONMEBOL_MODERN
+        league = self.league(country="Chile", season="calendar", places_order="finals",
+                             apertura={"playoff": 8, "playoff_format": "groups", "grand_final": True},
+                             europe=[[1, 3], [3, 9], [5, 9], [6, 3], [0, 3]])
+        d = self.dialog(league)
+        self.assertFalse(d.porder.isHidden())
+        left, right = (d.priority_groups[number][1].text() for number in (3, 9))
+        self.assertIn("Position 1", left)
+        self.assertIn("Clausura final loser", left)
+        self.assertIn("National runner-up", right)
+        self.assertIn("Apertura final loser", right)
+        self.assertNotIn("Position 0", left)
+        d.noabroad.click()
+        self.assertIn("No clubs enter", d.first_season_preview.text())
+        self.assertFalse(d.reassignment_note.isHidden())
+        self.assertNotEqual(d.first_season_status.text(), d.special_status_markup(True))
+        d.europe.set_places([[2, 3]])
+        self.assertIn("Best eligible club", d.priority_groups[3][1].text())
+        self.assertNotIn("National champion", d.priority_groups[3][1].text())
+        self.project.recipe.pop("conmebol")
+        d.special_qualification_state()
+        self.assertFalse(d.porder.isHidden())
+        self.assertFalse(d.porder.isEnabled())
+        self.assertFalse(d.special_heading.isHidden())
+        self.assertIn("Modern CONMEBOL", d.finals_requirements.text())
+        self.assertIn("4 of 5 requirements met", d.finals_requirements.text())
+        self.assertNotIn("&#128274;", d.finals_requirements.text())
+        self.assertIn("Meet all the requirements below", d.finals_requirements.text())
+        self.assertIn("Cups \u2192 Continental", d.finals_requirements.text())
+        self.assertFalse(d.finals_note.isHidden())
+        self.assertTrue(d.first_season_requirements.isHidden())
+        self.assertTrue(d.porder.isChecked())
+        self.assertFalse(d.noabroad.isHidden())
+        d.gf.setCurrentIndex(0)
+        self.assertFalse(d.noabroad.isHidden())
+        self.assertFalse(d.noabroad.isEnabled())
+        self.assertNotIn("Modern CONMEBOL", d.first_season_requirements.text())
+        self.assertIn("3 of 4 requirements met", d.first_season_requirements.text())
+        self.assertIn("League format", d.first_season_requirements.text())
+        self.assertTrue(d.noabroad.isChecked())
+        self.assertFalse(d.clear_special.isHidden())
+        d.gf.setCurrentIndex(d.gf.findData("two_legs"))
+        self.assertTrue(d.noabroad.isEnabled())
+        self.assertTrue(d.noabroad.isChecked())
+        self.assertFalse(d.porder.isEnabled())
+        d.gf.setCurrentIndex(0)
+        d.clear_special.click()
+        self.assertFalse(d.porder.isChecked())
+        self.assertFalse(d.noabroad.isChecked())
+
+    def test_special_qualification_uses_competition_artwork(self):
+        with TemporaryDirectory() as tmp:
+            custom = Path(tmp) / "libertadores.png"
+            built = Path(tmp) / "emblem.png"
+            image = QImage(22, 22, QImage.Format_RGB32)
+            image.fill(Qt.green)
+            self.assertTrue(image.save(str(custom)))
+            image.fill(Qt.blue)
+            self.assertTrue(image.save(str(built)))
+            self.project.recipe.update(conmebol=UI.B.CONMEBOL_MODERN, ccup_logos={"3": str(custom)})
+            league = self.league(country="Chile", season="calendar", places_order="finals",
+                                 apertura={"playoff": 8, "playoff_format": "groups", "grand_final": True})
+            d = self.dialog(league)
+            self.assertFalse(d.priority_groups[3][0].pixmap().isNull())
+            self.assertTrue(d.priority_groups[9][0].isHidden())
+            d.app = SimpleNamespace(game=SimpleNamespace(ok=lambda: True, livecpk_dir=tmp))
+            with patch.object(UI, "built_plan", return_value={"ccups": [{"number": 9, "cid": 200}]}), \
+                    patch.object(UI, "world_logo", side_effect=lambda directory, cid: str(built) if cid == 200 else None):
+                d.refresh_priority_artwork()
+            self.assertFalse(d.priority_groups[9][0].pixmap().isNull())
+            self.assertEqual(d.priority_groups[9][0].pixmap().toImage().pixelColor(10, 10).name(), "#0000ff")
+
+    def test_finals_priorities_fit_and_scroll_at_both_window_sizes(self):
+        self.project.recipe["conmebol"] = UI.B.CONMEBOL_MODERN
+        d = self.dialog(self.league(country="Chile", season="calendar", places_order="finals",
+                                    apertura={"playoff": 8, "playoff_format": "groups", "grand_final": True},
+                                    europe=[[rank, 3 if rank <= 6 else 9] for rank in range(1, 13)]))
+        for _rank, combo in d.europe.place_rows():
+            combo.setItemText(combo.currentIndex(), combo.currentText() + " " + "Qualifying competition " * 5)
+        d.special_qualification_state()
+        d.setStyleSheet(theme.qss())
+        d.show()
+        d.navigation.setCurrentRow(d.QUALIFICATION)
+        scroll = d.stack.currentWidget()
+        for width, height in ((640, 385), (850, 640)):
+            with self.subTest(width=width):
+                d.resize(width, height)
+                qa.processEvents()
+                for number, final_rank in ((3, 6), (9, 12)):
+                    label = d.priority_groups[number][1]
+                    self.assertIn(f"Position {final_rank}", label.text())
+                    self.assertEqual(label.sizePolicy().verticalPolicy(), QSizePolicy.Minimum)
+                    self.assertGreaterEqual(label.height(), label.heightForWidth(label.width()))
+                    viewport = scroll.viewport()
+                    scrollbar = scroll.verticalScrollBar()
+                    bottom = label.mapTo(viewport, label.rect().bottomLeft())
+                    scrollbar.setValue(scrollbar.value() + bottom.y() - viewport.height() + 1)
+                    bottom = label.mapTo(viewport, label.rect().bottomLeft())
+                    self.assertTrue(viewport.rect().contains(bottom))
+                self.assertEqual(scroll.horizontalScrollBar().maximum(), 0)
+
+    def test_special_qualification_compact_layout_in_all_languages(self):
+        self.project.recipe["conmebol"] = UI.B.CONMEBOL_MODERN
+        league = self.league(country="Chile", season="calendar", places_order="finals", first_season_abroad=False,
+                             apertura={"playoff": 8, "playoff_format": "groups", "grand_final": True},
+                             europe=[[1, 3], [5, 9]])
+        self.addCleanup(i18n.set_language, "en")
+        for code, _name in i18n.LANGUAGES:
+            with self.subTest(language=code):
+                i18n.set_language(code)
+                d = self.dialog(league)
+                d.setStyleSheet(theme.qss())
+                d.resize(640, 385)
+                d.show()
+                d.navigation.setCurrentRow(d.QUALIFICATION)
+                qa.processEvents()
+                self.assertEqual(d.stack.currentWidget().horizontalScrollBar().maximum(), 0,
+                                 (d.stack.currentWidget().viewport().width(), d.porder.minimumSizeHint().width(),
+                                  d.noabroad.minimumSizeHint().width()))
+                self.assertTrue(d.finals_preview.isVisible())
+                self.assertTrue(d.season_preview.isVisible())
+                d.gf.setCurrentIndex(0)
+                qa.processEvents()
+                self.assertTrue(d.special_heading.isVisible())
+                self.assertTrue(d.finals_requirements.isVisible())
+                self.assertTrue(d.first_season_requirements.isVisible())
+                self.assertEqual(d.stack.currentWidget().horizontalScrollBar().maximum(), 0)
+                if code != "en":
+                    self.assertNotEqual(d.special_heading.text(), "Special qualification rules")
+                d.close()
+
     def test_configuration_summary_tracks_draft_and_opens_sections(self):
         d = self.dialog(self.league())
         for index, (button, _heading) in d.configuration_rows.items():
@@ -57,6 +189,66 @@ class LeagueEditorTests(unittest.TestCase):
         d.europe.set_places([[1, 0], [2, 10], [3, 1]])
         self.assertEqual(d.configuration[d.QUALIFICATION].text(), "Champions League (2)  \u00b7  Europa League (1)")
         self.assertIn("matchdays", d.configuration[d.FORMAT].text())
+
+    def test_concacaf_places_in_both_league_summaries(self):
+        league = self.league(country="Honduras", cup=True, europe=[[4, 13]])
+        name = league["name"]
+        self.project.countries.append("Honduras")
+        self.project.confeds["Honduras"] = 6
+        self.project.recipe["leagues"] = [league]
+        game = SimpleNamespace(folder="", ok=lambda: False)
+        app = SimpleNamespace(project=self.project, game=game, page=lambda _page: None)
+        page = league_page.Leagues(app)
+        self.addCleanup(page.close)
+        summary = page.o_rows["Continental qualification"]
+
+        for version in (2, 3):
+            with self.subTest(version=version):
+                self.project.recipe["concacaf"] = {
+                    "version": version, "modules": {"central_american_cup": True},
+                    "champions_access": {
+                        "round_of_16": [{"source": name, "rank": 2}],
+                        "round_one": [{"source": "cup:" + name, "rank": 1}]},
+                    "regional_access": {
+                        "central_american_cup": [{"source": name, "places" if version == 2 else "rank": 1}]}}
+                before = deepcopy(self.project.recipe)
+                page.show_ours(0)
+                d = self.dialog(league)
+                expected = "1 CAC, 2 CCC-R16, Cup winner CCC-R1"
+                self.assertEqual(summary.text(), expected)
+                self.assertEqual(d.configuration[d.QUALIFICATION].text(), expected)
+                shortcut, _ = d.configuration_rows[d.QUALIFICATION]
+                for tooltip in (summary.toolTip(), shortcut.toolTip()):
+                    self.assertIn("Position 2: CONCACAF Champions Cup (Round of 16)", tooltip)
+                    self.assertIn("Cup winner: CONCACAF Champions Cup (Round One)", tooltip)
+                    self.assertIn("Position 1: CONCACAF Central American Cup", tooltip)
+                d.name.setText("Renamed draft")
+                self.assertEqual(d.configuration[d.QUALIFICATION].text(), expected)
+                d.cup.setChecked(False)
+                self.assertEqual(d.configuration[d.QUALIFICATION].text(), "1 CAC, 2 CCC-R16")
+                self.assertEqual(self.project.recipe, before)
+
+        self.project.recipe.pop("concacaf")
+        page.show_ours(0)
+        self.assertEqual(summary.text(), "4 CONCACAF")
+        d = self.dialog(league, fl27=False)
+        self.assertIn("CONCACAF Champions Cup (1)", d.configuration[d.QUALIFICATION].text())
+
+    def test_leagues_summary_label_in_all_languages(self):
+        game = SimpleNamespace(folder="", ok=lambda: False)
+        app = SimpleNamespace(project=self.project, game=game, page=lambda _page: None)
+        self.addCleanup(i18n.set_language, i18n.CODE)
+        for language, expected in (
+            ("en", "Continental qualification"), ("es", "Clasificaci\u00f3n continental"),
+            ("fr", "Qualification continentale"), ("hr", "Kontinentalne kvalifikacije"),
+            ("pt", "Classifica\u00e7\u00e3o continental"),
+        ):
+            with self.subTest(language=language):
+                i18n.set_language(language)
+                page = league_page.Leagues(app)
+                self.addCleanup(page.close)
+                field = page.o_rows["Continental qualification"]
+                self.assertEqual(page.o_form.labelForField(field).text(), expected)
 
     def test_logo_pick_and_clear_update_both_sections(self):
         parent = self.league()
@@ -367,69 +559,227 @@ class LeagueEditorTests(unittest.TestCase):
         self.assertEqual(picker.choice, 17)
 
     def test_promotion_preview_and_pyramid_fit(self):
-        up = self.league(name="An original-looking league with a long name for the upper division" * 3)
-        sibling = self.league(name="Group B", above=up["name"])
-        lower = self.league(name="Local Division", above="Group A", exchange=2)
-        current = self.league(name="Group A", above=up["name"], exchange=3)
-        self.project.recipe["leagues"] = [up, sibling, current, lower]
+        upper = self.league(name="A long league name for the division above " * 3)
+        sibling = self.league(name="Group B", above=upper["name"], clubs=16)
+        current = self.league(name="Group A", above=upper["name"], exchange=3)
+        child = self.league(name="Regional Group", above=current["name"], exchange=2)
+        self.project.recipe["leagues"] = [upper, sibling, current, child]
         d = self.dialog(current)
         d.setStyleSheet(theme.qss())
-        d.resize(640, 385)
         d.show()
         d.navigation.setCurrentRow(d.PYRAMID)
-        d.promo_kind.setCurrentIndex(d.promo_kind.findData("places"))
-        d.promo_from.setValue(2)
-        d.promo_to.setValue(5)
-        d.promo_with.setText("Group B")
-        qa.processEvents()
-        self.assertEqual(d.stack.currentWidget().horizontalScrollBar().maximum(), 0)
-        self.assertIn("Division 2", d.tier_lab.text())
-        self.assertIn("Local Division", d.tier_lab.text())
-        self.assertIn("Parallel groups", d.tier_lab.text())
-        self.assertIn("remaining places evenly", d.relegation_note.text())
-        self.assertIn("8 clubs contest", d.playoff_note.text())
-        self.assertIn("Direct promotion places: 2", d.playoff_note.text())
-        self.assertIn("play-off eligibility", d.playoff_preview.item(1, 1).text())
-        self.assertIn("Play-off", d.playoff_preview.item(2, 1).text())
-        d.promo_kind.setCurrentIndex(d.promo_kind.findData("tie"))
-        self.assertIn("Two clubs play", d.playoff_note.text())
-        self.assertFalse(d.promo_from.isVisibleTo(d))
-        self.assertEqual(d.playoff_preview.item(1, 0).text(), "3")
-        d.promo_kind.setCurrentIndex(0)
-        self.assertIn("All 3 promotion places", d.exchange_note.text())
-        self.assertTrue(d.playoff_preview.isHidden())
-        d.exchange.setValue(1)
+        scroll = d.stack.currentWidget()
+
+        def assert_fits(widget):
+            scroll.ensureWidgetVisible(widget, 0, 0)
+            qa.processEvents()
+            self.assertTrue(widget.isVisibleTo(d), widget.objectName())
+            self.assertTrue(widget.parentWidget().rect().contains(widget.geometry()), widget.objectName())
+            self.assertGreaterEqual(widget.height(), widget.minimumSizeHint().height(), widget.objectName())
+            if widget.hasHeightForWidth():
+                self.assertGreaterEqual(widget.height(), widget.heightForWidth(widget.width()), widget.objectName())
+            if widget.focusPolicy() != Qt.NoFocus:
+                point = widget.mapTo(scroll.viewport(), widget.rect().center())
+                if not scroll.viewport().rect().contains(point):
+                    bar = scroll.verticalScrollBar()
+                    bar.setValue(bar.value() + point.y() - scroll.viewport().height() // 2)
+                    qa.processEvents()
+                    point = widget.mapTo(scroll.viewport(), widget.rect().center())
+                self.assertTrue(scroll.viewport().rect().contains(point), widget.accessibleName() or widget.objectName())
+
+        self.assertEqual(d.division_exchange.down, 2)
+        self.assertTrue(d.relegate.isHidden())
+        d.relegation_mode.setCurrentIndex(d.relegation_mode.findData(True))
         d.relegate.setValue(1)
-        self.assertIn("contributes one promotion place", d.exchange_note.text())
-        self.assertIn("single promotion place", d.exchange_note.text())
-        self.assertIn("one relegation place", d.relegation_note.text())
+        self.assertIn("Fixed: 1. Effective: 2.", d.pyramid_warning.text())
+        self.assertIn("Set how many clubs", d.relegation_note.text())
+        self.assertIn("sets the exchange in both modes", d.relegation_note.text())
+        d.relegation_mode.setCurrentIndex(d.relegation_mode.findData(False))
+        self.assertTrue(d.relegate.isHidden())
+        self.assertIsNone(d.fixed_relegation())
+        self.assertIn("lower league's promotion count sets the exchange", d.relegation_note.text())
+
+        for width, height in ((640, 385), (850, 640), (1100, 720)):
+            with self.subTest(width=width):
+                d.resize(width, height)
+                qa.processEvents()
+                mode = d.relegation_mode
+                panel = d.relegation_controls
+                pos = mode.mapTo(panel, mode.rect().topLeft())
+                mode_width = mode.width()
+                mode.setCurrentIndex(mode.findData(True))
+                qa.processEvents()
+                self.assertEqual(mode.mapTo(panel, mode.rect().topLeft()), pos)
+                self.assertEqual(mode.width(), mode_width)
+                count_pos = d.relegate.mapTo(panel, d.relegate.rect().center())
+                mode_pos = mode.mapTo(panel, mode.rect().center())
+                self.assertLessEqual(abs(count_pos.y() - mode_pos.y()), 2)
+                self.assertLessEqual(d.relegate.mapTo(panel, d.relegate.rect().topLeft()).x() - pos.x() - mode_width, 6)
+                assert_fits(d.relegate)
+                mode.setCurrentIndex(mode.findData(False))
+                d.promo_kind.setCurrentIndex(d.promo_kind.findData("places"))
+                d.promo_from.setValue(2)
+                d.promo_to.setValue(5)
+                d.promo_with.setText("Group B")
+                qa.processEvents()
+                self.assertFalse(d.playoff_warning.isVisible())
+                self.assertIn("2 direct + 1 play-off", d.exchange_note.text())
+                self.assertEqual(d.promotion_logo_title.text(), "Promotion play-off logo")
+                self.assertIn("play-off eligibility", self.playoff_outcomes(d)[2])
+                self.assertEqual(scroll.horizontalScrollBar().maximum(), 0)
+                for field in (d.promo_kind, d.promo_from, d.promo_to, d.promo_with, d.playoff_preview,
+                              d.promotion_logo_note, *d.promotion_logo_panel.findChildren(QPushButton)):
+                    assert_fits(field)
+                preview_bottom = d.playoff_preview.layout().itemAt(d.playoff_preview.layout().count() - 1).widget()
+                self.assertTrue(d.playoff_preview.rect().contains(preview_bottom.geometry()))
+                self.assertIs(d.promotion_logo_panel.parentWidget(), d.playoff_controls)
+                self.assertGreater(d.promotion_logo_panel.y(), d.playoff_preview.geometry().bottom())
+                self.assertTrue(d.playoff_controls.rect().contains(d.promotion_logo_panel.geometry()))
+                d.promo_kind.setCurrentIndex(d.promo_kind.findData("tie"))
+                qa.processEvents()
+                self.assertEqual(d.promotion_logo_title.text(), "Relegation play-off logo")
+                self.assertIn("Upper division opponent", self.playoff_outcomes(d)[-1])
+                self.assertTrue(d.promo_positions.isHidden())
+                assert_fits(d.playoff_preview)
+                d.promo_kind.setCurrentIndex(0)
+                qa.processEvents()
+                self.assertTrue(d.playoff_preview.isHidden())
+                self.assertTrue(d.promotion_logo_panel.isHidden())
+                self.assertIn("standings decide", d.playoff_note.text())
+        d.promo_kind.setCurrentIndex(d.promo_kind.findData("places"))
+        d.promo_with.setText("Unlinked Group")
+        self.assertIn("Additional groups must be in this division", d.playoff_warning.text())
+        d.ap.setChecked(True)
+        self.assertIn("format or season", d.playoff_warning.text())
+        d.promo_kind.setCurrentIndex(0)
+        d.po.setCurrentIndex(d.po.findData(4))
+        qa.processEvents()
+        self.assertEqual(d.promotion_logo_title.text(), "Tournament play-off logo")
+        self.assertFalse(d.promotion_logo_panel.isHidden())
+
+    @staticmethod
+    def playoff_outcomes(dialog):
+        layout = dialog.playoff_preview.layout()
+        return [layout.itemAt(i).widget().layout().itemAt(1).widget().text() for i in range(layout.count())]
 
     def test_parallel_groups_preview_updates_with_the_parent_and_name(self):
-        first = self.league(name="Second Division")
-        other = self.league(name="Other Second Division")
-        edited = self.league(name="Third North", above=first["name"])
-        sibling = self.league(name="Third South", above=first["name"])
-        child = self.league(name="Fourth North", above=edited["name"])
-        deeper = self.league(name="Local North", above=child["name"])
-        self.project.recipe["leagues"] = [first, other, edited, sibling, child, deeper]
+        first = self.league(name="First Division")
+        other = self.league(name="Other First Division")
+        edited = self.league(name="Second North", above=first["name"])
+        sibling = self.league(name="Second South", above=first["name"])
+        children = [self.league(name="Third " + group, above=edited["name"], exchange=1)
+                    for group in ("North", "South", "East")]
+        children[0]["zone_clubs"] = ["Home club"]
+        children[1]["playoff"] = {"tie": True}
+        self.project.recipe["leagues"] = [first, other, edited, sibling, *children]
         d = self.dialog(edited)
-        preview = d.tier_lab.text()
-        for name in ("Second Division", "Third North", "Third South", "Fourth North", "Local North"):
-            self.assertIn(name, preview)
-        self.assertIn("Division 4", preview)
-        self.assertIn("Third North (Division 2)</b>", preview)
+
+        def row_text():
+            return " ".join(label.text() for _logo, *labels in d.pyramid_rows.values() for label in labels)
+
+        for name in ("First Division", "Second North", "Second South", "Third North", "Third South", "Third East"):
+            self.assertIn(name, row_text())
+        self.assertIn("D3", row_text())
+        total = list(d.pyramid_totals.values())[-1]
+        self.assertIn("Combined:", total.text())
+        self.assertIn("2 direct", total.text())
+        self.assertIn("1 via play-off", total.text())
+        self.assertIn(theme.GOOD, total.text())
+        self.assertIn(theme.ACCENT, total.text())
+        self.assertIn("Regional assignments configured", row_text())
+        self.assertIn("remaining places evenly", d.relegation_note.text())
+        self.assertEqual(d.division_exchange.down, 3)
+        d.show()
+        d.navigation.setCurrentRow(d.PYRAMID)
+        bands = d.division_overview.findChildren(UI.DivisionBand)
+        self.assertEqual([len(band.cards) for band in bands], [1, 2, 3])
+        for width, expected_columns in ((640, 2), (1100, 3), (640, 2)):
+            d.resize(width, 500)
+            qa.processEvents()
+            self.assertEqual(bands[-1].columns, expected_columns)
+            for band in bands:
+                self.assertTrue(all(band.rect().contains(card.geometry()) for card in band.cards))
+        d.relegation_mode.setCurrentIndex(1)
+        d.relegate.setValue(2)
+        self.assertIsNone(d.division_exchange.down)
+        self.assertIn("groups send 3 clubs up", d.pyramid_warning.text())
+        d.relegate.setValue(3)
+        self.assertEqual(d.division_exchange.down, 3)
+        self.assertTrue(d.pyramid_warning.isHidden())
+        d.relegation_mode.setCurrentIndex(0)
         d.above.setCurrentIndex(d.above.findData(other["name"]))
-        self.assertNotIn("Third South", d.tier_lab.text())
-        self.assertIn("Upper division: Other Second Division", d.tier_lab.text())
-        self.assertIn("Fourth North", d.tier_lab.text())
-        self.assertFalse(d.parallel_help.isHidden())
-        self.assertIn("Third Division North and Third Division South", d.parallel_help.text())
+        self.assertNotIn("Second South", row_text())
+        self.assertIn("Other First Division", row_text())
+        self.assertIn("Third North", row_text())
         d.name.setText("New name")
-        self.assertIn("New name (Division 2)</b>", d.tier_lab.text())
+        self.assertIn("New name", row_text())
         self.assertEqual(edited["above"], first["name"])
         d.above.setCurrentIndex(0)
-        self.assertNotIn("Upper division:", d.tier_lab.text())
-        self.assertIn("New name (Division 1)</b>", d.tier_lab.text())
+        self.assertNotIn("Upper division", row_text())
+        self.assertIn("D1", row_text())
+
+    def test_promotion_preview_keeps_planner_balancing_and_recipe_values(self):
+        top = self.league(name="First Division")
+        north = self.league(name="Second North", above=top["name"], relegate=1)
+        south = self.league(name="Second South", above=top["name"])
+        groups = [self.league(name=f"Third {i}", above=parent["name"], exchange=count)
+                  for i, (parent, count) in enumerate(((north, 1), (north, 1), (south, 2)))]
+        self.project.recipe["leagues"] = [top, north, south, *groups]
+        saved = deepcopy(south)
+        d = self.dialog(south)
+        self.assertEqual(d.division_exchange.down, 3)
+        d.ok()
+        self.assertEqual(d.result(), QDialog.Accepted, d.validation_message.text())
+        self.assertEqual(d.league, saved)
+        d = self.dialog(south)
+        d.relegation_mode.setCurrentIndex(1)
+        d.relegate.setValue(3)
+        d.ok()
+        self.assertEqual(d.league["relegate"], 3)
+        self.project.recipe["leagues"][2] = d.league
+        d = self.dialog(d.league)
+        self.assertEqual(d.fixed_relegation(), 3)
+        d.relegation_mode.setCurrentIndex(0)
+        d.ok()
+        self.assertEqual(d.result(), QDialog.Accepted, d.validation_message.text())
+        self.assertNotIn("relegate", d.league)
+        bottom = self.dialog(groups[0])
+        self.assertTrue(bottom.relegation_controls.isHidden())
+        self.assertEqual(bottom.division_exchange.rows[bottom.division_exchange.current]["tier"], 3)
+        for fl27 in (False, True):
+            with self.subTest(fl27=fl27):
+                top["season"] = "calendar"
+                d = self.dialog(self.project.recipe["leagues"][2], fl27=fl27)
+                self.assertEqual(d.division_exchange.down, 3 if fl27 else None)
+
+    def test_promotion_overview_uses_cached_league_artwork(self):
+        with TemporaryDirectory() as tmp:
+            picture = Path(tmp) / "league.png"
+            image = QImage(22, 22, QImage.Format_RGB32)
+            image.fill(Qt.green)
+            self.assertTrue(image.save(str(picture)))
+            a = self.league(name="Lower North", above="17", logo=str(picture))
+            b = self.league(name="Lower South", above=17, logo="missing-original.png")
+            self.project.recipe["leagues"] = [a, b]
+            self.project.parents = [(17, "Shipped upper league")]
+            self.project.parent_tiers = {17: 1}
+            self.project.game_lgs = [(17, 40, "Shipped upper league", list(range(18)))]
+            d = self.dialog(a)
+            d.app = SimpleNamespace(game=SimpleNamespace(ok=lambda: True, livecpk_dir=tmp))
+            stock = SimpleNamespace(preview=lambda cid, size: UI.pixmap(str(picture), size) if cid == 40 else None)
+            saved = deepcopy(self.project.recipe)
+            with patch.object(UI.league_artwork, "for_game", return_value=stock), \
+                    patch.object(UI, "built_plan", return_value={"leagues": [{"name": b["name"], "cid": 100}]}), \
+                    patch.object(UI, "world_logo", side_effect=lambda _directory, cid: str(picture) if cid == 100 else None), \
+                    patch.object(UI.B, "plan", side_effect=AssertionError("Full planner called")):
+                d.navigation.setCurrentRow(d.PYRAMID)
+                d.exchange.setValue(2)
+                self.assertEqual(d.division_exchange.effective_down(17), 5)
+                for rid, (logo, _name, _details) in d.pyramid_rows.items():
+                    with self.subTest(rid=rid):
+                        self.assertFalse(logo.isHidden())
+                        self.assertFalse(logo.pixmap().isNull())
+            self.assertEqual(self.project.recipe, saved)
 
     def test_localized_sections_and_qualification_labels(self):
         try:
@@ -448,6 +798,351 @@ class LeagueEditorTests(unittest.TestCase):
                     self.assertNotEqual(d.format_note.text(), "22 matches per club, 22 matchdays")
         finally:
             i18n.set_language("en")
+
+    def test_apertura_panels_render_and_scroll_in_all_languages(self):
+        league = self.league(country="Chile", season="calendar",
+                             apertura={"playoff": 8, "playoff_format": "groups", "grand_final": True})
+        self.addCleanup(i18n.set_language, "en")
+        for language, _label in i18n.LANGUAGES:
+            i18n.set_language(language)
+            d = self.dialog(league)
+            d.setStyleSheet(theme.qss())
+            d.show()
+            d.navigation.setCurrentRow(d.FORMAT)
+            scroll = d.stack.currentWidget()
+            for width, height in ((640, 385), (850, 640), (1120, 760)):
+                with self.subTest(language=language, width=width):
+                    d.resize(width, height)
+                    qa.processEvents()
+                    viewport = scroll.viewport()
+                    scrollbar = scroll.verticalScrollBar()
+                    self.assertEqual(scroll.horizontalScrollBar().maximum(), 0)
+                    for field in (d.fa_logo, d.fc_logo, d.gf_logo):
+                        buttons = field.findChildren(QPushButton)
+                        self.assertEqual(buttons[0].mapTo(field, buttons[0].rect().topLeft()).y(),
+                                         buttons[1].mapTo(field, buttons[1].rect().topLeft()).y())
+                        self.assertGreaterEqual(field.note.height(), field.note.heightForWidth(field.note.width()))
+                        self.assertTrue(field.rect().contains(field.note.mapTo(field, field.note.rect().bottomRight())))
+                    for panel in (*d.ap_panels, d.caldays_row):
+                        self.assertTrue(panel.isVisible())
+                        for label in panel.findChildren(QLabel):
+                            if label.isVisible() and label.wordWrap() and label.text():
+                                self.assertGreaterEqual(label.height(), label.heightForWidth(label.width()), label.text())
+                                bottom = label.mapTo(viewport, label.rect().bottomLeft())
+                                scrollbar.setValue(scrollbar.value() + bottom.y() - viewport.height() + 1)
+                                self.assertTrue(viewport.rect().contains(label.mapTo(viewport, label.rect().bottomLeft())))
+                        self.assertFalse(viewport.grab().isNull())
+            if language == "en":
+                self.assertEqual(d.format_note.text(), "Each tournament: 11 matches per club, 11 matchdays\n"
+                                 "Total: 22 matches per club, 22 matchdays\n"
+                                 "Play-offs add matches for clubs that qualify.")
+                d.po.setCurrentIndex(d.po.findData(4))
+                self.assertFalse(d.ap_playoff_format.isVisible())
+                self.assertTrue(all(panel.isVisible() for panel in d.ap_tournament_panels))
+                self.assertTrue(all(not panel.isVisible() for panel in d.ap_tournament_finals))
+                self.assertTrue(d.ap_grand_requirement.isVisible())
+                d.po.setCurrentIndex(d.po.findData(0))
+                self.assertTrue(all(not panel.isVisible() for panel in d.ap_tournament_panels))
+                d.season.setCurrentIndex(d.season.findData("august"))
+                self.assertFalse(d.caldays_row.isVisible())
+            d.close()
+
+    def test_format_panel_layouts_at_both_sizes(self):
+        self.addCleanup(i18n.set_language, "en")
+        for language, _label in i18n.LANGUAGES:
+            i18n.set_language(language)
+            d = self.dialog(self.league())
+            d.setStyleSheet(theme.qss())
+            d.show()
+            d.navigation.setCurrentRow(d.FORMAT)
+            scroll = d.stack.currentWidget()
+            for button, panels in ((d.rr, (d.regular_panel, d.calendar_panel)),
+                                   (d.split, (d.regular_panel, d.split_panel, d.calendar_panel)),
+                                   (d.ap, (*d.ap_panels, d.calendar_panel))):
+                button.setChecked(True)
+                for width, height in ((640, 385), (850, 640), (1120, 760)):
+                    with self.subTest(language=language, format=button.text(), width=width):
+                        d.resize(width, height)
+                        qa.processEvents()
+                        self.assertEqual(scroll.horizontalScrollBar().maximum(), 0)
+                        for panel in panels:
+                            self.assertTrue(panel.isVisible())
+                            scroll.ensureWidgetVisible(panel, 0, 0)
+                            for label in panel.findChildren(QLabel):
+                                if label.isVisible() and label.wordWrap() and label.text():
+                                    self.assertGreaterEqual(label.height(), label.heightForWidth(label.width()))
+                            self.assertFalse(scroll.viewport().grab().isNull())
+                        if button is d.ap:
+                            self.assertTrue(all(not panel.isVisible() for panel in d.ap_tournament_finals))
+                            self.assertFalse(d.ap_grand_fields.isVisible())
+            d.close()
+
+    def test_calendar_overrides_modes_dates_and_format_changes(self):
+        league = self.league(country="Chile", clubs=14, season="calendar", cup=True, supercup=True,
+                             apertura={"playoff": 8, "playoff_format": "groups", "grand_final": True})
+        d = self.dialog(league)
+        editor = d.calendar_editor
+        self.assertFalse(editor.mode.currentData())
+        self.assertEqual(d.calendar_days_value(), {})
+        self.assertEqual(editor.phases["apertura"], 13)
+        self.assertEqual(editor.phases["groups_apertura"], 6)
+        self.assertNotIn("cup", editor.phases)
+        self.assertNotIn("supercup", editor.phases)
+        self.assertEqual(d.cup_calendar.phases, {"cup": 7})
+        self.assertEqual(d.supercup_calendar.phases, {"supercup": 1})
+        d.ok()
+        self.assertNotIn("calendar_days", d.league)
+
+        d = self.dialog(dict(league, calendar_days={"final_apertura": [157], "grand_final": [342, 345]}))
+        editor = d.calendar_editor
+        self.assertTrue(editor.mode.currentData())
+        edit = lambda key: editor.phase_buttons[key].click()
+        edit("final_apertura")
+        self.assertEqual(editor.date_fields[0].date(), QDate(2026, 6, 7))
+        editor.date_fields[0].setDate(QDate(2026, 2, 29))
+        self.assertTrue(editor.date_fields[0].date().isValid())
+        editor.date_fields[0].setDate(QDate(2026, 6, 8))
+        editor.apply_dates.click()
+        self.assertEqual(d.calendar_days_value()["final_apertura"], [158])
+        edit("grand_final")
+        first, second = editor.date_fields
+        second.setDate(first.date())
+        self.assertFalse(editor.apply_dates.isEnabled())
+        second.setDate(QDate(2026, 12, 13))
+        self.assertTrue(editor.apply_dates.isEnabled())
+        editor.apply_dates.click()
+        self.assertEqual(d.calendar_days_value()["grand_final"], [342, 346])
+        d.po_fmt.setCurrentIndex(d.po_fmt.findData("knockout"))
+        self.assertEqual(len(editor.phases), 0)
+        self.assertEqual(d.calendar_days_value()["final_apertura"], [158])
+        d.po_fmt.setCurrentIndex(d.po_fmt.findData("groups"))
+        self.assertGreater(len(editor.phases), 0)
+        d.supercup.setChecked(False)
+        self.assertEqual(len(d.supercup_calendar.phases), 0)
+        editor.remove_phase("grand_final")
+        self.assertEqual(d.calendar_days_value(), {"final_apertura": [158]})
+        editor.reset_button.click()
+        self.assertFalse(editor.mode.currentData())
+        self.assertEqual(d.calendar_days_value(), {})
+
+    def test_domestic_calendar_overrides_are_in_cups_and_reset_independently(self):
+        saved = {"final_apertura": [157], "cup": [65, 107, 149, 191, 233, 275, 317], "supercup": [27]}
+        league = self.league(country="Chile", clubs=14, season="calendar", cup=True, supercup=True,
+                             apertura={"playoff": 8, "playoff_format": "groups", "grand_final": True},
+                             calendar_days=saved)
+        d = self.dialog(league)
+        d.setStyleSheet(theme.qss())
+        d.show()
+        d.navigation.setCurrentRow(d.CUPS)
+        d.supercup_calendar.phase_buttons["supercup"].click()
+        scroll = d.stack.currentWidget()
+        for width, height in ((640, 385), (850, 640), (1120, 760)):
+            with self.subTest(width=width):
+                d.resize(width, height)
+                qa.processEvents()
+                self.assertTrue(d.cup_calendar.isVisible())
+                self.assertTrue(d.supercup_calendar.isVisible())
+                field = d.supercup_calendar.date_fields[0]
+                scroll.ensureWidgetVisible(field)
+                viewport = scroll.viewport()
+                hit = viewport.childAt(field.mapTo(viewport, field.rect().center()))
+                self.assertTrue(hit is field or hit is not None and field.isAncestorOf(hit))
+                self.assertEqual(scroll.horizontalScrollBar().maximum(), 0)
+                self.assertFalse(viewport.grab().isNull())
+        d.supercup_calendar.cancel_dates.click()
+        d.calendar_editor.reset_button.click()
+        self.assertEqual(d.calendar_days_value(), {key: saved[key] for key in ("cup", "supercup")})
+        d.cup_calendar.reset_button.click()
+        self.assertEqual(d.calendar_days_value(), {"supercup": [27]})
+        d.cup.setChecked(False)
+        self.assertEqual(len(d.supercup_calendar.phases), 0)
+        self.assertEqual(d.calendar_days_value(), {"supercup": [27]})
+        d.supercup_calendar.reset_button.click()
+        self.assertEqual(d.calendar_days_value(), {})
+        d = self.dialog(league)
+        d.ok()
+        self.assertEqual(d.league["calendar_days"], saved)
+
+    def test_scheduling_table_stays_readable_after_edit_transitions(self):
+        self.project.parents = [(17, "Second Division")]
+        self.project.parent_tiers = {17: 2}
+        calendar = self.league(country="Chile", clubs=14, season="calendar", cup=True, supercup=True,
+                               apertura={"playoff": 8, "playoff_format": "groups", "grand_final": True},
+                               calendar_days={"final_apertura": [157], "cup": [65, 107, 149, 191, 233, 275, 317],
+                                              "supercup": [27]})
+        cases = ((calendar, "calendar_editor", "final_apertura"), (calendar, "cup_calendar", "cup"),
+                 (calendar, "supercup_calendar", "supercup"),
+                 (self.league(league_cup=True), "lcup_days", "cup"),
+                 (self.league(above="17", trophy=True), "trophy_days", "cup"))
+        for league, attribute, phase in cases:
+            d = self.dialog(league)
+            d.setStyleSheet(theme.qss())
+            d.resize(640, 385)
+            d.show()
+            d.navigation.setCurrentRow(d.FORMAT if attribute == "calendar_editor" else d.CUPS)
+            editor = getattr(d, attribute)
+            scroll = d.stack.currentWidget()
+            editor.mode.setCurrentIndex(1)
+            saved = editor.value()
+
+            def check_table():
+                qa.processEvents()
+                table = editor.overview
+                scroll.ensureWidgetVisible(table)
+                qa.processEvents()
+                self.assertFalse(editor.editor.isVisible())
+                self.assertTrue(table.isVisible())
+                self.assertEqual(scroll.horizontalScrollBar().maximum(), 0)
+                for button in editor.phase_buttons.values():
+                    self.assertTrue(button.isEnabled())
+                    self.assertGreaterEqual(button.height(), button.minimumSizeHint().height())
+                    for bounds in (table, editor.custom, editor):
+                        self.assertTrue(bounds.rect().contains(button.mapTo(bounds, button.rect().bottomRight())),
+                                        (attribute, bounds.size(), button.mapTo(bounds, button.rect().bottomRight())))
+                for label in table.findChildren(QLabel):
+                    if label.isVisible():
+                        self.assertGreaterEqual(label.height(), label.heightForWidth(label.width()))
+                if attribute != "calendar_editor":
+                    column = d.forms[d.CUPS]
+                    for i in range(column.indexOf(editor) + 1, column.count()):
+                        item = column.itemAt(i)
+                        if not item.isEmpty():
+                            self.assertGreater(item.geometry().top(), editor.geometry().bottom())
+                            break
+                    divider = d.cup_form(d.finals_presentation_heading).itemAt(
+                        d.cup_form(d.finals_presentation_heading).getWidgetPosition(d.finals_presentation_heading)[0] - 1,
+                        UI.QFormLayout.ItemRole.SpanningRole).widget()
+                    self.assertGreater(divider.geometry().top(), editor.geometry().bottom())
+                button = editor.phase_buttons[phase]
+                scroll.ensureWidgetVisible(button)
+                qa.processEvents()
+                viewport = scroll.viewport()
+                hit = viewport.childAt(button.mapTo(viewport, button.rect().center()))
+                self.assertIs(hit, button)
+                self.assertFalse(viewport.grab().isNull())
+
+            for width, height in ((640, 385), (830, 470), (1010, 470)):
+                with self.subTest(attribute=attribute, width=width):
+                    d.resize(width, height)
+                    check_table()
+                    for _ in range(2):
+                        editor.phase_buttons[phase].click()
+                        qa.processEvents()
+                        self.assertTrue(editor.editor.isVisible())
+                        for date in editor.date_fields:
+                            scroll.ensureWidgetVisible(date)
+                            viewport = scroll.viewport()
+                            hit = viewport.childAt(date.mapTo(viewport, date.rect().center()))
+                            self.assertTrue(hit is date or hit is not None and date.isAncestorOf(hit))
+                        editor.cancel_dates.click()
+                        check_table()
+                        self.assertEqual(editor.value(), saved)
+                    editor.phase_buttons[phase].click()
+                    self.assertTrue(editor.apply_dates.isEnabled())
+                    editor.apply_dates.click()
+                    check_table()
+                    saved = editor.value()
+                    editor.mode.setCurrentIndex(0)
+                    qa.processEvents()
+                    self.assertFalse(editor.overview.isVisible())
+                    editor.mode.setCurrentIndex(1)
+                    check_table()
+                    self.assertEqual(editor.value(), saved)
+                    editor.reset_button.click()
+                    qa.processEvents()
+                    self.assertFalse(editor.overview.isVisible())
+                    self.assertFalse(editor.value())
+                    editor.mode.setCurrentIndex(1)
+                    check_table()
+                    saved = editor.value()
+            d.close()
+            qa.processEvents()
+            d = self.dialog(league)
+            d.show()
+            d.navigation.setCurrentRow(d.FORMAT if attribute == "calendar_editor" else d.CUPS)
+            editor = getattr(d, attribute)
+            scroll = d.stack.currentWidget()
+            editor.mode.setCurrentIndex(1)
+            check_table()
+            d.close()
+
+    def test_domestic_calendar_visibility_follows_unsaved_format_and_cups(self):
+        d = self.dialog(self.league(country="Chile", clubs=14))
+        d.show()
+        d.navigation.setCurrentRow(d.CUPS)
+        self.assertTrue(d.cup_calendar.isVisible())
+        self.assertIn("Enable the national cup", d.cup_calendar.note.text())
+        d.cup.setChecked(True)
+        d.supercup.setChecked(True)
+        self.assertFalse(d.cup_calendar.mode.isEnabled())
+        self.assertIn("Apertura", d.cup_calendar.note.text())
+        d.ap.setChecked(True)
+        d.season.setCurrentIndex(d.season.findData("calendar"))
+        d.po_fmt.setCurrentIndex(d.po_fmt.findData("groups"))
+        d.gf.setCurrentIndex(d.gf.findData("two_legs"))
+        qa.processEvents()
+        self.assertTrue(d.cup_calendar.mode.isEnabled())
+        self.assertTrue(d.supercup_calendar.mode.isEnabled())
+        for editor, key, count in ((d.cup_calendar, "cup", 7), (d.supercup_calendar, "supercup", 1)):
+            editor.mode.setCurrentIndex(1)
+            editor.phase_buttons[key].click()
+            self.assertEqual(len(editor.date_fields), count)
+            editor.cancel_dates.click()
+        d.rr.setChecked(True)
+        self.assertFalse(d.supercup_calendar.mode.isEnabled())
+        self.assertIn("Apertura", d.supercup_calendar.note.text())
+
+    def test_calendar_override_editor_layouts_in_all_languages(self):
+        self.addCleanup(i18n.set_language, "en")
+        league = self.league(country="Chile", clubs=14, season="calendar",
+                             apertura={"playoff": 8, "playoff_format": "groups", "grand_final": True},
+                             calendar_days={"final_apertura": [157]})
+        for language, _name in i18n.LANGUAGES:
+            i18n.set_language(language)
+            d = self.dialog(league)
+            d.setStyleSheet(theme.qss())
+            d.show()
+            d.navigation.setCurrentRow(d.FORMAT)
+            editor = d.calendar_editor
+            editor.phase_buttons["apertura"].click()
+            self.assertEqual(len(editor.date_fields), 13)
+            scroll = d.stack.currentWidget()
+            viewport = scroll.viewport()
+            for width, height in ((640, 385), (850, 640), (1120, 760)):
+                with self.subTest(language=language, width=width):
+                    d.resize(width, height)
+                    qa.processEvents()
+                    self.assertEqual(scroll.horizontalScrollBar().maximum(), 0)
+                    self.assertGreaterEqual(editor.date_rows.height(),
+                                            editor.edit_form.heightForWidth(editor.date_rows.width()))
+                    for label in editor.overview.findChildren(QLabel):
+                        if label.isVisible() and label.text():
+                            self.assertGreaterEqual(label.height(), label.heightForWidth(label.width()), label.text())
+                    for button in editor.overview.findChildren(QPushButton):
+                        if button.isVisible():
+                            self.assertGreaterEqual(button.height(), button.minimumSizeHint().height())
+                            self.assertTrue(editor.overview.rect().contains(
+                                button.mapTo(editor.overview, button.rect().bottomRight())))
+                    last = editor.date_fields[-1]
+                    self.assertTrue(editor.date_rows.rect().contains(
+                        last.mapTo(editor.date_rows, last.rect().bottomRight())))
+                    scroll.ensureWidgetVisible(last)
+                    self.assertTrue(viewport.rect().contains(last.mapTo(viewport, last.rect().bottomRight())))
+                    scroll.ensureWidgetVisible(editor.apply_dates)
+                    self.assertTrue(viewport.rect().contains(editor.apply_dates.mapTo(
+                        viewport, editor.apply_dates.rect().bottomRight())))
+                    self.assertFalse(viewport.grab().isNull())
+            d.close()
+
+    def test_apertura_legacy_recipe_round_trip(self):
+        for spec in (True, {"playoff": 8, "playoff_format": "groups", "grand_final": True,
+                            "names": {"final_apertura": "Apertura Cup"},
+                            "logos": {"final_apertura": "author/apertura.png"}}):
+            league = self.league(clubs=14, apertura=spec)
+            d = self.dialog(deepcopy(league), fl27=False)
+            d.ok()
+            self.assertEqual(d.result(), QDialog.Accepted)
+            self.assertEqual(d.league, league)
 
     def test_round_robin_split_and_apertura(self):
         d = self.dialog(self.league(clubs=13))
@@ -556,7 +1251,9 @@ class LeagueEditorTests(unittest.TestCase):
         lower.cup_join.setChecked(True)
         lower.trophy.setChecked(True)
         lower.trophy_name.setText("Third cup name")
-        lower.trophy_days.setText(UI.days_text([UI.B.day_md(day) for day in UI.B.TROPHY_DAYS]))
+        lower.trophy_days.mode.setCurrentIndex(1)
+        lower.trophy_days.phase_buttons["cup"].click()
+        lower.trophy_days.apply_dates.click()
         lower.ok()
         self.assertTrue(lower.league["cup_join"], lower.validation_message.text())
         self.assertTrue(lower.league["trophy"])
@@ -592,6 +1289,108 @@ class LeagueEditorTests(unittest.TestCase):
         self.assertTrue(self.project.redo())
         self.assertEqual(self.project.recipe["leagues"][1]["above"], "Renamed")
 
+    def test_domestic_cup_rows_follow_name_logo_schedule_order(self):
+        d = self.dialog(self.league())
+        column = d.forms[d.CUPS]
+        for name, logo, schedule in (
+            (d.cup_name, d.cup_logo, d.cup_calendar),
+            (d.supercup_name, d.supercup_logo, d.supercup_calendar),
+            (d.lcup_name, d.lcup_logo, d.lcup_days),
+            (d.trophy_name, d.trophy_logo, d.trophy_days),
+        ):
+            form = d.cup_form(name)
+            position = form.getWidgetPosition(name)[0]
+            labels = [label for label in schedule.mode.parentWidget().findChildren(QLabel)
+                      if label.buddy() is schedule.mode]
+            self.assertEqual([label.text() for label in labels], ["Cup dates"])
+            self.assertEqual(form.getWidgetPosition(d.competition_logos[logo])[0], position + 1)
+            self.assertEqual(column.itemAt(column.indexOf(schedule) - 1).layout(), form)
+        form = d.cup_form(d.finals_presentation_heading)
+        position = form.getWidgetPosition(d.finals_presentation_heading)[0]
+        self.assertEqual(position, form.getWidgetPosition(d.fl27_note)[0] + 2)
+
+    def test_domestic_cup_date_editors_defaults_and_layout(self):
+        self.addCleanup(i18n.set_language, "en")
+        self.project.parents = [(17, "Original Second Division")]
+        self.project.parent_tiers = {17: 2}
+        for language, _name in i18n.LANGUAGES:
+            i18n.set_language(language)
+            for options, attribute, defaults in (
+                ({"league_cup": True}, "lcup_days", UI.B.LEAGUE_KO_DAYS),
+                ({"above": "17", "trophy": True}, "trophy_days", UI.B.TROPHY_DAYS),
+            ):
+                d = self.dialog(self.league(**options))
+                field = getattr(d, attribute)
+                self.assertEqual(field.value(), [])
+                field.mode.setCurrentIndex(1)
+                self.assertTrue(field.editor.isHidden())
+                field.phase_buttons["cup"].click()
+                self.assertEqual(field.edited_days(), [UI.B.day_md(day) for day in defaults])
+                d.setStyleSheet(theme.qss())
+                d.show()
+                d.navigation.setCurrentRow(d.CUPS)
+                scroll = d.stack.currentWidget()
+                for width, height in ((640, 385), (850, 640), (1120, 760)):
+                    with self.subTest(language=language, field=attribute, width=width):
+                        d.resize(width, height)
+                        qa.processEvents()
+                        self.assertEqual(scroll.horizontalScrollBar().maximum(), 0)
+                        self.assertTrue(field.isVisible())
+                        field.mode.setCurrentIndex(0)
+                        qa.processEvents()
+                        automatic_height = field.height()
+                        self.assertFalse(field.date_rows.isVisible())
+                        field.mode.setCurrentIndex(1)
+                        qa.processEvents()
+                        self.assertGreater(field.height(), automatic_height)
+                        artwork = d.competition_logos[d.lcup_logo if attribute == "lcup_days" else d.trophy_logo]
+                        for date in field.date_fields:
+                            self.assertTrue(field.date_rows.rect().contains(
+                                date.mapTo(field.date_rows, date.rect().bottomRight())))
+                            self.assertLess(artwork.mapTo(d, artwork.rect().bottomLeft()).y(),
+                                            date.mapTo(d, date.rect().topLeft()).y())
+                        viewport = scroll.viewport()
+                        bar = scroll.verticalScrollBar()
+                        self.assertGreaterEqual(field.custom.height(),
+                                                field.custom.layout().heightForWidth(field.custom.width()))
+                        self.assertEqual(field.date_fields[0].mapTo(field, field.date_fields[0].rect().topLeft()).y(),
+                                         field.date_fields[1].mapTo(field, field.date_fields[1].rect().topLeft()).y())
+                        for date in field.date_fields:
+                            bottom = date.mapTo(viewport, date.rect().bottomRight())
+                            bar.setValue(bar.value() + bottom.y() - viewport.height() + 1)
+                            self.assertTrue(viewport.rect().contains(date.mapTo(viewport, date.rect().bottomRight())))
+                            hit = viewport.childAt(date.mapTo(viewport, date.rect().center()))
+                            self.assertTrue(hit is date or hit is not None and date.isAncestorOf(hit))
+                        self.assertFalse(scroll.viewport().grab().isNull())
+                field.cancel_dates.click()
+                self.assertTrue(field.editor.isHidden())
+                self.assertEqual(field.value(), [])
+                field.phase_buttons["cup"].click()
+                field.apply_dates.click()
+                self.assertTrue(field.editor.isHidden())
+                self.assertEqual(field.value(), [UI.B.day_md(day) for day in defaults])
+                qa.processEvents()
+                self.assertIn(i18n._("Custom"), [label.text() for label in field.overview.findChildren(QLabel)
+                                                 if not label.isHidden()])
+                field.reset_button.click()
+                self.assertEqual(field.value(), [])
+                d.close()
+        i18n.set_language("en")
+        old_game = self.dialog(self.league(league_cup=True), fl27=False)
+        self.assertTrue(old_game.lcup_days.isHidden())
+
+    def test_domestic_cup_dates_keep_legacy_recipe_representation(self):
+        dates = [UI.B.day_md(day) for day in UI.B.LEAGUE_KO_DAYS]
+        league = self.league(league_cup=True, league_cup_days=dates)
+        d = self.dialog(deepcopy(league))
+        self.assertEqual(d.lcup_days.value(), dates)
+        d.ok()
+        self.assertEqual(d.league, league)
+        d = self.dialog(deepcopy(league))
+        d.lcup_days.mode.setCurrentIndex(0)
+        d.ok()
+        self.assertNotIn("league_cup_days", d.league)
+
     def test_cup_state_dates_and_picture_round_trip(self):
         d = self.dialog(self.league())
         d.cup.setChecked(True)
@@ -602,11 +1401,16 @@ class LeagueEditorTests(unittest.TestCase):
         d.cup.setChecked(True)
         self.assertTrue(d.supercup.isChecked())
         d.lcup.setChecked(True)
-        d.lcup_days.setText("not a date")
+        d.lcup_days.mode.setCurrentIndex(1)
+        d.lcup_days.phase_buttons["cup"].click()
+        first, second = d.lcup_days.date_fields[:2]
+        original_date = second.date()
+        second.setDate(first.date())
         d.ok()
         self.assertEqual(d.navigation.currentRow(), d.CUPS)
         self.assertNotIn("cup", d.league)
-        d.lcup_days.setText(UI.days_text([UI.B.day_md(day) for day in UI.B.LEAGUE_KO_DAYS]))
+        second.setDate(original_date)
+        d.lcup_days.apply_dates.click()
         with TemporaryDirectory() as tmp:
             name = str(Path(tmp) / "logo.png")
             logo = QImage(16, 16, QImage.Format_RGB32)
@@ -624,6 +1428,30 @@ class LeagueEditorTests(unittest.TestCase):
                                                    "league_cup_logo", "playoff_logo")}, {name})
         self.assertTrue(d.league["supercup"])
         self.assertEqual(d.league["cup_name"], "National")
+
+    def test_league_formation_pitch_sizes_to_content(self):
+        d = self.dialog(self.league())
+        d.setStyleSheet(theme.qss())
+        d.show()
+        d.navigation.setCurrentRow(d.FORMATION)
+        scroll = d.stack.currentWidget()
+        pitch = d.formation.pitch
+        sizes = []
+        for width, height in ((640, 385), (850, 640), (1120, 760)):
+            with self.subTest(width=width):
+                d.resize(width, height)
+                qa.processEvents()
+                self.assertEqual(scroll.horizontalScrollBar().maximum(), 0)
+                field = pitch._field()
+                self.assertAlmostEqual(field.width() / field.height(), 105 / 68)
+                self.assertGreaterEqual(pitch.height(), pitch.heightForWidth(pitch.width()))
+                self.assertLessEqual(pitch.height(), 350)
+                self.assertFalse(pitch.grab().isNull())
+                sizes.append((field.width(), pitch._rad(), pitch._label_font().pointSizeF()))
+        self.assertGreater(sizes[1][0], sizes[0][0])
+        self.assertGreater(sizes[1][1], sizes[0][1])
+        self.assertGreater(sizes[1][2], sizes[0][2])
+        self.assertEqual(sizes[2], sizes[1])
 
     def test_formation_selection_and_competition_type(self):
         d = self.dialog(self.league())

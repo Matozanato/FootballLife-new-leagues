@@ -129,7 +129,7 @@ def run():
     current = identities(page)
     ok("qualification changes refresh Continental without rebuilding domestic tables",
        current[:2] == before[:2] and current[2] is not before[2]
-       and "competition: 1." in current[2].details["Qualification overview"].text())
+       and any("1 assigned" in text for _title, text in current[2]._requirement_cards))
     ce = select(page, "generated:6")
     ce.name.setText("Kept while qualification changes")
     p.recipe["leagues"][0]["europe"].append([2, 6])
@@ -137,7 +137,7 @@ def run():
     qa.processEvents()
     ok("nested qualification mutations reconcile a continental draft without replacing it",
        editor(page) is ce and ce.name.text() == "Kept while qualification changes"
-       and "competition: 1." in ce.details["Qualification overview"].text())
+       and any("1 assigned" in text for _title, text in ce._requirement_cards))
     page.discard_section(page.continental_section)
     qa.processEvents()
 
