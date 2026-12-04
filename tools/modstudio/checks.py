@@ -278,7 +278,7 @@ def exe_problems(game):
     sider.log, which log_problems' tail does not reach). With fl26caps refused, new leagues push
     the game's own out of Select Team and the game crashes there (issue #62: a cracked exe).
     FL27 (21.11.: a player on FL_2027.exe was told to use "the Steam FL_2026.exe"): the texts
-    name FL_2027.exe and the build Mod Studio is tested on, FL27 with update 1.1 (FL27 is not a
+    name FL_2027.exe and the build Mod Studio is tested on, FL27 with update 1.2 (FL27 is not a
     Steam game)."""
     try:
         st = os.stat(game.log_path)
@@ -333,7 +333,7 @@ def exe_problems(game):
             out.append(("warn", "Game", _("%s found the game's FL_2027.exe already changed at its spot by "
                                           "another mod (ABORTED in sider.log), so that one fix of ours is off; "
                                           "the rest of Mod Studio's modules are in. Nothing to do unless the "
-                                          "game crashes; then use Football Life 2027 with update 1.1 (the build "
+                                          "game crashes; then use Football Life 2027 with update 1.2 (the build "
                                           "Mod Studio is tested on) and an FL_2027.exe no other mod has "
                                           "changed.") % ", ".join(in_exe), "Settings"))
         elif in_exe:
@@ -362,8 +362,8 @@ def exe_problems(game):
     if fl27:
         return clash + [("err", "Game", _("%s refused the game's FL_2027.exe in the last game (ABORTED in sider.log), so "
                                           "it changed nothing in the game: it is not the build Mod Studio is tested on "
-                                          "(Football Life 2027 with update 1.1), or another mod changed it. Use FL27 "
-                                          "with update 1.1 and an FL_2027.exe no other mod has changed.")
+                                          "(Football Life 2027 with update 1.2), or another mod changed it. Use FL27 "
+                                          "with update 1.2 and an FL_2027.exe no other mod has changed.")
                         % ", ".join(mods), "Settings")]
     return clash + [("err", "Game", _("%s refused the game's FL_2026.exe in the last game (ABORTED in sider.log): it is "
                                       "not the Steam build the modules know, or another mod changed it. New leagues then "
