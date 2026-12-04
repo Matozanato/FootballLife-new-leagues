@@ -508,6 +508,18 @@ def export_world(sider_dir, world, out, log=lambda t: None, menus=False, version
     wf = os.path.join(root, WORLD_FILE)
     if not os.path.isfile(wf):
         raise ValueError("%s has no %s: build the world first" % (root, WORLD_FILE))
+    # 04.12.2026, vmican's verify_world_share: what the receiver's game would cut short, said in
+    # the export's log (a check of the world's tables; it never stops the export)
+    try:
+        import worldcheck
+        caps = os.path.join(sider_dir, "modules", "fl26caps.lua")
+        found = worldcheck.problems(root, caps if os.path.isfile(caps) else None)
+    except Exception as e:                      # a table that cannot be read: said, not fatal
+        found = ["the world's tables could not be checked (%s)" % e]
+    for t in found:
+        log("world check: " + t)
+    if not found:
+        log("world check: no competition over 48 clubs, every club in Team.bin, the tables within the caps")
     import idledger
     if prev_ledger is FIND:
         notes = []
