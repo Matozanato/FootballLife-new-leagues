@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-from PySide6.QtCore import QPoint, QPointF, Qt, QMimeData
+from PySide6.QtCore import QEvent, QPoint, QPointF, Qt, QMimeData, QThreadPool
 from PySide6.QtGui import QDropEvent, QFontDatabase, QImage
 from PySide6.QtTest import QTest
 from time import monotonic, sleep
@@ -49,7 +49,7 @@ class PlayerWorkspaceTests(unittest.TestCase):
 
     def page(self, app=None, width=1120, height=620, *, initial_league=("new", "First league")):
         page = UI.Players(app or self.app)
-        self.addCleanup(page.close)
+        self.addCleanup(self.dispose_page, page)
         page.resize(width, height)
         page.show()
         page.fill_leagues()
@@ -59,6 +59,15 @@ class PlayerWorkspaceTests(unittest.TestCase):
                 page.lg.setCurrentIndex(index)
         qa.processEvents()
         return page
+
+    def dispose_page(self, page):
+        # Closing a standalone test widget only hides it. Destroy its queued
+        # timers, then let already submitted artwork jobs finish before the next mock.
+        page.close()
+        page.deleteLater()
+        qa.sendPostedEvents(page, QEvent.DeferredDelete.value)
+        self.assertTrue(QThreadPool.globalInstance().waitForDone(5000), "Players fixture jobs did not finish")
+        qa.processEvents()
 
     @staticmethod
     def item(page, key):
