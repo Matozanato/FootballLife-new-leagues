@@ -1222,6 +1222,17 @@ def portrait_problem(path):
     return None
 
 
+def swap_clubs(pl):
+    """the team ids of the new clubs Build made to take a moved club of the game's place
+    (game_clubs "swap" with a name; Build writes the id into swap_id)"""
+    out = set()
+    for p in (pl.get("leagues") or []) + (pl.get("others") or []):
+        for g in (p.get("game_clubs") or {}).values():
+            if isinstance(g, dict) and isinstance(g.get("swap"), dict) and isinstance(g.get("swap_id"), int):
+                out.add(g["swap_id"])
+    return out
+
+
 def coach_portraits(pl, root, log=print):
     r"""the recipe's manager portraits, into the world folder root: each club's "coach_portrait"
     becomes common\render\symbol\coach\coach_<the id of its manager>.png, 256 pixels square
@@ -1945,6 +1956,10 @@ def apply(pl, base, db, cap, log=print, faces=None, lineups=None, ids=None, port
     # _keep_ids may have moved a clone to keep his id from the last Build, so the set is made
     # from the ids it left in `first`.
     filler_ids = {pid for pids in first.values() for pid in pids}
+    # toro_04 (04.12.2026): the new club that takes a moved club of the game's place (game_clubs
+    # "swap": {"name": ...}) is in no league's teams, so its placeholder squad kept mkplayers'
+    # "FL P00001" names; its players are fillers like any new club's
+    filler_ids |= {pid for tid in swap_clubs(pl) for _o, pid, _a in squad_of(tid)}
 
     def named(pid, ch):
         """a filler the recipe gave a name of its own is a real player now"""
