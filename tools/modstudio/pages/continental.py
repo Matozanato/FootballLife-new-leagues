@@ -8,7 +8,8 @@ from shiboken6 import isValid
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QComboBox,
                               QListWidget, QListWidgetItem, QSplitter, QLineEdit, QLabel,
                               QScrollArea, QCheckBox, QPushButton, QSizePolicy,
-                              QFrame, QLayout)
+                              QApplication, QDialog, QDialogButtonBox, QFrame, QLayout,
+                              QPlainTextEdit, QStyle)
 
 import leaguebuilder as B
 from .. import apart, league_artwork, theme
@@ -71,6 +72,7 @@ class CompetitionList(QListWidget):
 
 class ContinentalEditor(QWidget):
     changed = Signal()
+    competition_artwork_changed = Signal()
     requires_tables = False
 
     @staticmethod
@@ -228,11 +230,18 @@ class ContinentalEditor(QWidget):
         self.check_plan = QPushButton(_("Check current competition plan"))
         self.check_plan.setObjectName("primary")
         self.check_plan.clicked.connect(lambda _checked: self.request_plan())
-        self.plan_note = hint(_("Exact generated fields are available from the current plan. Checking it does not build or save the world."))
+        self.plan_note = hint("")
         self.plan_note.setParent(self)
         self.plan_note.hide()
-        self.check_plan.setToolTip(self.plan_note.text())
-        self.tabs.setCornerWidget(self.check_plan, Qt.TopRightCorner)
+        self.plan_icon = QLabel()
+        self.plan_status = QLabel()
+        self.plan_details = QPushButton()
+        self.plan_details.setFlat(True)
+        self._plan_issues = []
+        self.plan_details.clicked.connect(self.show_plan_details)
+        self.plan_controls = row(self.check_plan, self.plan_icon, self.plan_status, self.plan_details, stretch=False)
+        self.set_plan_status("unchecked")
+        self.tabs.setCornerWidget(self.plan_controls, Qt.TopRightCorner)
         self.confederation.currentIndexChanged.connect(self.show_confederation)
         self.list.currentItemChanged.connect(self.show_competition)
         self.show_confederation()
@@ -266,6 +275,11 @@ class ContinentalEditor(QWidget):
             preview = self.logo.view.pixmap()
             if preview and not preview.isNull():
                 item.setIcon(QIcon(preview))
+                self.competition_artwork_changed.emit()
+
+    def competition_icon(self, key):
+        item = self._competition_items.get(key)
+        return item.icon() if item is not None else QIcon()
 
     def load_competition_icons(self):
         items = self._competition_items
@@ -315,8 +329,10 @@ class ContinentalEditor(QWidget):
                         for cid, key, path in missing:
                             if self._values[("identity", key, "logo")] == path and items[key].icon().isNull():
                                 set_icon(key, stock.preview(cid, 40), default=not path)
+                        self.competition_artwork_changed.emit()
 
                 stock.request(game, (cid for cid, _key, _path in missing), self.list, ready)
+            self.competition_artwork_changed.emit()
 
         load()
 
@@ -454,6 +470,9 @@ class ContinentalEditor(QWidget):
 
     def show_confederation(self, *_args):
         conf = self.confederation.currentData()
+        if hasattr(self, "_plan_scope") and self._plan_scope != (conf == 2):
+            self.invalidate_plan()
+        self._plan_scope = conf == 2
         for setting in C.SETTINGS:
             self.settings[setting.key].setVisible(setting.confederation == conf)
         self.settings_body.setVisible(any(s.confederation == conf for s in C.SETTINGS))
@@ -546,10 +565,8 @@ class ContinentalEditor(QWidget):
     def invalidate_plan(self):
         self._generation += 1
         self._plan = None
-        self.details["Current plan"].setText(_("Not checked for the current values."))
-        self.set_plan_note(_("Values changed while checking. Check the plan again for current information.")
-                               if self._checking else
-                               _("Exact generated fields are available from the current plan. Checking it does not build or save the world."))
+        self.set_plan_status("unchecked", _("Values changed while checking. Check the plan again for current information.")
+                             if self._checking else "")
         self.check_plan.setEnabled(self.project.base is not None and not self._checking)
 
     def refresh_information(self, *, qualification_changed=False):
@@ -639,23 +656,14 @@ class ContinentalEditor(QWidget):
             self.update_cards(self.requirements_layout, cards)
         self.requirements.setVisible(bool(cards))
 
-        if self._checking:
-            status = _("Checking the current competition plan...")
-        elif not self._plan:
-            status = _("Not checked for the current values.")
-        elif plan.get("error") or access is not None and not access["ready"]:
-            status = _("Plan incomplete. Review qualification or check the Build page for details.")
-        elif c.storage == "game" and not c.available:
-            status = _("Unavailable in the selected game.")
-        elif c.storage == "generated" and not field and access is None:
-            status = _("Plan validated. This competition is not included.")
-        else:
-            status = _("Plan validated. Nothing has been built.")
+        stats = ""
         if field:
             stats = (_("%d participants; %d groups.") % (field["participants"], field["groups"]) if field["groups"]
                      else _("%d participants.") % field["participants"])
-            status += " " + stats
-        self.details["Current plan"].setText(status)
+        elif self._plan and not plan.get("error") and c.storage == "generated" and access is None:
+            stats = _("This competition is not included in the plan.")
+        self.details["Current plan"].setText(stats)
+        self.details["Current plan"].setVisible(bool(stats))
         sections = list(G.sections(self.confederation.currentData(), recipe, modern))
         metadata = [data["Type"], data["Source"]]
         if c.native_stages:
@@ -683,9 +691,74 @@ class ContinentalEditor(QWidget):
     def invalidate_player_validation(self):
         self._player_validation = None
 
-    def set_plan_note(self, text):
-        self.plan_note.setText(text)
-        self.check_plan.setToolTip(text)
+    def set_plan_status(self, state, note=""):
+        if state != "issues":
+            self._plan_issues = []
+        status = {
+            "unchecked": (_("Not checked"), theme.SUBTLE, QStyle.SP_MessageBoxInformation),
+            "checking": (_("Checking"), theme.ACCENT, QStyle.SP_BrowserReload),
+            "validated": (_("Validated"), theme.GOOD, QStyle.SP_DialogApplyButton),
+            "issues": (_("Validation issues"), theme.WARN, QStyle.SP_MessageBoxWarning),
+        }
+        text, color, graphic = status[state]
+        icon = self.style().standardIcon(graphic)
+        self.plan_note.setText(note)
+        self.check_plan.setToolTip(note)
+        self.plan_icon.setPixmap(icon.pixmap(14))
+        self.plan_icon.show()
+        self.plan_status.setText(text)
+        self.plan_status.setToolTip(note)
+        self.plan_status.setStyleSheet("color: %s;" % color)
+        self.plan_details.setText(_("View Details"))
+        self.plan_details.setVisible(state == "issues")
+
+    def show_plan_details(self):
+        if not self._plan_issues:
+            return
+        report = "\n\n".join(self._plan_issues)
+        dialog = QDialog(self)
+        dialog.setWindowTitle(_("Competition plan diagnostics"))
+        layout = QVBoxLayout(dialog)
+        text = QPlainTextEdit(report)
+        text.setReadOnly(True)
+        text.setAccessibleName(_("Competition plan diagnostics"))
+        layout.addWidget(text)
+        actions = QDialogButtonBox(QDialogButtonBox.Close)
+        copy_report = actions.addButton(_("Copy Report"), QDialogButtonBox.ActionRole)
+        copy_report.clicked.connect(lambda: QApplication.clipboard().setText(report))
+        actions.rejected.connect(dialog.reject)
+        layout.addWidget(actions)
+        dialog.resize(480, 300)
+        dialog.exec()
+
+    def accept_plan_status(self, plan):
+        issues = [tr(plan["error"])] if plan.get("error") else []
+        access = plan.get("concacaf_access", {})
+        totals = Q.concacaf_totals(access)
+        for key, cup in access.items():
+            if cup["ready"]:
+                continue
+            number = B.concacaf.CUP_NUMBERS[key]
+            c = next((item for item in self.rows if item.number == number and item.confederation == 6), None)
+            name = (self._values[("identity", c.key, "name")] if c else None) or _(B.concacaf.CUP_NAMES[number])
+            lines = [name, *(tr(message) for message in cup.get("errors", ()))]
+            if key == "champions_cup":
+                stages = (("round_of_16", _("Round of 16")), ("round_one", _("Round One")))
+            else:
+                stages = ((key, _("Domestic entries")),)
+            for stage, label in stages:
+                if stage in totals:
+                    lines.append(label + ": " + self.assigned(*totals[stage]))
+            if len(lines) > 1 and any(stage in totals and totals[stage][0] != totals[stage][1] for stage, _label in stages):
+                lines.append(_("Edit domestic places in Qualification. Inherited and automatic entries are resolved by the plan."))
+            issues.append("\n".join(lines))
+        for target, (_direct, _qualifying, overflow) in (plan.get("uefa_routes") or {}).items():
+            if overflow:
+                name = _("Champions League") if target == 0 else _("Europa League") if target == 1 else _("Conference League")
+                issues.append(name + ": " + _("%d without a planner slot") % overflow)
+        self._plan_issues = issues
+        self.set_plan_status("issues" if issues else "validated",
+                             "" if issues else _("Plan checked for the current values. Nothing was built or saved."))
 
     def request_plan(self, *, overview=False):
         if self._checking or not self.project.base:
@@ -704,8 +777,7 @@ class ContinentalEditor(QWidget):
             validation = self._player_validation[1]
         self._checking = True
         self.check_plan.setEnabled(False)
-        self.set_plan_note(_("Checking the current competition plan..."))
-        self.details["Current plan"].setText(self.plan_note.text())
+        self.set_plan_status("checking", _("Checking the current competition plan..."))
 
         def done(result):
             if not isValid(self):
@@ -714,11 +786,10 @@ class ContinentalEditor(QWidget):
             if (owner is self.project.recipe and base == self.project.base and generation == self._generation
                     and context == apart.planning_context(self.project)):
                 self._plan = result
-                self.set_plan_note(_("Plan incomplete. Review qualification or check the Build page for details.")
-                                   if result.get("error") else
-                                   _("Plan checked for the current values. Nothing was built or saved."))
+                self.accept_plan_status(result)
             else:
-                self.set_plan_note(_("Values changed while checking. Check the plan again for current information."))
+                self.set_plan_status("unchecked",
+                                     _("Values changed while checking. Check the plan again for current information."))
             self.refresh_information()
 
         def check(_progress):

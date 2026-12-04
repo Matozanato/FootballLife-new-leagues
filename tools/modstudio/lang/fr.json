@@ -1,5 +1,17 @@
 {
  "text": {
+  "Not checked": "Non vérifié",
+  "Validated": "Validé",
+  "Validation issues": "Problèmes de validation",
+  "View Details": "Voir les détails",
+  "Copy Report": "Copier le rapport",
+  "Competition plan diagnostics": "Diagnostic du plan",
+  "%s: review the allocation totals.": "%s : vérifiez le total des places.",
+  "Direct places: %d": "Places directes : %d",
+  "Qualifying places: %d": "Places en qualifications : %d",
+  "Total configured places: %d": "Total de places configurées : %d",
+  "Invalid allocation": "Attribution non valide",
+  "This competition is not included in the plan.": "Cette compétition ne figure pas dans le plan.",
   "Competition Format": "Format de la compétition",
   "Qualification Requirements": "Conditions de qualification",
   "One match": "Match unique",

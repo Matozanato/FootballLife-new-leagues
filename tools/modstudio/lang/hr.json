@@ -1,5 +1,17 @@
 {
  "text": {
+  "Not checked": "Nije provjereno",
+  "Validated": "Provjereno",
+  "Validation issues": "Problemi s provjerom",
+  "View Details": "Prikaži pojedinosti",
+  "Copy Report": "Kopiraj izvješće",
+  "Competition plan diagnostics": "Dijagnostika plana natjecanja",
+  "%s: review the allocation totals.": "%s: provjerite ukupan broj mjesta.",
+  "Direct places: %d": "Izravna mjesta: %d",
+  "Qualifying places: %d": "Mjesta u kvalifikacijama: %d",
+  "Total configured places: %d": "Ukupno postavljenih mjesta: %d",
+  "Invalid allocation": "Neispravna raspodjela",
+  "This competition is not included in the plan.": "Ovo natjecanje nije uključeno u plan.",
   "Competition Format": "Format natjecanja",
   "Qualification Requirements": "Uvjeti kvalifikacija",
   "One match": "Jedna utakmica",

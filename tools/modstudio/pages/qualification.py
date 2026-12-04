@@ -726,7 +726,7 @@ class QualificationEditor(QWidget):
         overview_layout = QVBoxLayout(self.overview_body)
         overview_layout.setContentsMargins(4, 0, 4, 4)
         overview_layout.addWidget(self.summary_title)
-        self.summary = AllocationOverview()
+        self.summary = AllocationOverview(owner)
         overview_layout.addWidget(self.summary)
         overview_layout.addStretch(1)
         self.right_layout.addWidget(self.overview_body)
@@ -1303,7 +1303,7 @@ class QualificationEditor(QWidget):
         routes = (plan or {}).get("uefa_routes")
         self.summary.display(allocation_rows(self.sources, recipe, self.conf, self.fl27, routes,
                                              concacaf_access=access, pending=pending),
-                             uefa_routes=self.conf == 2 and self.fl27)
+                             self.conf, recipe, self.sources, self.fl27)
         explanation = Q.inherited_text(self.current_source(), recipe) if self.current_source() else ""
         if self.conf == 6 and ((recipe.get("concacaf") or {}).get("modules") or {}).get("caribbean_cup"):
             explanation += "\n" + _("Caribbean Cup: ten eligible domestic clubs. Its champion earns a bye and the runner-up and third-place winner enter the following January's Champions Cup Round One.")

@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_cups_page import App, qa
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from modstudio import competition_catalog as C
 from modstudio.pages import continental as UI, builder
 from modstudio.pages.cups import Cups
@@ -359,7 +359,7 @@ def plan_tests():
     e = select(page, "generated:6")
     baseline = copy.deepcopy(app.project.recipe)
     ok("unchecked format is read-only and displays a stage diagram",
-       e.stage_layout.count() > 0 and "Not checked" in e.details["Current plan"].text())
+       e.stage_layout.count() > 0 and e.plan_status.text() == "Not checked")
     fake_plan = {"leagues": [], "uecl": True,
                  "ccups": [{"number": 6, "groups": 2, "entry": list(range(8))}]}
     with patch.object(C.B, "plan", return_value=fake_plan) as backend, \
@@ -367,7 +367,7 @@ def plan_tests():
         e.request_plan()
     ok("exact information uses the existing plan backend", backend.call_count == 1
        and "8 participants; 2 groups" in e.details["Current plan"].text()
-       and "Nothing has been built" in e.details["Current plan"].text()
+       and e.plan_status.text() == "Validated"
        and app.project.recipe == baseline and not app.project.can_undo())
     jobs = []
     with patch.object(UI, "run_job", side_effect=lambda fn, done, failed: jobs.append(done)):
@@ -380,8 +380,34 @@ def plan_tests():
             patch.object(UI, "run_job", side_effect=lambda fn, done, failed: done(fn(lambda _x: None))):
         e.request_plan()
     ok("an incomplete check shows its status without exposing internal details",
-       "Plan incomplete" in e.details["Current plan"].text()
+       e.plan_status.text() == "Validation issues" and not e.plan_details.isHidden()
+       and e._plan_issues == ["internal detail"]
        and "internal detail" not in e.details["Current plan"].text())
+    report = {"champions_cup": {"ready": False, "errors": ["Example eligibility diagnostic"],
+                               "configured": {"round_one": 3, "round_of_16": 6},
+                               "required": {"round_one": 5, "round_of_16": 5}}}
+    e.accept_plan_status({"concacaf_access": report})
+    captured = {}
+
+    def inspect_report():
+        dialog = qa.activeModalWidget()
+        captured["text"] = dialog.findChild(UI.QPlainTextEdit).toPlainText()
+        buttons = dialog.findChild(UI.QDialogButtonBox)
+        next(button for button in buttons.buttons() if button.text() == "Copy Report").click()
+        captured["copy"] = qa.clipboard().text()
+        buttons.button(UI.QDialogButtonBox.Close).click()
+
+    with patch.object(e, "request_plan") as request:
+        QTimer.singleShot(0, inspect_report)
+        e.plan_details.click()
+    ok("the diagnostics dialog copies existing affected competitions, issues and totals without checking again",
+       not request.called and captured["copy"] == captured["text"]
+       and all(value in captured["text"] for value in
+               (C.B.concacaf.NAME, "Example eligibility diagnostic", "2 still to assign",
+                "1 above capacity", "Edit domestic places in Qualification")))
+    e.name.setText("Changed after diagnostics")
+    ok("editing invalidates shared validation and dismisses the details action",
+       e.plan_status.text() == "Not checked" and e.plan_details.isHidden())
     preview = C.preview_recipe(app.project.recipe, e.changes(), e.competitions)
     ok("preview does not copy or mutate large player data", preview["players"] is app.project.recipe["players"]
        and app.project.recipe == baseline)

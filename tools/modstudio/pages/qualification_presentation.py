@@ -1,13 +1,13 @@
 """Read-only presentation of existing qualification calculations and preset results."""
 from collections import Counter
 from dataclasses import dataclass
-from PySide6.QtCore import QSize, Qt
-from PySide6.QtGui import QColor
+from PySide6.QtCore import QRectF, QSize, Qt
+from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QLabel, QCheckBox, QTreeWidget,
-                              QTreeWidgetItem, QHeaderView,
+                              QTreeWidgetItem, QHeaderView, QFrame, QHBoxLayout,
                               QLineEdit, QPlainTextEdit)
 import fl26world as W
-from .. import qualification_data as Q, i18n
+from .. import qualification_data as Q, i18n, theme
 from ..i18n import _
 from ..ui import hint, Fold, suppress_cell_highlight
 from .leagues import fold
@@ -44,6 +44,9 @@ class AllocationRow:
     places: str
     status: str
     problem: bool = False
+    assigned: int | None = None
+    required: int | None = None
+    invalid: bool = False
 
 
 def allocation_rows(sources, recipe, conf, fl27=False, routes=None, concacaf_access=None, pending=False):
@@ -51,17 +54,26 @@ def allocation_rows(sources, recipe, conf, fl27=False, routes=None, concacaf_acc
     allowed = dict(Q.destinations(conf, recipe))
     rows = []
     if conf == 6:
-        totals = Q.concacaf_totals(concacaf_access or {})
+        access = concacaf_access or {}
+        totals = Q.concacaf_totals(access)
+        config = Q.read_concacaf(recipe)
         for target, name in allowed.items():
             key = Q.B.concacaf.ACCESS_TARGETS[target]
-            if key not in totals:
-                status = _("Checking the current competition plan...") if pending else _("Plan unavailable")
-                rows.append(AllocationRow(target, name, "?", status))
-                continue
-            n, capacity = totals[key]
+            if key in totals:
+                n, capacity = totals[key]
+            else:
+                branch = Q.CONCACAF_ACCESS[key]
+                n = len(config[branch].get(key, ()))
+                capacity = Q.B.concacaf.REGIONAL_TOTALS.get(key)
+                if capacity is None:
+                    status = _("Checking the current competition plan...") if pending else _("Plan unavailable")
+                    rows.append(AllocationRow(target, name, "?", status, assigned=n))
+                    continue
             status = (_("Complete") if n == capacity else _("%d still to assign") % (capacity - n)
                       if n < capacity else _("%d above capacity") % (n - capacity))
-            rows.append(AllocationRow(target, name, "%d / %d" % (n, capacity), status, n != capacity))
+            report = access.get("champions_cup" if key in Q.B.concacaf.ACCESS_STAGES else key, {})
+            rows.append(AllocationRow(target, name, "%d / %d" % (n, capacity), status, n != capacity,
+                                      n, capacity, bool(report.get("errors"))))
     elif conf == 2 and fl27:
         for c in UEFA_COMPETITIONS:
             if c not in allowed:
@@ -93,7 +105,8 @@ def allocation_rows(sources, recipe, conf, fl27=False, routes=None, concacaf_acc
             n = counts[c]
             status = (_("Complete") if n == capacity else _("%d still to assign") % (capacity - n)
                       if n < capacity else _("%d above capacity") % (n - capacity))
-            rows.append(AllocationRow(c, destination_name(c, recipe), "%d / %d" % (n, capacity), status, n != capacity))
+            rows.append(AllocationRow(c, destination_name(c, recipe), "%d / %d" % (n, capacity), status, n != capacity,
+                                      n, capacity))
     else:
         qualifying = Q.qualifying_cups(conf, fl27)
         for c in allowed:
@@ -104,10 +117,10 @@ def allocation_rows(sources, recipe, conf, fl27=False, routes=None, concacaf_acc
                 places = _("%d explicit places") % counts[c]
             elif c == 5:
                 status = _("Native access retained; check plan")
-            rows.append(AllocationRow(c, destination_name(c, recipe), places, status))
+            rows.append(AllocationRow(c, destination_name(c, recipe), places, status, assigned=counts[c]))
             if c in qualifying:
                 target = (c, True)
-                rows.append(AllocationRow(target, destination_name(target, recipe), str(counts[target]), status))
+                rows.append(AllocationRow(target, destination_name(target, recipe), str(counts[target]), status, assigned=counts[target]))
     return rows
 
 
@@ -186,49 +199,163 @@ def uefa_breakdown(source, recipe, fl27):
     return lines + uefa_entry_stage_notes(fl27, uecl)
 
 
-class AllocationOverview(QTreeWidget):
-    """Content-height table: the source detail scroll area owns vertical scrolling."""
-    def __init__(self):
+class AllocationBar(QWidget):
+    """Paint proportions without adding a focusable control or imposing a column width."""
+    def __init__(self, segments):
         super().__init__()
-        self.setColumnCount(3)
-        self.setHeaderLabels([_("Competition"), _("Places"), _("Status")])
-        self.setRootIsDecorated(False)
-        suppress_cell_highlight(self)
-        self.setWordWrap(True)
-        self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
-        self.header().setSectionResizeMode(0, QHeaderView.Stretch)
-        self.header().setSectionResizeMode(1, QHeaderView.ResizeToContents)
-        self.header().setSectionResizeMode(2, QHeaderView.Stretch)
+        self.segments = segments
+        self.setFixedHeight(5)
 
-    def display(self, rows, uefa_routes=False):
-        display = (rows, uefa_routes, i18n.CODE)
-        if display == getattr(self, "_displayed", None):
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.fillRect(self.rect(), QColor(theme.LINE2))
+        left = 0.0
+        for fraction, color in self.segments:
+            width = self.width() * fraction
+            painter.fillRect(QRectF(left, 0, width, self.height()), QColor(color))
+            left += width
+
+
+def allocation_stage(target, conf):
+    if isinstance(target, tuple):
+        return target[0], _("Preliminary round")
+    if conf == 6 and target in (Q.B.concacaf.TARGET, Q.B.concacaf.ROUND_OF_16):
+        return Q.B.concacaf.TARGET, _("Round One" if target == Q.B.concacaf.TARGET else "Round of 16")
+    if conf == 4:
+        stages = {3: (3, "Group stage"), 4: (3, "Qualifying"), W.LIB_F1: (3, "Phase 1"),
+                  W.LIB_F2: (3, "Phase 2"), 9: (9, "Group stage"), W.SUD_FIRST: (9, "First stage")}
+        if target in stages:
+            group, stage = stages[target]
+            return group, _(stage)
+    if target in Q.qualifying_cups(conf, True):
+        return target, _("Direct places")
+    return target, ""
+
+
+class AllocationOverview(QWidget):
+    def __init__(self, owner):
+        super().__init__()
+        self.owner = owner
+        self.rows = ()
+        self._displayed = None
+        self.panels = {}
+        self.logo_labels = {}
+        self.layout_body = QVBoxLayout(self)
+        self.layout_body.setContentsMargins(0, 0, 0, 0)
+        self.layout_body.setSpacing(5)
+        self.groups = QVBoxLayout()
+        self.groups.setSpacing(5)
+        self.layout_body.addLayout(self.groups)
+        self.routes = Fold("Effective entry routes")
+        self.route_text = hint("")
+        self.routes.body.addWidget(self.route_text)
+        self.layout_body.addWidget(self.routes)
+        owner.competition_artwork_changed.connect(self.refresh_icons)
+
+    def identity(self, target):
+        if target in UEFA_COMPETITIONS and self.owner.confederation.currentData() == 2:
+            key = ("game:ucl", "game:uel", "uecl")[target]
+        else:
+            conf = self.owner.confederation.currentData()
+            key = next((c.key for c in self.owner.rows if c.confederation == conf
+                        and (c.number == target or target in c.targets)), None)
+        c = self.owner.competitions.get(key)
+        if c is None:
+            return None, ""
+        return key, self.owner._values[("identity", key, "name")] or c.title or _(c.name)
+
+    def refresh_icons(self):
+        for key, label in self.logo_labels.items():
+            icon = self.owner.competition_icon(key)
+            label.setPixmap(icon.pixmap(22))
+            label.setVisible(not icon.isNull())
+
+    def panel(self, competition_id, key, title):
+        card = QFrame()
+        card.setObjectName("allocationCompetition")
+        card.setStyleSheet("QFrame#allocationCompetition { border: 1px solid %s; background: %s; }"
+                           % (theme.BORDER, theme.PANEL))
+        layout = QVBoxLayout(card)
+        layout.setContentsMargins(7, 5, 7, 5)
+        layout.setSpacing(3)
+        header = QHBoxLayout()
+        header.setSpacing(5)
+        if key:
+            logo = QLabel()
+            logo.setFixedSize(22, 22)
+            logo.hide()
+            header.addWidget(logo)
+            self.logo_labels[key] = logo
+        name = QLabel(title)
+        name.setWordWrap(True)
+        name.setObjectName("section")
+        header.addWidget(name, 1)
+        layout.addLayout(header)
+        self.groups.addWidget(card)
+        self.panels[competition_id] = card
+        return layout
+
+    def display(self, rows, conf, recipe, sources, fl27):
+        self.rows = tuple(rows)
+        configured = Counter()
+        if conf == 2:
+            for source in sources:
+                configured.update(configured_uefa(source, recipe))
+        grouped = {}
+        identities = {}
+        for row in rows:
+            target, stage = allocation_stage(row.target, conf)
+            if conf == 2 and row.target in W.PLAYOFFS:
+                continue
+            key, name = self.identity(target)
+            identities[target] = key, name or row.name
+            grouped.setdefault(target, []).append((stage, row))
+        display = self.rows, configured, identities, conf, fl27, i18n.CODE
+        if display == self._displayed:
             return
         self._displayed = display
-        self.setHeaderLabels([_("Competition"), _("Configured places") if uefa_routes else _("Places"),
-                              _("Effective entry routes") if uefa_routes else _("Status")])
-        self.clear()
-        for row in rows:
-            item = QTreeWidgetItem([row.name, row.places, row.status])
-            for col, text in enumerate((row.name, row.places, row.status)):
-                item.setToolTip(col, text)
-            if row.problem:
-                item.setForeground(2, QColor("#f5ad40"))
-            self.addTopLevelItem(item)
-        self.fit_height()
-
-    def fit_height(self):
-        self.doItemsLayout()
-        total = self.header().height() + 2 * self.frameWidth()
-        total += sum(max(24, self.sizeHintForRow(i)) for i in range(self.topLevelItemCount()))
-        if self.horizontalScrollBar().maximum():
-            total += self.horizontalScrollBar().sizeHint().height()
-        self.setFixedHeight(total + 2)
-
-    def resizeEvent(self, event):
-        super().resizeEvent(event)
-        self.fit_height()
+        while self.groups.count():
+            card = self.groups.takeAt(0).widget()
+            card.hide()
+            card.deleteLater()
+        self.panels.clear()
+        self.logo_labels.clear()
+        guidance = []
+        for target, stages in grouped.items():
+            key, name = identities[target]
+            layout = self.panel(target, key, name)
+            if conf == 2:
+                direct, qualifying = configured[target], configured[target + W.UCLQ]
+                total = direct + qualifying
+                line = QHBoxLayout()
+                for text, count, color in (("Direct places: %d", direct, theme.ACCENT),
+                                           ("Qualifying places: %d", qualifying, theme.WARN)):
+                    label = hint(_(text) % count)
+                    label.setStyleSheet("color: %s;" % color)
+                    line.addWidget(label, 1)
+                layout.addLayout(line)
+                layout.addWidget(hint(_("Total configured places: %d") % total))
+                segments = [(direct / total, theme.ACCENT), (qualifying / total, theme.WARN)] if total else []
+                layout.addWidget(AllocationBar(segments))
+                guidance.append(name + ": " + stages[0][1].status)
+                continue
+            for stage, row in stages:
+                label = hint((stage + "  /  " if stage else "") +
+                             (_("%d / %d places") % (row.assigned, row.required) if row.required is not None else
+                              _("%d assigned") % row.assigned if row.assigned is not None else row.places))
+                layout.addWidget(label)
+                status = hint(_("Invalid allocation") if row.invalid else row.status)
+                layout.addWidget(status)
+                if row.required is not None:
+                    color = (theme.DANGER if row.invalid or row.assigned > row.required else
+                             theme.GOOD if row.assigned == row.required else theme.WARN)
+                    status.setStyleSheet("color: %s;" % color)
+                    if row.required > 0:
+                        layout.addWidget(AllocationBar([(min(1.0, row.assigned / row.required), color)]))
+        self.routes.setVisible(bool(guidance))
+        if guidance:
+            self.route_text.setText("\n".join(guidance + uefa_entry_stage_notes(fl27, recipe.get("uecl", True))))
+        self.refresh_icons()
 
 
 class PresetPreview(QWidget):

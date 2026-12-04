@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QLineEdit, QTabl
                                QTableWidgetItem, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from modstudio import theme
-from modstudio.pages.qualification_presentation import AllocationOverview, AllocationRow, PresetPreview, UefaReview
+from modstudio.pages.qualification_presentation import AllocationBar, PresetPreview, UefaReview
 from modstudio.pickers import LeaguePicker
 from modstudio.ui import suppress_cell_highlight
 
@@ -35,32 +35,15 @@ class CellHighlightTests(unittest.TestCase):
         self.addCleanup(window.close)
         return window, search
 
-    def test_allocation_focus_hover_and_status_colors(self):
-        view = AllocationOverview()
-        view.setAlternatingRowColors(True)
-        view.display([AllocationRow(1, "First", "5", "Ready"),
-                      AllocationRow(2, "Second", "?", "Plan unavailable", True)])
-        _window, search = self.show(view)
-        first, second = view.topLevelItem(0), view.topLevelItem(1)
-        self.assertEqual(second.foreground(2).color(), QColor("#f5ad40"))
-        points = [QPoint(view.viewport().width() - 15, view.visualItemRect(row).center().y())
-                  for row in (first, second)]
-
-        def colors():
-            image = view.viewport().grab().toImage()
-            return [image.pixelColor(point) for point in points]
-
-        normal = colors()
-        self.assertNotEqual(*normal)
-        view.setCurrentItem(first)
-        view.setFocus()
-        QTest.keyClick(view, Qt.Key_Down)
-        self.assertIs(view.currentItem(), second)
-        self.assertEqual(view.selectedItems(), [])
-        QTest.mouseMove(view.viewport(), points[1])
+    def test_allocation_bars_are_read_only_and_keep_segment_colors(self):
+        bar = AllocationBar([(0.5, theme.ACCENT), (0.5, theme.WARN)])
+        _window, search = self.show(bar)
+        points = [QPoint(bar.width() // 4, 2), QPoint(3 * bar.width() // 4, 2)]
+        QTest.mouseMove(bar, points[1])
         self.qt.processEvents()
-        self.assertEqual(colors(), normal)
-        search.setFocus()
+        image = bar.grab().toImage()
+        self.assertEqual([image.pixelColor(point) for point in points], [QColor(theme.ACCENT), QColor(theme.WARN)])
+        self.assertEqual(bar.focusPolicy(), Qt.NoFocus)
         self.assertTrue(search.hasFocus())
 
     def test_table_hover_and_current_cell_preserve_backgrounds(self):
