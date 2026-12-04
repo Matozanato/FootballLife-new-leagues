@@ -114,8 +114,12 @@ Viewer can be matched against them: the offset is the address minus `0x140000000
   Standings shows the whole-season table (38 matches, the Apertura and the Clausura added
   together), and the Copa Libertadores and Copa Sudamericana places went by it. The MLS's split
   season is not checked in the game yet. A league put
-  under Colombia's league goes under its first tournament, and who goes down from Colombia's
-  league is the game's own standings at the end of the year, not this table.
+  under Colombia's league goes under its first tournament.
+- **No club goes up or down between Colombia's league (the game's Liga BetPlay DIMAYOR) and a
+  league of yours put right under it** (B330, B565: GigaPack's Primera B de Colombia keeps the
+  same clubs every season). The game's own season end exchanges nobody there, and Mod Studio does
+  not exchange that pair yet. The leagues further down (Primera C Especial and Primera C in the
+  GigaPack) do exchange their clubs at the New Year.
 - **The classic Libertadores with places of the game's leagues is not checked in the game yet**
   (next update). A game league given Libertadores places of its own now plays only those; the
   clubs the game added are replaced on the day the field is set (`sider.log`: "is of a league
