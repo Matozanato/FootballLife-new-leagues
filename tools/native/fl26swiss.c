@@ -3922,7 +3922,7 @@ static void* cont_begin(int k)
 {
   unsigned char* o = (unsigned char*)((owner_fn)(uintptr_t)(g_base + OWNER_RVA))();
   void* blk = o ? *(void**)(o + 0x48) : 0;
-  if (!blk) return 0;
+  if (!blk || !*(void**)(o + 0x78)) return 0;     /* vmican (share-2026-12, 36c7afb0): no standings block (+0x78) yet, cont_build reads it */
   int ad = abs_day();
   if (ad - g_mday[k] > 30 || ad < g_mday[k]) g_nmap[k] = 0;      /* a new season's lists */
   g_mday[k] = ad;
@@ -18486,6 +18486,96 @@ static int rec_day(unsigned char* blk, uint32_t id)
 }
 /* the count after the ids: u16 (the game's movzx), the high half of a dword-sized one is 0 */
 static uint16_t* cal_count(unsigned char* day) { return (uint16_t*)(day + CAL_COUNT); }
+/* B546/B555 (03.-04.12.2026; drusinho stuck on 3 October, dingodrum on 4 July, erick in the Copa do
+ * Brasil -- careers carried on from 0.3.0/0.4.0): in such a career every national cup of a
+ * February-December league is registered twice. The second set of match records (ids 1292xx-1298xx
+ * in the GigaPack 1.0 world) never gets its clubs: its rounds stay "to be decided" (home and away
+ * keys 0xffffffff, +0x14/+0x18) in the day lists of their days, next to the same round of the first
+ * set with its clubs, and on that day the game can stand still (nullguard16 keeps them from being
+ * played, the day does not end). A new career has one set and passes those days.
+ * So, every day loop, on today's list: a match with both sides still to be decided, when a match of
+ * the same competition and round on the same list has both its clubs, can never be played (its round
+ * is drawn: its twin has the clubs) -- it is taken off the list. Nothing else is touched: a round
+ * not drawn yet has no match with clubs, and a round's matches on another day are left as they are. */
+#define MREC_REG   4              /* u16 the competition's regulation */
+#define MREC_STAGE 6              /* u8 the round */
+#define MREC_HOME  0x14           /* u32 keys; 0xffffffff: to be decided */
+#define MREC_AWAY  0x18
+static int g_orphans_total;
+typedef unsigned char* (*orph_rec_fn)(void* ctx, uint32_t id);
+static int orph_tbd(const unsigned char* m)
+{
+  return m && *(const uint32_t*)(m + MREC_HOME) == 0xffffffffu && *(const uint32_t*)(m + MREC_AWAY) == 0xffffffffu;
+}
+static int orph_set(const unsigned char* m)
+{
+  return m && *(const uint32_t*)(m + MREC_HOME) != 0xffffffffu && *(const uint32_t*)(m + MREC_AWAY) != 0xffffffffu;
+}
+/* one day's list (cap ids, its count at cnt): the matches taken off (the list closed up, the count lowered), their ids into
+   exs; rec_of(ctx, id) gives a match's record or 0 */
+static int orphans_day(unsigned char* day, int cap, uint16_t* cnt, orph_rec_fn rec_of, void* ctx, char* exs, size_t exn)
+{
+  static unsigned char* rec[1024];
+  static uint8_t gone[1024];
+  int n = 0, tbd = 0, removed = 0;
+  size_t el = 0;
+  if (exn) exs[0] = 0;
+  while (n < cap && lay_day_id(day, n) != 0xffff) n++;
+  if (n <= 1 || n > (int)(sizeof rec / sizeof rec[0])) return 0;
+  for (int i = 0; i < n; i++) {
+    uint32_t v = lay_day_id(day, i);
+    unsigned char* m = rec_of(ctx, v);
+    if (m && (lay_day_elem() == 4 ? *(uint32_t*)m : *(uint16_t*)m) != v) m = 0;
+    rec[i] = m;
+    tbd += orph_tbd(m);
+  }
+  if (!tbd) return 0;
+  for (int i = 0; i < n; i++) {
+    unsigned char* m = rec[i];
+    gone[i] = 0;
+    if (!orph_tbd(m)) continue;
+    uint16_t reg = *(uint16_t*)(m + MREC_REG);
+    uint8_t st = m[MREC_STAGE];
+    for (int j = 0; j < n; j++)
+      if (orph_set(rec[j]) && *(uint16_t*)(rec[j] + MREC_REG) == reg && rec[j][MREC_STAGE] == st) {
+        gone[i] = 1;
+        removed++;
+        if (exn && el + 28 < exn) el += snprintf(exs + el, exn - el, " %u(reg %u r%u)", lay_day_id(day, i), reg, st);
+        break;
+      }
+  }
+  if (!removed) return 0;
+  int w = 0;
+  for (int i = 0; i < n; i++) {
+    uint32_t v = lay_day_id(day, i);
+    if (!gone[i]) lay_day_set(day, w++, v);
+  }
+  for (int i = w; i < n; i++) lay_day_set(day, i, 0xffff);
+
+  *cnt = (uint16_t)(*cnt >= removed ? *cnt - removed : w);
+  return removed;
+}
+#ifndef FL26_RCAL_TEST
+static unsigned char* orph_game_rec(void* blk, uint32_t id)
+{
+  return ((mrec_fn)(uintptr_t)(g_base + MREC_RVA))(blk, id);
+}
+#endif
+static void cal_orphans(unsigned char* blk, int d)
+{
+#ifdef FL26_RCAL_TEST
+  (void)blk; (void)d;
+#else
+  if (!blk || d < 0 || d >= 365) return;
+  char exs[160];
+  unsigned char* day = blk + CAL_BASE + (size_t)d * CAL_STRIDE;
+  int removed = orphans_day(day, CAL_IDCAP, cal_count(day), orph_game_rec, blk, exs, sizeof exs);
+  if (!removed) return;
+  g_orphans_total += removed;
+  logf("fl26swiss: day %d -- %d match(es) of a cup registered twice taken off the day (both sides to be decided, their round drawn; B555):%s",
+       d, removed, exs);
+#endif
+}
 static void cal_dedupe(void)
 {
   unsigned char* o = (unsigned char*)((owner_fn)(uintptr_t)(g_base + OWNER_RVA))();
@@ -18543,6 +18633,7 @@ static void cal_dedupe(void)
       g_cal_first[v] = (int16_t)(rd == d ? d : e);
     }
   }
+  cal_orphans(blk, today());
   static int sk = -1000;
   int k_ = log_season();
   if (same || cross) logf("fl26swiss: day lists -- %d id(s) twice on one day removed, %d on two days (%d taken off the day their record does not name):%s",
