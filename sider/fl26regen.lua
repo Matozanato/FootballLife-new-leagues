@@ -29,6 +29,9 @@ save loader (0x1412e5eb0):
   * a player given a face made for another player (Mod Studio's Face) takes that player's
     appearance as well, from "faceapp <his id>:<the face's id>" lines: the face model brings
     the head, the appearance record the body and its skin colour (GitHub #102).
+  * a new player can be given a face of the pool by its number: "poolface <his id>:<k>" lines
+    (k = the face's place in fl26regen_faces.bin), over the one his id would pick (mato 22.11.:
+    the face nearest his miniface's skin, hair and beard).
   * the game loads PlayerAppearance.bin into a table of 30,024 records without a check, so a
     face pack with more records wrote past it and Edit crashed (GitHub #65): the DLL caps that
     load at 30,023, whether or not the other parts are used. With fl26appcap.lua (listed
@@ -174,22 +177,28 @@ function m.key_down(ctx, vkey)
 end
 
 -- The world file's face lines, read once for both lists below (Football4Life, 24.11.2026: it was
--- read twice at every start): { {rest of a newfaces line, 1 for newfaces3d} }, { rest of a faceapp line }
+-- read twice at every start): { {rest of a newfaces line, 1 for newfaces3d} }, { rest of a faceapp line },
+-- { rest of a poolface line }
 local function face_lines(dllpath)
-  local ranges, copies = {}, {}
+  local ranges, copies, picks = {}, {}, {}
   local f = io.open((dllpath:gsub("fl26regen%.dll$", "fl26world.txt")), "r")
-  if not f then return ranges, copies end
+  if not f then return ranges, copies, picks end
   for line in f:lines() do
     local kind, rest = line:match("^%s*(newfaces3?d?)%s+(.*)$")
     if kind == "newfaces" or kind == "newfaces3d" then
       ranges[#ranges + 1] = { rest, kind == "newfaces3d" and 1 or 0 }
     else
       rest = line:match("^%s*faceapp%s+(.*)$")
-      if rest then copies[#copies + 1] = rest end
+      if rest then
+        copies[#copies + 1] = rest
+      else
+        rest = line:match("^%s*poolface%s+(.*)$")
+        if rest then picks[#picks + 1] = rest end
+      end
     end
   end
   f:close()
-  return ranges, copies
+  return ranges, copies, picks
 end
 
 -- A token is taken whole or not at all (Football4Life, 24.11.2026): the old digit scan read
@@ -246,6 +255,24 @@ local function face_copies(copy, copies)
   return n
 end
 
+-- "poolface 179700:1234 179701:88": player 179700 wears face 1234 of the pack (mato 22.11.)
+local function face_picks(pick, picks)
+  local n = 0
+  for _, rest in ipairs(picks) do
+    for token in rest:gmatch("[^%s,;]+") do
+      local a, b = token:match("^(%d+):(%d+)$")
+      local id, k = tonumber(a), tonumber(b)
+      if id and id >= 1 and id <= U32 and k <= 2147483647 then
+        n = tonumber(pick(id, k))
+      else
+        skip(token)
+      end
+    end
+  end
+  if n > 0 then log(string.format("fl26regen: %d new player(s) wear the pool face named for them", n)) end
+  return n
+end
+
 -- B294 (Pelda 30.10.): ctx.sider_dir is UTF-8, and LoadLibraryA reads a name in the system's
 -- code page: with the game in a folder named with a Czech u-ring, no DLL of ours loaded (error 126)
 -- and the leagues had no fixtures. LoadLibraryW takes any folder name. The wide calls are declared
@@ -293,6 +320,7 @@ function m.init(ctx)
     typedef int  (*fl26_regen_faces_t)(void);
     typedef int  (*fl26_regen_new_t)(uint32_t, uint32_t, int);
     typedef int  (*fl26_regen_copy_t)(uint32_t, uint32_t);
+    typedef int  (*fl26_regen_pick_t)(uint32_t, int);
     typedef int  (*fl26_regen_capture_watch_t)(const char*, const char*);
     int      fl26regen_QueryPerformanceCounter(int64_t*) __asm__("QueryPerformanceCounter");
     int      fl26regen_QueryPerformanceFrequency(int64_t*) __asm__("QueryPerformanceFrequency");
@@ -328,10 +356,10 @@ function m.init(ctx)
     ctx.register("livecpk_make_key", m.make_key)
     ctx.register("overlay_on", m.overlay_on)
     ctx.register("key_down", m.key_down)
-    local ranges, copies          -- the world file's face lines, read at the first need
+    local ranges, copies, picks   -- the world file's face lines, read at the first need
     local function rules()
-      if not ranges then ranges, copies = face_lines(dllpath) end
-      return ranges, copies
+      if not ranges then ranges, copies, picks = face_lines(dllpath) end
+      return ranges, copies, picks
     end
     if FACES and pfl ~= nil and pf1 ~= nil and pfa ~= nil then
       dll_face  = ffi.cast("fl26_regen_is_t", pf1)
@@ -346,6 +374,12 @@ function m.init(ctx)
         local edits = dllpath:gsub("fl26regen%.dll$", "fl26regen_edits.txt")
         local nk = tonumber(ffi.cast("fl26_regen_faces_load_t", ped)(ansi_path(edits)))
         if nk > 0 then log(string.format("fl26regen: %d new player(s) keep the look changed in Edit (%s)", nk, edits)) end
+      end
+      -- before the new players: the faces pass gives each his face from the first scan on
+      local ppick = ffi.C.GetProcAddress(h, "fl26_regen_pick")
+      if nfaces > 0 and ppick ~= nil then
+        local _, _, poolface = rules()
+        face_picks(ffi.cast("fl26_regen_pick_t", ppick), poolface)
       end
       local pnew = ffi.C.GetProcAddress(h, "fl26_regen_new")
       if nfaces > 0 and pnew ~= nil then new_players(ffi.cast("fl26_regen_new_t", pnew), (rules())) end

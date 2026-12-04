@@ -446,9 +446,28 @@ static int pick_of(uint32_t id, uint64_t k, int n, int n0)
   if (mix(id ^ 0xb10c5eedull) % (uint64_t)n < (uint64_t)n0) return (int)(k % (uint64_t)n0);
   return n0 + (int)(k % (uint64_t)(n - n0));
 }
+/* a face of the pool named for a player (mato 22.11.2026, the face by his miniface: skin, hair,
+   beard): fl26world.txt's "poolface <id>:<k>" lines, k the face's place in the pack -- facepool.py
+   keeps every face at its place, so k is the same face with every pack of the pool. It goes over
+   the id's own pick; a k the loaded pack does not have is left out (the id's own pick). Open
+   addressing, written at the load before the faces pass reads it: no sort, nothing to seal */
+#define PICK_BITS 18                           /* 262,144 slots: every player id is under 2^18 */
+#define MAX_PICK  ((1u << PICK_BITS) / 2)      /* half full at most, short probes */
+static uint32_t g_pick_id[1u << PICK_BITS];
+static int32_t  g_pick_face[1u << PICK_BITS];
+static int      g_npick;
+static int picked_face(uint32_t id)
+{
+  if (!g_npick) return -1;
+  uint32_t m = (1u << PICK_BITS) - 1, i = (uint32_t)mix(id ^ 0x9f1cull) & m;
+  while (g_pick_id[i]) { if (g_pick_id[i] == id) return g_pick_face[i]; i = (i + 1) & m; }
+  return -1;
+}
 static int face_of(uint32_t id, unsigned nat)
 {
   if (!g_nfaces) return -1;
+  int p = picked_face(id);
+  if (p >= 0 && p < g_nfaces) return p;
   /* a nationality the pack does not place, or a group without faces: any face of the pack.
      The k-th face of the group in the pack's order, as before the index (the same face for
      the same id with a version 1 pack) */
@@ -1114,6 +1133,21 @@ __declspec(dllexport) int fl26_regen_copy(uint32_t to, uint32_t from)
   if (g_ncopy >= MAX_COPY || !to || !from || to == from) return g_ncopy;
   g_copy_to[g_ncopy] = to; g_copy_from[g_ncopy] = from;
   return ++g_ncopy;
+}
+/* "poolface <id>:<k>": player id wears face k of the pack (picked_face). The same id again: the
+   later k. Returns how many players have a named face */
+__declspec(dllexport) int fl26_regen_pick(uint32_t id, int face)
+{
+  if (!id || face < 0) return g_npick;
+  uint32_t m = (1u << PICK_BITS) - 1, i = (uint32_t)mix(id ^ 0x9f1cull) & m;
+  while (g_pick_id[i] && g_pick_id[i] != id) i = (i + 1) & m;
+  if (!g_pick_id[i]) {
+    if ((unsigned)g_npick >= MAX_PICK) return g_npick;
+    g_pick_id[i] = id;
+    g_npick++;
+  }
+  g_pick_face[i] = face;
+  return g_npick;
 }
 /* a player the builder made has no appearance record at all (the game draws its default look
    for him), so his record is put in, in the table's order, while there is room. The room is

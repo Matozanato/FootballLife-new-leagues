@@ -192,4 +192,50 @@ ok("face tokens: the count of new players is the valid ranges' (15)", any("15 ne
 ok("face tokens: the skipped ones said in one line, with the first",
    any('7 face token(s) of fl26world.txt skipped' in l and '"-7"' in l for l in logs3))
 ok("the world file is opened once for both lists", G3.OPENS == 1)
+
+# "poolface <id>:<k>" (mato 22.11.2026, the face by the miniface): each whole pair goes to
+# fl26_regen_pick, before the new players are given (the first faces pass already has them); the
+# file still opened once; a DLL without fl26_regen_pick (an older module) just skips the lines
+def poolface_run(with_pick):
+    sider4 = tempfile.mkdtemp()
+    os.makedirs(os.path.join(sider4, "modules"))
+    with open(os.path.join(sider4, "modules", "fl26world.txt"), "w", encoding="utf-8") as f:
+        f.write("# fl26world 1\nworld X\nnewfaces 300-302\n"
+                "poolface 300:17 301:32759,302:0 0:5 303:x -4:2 304:-1\n"
+                "faceapp 600:36912\n")
+    lua4 = engine.LuaRuntime()
+    lua4.execute(FAKE)
+    lua4.execute("""
+      CALLS, OPENS = {}, 0
+      local open = io.open
+      io.open = function(p, mode)
+        if p:find("fl26world.txt", 1, true) then OPENS = OPENS + 1 end
+        return open(p, mode)
+      end
+      local procs_pick = function(id, k) CALLS[#CALLS + 1] = "pick " .. id .. ":" .. k; return #CALLS end
+      local procs_new = function(lo, hi, keep) CALLS[#CALLS + 1] = "new " .. lo .. "-" .. hi; return 1 end
+      local gp = ffi.C.GetProcAddress
+      ffi.C.GetProcAddress = function(h, name)
+        if name == "fl26_regen_pick" then return WITH_PICK and procs_pick or nil end
+        if name == "fl26_regen_new" then return procs_new end
+        return gp(h, name)
+      end
+    """)
+    G4 = lua4.globals()
+    G4.WITH_PICK = with_pick
+    m4 = lua4.eval("function(src) return loadstring(src, 'fl26regen.lua')() end")(src)
+    m4.init(lua4.eval("function(dir) return { sider_dir = dir, register = function(ev, fn) REG[ev] = fn end } end")(sider4 + "\\"))
+    return ([G4.CALLS[i] for i in range(1, len(G4.CALLS) + 1)],
+            [G4.LOG[i] for i in range(1, len(G4.LOG) + 1)], G4.OPENS)
+
+
+calls4, logs4, opens4 = poolface_run(True)
+ok("poolface: the whole pairs, in their order, before the new players (%s)" % calls4,
+   calls4 == ["pick 300:17", "pick 301:32759", "pick 302:0", "new 300-302"])
+ok("poolface: id 0, a word or a sign is skipped and said", any('4 face token(s) of fl26world.txt skipped' in l for l in logs4))
+ok("poolface: the count logged", any("3 new player(s) wear the pool face named for them" in l for l in logs4))
+ok("poolface: the world file opened once", opens4 == 1)
+calls5, logs5, _ = poolface_run(False)
+ok("poolface with an older DLL (no fl26_regen_pick): the new players as before, no error",
+   calls5 == ["new 300-302"] and not any("pool face named" in l for l in logs5))
 print("test_regen_lua: ok (%d)" % N)

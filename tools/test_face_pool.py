@@ -166,6 +166,46 @@ KEPT32_MD5 = {"nweu": "50422725d64f8a69c8b9925738d364b6", "seu": "0da9fe0559aca3
               "nord": "c986ab3a5826577836df8d37f18ecfb3"}
 
 
+def pool_face_picks(dll, T, data, natmap, faces, blocks):
+    """fl26_regen_pick ("poolface <id>:<k>", mato 22.11.2026: the face by the miniface): the named
+    face over the id's own pick, for any nationality; a k past the pack is the id's own pick; the
+    same id again takes the later k; other players keep theirs. A DLL of its own (a fresh state)"""
+    own = os.path.join(T, "pick.dll")
+    shutil.copy(dll, own)
+    D = ctypes.CDLL(own)
+    D.fl26_regen_faces_load.argtypes = [ctypes.c_char_p]
+    D.fl26_regen_face_pick.argtypes = [ctypes.c_uint32, ctypes.c_uint]
+    D.fl26_regen_pick.argtypes = [ctypes.c_uint32, ctypes.c_int]
+    p = os.path.join(T, "pick.bin")
+    open(p, "wb").write(data)
+    D.fl26_regen_faces_load(p.encode("mbcs"))
+    others = list(range(810000, 812000))
+    before = [D.fl26_regen_face_pick(i, 237) for i in others]
+    n = len(faces)
+    ok("fl26_regen_pick: id 0 or a negative face is not taken", D.fl26_regen_pick(0, 5) == 0 and D.fl26_regen_pick(800001, -1) == 0)
+    ok("fl26_regen_pick: three players named", [D.fl26_regen_pick(i, k) for i, k in
+                                                 ((800001, 17), (800002, n - 1), (800003, n))] == [1, 2, 3])
+    ok("the named face, whatever his nationality (17 for a Swede and a Nigerian; the last face)",
+       D.fl26_regen_face_pick(800001, 237) == 17 and D.fl26_regen_face_pick(800001, 80) == 17
+       and D.fl26_regen_face_pick(800002, 13) == n - 1)
+    ok("a face past the pack: his own pick",
+       D.fl26_regen_face_pick(800003, 237) == F.face_of(natmap, faces, 800003, 237, blocks))
+    ok("the same id again: the later face, still three named", D.fl26_regen_pick(800001, 3) == 3
+       and D.fl26_regen_face_pick(800001, 237) == 3)
+    ok("2,000 other players keep their faces", [D.fl26_regen_face_pick(i, 237) for i in others] == before)
+    # GigaPack's 108,699 new players all named: the table holds them (half of 2^18), the probes stay short
+    import time
+    t = time.perf_counter()
+    last = [D.fl26_regen_pick(i, i % n) for i in range(100000, 100000 + 130000)][-1]
+    took = time.perf_counter() - t
+    ok("130,000 players named (%d held, %.2f s)" % (last, took), last == 3 + 130000 and took < 5)
+    ok("... each wears his face", all(D.fl26_regen_face_pick(i, 237) == i % n for i in range(100000, 230000, 997)))
+    full = [D.fl26_regen_pick(i, 1) for i in range(240000, 240000 + 131072 - last)][-1]
+    ok("past 131,072 named: no more taken, no crash", full == 131072 and D.fl26_regen_pick(990001, 1) == 131072
+       and D.fl26_regen_face_pick(990001, 237) == F.face_of(natmap, faces, 990001, 237, blocks))
+    del D
+
+
 def group_md5(pool, blocks=None):
     h = collections.defaultdict(hashlib.md5)
     for i, (g, b) in enumerate(pool):
@@ -405,6 +445,7 @@ def main():
 
     new_players(D, natmap, old, load)
     many_ranges(cc, T, natmap, old)
+    pool_face_picks(dll, T, data, natmap, faces, blocks)
     del D
     shutil.rmtree(T, ignore_errors=True)
     print("test_face_pool: ok (%d)" % N)
