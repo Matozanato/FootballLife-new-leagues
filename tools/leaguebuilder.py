@@ -12500,7 +12500,7 @@ def served_kits(game):
             rel = m.group(3).strip() if m else ""
             if not rel:
                 continue
-            d = os.path.join(sider, klib, rel)
+            d = lbservers.disk_path(sider, klib, rel)      # a Windows path on a Mac too (B563)
             if lbservers.is_kit_folder(d):
                 (off if m.group(1) else on).setdefault(int(m.group(2)), d)
         off.update(on)

@@ -1027,7 +1027,7 @@ def _yours(sider, klib, world="", names=None):
             continue
         m = LINE.match(l[:-len(OFF)] if l.endswith(OFF) else l)
         if m and (not m.group(1) or l.endswith(OFF)) and m.group(3).strip() \
-                and os.path.isdir(os.path.join(sider, klib, m.group(3).strip())):
+                and os.path.isdir(disk_path(sider, klib, m.group(3).strip())):
             tid = int(m.group(2))
             folder = m.group(3).strip().replace("/", "\\").rstrip("\\").rsplit("\\", 1)[-1]
             if tid in names and not name_words(names[tid]) & name_words(folder):

@@ -162,6 +162,13 @@ def main():
            and "%s\\%s" % (W, S.safe(lg["name"])) in E.read(os.path.join(sd, blib, "map_competitions.txt")))
         ok("a Mac, Build: no folder with a backslash in its name in the library",
            not [n for n in os.listdir(lib) if "\\" in n] and not [d for d, _s, _f in os.walk(lib) if "\\" in os.path.basename(d)])
+        # B563: a kit line of your own ("Pack\Club") is found on a Mac too, or ours is made over it
+        E.put(os.path.join(lib, "Own Pack", "Some Club", "kitmaker.txt"), "x")
+        with open(os.path.join(lib, "map.txt"), "a", encoding="utf-8") as f:
+            f.write('\n71999, "Own Pack\\Some Club"\n')
+        with Mac():
+            ok("a Mac: a kit line of your own counts (_yours)",
+               71999 in S._yours(slashed(sd), S.libs(slashed(sd))[0]))
         # (the drawing itself is not run here: the kit maker reads its own pictures by this PC's
         # Windows paths, which the Mac's os.path above says are not there)
         stadiums(os.path.join(tmp, "st"))
