@@ -16,6 +16,14 @@ affected: it keeps the same set. (Thanks magronegro_)
 
 ## Fixed
 
+- **FL 2026: a League mode save loads right again.** After saving a League mode season, quitting
+  and loading it, the league's logo was gone, the next match ended 3-0 right after its intro and
+  Next showed the same match again (itak2035). The League mode save kept only the game's own
+  number of matches, clubs, coaches, competitions and fixtures, and the competitions of a save
+  were loaded to the place the game had before Mod Studio's modules moved them. Both are fixed.
+  A League mode save made before this update does not load: start a new League. Master League is
+  not affected. *Not confirmed in the game: FL 2026 is not installed for testing here.*
+
 - **Every final now ends in the trophy ceremony when you win it.** On the GigaPack the Copa
   Sudamericana, the Recopa Sudamericana, the CAF Super Cup, the Supercopa do Brasil and de Chile,
   the national cups and super cups, the league cups and the play-off finals ended without one:
