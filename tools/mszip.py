@@ -32,7 +32,7 @@ HIDDEN = ["leaguebuilder", "bigjson", "lbplayers", "lbrating", "playeredit", "lb
           "mkcrests", "mkregioncats", "mkregnames", "mkcup", "mkccup", "mkcoaches", "mkcatflags", "mkmpcol", "mkteamcrest", "afp",
           "siderdir", "mktactics", "shieldcrest", "crestmatch", "kitpics", "kitnumbers", "kitnumbers_data", "lbservers", "kitmaker", "kitpatterns",
           "siderroot", "cpkread", "countries", "flpaths", "caltab", "boundscan", "capstone", "py7zr", "regions", "rowkeep",
-          "PIL.Image", "PIL.DdsImagePlugin"]
+          "faceguess", "faceguess_model", "facemini", "facepool", "PIL.Image", "PIL.DdsImagePlugin"]
 
 CSS = """
 :root{--ink:#1d2328;--muted:#5b6670;--line:#dfe3e6;--bg:#fbfbfa;--accent:#0f6b4f;--code:#eef1f0}

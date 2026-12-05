@@ -8774,7 +8774,9 @@ def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=
             lbfaces.install(tmp, pid, folder, n, log)
     lbplayers.player_portraits(portraits, tmp, log)
     lbplayers.coach_portraits(clubs, tmp, log)
-    newfaces = lbplayers.new_face_lines(base, db, faces, portraits)   # fl26regen: pack faces (#52)
+    newfaces = lbplayers.new_face_lines(base, db, faces, portraits,   # fl26regen: pack faces (#52)
+                                        pool=None if pl.get("pack_faces") is False else
+                                        (lambda: regen_pool(game)), log=log)
     if pl.get("pack_faces") is False:                  # the looks of the game / Edit mode stay
         newfaces = [l for l in newfaces if not l.startswith("newfaces")]
 
@@ -12688,6 +12690,19 @@ def kit_colours(pl, game=None):
                 if words:
                     colours[tid] = [words, "", "kit server"]
     return colours
+
+
+def regen_pool(game):
+    r"""the bytes of the face pool the game's fl26regen reads (SiderAddons\modules\
+    fl26regen_faces.bin), or the pool built from the repository when it is not there yet: the
+    "poolface" lines name a face by its place k, the same face with every pack of the pool
+    (facepool.py)"""
+    try:
+        with open(os.path.join(siderdir.find(game), "modules", "fl26regen_faces.bin"), "rb") as f:
+            return f.read()
+    except (OSError, TypeError, ValueError):
+        import facepool
+        return facepool.pool_pack()
 
 
 def boots_and_gloves(game, base, db, root, log=print):

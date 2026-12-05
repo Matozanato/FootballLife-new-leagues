@@ -1375,11 +1375,13 @@ def _runs(ids):
     return out
 
 
-def new_face_lines(base, db, faces=(), portraits=(), per=64):
+def new_face_lines(base, db, faces=(), portraits=(), per=64, pool=None, log=print):
     """the world file's "newfaces" lines: the world's own players (ids above the game's, in db's
     Player.bin) get a face of the regen face pack by nationality (fl26regen, GitHub #52). A player
     with his own face folder is left out; one with only his own portrait goes in "newfaces3d"
-    lines (the 3D face, his picture kept)."""
+    lines (the 3D face, his picture kept). With `pool` (the bytes of fl26regen_faces.bin, or a
+    function giving them), a "newfaces3d" player also gets "poolface <id>:<k>": the face of the
+    pool most like his portrait, skin band and hair colour (faceguess.py, mato 05.12.2026)."""
     if not os.path.exists(os.path.join(db, "Player.bin")):
         return face_app_lines(faces, per)
     shipped, players = load(base, "Player.bin"), load(db, "Player.bin")
@@ -1392,6 +1394,13 @@ def new_face_lines(base, db, faces=(), portraits=(), per=64):
     for word, ids in (("newfaces", own - keep), ("newfaces3d", keep)):
         runs = _runs(ids)
         lines += ["%s %s" % (word, " ".join(runs[k:k + per])) for k in range(0, len(runs), per)]
+    if pool is not None and keep:
+        import faceguess
+        data = pool() if callable(pool) else pool
+        if data:
+            last = dict(portraits)                     # the picture player_portraits put in, the last one
+            lines += faceguess.pool_lines(faceguess.pool_faces(
+                [(pid, last[pid]) for pid in keep], faceguess.nationalities(players), data, log), per)
     return lines + face_app_lines(faces, per)
 
 
