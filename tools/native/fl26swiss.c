@@ -9926,6 +9926,7 @@ typedef char (*splitfn_t)(void* ctx, uint64_t id, void* started);
 typedef struct split_s split_t;
 static int split_part(uint16_t id, const split_t** out);
 static void split_keys(void);
+static uint64_t split_curph(uint64_t comp, uint64_t r, int* hit);
 static void canon_groups(const split_t* s);
 
 /* A final of two cups (src=) whose feeding final just ended: filled now, as soon as both champions
@@ -12455,6 +12456,12 @@ uint64_t curph_handler(uint64_t comp, uint64_t flag, uint64_t flag2)
         return (r & ~0xffffull) | q;
       }
     }
+  }
+
+  {
+    int hit = 0;
+    uint64_t q = split_curph(comp, r, &hit);
+    if (hit) return q;
   }
 
   return r;
@@ -17015,6 +17022,50 @@ static void split_keys(void)
          (unsigned)SPLITS[k].regular, key);
   }
 }
+
+  /* B536 (RLP 27.11., k9 Oesterreichische Bundesliga): Competition Info of a split league of ours
+     greyed Standings, Goal and Assist Ranking all season -- only Regulations was live, while the
+     2. Liga under it (no split) was fine. Our split's matches and table are its phases' (the
+     regular phase, then the groups: the world file's "split <total> regular= groups="); the
+     total itself has none. When the game answers the total, the phase in play answers instead:
+     the regular phase till it is finished, then the first group not finished, else the last one.
+     An answer that is already one of the phases is left as it is. */
+static uint64_t split_curph(uint64_t comp, uint64_t r, int* hit)
+{
+  for (int k = 0; k < g_nsplits; k++) {
+    const split_t* s = &SPLITS[k];
+    unsigned char* rg = find_rec(s->regular);
+    if (!rg || *(uint32_t*)(rg + 0x80) != (uint32_t)comp) continue;
+    static uint32_t said_split = 0;
+    if ((uint16_t)r != s->total) {
+      if (said_split < 8 && (uint16_t)r != s->regular && (uint16_t)r != s->group[0]
+          && (uint16_t)r != s->group[1] && (uint16_t)r != s->group[2]) {
+        said_split++;
+        logf("fl26swiss: Competition Info -- split %u (competition %u): the game answers %u, not a phase of it; left",
+             (unsigned)s->total, (unsigned)comp, (unsigned)(uint16_t)r);
+      }
+      *hit = 1;
+      return r;
+    }
+    uint16_t now = s->regular, last = s->regular;
+    if (((phfin_fn)(uintptr_t)(g_base + PHFIN_RVA))(s->regular)) {
+      now = 0;
+      for (int g = 0; g < 3; g++) {
+        if (!s->group[g] || !find_rec(s->group[g])) continue;
+        last = s->group[g];
+        if (!now && !((phfin_fn)(uintptr_t)(g_base + PHFIN_RVA))(s->group[g])) now = s->group[g];
+      }
+      if (!now) now = last;
+    }
+    if (said_split++ < 8)
+      logf("fl26swiss: Competition Info -- split %u is in phase %u, not the total (B536)",
+           (unsigned)s->total, (unsigned)now);
+    *hit = 1;
+    return (r & ~0xffffull) | now;
+  }
+  return r;
+}
+
 
 /* The first dates of the Scottish line (14, 21 and 28 August) are behind a league of ours
  * that enters its season through register_all, a little after that (fl26join): the game put
