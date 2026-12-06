@@ -323,6 +323,52 @@ static unsigned keep_build(void* self, unsigned slot, int p)
   return (unsigned)m;
 }
 
+/* PEN-TWO-LEAGUES (GigaPack, 01./02.12.2026, k050k and public 0.4.1): a new Master League with
+   CA Penarol (1263, a club of the game Build moved into Liga AUF, reg 227) put Penarol into the
+   league below (345, Segunda) too: door(345) and "first season -- reg 345" listed 013bc5b6 first.
+   0x141263b40, the Master League club slot, takes a value for every list that holds the club; the
+   game still files Penarol on its continental lists (slots 16, 17, 26, 27, 30, 67 -- the slot
+   switch sends them into an "other clubs" pool, 69/70/73), and a pool value wins over its league's.
+   With the user's club in a pool, the start of the career (0x141262300, the branch at
+   0x1412627fc) writes it into the list of the league below in place of that league's last club,
+   and never takes it out of its own. So for that function's three calls, and only those, such a
+   list is the stored one minus the clubs of the game that play in a league of ours (nopool), as
+   the pool slots themselves already are (keep_build). The others' answers stay the game's. */
+static int pool_bound(unsigned slot)
+{
+  return slot == 16 || slot == 17 || slot == 26 || slot == 27 || slot == 30 || slot == 67;
+}
+static int slotfn_call(uintptr_t ra)
+{
+  return ra == SLOTFN_COUNT1_RET || ra == SLOTFN_GET_RET || ra == SLOTFN_COUNT2_RET;
+}
+static uint32_t g_pb[STRIDE];
+static int      g_npb = -1;
+static unsigned g_pb_slot = SLOTS;
+static void*    g_pb_self;
+static uint32_t g_pb_said;
+
+static unsigned pb_build(void* self, unsigned slot)
+{
+  unsigned n = *slot_count(self, slot);
+  if (n > slot_cap(slot)) n = slot_cap(slot);
+  const uint32_t* stored = slot_list(self, slot);
+  g_npb = 0; g_pb_slot = slot; g_pb_self = self;
+  for (unsigned k = 0; k < n; k++) {
+    uint32_t v = stored[k];
+    if (kept_out(v)) {
+      if (g_pb_said < 16) {
+        g_pb_said++;
+        logf("fl26clubs: Master League slot -- club %u is on list %u (the game's continental list) "
+             "but plays in a league of ours: left out there (PEN-TWO-LEAGUES)", v, slot);
+      }
+      continue;
+    }
+    g_pb[g_npb++] = v;
+  }
+  return (unsigned)g_npb;
+}
+
 /* ---- the two replacements ---- */
 
 /* ra: the caller's return address as an RVA of the exe */
@@ -342,6 +388,10 @@ static unsigned count_at(void* self, unsigned slot, uintptr_t ra)
   if (i < 0) {
     int p = pool_index(slot);
     if (p >= 0) return keep_build(self, slot, p);
+    if (g_nkeep && pool_bound(slot) && slotfn_call(ra)) {           /* PEN-TWO-LEAGUES */
+      if (ra == SLOTFN_COUNT2_RET && g_pb_slot == slot && g_pb_self == self && g_npb >= 0) return (unsigned)g_npb;
+      return pb_build(self, slot);
+    }
   }
   unsigned n = *slot_count(self, slot);
   return n > slot_cap(slot) ? slot_cap(slot) : n;
@@ -364,6 +414,10 @@ static unsigned get_at(void* self, unsigned slot, unsigned idx, uintptr_t ra)
     if (p >= 0) {
       if (g_kn[p] < 0) keep_build(self, slot, p);
       return idx < (unsigned)g_kn[p] ? g_kp[p][idx] : 0xffffffffu;
+    }
+    if (g_nkeep && pool_bound(slot) && slotfn_call(ra)) {           /* PEN-TWO-LEAGUES */
+      if (g_pb_slot != slot || g_pb_self != self || g_npb < 0) pb_build(self, slot);
+      return idx < (unsigned)g_npb ? g_pb[idx] : 0xffffffffu;
     }
   }
   unsigned n = *slot_count(self, slot);
@@ -910,6 +964,7 @@ __declspec(dllexport) int fl26_clubs_keep_out(const uint32_t* tids, int n)
   for (int k = 0; tids && k < n && g_nkeep < MAX_KEEP; k++)
     if (tids[k] && !kept_out(tids[k])) g_keep[g_nkeep++] = tids[k];
   for (int p = 0; p < 4; p++) g_kn[p] = -1;
+  g_npb = -1; g_pb_slot = SLOTS;
   logf("fl26clubs: %d club(s) of the game play in our leagues -- left out of the other-clubs pools", g_nkeep);
   return g_nkeep;
 }
