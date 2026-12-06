@@ -1312,6 +1312,59 @@ def helper_boards(pl, path, taken=()):
     return out
 
 
+# B585 (antonimus_ 06.12.2026, beta 0.5.0): the Club World Cup of 32 (leaguebuilder.club_world_cup)
+# plays its groups on regulation 1's replicas, 1025 ... 8193 (mkcwc: master + (group + 1) * 1024),
+# and its knockout on a regulation of its own (cup_ids "cwc:club_world_cup" reg) with a tournament id
+# per tie (reg + 1024 * k, see SLEEVE_STEP). The game's map has a line for regulation 1 only
+# ("1, CWC"), so every match of the cup of 32 wore the generic board. They wear the board your map
+# gives regulation 1, as the Pre-Libertadores wears the Libertadores' (helper_boards); so does the
+# old four-club cup kept as the Intercontinental (its own competition and regulation now).
+CWC_KEY_KO, CWC_KEY_IC, CWC_PARENT = "cwc:club_world_cup", "cwc:intercontinental", 1
+CWC_GROUPS = 8
+
+
+def cwc_keys(pl):
+    """[(tournament id, what)] of the Club World Cup of 32's matches and the Intercontinental's,
+    [] for a world without the cup of 32"""
+    ids = pl.get("cup_ids") or {}
+    ko = (ids.get(CWC_KEY_KO) or {}).get("reg")
+    if not pl.get("club_world_cup") or not isinstance(ko, int):
+        return []
+    out = [(CWC_PARENT + SLEEVE_STEP * g, "Club World Cup of 32, group %d" % g) for g in range(1, CWC_GROUPS + 1)]
+    out += [(ko + SLEEVE_STEP * k, "Club World Cup of 32, knockout") for k in range(SLEEVE_STEPS + 1)]
+    ic = (ids.get(CWC_KEY_IC) or {}).get("reg")
+    if pl["club_world_cup"].get("keep_old") and isinstance(ic, int) and ic != CWC_PARENT:
+        out += [(ic + SLEEVE_STEP * k, "Intercontinental") for k in range(SLEEVE_STEPS + 1)]
+    return out
+
+
+def cwc_boards(pl, path, taken=()):
+    """[(regulation id, map line)] giving the Club World Cup of 32's matches (and the Intercontinental's)
+    the folders the map at path gives the game's Club World Cup, regulation 1 -- every one of them,
+    the server picks one at random -- or [] when the world has no cup of 32 or the map no line for
+    regulation 1; a key a line of yours (or taken) has already is left out"""
+    keys = cwc_keys(pl)
+    if not keys or not os.path.isfile(path):
+        return []
+    boards, have = [], set()
+    for l in lbstadiums.read(path)[0]:
+        m = LINE.match(l)
+        if not m or m.group(1) or TAG in l:
+            continue
+        have.add(int(m.group(2)))
+        f = m.group(3).strip()
+        if int(m.group(2)) == CWC_PARENT and f and f not in boards:
+            boards.append(f)
+    taken = set(taken)
+    out = []
+    for key, what in keys if boards else ():
+        if key in taken or key in have:
+            continue
+        taken.add(key)
+        out += [(key, "%d, %s   %s %s (as %d)" % (key, f, TAG, what, CWC_PARENT)) for f in boards]
+    return out
+
+
 def split_phases(root):
     """{league regulation id: [regulation ids of its phases]} of the split leagues the world file in
     root names ("split <total> regular=<r> groups=<g1>,<g2>"), {} without one"""
@@ -1642,6 +1695,7 @@ def write(pl, sider, log=print, root=None, redraw=False):
                                                     if os.path.normcase(o) != os.path.normcase(lib)), lib))
         if what == "scoreboards":
             mine += helper_boards(pl, os.path.join(root, file), {k for k, _t in mine})
+            mine += cwc_boards(pl, os.path.join(root, file), {k for k, _t in mine})
             mine += split_boards(mine, wroot)
         done.append(_map(os.path.join(root, file), mine, log, what, world, sider,
                          teams if what == "kits" else comps))
@@ -1669,7 +1723,7 @@ def write(pl, sider, log=print, root=None, redraw=False):
             if o != lib and os.path.isfile(path):
                 # B230: with both scoreboard modules on, the Libertadores line may be in this one
                 # (antonimus: content\scoreboards), so the Pre-Libertadores goes by it here too
-                _map(path, helper_boards(pl, path) if what == "scoreboards" else [], log,
+                _map(path, helper_boards(pl, path) + cwc_boards(pl, path) if what == "scoreboards" else [], log,
                      what + " (" + o + ")", world, sider, teams if what == "kits" else comps)
     menus(sider, world, log)
     helper_servers(pl, sider, world, log)
