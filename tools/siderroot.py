@@ -9,6 +9,8 @@ import os, re, sys
 
 INI = os.path.join(os.environ.get("FL26_DIR", r"C:\Football Life 2026"), "SiderAddons", "sider.ini")
 LIVECPK = re.compile(r"^\s*livecpk\.enabled\s*=", re.I)
+# a cpk.root line, on or off: a comment mark and any words before the key are the "off"
+ROOT_LINE = re.compile(r"^\s*(?:[;#].*?)?(?P<body>cpk\.root\s*=.*)$")
 
 
 def enable_livecpk(lines):
@@ -36,13 +38,21 @@ def main():
         v = line.split("=", 1)[1].strip().strip('"').strip("'") if "=" in line else ""
         return v.replace("/", "\\").rstrip("\\").rsplit("\\", 1)[-1]
 
-    out, found = [], False
+    # B588 (zeklock 06.12.): a root switched off on Content folders reads "; cpk.root = ..."
+    # (siderini.py: ";" or "#", any text before the key). Only "#" was taken off here, so the
+    # world's own line went unseen and a new one went in on every switch: _FL26Megapack listed
+    # three times. A switched-off line of any mark is the same root; a root listed more than once
+    # keeps its first line and the others go (they say nothing the first one does not).
+    out, found, seen = [], False, set()
     for l in lines:
-        s = l.lstrip("#").strip()
-        if s.startswith("cpk.root") and "_FL26" in s:
+        m = ROOT_LINE.match(l)
+        if m and "_FL26" in m.group("body"):
+            s = m.group("body").strip()
+            name = rootname(s).lower()
+            if name in seen:
+                continue
+            seen.add(name)
             if rootname(s) == want:
-                if found:
-                    raise SystemExit("sider.ini lists %s more than once" % want)
                 l, found = s, True
             else:
                 l = "#" + s
