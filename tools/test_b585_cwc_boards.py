@@ -78,8 +78,18 @@ def main():
         S.write(PL, sider, log=lambda *a: None)
         ok("a second Switch on writes them once, not twice",
            all(len(keyed(spfl).get(k, [])) == 1 for k in GROUPS + KOS + ICS))
+        sb = os.path.join(sider, S.SLEEVES, "map.txt")
+        put(sb, ['\t1, "FCWC"', '\t2, "UCL"', "# end of map"])
+        S.write(PL, sider, log=lambda *a: None)
+        S.write(PL, sider, log=lambda *a: None)
+        ks = keyed(sb)
+        ok("SleeveBadge map (k050t: SleeveBadge.lua:367 at tournament 6145): every key, once, quoted FCWC",
+           all(len(ks.get(k, [])) == 1 and ks[k][0].startswith('%d, "FCWC"   %s ' % (k, S.TAG))
+               for k in GROUPS + KOS + ICS))
+        ok("SmokePatch's own sleeve lines stay", ks.get(1) == ['\t1, "FCWC"'] and ks.get(2) == ['\t2, "UCL"'])
         S.write({"world": "_FL26Other", "leagues": []}, sider, log=lambda *a: None)
         ok("another world switched on: our lines are gone", not any(k in keyed(spfl) for k in GROUPS + KOS))
+        ok("... from the SleeveBadge map too", not any(k in keyed(sb) for k in GROUPS + KOS + ICS))
         print("1..%d" % N)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

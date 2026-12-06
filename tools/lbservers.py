@@ -1338,11 +1338,12 @@ def cwc_keys(pl):
     return out
 
 
-def cwc_boards(pl, path, taken=()):
+def cwc_boards(pl, path, taken=(), quote=False):
     """[(regulation id, map line)] giving the Club World Cup of 32's matches (and the Intercontinental's)
     the folders the map at path gives the game's Club World Cup, regulation 1 -- every one of them,
     the server picks one at random -- or [] when the world has no cup of 32 or the map no line for
-    regulation 1; a key a line of yours (or taken) has already is left out"""
+    regulation 1; a key a line of yours (or taken) has already is left out. quote: the folder in
+    quotes, as SmokePatch's SleeveBadge map has it (its load_map reads only <id>, "<folder>")"""
     keys = cwc_keys(pl)
     if not keys or not os.path.isfile(path):
         return []
@@ -1361,7 +1362,8 @@ def cwc_boards(pl, path, taken=()):
         if key in taken or key in have:
             continue
         taken.add(key)
-        out += [(key, "%d, %s   %s %s (as %d)" % (key, f, TAG, what, CWC_PARENT)) for f in boards]
+        line = '%d, "%s"   %s %s (as %d)' if quote else "%d, %s   %s %s (as %d)"
+        out += [(key, line % (key, f, TAG, what, CWC_PARENT)) for f in boards]
     return out
 
 
@@ -1841,6 +1843,10 @@ def sleeves(pl, sider, world, root=None, log=print):
     leagues |= {i for i, name in sleeve_ids(pl, root) if name.endswith("(split)")}
     mine = [(i, '%d, "%s"   %s %s' % (i, world, TAG, name)) for i, name in sleeve_ids(pl, root)
             if i not in theirs or (i in stock and i in leagues)]
+    # B585 (k050t 06.12.2026): the Club World Cup of 32's groups (1025 ...), knockout and
+    # Intercontinental ties had no line either: SleeveBadge.lua:367 at City-PSV (tournament 6145).
+    # They wear the folder of the game's Club World Cup, regulation 1 ("FCWC" in SmokePatch's map)
+    mine += cwc_boards(pl, path, {k for k, _t in mine}, quote=True)
     return _map(path, mine, log, "sleeve badges", world, sider)
 
 
