@@ -122,7 +122,7 @@ def main(base):
         build(full, base, r1)
         log, secs_q = build(quick, base, r2)
         text = "\n".join(log)
-        ok("names alone: no full Build (%.1f s)" % secs_q, "only names" in text and "a full Build" not in text)
+        ok("names alone: no full Build (%.1f s; %s)" % (secs_q, [t for t in log if "full Build" in t]), "only names" in text and "a full Build" not in text)
         os.remove(os.path.join(world(full), B.INPUT))  # no record of the last Build: a full one
         logf, secs_f = build(full, base, r2)
         ok("the other world: a full Build (%.1f s)" % secs_f, "only names" not in "\n".join(logf))

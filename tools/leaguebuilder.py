@@ -9407,6 +9407,191 @@ def player_names_of(c):
             [e.get("name") if isinstance(e, dict) else None for e in add] if isinstance(add, list) else []]
 
 
+LEAGUE_NAME_KEYS = ("name", "built_as", "promo_name", "cup_name")   # a league's (or group's) names in the plan
+LEAGUE_CUP_KEYS = ("own_cup", "league_cup")       # its cups, named after it
+
+
+def league_refs(pl):
+    """{name of a league or group of plan pl: a stand-in for it by its place}: what names a league
+    by name ("<league>/<n>", "cup:<league>") reads the same whatever the league is called"""
+    m = {}
+    for key, tag in (("leagues", "L"), ("others", "O")):
+        for i, q in enumerate(pl.get(key) or []):
+            if isinstance(q, dict) and q.get("name"):
+                m.setdefault(str(q["name"]), "\0%s%d" % (tag, i))
+    return m
+
+
+def ref_of(s, m):
+    """s with the league it names by name (league_refs m) put as its stand-in"""
+    if s in m:
+        return m[s]
+    for pre in ("cup:", "super:", "o"):
+        if s.startswith(pre) and s[len(pre):] in m:
+            return pre + m[s[len(pre):]]
+    h, sep, t = s.rpartition("/")
+    if sep and h in m:
+        return m[h] + "/" + t
+    return s
+
+
+def refs_out(x, m):
+    """x (a plan or part of one) with every league named by name put as its stand-in (ref_of)"""
+    if isinstance(x, dict):
+        return {(ref_of(k, m) if isinstance(k, str) else k): refs_out(v, m) for k, v in x.items()}
+    if isinstance(x, list):
+        return [refs_out(v, m) for v in x]
+    return ref_of(x, m) if isinstance(x, str) else x
+
+
+def no_league_names(rest):
+    """input_keys' rest without the names of the leagues and groups (LEAGUE_NAME_KEYS) and of the
+    cups named after them (own_cup, league_cup, home_cups: "<league> Cup", "... Relegation Play-off")"""
+    out = dict(rest)
+    for key in ("leagues", "others"):
+        if isinstance(rest.get(key), list):
+            ls = []
+            for q in rest[key]:
+                if isinstance(q, dict):
+                    q = {k: v for k, v in q.items() if k not in LEAGUE_NAME_KEYS}
+                    for c in LEAGUE_CUP_KEYS:
+                        if isinstance(q.get(c), dict):
+                            q[c] = {k: v for k, v in q[c].items() if k not in ("name", "super")}
+                ls.append(q)
+            out[key] = ls
+    if isinstance(rest.get("home_cups"), list):
+        out["home_cups"] = [{k: v for k, v in h.items() if k != "name"} if isinstance(h, dict) else h
+                            for h in rest["home_cups"]]
+    return out
+
+
+def renamed_leagues(x, ren):
+    """x (a plan or part of one) with every league or group named by an old name of ren {old: new}
+    -- a key or a string: "<league>", "<league>/<n>", "cup:<league>", "super:<league>" -- under its
+    new name. The clubs' names (club_names, club_abbrs, abbrs) are left as they are"""
+    def one(t):
+        if t in ren:
+            return ren[t]
+        for pre in ("cup:", "super:", "o"):
+            if t.startswith(pre) and t[len(pre):] in ren:
+                return pre + ren[t[len(pre):]]
+        h, sep, tail = t.rpartition("/")
+        return ren[h] + "/" + tail if sep and h in ren else t
+    if isinstance(x, dict):
+        # the squads (most of the plan): their clubs' keys only -- what Mod Studio renames in them
+        # (project.rename_in); a player's own changes never name a league
+        return {(one(k) if isinstance(k, str) else k):
+                (v if k in ("club_names", "club_abbrs", "abbrs") else
+                 {(one(c) if isinstance(c, str) else c): s for c, s in v.items()} if k == "players" and isinstance(v, dict)
+                 else renamed_leagues(v, ren)) for k, v in x.items()}
+    if isinstance(x, list):
+        return [renamed_leagues(v, ren) for v in x]
+    return one(x) if isinstance(x, str) else x
+
+
+LEAGUE_TEXT_KEYS = ("name", "promo_name", "super", "super_name")   # a competition's name in the plan
+
+
+def carry_league_names(src, dst):
+    """07.12.2026 (mato: "Pa ne treba za nista puni build"): leagues or groups renamed, or a cup named
+    after one: the plan the last Build wrote (dst) under the new names of plan src, in place --
+    whatever names a league by name (renamed_leagues: the squads' and club_money's "<league>/<n>",
+    cup_ids' "cup:<league>", zone_border, uefa_rank...), and the competitions' names place by place
+    (LEAGUE_TEXT_KEYS: the leagues', their cups', the play-offs' "<league> Relegation Play-off",
+    built_as). The clubs' and players' own names are carry_names'. Returns ({old name: new} of the
+    competitions renamed, {old: new} of the leagues and groups) or a str: why a full Build"""
+    ms, md = league_refs(src), league_refs(dst)
+    if any(len(src.get(k) or []) != len(dst.get(k) or []) for k in ("leagues", "others"))             or sorted(ms.values()) != sorted(md.values()):
+        return "the leagues are not the last Build's"
+    by_ref = {v: k for k, v in ms.items()}
+    ren = {o: by_ref[v] for o, v in md.items() if by_ref[v] != o}
+    if ren:
+        fresh = renamed_leagues(dst, ren)
+        dst.clear()
+        dst.update(fresh)
+    pairs = {}
+
+    def walk(p, b):
+        if isinstance(p, dict) and isinstance(b, dict):
+            for k, v in p.items():
+                if k not in b or k in ("players", "edits", "club_names", "club_abbrs", "abbrs"):
+                    continue
+                w = b[k]
+                if k in LEAGUE_TEXT_KEYS and isinstance(v, str) and isinstance(w, str):
+                    if v != w:
+                        pairs[w] = b[k] = v
+                elif k == "built_as" and isinstance(v, list):
+                    b[k] = list(v)
+                else:
+                    walk(v, w)
+        elif isinstance(p, list) and isinstance(b, list) and len(p) == len(b):
+            for v, w in zip(p, b):
+                walk(v, w)
+    walk(src, dst)
+    for o, n in ren.items():             # the leagues' own names, put in place by renamed_leagues
+        pairs.setdefault(o, n)
+    return pairs, ren
+
+
+def put_league_names(out, base, pairs, ren):
+    """the names carry_league_names changed into the world: the competitions' regulations that hold an
+    old name (CompetitionRegulation.bin, every name slot; a row of the game's own as the game has it
+    is left alone) and the world file's lines of them (name=: the leagues', the play-offs'...)"""
+    db = os.path.join(out, "common", "etc", "pesdb")
+    n_regs = 0
+    if pairs:
+        path = os.path.join(db, "CompetitionRegulation.bin")
+        with open(path, "rb") as f:
+            head = f.read()
+        regs = bytearray(pesdb.wesys_unpack(head))
+        try:
+            g = M.load(base, "CompetitionRegulation.bin")
+        except OSError:
+            g = b""
+        game_rows = {bytes(g[i:i + M.REG]) for i in range(0, len(g) - M.REG + 1, M.REG)}
+        last = M.NAME_SLOTS - 1
+        lens = {k: (M.NAME_SLOT,) if k < last else tuple(sorted({M.NAME_SLOT, M.R_CID_HI - M.name_at(last)}))
+                for k in range(M.NAME_SLOTS)}
+
+        def enc(x, n):
+            b = bytearray(n)
+            M.put(b, 0, x, n)
+            return bytes(b)
+        coded = {n: [(enc(o, n), enc(w, n)) for o, w in pairs.items()] for n in set(sum(lens.values(), ()))}
+        for o in range(0, len(regs) - M.REG + 1, M.REG):
+            if bytes(regs[o:o + M.REG]) in game_rows:
+                continue
+            hit = False
+            for k in range(M.NAME_SLOTS):
+                at = o + M.name_at(k)
+                for n in lens[k]:
+                    cur = bytes(regs[at:at + n])
+                    new = next((w for oc, w in coded[n] if cur == oc), None)
+                    if new is not None:
+                        regs[at:at + n] = new
+                        hit = True
+                        break
+            n_regs += hit
+        if n_regs:
+            with open(path + ".tmp", "wb") as f:
+                f.write(pesdb.wesys_pack(bytes(regs), head[:3]))
+            os.replace(path + ".tmp", path)
+    if pairs:
+        wf = os.path.join(out, MARK)
+        with open(wf, encoding="utf-8", newline="") as f:
+            lines = f.read().split("\n")
+        flat = {o.replace("\n", " ").strip(): w.replace("\n", " ").strip() for o, w in pairs.items()}
+        for i, l in enumerate(lines):
+            h, sep, nm = l.partition(" name=")
+            cr = "\r" if nm.endswith("\r") else ""
+            if sep and nm.rstrip("\r") in flat:
+                lines[i] = h + sep + flat[nm.rstrip("\r")] + cr
+        with open(wf + ".tmp", "w", encoding="utf-8", newline="") as f:
+            f.write("\n".join(lines))
+        os.replace(wf + ".tmp", wf)
+    return n_regs
+
+
 def no_club_names(rest):
     """the plan but the players (input_keys' rest) without the names of the game's clubs it changes
     (edits.clubs: name, abbr); a club left with nothing is left out, as one never changed"""
@@ -9494,7 +9679,9 @@ def input_keys(pl, base, game):
                 per_ns[club] = digest([dc, names])
             if nn:
                 per_nn[club] = digest([dc, stad])
-        pk, pk_ns, pk_nn = digest(per), digest(per_ns), digest(per_nn)
+        # 08.12.2026: a league renamed, its clubs' "<league>/<n>" are the same clubs (league_refs)
+        lref = league_refs(pl)
+        pk, pk_ns, pk_nn = digest(per), digest(per_ns), digest({ref_of(c, lref): v for c, v in per_nn.items()})
     else:
         pk = pk_ns = pk_nn = digest(strip(players, skip))
 
@@ -9535,7 +9722,7 @@ def input_keys(pl, base, game):
         return v
     rest_s = strip(rest, skip)
     rest_nk = drop(rest_s, KIT_KEYS)
-    rest_nn = no_club_names(drop(rest_nk, CLUB_NAME_KEYS))
+    rest_nn = refs_out(no_league_names(no_club_names(drop(rest_nk, CLUB_NAME_KEYS))), league_refs(pl))
     return (digest(head + [rest_s, pk, tail]), digest(head + [rest_nk, pk, tail]),
             digest(head + [rest_nk, pk_ns, tail]), digest(head + [rest_nn, pk_nn, tail]))
 
@@ -9700,8 +9887,12 @@ def pictures_only(pl, base, game, out, key, log=print, key_nokits=None, key_nost
         stads = carry_stadiums(pl, built, out, base)
         if isinstance(stads, str):
             return full(stads)
+    lnames = None
     if names:
-        names = carry_names(pl, built, out)
+        lnames = carry_league_names(pl, built)     # first: the squads' keys under the leagues' new names
+        if isinstance(lnames, str):
+            return full(lnames)
+        names = carry_names(pl, built, out, lnames[1])
         if isinstance(names, str):
             return full(names)
         if names["kits"] and not kits:     # a new club's kit folder and its placeholder colours go by its name
@@ -9781,6 +9972,7 @@ def pictures_only(pl, base, game, out, key, log=print, key_nokits=None, key_nost
     n_game = put_game_stadiums(out, stads) if stads else 0
     if names:
         put_names(out, names, base, built)
+        n_comps = put_league_names(out, base, *lnames)
     with open(os.path.join(out, "leaguebuilder-plan.json"), "w", encoding="utf-8") as f:
         f.write(json.dumps(built))           # the C encoder (no indent), as Build writes it
     with open(os.path.join(out, MANIFEST), "w", encoding="utf-8", newline="\n") as f:
@@ -9790,9 +9982,10 @@ def pictures_only(pl, base, game, out, key, log=print, key_nokits=None, key_nost
     if os.path.exists(os.path.join(out, ".modstudio")):
         os.remove(os.path.join(out, ".modstudio"))
     if names:
-        log("only names%s changed since the last Build: %d club(s) and %d player(s) renamed in the world's "
-            "tables" % (" (and stadiums, pictures or kits)" if kits or changed or (stads and (stads["home"] or n_game))
-                        else "", len(names["teams"]), len(names["players"])))
+        log("only names%s changed since the last Build: %d club(s), %d player(s) and %d league(s) renamed, "
+            "%d competition record(s) in the world's tables"
+            % (" (and stadiums, pictures or kits)" if kits or changed or (stads and (stads["home"] or n_game))
+               else "", len(names["teams"]), len(names["players"]), len(lnames[1]), n_comps))
         if not (kits or changed):
             return True
     if stads and (not names or stads["home"] or n_game):
@@ -9918,7 +10111,7 @@ def put_game_stadiums(out, stads):
     return n
 
 
-def carry_names(src, dst, out):
+def carry_names(src, dst, out, ren=None):
     """07.12.2026 (mato: a club's new name took 428 s, a full Build of the GigaPack): the names of the
     recipe's clubs and players (plan src) into the plan the last Build wrote (dst), with what a full
     Build writes for them:
@@ -9932,7 +10125,9 @@ def carry_names(src, dst, out):
     A change a full Build would read as another club or player -- a name another club or player had,
     a club given its first name or left without one, a player's name taken back -- is left to a full
     Build (a str says why). Returns {"teams": {team id: (name or None, short name or None)},
-    "players": {player id: name}, "kits": bool, "ids": the ids file, changed, or None}"""
+    "players": {player id: name}, "kits": bool, "ids": the ids file, changed, or None}.
+    ren: {old: new} of the leagues renamed (carry_league_names): the ids file's clubs "<league>/<n>"
+    go under the new names"""
     def norm(x):
         return str(x or "").strip().lower()
 
@@ -10029,6 +10224,15 @@ def carry_names(src, dst, out):
             else:
                 e.pop(f, None)
     idf = None
+    if ren:
+        try:
+            with open(os.path.join(out, PLAYER_IDS), encoding="utf-8") as f:
+                idf = json.load(f)
+        except (OSError, ValueError):
+            return "the world has no record of its players' ids"
+        for sect, d in list(idf.items()):        # {club: ...} sections: their keys only
+            if isinstance(d, dict):
+                idf[sect] = {(renamed_leagues(k, ren) if isinstance(k, str) else k): v for k, v in d.items()}
     sp, bp = src.get("players") or {}, dst.get("players") or {}
     for club in set(sp) | set(bp):
         a = sp.get(club) if isinstance(sp.get(club), dict) else {}
@@ -10092,14 +10296,81 @@ def carry_names(src, dst, out):
                 if i >= len(add) or not isinstance(add[i], dict):
                     return "the added players of %s are not the last Build's" % club
                 add[i]["name"] = new
-    return {"teams": teams, "players": plays, "kits": kits, "ids": idf if plays else None}
+    return {"teams": teams, "players": plays, "kits": kits, "ids": idf if plays or ren else None}
+
+
+def repick(out, was, ents, regs, built):
+    """08.12.2026: the clubs a full Build picks by a league's entry order (club_order, A-Z), picked
+    again after a club renamed changed that order (ents; was: the entries before): the placeholder
+    clubs of a cup made by mkccup (its world file line's entry=, "<league reg>:<place>", mkccup's
+    own rule), a play-off final's (the play-off's first two, playoff_finals) and a game league's
+    super cup's (the league's first two, game_super_cups). Only rows that still hold what the last
+    Build picked: a row a later step of the Build changed is left as it is"""
+    cid_of_reg = {u16(regs[i:], M.R_ID): M.reg_cid(regs, i) for i in range(0, len(regs) - M.REG + 1, M.REG)}
+    cups = []
+    try:
+        with open(os.path.join(out, MARK), encoding="utf-8") as f:
+            for line in f:
+                w = line.split()
+                if len(w) > 2 and w[0] == "ccup" and w[1].isdigit():
+                    e = next((x[6:] for x in w if x.startswith("entry=")), "")
+                    pairs = [tuple(int(v) for v in x.split(":")) for x in e.split(",") if x.count(":") == 1
+                             and all(v.lstrip("-").isdigit() for v in x.split(":"))]
+                    if int(w[1]) in cid_of_reg:
+                        cups.append((cid_of_reg[int(w[1])], pairs))
+    except OSError:
+        return
+    made = {c for c, _p in cups}
+
+    def rows_of(E, cid):
+        return sorted((i for i in range(0, len(E) - M.ENT + 1, M.ENT) if M.ent_cid(E, i) == cid),
+                      key=lambda i: E[i + M.E_ORDER])
+
+    def team(E, i):
+        return int.from_bytes(E[i + M.E_TEAM:i + M.E_TEAM + 4], "little")
+
+    def listed(E):
+        out_ = {}
+        for i in range(0, len(E) - M.ENT + 1, M.ENT):
+            c = M.ent_cid(E, i)
+            if c not in made:
+                out_.setdefault(c, []).append((E[i + M.E_ORDER], team(E, i)))
+        return {c: [t for _o, t in sorted(v)] for c, v in out_.items()}
+
+    def pick(entry, lst):                  # mkccup's rule
+        clubs = []
+        for r, p in entry:
+            if p < 1 or r not in cid_of_reg:
+                continue
+            ls = lst.get(cid_of_reg[r], [])
+            got = [t for t in ls[p - 1:] + ls if t not in clubs]
+            if got:
+                clubs.append(got[0])
+        return clubs
+
+    def put(cid, old, new):
+        rows = rows_of(ents, cid)
+        if old != new and [team(ents, i) for i in rows] == old and len(rows) == len(new):
+            for i, t in zip(rows, new):
+                ents[i + M.E_TEAM:i + M.E_TEAM + 4] = t.to_bytes(4, "little")
+    lb, la = listed(was), listed(ents)
+    for cid, entry in cups:
+        put(cid, pick(entry, lb), pick(entry, la))
+    for h in built.get("home_cups") or []:
+        f = h.get("final") if isinstance(h, dict) else None
+        if isinstance(f, dict) and f.get("cid") and h.get("cid"):
+            put(f["cid"], [team(was, i) for i in rows_of(was, h["cid"])][:2],
+                [team(ents, i) for i in rows_of(ents, h["cid"])][:2])
+    for s in built.get("game_supers") or []:
+        if isinstance(s, dict) and s.get("cid") and s.get("league_cid"):
+            put(s["cid"], lb.get(s["league_cid"], [])[:2], la.get(s["league_cid"], [])[:2])
 
 
 def put_names(out, names, base=None, built=None):
     """the names of carry_names into the world's Team.bin, Player.bin and ids file. A club renamed:
-    the leagues list their clubs A-Z again (club_order, CompetitionEntry.bin), as a full Build does.
-    What a full Build took from that order -- the placeholder clubs of a cup before its first season
-    (game_super_cups, mkccup) -- stays as the last Build wrote it"""
+    the leagues list their clubs A-Z again (club_order, CompetitionEntry.bin), as a full Build does,
+    and what a full Build takes from that order -- the placeholder clubs of a cup before its first
+    season -- is picked again (repick)"""
     db = os.path.join(out, "common", "etc", "pesdb")
     if names["teams"]:
         path = os.path.join(db, "Team.bin")
@@ -10130,6 +10401,7 @@ def put_names(out, names, base=None, built=None):
                 regs = pesdb.wesys_unpack(f.read())
             club_order(built, ents, regs, raw, top_id, lambda *a: None)
             if bytes(ents) != was:
+                repick(out, was, ents, regs, built)
                 with open(epath + ".tmp", "wb") as f:
                     f.write(pesdb.wesys_pack(bytes(ents), ehead[:3]))
                 os.replace(epath + ".tmp", epath)
