@@ -8966,6 +8966,13 @@ class Build(BuilderPage):
         another error: the list goes"""
         self.problems.clear()
         probs = getattr(err, "problems", None)
+        if (not probs and isinstance(err, B.BuildError) and str(err)
+                and not isinstance(err, (B.LedgerProblems, LineageAsk))):
+            # k050x E2 (07.12.2026, B601): a Build that stopped on one error said it only as the last
+            # line of the log, under the window's edge at its first size, with "Ready" below it. Now
+            # it is the list's one row (B601 tells which page to open in its own words). The Retire
+            # and the world questions keep their own boxes
+            probs = [(str(err), {})]
         if not probs:
             self.prob_box.hide()
             return

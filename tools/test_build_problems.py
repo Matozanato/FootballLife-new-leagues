@@ -148,6 +148,17 @@ def main(tables):
     bp.do_plan()
     settle(qa)
     ok("a plan with no problem hides the list", bp.prob_box.isHidden() and "error" not in bp.out.toPlainText())
+    # k050x E2 (07.12.2026): a Build stopped on one plain error (B601's CONCACAF places) shows it in
+    # the list too, not only as the log's last line; the Retire question keeps its own box
+    import leaguebuilder as LB
+    bp.show_problems(LB.BuildError("CONCACAF Champions Cup: the places give 29 in Round One"))
+    rows = [bp.problems.topLevelItem(i).text(1) for i in range(bp.problems.topLevelItemCount())]
+    ok("a plain BuildError is the list's one row (%s), Go there off" % rows,
+       not bp.prob_box.isHidden() and len(rows) == 1 and rows[0].startswith("CONCACAF") and not bp.b_go.isEnabled())
+    bp.show_problems(LB.LedgerProblems("ids", [], 1, []) if hasattr(LB, "LedgerProblems") else None)
+    ok("a Ledger problem keeps its own question: the list stays hidden", bp.prob_box.isHidden())
+    bp.show_problems(None)
+    ok("None hides the list again", bp.prob_box.isHidden())
     print("test_build_problems: ok (%d)" % N)
 
 
