@@ -14,8 +14,8 @@ becomes the folder kit-server reads:
 A picture is only the kit. The back numbers, leg numbers and name font are textures of their
 own, so they are taken from a kit folder already in the library (the one picked as "Numbers and
 names from"), the outfield ones from its p1 and the goalkeeper's from its g1; config.txt comes
-from that kit too, with the colours read off the picture. Without such a kit the config names
-no number files and the game keeps the club's own.
+from that kit too, with the colours read off the picture. Without such a kit each variant gets
+Mod Studio's own numbers and name font (kitnumbers), white or dark, whichever stands out from it.
 
     python kitpics.py <picture folder> <team id> <out folder> [<numbers kit folder>]
 """

@@ -1816,7 +1816,7 @@
   "Could not copy the kits: %s": "Dresovi se nisu mogli kopirati: %s",
   "Each kit folder is matched to a club by its folder name: the club's name or its team ID. Untick a wrong match.": "Svaka mapa dresova spaja se s klubom po imenu mape: imenu kluba ili njegovom ID-u. Makni kvačicu s krivog spajanja.",
   "Replace kits already set": "Zamijeni već postavljene dresove",
-  "(none: the game keeps the club's own)": "(ništa: igra zadržava klupske)",
+  "(none: Mod Studio's own, in a colour that stands out on each kit)": "(ništa: Mod Studijevi, u boji koja se vidi na svakom dresu)",
   "Numbers and names from": "Brojevi i imena iz",
   "%d leagues · %d new clubs": "%d liga · %d novih klubova",
   "%d leagues: %d of the game, %d of yours.": "Liga: %d; iz igre %d, tvojih %d.",

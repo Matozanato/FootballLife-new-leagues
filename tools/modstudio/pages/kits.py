@@ -190,7 +190,7 @@ def _dialog_class():
             self.form.addRow("", self.replace)
             # kits made from pictures (0.2.0) borrow these textures from a kit of the library
             self.numbers = QComboBox()
-            self.numbers.addItem(_("(none: the game keeps the club's own)"), None)
+            self.numbers.addItem(_("(none: Mod Studio's own, in a colour that stands out on each kit)"), None)
             lib = view.folder()
             for d in number_kits(lib) if lib and os.path.isdir(lib) else []:
                 self.numbers.addItem(os.path.relpath(d, lib), d)

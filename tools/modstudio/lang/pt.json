@@ -1816,7 +1816,7 @@
   "Could not copy the kits: %s": "Não foi possível copiar os uniformes: %s",
   "Each kit folder is matched to a club by its folder name: the club's name or its team ID. Untick a wrong match.": "Cada pasta de uniformes é ligada a um clube pelo nome da pasta: o nome do clube ou o ID do time. Desmarque uma ligação errada.",
   "Replace kits already set": "Substituir uniformes já definidos",
-  "(none: the game keeps the club's own)": "(nenhum: o jogo mantém os do próprio clube)",
+  "(none: Mod Studio's own, in a colour that stands out on each kit)": "(nenhum: os do Mod Studio, numa cor que se destaca em cada equipamento)",
   "Numbers and names from": "Números e nomes de",
   "%d leagues · %d new clubs": "%d campeonatos · %d clubes novos",
   "%d leagues: %d of the game, %d of yours.": "%d campeonatos: %d do jogo, %d seus.",

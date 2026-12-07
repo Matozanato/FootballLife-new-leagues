@@ -2144,7 +2144,7 @@
   "Could not copy the kits: %s": "No se pudieron copiar las equipaciones: %s",
   "Each kit folder is matched to a club by its folder name: the club's name or its team ID. Untick a wrong match.": "Cada carpeta de equipaciones se empareja con un club por el nombre de la carpeta: el nombre del club o su ID de equipo. Desmarca un emparejamiento erróneo.",
   "Replace kits already set": "Reemplazar las equipaciones ya puestas",
-  "(none: the game keeps the club's own)": "(ninguna: el juego mantiene las del club)",
+  "(none: Mod Studio's own, in a colour that stands out on each kit)": "(ninguna: las de Mod Studio, en un color que se vea en cada equipación)",
   "Numbers and names from": "Números y nombres de",
   "%d leagues · %d new clubs": "%d ligas · %d clubes nuevos",
   "%d leagues: %d of the game, %d of yours.": "%d ligas: %d del juego, %d tuyas.",

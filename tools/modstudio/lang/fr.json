@@ -1816,7 +1816,7 @@
   "Could not copy the kits: %s": "Impossible de copier les maillots : %s",
   "Each kit folder is matched to a club by its folder name: the club's name or its team ID. Untick a wrong match.": "Chaque dossier de maillots est associé à un club par le nom du dossier : le nom du club ou son ID d'équipe. Décoche une mauvaise association.",
   "Replace kits already set": "Remplacer les maillots déjà définis",
-  "(none: the game keeps the club's own)": "(aucun : le jeu garde ceux du club)",
+  "(none: Mod Studio's own, in a colour that stands out on each kit)": "(aucun : ceux de Mod Studio, dans une couleur qui ressort sur chaque maillot)",
   "Numbers and names from": "Numéros et noms de",
   "%d leagues · %d new clubs": "%d ligues · %d nouveaux clubs",
   "%d leagues: %d of the game, %d of yours.": "%d ligues : %d du jeu, %d à vous.",
