@@ -243,13 +243,20 @@ with `game.save_root` -- the same rule, checked against each other by `tools/tes
   later faces, so a pool that grows keeps most of a career's faces; a pack all in block 0
   (version 1, the 20,000 pool) picks as before. Without the face pack it still makes new players,
   and they keep the generic face.
+- **Portrait serving:** the game's original `common\render\symbol\player\<id>.dds` request stays
+  unchanged. `livecpk_make_key` returns a stable `fl26regen\portrait\<k>.dds` key, and
+  `livecpk_get_filepath` resolves it to
+  `livecpk\FL26 Regen Faces\common\render\symbol\player\regen\<k>.dds`. This avoids the repeated
+  Game Plan resource requests caused by rewriting the portrait path. `livecpk_rewrite` remains
+  responsible for actual-regen 3D-face hiding. No face-pack data, Sider cache setting or supplied
+  name/potential value changes.
 - **Capture mode** (for the face pool's portraits, never on in a game someone plays): only when
   `modules\fl26regen_capture.txt` is there when the game starts. A thread reads it every 100 ms:
   `player <id> face <k>` makes both appearance lookups answer for that player with pool face k
   (before the table and the new players' records), `faces <lo>-<hi>` lists those players' pool
   faces and names, `off` (or no file) stops it. The answer, `fl26regen_capture.ack`, counts the
-  game's lookups of him since k was set. The loader hides his real face and sends his portrait to
-  face k's.
+  game's lookups of him since k was set. The loader hides his real face and serves his portrait
+  from face k's DDS through the same stable-key path.
 - **Status:**
   - 2 = regen function code not as expected, 3 = save loader code not as expected;
   - 4 = an operand is not what this build expects;
