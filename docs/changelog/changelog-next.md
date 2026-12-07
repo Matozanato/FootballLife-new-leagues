@@ -16,6 +16,10 @@ affected: it keeps the same set. (Thanks magronegro_)
 
 ## Fixed
 
+- **The first Switch on of a world from a zip is quick again.** Its kits' index came with the times of the PC that built it, and the install gives every file the time it is written here, so all its kit stamps were opened one by one (the GigaPack on an older PC: 67 s for the first Switch on, now 22 s).
+
+- **Import kits: the first choice under "Numbers and names from" says what it does.** It read "(none: the game keeps the club's own)", but kits made from pictures then get Mod Studio's own numbers and names, white or dark, whichever shows on each kit. It says so now; pick it when the numbers of the kit you picked do not show on your shirts (xbengax21).
+
 - **Build says so before it draws a world's kits all over again.** When the kits of the world are not in the game (a reinstalled game, or a deleted kits folder), Build drew every one of them again (the GigaPack made editable: over 2 hours) and left the real kits out. It now asks first, with the number of kits and the minutes, and says how to get them back in seconds: install the world's zip again (My world > More > Import a world zip), then Make it editable, and Build.
 
 - **FL 2027: a Master League day no longer closes the game on an empty club list.** Two steps of a day look a club up in a competition's list and read the list's first entry before checking that the list has one; for no competition, or one with no club, the game closed (after a Copa do Brasil match, sacul96; after a final in the Bundesliga, lxd8474). They now take the game's own "not in the list" way (fl26guards). *Not confirmed in the game yet.*
