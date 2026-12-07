@@ -1,0 +1,102 @@
+{
+ "primera": {
+  "Peñarol": [
+   37,
+   78
+  ],
+  "Nacional": [
+   37,
+   79
+  ],
+  "Liverpool": [
+   37,
+   65
+  ],
+  "Deportivo Maldonado": null,
+  "Racing": [
+   37,
+   53
+  ],
+  "Montevideo City": [
+   37,
+   49
+  ],
+  "Defensor Sporting": [
+   37,
+   61
+  ],
+  "Juventud": [
+   37,
+   61
+  ],
+  "Albion": null,
+  "Boston River": [
+   37,
+   55
+  ],
+  "Montevideo Wanderers": [
+   37,
+   31
+  ],
+  "Central Español": null,
+  "Cerro": [
+   37,
+   46
+  ],
+  "Cerro Largo": [
+   37,
+   49
+  ],
+  "Danubio": [
+   37,
+   43
+  ],
+  "Progreso": [
+   37,
+   39
+  ]
+ },
+ "segunda": {
+  "Atenas": [
+   32,
+   57
+  ],
+  "Plaza Colonia": null,
+  "Colón": [
+   32,
+   54
+  ],
+  "Rentistas": [
+   32,
+   44
+  ],
+  "Oriental": [
+   32,
+   50
+  ],
+  "Huracán": null,
+  "Fénix": [
+   32,
+   43
+  ],
+  "Tacuarembó": [
+   32,
+   51
+  ],
+  "Paysandú": null,
+  "River Plate": null,
+  "Miramar Misiones": null,
+  "La Luz": [
+   32,
+   31
+  ],
+  "Cerrito": [
+   32,
+   26
+  ],
+  "Uruguay Montevideo": [
+   32,
+   26
+  ]
+ }
+}

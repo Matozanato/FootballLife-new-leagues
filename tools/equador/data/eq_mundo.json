@@ -1,0 +1,1264 @@
+{
+ "A": [
+  [
+   "Aucas",
+   5458
+  ],
+  [
+   "Barcelona SC",
+   2658
+  ],
+  [
+   "Delfín",
+   106305
+  ],
+  [
+   "Deportivo Cuenca",
+   98822
+  ],
+  [
+   "Emelec",
+   98574
+  ],
+  [
+   "Guayaquil City",
+   108642
+  ],
+  [
+   "Independiente del Valle",
+   2659
+  ],
+  [
+   "Leones FC",
+   102134
+  ],
+  [
+   "Libertad FC",
+   102129
+  ],
+  [
+   "Liga de Quito",
+   1907
+  ],
+  [
+   "Macará",
+   99258
+  ],
+  [
+   "Manta FC",
+   106310
+  ],
+  [
+   "Mushuc Runa",
+   109379
+  ],
+  [
+   "Orense",
+   109391
+  ],
+  [
+   "Técnico Universitario",
+   106309
+  ],
+  [
+   "Universidad Católica",
+   106311
+  ]
+ ],
+ "B": [
+  [
+   "22 de Julio",
+   103046
+  ],
+  [
+   "9 de Octubre",
+   106314
+  ],
+  [
+   "Atlético Rojiblanco",
+   null
+  ],
+  [
+   "Cuenca Juniors",
+   110613
+  ],
+  [
+   "Cumbayá",
+   101860
+  ],
+  [
+   "El Nacional",
+   98575
+  ],
+  [
+   "Gualaceo",
+   109381
+  ],
+  [
+   "Independiente Juniors",
+   109399
+  ],
+  [
+   "Liga de Portoviejo",
+   98576
+  ],
+  [
+   "San Antonio FC",
+   102148
+  ],
+  [
+   "Sociedad Deportivo Santo Domingo",
+   110415
+  ],
+  [
+   "Vinotinto del Ecuador",
+   103598
+  ]
+ ],
+ "P": {
+  "Azuay": {
+   "quota": 3,
+   "size": 16,
+   "clubs": [
+    [
+     "San Pedro del Pongo",
+     110421
+    ],
+    [
+     "Aviced",
+     110371
+    ],
+    [
+     "Liga de Cuenca",
+     110780
+    ],
+    [
+     "Atenas F. C.",
+     null
+    ],
+    [
+     "Baldor Bermeo Cabrera",
+     null
+    ],
+    [
+     "Estrella Roja",
+     null
+    ],
+    [
+     "Expreso Austral",
+     null
+    ],
+    [
+     "El Cuartel",
+     null
+    ],
+    [
+     "Club Deportivo Estrella Roja de Cuenca",
+     110372
+    ],
+    [
+     "Cuenca Fútbol Club",
+     111312
+    ],
+    [
+     "Propraxis",
+     null
+    ],
+    [
+     "Tecni Club",
+     null
+    ],
+    [
+     "Los Potros",
+     null
+    ],
+    [
+     "El Vado",
+     null
+    ],
+    [
+     "Santa Isabel",
+     null
+    ],
+    [
+     "Paute F. C.",
+     null
+    ]
+   ],
+   "real": [
+    "San Pedro del Pongo",
+    "Aviced",
+    "Liga de Cuenca",
+    "Atenas F. C."
+   ]
+  },
+  "Bolívar": {
+   "quota": 2,
+   "size": 8,
+   "clubs": [
+    [
+     "Guaranda F. C.",
+     103068
+    ],
+    [
+     "Mineros S. C.",
+     null
+    ],
+    [
+     "Unibolívar",
+     102130
+    ],
+    [
+     "Atlético El Conde",
+     null
+    ],
+    [
+     "Mineros Sporting Club",
+     102154
+    ],
+    [
+     "Sporting Bolívar",
+     null
+    ],
+    [
+     "Ñucanchik Pura S. C.",
+     null
+    ],
+    [
+     "Deportivo Echeandía",
+     null
+    ]
+   ],
+   "real": [
+    "Guaranda F. C.",
+    "Mineros S. C."
+   ]
+  },
+  "Cañar": {
+   "quota": 1,
+   "size": 4,
+   "clubs": [
+    [
+     "La Troncal F. C.",
+     null
+    ],
+    [
+     "Independiente Azogues",
+     null
+    ],
+    [
+     "Triunfo City",
+     null
+    ],
+    [
+     "Atlético Azogues",
+     null
+    ]
+   ],
+   "real": [
+    "La Troncal F. C.",
+    "Independiente Azogues"
+   ]
+  },
+  "Carchi": {
+   "quota": 1,
+   "size": 4,
+   "clubs": [
+    [
+     "Dunamis 04",
+     110408
+    ],
+    [
+     "Montúfar F. C.",
+     null
+    ],
+    [
+     "Ciudad de Tulcán",
+     null
+    ],
+    [
+     "Deportivo El Ángel",
+     null
+    ]
+   ],
+   "real": [
+    "Dunamis 04"
+   ]
+  },
+  "Chimborazo": {
+   "quota": 3,
+   "size": 16,
+   "clubs": [
+    [
+     "Daquilema",
+     102908
+    ],
+    [
+     "Alianza",
+     null
+    ],
+    [
+     "Minga",
+     null
+    ],
+    [
+     "Star Club",
+     null
+    ],
+    [
+     "Centro Deportivo Olmedo",
+     99259
+    ],
+    [
+     "Club Social y Deportivo Alianza de Guano",
+     108641
+    ],
+    [
+     "Atlético Universitario",
+     null
+    ],
+    [
+     "Atlético Riobamba",
+     null
+    ],
+    [
+     "Sonorama",
+     null
+    ],
+    [
+     "Penipe S. C.",
+     null
+    ],
+    [
+     "Deportivo Guano",
+     null
+    ],
+    [
+     "Liga Politécnica",
+     null
+    ],
+    [
+     "Club Chimborazo",
+     null
+    ],
+    [
+     "Los Ases",
+     null
+    ],
+    [
+     "Independiente San Pedro",
+     null
+    ],
+    [
+     "San Felipe",
+     null
+    ]
+   ],
+   "real": [
+    "Daquilema",
+    "Alianza"
+   ]
+  },
+  "Cotopaxi": {
+   "quota": 2,
+   "size": 8,
+   "clubs": [
+    [
+     "La Unión",
+     null
+    ],
+    [
+     "San Luis del Valle",
+     null
+    ],
+    [
+     "Firesystem",
+     null
+    ],
+    [
+     "UTC",
+     null
+    ],
+    [
+     "Salcedo Junior",
+     null
+    ],
+    [
+     "Deportivo Cotopaxi",
+     null
+    ],
+    [
+     "Club Deportivo Profesional La Unión de Pujilí",
+     102128
+    ],
+    [
+     "Club Atlético Kin",
+     102131
+    ]
+   ],
+   "real": [
+    "La Unión",
+    "San Luis del Valle",
+    "Firesystem"
+   ]
+  },
+  "El Oro": {
+   "quota": 3,
+   "size": 16,
+   "clubs": [
+    [
+     "Joga Bonito Z",
+     null
+    ],
+    [
+     "Huaquillas F. C.",
+     110703
+    ],
+    [
+     "Bonita Banana",
+     null
+    ],
+    [
+     "Cantera Orense",
+     110614
+    ],
+    [
+     "Audaz Octubrino",
+     110702
+    ],
+    [
+     "Santos Fútbol Club de El Guabo",
+     110779
+    ],
+    [
+     "Bolívar de Piñas",
+     null
+    ],
+    [
+     "Kléber Franco Cruz",
+     null
+    ],
+    [
+     "Urseza",
+     null
+    ],
+    [
+     "Atlético Audaz",
+     null
+    ],
+    [
+     "Comercial Huaquillas",
+     null
+    ],
+    [
+     "Río Amarillo",
+     null
+    ],
+    [
+     "Santa Rosa F. C.",
+     null
+    ],
+    [
+     "Deportivo Cóndor",
+     null
+    ],
+    [
+     "Guabo F. C.",
+     null
+    ],
+    [
+     "Cantera del Jubones",
+     null
+    ]
+   ],
+   "real": [
+    "Joga Bonito Z",
+    "Huaquillas F. C."
+   ]
+  },
+  "Esmeraldas": {
+   "quota": 2,
+   "size": 8,
+   "clubs": [
+    [
+     "Sagrado Corazón",
+     null
+    ],
+    [
+     "UDJ de Quinindé",
+     null
+    ],
+    [
+     "La Provincia Verde",
+     null
+    ],
+    [
+     "Centro Juvenil Deportivo",
+     null
+    ],
+    [
+     "Club Atlético Quinindé",
+     102256
+    ],
+    [
+     "Esmeraldas Sporting Club",
+     null
+    ],
+    [
+     "Emanuel Sporting Club",
+     null
+    ],
+    [
+     "Alianza del Pailón",
+     null
+    ]
+   ],
+   "real": [
+    "Sagrado Corazón"
+   ]
+  },
+  "Guayas": {
+   "quota": 4,
+   "size": 22,
+   "clubs": [
+    [
+     "Astillero F. C.",
+     102677
+    ],
+    [
+     "Milagro F. C.",
+     null
+    ],
+    [
+     "Búhos ULVR",
+     109390
+    ],
+    [
+     "C. S. Patria",
+     null
+    ],
+    [
+     "Atlético Samborondón",
+     null
+    ],
+    [
+     "Atlético Wahlex",
+     102996
+    ],
+    [
+     "Everest",
+     null
+    ],
+    [
+     "Atlético JBG",
+     null
+    ],
+    [
+     "Atl. Samborondón",
+     102173
+    ],
+    [
+     "Naranja Mekánica",
+     102676
+    ],
+    [
+     "Atl. JBG",
+     103437
+    ],
+    [
+     "Panamá Sporting Club",
+     106306
+    ],
+    [
+     "Club Sport Patria",
+     106313
+    ],
+    [
+     "Ciudadelas del Norte",
+     null
+    ],
+    [
+     "Luq-San",
+     null
+    ],
+    [
+     "ADN F. C.",
+     null
+    ],
+    [
+     "Calvi - CIEX",
+     null
+    ],
+    [
+     "Atlético Daule",
+     null
+    ],
+    [
+     "Paladín",
+     null
+    ],
+    [
+     "Real Fortaleza",
+     null
+    ],
+    [
+     "Gloria Saltos",
+     null
+    ],
+    [
+     "León de Judá",
+     null
+    ]
+   ],
+   "real": [
+    "Astillero F. C.",
+    "Milagro F. C.",
+    "Búhos ULVR",
+    "C. S. Patria"
+   ]
+  },
+  "Imbabura": {
+   "quota": 2,
+   "size": 8,
+   "clubs": [
+    [
+     "Santa Fe",
+     null
+    ],
+    [
+     "Imbabura S. C.",
+     null
+    ],
+    [
+     "Deportivo Ibarra",
+     102165
+    ],
+    [
+     "La Cantera F. C.",
+     null
+    ],
+    [
+     "Chivos Fútbol Club",
+     102164
+    ],
+    [
+     "Santa Fe Sporting Club",
+     102282
+    ],
+    [
+     "Imbabura Sporting Club",
+     108634
+    ],
+    [
+     "Luz de América",
+     null
+    ]
+   ],
+   "real": [
+    "Santa Fe",
+    "Imbabura S. C."
+   ]
+  },
+  "Loja": {
+   "quota": 3,
+   "size": 16,
+   "clubs": [
+    [
+     "La Castellana",
+     null
+    ],
+    [
+     "Loja City",
+     null
+    ],
+    [
+     "Italia F. C.",
+     null
+    ],
+    [
+     "Valle de Catamayo",
+     null
+    ],
+    [
+     "Borussia Loja",
+     null
+    ],
+    [
+     "Libertad F. C. Loja",
+     null
+    ],
+    [
+     "Liga de Loja",
+     null
+    ],
+    [
+     "Loja Federal",
+     null
+    ],
+    [
+     "Lojanos S. C.",
+     null
+    ],
+    [
+     "UTPL",
+     null
+    ],
+    [
+     "Pumas de Catacocha",
+     null
+    ],
+    [
+     "Ciudad de Loja",
+     null
+    ],
+    [
+     "Búfalos",
+     null
+    ],
+    [
+     "Villarreal de Cariamanga",
+     null
+    ],
+    [
+     "Reina del Pindal",
+     null
+    ],
+    [
+     "Municipal Saraguro",
+     null
+    ]
+   ],
+   "real": [
+    "La Castellana"
+   ]
+  },
+  "Los Ríos": {
+   "quota": 3,
+   "size": 16,
+   "clubs": [
+    [
+     "Insutec",
+     102132
+    ],
+    [
+     "Corinthians",
+     null
+    ],
+    [
+     "Patria",
+     null
+    ],
+    [
+     "Deportivo Quevedo",
+     106307
+    ],
+    [
+     "Atlético River",
+     null
+    ],
+    [
+     "Santa Rita",
+     106308
+    ],
+    [
+     "San Camilo",
+     102168
+    ],
+    [
+     "Club Atlético Rafaella",
+     111313
+    ],
+    [
+     "Venecia",
+     null
+    ],
+    [
+     "Mocache",
+     null
+    ],
+    [
+     "Sucre S. C.",
+     null
+    ],
+    [
+     "Estudiantes de Babahoyo",
+     null
+    ],
+    [
+     "Vendaval Fluminense",
+     null
+    ],
+    [
+     "Ciudad de Quevedo",
+     null
+    ],
+    [
+     "Fiorentina de Vinces",
+     null
+    ],
+    [
+     "Liga de Quevedo",
+     null
+    ]
+   ],
+   "real": [
+    "Insutec",
+    "Corinthians",
+    "Patria"
+   ]
+  },
+  "Manabí": {
+   "quota": 4,
+   "size": 22,
+   "clubs": [
+    [
+     "11 de Mayo F. C.",
+     103621
+    ],
+    [
+     "C. D. Grecia",
+     108643
+    ],
+    [
+     "Santa Ana F. C.",
+     null
+    ],
+    [
+     "Politécnico",
+     null
+    ],
+    [
+     "New Porto",
+     111315
+    ],
+    [
+     "Exapromo Costa",
+     103622
+    ],
+    [
+     "Liga de El Carmen",
+     null
+    ],
+    [
+     "Juventud Italiana",
+     102166
+    ],
+    [
+     "Club Deportivo La Paz de Manta",
+     101786
+    ],
+    [
+     "Ciudad de Pedernales",
+     102133
+    ],
+    [
+     "Club Deportivo Politécnico de Manabí",
+     102266
+    ],
+    [
+     "Halley - Divino Niño",
+     102275
+    ],
+    [
+     "Club Social y Deportivo Universitario de El Carmen",
+     102276
+    ],
+    [
+     "Club Atlético Chone",
+     103044
+    ],
+    [
+     "Jipijapa Fútbol Club",
+     103694
+    ],
+    [
+     "Fútbol Club Palmeiras de Junín",
+     111314
+    ],
+    [
+     "Atlético Manabí",
+     null
+    ],
+    [
+     "Calceta S. C.",
+     null
+    ],
+    [
+     "Cristo Rey",
+     null
+    ],
+    [
+     "Huracán de Bahía",
+     null
+    ],
+    [
+     "Atlético Portoviejo",
+     null
+    ],
+    [
+     "Melmoni",
+     null
+    ]
+   ],
+   "real": [
+    "11 de Mayo F. C.",
+    "C. D. Grecia",
+    "Santa Ana F. C.",
+    "Politécnico"
+   ]
+  },
+  "Morona Santiago": {
+   "quota": 1,
+   "size": 4,
+   "clubs": [
+    [
+     "Vicentino Dragons",
+     110615
+    ],
+    [
+     "Amazónicos",
+     null
+    ],
+    [
+     "Municipal Huamboya",
+     null
+    ],
+    [
+     "Sangay F. C.",
+     null
+    ]
+   ],
+   "real": [
+    "Vicentino Dragons"
+   ]
+  },
+  "Orellana": {
+   "quota": 1,
+   "size": 4,
+   "clubs": [
+    [
+     "Anaconda F. C.",
+     null
+    ],
+    [
+     "Deportivo Coca",
+     null
+    ],
+    [
+     "Sacha Petrolero",
+     null
+    ],
+    [
+     "Orellanense",
+     null
+    ]
+   ],
+   "real": [
+    "Anaconda F. C."
+   ]
+  },
+  "Pastaza": {
+   "quota": 1,
+   "size": 4,
+   "clubs": [
+    [
+     "Ciudad Canela",
+     null
+    ],
+    [
+     "Nazareno S. C.",
+     null
+    ],
+    [
+     "Perla Amazónica",
+     null
+    ],
+    [
+     "Puerto Valle",
+     null
+    ]
+   ],
+   "real": [
+    "Ciudad Canela",
+    "Nazareno S. C."
+   ]
+  },
+  "Pichincha": {
+   "quota": 4,
+   "size": 22,
+   "clubs": [
+    [
+     "Deportivo Quito",
+     null
+    ],
+    [
+     "Real Puerto Quito",
+     null
+    ],
+    [
+     "Espoli",
+     98820
+    ],
+    [
+     "Señor Montúfar",
+     null
+    ],
+    [
+     "Aampetra",
+     102124
+    ],
+    [
+     "Élite Sport",
+     null
+    ],
+    [
+     "AV25",
+     102697
+    ],
+    [
+     "América de Quito",
+     106312
+    ],
+    [
+     "Sociedad Deportivo Quito",
+     98821
+    ],
+    [
+     "Aussie Fútbol Club",
+     102146
+    ],
+    [
+     "Sociedad Deportiva Rayo",
+     102187
+    ],
+    [
+     "Da Encarnação",
+     102241
+    ],
+    [
+     "Miguel Iturralde",
+     102242
+    ],
+    [
+     "Club Deportivo Meridiano",
+     102243
+    ],
+    [
+     "Patrón Mejía",
+     103305
+    ],
+    [
+     "Universidad San Francisco",
+     null
+    ],
+    [
+     "Patogol",
+     null
+    ],
+    [
+     "Cumbre Alta",
+     null
+    ],
+    [
+     "Sandino F. C.",
+     null
+    ],
+    [
+     "Rumiñahui",
+     null
+    ],
+    [
+     "Vatuf",
+     null
+    ],
+    [
+     "Independiente JFA",
+     null
+    ]
+   ],
+   "real": [
+    "Deportivo Quito",
+    "Real Puerto Quito",
+    "Espoli",
+    "Señor Montúfar"
+   ]
+  },
+  "Santa Elena": {
+   "quota": 2,
+   "size": 8,
+   "clubs": [
+    [
+     "Luz Valdivia",
+     110612
+    ],
+    [
+     "Cobras",
+     null
+    ],
+    [
+     "Pacífico F. C.",
+     null
+    ],
+    [
+     "Sport Bilbao",
+     null
+    ],
+    [
+     "Huancavilca",
+     110423
+    ],
+    [
+     "Carlos Borbor Reyes",
+     111316
+    ],
+    [
+     "Africando S. C.",
+     null
+    ],
+    [
+     "Santa Elena S. C.",
+     null
+    ]
+   ],
+   "real": [
+    "Luz Valdivia",
+    "Cobras",
+    "Pacífico F. C."
+   ]
+  },
+  "Santo Domingo de los Tsáchilas": {
+   "quota": 2,
+   "size": 8,
+   "clubs": [
+    [
+     "Deportivo Santo Domingo",
+     null
+    ],
+    [
+     "Colorados",
+     null
+    ],
+    [
+     "Sancor",
+     null
+    ],
+    [
+     "Japan Auto",
+     null
+    ],
+    [
+     "Niño Moi Fútbol Club",
+     111317
+    ],
+    [
+     "Sociedad Atlética Sancor",
+     111318
+    ],
+    [
+     "3 de Julio",
+     null
+    ],
+    [
+     "Águilas de Santo Domingo",
+     null
+    ]
+   ],
+   "real": [
+    "Deportivo Santo Domingo",
+    "Colorados"
+   ]
+  },
+  "Sucumbíos": {
+   "quota": 1,
+   "size": 4,
+   "clubs": [
+    [
+     "Río Aguarico F. C.",
+     110426
+    ],
+    [
+     "Shushufindi F. C.",
+     null
+    ],
+    [
+     "Chicos Malos",
+     null
+    ],
+    [
+     "Atlético Sucumbíos",
+     null
+    ]
+   ],
+   "real": [
+    "Río Aguarico F. C."
+   ]
+  },
+  "Tungurahua": {
+   "quota": 2,
+   "size": 8,
+   "clubs": [
+    [
+     "Baños Ciudad de Fuego",
+     110422
+    ],
+    [
+     "Pelileo S. C.",
+     null
+    ],
+    [
+     "Fortecalza",
+     null
+    ],
+    [
+     "El Globo",
+     null
+    ],
+    [
+     "Pelileo Sporting Club",
+     110788
+    ],
+    [
+     "Santiago de Píllaro",
+     null
+    ],
+    [
+     "Ambato K'Chis",
+     null
+    ],
+    [
+     "Atlético Ambato",
+     null
+    ]
+   ],
+   "real": [
+    "Baños Ciudad de Fuego",
+    "Pelileo S. C."
+   ]
+  },
+  "Zamora Chinchipe": {
+   "quota": 1,
+   "size": 4,
+   "clubs": [
+    [
+     "Ciudad de Yantzaza",
+     null
+    ],
+    [
+     "Primero de Mayo",
+     null
+    ],
+    [
+     "Charapanos",
+     null
+    ],
+    [
+     "Ecuagenera",
+     null
+    ]
+   ],
+   "real": [
+    "Ciudad de Yantzaza"
+   ]
+  }
+ }
+}

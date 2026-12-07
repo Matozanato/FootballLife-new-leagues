@@ -27,6 +27,9 @@ PAIRS = [("Boca Juniors", "River Plate"), ("Independiente", "Racing Club"), ("Hu
 BRACKET = [(1, 16), (8, 9), (4, 13), (5, 12), (2, 15), (7, 10), (3, 14), (6, 11)]
 
 
+HA, HC = 11, 12      # the LPF's Apertura and Clausura halves in the world of all the countries (Uruguay 1-2, Paraguay 3-4, Venezuela 5-6, Colombia 7-8, Peru 9-10)
+
+
 def H(half, pos): return ("half", half, pos)
 
 
@@ -46,8 +49,8 @@ def TROFEO_GROUP(tcd):
 
 
 CUPS = [
-    playoffs("LPF-AP", "Apertura - Playoffs", 1, ["05-09", "05-13", "05-17", "05-24"], "05-03"),
-    playoffs("LPF-CP", "Clausura - Playoffs", 2, ["11-07", "11-14", "11-21", "11-28"], "11-01"),
+    playoffs("LPF-AP", "Apertura - Playoffs", HA, ["05-09", "05-13", "05-17", "05-24"], "05-03"),
+    playoffs("LPF-CP", "Clausura - Playoffs", HC, ["11-07", "11-14", "11-21", "11-28"], "11-01"),
     # the same champion twice: the two runners-up meet three days before (one match, neutral, extra time, penalties)
     # and the winner plays the Trofeo; the same runner-up twice: it plays the Trofeo straight away (reg. LPF 2026 art. 20-23)
     dict(code="LPF-TCD", name="Trofeo - desempate", host="LPF", et=True, pens=True, tier=1, fill="11-29",

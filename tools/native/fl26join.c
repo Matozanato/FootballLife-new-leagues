@@ -159,6 +159,7 @@ static int builder_runtime_conf(uint16_t id)
 static volatile uint32_t g_stat[8];
 /* Set by the season builder's include list, read by the door (see door_pre). */
 static volatile int g_euro_build = 0;
+static volatile int g_cal_build = 0;   /* 01/12/2026: the build running now is the calendar-year (New Year / creation) one */
 
 /* ---- small text log, drained by the Lua loader into sider.log ---- */
 static char g_log[65536]; static volatile int g_log_len = 0;
@@ -585,12 +586,14 @@ vec16_t* bld_pre(uint64_t ctx, uint64_t events, vec16_t* inc)
      is always among them; a calendar-year world's builder never lists it. */
   g_euro_build = 0;
   int calendar_build = 0;
+  g_cal_build = 0;
   for (int j = 0; j < n; j++) {
     uint16_t id = inc->b[j];
     if (id == 2) g_euro_build = 1;
     if (id == 55 || id == 97 || id == 127 || id == 164 || id == 165)
       calendar_build = 1;
   }
+  g_cal_build = calendar_build;
   if (calendar_build) { memset(g_extra_yes, 0, sizeof g_extra_yes); memset(g_calcup_given, 0, sizeof g_calcup_given); }
 
   if (g_stat[4] <= 8) {
@@ -929,6 +932,7 @@ int door_pre(uint64_t id, uint64_t ret)
   for (int i = 0; i < g_nbuilder_extra; i++)
     if (g_builder_extra[i] == cid) cal_cup_give(i);
   if (ours(cid)) { timeline_check("door", 0); rg_reapply(cid); canon_listed(cid); count_listed(cid); }
+  else rg_reapply(cid);   /* 30/11/2026: a league of the game's in a regional pyramid (RGF_EXT) gets the mover's list too */
   if (ours(cid) && rlate_door(cid)) return 1;
   if (ours(cid) && rsleep_is(cid)) { logf("door(%u) refused by us: asleep (its placeholder clubs only)", cid); return 1; }
   if (ours(cid) && rg_all_pool(cid)) { logf("door(%u) refused by us: it holds only reserve-list clubs", cid); return 1; }
@@ -936,6 +940,16 @@ int door_pre(uint64_t id, uint64_t ret)
   /* A calendar-year league of ours never enters with the July builder: its rounds start in
    * February, and New Year would close it before the first one. It joins on day 41. */
   if (calyr(cid)) {
+    /* 01/12/2026 (the user: "why day 41?"): the New Year build (the calendar-year include list) asks the door for every
+       January-December league of ours, after the regional mover and the New Year close -- let them in there, with the
+       game's own calendar-year leagues: their season (rounds, table, fixtures) from day 1, no last year's table until
+       February, no black hub. Day 41 then finds them in a season (rounds; g_door_yes) and leaves them out. The July
+       (European) build still refuses them below. */
+    if (g_cal_build && !g_euro_build) {
+      static int said_cb = 0;
+      if (said_cb++ < 400) logf("door(%u): a January-December league -- let in with the New Year build (day 1, not 41)", cid);
+      return 0;
+    }
     g_stat[6]++;
     logf("door(%u) refused by us: a January-December league, it joins on day 41", cid);
     return 1;
@@ -1185,6 +1199,31 @@ __attribute__((naked)) void join_handler(void)
     "ret\n");
 }
 
+/* 05/12/2026 (the user: Colombia's Liga BetPlay played the game's own playoffs, 160 and 161, beside ours -- LI1 Fase final,
+   LI2 Quadrangulares/Final -- two champions a half): `jline fl26_join_rblock <id> ...` -- competitions that never enter a season.
+   enter_season is answered false without the game's call, from any caller: no season, no table, no matches. */
+#define RBLOCK_MAX 16
+static uint16_t g_rblock[RBLOCK_MAX]; static int g_nrblock = 0;
+__declspec(dllexport) int fl26_join_rblock(const uint32_t* v, int n)
+{
+  g_nrblock = 0;
+  for (int i = 0; v && i < n && g_nrblock < RBLOCK_MAX; i++) g_rblock[g_nrblock++] = (uint16_t)v[i];
+  logf("rblock: %d competition(s) barred from every season", g_nrblock);
+  return g_nrblock;
+}
+int reg_block(uint64_t compid, uint64_t ret)
+{
+  uint16_t id = (uint16_t)compid;
+  for (int i = 0; i < g_nrblock; i++)
+    if (g_rblock[i] == id) {
+      static int said = 0;
+      if (said++ < 40) logf("rblock: enter_season(%u) from %llx refused (barred by the world)", (unsigned)id,
+                            (unsigned long long)(ret - g_base));
+      return 1;
+    }
+  return 0;
+}
+
 /* Around-hook on the registration funnel: rcx/rdx/r8 are handed on unchanged; reg_fix_pre may
    reset +0x2fc first and reg_post may repair a refused entry (both for ours at the door only). */
 __attribute__((naked)) void reg_handler(void)
@@ -1203,6 +1242,11 @@ __attribute__((naked)) void reg_handler(void)
     "call reg_pre\n"
     "mov  %rbx, %rcx\n"
     "mov  0x48(%rsp), %rdx\n"
+    "call reg_block\n"             /* 05/12/2026: a competition the world bars (rblock): false, the game's call skipped */
+    "test %eax, %eax\n"
+    "jnz  1f\n"
+    "mov  %rbx, %rcx\n"
+    "mov  0x48(%rsp), %rdx\n"
     "call reg_fix_pre\n"
     "mov  %rbx, %rcx\n"
     "mov  %rsi, %rdx\n"
@@ -1212,6 +1256,10 @@ __attribute__((naked)) void reg_handler(void)
     "mov  %rbx, %rcx\n"
     "mov  0x48(%rsp), %rdx\n"
     "call reg_post\n"
+    "jmp  2f\n"
+    "1:\n"
+    "xor  %eax, %eax\n"
+    "2:\n"
     "add  $0x28, %rsp\n"
     "pop  %rdi\n"
     "pop  %rsi\n"
@@ -1377,12 +1425,12 @@ static int cpo_find(const uint32_t* l, int n, uint32_t h) { for (int j = 0; j < 
  * (a district: its own; a group: its area's, else the group with fewest clubs), the fixed-size tiers kept at
  * their size (an extra club goes up / down by its table). Every list written through set_clubs, the slot byte of
  * a moved club set to its new league's. A table not a whole season, or a tie not decided: nobody moves. */
-#define RG_MAX 128   /* lab 21/11/2026: Argentina's ~90 leagues */
-#define RH_MAX 2048
-#define RM_MAX 256
-#define RTI_MAX 96
-#define RR_MAX 128
-#define RCL_MAX 2048
+#define RG_MAX 512   /* lab 27/11/2026: Colombia, Peru, Ecuador, Chile on top of Argentina's ~90 leagues (was 128) */
+#define RH_MAX 8192
+#define RM_MAX 512
+#define RTI_MAX 256
+#define RR_MAX 512
+#define RCL_MAX 8192
 typedef struct { uint16_t reg; uint8_t tier, size, up, down, slot; uint8_t flags; } rgrp_t;
 /* lab 18/11/2026 (Brazil's Serie B/C/D): per-league flags (fl26_join_rflags) --
      RGF_HOME  every club placed by its home each season (the Serie C's regional groups from 2028), not stayers first
@@ -1395,46 +1443,111 @@ typedef struct { uint16_t reg; uint8_t tier, size, up, down, slot; uint8_t flags
 #define RGF_EMPTY 2
 #define RGF_EXT   4
 #define RGF_SIZE  16   /* lab 21/11/2026 (Argentina, D12): the league's clubs count follows its list each season */
+#define RGF_BACK  64   /* 02/12/2026 (Santa Fe, GUIA-SANTAFE-LIGAS SF4): a club of this league whose home is a league of a lower tier (its liga
+                          of the Federacion Santafesina) goes back to it at New Year unless it goes up -- the Regional's Santa Fe places are
+                          the leagues' champions of each year, not kept */
+#define RGF_HOLD  32   /* lab 27/11/2026 (Chile's ANFA associations, D2/D3): a league that never plays -- a holding area of the pyramid below its last tier: the
+                          clubs that go down from the last tier wait in it (list order: the oldest first) and a short tier above takes its first, so the
+                          associations stay out of the world and a club that drops out comes back in some year as a new one */
 #define RDN_MAX 32
 static uint16_t g_rdn_reg[RDN_MAX], g_rdn_year[RDN_MAX]; static uint8_t g_rdn_down[RDN_MAX]; static int g_nrdn = 0;
 #define RPOOL_MAX 64
 static uint32_t g_rpool[RPOOL_MAX]; static int g_nrpool = 0;
 static rgrp_t g_rg[RG_MAX]; static int g_nrg = 0;
+static int g_rg_region[RG_MAX]; static int g_rg_region_ok = 0;
 /* lab 21/11/2026: the game empties the table of a league of its own (the LPF, RGF_EXT) before our New Year pass (the
    first 2026 turn: "league 30: its table is not a whole season (0 rows, 30 listed)"), so its last whole table of the
    season is kept here while it plays; a smaller played sum (the Apertura/Clausura view of lhview) is not taken */
-#define XS_MAX 4
+#define XS_MAX 8
 typedef struct { uint16_t reg, year; uint32_t rows, sum; unsigned char row[48 * 20]; } xsnap_t;
 static xsnap_t g_xs[XS_MAX]; static int g_nxs = 0;
+/* lab 27/11/2026 (Colombia, GUIA-COLOMBIA-FL27.md): a season of two tournaments of the game (the Liga BetPlay: total 119 = 168 + 169).
+   `jline fl26_join_rtotal <total> <half> <half>`: the whole season's table of <total> is the two halves' kept tables added (points, matches,
+   goals), so the promedio (fl26_join_rprom2 119 ...) counts 38 matches; both halves are kept while they play, as an RGF_EXT league's */
+static uint16_t g_tot_reg = 0, g_tot_a = 0, g_tot_b = 0;
+__declspec(dllexport) int fl26_join_rtotal(const uint32_t* v, int n)
+{
+  g_tot_reg = g_tot_a = g_tot_b = 0;
+  if (v && n >= 3) { g_tot_reg = (uint16_t)v[0]; g_tot_a = (uint16_t)v[1]; g_tot_b = (uint16_t)v[2]; }
+  logf("regional pyramid: the whole season of %u is the sum of %u and %u", (unsigned)g_tot_reg, (unsigned)g_tot_a, (unsigned)g_tot_b);
+  return g_tot_reg ? 1 : 0;
+}
+static void ext_snap_one(uint16_t id)
+{
+  unsigned char* t = ((ctable_fn)(uintptr_t)(g_base + CTABLE_RVA))(id);
+  uint32_t rows = t ? *(const uint32_t*)(t + 0x3c0) : 0;
+  const unsigned char* rec = find_record(id);
+  if (!rec || rows < 2 || rows > CAL_MAXCLUBS) return;
+  uint32_t l[CAL_MAXCLUBS];
+  if (cal_list(id, l) != (int)rows) return;
+  uint8_t pl[CAL_MAXCLUBS]; uint32_t sum = 0;
+  for (uint32_t k = 0; k < rows; k++) { pl[k] = t[k * 20 + 0x0f]; sum += pl[k]; }
+  if (!cal_whole(pl, (int)rows)) return;
+  uint16_t year = *(const uint16_t*)(rec + 0x2fc);
+  int s = -1;
+  for (int i = 0; i < g_nxs; i++) if (g_xs[i].reg == id) s = i;
+  if (s < 0) { if (g_nxs >= XS_MAX) return; s = g_nxs++; g_xs[s].reg = id; g_xs[s].year = 0; g_xs[s].sum = 0; }
+  xsnap_t* x = &g_xs[s];
+  if (x->year == year && sum <= x->sum) return;
+  memcpy(x->row, t, (size_t)rows * 20); x->rows = rows; x->year = year; x->sum = sum;
+  logf("regional pyramid: table of %u kept (%u rows, %u played, season %u)", id, rows, sum, year);
+}
 static void ext_snap(void)
 {
   if (!g_base) return;
-  for (int g = 0; g < g_nrg; g++) {
-    if (!(g_rg[g].flags & RGF_EXT)) continue;
-    uint16_t id = g_rg[g].reg;
-    unsigned char* t = ((ctable_fn)(uintptr_t)(g_base + CTABLE_RVA))(id);
-    uint32_t rows = t ? *(const uint32_t*)(t + 0x3c0) : 0;
-    const unsigned char* rec = find_record(id);
-    if (!rec || rows < 2 || rows > CAL_MAXCLUBS) continue;
-    uint32_t l[CAL_MAXCLUBS];
-    if (cal_list(id, l) != (int)rows) continue;
-    uint8_t pl[CAL_MAXCLUBS]; uint32_t sum = 0;
-    for (uint32_t k = 0; k < rows; k++) { pl[k] = t[k * 20 + 0x0f]; sum += pl[k]; }
-    if (!cal_whole(pl, (int)rows)) continue;
-    uint16_t year = *(const uint16_t*)(rec + 0x2fc);
-    int s = -1;
-    for (int i = 0; i < g_nxs; i++) if (g_xs[i].reg == id) s = i;
-    if (s < 0) { if (g_nxs >= XS_MAX) continue; s = g_nxs++; g_xs[s].reg = id; g_xs[s].year = 0; g_xs[s].sum = 0; }
-    xsnap_t* x = &g_xs[s];
-    if (x->year == year && sum <= x->sum) continue;
-    memcpy(x->row, t, (size_t)rows * 20); x->rows = rows; x->year = year; x->sum = sum;
-    logf("regional pyramid: table of %u kept (%u rows, %u played, season %u)", id, rows, sum, year);
+  for (int g = 0; g < g_nrg; g++)
+    if (g_rg[g].flags & RGF_EXT) ext_snap_one(g_rg[g].reg);
+  if (g_tot_reg) { ext_snap_one(g_tot_a); ext_snap_one(g_tot_b); }
+}
+static unsigned char g_totbuf[48 * 20];
+/* the whole season of the total: the two halves' kept tables of that season added; 0 when one is missing */
+static int tot_rows(int season, uint32_t* rows)
+{
+  const xsnap_t *a = 0, *b = 0;
+  for (int i = 0; i < g_nxs; i++) {
+    if ((int)g_xs[i].year != season) continue;
+    if (g_xs[i].reg == g_tot_a) a = &g_xs[i];
+    if (g_xs[i].reg == g_tot_b) b = &g_xs[i];
   }
+  if (!a || !b || a->rows > 48) return 0;
+  uint32_t n = a->rows;
+  memcpy(g_totbuf, a->row, (size_t)n * 20);
+  for (uint32_t k = 0; k < n; k++) {
+    unsigned char* r = g_totbuf + k * 20;
+    uint32_t cl = *(const uint32_t*)r;
+    uint64_t v = 0; for (int q = 0; q < 6; q++) v |= (uint64_t)r[9 + q] << (8 * q);
+    int f = (int)((v >> 24) & 0xfff), ag = (int)((v >> 36) & 0xfff), pts = r[8], pj = r[0x0f];
+    for (uint32_t j = 0; j < b->rows; j++) {
+      const unsigned char* q2 = b->row + j * 20;
+      if ((*(const uint32_t*)q2 >> 14) != (cl >> 14)) continue;
+      uint64_t w = 0; for (int q = 0; q < 6; q++) w |= (uint64_t)q2[9 + q] << (8 * q);
+      f += (int)((w >> 24) & 0xfff); ag += (int)((w >> 36) & 0xfff); pts += q2[8]; pj += q2[0x0f];
+    }
+    v = ((uint64_t)(f & 0xfff) << 24) | ((uint64_t)(ag & 0xfff) << 36);
+    for (int q = 0; q < 6; q++) r[9 + q] = (unsigned char)(v >> (8 * q));
+    r[8] = (unsigned char)(pts > 255 ? 255 : pts); r[0x0f] = (unsigned char)(pj > 255 ? 255 : pj);
+  }
+  for (uint32_t i = 1; i < n; i++)               /* points, goal difference, goals scored */
+    for (uint32_t j = i; j > 0; j--) {
+      unsigned char *x = g_totbuf + j * 20, *y = g_totbuf + (j - 1) * 20; int gx, gy;
+      uint64_t u = 0, w = 0; for (int q = 0; q < 6; q++) { u |= (uint64_t)x[9 + q] << (8 * q); w |= (uint64_t)y[9 + q] << (8 * q); }
+      gx = (int)((u >> 24) & 0xfff) - (int)((u >> 36) & 0xfff); gy = (int)((w >> 24) & 0xfff) - (int)((w >> 36) & 0xfff);
+      int better = x[8] != y[8] ? x[8] > y[8] : gx != gy ? gx > gy : ((u >> 24) & 0xfff) > ((w >> 24) & 0xfff);
+      if (!better) break;
+      unsigned char tmp[20]; memcpy(tmp, x, 20); memcpy(x, y, 20); memcpy(y, tmp, 20);
+    }
+  *rows = n;
+  return 1;
 }
 /* the rows of a pyramid league for the New Year: its live table when whole, else (a league of the game's) the kept one
    of that season; *rows 0 when neither */
 static const unsigned char* rg_rows(uint16_t id, int season, uint32_t* rows, int* kept)
 {
+  if (g_tot_reg && id == g_tot_reg) {   /* lab 27/11/2026: a season of two tournaments: the halves added (fl26_join_rtotal) */
+    *kept = 0; *rows = 0;
+    if (tot_rows(season, rows)) { *kept = 1; return g_totbuf; }
+    return 0;
+  }
   unsigned char* t = ((ctable_fn)(uintptr_t)(g_base + CTABLE_RVA))(id);
   uint32_t r = t ? *(const uint32_t*)(t + 0x3c0) : 0;
   *kept = 0;
@@ -1450,7 +1563,7 @@ static const unsigned char* rg_rows(uint16_t id, int season, uint32_t* rows, int
 }
 static uint32_t g_rh_club[RH_MAX]; static uint16_t g_rh_dist[RH_MAX]; static int g_nrh = 0;
 static uint16_t g_rm_dist[RM_MAX], g_rm_g3[RM_MAX], g_rm_g2[RM_MAX]; static int g_nrm = 0;
-static uint16_t g_rti_reg[RTI_MAX]; static uint8_t g_rti_tie[RTI_MAX], g_rti_win[RTI_MAX], g_rti_lose[RTI_MAX]; static int g_nrti = 0;
+static uint16_t g_rti_reg[RTI_MAX]; static uint8_t g_rti_tie[RTI_MAX], g_rti_win[RTI_MAX], g_rti_lose[RTI_MAX], g_rti_par[RTI_MAX]; static int g_nrti = 0;
 static uint32_t g_rr_club[RR_MAX], g_rr_parent[RR_MAX]; static int g_nrr = 0;
 static int g_rg_done = 0;
 typedef int (*tcupres_fn)(uint32_t reg, uint32_t tie, uint32_t* win, uint32_t* lose);
@@ -1458,21 +1571,101 @@ typedef int (*tcupres_fn)(uint32_t reg, uint32_t tie, uint32_t* win, uint32_t* l
    ...`: at the New Year closing <season> (0: every one), the first <count> clubs of the cup by campaign
    (fl26swiss's fl26_swiss_tcup_rank) not already going up to <tier> or above go to <tier>: the best six of each
    region in the Regional 2026 not promoted, to the Interior 2027 */
-#define RINV_MAX 16
+/* LAB-PAR-PARITY 26/11/2026 (Paraguay, GUIA 4.1): `jline fl26_join_rparity <n> (<league> <up in even closing years> <up in odd>)[n]`;
+   `jline fl26_join_rkept <n> (<dest league> <cup reg> <idx> <parity 0/1/2> <k> <leagues to leave x k>)[n]`: at a New Year of that parity the
+   club the cup kept (fl26swiss keep, idx 1...) joins the dest league's tier and leaves those leagues' lists (the Interligas champion, a
+   selection that was a club of a league of no season, to the Intermedia a year after the final) */
+#define RPAR_MAX 8
+static uint16_t g_rpar_reg[RPAR_MAX]; static uint8_t g_rpar_even[RPAR_MAX], g_rpar_odd[RPAR_MAX]; static int g_nrpar = 0;
+__declspec(dllexport) int fl26_join_rparity(const uint32_t* v, int n)
+{
+  g_nrpar = 0;
+  if (!v || n < 1) return 0;
+  for (int i = 0; i < (int)v[0] && 1 + 3 * i + 2 < n && g_nrpar < RPAR_MAX; i++) {
+    g_rpar_reg[g_nrpar] = (uint16_t)v[1 + 3 * i]; g_rpar_even[g_nrpar] = (uint8_t)v[2 + 3 * i]; g_rpar_odd[g_nrpar] = (uint8_t)v[3 + 3 * i]; g_nrpar++;
+  }
+  logf("regional pyramid: %d up-by-parity rule(s)", g_nrpar);
+  return g_nrpar;
+}
+#define RKEPT_MAX 8
+#define RKEPT_EX 4
+static uint16_t g_rk_dest[RKEPT_MAX], g_rk_cup[RKEPT_MAX], g_rk_ex[RKEPT_MAX][RKEPT_EX]; static uint8_t g_rk_idx[RKEPT_MAX], g_rk_par[RKEPT_MAX], g_rk_nex[RKEPT_MAX]; static int g_nrk = 0;
+__declspec(dllexport) int fl26_join_rkept(const uint32_t* v, int n)
+{
+  g_nrk = 0;
+  int p = 1;
+  for (int i = 0; v && n >= 1 && i < (int)v[0] && p + 4 < n && g_nrk < RKEPT_MAX; i++) {
+    int k = (int)v[p + 4];
+    if (k < 0 || k > RKEPT_EX || p + 5 + k > n) break;
+    g_rk_dest[g_nrk] = (uint16_t)v[p]; g_rk_cup[g_nrk] = (uint16_t)v[p + 1]; g_rk_idx[g_nrk] = (uint8_t)v[p + 2]; g_rk_par[g_nrk] = (uint8_t)v[p + 3]; g_rk_nex[g_nrk] = (uint8_t)k;
+    for (int j = 0; j < k; j++) g_rk_ex[g_nrk][j] = (uint16_t)v[p + 5 + j];
+    g_nrk++; p += 5 + k;
+  }
+  logf("regional pyramid: %d kept-club rule(s)", g_nrk);
+  return g_nrk;
+}
+/* 28/11/2026 (Paraguay, the Interligas): `jline fl26_join_rmap <n> (<selection team id> <club team id>)[n]` -- the club a cup kept is the selection of a
+   league; what goes up is the league's club (a team of its own, in a league of no season until then), the selection stays in the Interligas. */
+#define RMAP_MAX 96
+static uint32_t g_rmap_from[RMAP_MAX], g_rmap_to[RMAP_MAX]; static int g_nrmap = 0;
+__declspec(dllexport) int fl26_join_rmap(const uint32_t* v, int n)
+{
+  g_nrmap = 0;
+  for (int i = 0; v && n >= 1 && i < (int)v[0] && 2 + 2 * i < n && g_nrmap < RMAP_MAX; i++) {
+    g_rmap_from[g_nrmap] = v[1 + 2 * i]; g_rmap_to[g_nrmap] = v[2 + 2 * i]; g_nrmap++;
+  }
+  logf("regional pyramid: %d selection -> club mapping(s)", g_nrmap);
+  return g_nrmap;
+}
+/* 29/11/2026 (Paraguay, GUIA 7.2): `jline fl26_join_rcap <n> (<max> <tier> <k> <leagues x k>)[n]` -- leagues whose clubs together are at
+   most <max> at New Year. The B Nacional relegates nobody and grew 14 -> 16 at the 2027->2028 turn (the Interligas' runner-up and an
+   Intermedia club in, nobody out): the worst placed of the clubs staying in it leave, like a club of the interior that does not enrol again
+   (the arrivals of this New Year never). `jline fl26_join_rcapout <n> (<team id> <league>)[n]`: where such a club goes -- a league's club
+   back to its "Clubes de las Ligas" list (a league of no season, out of the pyramid), from where its selection may send it up again; a
+   club with none goes to tier <tier> of the pyramid (the Pre Copa). */
+#define RCAP_MAX 4
+#define RCAP_K 8
+static uint16_t g_rcap_reg[RCAP_MAX][RCAP_K]; static uint8_t g_rcap_k[RCAP_MAX], g_rcap_max[RCAP_MAX], g_rcap_tier[RCAP_MAX]; static int g_nrcap = 0;
+__declspec(dllexport) int fl26_join_rcap(const uint32_t* v, int n)
+{
+  g_nrcap = 0;
+  int p = 1;
+  for (int i = 0; v && n >= 1 && i < (int)v[0] && p + 2 < n && g_nrcap < RCAP_MAX; i++) {
+    int k = (int)v[p + 2];
+    if (k < 1 || k > RCAP_K || p + 3 + k > n) break;
+    g_rcap_max[g_nrcap] = (uint8_t)v[p]; g_rcap_tier[g_nrcap] = (uint8_t)v[p + 1]; g_rcap_k[g_nrcap] = (uint8_t)k;
+    for (int j = 0; j < k; j++) g_rcap_reg[g_nrcap][j] = (uint16_t)v[p + 3 + j];
+    g_nrcap++; p += 3 + k;
+  }
+  logf("regional pyramid: %d league set(s) with a most clubs", g_nrcap);
+  return g_nrcap;
+}
+#define RCAPOUT_MAX 128
+static uint32_t g_rco_team[RCAPOUT_MAX]; static uint16_t g_rco_reg[RCAPOUT_MAX]; static int g_nrco = 0;
+__declspec(dllexport) int fl26_join_rcapout(const uint32_t* v, int n)
+{
+  g_nrco = 0;
+  for (int i = 0; v && n >= 1 && i < (int)v[0] && 2 + 2 * i < n && g_nrco < RCAPOUT_MAX; i++) {
+    g_rco_team[g_nrco] = v[1 + 2 * i]; g_rco_reg[g_nrco] = (uint16_t)v[2 + 2 * i]; g_nrco++;
+  }
+  logf("regional pyramid: %d club(s) with a league to go back to when a league over its most leaves them out", g_nrco);
+  return g_nrco;
+}
+#define RINV_MAX 64
 static uint16_t g_rinv_reg[RINV_MAX], g_rinv_season[RINV_MAX]; static uint8_t g_rinv_n[RINV_MAX], g_rinv_tier[RINV_MAX];
 static int g_nrinv = 0;
 typedef int (*tcuprank_fn)(uint32_t reg, uint32_t* out, int cap);
 /* lab 21/11/2026 (the Federal A's Reválida): `jline fl26_join_rlast <league> <n> <tier> <from season> <to season> ...` --
    the last n of a league's table (a phase league out of the pyramid's groups: its clubs are of the Federal A's zones)
    go to <tier>, at the New Years closing seasons from..to (0: open) */
-#define RLAST_MAX 16
+#define RLAST_MAX 32
 static uint16_t g_rl_reg[RLAST_MAX], g_rl_from[RLAST_MAX], g_rl_to[RLAST_MAX]; static uint8_t g_rl_n[RLAST_MAX], g_rl_tier[RLAST_MAX];
 static int g_nrl = 0;
 /* lab 21/11/2026 (the Interior, GUIA 3.6): `jline fl26_join_rlasth <league> <n> <tier> <from> <to> <k> <homes x k> ...` --
    among the clubs of a league whose home (rhome) is one of the k homes (the Regional zones of one region), the last n
    of its table go to <tier>: the two worst of each region of a zone of two regions */
 #define RLH_MAX 16
-#define RLH_HOMES 16
+#define RLH_HOMES 40   /* 02/12/2026: the Litoral Sur's 7 zones and the 19 Santa Fe leagues (was 16) */
 static uint16_t g_rlh_reg[RLH_MAX], g_rlh_from[RLH_MAX], g_rlh_to[RLH_MAX], g_rlh_home[RLH_MAX][RLH_HOMES];
 static uint8_t g_rlh_n[RLH_MAX], g_rlh_tier[RLH_MAX], g_rlh_k[RLH_MAX]; static int g_nrlh = 0;
 __declspec(dllexport) int fl26_join_rlasth(const uint32_t* v, int n)
@@ -1539,6 +1732,34 @@ __declspec(dllexport) int fl26_join_rlast(const uint32_t* v, int n)
   logf("regional pyramid: %d phase relegation rule(s)", g_nrl);
   return g_nrl;
 }
+/* lab 27/11/2026 (Ecuador's Serie B hexagonal of access): `jline fl26_join_rfirst <league> <n> <tier> <from season> <to season> ...` -- the first n of a
+   (phase) league's table go to <tier>, at the New Years closing seasons from..to (0: open), as rlast's last n go down; a club already at or above the
+   tier is passed over, and a reserve its first team's tier would not allow goes back down (the tier then takes the next of the table below) */
+#define RFIRST_MAX 16
+static uint16_t g_rf_reg[RFIRST_MAX], g_rf_from[RFIRST_MAX], g_rf_to[RFIRST_MAX]; static uint8_t g_rf_n[RFIRST_MAX], g_rf_tier[RFIRST_MAX];
+static int g_nrf = 0;
+__declspec(dllexport) int fl26_join_rfirst(const uint32_t* v, int n)
+{
+  g_nrf = 0;
+  for (int i = 0; v && i + 4 < n && g_nrf < RFIRST_MAX; i += 5) {
+    g_rf_reg[g_nrf] = (uint16_t)v[i]; g_rf_n[g_nrf] = (uint8_t)v[i + 1]; g_rf_tier[g_nrf] = (uint8_t)v[i + 2];
+    g_rf_from[g_nrf] = (uint16_t)v[i + 3]; g_rf_to[g_nrf] = (uint16_t)v[i + 4]; g_nrf++;
+  }
+  logf("regional pyramid: %d phase promotion rule(s)", g_nrf);
+  return g_nrf;
+}
+/* lab 24/11/2026 (Peru): `jline fl26_join_rfill <tier> <tcup reg> ...` -- a fixed-size tier that is short is filled first from
+   the cup's campaign order (fl26swiss's fl26_swiss_tcup_rank): its clubs of the tier below that stay there, a reserve not
+   above its first team's limit */
+#define RFILL_MAX 8
+static uint16_t g_rfill_reg[RFILL_MAX]; static uint8_t g_rfill_tier[RFILL_MAX]; static int g_nrfill = 0;
+__declspec(dllexport) int fl26_join_rfill(const uint32_t* v, int n)
+{
+  g_nrfill = 0;
+  for (int i = 0; v && i + 1 < n && g_nrfill < RFILL_MAX; i += 2) { g_rfill_tier[g_nrfill] = (uint8_t)v[i]; g_rfill_reg[g_nrfill] = (uint16_t)v[i + 1]; g_nrfill++; }
+  logf("regional pyramid: %d fill-by-cup rule(s)", g_nrfill);
+  return g_nrfill;
+}
 __declspec(dllexport) int fl26_join_rinvite(const uint32_t* v, int n)
 {
   g_nrinv = 0;
@@ -1550,10 +1771,159 @@ __declspec(dllexport) int fl26_join_rinvite(const uint32_t* v, int n)
   return g_nrinv;
 }
 
+/* ==== LAB-URU-PROM 25/11/2026 (Uruguay: reg. del Campeonato Uruguayo 2021, Anexo art. 8; GUIA-URUGUAI-FL27.md 3.1, U8):
+ * relegation by promedio in several leagues -- points over the "ordinary" matches (the league's table: finals and
+ * tie-breaks are other competitions) of the last <seasons> seasons IN THAT LEAGUE (a club promoted since: its seasons there
+ * only), exact to the thousandth; the <ndown> worst go to <tier>.
+ *   jline fl26_join_rprom2 <league> <tier> <seasons> <ndown> <tie cup reg or 0> <k> (<team> <year> <points> <matches> <gd>)[k]
+ * (one line a league; a league given again replaces its rule). The seasons before the career come in the line; each New Year
+ * the season just closed is added from the league's table and kept in fl26join-promedios2.txt (reg year team pts pj gd).
+ * Level promedios across the line between the safe and the relegated (U8, art. 8 I-IV): the clubs of the level group are
+ * ordered by art. 62 (here: the goal difference per match of the period, then the goals [adaptacao]); the last safe and
+ * the first relegated of that order play the tie-break -- fl26swiss's cup <tie cup reg> asks fl26_join_prom_pair for its
+ * sides in December; at the New Year its winner stays and its loser goes down (no result: the order decides). */
+#define PR2_MAX 8
+#define PR2_ROWS 3000
+typedef struct { uint16_t reg; uint8_t tier, seasons, ndown; uint16_t cup; } pr2_t;
+typedef struct { uint16_t reg, year; uint32_t club; uint16_t pts, pj; int16_t gd; } pr2row_t;
+static pr2_t g_pr2[PR2_MAX]; static int g_npr2 = 0;
+static pr2row_t g_pr2r[PR2_ROWS]; static int g_npr2r = 0; static int g_pr2_read = 0;
+static void pr2_put(uint16_t reg, uint32_t club, int year, int pts, int pj, int gd)
+{
+  for (int i = 0; i < g_npr2r; i++)
+    if (g_pr2r[i].reg == reg && (g_pr2r[i].club >> 14) == (club >> 14) && g_pr2r[i].year == year) {
+      g_pr2r[i].pts = (uint16_t)pts; g_pr2r[i].pj = (uint16_t)pj; g_pr2r[i].gd = (int16_t)gd; return;
+    }
+  if (g_npr2r < PR2_ROWS) { pr2row_t* r = &g_pr2r[g_npr2r++]; r->reg = reg; r->club = club; r->year = (uint16_t)year; r->pts = (uint16_t)pts; r->pj = (uint16_t)pj; r->gd = (int16_t)gd; }
+}
+static void pr2_path(char* out, size_t cap)
+{
+  HMODULE h = GetModuleHandleA("fl26join.dll");
+  char d[MAX_PATH] = { 0 };
+  if (!h || !GetModuleFileNameA(h, d, sizeof d)) { snprintf(out, cap, "fl26join-promedios2.txt"); return; }
+  char* sl = strrchr(d, 92); if (sl) sl[1] = 0;
+  snprintf(out, cap, "%sfl26join-promedios2.txt", d);
+}
+static void pr2_read(void)
+{
+  if (g_pr2_read) return;
+  g_pr2_read = 1;
+  char path[MAX_PATH]; pr2_path(path, sizeof path);
+  FILE* f = fopen(path, "r"); int k = 0;
+  if (f) {
+    unsigned rg, y, t, p2, j; int gd;
+    while (fscanf(f, "%u %u %u %u %u %d", &rg, &y, &t, &p2, &j, &gd) == 6) { pr2_put((uint16_t)rg, t << 14, (int)y, (int)p2, (int)j, gd); k++; }
+    fclose(f);
+  }
+  logf("regional pyramid: promedios (2) -- %d season row(s) read from %s", k, path);
+}
+static void pr2_write(void)
+{
+  char path[MAX_PATH]; pr2_path(path, sizeof path);
+  FILE* f = fopen(path, "w");
+  if (!f) return;
+  for (int i = 0; i < g_npr2r; i++)
+    if (g_pr2r[i].year >= 2026) fprintf(f, "%u %u %u %u %u %d\n", g_pr2r[i].reg, g_pr2r[i].year, g_pr2r[i].club >> 14, g_pr2r[i].pts, g_pr2r[i].pj, g_pr2r[i].gd);
+  fclose(f);
+}
+__declspec(dllexport) int fl26_join_rprom2(const uint32_t* v, int n)
+{
+  if (!v || n < 6) return g_npr2;
+  pr2_read();
+  int at = -1;
+  for (int i = 0; i < g_npr2; i++) if (g_pr2[i].reg == (uint16_t)v[0]) at = i;
+  if (at < 0) { if (g_npr2 >= PR2_MAX) return g_npr2; at = g_npr2++; }
+  pr2_t* p = &g_pr2[at];
+  p->reg = (uint16_t)v[0]; p->tier = (uint8_t)v[1]; p->seasons = (uint8_t)v[2]; p->ndown = (uint8_t)v[3]; p->cup = (uint16_t)v[4];
+  int k = (int)v[5];
+  for (int i = 0; i < k && 6 + 5 * i + 4 < n; i++)
+    pr2_put(p->reg, v[6 + 5 * i] << 14, (int)v[7 + 5 * i], (int)v[8 + 5 * i], (int)v[9 + 5 * i], (int)(int32_t)v[10 + 5 * i]);
+  logf("regional pyramid: promedio of league %u -- %u season(s), %u down to tier %u, tie-break cup %u; %d row(s) given",
+       p->reg, p->seasons, p->ndown, p->tier, p->cup, k);
+  return g_npr2;
+}
+static void pr2_row_gd(const unsigned char* row, int* gd)
+{
+  uint64_t v = 0;
+  for (int b = 0; b < 6; b++) v |= (uint64_t)row[9 + b] << (8 * b);
+  *gd = (int)((v >> 24) & 0xfff) - (int)((v >> 36) & 0xfff);
+}
+typedef struct { uint32_t club; int sp, sj, sg; long key; } pr2c_t;   /* key: promedio x 1000 (exact to the thousandth) */
+/* the order of league p's clubs by promedio this season (the table's rows as this season's), worst LAST */
+static int pr2_order(const pr2_t* p, const unsigned char* t, uint32_t rows, int season, pr2c_t* o)
+{
+  int m = 0;
+  for (uint32_t r = 0; r < rows && m < CAL_MAXCLUBS; r++) {
+    const unsigned char* row = t + r * 20;
+    uint32_t cl = *(const uint32_t*)row; int gd; pr2_row_gd(row, &gd);
+    pr2c_t* x = &o[m++]; x->club = cl; x->sp = row[8]; x->sj = row[0x0f]; x->sg = gd;
+    for (int q = 0; q < g_npr2r; q++) {
+      const pr2row_t* h = &g_pr2r[q];
+      if (h->reg != p->reg || (h->club >> 14) != (cl >> 14) || h->year >= season || h->year + p->seasons <= season) continue;
+      x->sp += h->pts; x->sj += h->pj; x->sg += h->gd;
+    }
+    x->key = x->sj ? (long)((x->sp * 1000L) / x->sj) : 9000L;
+  }
+  for (int i = 1; i < m; i++)   /* best first: promedio, then the goal difference per match, then the goals [adaptacao] */
+    for (int j = i; j > 0; j--) {
+      pr2c_t *a = &o[j - 1], *b = &o[j];
+      double ga = a->sj ? (double)a->sg / a->sj : 0, gb = b->sj ? (double)b->sg / b->sj : 0;
+      if (b->key > a->key || (b->key == a->key && gb > ga)) { pr2c_t t2 = *a; *a = *b; *b = t2; } else break;
+    }
+  return m;
+}
+/* the tie-break's sides now (fl26swiss asks in December): slot 0 the last safe, 1 the first relegated, when their promedios
+   are level; 0 none */
+__declspec(dllexport) uint32_t fl26_join_prom_pair(uint32_t reg, uint32_t slot)
+{
+  pr2_read();
+  for (int i = 0; i < g_npr2; i++) {
+    const pr2_t* p = &g_pr2[i];
+    if (p->reg != (uint16_t)reg) continue;
+    uint32_t rows = 0; int kept = 0;
+    HMODULE sw0 = GetModuleHandleA("fl26swiss.dll");
+    typedef int (*syr_fn)(void);
+    syr_fn syr = sw0 ? (syr_fn)(void*)GetProcAddress(sw0, "fl26_swiss_season_year") : 0;
+    int season = syr ? syr() : -1;
+    const unsigned char* t = rg_rows(p->reg, season, &rows, &kept);
+    if (!t || rows < 4 || rows > CAL_MAXCLUBS || p->ndown >= rows) return 0;
+    pr2c_t o[CAL_MAXCLUBS]; int m = pr2_order(p, t, rows, season, o);
+    int safe = m - p->ndown;                  /* o[safe - 1] the last safe, o[safe] the first relegated */
+    if (safe < 1 || o[safe - 1].key != o[safe].key) return 0;
+    uint32_t a = o[safe - 1].club, b = o[safe].club;
+    double ga = o[safe - 1].sj ? (double)o[safe - 1].sg / o[safe - 1].sj : 0, gb = o[safe].sj ? (double)o[safe].sg / o[safe].sj : 0;
+    if (gb > ga) { uint32_t x = a; a = b; b = x; }   /* the better goal difference per match first: the 2nd leg at home */
+    return slot == 0 ? a : slot == 1 ? b : 0;
+  }
+  return 0;
+}
+/* LAB-PAR-PLACES 26/11/2026: 1 when the club is among the <ndown> worst of league <reg>'s promedio now (the places of the Libertadores and
+   the Sudamericana: "club rebaixado nao vai"); fl26swiss asks. A level promedio at the line: the order decides */
+__declspec(dllexport) int fl26_join_prom_down(uint32_t reg, uint32_t club)
+{
+  pr2_read();
+  for (int i = 0; i < g_npr2; i++) {
+    const pr2_t* p = &g_pr2[i];
+    if (p->reg != (uint16_t)reg) continue;
+    uint32_t rows = 0; int kept = 0;
+    HMODULE sw0 = GetModuleHandleA("fl26swiss.dll");
+    typedef int (*syr_fn)(void);
+    syr_fn syr = sw0 ? (syr_fn)(void*)GetProcAddress(sw0, "fl26_swiss_season_year") : 0;
+    int season = syr ? syr() : -1;
+    const unsigned char* t = rg_rows(p->reg, season, &rows, &kept);
+    if (!t || rows < 4 || rows > CAL_MAXCLUBS || p->ndown >= rows) return 0;
+    pr2c_t o[CAL_MAXCLUBS]; int m = pr2_order(p, t, rows, season, o);
+    for (int k = m - p->ndown; k < m; k++) if (k >= 0 && (o[k].club >> 14) == (club >> 14)) return 1;
+    return 0;
+  }
+  return 0;
+}
+/* ==== end of LAB-URU-PROM (part 1) ==== */
 /* v: ng (reg tier size up down slot)[ng] nh (club dist)[nh] nm (dist g3 g2)[nm] nt (reg tie win lose)[nt]
       nr (club parent)[nr] */
 __declspec(dllexport) int fl26_join_regional(const uint32_t* v, int n)
 {
+  g_rg_region_ok = 0;   /* the leagues are loaded again: their regions are read again */
   g_nrg = g_nrh = g_nrm = g_nrti = g_nrr = 0; g_rg_done = 0;
   int p = 0;
 #define TAKE(k) (p + (k) <= n)
@@ -1574,7 +1944,7 @@ __declspec(dllexport) int fl26_join_regional(const uint32_t* v, int n)
   int nt = (int)v[p++];
   for (int i = 0; i < nt && TAKE(4); i++, p += 4)
     if (g_nrti < RTI_MAX) { g_rti_reg[g_nrti] = (uint16_t)v[p]; g_rti_tie[g_nrti] = (uint8_t)v[p + 1];
-                            g_rti_win[g_nrti] = (uint8_t)v[p + 2]; g_rti_lose[g_nrti] = (uint8_t)v[p + 3]; g_nrti++; }
+                            g_rti_win[g_nrti] = (uint8_t)v[p + 2]; g_rti_lose[g_nrti] = (uint8_t)(v[p + 3] & 63); g_rti_par[g_nrti] = (uint8_t)((v[p + 3] >> 6) & 3); g_nrti++; }   /* LAB-PAR-PARITY: 1 even closing years, 2 odd */
   if (!TAKE(1)) return g_nrg;
   int nr = (int)v[p++];
   for (int i = 0; i < nr && TAKE(2); i++, p += 2)
@@ -1636,6 +2006,42 @@ static int rcl_find(const rcl_t* c, int n, uint32_t club)
   for (int i = 0; i < n; i++) if (cpo_same(c[i].club, club)) return i;
   return -1;
 }
+/* LAB-URU-PROM (part 2) */
+/* the New Year: each league's season kept, its ndown worst to their tier (the tie-break's loser among them) */
+static void pr2_newyear(rcl_t* c, int n, int season, HMODULE sw)
+{
+  if (!g_npr2) return;
+  typedef int (*tcupresy_fn)(uint32_t, uint32_t, uint32_t, uint32_t*, uint32_t*);
+  tcupresy_fn resy = sw ? (tcupresy_fn)(void*)GetProcAddress(sw, "fl26_swiss_promser") : 0;   /* LAB-URU-PROMSER: the series by points */
+  for (int i = 0; i < g_npr2; i++) {
+    const pr2_t* p = &g_pr2[i];
+    uint32_t rows = 0; int kept = 0;
+    const unsigned char* t = rg_rows(p->reg, season, &rows, &kept);
+    if (!t || rows < 4 || rows > CAL_MAXCLUBS) { logf("new year: regional -- promedio of %u: no table (%u rows)", p->reg, rows); continue; }
+    pr2c_t o[CAL_MAXCLUBS]; int m = pr2_order(p, t, rows, season, o);
+    int safe = m - p->ndown;
+    if (safe >= 1 && safe < m && o[safe - 1].key == o[safe].key && p->cup && resy) {   /* the tie-break played */
+      uint32_t w = 0, l = 0;
+      if (((int (*)(uint32_t, uint32_t, uint32_t*, uint32_t*))(void*)resy)(p->cup, (uint32_t)season, &w, &l) && w && l) {
+        int iw = -1, il = -1;
+        for (int q = 0; q < m; q++) { if ((o[q].club >> 14) == (w >> 14)) iw = q; if ((o[q].club >> 14) == (l >> 14)) il = q; }
+        if (iw >= 0 && il >= 0 && iw > il) { pr2c_t x = o[iw]; o[iw] = o[il]; o[il] = x; }
+        logf("new year: regional -- promedio of %u: the tie-break won by %08x, lost by %08x", p->reg, w, l);
+      }
+    }
+    for (uint32_t r = 0; r < rows; r++) {     /* the season just closed, kept */
+      const unsigned char* row = t + r * 20; int gd; pr2_row_gd(row, &gd);
+      pr2_put(p->reg, *(const uint32_t*)row, season, row[8], row[0x0f], gd);
+    }
+    pr2_write();
+    for (int q = safe; q < m; q++) {
+      int k = rcl_find(c, n, o[q].club);
+      if (k < 0) continue;
+      c[k].tier = p->tier;
+      logf("new year: regional -- %08x down by promedio (%ld.%03ld, %d season(s) to %d)", o[q].club, o[q].key / 1000, o[q].key % 1000, p->seasons, season);
+    }
+  }
+}
 static uint16_t rh_home(uint32_t club)
 {
   for (int i = 0; i < g_nrh; i++) if ((g_rh_club[i] >> 14) == (club >> 14)) return g_rh_dist[i];
@@ -1646,6 +2052,16 @@ static uint32_t rr_parent(uint32_t club)
   for (int i = 0; i < g_nrr; i++) if ((g_rr_club[i] >> 14) == (club >> 14)) return g_rr_parent[i];
   return 0;
 }
+/* lab 24/11/2026 (Peru, GUIA-PERU-FL27.md 3.2/3.3: a reserve may play one tier below its first team, the Liga 2 under the
+   Liga 1): the lowest tier number a reserve of a top-two first team may have -- Norway's 3 (default), Peru's 0 (none)
+   `jline fl26_join_rrtop <tier>` */
+static int g_rr_top2 = 3;
+__declspec(dllexport) int fl26_join_rrtop(const uint32_t* v, int n)
+{
+  if (v && n >= 1) g_rr_top2 = (int)v[0];
+  logf("regional pyramid: a reserve of a top-two first team plays tier %d or below", g_rr_top2);
+  return g_rr_top2;
+}
 /* the highest tier (smallest number) a reserve may play at, given its first team's tier next season; 0: no limit */
 static int rr_top(const rcl_t* c, int n, uint32_t club)
 {
@@ -1655,10 +2071,22 @@ static int rr_top(const rcl_t* c, int n, uint32_t club)
   if (j < 0) return 0;                          /* the first team plays outside the pyramid (none in Norway) */
   int pt = c[j].tier;
   int top = pt + 1;
-  if (pt <= 2 && top < 3) top = 3;
+  if (pt <= 2 && top < g_rr_top2) top = g_rr_top2;
   return top;
 }
 static int rg_count(const rcl_t* c, int n, int g) { int k = 0; for (int i = 0; i < n; i++) k += c[i].to == g; return k; }
+/* lab 28/11/2026: the pyramids of several countries share this mover (Uruguay, Paraguay, Argentina, Peru...): a club that changes tier
+   must stay in its own country's pyramid. The country is the league record's region (30 Uruguay, 31 Paraguay, 17 Argentina, 33 Peru...);
+   -1 when the record is not found (then no restriction). Before, "the emptiest league of the tier" took the whole world: a Uruguayan
+   Primera club fell into Paraguay's Intermedia and the Argentine B Metro's champion went up to it. */
+static int rg_region(int g)
+{
+  if (!g_rg_region_ok) { for (int k = 0; k < RG_MAX; k++) g_rg_region[k] = -2; g_rg_region_ok = 1; }
+  if (g < 0 || g >= RG_MAX) return -1;
+  if (g_rg_region[g] == -2) { unsigned char* rc = (unsigned char*)find_record(g_rg[g].reg); if (!rc) return -1; g_rg_region[g] = rec_region(rc); }   /* not cached when the record is missing */
+  return g_rg_region[g];
+}
+static int rg_same_pyramid(int a, int b) { int ra = rg_region(a), rb = rg_region(b); return ra < 0 || rb < 0 || ra == rb; }
 /* the league of tier t for a club arriving there: its own (it stays), its home district (t 5) or its area's group */
 static int rg_place(const rcl_t* c, int n, int i, int t)
 {
@@ -1689,8 +2117,18 @@ static int rg_place(const rcl_t* c, int n, int i, int t)
   for (int g = 0; g < g_nrg; g++) {
     if (g_rg[g].tier != t) continue;
     if (g_rg[g].reg == want && (!g_rg[g].size || rg_count(c, n, g) < g_rg[g].size)) return g;
+    if (!rg_same_pyramid(c[i].g, g)) continue;               /* another country's league */
     int k = rg_count(c, n, g);
     if (k < bestn) { bestn = k; best = g; }
+  }
+  if (best < 0) {                                            /* nothing of its country at that tier: the old way (any league) */
+    for (int g = 0; g < g_nrg; g++) {
+      if (g_rg[g].tier != t) continue;
+      int k = rg_count(c, n, g);
+      if (k < bestn) { bestn = k; best = g; }
+    }
+    if (best >= 0) logf("new year: regional -- WARNING %08x (league %u, region %d) has no league of tier %d in its own region: goes to league %u (region %d)",
+                        c[i].club, g_rg[c[i].g].reg, rg_region(c[i].g), t, g_rg[best].reg, rg_region(best));
   }
   return best;
 }
@@ -1739,7 +2177,12 @@ static void regional_exchange(const uint16_t* closed, int nclosed, unsigned char
     if (g_rg[i].flags & RGF_EXT) continue;                   /* a league of the game's: not on our list */
     for (int j = 0; j < nclosed; j++) in |= closed[j] == g_rg[i].reg;
     for (int j = 0; j < g_rg_nall && g_rg_all; j++) in |= g_rg_all[j] == g_rg[i].reg;
-    if (!in) return;                                         /* every league of the pyramid at once */
+    if (!in) {                                               /* every league of the pyramid at once */
+      /* 30/11/2026: said -- the 2027->2028 turn of a reloaded career moved nobody and the log had no line why */
+      static int said = 0;
+      if (said++ < 20) logf("new year: regional -- not yet: league %u of the pyramid is not closed in this pass (%d closed)", g_rg[i].reg, nclosed);
+      return;
+    }
   }
   HMODULE sw0 = GetModuleHandleA("fl26swiss.dll");
   seasonyr_fn syr = sw0 ? (seasonyr_fn)(void*)GetProcAddress(sw0, "fl26_swiss_season_year") : 0;
@@ -1758,8 +2201,17 @@ static void regional_exchange(const uint16_t* closed, int nclosed, unsigned char
   }
   /* lab 21/11/2026: once per season (the season just closed), not once per game session -- with the game left open,
      2027->2028 and 2028->2029 moved nobody (the flag of 2026->2027 still set) */
-  if (g_rg_done && g_rg_done == (season > 0 ? season : 1)) return;
+  if (g_rg_done && g_rg_done == (season > 0 ? season : 1)) {
+    static int said2 = 0;
+    if (said2++ < 6) logf("new year: regional -- season %d moved already in this session: nothing to do", season);
+    return;
+  }
   static rcl_t c[RCL_MAX]; int n = 0;
+  /* 30/11/2026: a league whose table is not a whole season freezes its own country only (its region): every club of
+     that country stays where it is, the other countries move. Before, it stopped the whole world (2029: Argentina's
+     Primera Nacional, 19 clubs after a club went down and up in one turn, held Paraguay, Peru, Uruguay... still) */
+  static uint8_t frz[RG_MAX]; int frz_reg[16], nfrz = 0;
+  memset(frz, 0, sizeof frz);
   /* the clubs and their ranks: each league's table (a whole season), its list as the fallback order */
   for (int g = 0; g < g_nrg; g++) {
     uint32_t t[CAL_MAXCLUBS], l[CAL_MAXCLUBS]; uint8_t pl[CAL_MAXCLUBS];
@@ -1774,6 +2226,10 @@ static void regional_exchange(const uint16_t* closed, int nclosed, unsigned char
       }
     }
     if ((m <= 0 || rg_all_pool(g_rg[g].reg)) && (g_rg[g].flags & RGF_EMPTY)) continue;
+    if (g_rg[g].flags & RGF_HOLD) {      /* lab 27/11/2026: a holding league: its clubs are in the pyramid by list order, no table to wait for */
+      for (int k = 0; k < m && n < RCL_MAX; k++) { c[n].club = l[k]; c[n].g = g; c[n].rank = k + 1; c[n].tier = g_rg[g].tier; c[n].to = -1; c[n].fresh = 0; n++; }
+      continue;
+    }
     if (rsleep_is(g_rg[g].reg)) { logf("new year: regional -- league %u asleep this season: its placeholders left out, it is filled", g_rg[g].reg); continue; }     /* lab 18/11/2026: the C's second group in 2027 (asleep, the reserve clubs) */
     if (m <= 0) { logf("new year: regional -- league %u has no clubs; left out (22/11: no longer stops the pyramid)", g_rg[g].reg); continue; }
     if (m == 1) {   /* lab 22/11/2026: a zone left with one club (the Regional's 190 in 2027) plays nobody -- it stays,
@@ -1783,11 +2239,28 @@ static void regional_exchange(const uint16_t* closed, int nclosed, unsigned char
       continue;
     }
     if (r < m || !cal_whole(pl, r)) {
-      logf("new year: regional -- league %u: its table is not a whole season (%d rows, %d listed); nobody moves", g_rg[g].reg, r, m);
-      return;
+      int rgn = rg_region(g);
+      logf("new year: regional -- league %u: its table is not a whole season (%d rows, %d listed); nobody moves in its country (region %d)", g_rg[g].reg, r, m, rgn);
+      if (rgn < 0) return;                                   /* no region known: the old way, nobody anywhere */
+      { int had = 0; for (int q = 0; q < nfrz; q++) had |= frz_reg[q] == rgn;   /* 02/12/2026: once per country -- the opening New Year of a career
+                                                                                 (every table empty) filled the 16 with Uruguay's region 30 and
+                                                                                 Argentina's 17 was never frozen: its clubs moved by list order */
+        if (!had && nfrz < 16) frz_reg[nfrz++] = rgn; }
+      for (int k = 0; k < m && n < RCL_MAX; k++)
+        if (rcl_find(c, n, l[k]) < 0) { c[n].club = l[k]; c[n].g = g; c[n].rank = k + 1; c[n].tier = g_rg[g].tier; c[n].to = -1; c[n].fresh = 0; n++; }
+      continue;
     }
     for (int k = 0; k < r && n < RCL_MAX; k++) {
       if (cpo_find(l, m, t[k]) < 0) continue;
+      int d = rcl_find(c, n, t[k]);
+      if (d >= 0) {   /* 30/11/2026: a club on two lists of the pyramid (2027: 02a7c098 in the LPF and the Primera Nacional): the
+                         league of the game's kept it by mistake (see rg_reapply), so it is counted in ours */
+        int theirs = (g_rg[c[d].g].flags & RGF_EXT) && !(g_rg[g].flags & RGF_EXT);
+        logf("new year: regional -- %08x is listed in league %u (place %d) and in league %u (place %d): kept in %u only",
+             t[k], g_rg[c[d].g].reg, c[d].rank, g_rg[g].reg, k + 1, theirs ? g_rg[g].reg : g_rg[c[d].g].reg);
+        if (theirs) { c[d].g = g; c[d].rank = k + 1; c[d].tier = g_rg[g].tier; }
+        continue;
+      }
       c[n].club = t[k]; c[n].g = g; c[n].rank = k + 1; c[n].tier = g_rg[g].tier; c[n].to = -1; c[n].fresh = 0; n++;
     }
     /* lab 18/11/2026: a club on the list with no table row (put in by another exchange) stays, last */
@@ -1796,6 +2269,8 @@ static void regional_exchange(const uint16_t* closed, int nclosed, unsigned char
         c[n].club = l[k]; c[n].g = g; c[n].rank = r + 1 + extra++; c[n].tier = g_rg[g].tier; c[n].to = -1; c[n].fresh = 0; n++;
       }
   }
+  for (int g = 0; g < g_nrg; g++)
+    for (int q = 0; q < nfrz; q++) if (rg_region(g) == frz_reg[q]) frz[g] = 1;
   /* lab 21/11/2026: done only now -- the opening New Year of a new career (tables empty) returned above and
      used to mark it done, so the real one at the end of 2026 was skipped and nobody moved */
   g_rg_done = season > 0 ? season : 1;
@@ -1815,6 +2290,7 @@ static void regional_exchange(const uint16_t* closed, int nclosed, unsigned char
       continue;
     }
     int left = g_rg[g].up;
+    for (int q = 0; q < g_nrpar; q++) if (g_rpar_reg[q] == g_rg[g].reg) left = (season & 1) ? g_rpar_odd[q] : g_rpar_even[q];   /* LAB-PAR-PARITY */
     for (int rank = 1; rank <= rows && left > 0; rank++)
       for (int i = 0; i < n; i++)
         if (c[i].g == g && c[i].rank == rank) {
@@ -1830,6 +2306,7 @@ static void regional_exchange(const uint16_t* closed, int nclosed, unsigned char
   tcupresy_fn resy = sw ? (tcupresy_fn)(void*)GetProcAddress(sw, "fl26_swiss_tcup_result_y") : 0;
   for (int k = 0; k < g_nrti; k++) {
     uint32_t w = 0, l = 0;
+    if (g_rti_par[k] && g_rti_par[k] != ((season & 1) ? 2 : 1)) continue;   /* LAB-PAR-PARITY */
     if (resy && season > 0 ? !resy(g_rti_reg[k], g_rti_tie[k], (uint32_t)season, &w, &l) : (!res || !res(g_rti_reg[k], g_rti_tie[k], &w, &l))) {
       logf("new year: regional -- tie %u/%u not decided (or no fl26swiss); its clubs keep their places", g_rti_reg[k], g_rti_tie[k]);
       continue;
@@ -1855,6 +2332,21 @@ static void regional_exchange(const uint16_t* closed, int nclosed, unsigned char
     }
     if (took < g_rl_n[k]) logf("new year: regional -- %u: %d of %u last place(s) found (%d rows)", g_rl_reg[k], took, g_rl_n[k], r);
   }
+  for (int k = 0; k < g_nrf; k++) {   /* lab 27/11/2026: a phase league's first places (fl26_join_rfirst) */
+    if ((g_rf_from[k] && season < g_rf_from[k]) || (g_rf_to[k] && season > g_rf_to[k])) continue;
+    uint32_t t[CAL_MAXCLUBS]; uint8_t pl[CAL_MAXCLUBS];
+    int r = cal_table(g_rf_reg[k], t, pl), took = 0;
+    for (int j = 0; j < r && took < g_rf_n[k]; j++) {
+      int i = rcl_find(c, n, t[j]);
+      if (i < 0) continue;
+      if (c[i].tier <= g_rf_tier[k]) continue;                  /* up already */
+      int par = rr_top(c, n, c[i].club);                         /* a reserve may not go above its first team's tier */
+      if (par && (int)g_rf_tier[k] < par) { logf("new year: regional -- %08x (place %d of %u) is a reserve: it stays", c[i].club, j + 1, g_rf_reg[k]); continue; }
+      c[i].tier = g_rf_tier[k]; took++;
+      logf("new year: regional -- %08x (place %d of %u) to tier %u", c[i].club, j + 1, g_rf_reg[k], g_rf_tier[k]);
+    }
+    if (took < g_rf_n[k]) logf("new year: regional -- %u: %d of %u first place(s) found (%d rows)", g_rf_reg[k], took, g_rf_n[k], r);
+  }
   for (int k = 0; k < g_nrlh; k++) {   /* lab 21/11/2026: the last of each region inside a zone (fl26_join_rlasth) */
     if ((g_rlh_from[k] && season < g_rlh_from[k]) || (g_rlh_to[k] && season > g_rlh_to[k])) continue;
     uint32_t t[CAL_MAXCLUBS]; uint8_t pl[CAL_MAXCLUBS];
@@ -1868,6 +2360,7 @@ static void regional_exchange(const uint16_t* closed, int nclosed, unsigned char
       logf("new year: regional -- %08x (place %d of %u, its region) to tier %u", c[i].club, j + 1, g_rlh_reg[k], g_rlh_tier[k]);
     }
   }
+  pr2_newyear(c, n, season, sw);   /* LAB-URU-PROM */
   if (g_prom_reg) {   /* lab 21/11/2026: the promedio (fl26_join_rprom) */
     uint32_t rows = 0; int kept = 0;
     const unsigned char* t = rg_rows(g_prom_reg, season, &rows, &kept);
@@ -1916,6 +2409,40 @@ static void regional_exchange(const uint16_t* closed, int nclosed, unsigned char
       if (took < g_rinv_n[k]) logf("new year: regional -- cup %u: %d of %u invitation(s) given (%d ranked)", g_rinv_reg[k], took, g_rinv_n[k], m);
     }
   }
+  static uint32_t kept_club[RKEPT_MAX]; static int kept_to[RKEPT_MAX];
+  for (int k = 0; k < g_nrk; k++) {   /* LAB-PAR-PARITY: the club a cup kept joins the dest league's tier */
+    kept_club[k] = 0; kept_to[k] = -1;
+    if (g_rk_par[k] && g_rk_par[k] != ((season & 1) ? 2 : 1)) continue;
+    typedef uint32_t (*kept_fn)(uint32_t, uint32_t);
+    kept_fn kf = sw ? (kept_fn)(void*)GetProcAddress(sw, "fl26_swiss_kept") : 0;
+    uint32_t kc = kf ? kf(g_rk_cup[k], g_rk_idx[k]) : 0;
+    if (kc) {   /* the league's club goes up, not its selection (fl26_join_rmap) */
+      for (int q = 0; q < g_nrmap; q++)
+        if (g_rmap_from[q] == (kc >> 14)) {
+          logf("new year: regional -- kept by cup %u place %d: selection %u -> its club %u", g_rk_cup[k], g_rk_idx[k], g_rmap_from[q], g_rmap_to[q]);
+          kc = g_rmap_to[q] << 14; break;
+        }
+    }
+    int gd = rg_of(g_rk_dest[k]);
+    if (!kc || gd < 0 || n >= RCL_MAX) { logf("new year: regional -- kept club %u/%u: none (cup %u)", g_rk_cup[k], g_rk_idx[k], g_rk_cup[k]); continue; }
+    uint32_t ph = canon_h(kc);
+    if (!ph) { logf("new year: regional -- kept club %08x has no team record", kc); continue; }
+    int ix = rcl_find(c, n, ph);
+    if (ix >= 0) { if (c[ix].tier > g_rg[gd].tier) c[ix].tier = g_rg[gd].tier; kept_club[k] = ph; continue; }
+    c[n].club = ph; c[n].g = gd; c[n].rank = 999; c[n].tier = g_rg[gd].tier; c[n].to = -1; c[n].fresh = 1; kept_to[k] = n; kept_club[k] = ph; n++;
+    logf("new year: regional -- %08x (kept by cup %u, place %d) to league %u", ph, g_rk_cup[k], g_rk_idx[k], g_rk_dest[k]);
+  }
+  /* 02/12/2026 (RGF_BACK): back to the home league of a lower tier, when not going up */
+  for (int i = 0; i < n; i++) {
+    if (!(g_rg[c[i].g].flags & RGF_BACK) || c[i].tier < g_rg[c[i].g].tier) continue;
+    uint16_t home = rh_home(c[i].club);
+    int ht = -1;
+    for (int g = 0; g < g_nrg; g++) if (g_rg[g].reg == home) ht = g_rg[g].tier;
+    if (home && ht > c[i].tier) {
+      logf("new year: regional -- %08x back from %u to its home league %u (tier %d)", c[i].club, g_rg[c[i].g].reg, home, ht);
+      c[i].tier = ht;
+    }
+  }
   /* a reserve with its first team at its tier or below goes down below it */
   for (int pass = 0; pass < 4; pass++)
     for (int i = 0; i < n; i++) {
@@ -1925,19 +2452,52 @@ static void regional_exchange(const uint16_t* closed, int nclosed, unsigned char
         c[i].tier = top;
       }
     }
-  /* the fixed-size tiers at their size: an extra club up from below / the worst-placed down */
-  int maxt = 0; for (int g = 0; g < g_nrg; g++) if (g_rg[g].tier > maxt) maxt = g_rg[g].tier;
+  /* the fixed-size tiers at their size: an extra club up from below / the worst-placed down.
+     30/11/2026: country by country (region). The CONMEBOL pyramid holds Peru, Chile, Colombia, Ecuador, Bolivia... under one
+     tier numbering, and the tier was summed over all of them: one free-size league anywhere at that tier (a Bolivian
+     department at 2, an Ecuadorian province at 3) switched the rule off for every country, so Peru's Liga 3 groups, Chile's
+     Tercera B and the BetPlay B lost a club each season and nobody came up to fill them. */
+  int regs[64], nregs = 0;
+  for (int g = 0; g < g_nrg; g++) {
+    int R = rg_region(g), seen = 0;
+    for (int q = 0; q < nregs; q++) seen |= regs[q] == R;
+    if (!seen && nregs < 64) regs[nregs++] = R;
+  }
+#define IN_R(g) (rg_region(g) == R)
+  for (int ri = 0; ri < nregs; ri++) {
+  int R = regs[ri], frozen = 0;
+  for (int q = 0; q < nfrz; q++) frozen |= frz_reg[q] == R;
+  if (frozen) continue;                      /* its clubs stay where they are */
+  int maxt = 0; for (int g = 0; g < g_nrg; g++) if (IN_R(g) && g_rg[g].tier > maxt) maxt = g_rg[g].tier;
   for (int t = 1; t <= maxt; t++) {          /* lab 18/11/2026: the bottom tier too (the Serie D, filled from the reserve list) */
-    int size = 0, fixed = 1;
-    for (int g = 0; g < g_nrg; g++) if (g_rg[g].tier == t) { if (!g_rg[g].size) fixed = 0; size += g_rg[g].size; }
-    if (!fixed) continue;
+    int size = 0, fixed = 1, any_t = 0;
+    for (int g = 0; g < g_nrg; g++) if (IN_R(g) && g_rg[g].tier == t) { any_t = 1; if (!g_rg[g].size) fixed = 0; size += g_rg[g].size; }
+    if (!fixed || !any_t) continue;
     for (int guard = 0; guard < 32; guard++) {
-      int have = 0; for (int i = 0; i < n; i++) have += c[i].tier == t;
+      int have = 0; for (int i = 0; i < n; i++) have += c[i].tier == t && IN_R(c[i].g);
       if (have == size) break;
       int pick = -1;
       if (have < size) {          /* the best placed of the tier below staying there, allowed at t */
+        {   /* lab 24/11/2026 (Peru: the 3rd of the accumulated table goes up in place of a reserve; the Liga 3 completed with the
+               Nacional's next best): first the cup's campaign order (fl26_join_rfill), a club of the tier below, allowed at t */
+          HMODULE swf = GetModuleHandleA("fl26swiss.dll");
+          tcuprank_fn rankf = swf ? (tcuprank_fn)(void*)GetProcAddress(swf, "fl26_swiss_tcup_rank") : 0;
+          for (int q = 0; q < g_nrfill && pick < 0 && rankf; q++) {
+            if (g_rfill_tier[q] != t) continue;
+            uint32_t lst[256]; int m = rankf(g_rfill_reg[q], lst, 256);
+            for (int j = 0; j < m && pick < 0; j++) {
+              int i = rcl_find(c, n, lst[j]);
+              if (i < 0 || c[i].tier != t + 1 || g_rg[c[i].g].tier != t + 1 || !IN_R(c[i].g)) continue;
+              int top = rr_top(c, n, c[i].club);
+              if (top && t < top) continue;
+              pick = i;
+              logf("new year: regional -- region %d tier %d short of %d: %08x by the campaign of cup %u (place %d)", R, t, size, c[i].club, g_rfill_reg[q], j + 1);
+            }
+          }
+        }
+        if (pick < 0)
         for (int i = 0; i < n; i++)
-          if (c[i].tier == t + 1 && g_rg[c[i].g].tier == t + 1) {
+          if (c[i].tier == t + 1 && g_rg[c[i].g].tier == t + 1 && IN_R(c[i].g)) {
             int top = rr_top(c, n, c[i].club);
             if (top && t < top) continue;
             if (pick < 0 || c[i].rank < c[pick].rank) pick = i;
@@ -1948,30 +2508,86 @@ static void regional_exchange(const uint16_t* closed, int nclosed, unsigned char
             if (rcl_find(c, n, g_rpool[q]) >= 0) continue;
             uint32_t ph = canon_h(g_rpool[q]);
             if (!ph) { logf("new year: regional -- reserve club %08x is not in this career (no team record); passed over", g_rpool[q]); continue; }
-            int g0 = -1; for (int g = 0; g < g_nrg; g++) if (g_rg[g].tier == t) { g0 = g; break; }
+            int g0 = -1; for (int g = 0; g < g_nrg; g++) if (g_rg[g].tier == t && IN_R(g)) { g0 = g; break; }
             if (g0 < 0) break;
             c[n].club = ph; c[n].g = g0; c[n].rank = 999; c[n].tier = t; c[n].to = -1; c[n].fresh = 1; n++;
-            logf("new year: regional -- tier %d short of %d: %08x from the reserve list", t, size, ph);
+            logf("new year: regional -- region %d tier %d short of %d: %08x from the reserve list", R, t, size, ph);
             any = 1; break;
           }
           if (!any) break;
           continue;
         }
         c[pick].tier = t;
-        logf("new year: regional -- tier %d short of %d: %08x (place %d) goes up as well", t, size, c[pick].club, c[pick].rank);
+        logf("new year: regional -- region %d tier %d short of %d: %08x (place %d) goes up as well", R, t, size, c[pick].club, c[pick].rank);
       } else {                    /* the worst placed staying at t */
         if (t == maxt) break;     /* lab 18/11/2026: nothing below the bottom tier to send it to */
         for (int i = 0; i < n; i++)
-          if (c[i].tier == t && g_rg[c[i].g].tier == t && (pick < 0 || c[i].rank > c[pick].rank)) pick = i;
+          if (c[i].tier == t && g_rg[c[i].g].tier == t && IN_R(c[i].g) && (pick < 0 || c[i].rank > c[pick].rank)) pick = i;
         if (pick < 0) break;
         c[pick].tier = t + 1;
-        logf("new year: regional -- tier %d over %d: %08x (place %d) goes down as well", t, size, c[pick].club, c[pick].rank);
+        logf("new year: regional -- region %d tier %d over %d: %08x (place %d) goes down as well", R, t, size, c[pick].club, c[pick].rank);
       }
     }
   }
+  }
+#undef IN_R
   /* the leagues: the stayers first, then the movers by their home */
   for (int i = 0; i < n; i++) if (c[i].tier == g_rg[c[i].g].tier && !c[i].fresh && !(g_rg[c[i].g].flags & RGF_HOME)) c[i].to = c[i].g;
   for (int i = 0; i < n; i++) if (c[i].to < 0) c[i].to = rg_place(c, n, i, c[i].tier);
+  /* 29/11/2026: a league set at its most (fl26_join_rcap): the worst placed of its stayers out */
+  static uint32_t cap_out[64]; static uint16_t cap_dest[64]; int ncap_out = 0;
+  for (int q = 0; q < g_nrcap; q++) {
+    int in_g[RCAP_K], kk = 0;
+    for (int j = 0; j < g_rcap_k[q]; j++) { int g = rg_of(g_rcap_reg[q][j]); if (g >= 0) in_g[kk++] = g; }
+    if (!kk) continue;
+    for (int guard = 0; guard < 32; guard++) {
+      int have = 0, pick = -1;
+      for (int i = 0; i < n; i++) {
+        int to_in = 0, from_in = 0;
+        for (int j = 0; j < kk; j++) { to_in |= c[i].to == in_g[j]; from_in |= c[i].g == in_g[j]; }
+        if (!to_in) continue;
+        have++;
+        if (from_in && !c[i].fresh && (pick < 0 || c[i].rank > c[pick].rank)) pick = i;
+      }
+      if (have <= g_rcap_max[q] || pick < 0) break;
+      uint16_t dest = 0;
+      for (int o = 0; o < g_nrco && !dest; o++) if (g_rco_team[o] == (c[pick].club >> 14)) dest = g_rco_reg[o];
+      int gdest = dest ? rg_of(dest) : -1;
+      if (gdest >= 0 && rg_same_pyramid(c[pick].g, gdest)) {   /* a league of the pyramid: its department's Pre Copa */
+        c[pick].tier = g_rg[gdest].tier; c[pick].to = gdest;
+        logf("new year: regional -- %u.. over its most (%d of %d): %08x (place %d of %u) leaves, to its league %u",
+             g_rcap_reg[q][0], have, g_rcap_max[q], c[pick].club, c[pick].rank, g_rg[c[pick].g].reg, dest);
+      } else if (dest && ncap_out < 64) {
+        c[pick].to = -1;                                       /* on no list of the pyramid; its own list below */
+        cap_out[ncap_out] = c[pick].club; cap_dest[ncap_out] = dest; ncap_out++;
+        logf("new year: regional -- %u.. over its most (%d of %d): %08x (place %d of %u) leaves, back to league %u",
+             g_rcap_reg[q][0], have, g_rcap_max[q], c[pick].club, c[pick].rank, g_rg[c[pick].g].reg, dest);
+      } else {
+        c[pick].tier = g_rcap_tier[q];
+        int to = rg_place(c, n, pick, c[pick].tier);
+        logf("new year: regional -- %u.. over its most (%d of %d): %08x (place %d of %u) leaves, to tier %d (league %u)",
+             g_rcap_reg[q][0], have, g_rcap_max[q], c[pick].club, c[pick].rank, g_rg[c[pick].g].reg, c[pick].tier, to >= 0 ? g_rg[to].reg : 0);
+        if (to < 0) { c[pick].tier = g_rg[c[pick].g].tier; break; }    /* nowhere to go: it stays */
+        c[pick].to = to;
+      }
+    }
+    /* and short of it: the best placed of tier <tier> (the Pre Copa) staying there comes in, like a club that enrols -- to the
+       set's league with fewest clubs (the zones are evened below) */
+    for (int guard = 0; guard < 32; guard++) {
+      int have = 0, pick = -1;
+      for (int i = 0; i < n; i++) for (int j = 0; j < kk; j++) if (c[i].to == in_g[j]) { have++; break; }
+      if (have >= g_rcap_max[q]) break;
+      for (int i = 0; i < n; i++)
+        if (c[i].to >= 0 && g_rg[c[i].to].tier == g_rcap_tier[q] && c[i].to == c[i].g && rg_same_pyramid(c[i].g, in_g[0])
+            && (pick < 0 || c[i].rank < c[pick].rank)) pick = i;
+      if (pick < 0) { logf("new year: regional -- %u.. short of its most (%d of %d): nobody at tier %d to come in", g_rcap_reg[q][0], have, g_rcap_max[q], g_rcap_tier[q]); break; }
+      int lo = in_g[0];
+      for (int j = 1; j < kk; j++) if (rg_count(c, n, in_g[j]) < rg_count(c, n, lo)) lo = in_g[j];
+      logf("new year: regional -- %u.. short of its most (%d of %d): %08x (place %d of %u) comes in, to league %u",
+           g_rcap_reg[q][0], have, g_rcap_max[q], c[pick].club, c[pick].rank, g_rg[c[pick].g].reg, g_rg[lo].reg);
+      c[pick].tier = g_rg[lo].tier; c[pick].to = lo;
+    }
+  }
   rz_balance(c, n);   /* lab 22/11/2026: the zones of a set split again in even parts */
   /* a fixed group over its size passes its newest arrivals to the group of its tier with fewest clubs */
   for (int g = 0; g < g_nrg; g++) {
@@ -1982,10 +2598,20 @@ static void regional_exchange(const uint16_t* closed, int nclosed, unsigned char
       if (mv < 0) break;
       int best = -1, bestn = 1 << 30;
       for (int h = 0; h < g_nrg; h++)
-        if (h != g && g_rg[h].tier == g_rg[g].tier) { int k = rg_count(c, n, h); if (k < bestn) { bestn = k; best = h; } }
+        if (h != g && g_rg[h].tier == g_rg[g].tier && rg_same_pyramid(g, h)) { int k = rg_count(c, n, h); if (k < bestn) { bestn = k; best = h; } }
       if (best < 0) break;
       c[mv].to = best;
     }
+  }
+  /* 30/11/2026: a frozen country (a table not a whole season): its clubs back where they were, nobody new on its lists */
+  if (nfrz) {
+    int back = 0, out = 0;
+    for (int i = 0; i < n; i++) {
+      if (frz[c[i].g] && !c[i].fresh) { if (c[i].to != c[i].g) back++; c[i].to = c[i].g; }
+      else if (c[i].to >= 0 && frz[c[i].to]) { c[i].to = c[i].fresh ? -1 : c[i].g; out++; }
+    }
+    int nl = 0; for (int g = 0; g < g_nrg; g++) nl += frz[g];
+    logf("new year: regional -- %d league(s) frozen with their country: %d move(s) undone, %d club(s) kept out of them", nl, back, out);
   }
   /* write: every league's new list; a mover's slot byte */
   clubrec_fn club = (clubrec_fn)(uintptr_t)(g_base + CLUBREC_RVA);
@@ -2012,6 +2638,30 @@ static void regional_exchange(const uint16_t* closed, int nclosed, unsigned char
     ((setclubs_fn)(uintptr_t)(g_base + SETCLUBS_RVA))(g_rg[g].reg, &va, 1);
     g_rgl_n[g] = m; memcpy(g_rgl_cl[g], lst, sizeof(uint32_t) * (size_t)m);
   }
+  for (int k = 0; k < g_nrk; k++) {   /* LAB-PAR-PARITY: the kept club leaves the leagues of no season it was listed in */
+    if (!kept_club[k]) continue;
+    for (int e = 0; e < g_rk_nex[k]; e++) {
+      uint32_t lst[CAL_MAXCLUBS]; int m0 = cal_list(g_rk_ex[k][e], lst), m = 0;
+      for (int i = 0; i < m0; i++) if (!cpo_same(lst[i], kept_club[k])) lst[m++] = lst[i];
+      if (m == m0) continue;
+      vec32_t va = { lst, lst + m, lst + CAL_MAXCLUBS };
+      ((setclubs_fn)(uintptr_t)(g_base + SETCLUBS_RVA))(g_rk_ex[k][e], &va, 1);
+      logf("new year: regional -- %08x leaves league %u (%d clubs left)", kept_club[k], g_rk_ex[k][e], m);
+    }
+  }
+  for (int k = 0; k < ncap_out; k++) {   /* 29/11/2026: the clubs a league set at its most left out, back to their own lists */
+    uint32_t lst[CAL_MAXCLUBS]; int m = cal_list(cap_dest[k], lst), there = 0;
+    if (m < 0) m = 0;
+    for (int i = 0; i < m; i++) there |= cpo_same(lst[i], cap_out[k]);
+    if (there || m >= CAL_MAXCLUBS) continue;
+    unsigned char* r0 = m ? club(blk, lst[0]) : 0;
+    lst[m++] = cap_out[k];
+    vec32_t va = { lst, lst + m, lst + CAL_MAXCLUBS };
+    ((setclubs_fn)(uintptr_t)(g_base + SETCLUBS_RVA))(cap_dest[k], &va, 1);
+    unsigned char* rc = club(blk, cap_out[k]);
+    if (rc && r0) lay_set_slot(rc, (uint8_t)lay_slot(r0));
+    logf("new year: regional -- %08x back in league %u (%d clubs)", cap_out[k], cap_dest[k], m);
+  }
   g_rgl_on = 1;
   logf("new year: regional pyramid -- %d club(s), %d moved, %d league(s) written", n, moved, g_nrg);
   g_rgl_season = season;
@@ -2037,8 +2687,11 @@ static void rg_reapply(uint16_t cid)
 {
   if (!g_rgl_on) return;
   for (int g = 0; g < g_nrg; g++) {
-    if (g_rg[g].reg != cid || (g_rg[g].flags & RGF_EXT)) continue;
-    rg_shape(g, g_rgl_season, "door");
+    if (g_rg[g].reg != cid) continue;
+    /* 30/11/2026: a league of the game's (RGF_EXT: the LPF 30, Chile's 67, Colombia's 168) is rebuilt by the game from its own
+       list at its season start: the clubs the mover sent down stayed on it as well (2028: 05d70133 in 67 and in 480, the Copa
+       Chile's field two short and a match with no club, 0x141333485). Its list is the mover's again, as ours are. */
+    if (!(g_rg[g].flags & RGF_EXT)) rg_shape(g, g_rgl_season, "door");
     uint32_t now[CAL_MAXCLUBS]; int m = cal_list(cid, now), same = m == g_rgl_n[g];
     for (int i = 0; same && i < m; i++) same = cpo_find(g_rgl_cl[g], g_rgl_n[g], now[i]) >= 0;
     if (same) return;
@@ -2056,8 +2709,8 @@ static void rg_reapply(uint16_t cid)
    last quadrangulares are taken out at the next refusal (New Year, day 41).
      jline fl26_join_rlate <reg> <n> <team ids x n> [<reg> <n> <ids> ...]
      fl26_join_late_open(reg): the next door call for reg says yes (fl26swiss calls register_all right after) */
-#define RLATE_MAX 8
-#define RLATE_CL 16   /* lab 21/11/2026: the Federal A's phases hold 9-10 placeholders */
+#define RLATE_MAX 48
+#define RLATE_CL 24   /* lab 25/11/2026: the Uruguayan C Torneo Final holds 18 placeholders (was 16) */
 static uint16_t g_rlate[RLATE_MAX]; static uint32_t g_rlate_cl[RLATE_MAX][RLATE_CL]; static int g_rlate_n[RLATE_MAX];
 static uint8_t g_rlate_open[RLATE_MAX]; static int g_nrlate = 0;
 __declspec(dllexport) int fl26_join_rlate(const uint32_t* v, int n)
@@ -2149,6 +2802,7 @@ __declspec(dllexport) int fl26_join_rsleep(const uint32_t* v, int n)
 }
 static int rsleep_is(uint16_t cid)
 {
+  for (int g = 0; g < g_nrg; g++) if (g_rg[g].reg == cid && (g_rg[g].flags & RGF_HOLD)) return 1;   /* lab 27/11/2026: a holding league never opens */
   int k = -1;
   for (int j = 0; j < g_nrsl; j++) if (g_rsl[j] == cid) k = j;
   if (k < 0) return 0;

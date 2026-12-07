@@ -8,7 +8,7 @@ round in the game; the zones' rounds are on Saturdays)."""
 import json, os, re, unicodedata
 
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
-PN, PNB, PC, PCB = "Primera Nacional", "Primera Nacional Zona B", "Primera C", "Primera C Zona B"
+PN, PNB, PC, PCB = "Primera Nacional", "Primera Nacional Zona B", "Primera C (ARG)", "Primera C (ARG) Zona B"
 C_RIVALS = {
     "Argentino de Rosario": ["Yupanqui", "Atlas", "Central Córdoba"],
     "Berazategui": ["Central Córdoba", "Fénix", "Atlas"],

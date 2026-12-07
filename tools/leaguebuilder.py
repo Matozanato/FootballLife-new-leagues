@@ -321,6 +321,7 @@ leagues' European places. on() makes it the live world: the one active _FL26
 cpk.root in sider.ini (siderroot.py) and the world file copied to modules\. check() reads
 sider.log after a start and says, module by module, whether the world file was taken.
 """
+import importlib
 import bigjson
 import contextlib, copy, glob, io, json, os, re, shutil, struct, sys, time
 
@@ -660,11 +661,11 @@ LIBQ_ROOM = 6                             # Libertadores qualifying: 8 places, f
 # F3: the game's native Libertadores qualifying regulation 8 -> 4 winners.
 LIBQ_NAME, LIBQ_CODE = "Pre-Libertadores", "FL_LIBQ"
 GAME_LIBERTADORES = 5          # the game's Copa Libertadores (Competition.bin): its emblem is emb_0005
-LIBQ_P1 = {"fill": 2, "days": [6, 13]}
-# B227 (antonimus, 24.10.): phase 2 was on 20 and 27, two of the days the exe ships for Copa Chile and
-# Copa do Brasil (16 20 23 27 31 37 44 ..., cupdays_lines), so a Chilean club in it had both on one day.
-# 18 and 25 are two days from each of them; 6 and 13 come before the cups start.
-LIBQ_P2 = {"fill": 14, "days": [18, 25]}
+# The real calendar (CONMEBOL 2026 base dates, Wednesdays): F1 4/11 Feb, F2 18/25 Feb, the native F3
+# 4/11 Mar (fl26swiss moves reg 8/9/10 to the real days in a modern CONMEBOL world). F2 is filled
+# the day after F1's second leg.
+LIBQ_P1 = {"fill": 2, "days": [34, 41]}
+LIBQ_P2 = {"fill": 42, "days": [48, 55]}
 LIB_QUAL = 8
 LIB_ROOM = 8                              # Libertadores group stage: the pool clubs (73) ours replace, 8 (GitHub #127)
 SEASONS = ("august", "calendar")           # a new country's season: August-May, February-December
@@ -828,10 +829,12 @@ PRESEASON_DAYS = [186, 189, 192, 195, 198, 201, 205]
 CAF_SUPER_DAYS = [187, 190, 193, 196, 199, 202, 207]
 CAF_CL, CAF_CC = 6, 7                    # fl26world.CCUPS numbers of the two cups it takes
 SUDAM = 9                                # fl26world.CCUPS number of Copa Sudamericana
-# the national first stage: 40, not 44 -- 44 is a Copa Chile / Copa do Brasil day too (B227); 40 is three
-# days from 37 and four from 44, and not the Libertadores phase 3 day 41
-SAM_FIRST_FILL, SAM_FIRST_DAY = 36, 40
-SAM_GROUP_FILL = 49                      # draw groups just after the national first stage
+# the national first stage: Tuesday 3 Mar (real 2026: 3-5 Mar). Filled after the Libertadores F2 (42), as
+# #146 had it (F2 on 14, this on 36): a club the Libertadores takes first is skipped here -- filled before
+# it, three first-stage winners also had a Libertadores place and the groups never started (2026-10-15)
+SAM_FIRST_FILL, SAM_FIRST_DAY = 45, 61
+SAM_GROUP_FILL = 70                      # groups drawn after the first stage and the Libertadores F3 (its four
+                                         # losers come in): F3's second leg is Wednesday 11 Mar (69)
 SAM_FIRST_TIES = 16                      # 32 clubs -> 16 national one-match ties
 SAM_FIRST_NAME, SAM_FIRST_CODE = "Copa Sudamericana", "FL_SUDA1"
 SAM_LIB_LOSERS = 4
@@ -843,7 +846,7 @@ SAM_SUPER_DAYS = (49, 50, 51, 52, 53, 54, 55)  # field of two uses the last: 24 
 # group thirds, two legs. Its eight winners join the eight Suda group winners
 # in the round of 16.
 SPO_NAME, SPO_CODE = "Copa Sudamericana", "FL_SUDAPO"
-SPO_FILL, SPO_DAYS = 140, (146, 153)
+SPO_FILL, SPO_DAYS = 148, (202, 209)    # real 2026: 22/29 Jul; filled when both group stages are done (147)
 LIB_GROUPS = 9
 LEAGUE_CUP_SIZES = (16, 8, 4)
 # A league cup's clubs past its 16, 8 or 4 play a pre-round first: the last 2x places of the
@@ -980,6 +983,7 @@ def id_mask_clash(have):
 # a club from the NewLife Database (the league's "newlife": {"clubs": [id, ...]}, which Mod
 # Studio's NewLife page writes) keeps its NewLife id, one id in every mod that uses the database;
 # kits for them are named <id & 0x23fff>_SDN_ (mkkits.kit_key)
+COUNTRY_RULES = ("argentina", "peru", "uruguai", "paraguai", "venezuela", "bolivia", "colombia", "equador", "chile", "conmebol")   # a recipe's "country_rules": a country's own rules (tools/<name>)
 NEWLIFE_TEAMS = (98304, 114687)
 MARK = "fl26world.txt"                   # a folder holding one was built by this; nothing else is replaced
 
@@ -3783,6 +3787,13 @@ def plan(recipe, base, prev=None):
                     raise BuildError("%s: division %d -- the rank field stops at 7" % (name, p["tier"]))
             else:
                 key = fid
+                # 30/11/2026: an exhibition league of a country whose leagues all hang below a league of the game (Argentina: the
+                # Liga Profesional, region 17) takes that region -- a region of its own (35) made Argentina's competitions show the
+                # exhibition leagues only (the Ligas Santafesinas)
+                if p["exhibition"] and key not in country_region:
+                    kin = next((q["region"] for q in out if q.get("country") == fid and q.get("region") is not None), None)
+                    if kin is not None:
+                        country_region[key] = kin
                 if key not in country_region:
                     reg = next((r for r in range(REGION_FIRST, REGION_LAST + 1) if r not in used_region), None)
                     if reg is None:
@@ -7191,6 +7202,14 @@ def build(pl, base, game, replace=False, log=print):
     import lbplayers
     lbplayers.SQUAD = SQUAD                # a new club's places: the squads Build makes
     log("  squads: filling them (a big world takes some minutes)")   # 0.2.4: the window says where Build is
+    if "conmebol" in ((pl.get("settings") or {}).get("country_rules") or []):
+        # 28.11.2026 (tools/conmebol/squads.py): the collector's real squads and made-up ones for the new clubs that have none, before the placeholders
+        try:
+            from conmebol import squads as _cm_squads
+            clubs["players"] = pl["players"] = pl.get("players") or {}
+            _cm_squads.fill(clubs, base, log)
+        except ImportError as e:
+            log("  conmebol squads not made (%s)" % e)
     try:
         filled = dict(clubs, players=lbplayers.fill_newlife(clubs, base, log))   # the plan kept as it was
         filled["players"] = lbplayers.fill_tiers(filled, base, log)
@@ -7601,11 +7620,10 @@ def build(pl, base, game, replace=False, log=print):
     # 23.11.2026: a country's own rules, on the tables and the world file just written (tools/argentina: the
     # Argentine pyramid's knockouts, phases and New Year mover, its cups, Competition Info's and Select Team's levels)
     for rules in (pl.get("settings") or {}).get("country_rules") or []:
-        if rules == "argentina":
-            import argentina
-            argentina.apply(pl, tmp, base, log)
+        if rules in COUNTRY_RULES:   # tools/<rules>/__init__.py: apply(pl, root, base, log)
+            importlib.import_module(rules).apply(pl, tmp, base, log)
         else:
-            raise BuildError("country_rules: %r -- the rules known are argentina" % (rules,))
+            raise BuildError("country_rules: %r -- the rules known are %s" % (rules, ", ".join(COUNTRY_RULES)))
     pl.pop("prev_club_keys", None), pl.pop("id_spent", None)
     json.dump(pl, open(os.path.join(tmp, "leaguebuilder-plan.json"), "w", encoding="utf-8"), indent=1)
 
@@ -7613,6 +7631,14 @@ def build(pl, base, game, replace=False, log=print):
     gone = set()                          # pictures whose source is not on this PC (have_picture)
     known = {}                            # the pictures copied from the last Build (drawn_before)
     pictures(pl, tmp, base, log, game, gone, out if os.path.isdir(out) else None, known)
+    try:                                  # 02/12/2026: the country rules' real emblems over the drawn ones (argentina/emblems.replay)
+        from argentina import emblems as _emb
+        _emb.replay(tmp, log)
+    except ImportError:
+        pass
+    if "conmebol" in ((pl.get("settings") or {}).get("country_rules") or []):   # 04/12/2026: the real club crests last --
+        from conmebol import crests as _crests                                   # pictures() drew 3197 placeholders over the 1011 found (v25)
+        _crests.apply(pl, tmp, base, log)
     lap("pictures and kits")
     region_modules(pl, tmp, game, log)
     mp_column(tmp, game, log)
@@ -7802,6 +7828,14 @@ def _code_stamp():
         if f.endswith(".py"):
             with open(os.path.join(here, f), "rb") as fh:
                 h.update(f.encode() + fh.read())
+    # 30/11/2026: the country rules too (tools/<country>/*.py, COUNTRY_RULES): a change in one of them was taken for "only pictures
+    # changed" and the Build left the world as it was
+    for d in COUNTRY_RULES:
+        sub = os.path.join(here, d)
+        for f in sorted(os.listdir(sub)) if os.path.isdir(sub) else []:
+            if f.endswith(".py"):
+                with open(os.path.join(sub, f), "rb") as fh:
+                    h.update((d + "/" + f).encode() + fh.read())
     return h.hexdigest()
 
 
@@ -8285,6 +8319,7 @@ def sudamericana_playoffs(pl, root, db, log=print):
     except SystemExit as e:
         raise BuildError("Sudamericana play-off: %s" % e)
 
+    pl["spo_cid"] = cid                  # pictures(): the Sudamericana's emblem for it
     entry = []
     for k in range(8):
         entry += [(LIB_GROUPS + 1024 * (8 - k), 3),

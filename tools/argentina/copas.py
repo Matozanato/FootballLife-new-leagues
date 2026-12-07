@@ -1,5 +1,5 @@
 """(23/11/2026, the user: "participants and matches at the start of the season, as the game's other cups"): every
-cup is filled on 03/01 -- its clubs are known by then (the 2026 real ones; then last year's titles and table, and this
+cup is filled on 02/01 (01/12/2026, the user: day 1 or 2) -- its clubs are known by then (the 2026 real ones; then last year's titles and table, and this
 season's leagues after the New Year) -- so Competition Info shows its clubs and ties from the season's start.
 
 Argentina's cups on Mod Studio 0.4.0 (lab, 23/11/2026; GUIA-ARGENTINA-FL27.md 3.8-3.9, D2): fl26swiss tcups.
@@ -26,8 +26,8 @@ Argentina's cups on Mod Studio 0.4.0 (lab, 23/11/2026; GUIA-ARGENTINA-FL27.md 3.
 """
 
 PN, PNB = "Primera Nacional", "Primera Nacional Zona B"
-BM = "Primera B Metropolitana"
-PC, PCB = "Primera C", "Primera C Zona B"
+BM = "Primera B Metropolitana (ARG)"
+PC, PCB = "Primera C (ARG)", "Primera C (ARG) Zona B"
 FA1, FA2, FA3, FA4 = "Torneo Federal A", "Torneo Federal A Zona 2", "Torneo Federal A Zona 3", "Torneo Federal A Zona 4"
 
 
@@ -54,7 +54,7 @@ def _copa():
         first += n
         n //= 2
     assert len(ties) == 63
-    return dict(code="CA", name="Copa Argentina", host="LPF", own=(49, 59), y1=(2026, CA_2026), et=False, pens=True, tier=1, fill="01-03",
+    return dict(code="CA", name="Copa Argentina", host="LPF", own=(49, 59), y1=(2026, CA_2026), et=False, pens=True, tier=1, fill="01-02",
                 rounds=[(1, 0, "01-28", None), (1, 0, "04-08", None), (1, 0, "07-15", None), (1, 0, "09-09", None),
                         (1, 0, "10-14", None), (1, 0, "12-02", None)],
                 names=["32avos de final", "16avos de final", "Oitavas de final", "Quartas de final", "Semifinais",
@@ -88,13 +88,13 @@ CA_2026 = [("CA San Lorenzo", "Deportivo Rincón"), ("CA Huracán", "Olimpo"), (
 
 CUPS = [
     _copa(),
-    dict(code="SA", name="Supercopa Argentina", host="LPF", own=(79, 92), et=True, pens=True, tier=1, fill="01-03", item="Final",
+    dict(code="SA", name="Supercopa Argentina", host="LPF", own=(79, 92), et=True, pens=True, tier=1, fill="01-02", item="Final",
          y1=(2026, [("Independiente Rivadavia", "Estudiantes de la Plata")]), rounds=[(1, 0, "11-12", None)], names=["Final"],
          ties=[(0, Kept("CA", 0), Alt(W(0, "LPF-TC")))], rtie=[]),
-    dict(code="SI", name="Supercopa Internacional", host="LPF", own=True, logo="supercopa_internacional.png", et=True, pens=True, tier=1, fill="01-03", item="Final",
+    dict(code="SI", name="Supercopa Internacional", host="LPF", own=True, logo="supercopa_internacional.png", et=True, pens=True, tier=1, fill="01-02", item="Final",
          y1=(2026, [("Estudiantes de la Plata", "CA Rosario Central")]), rounds=[(1, 0, "09-26", None)], names=["Final"],
          ties=[(0, W(0, "LPF-TC"), ("prev", "LPF", 1))], rtie=[]),
-    dict(code="RC", name="Recopa de Campeones", host="LPF", own=True, logo="recopa_de_campeones.png", et=False, pens=True, tier=1, fill="01-03", item="Jogos",
+    dict(code="RC", name="Recopa de Campeones", host="LPF", own=True, logo="recopa_ai.png", et=False, pens=True, tier=1, fill="01-02", item="Jogos",
          start=2027, flags=4, rounds=[(1, 0, "02-25", None), (1, 0, "03-11", None), (1, 0, "04-01", None)],
          names=["1º jogo", "2º jogo", "3º jogo"],
          ties=[(0, ("cond", 4, 0), ("cond", 5, 0)), (1, ("cond", 6, 0), Ls(0)), (2, ("cond", 6, 0), W(0))],
