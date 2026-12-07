@@ -387,6 +387,64 @@ def world_crest(wdir, tid):
     return p if os.path.isfile(p) else None
 
 
+# B591/B597 (07.12.2026): a Build of the editable GigaPack took 19 minutes on our test PC and 110 on
+# sunde's, and the log said where only on the window, with no time beside it -- gone when the window
+# closed. Each background run (Build, Switch on, Export ...) now also writes its lines, each with the
+# minutes and seconds since it started, to %APPDATA%\FL26ModStudio\last-run.log; the run before it is
+# kept as last-run.prev.log. A file Mod Studio cannot write changes nothing else.
+RUN_LOG = "last-run.log"
+
+
+def run_log_path():
+    from ..app import APPDIR
+    return os.path.join(APPDIR, RUN_LOG)
+
+
+def run_log_open(what):
+    """the file of this run's log, its first line the date, the version and what runs; None when
+    it cannot be written"""
+    import time
+    from .. import VERSION
+    path = run_log_path()
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        if os.path.exists(path):
+            os.replace(path, path[:-len(".log")] + ".prev.log")
+        f = open(path, "w", encoding="utf-8", errors="replace")
+        f.write("%s  Mod Studio %s  %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), VERSION, what))
+        f.flush()
+        return f
+    except (OSError, ValueError):
+        return None
+
+
+def run_log_write(f, t0, text):
+    """text's lines, each after the time since t0 (m:ss)"""
+    if f is None:
+        return
+    import time
+    m, s = divmod(int(time.monotonic() - t0), 60)
+    try:
+        for line in tr(str(text)).splitlines() or [""]:
+            f.write("%3d:%02d  %s\n" % (m, s, line))
+        f.flush()
+    except (OSError, ValueError):
+        pass
+
+
+def run_log_close(f, t0, err=None):
+    if f is None:
+        return
+    import time
+    if err:
+        run_log_write(f, t0, err)
+    run_log_write(f, t0, "-- %s after %d s" % ("stopped" if err else "finished", int(time.monotonic() - t0)))
+    try:
+        f.close()
+    except OSError:
+        pass
+
+
 def world_logo(wdir, cid):
     """the league logo the build wrote for competition `cid`, or None"""
     if not wdir or cid is None:
@@ -8994,17 +9052,20 @@ class Build(BuilderPage):
             self.app.update_world_bar(text)
         clock.timeout.connect(tick)
         clock.start(1000)
+        rlog = run_log_open(busy)
 
         def said(t):
             self.say(t)
             line = tr(str(t)).strip().splitlines()
             if line:
                 last[0] = line[-1][:90]
+            run_log_write(rlog, t0, t)
 
         ledger = [None]                   # a Build that would break the careers of the last shared version
 
         def finish(result=None, err=None):
             clock.stop()
+            run_log_close(rlog, t0, err)
             self.app.update_world_bar("")
             self.app.busy(False)
             for b in self.steps:
