@@ -829,7 +829,6 @@ class Install(Page):
                 self.app.project.drop_names()
             except Exception:
                 pass
-            self.app.bus.ini_changed.emit()
             save_note(self, sw)
             # B123 (Vicentico, 17.10.): the installed world's recipe opens as after Put in the game --
             # the tabs (Leagues and the rest) kept showing the world in the game before the zip until
@@ -850,6 +849,11 @@ class Install(Page):
 
         def opened(found):
             self.app.busy(False)
+            # k050x (07.12.2026, test_b480_path_stalls 8: 1.0-1.2 s): the pages that listen to the
+            # game's sider.ini (My world's cards, 300 ms after it) were made again while the recipe
+            # was read in the background, and every step of the window waited for Python's lock.
+            # B596 took away the careers box that had stood between the two. Told once the read is over
+            self.app.bus.ini_changed.emit()
             if found and self.app.open_live_world(found, fresh=True):
                 # B480 (17.11.2026): the rest on turns of their own -- in the turn of adopt() (the
                 # page on screen filled in it) the pages and the box of the end check were 0.55 s
