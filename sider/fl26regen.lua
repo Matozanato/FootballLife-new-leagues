@@ -13,14 +13,16 @@ save loader (0x1412e5eb0):
     country, in that country's order, with the shirt spelling of the family name;
   * the save does not keep names, so after every load the DLL finds the regens again (younger
     than the database says they should be by now) and gives each the same name back;
-  * a regen does not keep the old player's face: the game finds a real face and a portrait by the
-    player id alone, so this loader sends those two file requests of a regen to a name that does
-    not exist, and the game draws the generic face from his appearance data (FACES below);
+  * a regen does not keep the old player's 3D face: the game finds a real face by the player id
+    alone, so this loader sends that file request to a name that does not exist, and the game
+    draws the generic head from his appearance data (FACES below);
   * with the face pack (modules\fl26regen_faces.bin and a livecpk root with
     common\render\symbol\player\regen\<n>.dds) a regen gets one of the pack's faces of his part
-    of the world, and the portrait that goes with it. The pack holds game renders, so it is
-    not in this repository: Mod Studio's module pack carries it, and "Install the modules"
-    puts it in place. Without it a regen keeps the generic face.
+    of the world, and the portrait that goes with it. make_key keeps the original player portrait
+    filename, returns a stable key for the pack portrait, and get_filepath resolves that key to
+    the DDS. The pack holds game renders, so it is not in this repository: Mod Studio's module
+    pack carries it, and "Install the modules" puts it in place. Without it a regen keeps the
+    generic face.
   * the world's own new players (a new club's squad, an imported squad) would all have the same
     default look: the world file (modules\fl26world.txt) lists their ids in "newfaces" lines,
     and with the face pack each gets a pack face of his part of the world and its portrait, as a
@@ -69,7 +71,7 @@ local portraits = 0       -- new players' portrait requests sent to a pack portr
 -- or the rewrite) or in the game's load of the picture, a call of ours that takes SLOW_MS or more
 -- is written into sider.log (the first 20, then every 100th).
 local SLOW_MS = 20
-local qpc, qpf, now_ms
+local qpc, qpf, now_ms, ansi_path
 local slow = 0
 local function timed(what, t0)
   if not t0 then return end
@@ -92,9 +94,54 @@ local function drain(reason)
     log(string.format("fl26regen: %s -- regens %d (named %d, new potential %d, past the side table %d); loads %d, named again %d, %d year(s) played; %d names in the pools",
                       reason, tonumber(statbuf[0]), tonumber(statbuf[1]), tonumber(statbuf[6]), tonumber(statbuf[7]),
                       tonumber(statbuf[2]), tonumber(statbuf[3]), tonumber(statbuf[4]), tonumber(statbuf[5])))
-    log(string.format("fl26regen: %d face/portrait requests of regens hidden; %d portrait requests of new players "
-                      .. "sent to a pack portrait; %d call(s) of %d ms or more", hidden, portraits, slow, SLOW_MS))
+    log(string.format("fl26regen: %d actual-regen 3D face requests hidden; %d portraits of new players "
+                      .. "served from the pack; %d call(s) of %d ms or more", hidden, portraits, slow, SLOW_MS))
   end
+end
+
+-- The game asks by common\render\symbol\player\<id>.dds. Keep that filename and give Sider a
+-- stable key for the shared pack DDS instead; get_filepath below resolves the key. Rewriting the
+-- portrait path caused Game Plan to repeat the resource request thousands of times (MS-GAMEPLAN).
+local sep = string.char(92)
+local PORTRAIT = "symbol" .. sep .. "player" .. sep .. "(%d+)%.dds$"
+local PORTRAIT_KEY_NAMESPACE = "fl26regen" .. sep .. "portrait" .. sep
+local portrait_dir
+
+local function synthetic_portrait_key(k)
+  if k >= 0 then return PORTRAIT_KEY_NAMESPACE .. k .. ".dds" end
+  return PORTRAIT_KEY_NAMESPACE .. "fallback.dds"
+end
+
+local function synthetic_portrait_part(key)
+  if type(key) ~= "string" or key:sub(1, #PORTRAIT_KEY_NAMESPACE) ~= PORTRAIT_KEY_NAMESPACE then
+    return nil
+  end
+  local tail = key:sub(#PORTRAIT_KEY_NAMESPACE + 1)
+  local k = tail:match("^(%d+)%.dds$")
+  if k then return tonumber(k) end
+  if tail == "fallback.dds" then return -1 end
+end
+
+local function portrait_synthetic_key(filename)
+  local sid = filename:match(PORTRAIT)
+  if not sid then return nil end
+  local id = tonumber(sid)
+  if dll_cap_id then
+    local c = tonumber(dll_cap_id())
+    if c > 0 and id == c then
+      local k = tonumber(dll_cap_face())
+      if k < 0 then return nil end
+      return synthetic_portrait_key(k), "capture"
+    end
+  end
+  if dll_is(id) ~= 0 then
+    local k = nfaces > 0 and tonumber(dll_face(id)) or -1
+    return synthetic_portrait_key(k), "regen"
+  end
+  if nfaces == 0 then return nil end
+  local k = tonumber(dll_face(id))
+  if k < 0 then return nil end
+  return synthetic_portrait_key(k), "imported"
 end
 
 function m.make_key(ctx, filename)
@@ -107,13 +154,13 @@ function m.make_key(ctx, filename)
       if n >= 0 then timed("faces pass (" .. n .. " records)", t0) end
     end
   end
-  return nil
+  local key, kind = portrait_synthetic_key(filename)
+  if key and kind == "imported" then portraits = portraits + 1 end
+  return key
 end
 
 -- Asset\model\character\face\real\<id>\...  and  common\render\symbol\player\<id>.dds
-local sep = string.char(92)
 local FACE = "face" .. sep .. "real" .. sep .. "(%d+)" .. sep
-local PORTRAIT = "symbol" .. sep .. "player" .. sep .. "(%d+)%.dds$"
 local seen = 0
 function m.rewrite(ctx, filename)
   local id = filename:match(FACE)
@@ -121,36 +168,33 @@ function m.rewrite(ctx, filename)
   if not id then id = filename:match(PORTRAIT); what = "portrait" end
   if not id then return nil end
   if DEBUG and seen < 80 then seen = seen + 1; log("fl26regen: [debug] " .. filename) end
+  if what == "portrait" then return nil end
   if dll_cap_id then
     -- capture mode: the chosen player shows the capture face, never his own model or picture
     local c = tonumber(dll_cap_id())
     if c > 0 and tonumber(id) == c then
-      if what == "face" then return (filename:gsub(FACE, "face" .. sep .. "real" .. sep .. "regen" .. sep, 1)) end
-      local k = tonumber(dll_cap_face())
-      if k < 0 then return nil end
-      return (filename:gsub(PORTRAIT, "symbol" .. sep .. "player" .. sep .. "regen" .. sep .. k .. ".dds", 1))
+      return (filename:gsub(FACE, "face" .. sep .. "real" .. sep .. "regen" .. sep, 1))
     end
   end
-  if dll_is(tonumber(id)) == 0 then
-    -- a new player of the world: only his portrait, the pack face is in his appearance data
-    if what == "face" or nfaces == 0 then return nil end
-    local t0 = now_ms and now_ms()
-    local k = tonumber(dll_face(tonumber(id)))
-    timed("portrait of new player " .. id, t0)
-    if k < 0 then return nil end
-    portraits = portraits + 1
-    return (filename:gsub(PORTRAIT, "symbol" .. sep .. "player" .. sep .. "regen" .. sep .. k .. ".dds", 1))
-  end
+  if dll_is(tonumber(id)) == 0 then return nil end
   hidden = hidden + 1
   if hidden <= 20 then log(string.format("fl26regen: %s of regen %s hidden (%s)", what, id, filename)) end
-  if what == "face" then
-    return (filename:gsub(FACE, "face" .. sep .. "real" .. sep .. "regen" .. sep, 1))
-  end
-  local k = nfaces > 0 and tonumber(dll_face(tonumber(id))) or -1
-  if k >= 0 then
-    return (filename:gsub(PORTRAIT, "symbol" .. sep .. "player" .. sep .. "regen" .. sep .. k .. ".dds", 1))
-  end
-  return (filename:gsub(PORTRAIT, "symbol" .. sep .. "player" .. sep .. "regen.dds", 1))
+  return (filename:gsub(FACE, "face" .. sep .. "real" .. sep .. "regen" .. sep, 1))
+end
+
+local function resolve_synthetic_portrait(filename, key)
+  local k = synthetic_portrait_part(key)
+  if not k or not filename:match(PORTRAIT) then return nil end
+  local leaf = k >= 0 and (k .. ".dds") or "regen.dds"
+  local path = portrait_dir .. sep .. leaf
+  local f = io.open(ansi_path(path), "rb")
+  if not f then return nil end
+  f:close()
+  return path
+end
+
+function m.get_filepath(ctx, filename, key)
+  return resolve_synthetic_portrait(filename, key)
 end
 
 -- sider hands key_down only to the module shown in its overlay, so the counts live there:
@@ -162,8 +206,8 @@ function m.overlay_on(ctx)
   return string.format("fl26regen  (F10 = write this into sider.log)\n"
                        .. "regens %d: named %d, new potential %d, past the side table %d\n"
                        .. "loads %d, named again %d, %d year(s) played; %d names in the pools\n"
-                       .. "faces in the pack %d; face/portrait requests of regens hidden %d\n"
-                       .. "new players' portraits sent to a pack portrait %d; calls of %d ms or more %d",
+                       .. "faces in the pack %d; actual-regen 3D face requests hidden %d\n"
+                       .. "new players' portraits served from the pack %d; calls of %d ms or more %d",
                        tonumber(statbuf[0]), tonumber(statbuf[1]), tonumber(statbuf[6]), tonumber(statbuf[7]),
                        tonumber(statbuf[2]), tonumber(statbuf[3]), tonumber(statbuf[4]), tonumber(statbuf[5]),
                        nfaces, hidden, portraits, SLOW_MS, slow)
@@ -263,7 +307,7 @@ end
 
 -- B294: a path the DLL opens itself (fopen) goes in the system's code page, the way it reads it;
 -- a name that code page cannot hold stays as it was
-local function ansi_path(path)
+ansi_path = function(path)
   local n = ffi.C.fl26regen_MultiByteToWideChar(65001, 0, path, -1, nil, 0)
   if n <= 0 then return path end
   local w = ffi.new("uint16_t[?]", n)
@@ -303,7 +347,10 @@ function m.init(ctx)
     now_ms = function() ffi.C.fl26regen_QueryPerformanceCounter(qpc); return tonumber(qpc[0]) / per_ms end
   end
   local sep = string.char(92)
-  local dllpath = ctx.sider_dir:gsub("[/" .. sep .. "]+$", "") .. sep .. "modules" .. sep .. "fl26regen.dll"
+  local sider_dir = ctx.sider_dir:gsub("[/" .. sep .. "]+$", "")
+  local dllpath = sider_dir .. sep .. "modules" .. sep .. "fl26regen.dll"
+  portrait_dir = sider_dir .. sep .. "livecpk" .. sep .. "FL26 Regen Faces"
+    .. sep .. "common" .. sep .. "render" .. sep .. "symbol" .. sep .. "player" .. sep .. "regen"
   local h = load_dll(dllpath)
   if h == nil then
     log(string.format("fl26regen: LoadLibraryA failed (err %d): %s", tonumber(ffi.C.GetLastError()), dllpath)); return
@@ -379,9 +426,13 @@ function m.init(ctx)
       log(string.format("fl26regen: %d face token(s) of fl26world.txt skipped, not <id>, <id>-<id> or "
                         .. "<id>:<id> (the first: \"%s\")", skipped, skipped_example))
     end
-    if FACES then ctx.register("livecpk_rewrite", m.rewrite) end
+    if FACES then
+      ctx.register("livecpk_rewrite", m.rewrite)
+      ctx.register("livecpk_get_filepath", m.get_filepath)
+    end
     drain(nil)
-    log("fl26regen: live (counts in the sider overlay, F10 there = report)")
+    log("fl26regen: live, synthetic portrait keys from " .. portrait_dir
+        .. " (counts in the sider overlay, F10 there = report)")
   else
     local msg = ({ [2] = "regen function signature mismatch", [3] = "save loader signature mismatch",
                    [4] = "an operand is not what this build expects", [5] = "out of memory",
