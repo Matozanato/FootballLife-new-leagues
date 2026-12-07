@@ -17229,6 +17229,41 @@ static int split_of_comp(uint32_t comp)
   }
   return -1;
 }
+/* The Standings page (its maker at 0x140aed280) asks 0x141544e30 for the competition's regulation
+   of the kind the menu chose; for a split none answers (their active kinds are 11..14, diag4),
+   and with no regulation selected (0xffff) it takes the LAST of 0x14150b860(comp, vec, 0) -- the
+   last group, 866, without a table before the split: the page waited on it for good (diag5: the
+   asking thread in a wait, the screen black). For that one call (return address 0x140aed3f1)
+   the phase in play goes last, as in the menu's list. */
+#define PHLIST_RVA 0x150b860
+#define STANDINGS_PHLIST_RA 0x0aed3f1
+static const unsigned char SIG_PHLIST[15] = {
+  0x89, 0x4c, 0x24, 0x08, 0x55, 0x57, 0x41, 0x54, 0x41, 0x56, 0x41, 0x57, 0x48, 0x8b, 0xec };
+typedef uint64_t (*phlist_fn)(uint64_t comp, void* vec, uint64_t flag);
+unsigned char* g_tramp_phlist = 0;
+static int split_of_comp(uint32_t comp);
+uint64_t phlist_handler(uint64_t comp, void* vec, uint64_t flag)
+{
+  uint64_t r = ((phlist_fn)(uintptr_t)g_tramp_phlist)(comp, vec, flag);
+  if ((uintptr_t)__builtin_return_address(0) != g_base + STANDINGS_PHLIST_RA || !vec || !g_nsplits) return r;
+  int k = split_of_comp((uint32_t)comp);
+  if (k < 0) return r;
+  uint16_t** v = (uint16_t**)vec;
+  uint16_t *b = v[0], *e = v[1];
+  if (!b || e <= b) return r;
+  uint16_t now = split_now(&SPLITS[k]);
+  int at = -1;
+  for (uint16_t* q = b; q < e; q++) if (*q == now) at = (int)(q - b);
+  static uint32_t said = 0;
+  if (said++ < 6)
+    logf("fl26swiss: Standings page of split %u (competition %u): %d phase(s), the phase in play %u %s",
+         (unsigned)SPLITS[k].total, (unsigned)comp, (int)(e - b), (unsigned)now,
+         at < 0 ? "not among them -- left as it is" : b + at == e - 1 ? "last already" : "put last");
+  if (at < 0 || b + at == e - 1) return r;
+  for (uint16_t* q = b + at; q + 1 < e; q++) q[0] = q[1];
+  e[-1] = now;
+  return r;
+}
 void complist_handler(uint64_t comp, void* vec)
 {
   ((complist_fn)(uintptr_t)g_tramp_complist)(comp, vec);
@@ -22556,6 +22591,10 @@ __declspec(dllexport) int fl26_swiss_install(uint64_t exe_base, const uint16_t* 
          (unsigned long long)(exe_base + CURPH_RVA));
   else
     logf("fl26swiss: phase order NOT installed (signature)");
+  if (!hook((unsigned char*)(uintptr_t)(exe_base + PHLIST_RVA), SIG_PHLIST, 15, (void*)phlist_handler, &g_tramp_phlist))
+    logf("fl26swiss: Standings page of a split live (phases of a competition@%llx)", (unsigned long long)(exe_base + PHLIST_RVA));
+  else
+    logf("fl26swiss: Standings page of a split NOT installed (signature)");
   if (!hook((unsigned char*)(uintptr_t)(exe_base + COMPLIST_RVA), SIG_COMPLIST, 14, (void*)complist_handler, &g_tramp_complist))
     logf("fl26swiss: Competition Info of a split live (regulations of a competition@%llx)",
          (unsigned long long)(exe_base + COMPLIST_RVA));
