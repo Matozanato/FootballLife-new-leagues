@@ -193,6 +193,15 @@ def _cup_regs(w):
     return sorted(v for f, v in w.items() if f != "cid" and isinstance(v, int))
 
 
+def same_cup(o, n):
+    """cup ids (cup_ids rows) o and n give a career the same ids: the same competition id and the
+    same regulation ids. B598 (antonimus_, 07.12.2026, beta 2): the GigaPack 1.0 ledger keeps the
+    CONCACAF cup as {"cid": 517, "reg": 623, "ko": 623} (a knockout on its own first regulation),
+    a Build of it now {"cid": 517, "reg": 623}: the same ids, but the lists [623, 623] and [623]
+    differ, and Build stopped on "ids changed", which retiring does not fix"""
+    return n.get("cid") == o.get("cid") and set(_cup_regs(n)) == set(_cup_regs(o))
+
+
 def spent_of(led_or_plan):
     """{"rids": set, "cids": set}: every regulation and competition id a league or cup of the
     ledger's world has, and (a ledger's "spent") every one a version before it had"""
@@ -381,7 +390,7 @@ def retired_now(old, new, kind, key):
         return False
     if not _present(new, kind, key):
         return True
-    return kind == "cups" and new["cups"][key] != old["cups"][key]
+    return kind == "cups" and not same_cup(old["cups"][key], new["cups"][key])
 
 
 def compare(old, new, retire=None):
@@ -428,7 +437,7 @@ def compare(old, new, retire=None):
                 bad("cups", key, key, "gone")
             continue
         n = got[1]
-        if n.get("cid") != o.get("cid") or _cup_regs(n) != _cup_regs(o):
+        if not same_cup(o, n):
             what = "ids %s/%s -> %s/%s" % (o.get("cid"), _cup_regs(o), n.get("cid"), _cup_regs(n))
             if shrunk(o, n):
                 # 21.11.2026 (GigaPack 1.0 with leagues taken out): a continental cup left with too few
