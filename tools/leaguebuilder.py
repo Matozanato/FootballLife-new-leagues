@@ -4802,12 +4802,15 @@ def plan(recipe, base, prev=None, *, player_check=None):
                 if north != "51" or set(game_season_totals(regrow).get(51, ())) != {166, 167}:
                     lc["errors"].append("Leagues Cup requires the native MLS annual table and its two phases")
                 else:
-                    from leagues_probe import MLS, MX
-                    mexican_teams = source_by_id[mexico].get("teams")
-                    if (not set(MLS) <= set(source_by_id[north].get("teams", ()))
-                            or source_by_id[mexico].get("retained_membership_incomplete")
-                            or (mexican_teams is not None and set(MX) != set(mexican_teams))):
-                        lc["errors"].append("Leagues Cup requires the validated inaugural MLS and Liga MX memberships")
+                    from leagues_probe import MLS
+                    mx = source_by_id[mexico]
+                    if not set(MLS) <= set(source_by_id[north].get("teams", ())):
+                        lc["errors"].append("Leagues Cup requires the MLS clubs of its first edition in the game's MLS")
+                    elif mx.get("capacity") != LC_SIDE or (mx.get("teams") is not None
+                                                           and leagues_cup_mexico(mx["teams"]) is None):
+                        # B550 (antonimus_, 07.12.2026): any Liga MX of 18 clubs -- the world's own,
+                        # NewLife's, new clubs (their ids come with the Build: build_integrated_leagues)
+                        lc["errors"].append("Leagues Cup requires a Liga MX of %d clubs" % LC_SIDE)
                 lc["ready"] = not lc["errors"]
                 if not lc["ready"]:
                     access = concacaf.integration_access(config, sources, aliases, lc["errors"])
@@ -10734,13 +10737,34 @@ def build_integrated_central(pl, root, db, access, sources, log, split_phases, c
     return ["central_probe 4 data=" + ",".join(map(str, [group, ko, helper, *words, *places]))], ko
 
 
+LC_SIDE = 18                             # Liga MX clubs in a Leagues Cup (fl26leagues_phase.h LC_SIDE)
+
+
+def leagues_cup_mexico(members):
+    """the Liga MX side of the first Leagues Cup (2026) from the world's Liga MX membership, or None.
+    B550 (antonimus_, 07.12.2026, beta 2): it had to be the game's own 18 clubs (leagues_probe.MX),
+    so a Liga MX with NewLife's or new clubs lost the Leagues Cup, and the Champions Cup (3 of its
+    places come from it) with it. Any 18 distinct clubs now; the game's field keeps its order, so a
+    world that has it plays the same first edition as before. Later editions take the membership
+    anyway (fl26leagues_probe.h lc_field_for_year)"""
+    from leagues_probe import MX
+    members = [t for t in members if isinstance(t, int)]
+    if set(members) == set(MX) and len(members) == len(MX):
+        return list(MX)
+    if len(members) != LC_SIDE or len(set(members)) != LC_SIDE or any(not 0 < t < 0x3ffff for t in members):
+        return None
+    return members
+
+
 def build_integrated_leagues(pl, root, db, access, integrated, log):
-    from leagues_probe import KNOCKOUT, MLS, MX, generate_tables
+    from leagues_probe import KNOCKOUT, MLS, generate_tables
     mexico = next(s for s in integrated["sources"] if str(s["id"]) == access["sources"][1])
     membership = int(mexico.get("membership_reg", mexico["id"]))
     members = next((teams for rid, _, _, teams in game_leagues(db) if rid == membership), [])
-    if set(members) != set(MX):
-        log("  CONCACAF: omitting Leagues Cup because the built Liga MX membership differs from the inaugural field")
+    MX = leagues_cup_mexico(members)
+    if MX is None or set(MX) & set(MLS):
+        log("  CONCACAF: omitting Leagues Cup because the built Liga MX has %d club(s), not %d distinct ones"
+            % (len(members), LC_SIDE))
         return []
     previous = pl.get("prev_cup_ids") or {}
     stems = [(f"concacaf:FL_LC_PHASE1_{batch+1}", 1) for batch in range(6)] + [("concacaf:FL_LC_KO", 3)]
