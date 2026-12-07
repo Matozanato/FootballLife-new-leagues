@@ -331,6 +331,7 @@ static uint64_t db_hash(unsigned char** pblk, uint32_t* pn)
 /* Only reads. (A career created with this running crashed twice at 0x141fea5ba -- the stock
    null bug fl26nullguard.lua fixes; the build before this one, no thread, crashed there too.) */
 static uint64_t g_db_hash;                     /* the database the pools came from */
+static void db_ages(const unsigned char* blk, uint32_t n);
 static DWORD WINAPI pool_thread(LPVOID unused)
 {
   (void)unused;
@@ -340,7 +341,7 @@ static DWORD WINAPI pool_thread(LPVOID unused)
     unsigned char* blk; uint32_t n;
     uint64_t h = db_hash(&blk, &n);
     if (!h || h != last) { last = h; still = 0; continue; }
-    if (++still >= 8) { g_db_hash = h; build_pools(blk, n, "the database at the start"); }
+    if (++still >= 8) { g_db_hash = h; db_ages(blk, n); build_pools(blk, n, "the database at the start"); }
   }
   return 0;
 }
@@ -402,6 +403,26 @@ static unsigned draw_potential(uint32_t id)
 #define SET_BITS 20                            /* ids below 1,048,576 (NewLife goes to 999,999) */
 static uint8_t g_regen_set[(1u << SET_BITS) / 8];
 static void set_regen(uint32_t id) { if (id < (1u << SET_BITS)) g_regen_set[id >> 3] |= (uint8_t)(1u << (id & 7)); }
+/* B599 (antonimus_, 07.12.2026, beta 2 with GigaPack: Arturo Vidal and Marcelo Diaz, 39 and 40, wore
+   a generated face with Regen on, their own with it off; their names were their own). The list of
+   regens was cleared only when a save was loaded, so the regens of one career stayed regens in the
+   next one started in the same run of the game (and in Edit, Exhibition): their real face hidden,
+   their appearance record a pack face. Each faces pass now checks the list against the block the
+   game holds: a regen who there is not younger than the database says (another career, or no career
+   at all) is a regen no more, and his record gets back what it held before the pack face. The
+   database's ages by id (+1, 0 = unknown), from the start thread and every load */
+static uint8_t g_dbage[1u << SET_BITS];
+static uint8_t g_curage[1u << SET_BITS];       /* the regens' ages in the block of one check (+1) */
+static volatile LONG g_dbage_ok;
+static void db_ages(const unsigned char* blk, uint32_t n)
+{
+  for (uint32_t i = 0; i < n; i++) {
+    const unsigned char* r = blk + (size_t)i * STRIDE;
+    uint32_t id = *(const uint32_t*)(r + R_ID);
+    if (id && id < (1u << SET_BITS)) g_dbage[id] = (uint8_t)((r[R_AGE] & 0x3f) + 1);
+  }
+  if (n) InterlockedExchange(&g_dbage_ok, 1);
+}
 
 /* ---- faces: a regen gets one of the pack's faces of his part of the world ----
  *
@@ -426,6 +447,10 @@ static uint32_t g_app_cnt_disp, g_app_cap, g_app_tab_disp;
 static uint32_t g_rlist_id[MAX_RLIST];
 static int16_t  g_rlist_face[MAX_RLIST];
 static int      g_nrlist;
+/* B599: what the regen's appearance record held before his pack face went over it (has = 0: he
+   had no record then), given back when he stops being a regen (regen_unwear) */
+static unsigned char g_rlist_orig[MAX_RLIST][APP_LEN];
+static uint8_t  g_rlist_has[MAX_RLIST];
 
 /* the faces of each group, in the pack's order (made at the load): a pool of 20,000 faces is
    not walked twice for every player of a 100,000-player world. A version 2 face's second byte
@@ -513,8 +538,84 @@ static void note_regen(unsigned char* rec)
   set_regen(id);
   if (g_nrlist >= MAX_RLIST) return;
   int f = face_of(id, *(uint16_t*)(rec + R_NAT) & 0x1ff);
+  unsigned char* ar = app_record(id);
+  g_rlist_has[g_nrlist] = ar != 0;
+  if (ar) memcpy(g_rlist_orig[g_nrlist], ar + APP_DATA, APP_LEN);
   g_rlist_id[g_nrlist] = id; g_rlist_face[g_nrlist] = (int16_t)f; g_nrlist++;
   apply_face(id, f, 0);
+}
+/* B599: regen i is a regen no more -- his record back as it was, if it still holds his pack face
+   (a table the game built again holds the game's own: left alone) */
+static int regen_unwear(int i)
+{
+  int f = g_rlist_face[i];
+  if (!g_rlist_has[i] || f < 0 || f >= g_nfaces) return 0;
+  unsigned char* r = app_record(g_rlist_id[i]);
+  if (!r || memcmp(r + APP_DATA, g_faces[f].data, APP_LEN)) return 0;
+  memcpy(r + APP_DATA, g_rlist_orig[i], APP_LEN);
+  return 1;
+}
+static void regens_forget(void)                 /* before the list is made again (a load) */
+{
+  for (int i = 0; i < g_nrlist; i++) regen_unwear(i);
+  memset(g_regen_set, 0, sizeof g_regen_set);
+  g_nrlist = 0;
+}
+/* B599: the regens checked against the block (a faces pass). k = years played there, the most
+   common difference to the database's age, as at a load. A regen whose age there is not below the
+   database's + k is no regen of this block: dropped. One not in the block, or of an id the
+   database does not know, stays as he is. Returns how many were dropped */
+static unsigned g_check_ms = 2000;              /* at most one check in this long: a walk of the block (~2 ms GigaPack) */
+static int regens_check(unsigned char* blk)
+{
+  if (!g_nrlist || !blk || !g_dbage_ok) return 0;
+  static ULONGLONG last;
+  ULONGLONG now = GetTickCount64();
+  if (g_check_ms && last && now - last < g_check_ms) return 0;
+  last = now;
+  uint32_t n = player_count(blk), hist[128] = {0}, seen = 0;
+  for (int i = 0; i < g_nrlist; i++) g_curage[g_rlist_id[i]] = 0;
+  for (uint32_t i = 0; i < n; i++) {
+    const unsigned char* r = blk + (size_t)i * STRIDE;
+    uint32_t id = *(const uint32_t*)(r + R_ID);
+    if (!id || id >= (1u << SET_BITS) || !g_dbage[id]) continue;
+    int age = r[R_AGE] & 0x3f;
+    hist[(age - (g_dbage[id] - 1) + 64) & 127]++; seen++;
+    if (g_regen_set[id >> 3] >> (id & 7) & 1) g_curage[id] = (uint8_t)(age + 1);
+  }
+  if (seen < 64) return 0;                     /* not a database: nothing to tell by */
+  int k = 0;
+  for (int d = 1; d < 128; d++) if (hist[d] > hist[k]) k = d;
+  k -= 64;
+  int dropped = 0, j = 0;
+  uint32_t ids[8];
+  for (int i = 0; i < g_nrlist; i++) {
+    uint32_t id = g_rlist_id[i];
+    int a = g_curage[id], db = g_dbage[id];
+    if (a && db && (a - 1) >= (db - 1) + k) {
+      regen_unwear(i);
+      g_regen_set[id >> 3] &= (uint8_t)~(1u << (id & 7));
+      if (dropped < 8) ids[dropped] = id;
+      dropped++;
+      continue;
+    }
+    if (j != i) {
+      g_rlist_id[j] = id; g_rlist_face[j] = g_rlist_face[i]; g_rlist_has[j] = g_rlist_has[i];
+      memcpy(g_rlist_orig[j], g_rlist_orig[i], APP_LEN);
+    }
+    j++;
+  }
+  g_nrlist = j;
+  if (dropped) {
+    static int told;
+    if (told++ < 20) {
+      char s[8 * 12 + 1]; int o = 0; s[0] = 0;
+      for (int i = 0; i < dropped && i < 8; i++) o += snprintf(s + o, sizeof s - o, i ? " %u" : "%u", ids[i]);
+      logf("regens: %d no longer younger than the database here (%d year(s) played in this block): "
+           "own face back (%s%s); %d regens stay", dropped, k, s, dropped > 8 ? " ..." : "", g_nrlist);
+    }
+  }
+  return dropped;
 }
 
 /* ---- new players: the world's own players get a pack face too (GitHub #52) ----
@@ -850,6 +951,7 @@ static uint64_t unpack_hook(void* a)
       uint32_t id = *(uint32_t*)(r + R_ID);
       if (id) map_put(id, r[R_AGE] & 0x3f, name_hash(r));
     }
+    db_ages(blk, n);
     have = n > 0;
   }
   uint64_t ret = g_unpack(a);
@@ -866,8 +968,7 @@ static uint64_t unpack_hook(void* a)
     k -= 64;
     g_stat[4] = (uint32_t)(k < 0 ? 0 : k);
     uint32_t named = 0, kept = 0, gone = 0;
-    memset(g_regen_set, 0, sizeof g_regen_set);  /* another save: other regens */
-    g_nrlist = 0;
+    regens_forget();                             /* another save: other regens (B599: their records back) */
     for (uint32_t i = 0; i < n; i++) {
       unsigned char* r = blk + (size_t)i * STRIDE;
       uint64_t dbname;
@@ -1450,6 +1551,7 @@ __declspec(dllexport) int fl26_regen_faces(void)
   new_scan();
   syn_settle();                                /* f57b: Edit's looks of players past the table */
   n += apply_copies();                        /* first: the room may not hold everyone */
+  regens_check(blk);                           /* B599: the regens of another career are none here */
   uint32_t cap = g_cap_id;                     /* capture mode: his face is the capture face */
   for (int i = 0; i < g_nrlist; i++) if (g_rlist_id[i] != cap) n += apply_face(g_rlist_id[i], g_rlist_face[i], 0);
   /* f57 diagnostics: who of the new players has a table record of his own, whose was not the pack
@@ -1616,6 +1718,8 @@ __declspec(dllexport) void fl26_regen_test_app(uint32_t cnt_disp, uint32_t cap, 
   g_lkp = wrapped ? (lkp_fn)(uintptr_t)1 : 0;
 }
 __declspec(dllexport) void fl26_regen_test_note(unsigned char* rec) { note_regen(rec); }
+/* tools/test_b599_regen_other_career.py: the database's ages from a block of the test's own */
+__declspec(dllexport) void fl26_regen_test_dbages(const unsigned char* blk, uint32_t n) { db_ages(blk, n); g_check_ms = 0; }
 /* tools/test_regen_edit_keep.py (f57b): the record the wrapped lookups answer for a new player
    past the table -- Edit writes into it */
 __declspec(dllexport) unsigned char* fl26_regen_test_syn(uint32_t id) { return syn_find((uint64_t)id << 32); }
