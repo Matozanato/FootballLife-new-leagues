@@ -103,6 +103,7 @@ local function read_world(ctx)
   if not f then return nil end
   local leagues, regular, groups, seasons, gsupers = {}, {}, {}, {}, {}
   local cup_rollback = false
+  local ssum = {}            -- B565: seasonsum <total> parts=<half>,<half>, { total, half, half }
   for line in f:lines() do
     if line:match("^%s*leagues_probe%s+[12]%s") or line:match("^%s*central_probe%s+[1234]%s")
         or line:match("^%s*caribbean%s+[123]%s") then cup_rollback = true end
@@ -117,6 +118,12 @@ local function read_world(ctx)
     -- `season <region> <type>`: the region's season type, 0 August-May, 1 January-December
     local sr, st = line:match("^%s*season%s+(%d+)%s+(%d+)")
     if sr then seasons[tonumber(sr)] = tonumber(st) end
+    local sst, sparts = line:match("^%s*seasonsum%s+(%d+)%s+parts=([%d,]+)")
+    if sst then
+      local e = { tonumber(sst) }
+      for v in sparts:gmatch("%d+") do e[#e + 1] = tonumber(v) end
+      ssum[#ssum + 1] = e
+    end
     local tot, reg = line:match("^%s*split%s+(%d+)%s+regular=(%d+)")
     if tot then
       regular[tonumber(tot)] = tonumber(reg)
@@ -136,7 +143,7 @@ local function read_world(ctx)
     end
   end
   f:close()
-  return leagues, regular, groups, seasons, gsupers, cup_rollback
+  return leagues, regular, groups, seasons, gsupers, cup_rollback, ssum
 end
 
 -- Shipped regions whose season is the calendar year (season type 1 in the exe's region table
@@ -235,6 +242,7 @@ function m.init(ctx)
     typedef int  (*fl26_join_teardown_extra_t)(const uint16_t*, int);
     typedef int  (*fl26_join_calendar_t)(const uint16_t*, int);
     typedef int  (*fl26_join_cal_pairs_t)(const uint16_t*, int);
+    typedef int  (*fl26_join_watch_t)(const uint16_t*, int);
     typedef int  (*fl26_join_builder_extra_t)(const uint16_t*, int);
     typedef int  (*fl26_join_cal_cups_t)(const uint16_t*, int);
     typedef int  (*fl26_join_builder_conf_t)(const uint16_t*, int);
@@ -267,7 +275,7 @@ function m.init(ctx)
   dll_stats = ffi.cast("fl26_join_stats_t", ps)
   logbuf, statbuf = ffi.new("char[4096]"), ffi.new("uint32_t[8]")
 
-  local world, regular, groups, seasons, gsupers, cup_rollback = read_world(ctx)
+  local world, regular, groups, seasons, gsupers, cup_rollback, ssum = read_world(ctx)
   SEASONS = seasons or {}
 
   BUILDER_EXTRA = {}
@@ -529,6 +537,35 @@ function m.init(ctx)
           local n = tonumber(ffi.cast("fl26_join_cal_pairs_t", pp)(pbuf, #PAIRS))
           log(string.format("fl26joindll: %d January-December pair(s) exchanged at New Year: %s", n, table.concat(txt, ", ")))
         end
+      end
+    end
+    -- B565 (observation only): a season of two tournaments of the game (seasonsum: Colombia's 119
+    -- = 168 + 169) with leagues of ours under it -- its lists and tables are logged at New Year
+    -- and at the season builds, to see what the game does with them before anything is exchanged
+    if ssum and #ssum > 0 then
+      local W, seen = {}, {}
+      local function add(v) if v and not seen[v] and #W < 16 then seen[v] = true; W[#W + 1] = v end end
+      for _, e in ipairs(ssum) do
+        local mine = {}
+        for _, v in ipairs(e) do mine[v] = true end
+        local under = {}
+        for _, L in ipairs(world or {}) do if L.above and mine[L.above] then under[#under + 1] = L.id end end
+        if #under > 0 then
+          for _, v in ipairs(e) do add(v) end
+          for _, u in ipairs(under) do
+            add(u)
+            for _, L in ipairs(world or {}) do if L.above == u then add(L.id) end end
+          end
+        end
+      end
+      local pw = #W > 0 and ffi.C.GetProcAddress(h, "fl26_join_watch") or nil
+      if pw ~= nil then
+        local wbuf = ffi.new("uint16_t[?]", #W)
+        for i, v in ipairs(W) do wbuf[i - 1] = v end
+        local n = tonumber(ffi.cast("fl26_join_watch_t", pw)(wbuf, #W))
+        local txt = {}
+        for _, v in ipairs(W) do txt[#txt + 1] = tostring(v) end
+        log(string.format("fl26joindll: %d competition(s) watched at New Year (B565): %s", n, table.concat(txt, " ")))
       end
     end
     -- fl26reg128: a career saved before it gets its regions back from the 6-bit field on load

@@ -261,6 +261,7 @@ static void list_ids(const uint16_t* b, int n, char* buf, int cap)
  */
 static const unsigned char* find_record(uint16_t cid);
 static void log_tables(void);
+static void watch_log(const char* when, const vec16_t* in, int always);
 static int has_table(uint16_t id);
 /* ---- the game's February-December countries moved to August-May (B238) ----
  *
@@ -506,6 +507,7 @@ vec16_t* join_pre(vec16_t* in)
   g_stat[0]++;
   timeline_check("register_all", 0);
   log_tables();
+  watch_log("season build", in, 0);
   int n = 0;
   if (in && in->b && in->e >= in->b) {
     n = (int)(in->e - in->b);
@@ -1409,6 +1411,57 @@ static int cal_list(uint16_t id, uint32_t* out)
   while (n < CAL_MAXCLUBS && *(const uint32_t*)(rec + 0x170 + n * 4) != 0xffffffffu) { out[n] = *(const uint32_t*)(rec + 0x170 + n * 4); n++; }
   return n;
 }
+/* ---- B565: observation only -- the lists of a season of two tournaments of the game ----
+ *
+ * Colombia (FL 2027): the game's Liga BetPlay is a total 119 with halves 168 (Apertura) and 169
+ * (Clausura); our Primera B 340 plays under 168, and nobody moves between them at New Year
+ * (cal_exchange takes pairs of ours only; the game's season end moves nobody for 119). Before an
+ * exchange is written for such a pair, three things must be seen in the game, not guessed:
+ * whether the total holds a list of its own (+0x170), whether the halves' lists are refilled from
+ * it when the new season is built, and whether the season-end pass after New Year writes any of
+ * them again. The Lua passes the ids (the world's seasonsum lines and the leagues under their
+ * halves); each is logged -- its list as team ids (handle >> 14), its table's rows and matches
+ * played, and whether it is on the list the hook was given -- at the New Year teardown, at the
+ * season-end mover and at a season build when it changed. Reads only; nothing is written. */
+#define MAX_WATCH 16
+static uint16_t g_watch[MAX_WATCH]; static int g_nwatch = 0;
+static uint32_t g_watch_sig[MAX_WATCH];
+static void watch_log(const char* when, const vec16_t* in, int always)
+{
+  if (!g_base || !g_nwatch) return;
+  for (int i = 0; i < g_nwatch; i++) {
+    uint16_t id = g_watch[i];
+    uint32_t list[CAL_MAXCLUBS], club[CAL_MAXCLUBS]; uint8_t played[CAL_MAXCLUBS];
+    int nl = find_record(id) ? cal_list(id, list) : -1;
+    int rows = nl >= 0 ? cal_table(id, club, played) : 0;
+    int lo = 255, hi = 0;
+    for (int k = 0; k < rows; k++) { if (played[k] < lo) lo = played[k]; if (played[k] > hi) hi = played[k]; }
+    if (!rows) lo = 0;
+    int on = 0;
+    if (in && in->b && in->e >= in->b) for (const uint16_t* q = in->b; q < in->e; q++) on |= *q == id;
+    uint32_t sig = 2166136261u ^ (uint32_t)(nl + 1);
+    for (int k = 0; k < nl; k++) sig = (sig ^ (list[k] >> 14)) * 16777619u;
+    sig = (sig ^ (uint32_t)rows) * 16777619u;
+    if (!always && sig == g_watch_sig[i]) continue;
+    g_watch_sig[i] = sig;
+    char buf[360]; int p = 0; buf[0] = 0;
+    for (int k = 0; k < nl && p < (int)sizeof buf - 12; k++) p += snprintf(buf + p, sizeof buf - (size_t)p, "%u ", list[k] >> 14);
+    int d = game_date();
+    logf("watch %s (day %d): %u %s, list %d [%s], table %d rows (played %d-%d)", when, d >= 0 ? d % 365 : -1, id,
+         nl < 0 ? "no record" : on ? "on the list" : "not on the list", nl, buf, rows, lo, hi);
+  }
+}
+/* ids: the competitions to watch (B565). Returns the number kept. */
+__declspec(dllexport) int fl26_join_watch(const uint16_t* ids, int n)
+{
+  if ((!ids && n) || n < 0) return -1;
+  if (n > MAX_WATCH) n = MAX_WATCH;
+  for (int i = 0; i < n; i++) { g_watch[i] = ids[i]; g_watch_sig[i] = 0; }
+  g_nwatch = n;
+  logf("watching %d competition(s) at New Year and at the season builds (B565, observation only)", n);
+  return n;
+}
+
 /* B365: the season's end empties such a league's list before the July build (a league of ours
    under one of the game's in France keeps it), so it is listed again from its own table -- last
    season's clubs, as the July build of every other league of ours has them; the season pass after
@@ -1486,6 +1539,7 @@ static void cal_cup_give(int i)
 static void cal_exchange(const uint16_t* closed, int nclosed) { (void)closed; (void)nclosed; }
 static void cal_cup_give(int i) { (void)i; }
 static int july_relist(uint16_t id) { (void)id; return 0; }
+static void watch_log(const char* when, const vec16_t* in, int always) { (void)when; (void)in; (void)always; }
 #endif
 
 /* B333: v: n pairs {calendar cup, the league it takes clubs from}, for cups fl26_join_builder_extra
@@ -1558,6 +1612,7 @@ vec16_t* mover_pre(void* ctx, vec16_t* in)
 {
   ensure_tables(in);
   log_tables();
+  watch_log("season end", in, 1);
   if (!in || !in->b || in->e < in->b) return in;
   int n = (int)(in->e - in->b), k = 0, d = 0;
   if (n > MAX_LIST) return in;
@@ -2086,7 +2141,8 @@ vec16_t* teardown_pre(uint64_t ctx, vec16_t* in)
   if (n + g_nids + g_ntd_extra + MOVED_N > MAX_LIST) return in;
   for (int j = 0; j < n; j++) if (in->b[j] == 2) { euro = 1; break; }
   { int ny = 0; for (int j = 0; j < n; j++) if (in->b[j] == 8) { ny = 1; break; }
-    timeline_check("teardown", ny); }
+    timeline_check("teardown", ny);
+    if (ny) watch_log("new year teardown", in, 1); }
   if (euro) memset(g_door_yes, 0, sizeof g_door_yes);   /* a new season: nobody let in yet */
   if (euro) { g_cal_midseason = 1; memset(g_cal_shut, 0, sizeof g_cal_shut); g_reg_logged = 0; g_why_lines = 0;
               memset(g_cpair_done, 0, sizeof g_cpair_done); }
