@@ -16,6 +16,8 @@ affected: it keeps the same set. (Thanks magronegro_)
 
 ## Fixed
 
+- **Build no longer leaves the CONCACAF Champions Cup out without a word.** Switching on the Leagues Cup (or the Central American or Caribbean Cup) on a world made before them moves its cup to the 27-club format, which needs its places in Round One and the Round of 16 (20 + 4 with the Leagues Cup). With the old places the Build finished with every tick and the world had no Champions Cup. Build now stops before anything is built and gives both counts; set the places in Cups > Continental > CONCACAF > Qualification. (Thanks to our test rig)
+
 - **The first Switch on of a world from a zip is quick again.** Its kits' index came with the times of the PC that built it, and the install gives every file the time it is written here, so all its kit stamps were opened one by one (the GigaPack on an older PC: 67 s for the first Switch on, now 22 s).
 
 - **Import kits: the first choice under "Numbers and names from" says what it does.** It read "(none: the game keeps the club's own)", but kits made from pictures then get Mod Studio's own numbers and names, white or dark, whichever shows on each kit. It says so now; pick it when the numbers of the kit you picked do not show on your shirts (xbengax21).
