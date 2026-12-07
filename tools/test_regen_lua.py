@@ -47,6 +47,9 @@ local procs = {
   end,
   fl26_regen_new = function(lo, hi, keep) FAKE.nnew = FAKE.nnew + 1; return FAKE.nnew end,
   fl26_regen_copy = function(a, b) return 0 end,
+  fl26_regen_capture_watch = function(p, a) return FAKE.capture_watch or 0 end,
+  fl26_regen_capture_id = function() return FAKE.cap_id or 0 end,
+  fl26_regen_capture_face = function() return FAKE.cap_face or -1 end,
 }
 ffi = {
   cdef = function() end,
@@ -70,6 +73,13 @@ sider = tempfile.mkdtemp()
 os.makedirs(os.path.join(sider, "modules"))
 with open(os.path.join(sider, "modules", "fl26world.txt"), "w", encoding="utf-8") as f:
     f.write("newfaces 100-200\n")
+regen = os.path.join(
+    sider, "livecpk", "FL26 Regen Faces", "common", "render", "symbol", "player", "regen"
+)
+os.makedirs(regen)
+for name in ("78.dds", "12.dds", "regen.dds"):
+    with open(os.path.join(regen, name), "wb") as f:
+        f.write(b"DDS ")
 
 lua = engine.LuaRuntime()
 lua.execute(FAKE)
@@ -81,24 +91,56 @@ m.init(ctx)
 logs = lambda: [G.LOG[i] for i in range(1, len(G.LOG) + 1)]
 ok("init: the DLL from modules, the pack, live", G.FAKE.dll.endswith("modules\\fl26regen.dll")
    and any("face pack loaded, 32760 faces" in l for l in logs()) and any("live" in l for l in logs()))
-ok("init: rewrite and make_key registered", G.REG["livecpk_rewrite"] is not None and G.REG["livecpk_make_key"] is not None)
+ok("init: rewrite, make_key and get_filepath registered",
+   G.REG["livecpk_rewrite"] is not None and G.REG["livecpk_make_key"] is not None
+   and G.REG["livecpk_get_filepath"] is not None)
 ok("init: the world file's newfaces read", G.FAKE.nnew == 1 and any("101 new players" in l for l in logs()))
 
 PORT = "common\\render\\symbol\\player\\%d.dds"
 FACE = "Asset\\model\\character\\face\\real\\%d\\face_high.fmdl"
 G.FAKE.face[150] = 78
-ok("a new player with a pack face: his portrait is regen\\<k>.dds",
-   m.rewrite(None, PORT % 150) == "common\\render\\symbol\\player\\regen\\78.dds")
+key = m.make_key(None, PORT % 150)
+ok("a new player with a pack face: make_key returns the stable synthetic portrait key",
+   key == "fl26regen\\portrait\\78.dds" and m.rewrite(None, PORT % 150) is None)
+ok("the synthetic key resolves to the pack portrait",
+   m.get_filepath(None, PORT % 150, key) == os.path.join(regen, "78.dds"))
 ok("a new player's 3D face request is left alone", m.rewrite(None, FACE % 150) is None)
-ok("a new player without a pack portrait (-1): left alone", m.rewrite(None, PORT % 151) is None)
-ok("other files: left alone", m.rewrite(None, "common\\etc\\x.bin") is None)
+ok("a new player without a pack portrait (-1): key and rewrite leave him alone",
+   m.make_key(None, PORT % 151) is None and m.rewrite(None, PORT % 151) is None)
+ok("other files: make_key, rewrite and get_filepath leave them alone",
+   m.make_key(None, "common\\etc\\x.bin") is None
+   and m.rewrite(None, "common\\etc\\x.bin") is None
+   and m.get_filepath(None, "common\\etc\\x.bin", "other\\key") is None)
+G.FAKE.face[198] = 78
+G.FAKE.face[199] = 80
+shared = m.make_key(None, PORT % 198)
+missing = m.make_key(None, PORT % 199)
+ok("players sharing a destination share its stable synthetic key",
+   shared == "fl26regen\\portrait\\78.dds")
+ok("a missing portrait asset returns no path and leaves the request to the game",
+   missing == "fl26regen\\portrait\\80.dds"
+   and m.rewrite(None, PORT % 199) is None
+   and m.get_filepath(None, PORT % 199, missing) is None)
+with open(os.path.join(regen, "80.dds"), "wb") as f:
+    f.write(b"DDS ")
+ok("the resolver keeps no negative cache after the asset appears",
+   m.get_filepath(None, PORT % 199, missing) == os.path.join(regen, "80.dds"))
+ok("malformed and wrong-filename synthetic keys are refused",
+   m.get_filepath(None, PORT % 150, "fl26regen\\portrait\\bad.dds") is None
+   and m.get_filepath(None, "common\\etc\\x.bin", key) is None)
 G.FAKE["is"][7] = 1
 G.FAKE.face[7] = 12
 ok("a regen's face: hidden (face\\real\\regen\\)",
    m.rewrite(None, FACE % 7) == "Asset\\model\\character\\face\\real\\regen\\face_high.fmdl")
-ok("a regen's portrait: his pack face's", m.rewrite(None, PORT % 7) == "common\\render\\symbol\\player\\regen\\12.dds")
+key = m.make_key(None, PORT % 7)
+ok("a regen's portrait: his pack face's through the synthetic key",
+   key == "fl26regen\\portrait\\12.dds" and m.rewrite(None, PORT % 7) is None
+   and m.get_filepath(None, PORT % 7, key) == os.path.join(regen, "12.dds"))
 G.FAKE["is"][8] = 1
-ok("a regen without a pack portrait: regen.dds", m.rewrite(None, PORT % 8) == "common\\render\\symbol\\player\\regen.dds")
+key = m.make_key(None, PORT % 8)
+ok("a regen without a pack portrait: the regen.dds fallback reaches the existing DDS",
+   key == "fl26regen\\portrait\\fallback.dds" and m.rewrite(None, PORT % 8) is None
+   and m.get_filepath(None, PORT % 8, key) == os.path.join(regen, "regen.dds"))
 
 def ticks(n):
     for _ in range(n):
@@ -127,12 +169,12 @@ slow = [l for l in logs()[before:] if "slow:" in l]
 ok("slow calls: the first 20 in all, then every 100th (30 more passes -> 19 more lines)", len(slow) == 19)
 
 text = m.overlay_on(None)
-ok("overlay: new players' portraits sent to a pack portrait", "new players' portraits sent to a pack portrait 1;" in text
+ok("overlay: new players' portraits served from the pack", "new players' portraits served from the pack 3;" in text
    and "calls of 20 ms or more 31" in text)
 before = len(logs())
 m.key_down(None, 0x79)
 ok("F10 report: the same counts in sider.log",
-   any("1 portrait requests of new players sent to a pack portrait; 31 call(s) of 20 ms or more" in l
+   any("3 portraits of new players served from the pack; 31 call(s) of 20 ms or more" in l
        for l in logs()[before:]))
 
 # install failed: nothing registered, the reason logged
@@ -145,7 +187,45 @@ m2.init(ctx2)
 G2 = lua2.globals()
 ok("install FAILED (status 2): logged, nothing registered",
    any("install FAILED (status 2)" in G2.LOG[i] for i in range(1, len(G2.LOG) + 1))
-   and G2.REG["livecpk_rewrite"] is None)
+   and G2.REG["livecpk_rewrite"] is None and G2.REG["livecpk_get_filepath"] is None)
+
+capture_sider = tempfile.mkdtemp()
+capture_modules = os.path.join(capture_sider, "modules")
+os.makedirs(capture_modules)
+with open(os.path.join(capture_modules, "fl26world.txt"), "w", encoding="utf-8") as f:
+    f.write("newfaces 100-200\nnewfaces3d 201\n")
+with open(os.path.join(capture_modules, "fl26regen_capture.txt"), "w", encoding="utf-8") as f:
+    f.write("player 160 face 79\n")
+capture_regen = os.path.join(
+    capture_sider, "livecpk", "FL26 Regen Faces", "common", "render", "symbol", "player", "regen"
+)
+os.makedirs(capture_regen)
+for name in ("78.dds", "79.dds"):
+    with open(os.path.join(capture_regen, name), "wb") as f:
+        f.write(b"DDS ")
+lua4 = engine.LuaRuntime()
+lua4.execute(FAKE)
+lua4.globals().FAKE.capture_watch = 1
+lua4.globals().FAKE.cap_id = 160
+lua4.globals().FAKE.cap_face = 79
+m4 = lua4.eval("function(src) return loadstring(src, 'fl26regen.lua')() end")(src)
+ctx4 = lua4.eval("function(dir) return { sider_dir = dir, register = function(ev, fn) REG[ev] = fn end } end")(capture_sider + "\\")
+m4.init(ctx4)
+G4 = lua4.globals()
+G4.FAKE.face[160] = 78
+G4.FAKE.face[161] = 78
+G4.FAKE["is"][7] = 1
+G4.FAKE.face[7] = 78
+key = m4.make_key(None, PORT % 160)
+ok("capture mode serves the selected player's capture portrait while keeping the original filename",
+   key == "fl26regen\\portrait\\79.dds" and m4.rewrite(None, PORT % 160) is None
+   and m4.get_filepath(None, PORT % 160, key) == os.path.join(capture_regen, "79.dds"))
+ok("capture mode keeps other players' assignments and skips newfaces3d without a portrait",
+   m4.make_key(None, PORT % 161) == "fl26regen\\portrait\\78.dds"
+   and m4.make_key(None, PORT % 201) is None)
+ok("capture mode hides selected and actual-regen 3D faces",
+   m4.rewrite(None, FACE % 160) == "Asset\\model\\character\\face\\real\\regen\\face_high.fmdl"
+   and m4.rewrite(None, FACE % 7) == "Asset\\model\\character\\face\\real\\regen\\face_high.fmdl")
 
 # the world file's face lines (Football4Life, 24.11.2026): read once for both lists, and a token is
 # taken whole or skipped -- "-7" is not player 7, "12junk" not 12, "15-" not 15, "20-10" no range,

@@ -52,6 +52,14 @@ affected: it keeps the same set. (Thanks magronegro_)
   version (a Build also gives the ceremony to a final of two legs only after its second leg). The
   "Trophy ceremony" option on a league is no longer needed for it.
 
+- **Game Plan no longer lags when minifaces load in FL27 with a large world.** Opening a player
+  with a pack portrait could repeat the same portrait requests in rapid bursts; in the isolated
+  GigaPack test 35,184 requests fell to 60, and the visible stutter disappeared. The loader now
+  keeps the game's original portrait filename and gives Sider a stable synthetic key that resolves
+  to the existing face-pack DDS. The face pack, native DLL, Sider cache settings, imported-player
+  faces, names and potential are unchanged. Unit-tested for actual regens and capture mode; the
+  runtime measurement had no actual regens, and FL26 runtime compatibility has not yet been checked
+  in-game. (Thanks antonimus_)
 - **645 more GigaPack clubs wear their own kit in the Master League menus.** Their kits were drawn
   when the club had another number, and the files still carry it (Brisbane Roar's goalkeeper wore
   Shandong Taishan's kit in Player Info). The menus now find those files too. It takes a Build of
