@@ -16457,70 +16457,6 @@ static void kc_menu(ci_vec_t* v)
                            ok ? "rebuilt: Fase inicial, Fase eliminatoria, Gols, Assistencias, Titulos, Time do torneio, Regras" : "LEFT AS IT WAS (a long string)",
                            had, (int)(v->e - v->b));
 }
-/* B536 diag (k050w 07.12.2026: the fix never logged for the Oesterreichische Bundesliga): the first
-   Competition Info menus built, which menu, the regulation or competition it was given, the selection
-   (competition, regulation at selcomp / +4), whether that is the total of one of our splits (and the
-   phase handed in), and the items (type/enabled) the game gave back */
-static int split_of_comp(uint32_t comp);
-static uint16_t split_now(const split_t* s);
-static void ci_diag(const char* which, uint32_t id, uint16_t ph, uint64_t flag, ci_vec_t* v)
-{
-  static int said = 0;
-  if (said >= 24) return;
-  said++;
-  unsigned char* o = (unsigned char*)((owner_fn)(uintptr_t)(g_base + OWNER_RVA))();
-  unsigned char* blk = o ? *(unsigned char**)(o + 0x48) : 0;
-  uint32_t scomp = blk ? *(uint32_t*)(blk + lay_selcomp()) : 0xffffffffu;
-  uint16_t sreg = blk ? *(uint16_t*)(blk + lay_selcomp() + 4) : 0xffff;
-  int split = split_of_comp(id);       /* a competition id, not a regulation (diag3 matched 245 by mistake) */
-  char items[140]; int n = 0, at = 0;
-  items[0] = 0;
-  if (v && v->b && v->e >= v->b) n = (int)(v->e - v->b);
-  for (int k = 0; k < n && k < 12 && at < 120; k++)
-    at += snprintf(items + at, sizeof items - at, " %u/%u", (unsigned)v->b[k].type, (unsigned)v->b[k].en);
-  char sp[96] = "";
-  if (split >= 0) {
-    const split_t* s = &SPLITS[split];
-    snprintf(sp, sizeof sp, "; split total %u regular %u (rec %s) groups %u %u %u",
-             (unsigned)s->total, (unsigned)s->regular, find_rec(s->regular) ? "yes" : "NO",
-             (unsigned)s->group[0], (unsigned)s->group[1], (unsigned)s->group[2]);
-  }
-  logf("fl26swiss: CI diag -- %s: given %u flag %llx, selection comp %u reg %u, phase handed %u",
-       which, (unsigned)id, (unsigned long long)flag, (unsigned)scomp, (unsigned)sreg, (unsigned)ph);
-  logf("fl26swiss: CI diag -- %u%s; %d item(s):%s", (unsigned)id, sp, n, items);
-  /* the competition menu of a split: what it judges by -- the competition's regulations
-     (0x1415428a0: kind +0x84, table rows, finished), the current phase (game / ours), the rankings'
-     check 0x14151bd40 for the total and the phases */
-  if (split < 0 || ph != 0xffff || said > 6) return;
-  const split_t* s = &SPLITS[split];
-  struct { uint16_t* b; uint16_t* e; uint16_t* c; } rl = { 0, 0, 0 };
-  ((void (*)(uint64_t, void*))(uintptr_t)(g_base + 0x15428a0))((uint64_t)id, &rl);
-  int nr = 0;
-  for (uint16_t* q = rl.b; q && q < rl.e && nr < 12; q++, nr++) {   /* logf lines are 255 chars: one a reg */
-    unsigned char* rr = find_rec(*q);
-    unsigned char* tt = ((table_fn)(uintptr_t)(g_base + TABLE_RVA))(*q);
-    logf("fl26swiss: CI diag -- split %u: competition %u reg %u kind %u comp %u rows %u fin %d",
-         (unsigned)s->total, (unsigned)id, (unsigned)*q,
-         rr ? *(uint32_t*)(rr + 0x84) : 99u, rr ? *(uint32_t*)(rr + 0x80) : 0u,
-         tt ? *(uint32_t*)(tt + 0x3c0) : 0u, (int)((phfin_fn)(uintptr_t)(g_base + PHFIN_RVA))(*q));
-  }
-  uint64_t cg = ((curph_fn)(uintptr_t)g_tramp_curph)((uint64_t)id, 1, 0);
-  uint64_t co = curph_handler((uint64_t)id, 1, 0);
-  typedef char (*rankok_fn)(uint64_t reg, unsigned char* flag);
-  rankok_fn rk = (rankok_fn)(uintptr_t)(g_base + 0x151bd40);
-  unsigned char f1 = 1, f0 = 0, f2 = 1, f3 = 0, f4 = 1;
-  char gt = rk(s->total, &f1), ga = rk(s->total, &f0), rg = rk(s->regular, &f2), ra2 = rk(s->regular, &f3);
-  char g1 = rk(split_now(s), &f4);      /* the phase in play's goal ranking */
-  unsigned char* tr = find_rec(s->total), *rgr = find_rec(s->regular);
-  logf("fl26swiss: CI diag -- split %u: %d reg(s) in the competition's list; current phase game %u ours %u",
-       (unsigned)s->total, (int)(rl.e - rl.b), (unsigned)(uint16_t)cg, (unsigned)(uint16_t)co);
-  logf("fl26swiss: CI diag -- split %u: rankings goal/assist total %d/%d regular %d/%d, phase in play goal %d",
-       (unsigned)s->total, (int)gt, (int)ga, (int)rg, (int)ra2, (int)g1);
-  logf("fl26swiss: CI diag -- split %u: total kind %u comp %u, regular kind %u comp %u",
-       (unsigned)s->total, tr ? *(uint32_t*)(tr + 0x84) : 99u, tr ? *(uint32_t*)(tr + 0x80) : 0u,
-       rgr ? *(uint32_t*)(rgr + 0x84) : 99u, rgr ? *(uint32_t*)(rgr + 0x80) : 0u);
-}
-
 /* the Competition Info menu of one regulation (0x141520040, Info Database: the caller has a regulation) */
 #define CIMENU2_RVA 0x1520040
 typedef uint64_t (*cimenu2_fn)(ci_vec_t* v, uint16_t* reg, uint64_t flag);
@@ -16551,7 +16487,6 @@ uint64_t ci_menu2_handler(ci_vec_t* v, uint16_t* reg, uint64_t flag)
     swapped = 1;
   }
   uint64_t r = ((cimenu2_fn)(uintptr_t)g_tramp_cimenu2)(v, reg, flag);
-  ci_diag("one-regulation menu 0x141520040", total, swapped ? ph : 0xffff, flag, v);
   if (swapped) {
     int n = v->b && v->e >= v->b ? (int)(v->e - v->b) : 0;
     unsigned char* t = ((table_fn)(uintptr_t)(g_base + TABLE_RVA))(ph);
@@ -16582,7 +16517,6 @@ uint64_t ci_menu_handler(ci_vec_t* v, uint32_t* comp, uint64_t flag)
   g_ci_native = 0xffff; g_ci_native_comp = 0xffffffffu;
   g_mr_pick = 0xffff;                        /* B266: the menu is Competition Info's, not Match Results' */
   uint64_t r = ((cimenu_fn)(uintptr_t)g_tramp_cimenu)(v, comp, flag);
-  ci_diag("competition menu 0x14151f5f0", comp ? *comp : 0xffffffffu, 0xffff, flag, v);
   g_kc_menu_live = 0;
   g_ci_pick = 0xffff;
   if (v == g_ci_vec) { g_ci_vec = 0; g_ci_n = 0; }
@@ -17198,67 +17132,6 @@ static uint64_t split_curph(uint64_t comp, uint64_t r, int* hit)
   }
   return r;
 }
-/* B536 (RLP, 07.12.2026 FL Testovi diag3, FL27): Database > Competition Info of a split league of
-   ours (Austria's Bundesliga: competition 245, regulations 232 total kind 6, 864 regular, 865 and
-   866 its groups) went through the competition menu 0x14151f5f0, and every item but Regulations
-   was grey all season. That menu reads the competition's regulations with 0x1415428a0(comp, vec)
-   and takes the LAST one of kind 1/2/5/6 for Standings (its table's +0x3c0 rows > 0): for a split
-   that is the last group, which has no table until the split -- 866, 0 rows. The phase in play
-   (split_now: the regular phase, then the group still playing) goes last in the list the menu is
-   given, so Standings stands for it; nothing else's list changes. Every caller that asks for a
-   split's list is logged once by its return address (the Standings page's own lookup). */
-#define COMPLIST_RVA 0x15428a0
-#define CIMENU_LIST_RA 0x151f676       /* the competition menu's call */
-static const unsigned char SIG_COMPLIST[14] = {
-  0x89, 0x4c, 0x24, 0x08, 0x53, 0x55, 0x57, 0x48, 0x83, 0xec, 0x20, 0x48, 0x8b, 0x02 };
-typedef void (*complist_fn)(uint64_t comp, void* vec);
-unsigned char* g_tramp_complist = 0;
-static int split_of_comp(uint32_t comp)
-{
-  /* called for every list the game asks for (12 sites, the day's steps among them): a split's
-     competition is read from its regular phase once, when that phase is there */
-  static uint32_t ccomp[64];
-  split_keys();
-  for (int k = 0; k < g_nsplits; k++) {
-    if (k < 64 && ccomp[k]) { if (ccomp[k] == comp) return k; continue; }
-    unsigned char* rg = find_rec(SPLITS[k].regular);
-    if (!rg) continue;
-    uint32_t c = *(uint32_t*)(rg + 0x80);
-    if (k < 64) ccomp[k] = c;
-    if (c == comp) return k;
-  }
-  return -1;
-}
-void complist_handler(uint64_t comp, void* vec)
-{
-  ((complist_fn)(uintptr_t)g_tramp_complist)(comp, vec);
-  uintptr_t ra = (uintptr_t)__builtin_return_address(0);
-  int k = g_nsplits ? split_of_comp((uint32_t)comp) : -1;
-  if (k < 0 || !vec) return;
-  uint16_t** v = (uint16_t**)vec;
-  uint16_t *b = v[0], *e = v[1];
-  static uintptr_t seen[16]; static int nseen = 0;
-  int known = 0;
-  for (int i = 0; i < nseen; i++) known |= seen[i] == ra;
-  if (!known && nseen < 16) {
-    seen[nseen++] = ra;
-    logf("fl26swiss: split %u's regulations asked by %llx (competition %u, %d)",
-         (unsigned)SPLITS[k].total, (unsigned long long)(ra - g_base + 0x140000000ull), (unsigned)comp,
-         b && e >= b ? (int)(e - b) : -1);
-  }
-  if (ra != g_base + CIMENU_LIST_RA || !b || e <= b) return;
-  uint16_t now = split_now(&SPLITS[k]);
-  int at = -1;
-  for (uint16_t* q = b; q < e; q++) if (*q == now) at = (int)(q - b);
-  if (at < 0 || b + at == e - 1) return;
-  for (uint16_t* q = b + at; q + 1 < e; q++) q[0] = q[1];
-  e[-1] = now;
-  static uint32_t said = 0;
-  if (said++ < 6)
-    logf("fl26swiss: Competition Info of split %u (competition %u): Standings stand for its phase in play %u",
-         (unsigned)SPLITS[k].total, (unsigned)comp, (unsigned)now);
-}
-
 
 
 /* The first dates of the Scottish line (14, 21 and 28 August) are behind a league of ours
@@ -22556,11 +22429,6 @@ __declspec(dllexport) int fl26_swiss_install(uint64_t exe_base, const uint16_t* 
          (unsigned long long)(exe_base + CURPH_RVA));
   else
     logf("fl26swiss: phase order NOT installed (signature)");
-  if (!hook((unsigned char*)(uintptr_t)(exe_base + COMPLIST_RVA), SIG_COMPLIST, 14, (void*)complist_handler, &g_tramp_complist))
-    logf("fl26swiss: Competition Info of a split live (regulations of a competition@%llx)",
-         (unsigned long long)(exe_base + COMPLIST_RVA));
-  else
-    logf("fl26swiss: Competition Info of a split NOT installed (signature)");
   if (!hook((unsigned char*)(uintptr_t)(exe_base + PHKIND_RVA), SIG_PHKIND, 15, (void*)phkind_handler, &g_tramp_phkind))
     logf("fl26swiss: knockout item guard live (phase by kind@%llx)", (unsigned long long)(exe_base + PHKIND_RVA));
   else
