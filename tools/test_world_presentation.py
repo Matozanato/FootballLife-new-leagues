@@ -238,7 +238,7 @@ class PresentationTests(unittest.TestCase):
             (self.world / "leaguebuilder-plan.json").write_text(json.dumps(plan), encoding="utf-8")
             (self.world / B.MANIFEST).write_text("".join(rel + "\t" + B.file_hash(self.world / rel) + "\n"
                                                         for rel in B.logo_files(CID)), encoding="utf-8")
-            B.write_input(out, keys[0], plan, base, *keys[1:])
+            B.write_input(out, keys[0], plan, base, keys[1], keys[2], None, keys[3])
             changed = deepcopy(plan)
             changed[E.ROOT]["conf:UEFA"]["dark"] = paths["light"]
             changed["settings"][E.ROOT]["conf:UEFA"]["dark"] = paths["light"]

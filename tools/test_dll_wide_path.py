@@ -57,8 +57,12 @@ for m in lbpack.ORDER:
     ok("%s: no pcall (Sider's modules do not have it)" % m, re.search(r"(?<![\w-])pcall\(", src) is None)
     for name in ("fl26_join_install_t", "fl26_regen_faces_load_t"):
         if name in src:
+            # PR #179 (07.12.2026): fl26regen declares it ahead ("local ..., ansi_path") and defines it later
+            rows = [r.rstrip() for r in src.splitlines()]
             ok("%s: the path the DLL opens itself goes through ansi_path" % m, "ansi_path(" in src
-               and "local function ansi_path(path)" in src)
+               and ("local function ansi_path(path)" in src
+                    or any(r.startswith("local ") and r.endswith(", ansi_path") for r in rows)
+                    and "ansi_path = function(path)" in rows))
 
 ok("every module of the pack that loads a DLL was read (13: fl26match since B408, fl26wm since 24.11., fl26cwc since #168)", loaders == 13)
 print("test_dll_wide_path: %d checks OK" % N)

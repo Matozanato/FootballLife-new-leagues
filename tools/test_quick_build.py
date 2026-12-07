@@ -178,7 +178,7 @@ def main():
         fifth = plan([pic, pic2, None], ["", "", "hoops #0000ff #ffff00 #0000ff"], name="Liga 2")
         got, log = quick(fifth)
         ok("a renamed league: a full Build", not got)
-        ok("the log says why", any(l.startswith("a full Build: more than pictures, kits and stadiums") for l in log))
+        ok("the log says why", any(l.startswith("a full Build: more than pictures, kits, stadiums and names") for l in log))
 
         # 6. a picture of this PC gone missing: a full Build (keep_added decides)
         os.remove(pic2)

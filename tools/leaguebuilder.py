@@ -8259,8 +8259,8 @@ def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=
     tmp = out + ".building"
     conf_logos_kept(pl, out)
     laps, clock = [], [time.time()]
-    key, key_nk, key_ns = input_keys(pl, base, game)
-    if replace and os.path.exists(out) and pictures_only(pl, base, game, out, key, log, key_nk, key_ns):
+    key, key_nk, key_ns, key_nn = input_keys(pl, base, game)
+    if replace and os.path.exists(out) and pictures_only(pl, base, game, out, key, log, key_nk, key_ns, key_nn):
         if is_live(pl["world"], game):
             switch_on(pl["world"], game, log, redraw=True)
         return out
@@ -9113,7 +9113,7 @@ def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=
     import lbtrophies
     lbtrophies.build(pl, tmp, db, log, siderdir.find(game), out)   # FL 2027: variants too
     log("  " + worldgame.stamp(tmp, game_name(game)))   # what Install mods and fl26gameguard.lua read (07.11.)
-    write_input(tmp, key, pl, base, key_nk, key_ns, third_state(pl, game))   # an edit of pictures, kits or stadiums alone next time redoes just those
+    write_input(tmp, key, pl, base, key_nk, key_ns, third_state(pl, game), key_nn)   # an edit of pictures, kits or stadiums alone next time redoes just those
     md5s = {}
     hashes = write_manifest(tmp, known, md5s)   # before keep_added: what this Build wrote, not what it kept
     if os.path.exists(out):
@@ -9364,6 +9364,75 @@ def input_key(pl, base, game, kits=True, stadiums=True):
     return k[2] if not stadiums else k[0] if kits else k[1]
 
 
+# 07.12.2026 (mato: a club's new name took 428 s, a full Build of the GigaPack -- "the whole process
+# must be fast"): names are a field of a club's or a player's record, never a full Build
+CLUB_NAME_KEYS = ("club_names", "club_abbrs")   # a league's clubs' names and short names in the plan
+CLUB_EDIT_NAME_KEYS = ("name", "abbr")          # a club of the game's (recipe edits.clubs)
+
+
+def no_player_names(c):
+    """a club's player changes (the recipe's players[club]) without the players' names; c itself
+    when it names nobody. A change left with nothing is left out, as a player never changed"""
+    if not isinstance(c, dict):
+        return c
+    ed, add = c.get("edits"), c.get("add")
+    named = (isinstance(ed, dict) and any(isinstance(e, dict) and "name" in e for e in ed.values())
+             or isinstance(add, list) and any(isinstance(e, dict) and "name" in e for e in add))
+    if not named:
+        return c
+    out = dict(c)
+    if isinstance(ed, dict):
+        e2 = {}
+        for k, e in ed.items():
+            if isinstance(e, dict):
+                e = {f: v for f, v in e.items() if f != "name"}
+                if not e:
+                    continue
+            e2[k] = e
+        if e2:
+            out["edits"] = e2
+        else:
+            out.pop("edits")
+    if isinstance(add, list):
+        out["add"] = [{f: v for f, v in e.items() if f != "name"} if isinstance(e, dict) else e for e in add]
+    return out
+
+
+def player_names_of(c):
+    """the names no_player_names takes out of a club's player changes: [[key, name] of its edits],
+    [name or None of its added players]"""
+    ed, add = c.get("edits"), c.get("add")
+    return [sorted([k, e["name"]] for k, e in ed.items() if isinstance(e, dict) and "name" in e)
+            if isinstance(ed, dict) else [],
+            [e.get("name") if isinstance(e, dict) else None for e in add] if isinstance(add, list) else []]
+
+
+def no_club_names(rest):
+    """the plan but the players (input_keys' rest) without the names of the game's clubs it changes
+    (edits.clubs: name, abbr); a club left with nothing is left out, as one never changed"""
+    clubs = (rest.get("edits") or {}).get("clubs") if isinstance(rest.get("edits"), dict) else None
+    if not isinstance(clubs, dict):
+        return rest
+    c2 = {}
+    for t, e in clubs.items():
+        if isinstance(e, dict):
+            e = {f: v for f, v in e.items() if f not in CLUB_EDIT_NAME_KEYS}
+            if not e:
+                continue
+        c2[t] = e
+    ed = dict(rest["edits"])
+    if c2:
+        ed["clubs"] = c2
+    else:
+        ed.pop("clubs")
+    out = dict(rest)
+    if ed:
+        out["edits"] = ed
+    else:
+        out.pop("edits")
+    return out
+
+
 def input_keys(pl, base, game):
     """(input_key(pl, base, game), input_key(..., kits=False), input_key(..., kits=False,
     stadiums=False)) in one pass. 27.11.2026 (the profile of the GigaPack's full Build): each key
@@ -9376,12 +9445,28 @@ def input_keys(pl, base, game):
     skip = ("prev_teams", "prev_names", "prev_cup_ids", "prev_clubs", "retired_tids", "prev_club_keys", "id_spent",
             "id_notes", "prev_swaps", "id_check", CONF_KEPT)
 
+    plain = (int, float, bool, type(None))
+
     def strip(v, sk):
+        # 07.12.2026: a number or a string of the plan's millions of leaves is taken here, not by a call
+        # each (the GigaPack's four keys 14 s -> 12 s); the same values as is_picture's
         if isinstance(v, dict):
-            return {k: ("<pics>" if k == "club_crests" else "<pic>" if k in ("logo", "flag") and not v[k] else strip(x, sk))
-                    for k, x in v.items() if k not in sk}
+            out = {}
+            for k, x in v.items():
+                if k in sk:
+                    continue
+                if k == "club_crests":
+                    out[k] = "<pics>"
+                elif k in ("logo", "flag") and not x:
+                    out[k] = "<pic>"
+                else:
+                    t = type(x)
+                    out[k] = (x if t in plain else ("<pic>" if x[-5:].lower().endswith(PIC_EXT) else x)
+                              if t is str else strip(x, sk))
+            return out
         if isinstance(v, (list, tuple)):
-            return [strip(x, sk) for x in v]
+            return [x if type(x) in plain else ("<pic>" if x[-5:].lower().endswith(PIC_EXT) else x)
+                    if type(x) is str else strip(x, sk) for x in v]
         return "<pic>" if is_picture(v) else v
 
     def digest(x):
@@ -9390,19 +9475,28 @@ def input_keys(pl, base, game):
     players = pl.get("players") or {}         # none at all: as no club edited (no_stadiums)
     rest = {k: v for k, v in pl.items() if k != "players" and k not in skip}
     if isinstance(players, dict):
-        per, per_ns = {}, {}
+        per, per_ns, per_nn = {}, {}, {}
         for club, c in players.items():
             sc = strip(c, skip)
-            per[club] = digest(sc)
-            if isinstance(sc, dict) and any(k in sc for k in STADIUM_KEYS):
-                sc = {k: v for k, v in sc.items() if k not in STADIUM_KEYS}
-                if sc:                     # a club left with nothing: as one that never had any (no_stadiums)
-                    per_ns[club] = digest(sc)
-            else:
-                per_ns[club] = per[club]
-        pk, pk_ns = digest(per), digest(per_ns)
+            if not isinstance(sc, dict):
+                per[club] = per_ns[club] = per_nn[club] = digest(sc)
+                continue
+            # 07.12.2026: the club's bulk (its players' changes but their names, its stadiums) is hashed
+            # once; the names and the stadiums are small parts beside it, left out of the key that does
+            # without them. A club left with nothing: as one that never had any (no_stadiums)
+            nn = no_player_names(sc)
+            names = player_names_of(sc) if nn is not sc else []
+            stad = {k: nn[k] for k in STADIUM_KEYS if k in nn}
+            core = {k: v for k, v in nn.items() if k not in STADIUM_KEYS} if stad else nn
+            dc = digest(core)
+            per[club] = digest([dc, stad, names])
+            if core or names:
+                per_ns[club] = digest([dc, names])
+            if nn:
+                per_nn[club] = digest([dc, stad])
+        pk, pk_ns, pk_nn = digest(per), digest(per_ns), digest(per_nn)
     else:
-        pk = pk_ns = digest(strip(players, skip))
+        pk = pk_ns = pk_nn = digest(strip(players, skip))
 
     h = hashlib.sha1()
 
@@ -9433,9 +9527,17 @@ def input_keys(pl, base, game):
         h.update(u.encode())
         feed_file(u)
     head, tail = [INPUT_FORMAT, code_stamp()], h.hexdigest()
-    rest_nk = strip(rest, skip + KIT_KEYS)
-    return (digest(head + [strip(rest, skip), pk, tail]), digest(head + [rest_nk, pk, tail]),
-            digest(head + [rest_nk, pk_ns, tail]))
+    def drop(v, sk):                      # strip(v, skip + sk) of what strip(v, skip) gave: no picture checked again
+        if isinstance(v, dict):
+            return {k: drop(x, sk) for k, x in v.items() if k not in sk}
+        if isinstance(v, list):
+            return [drop(x, sk) for x in v]
+        return v
+    rest_s = strip(rest, skip)
+    rest_nk = drop(rest_s, KIT_KEYS)
+    rest_nn = no_club_names(drop(rest_nk, CLUB_NAME_KEYS))
+    return (digest(head + [rest_s, pk, tail]), digest(head + [rest_nk, pk, tail]),
+            digest(head + [rest_nk, pk_ns, tail]), digest(head + [rest_nn, pk_nn, tail]))
 
 
 # B-perf 30.11.2026: {(path, size, mtime_ns): sha1} of the pictures the jobs are drawn from. Every Build
@@ -9499,7 +9601,7 @@ def _job_sources(jobs):
     return out
 
 
-def write_input(root, key, pl, base, key_nokits=None, key_nostadiums=None, nothird=None):
+def write_input(root, key, pl, base, key_nokits=None, key_nostadiums=None, nothird=None, key_nonames=None):
     """the record pictures_only reads: the key of the plan Build was given, and the picture jobs
     of the plan it made (picture_jobs needs the clubs' ids). "gone": the files of the pictures whose
     source is not on this PC: the world keeps its own there (keep_added), which a job does not draw.
@@ -9520,7 +9622,7 @@ def write_input(root, key, pl, base, key_nokits=None, key_nostadiums=None, nothi
     sigs = [job_signature(j) for j in jobs]
     with open(os.path.join(root, INPUT), "w", encoding="utf-8", newline="\n") as f:
         json.dump({"format": INPUT_FORMAT, "key": key, "key_nokits": key_nokits,
-                   "key_nostadiums": key_nostadiums, "code": code_stamp(),
+                   "key_nostadiums": key_nostadiums, "key_nonames": key_nonames, "code": code_stamp(),
                    "jobs": sigs, "gone": sorted(gone), "stats": stats, "src": _job_sources(jobs),
                    "nothird": nothird}, f)
 
@@ -9542,7 +9644,7 @@ def carry_pictures(src, dst):
                 carry_pictures(v, dst[i])
 
 
-def pictures_only(pl, base, game, out, key, log=print, key_nokits=None, key_nostadiums=None):
+def pictures_only(pl, base, game, out, key, log=print, key_nokits=None, key_nostadiums=None, key_nonames=None):
     """17.10. (Vicentico: 20 minutes to give one cup a new name and logo): when nothing has changed
     since the world's last Build but pictures (logos, crests, flags), draws only those again, in
     the world folder, and returns True; False when a full Build is needed. A picture someone put
@@ -9571,11 +9673,13 @@ def pictures_only(pl, base, game, out, key, log=print, key_nokits=None, key_nost
         return full("the last Build was made by another version of Mod Studio")
     learn_pic_hashes(last)
     kits = last.get("key") != key
-    stads = None
+    stads = names = None
     if kits and not (key_nokits and last.get("key_nokits") == key_nokits):
         if not (key_nostadiums and last.get("key_nostadiums") == key_nostadiums):
-            return full("more than pictures, kits and stadiums changed since the last Build (or the game, its "
-                        "tables, another mod's kits or Mod Studio)")
+            if not (key_nonames and last.get("key_nonames") == key_nonames):
+                return full("more than pictures, kits, stadiums and names changed since the last Build (or the "
+                            "game, its tables, another mod's kits or Mod Studio)")
+            names = True                   # 07.12.2026: names changed, stadiums and kits maybe too
         stads = True                       # 27.11.2026: stadiums changed, kits maybe too
         kits = not same_kits(pl, built)
     carry_pictures(pl, built)              # the same plan but for its pictures: the last Build's ids
@@ -9596,6 +9700,12 @@ def pictures_only(pl, base, game, out, key, log=print, key_nokits=None, key_nost
         stads = carry_stadiums(pl, built, out, base)
         if isinstance(stads, str):
             return full(stads)
+    if names:
+        names = carry_names(pl, built, out)
+        if isinstance(names, str):
+            return full(names)
+        if names["kits"] and not kits:     # a new club's kit folder and its placeholder colours go by its name
+            kits = True
     gone = set()
     jobs, _flags, _n = picture_jobs(built, base, lambda *a: None, gone)
     was_gone = set(last.get("gone") or [])
@@ -9669,15 +9779,23 @@ def pictures_only(pl, base, game, out, key, log=print, key_nokits=None, key_nost
     finally:
         shutil.rmtree(work, ignore_errors=True)
     n_game = put_game_stadiums(out, stads) if stads else 0
+    if names:
+        put_names(out, names, base, built)
     with open(os.path.join(out, "leaguebuilder-plan.json"), "w", encoding="utf-8") as f:
         f.write(json.dumps(built))           # the C encoder (no indent), as Build writes it
     with open(os.path.join(out, MANIFEST), "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(r + ("\t" + h if h else "") for r, h in sorted(ours.items())) + "\n")
-    write_input(out, key, built, base, key_nokits, key_nostadiums, nothird)
+    write_input(out, key, built, base, key_nokits, key_nostadiums, nothird, key_nonames)
     worldgame.stamp(out, game_name(game))  # a world built before 07.11. gets its game line too
     if os.path.exists(os.path.join(out, ".modstudio")):
         os.remove(os.path.join(out, ".modstudio"))
-    if stads:
+    if names:
+        log("only names%s changed since the last Build: %d club(s) and %d player(s) renamed in the world's "
+            "tables" % (" (and stadiums, pictures or kits)" if kits or changed or (stads and (stads["home"] or n_game))
+                        else "", len(names["teams"]), len(names["players"])))
+        if not (kits or changed):
+            return True
+    if stads and (not names or stads["home"] or n_game):
         log("only stadiums%s changed since the last Build: %d home stadium(s) go to Stadium Server's "
             "map_teams.txt, %d club(s) get another game stadium in the world's Team.bin"
             % (" (and pictures or kits)" if kits or changed else "", stads["home"], n_game))
@@ -9798,6 +9916,240 @@ def put_game_stadiums(out, stads):
             f.write(pesdb.wesys_pack(bytes(raw), head[:3]))
         os.replace(path + ".tmp", path)
     return n
+
+
+def carry_names(src, dst, out):
+    """07.12.2026 (mato: a club's new name took 428 s, a full Build of the GigaPack): the names of the
+    recipe's clubs and players (plan src) into the plan the last Build wrote (dst), with what a full
+    Build writes for them:
+      - a new club's name and short name (club_names, club_abbrs): its Team.bin record, the short
+        name as Build picks it (its own, when no other new club of its country has it; else one
+        made from its name). Its kit folder and placeholder colours go by its name: the kits are
+        made again (pictures_only);
+      - a club of the game's (edits.clubs name, abbr): its Team.bin record, as apply_edits writes it;
+      - a player's name (players[club] edits and add): his Player.bin record (name_slots), and the
+        ids file's names, by which the next Build knows him (lbplayers._keep_ids).
+    A change a full Build would read as another club or player -- a name another club or player had,
+    a club given its first name or left without one, a player's name taken back -- is left to a full
+    Build (a str says why). Returns {"teams": {team id: (name or None, short name or None)},
+    "players": {player id: name}, "kits": bool, "ids": the ids file, changed, or None}"""
+    def norm(x):
+        return str(x or "").strip().lower()
+
+    def groups(pl):
+        return [(p.get("name") or "Other clubs", p) for p in (pl.get("leagues") or []) + (pl.get("others") or [])]
+    built = dict(groups(dst))
+    old_names = {norm(x) for q in built.values() for x in q.get("club_names") or []} - {""}
+    now_names = {norm(x) for _n, p in groups(src) for x in p.get("club_names") or []} - {""}
+    teams, plays, kits, renamed = {}, {}, False, []
+    for name, p in groups(src):
+        q = built.get(name)
+        if q is None:
+            return "the league %s is not the last Build's" % name
+        cn, ca = list(p.get("club_names") or []), list(p.get("club_abbrs") or [])
+        qn, qa = list(q.get("club_names") or []), list(q.get("club_abbrs") or [])
+        if cn == qn and ca == qa:
+            continue
+        tids, gp = q.get("teams") or [], game_places(q)
+        for k in range(max(len(cn), len(qn), len(ca), len(qa))):
+            a = (str(cn[k] if k < len(cn) else "").strip(), str(ca[k] if k < len(ca) else "").strip())
+            b = (str(qn[k] if k < len(qn) else "").strip(), str(qa[k] if k < len(qa) else "").strip())
+            if a == b:
+                continue
+            if k in gp or k >= len(tids) or not isinstance(tids[k], int):
+                return "a club of %s renamed is not a new club of the last Build" % name
+            if norm(a[0]) != norm(b[0]):
+                if not norm(a[0]) or not norm(b[0]):
+                    return "a club of %s was given its first name or left without one" % name
+                if norm(a[0]) in old_names or norm(b[0]) in now_names:
+                    return "a club of %s took a name another club had, or another club has its old name now" % name
+            renamed.append((p, k, tids[k], q))
+        for f in CLUB_NAME_KEYS:
+            if f in p:
+                q[f] = list(p[f] or [])
+            else:
+                q.pop(f, None)
+    raw = None
+    tb = os.path.join(out, "common", "etc", "pesdb", "Team.bin")
+    if renamed:
+        try:
+            with open(tb, "rb") as f:
+                raw = bytearray(pesdb.wesys_unpack(f.read()))
+        except OSError:
+            return "the world has no Team.bin"
+        cur = {}
+        for o in range(0, len(raw) - W.T_REC + 1, W.T_REC):
+            cur[int.from_bytes(raw[o + W.T_ID:o + W.T_ID + 4], "little")] = bytes(
+                raw[o + W.T_ABBR:o + W.T_ABBR + W.T_ABBR_LEN]).split(b"\0")[0].decode("ascii", "replace")
+        new_of = {}                                   # team id -> country, the new clubs of the world
+        for q in built.values():
+            gp = game_places(q)
+            for k, t in enumerate(q.get("teams") or []):
+                if k not in gp and isinstance(t, int):
+                    new_of[t] = q.get("country")
+        for p, k, tid, q in renamed:
+            if tid not in cur:
+                return "club %d is not in the world's Team.bin" % tid
+            nm = club_name(p, k)
+            used = {cur[t] for t in new_of if t != tid and t in cur}
+            taken = {cur[t] for t, c in new_of.items() if c == p.get("country") and t != tid and t in cur}
+            mine = (p.get("club_abbrs") or [])[k:k + 1]
+            if mine and str(mine[0]).strip() and short_name(mine[0]) not in taken:
+                short = short_name(mine[0])
+            else:
+                short = abbr(nm, set(used | taken))
+            cur[tid] = short
+            teams[tid] = (nm, short)
+            ab = q.setdefault("abbrs", [])            # what the crests are drawn with (picture_jobs)
+            ab.extend([""] * (k + 1 - len(ab)))
+            ab[k] = short
+        kits = True
+    ce = (src.get("edits") or {}).get("clubs") or {}
+    be = (dst.get("edits") or {}).get("clubs") or {}
+    for t in set(ce) | set(be):
+        a = ce.get(t) if isinstance(ce.get(t), dict) else {}
+        b = be.get(t) if isinstance(be.get(t), dict) else {}
+        if all(a.get(f) == b.get(f) for f in CLUB_EDIT_NAME_KEYS):
+            continue
+        if any(b.get(f) and not a.get(f) for f in CLUB_EDIT_NAME_KEYS) or not str(t).isdigit():
+            return "a club of the game has its own name or short name back"
+        teams[int(t)] = (a.get("name") or None, short_name(a["abbr"]) if a.get("abbr") else None)
+        if a.get("abbr"):                             # a club of the game at a place of a league of ours
+            for q in built.values():
+                ab = q.get("abbrs") or []
+                for k, tid in enumerate(q.get("teams") or []):
+                    if tid == int(t) and k < len(ab):
+                        ab[k] = teams[int(t)][1]
+        if "kit" in a:                                # its kit folder goes by its name (lbservers.replaced_clubs)
+            kits = True
+        e = dst.setdefault("edits", {}).setdefault("clubs", {}).setdefault(t, {})
+        for f in CLUB_EDIT_NAME_KEYS:
+            if f in a:
+                e[f] = a[f]
+            else:
+                e.pop(f, None)
+    idf = None
+    sp, bp = src.get("players") or {}, dst.get("players") or {}
+    for club in set(sp) | set(bp):
+        a = sp.get(club) if isinstance(sp.get(club), dict) else {}
+        b = bp.get(club) if isinstance(bp.get(club), dict) else {}
+        ch = []
+        ae, be2 = a.get("edits") or {}, b.get("edits") or {}
+        for key in set(ae) | set(be2):
+            x = ae.get(key) if isinstance(ae.get(key), dict) else {}
+            y = be2.get(key) if isinstance(be2.get(key), dict) else {}
+            if x.get("name") != y.get("name"):
+                ch.append((key, x, None))
+        aa, ba = a.get("add") or [], b.get("add") or []
+        for i in range(max(len(aa), len(ba))):
+            x = aa[i] if i < len(aa) and isinstance(aa[i], dict) else {}
+            y = ba[i] if i < len(ba) and isinstance(ba[i], dict) else {}
+            if x.get("name") != y.get("name"):
+                ch.append(("+%d" % i, x, i))
+        if not ch:
+            continue
+        if idf is None:
+            try:
+                with open(os.path.join(out, PLAYER_IDS), encoding="utf-8") as f:
+                    idf = json.load(f)
+            except (OSError, ValueError):
+                return "the world has no record of its players' ids"
+        keys = (idf.get("clubs") or {}).get(club) or {}
+        was = (idf.get("names") or {}).get(club) or {}
+        joined = {str(r) for r in a.get("join") or []}
+        people = (idf.get("people") or {}).get(club) or {}
+        fillers = set(idf.get("fillers") or [])
+        for key, x, i in ch:
+            new = str(x.get("name") or "").strip()
+            if not new:
+                return "a player of %s has his own name back" % club
+            if key in joined:
+                return "a player who joins %s was renamed" % club
+            pid = keys.get(key)
+            if pid is None and club.isdigit() and key.isdigit():
+                pid = int(key)
+            if not isinstance(pid, int):
+                return "player %s of %s is not one the last Build made" % (key, club)
+            if any(k2 != key and norm(v) == norm(new) for k2, v in was.items()):
+                return "a player of %s took the name another player of the club had" % club
+            # a player of a new club, or one added, is known by his NewLife id, else by his name: renamed
+            # without the same NewLife id, a full Build takes him for another player (a new id,
+            # lbplayers._keep_ids). A filler named for the first time keeps the squad's own figures there
+            # (lbplayers.name_fillers), not the filler's
+            nl = str(x.get("newlife_id", "")).strip()
+            if not (club.isdigit() and key.isdigit()) and (not nl or str((people.get(key) or {}).get("nl", "")) != nl):
+                return "a player of %s renamed is known by his name (a full Build gives him a new id)" % club
+            if pid in fillers:
+                return "a filler player of %s was given a name" % club
+            plays[pid] = new
+            if key in keys:                           # id_names: the keys of the ids file
+                idf.setdefault("names", {}).setdefault(club, {})[key] = new
+            c = dst.setdefault("players", {}).setdefault(club, {})
+            if i is None:
+                c.setdefault("edits", {}).setdefault(key, {})["name"] = new
+            else:
+                add = c.setdefault("add", [])
+                if i >= len(add) or not isinstance(add[i], dict):
+                    return "the added players of %s are not the last Build's" % club
+                add[i]["name"] = new
+    return {"teams": teams, "players": plays, "kits": kits, "ids": idf if plays else None}
+
+
+def put_names(out, names, base=None, built=None):
+    """the names of carry_names into the world's Team.bin, Player.bin and ids file. A club renamed:
+    the leagues list their clubs A-Z again (club_order, CompetitionEntry.bin), as a full Build does.
+    What a full Build took from that order -- the placeholder clubs of a cup before its first season
+    (game_super_cups, mkccup) -- stays as the last Build wrote it"""
+    db = os.path.join(out, "common", "etc", "pesdb")
+    if names["teams"]:
+        path = os.path.join(db, "Team.bin")
+        with open(path, "rb") as f:
+            head = f.read()
+        raw = bytearray(pesdb.wesys_unpack(head))
+        for o in range(0, len(raw) - W.T_REC + 1, W.T_REC):
+            nm, short = names["teams"].get(int.from_bytes(raw[o + W.T_ID:o + W.T_ID + 4], "little"), (None, None))
+            if nm:
+                M.put(raw, o + W.T_NAME, nm, W.T_NAME_LEN)
+            if short:
+                raw[o + W.T_ABBR:o + W.T_ABBR + W.T_ABBR_LEN] = short.ljust(
+                    W.T_ABBR_LEN, bytes(1).decode()).encode("ascii")
+        with open(path + ".tmp", "wb") as f:
+            f.write(pesdb.wesys_pack(bytes(raw), head[:3]))
+        os.replace(path + ".tmp", path)
+        if built is not None and base and any(nm for nm, _s in names["teams"].values()):
+            with open(os.path.join(base, "Team.bin"), "rb") as f:
+                g = pesdb.wesys_unpack(f.read())
+            top_id = max(int.from_bytes(g[o + W.T_ID:o + W.T_ID + 4], "little")
+                         for o in range(0, len(g) - W.T_REC + 1, W.T_REC))
+            epath = os.path.join(db, "CompetitionEntry.bin")
+            with open(epath, "rb") as f:
+                ehead = f.read()
+            ents = bytearray(pesdb.wesys_unpack(ehead))
+            was = bytes(ents)
+            with open(os.path.join(db, "CompetitionRegulation.bin"), "rb") as f:
+                regs = pesdb.wesys_unpack(f.read())
+            club_order(built, ents, regs, raw, top_id, lambda *a: None)
+            if bytes(ents) != was:
+                with open(epath + ".tmp", "wb") as f:
+                    f.write(pesdb.wesys_pack(bytes(ents), ehead[:3]))
+                os.replace(epath + ".tmp", epath)
+    if names["players"]:
+        import playeredit as E
+        path = os.path.join(db, "Player.bin")
+        with open(path, "rb") as f:
+            head = f.read()
+        raw = bytearray(pesdb.wesys_unpack(head))
+        for o in range(0, len(raw) - E.P_REC + 1, E.P_REC):
+            nm = names["players"].get(int.from_bytes(raw[o + E.P_ID:o + E.P_ID + 4], "little"))
+            if nm:
+                raw[o + E.P_NAME:o + E.P_NAME + E.P_NAME_LEN * E.P_NAME_SLOTS] = E.name_slots(nm)
+        with open(path + ".tmp", "wb") as f:
+            f.write(pesdb.wesys_pack(bytes(raw), head[:3]))
+        os.replace(path + ".tmp", path)
+    if names["ids"] is not None:
+        with open(os.path.join(out, PLAYER_IDS) + ".tmp", "w", encoding="utf-8") as f:
+            f.write(json.dumps(names["ids"], sort_keys=True))
+        os.replace(os.path.join(out, PLAYER_IDS) + ".tmp", os.path.join(out, PLAYER_IDS))
 
 
 def _put_kits(kw, out, ours):

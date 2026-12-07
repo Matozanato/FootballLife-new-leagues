@@ -133,7 +133,7 @@ def main():
 
         src = open(os.path.join(HERE, "leaguebuilder.py"), encoding="utf-8").read()
         ok("the full Build keeps the state too (write_input ... third_state(pl, game))",
-           "write_input(tmp, key, pl, base, key_nk, key_ns, third_state(pl, game))" in src)
+           "write_input(tmp, key, pl, base, key_nk, key_ns, third_state(pl, game), key_nn)" in src)
         bk = src[src.index("def build_kits("):src.index("def third_state(")]
         ok("build_kits lends no third to the clubs third_state names (the same no_third, the same real)",
            "real = {t_: d for t_, d in real_kit_folders(pl, game).items() if t_ in set(ours)}\n"
