@@ -9927,6 +9927,7 @@ typedef struct split_s split_t;
 static int split_part(uint16_t id, const split_t** out);
 static void split_keys(void);
 static uint64_t split_curph(uint64_t comp, uint64_t r, int* hit);
+static int split_ci_phase(uint16_t reg, uint16_t* ph);
 static void canon_groups(const split_t* s);
 
 /* A final of two cups (src=) whose feeding final just ended: filled now, as soon as both champions
@@ -16460,9 +16461,52 @@ static void kc_menu(ci_vec_t* v)
 #define CIMENU2_RVA 0x1520040
 typedef uint64_t (*cimenu2_fn)(ci_vec_t* v, uint16_t* reg, uint64_t flag);
 unsigned char* g_tramp_cimenu2 = 0;
+/* B536 (RLP 27.11., k9 and k050t 06.12.: Oesterreichische Bundesliga): Database > Competition Info
+   of a split league of ours greyed Standings, Goal and Assist Ranking all season, Regulations alone
+   live. That menu is this one (0x140aff810 calls it when the selection holds a regulation, u16 at
+   selcomp+4), not 0x14151f5f0, and it never asks the current phase (0x14150c3c0) -- split_curph
+   was never reached (k050t: not one line). It judges the one regulation it is given, our total:
+   Standings on 0x141579b90(reg)+0x3c0 rows, the rankings on 0x14151bd40(reg) -- the total has no
+   table and no scorers, its phases have them. So the phase in play (the regular phase, then the
+   first group not finished) is handed in instead, and written into the selection too: the ranking
+   page 0x140b16fa0 reads the regulation from there (0x140b17054). The standings page lists the
+   regulations of the competition, so it is the same either way. A menu that comes back empty for
+   the phase is built again for the total, as before. */
 uint64_t ci_menu2_handler(ci_vec_t* v, uint16_t* reg, uint64_t flag)
 {
+  uint16_t total = reg ? *reg : 0xffff, ph = 0xffff;
+  uint16_t* sel = 0;
+  int swapped = 0;
+  if (reg && v && split_ci_phase(total, &ph) && ph != total) {
+    unsigned char* o = (unsigned char*)((owner_fn)(uintptr_t)(g_base + OWNER_RVA))();
+    unsigned char* blk = o ? *(unsigned char**)(o + 0x48) : 0;
+    sel = blk ? (uint16_t*)(blk + lay_selcomp() + 4) : 0;
+    if (sel && *sel != total) sel = 0;              /* the selection is not this regulation: left */
+    *reg = ph;
+    if (sel) *sel = ph;
+    swapped = 1;
+  }
   uint64_t r = ((cimenu2_fn)(uintptr_t)g_tramp_cimenu2)(v, reg, flag);
+  if (swapped) {
+    int n = v->b && v->e >= v->b ? (int)(v->e - v->b) : 0;
+    unsigned char* t = ((table_fn)(uintptr_t)(g_base + TABLE_RVA))(ph);
+    static int said_b536 = 0;
+    if (said_b536 < 8) {
+      char items[120]; int o = 0;
+      items[0] = 0;
+      for (int k = 0; k < n && k < 10 && o < 100; k++)
+        o += snprintf(items + o, sizeof items - o, " %u/%u", (unsigned)v->b[k].type, (unsigned)v->b[k].en);
+      said_b536++;
+      logf("fl26swiss: Competition Info -- split %u: the menu of phase %u (table rows %u, selection %s):%s%s",
+           (unsigned)total, (unsigned)ph, t ? *(uint32_t*)(t + 0x3c0) : 0u,
+           sel ? "set" : "not this regulation, left", items, n ? "" : " -- empty, built for the total");
+    }
+    if (!n) {
+      *reg = total;
+      if (sel) *sel = total;
+      r = ((cimenu2_fn)(uintptr_t)g_tramp_cimenu2)(v, reg, flag);
+    }
+  }
   g_kc_menu_live = 0;
   if (g_kc.on && g_kc.reg && reg && *reg == g_kc.reg && v && v->b && v->e >= v->b) kc_menu(v);
   return r;
@@ -17030,6 +17074,38 @@ static void split_keys(void)
      total itself has none. When the game answers the total, the phase in play answers instead:
      the regular phase till it is finished, then the first group not finished, else the last one.
      An answer that is already one of the phases is left as it is. */
+/* the phase of a split in play: the regular phase till it is finished, then the first group not
+   finished, else the last group */
+static uint16_t split_now(const split_t* s)
+{
+  uint16_t now = s->regular, last = s->regular;
+  if (((phfin_fn)(uintptr_t)(g_base + PHFIN_RVA))(s->regular)) {
+    now = 0;
+    for (int g = 0; g < 3; g++) {
+      if (!s->group[g] || !find_rec(s->group[g])) continue;
+      last = s->group[g];
+      if (!now && !((phfin_fn)(uintptr_t)(g_base + PHFIN_RVA))(s->group[g])) now = s->group[g];
+    }
+    if (!now) now = last;
+  }
+  return now;
+}
+
+/* B536: reg the total of a split of ours whose phases the world has -> 1, *ph the phase in play */
+static int split_ci_phase(uint16_t reg, uint16_t* ph)
+{
+  split_keys();
+  for (int k = 0; k < g_nsplits; k++) {
+    const split_t* s = &SPLITS[k];
+    if (s->total != reg || !find_rec(s->regular)) continue;
+    uint16_t now = split_now(s);
+    if (!now || !find_rec(now)) return 0;
+    *ph = now;
+    return 1;
+  }
+  return 0;
+}
+
 static uint64_t split_curph(uint64_t comp, uint64_t r, int* hit)
 {
   for (int k = 0; k < g_nsplits; k++) {
@@ -17047,16 +17123,7 @@ static uint64_t split_curph(uint64_t comp, uint64_t r, int* hit)
       *hit = 1;
       return r;
     }
-    uint16_t now = s->regular, last = s->regular;
-    if (((phfin_fn)(uintptr_t)(g_base + PHFIN_RVA))(s->regular)) {
-      now = 0;
-      for (int g = 0; g < 3; g++) {
-        if (!s->group[g] || !find_rec(s->group[g])) continue;
-        last = s->group[g];
-        if (!now && !((phfin_fn)(uintptr_t)(g_base + PHFIN_RVA))(s->group[g])) now = s->group[g];
-      }
-      if (!now) now = last;
-    }
+    uint16_t now = split_now(s);
     if (said_split++ < 8)
       logf("fl26swiss: Competition Info -- split %u is in phase %u, not the total (B536)",
            (unsigned)s->total, (unsigned)now);
