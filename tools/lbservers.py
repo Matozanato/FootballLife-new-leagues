@@ -1222,6 +1222,50 @@ def _lost_kit(sider, lib, world, rel, cname, taken, memo, log=None):
     return True
 
 
+# B600 (07.12.2026, FL Testovi): a Build of the editable GigaPack ran 7929 s -- the game's
+# content\kits\_FL26Megapack had gone (the test rig's clean game; a player's reinstalled game or a
+# deleted kits folder is the same), so all 4055 of its made kits were drawn again, about 2 s each,
+# and 600 real kits were left out ("not found"). The world's zip brings both back in seconds. Above
+# these counts the Build asks first (builder.kits_away_ok).
+KITS_AWAY_DRAW = 300                 # made kits not in the game: about 10 minutes of drawing
+KITS_AWAY_REAL = 20                  # real kits not in the game and not on this PC either
+KIT_SECONDS = 2.2                    # one made kit, measured on that Build (1600 in 59 min)
+
+
+def kits_away(pl, sider):
+    """(made kits to draw again, real kits lost) of the plan's world, counted before a Build: the
+    clubs to_make would draw whose folder is not in the game's kit library, and the real kits
+    (wanted) with neither a source folder on this PC nor a folder in the game. A club counts even
+    when the Build would find its crest missing, so the first is at most what is drawn. (0, 0)
+    with no kit library (nothing is drawn then either)."""
+    if not sider:
+        return 0, 0
+    root = os.path.join(sider, libs(sider)[0])
+    if not os.path.isdir(root):
+        return 0, 0
+    world = safe(pl.get("world") or "FL26 world")
+    draw = 0
+    if pl.get("make_kits") is not False:
+        for p in (pl.get("leagues") or []) + (pl.get("others") or []):
+            teams, folders = p.get("teams") or [], p.get("kit_folders") or []
+            game = {int(k) for k in (p.get("game_clubs") or {})}
+            league = p.get("name") or "Other clubs"
+            for k, tid in enumerate(teams):
+                if tid is None or k in game or (k < len(folders) and folders[k]):
+                    continue
+                if not os.path.isdir(disk_path(root, made_rel(pl, world, league, k))):
+                    draw += 1
+    real = 0
+    for _key, name, src in wanted(pl)[0]:
+        league, _s, k = name.rpartition("/")
+        club = [p for p in (pl.get("leagues") or []) + (pl.get("others") or []) if p["name"] == league][0]
+        cname = (club.get("club_names") or [])[int(k)] if int(k) < len(club.get("club_names") or []) else ""
+        rel = "%s\\%s\\%s" % (world, safe(league), safe(cname or "club %s" % k))
+        if not os.path.isdir(src) and not os.path.isdir(disk_path(root, rel)):
+            real += 1
+    return draw, real
+
+
 def made_rel(pl, world, league, k):
     """the kit library folder (world\\league\\club) of the kit made for place k of league; for
     GAME, k is the club's team id"""

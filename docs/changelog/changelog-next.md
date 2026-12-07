@@ -16,6 +16,8 @@ affected: it keeps the same set. (Thanks magronegro_)
 
 ## Fixed
 
+- **Build says so before it draws a world's kits all over again.** When the kits of the world are not in the game (a reinstalled game, or a deleted kits folder), Build drew every one of them again (the GigaPack made editable: over 2 hours) and left the real kits out. It now asks first, with the number of kits and the minutes, and says how to get them back in seconds: install the world's zip again (My world > More > Import a world zip), then Make it editable, and Build.
+
 - **FL 2027: a Master League day no longer closes the game on an empty club list.** Two steps of a day look a club up in a competition's list and read the list's first entry before checking that the list has one; for no competition, or one with no club, the game closed (after a Copa do Brasil match, sacul96; after a final in the Bundesliga, lxd8474). They now take the game's own "not in the list" way (fl26guards). *Not confirmed in the game yet.*
 
 - **FL 2027: the Promotion / Relegation screen shows the right two leagues.** After a season of a second division with groups below it (LaLiga 2 over the Primera Federación groups), the screen showed LaLiga's logo beside the Primera Federación's, with the wrong clubs, and not the club you had just taken up (awesome_49817). A league with one league above and one below now shows the pair above it, as the game does for its own second division. *Not confirmed in the game yet.*

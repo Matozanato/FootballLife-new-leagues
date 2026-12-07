@@ -9251,8 +9251,33 @@ class Build(BuilderPage):
         cups = getattr(self.app, "pages", {}).get("Cups")
         return cups is None or cups.confirm_build_drafts(self)
 
+    def kits_away_ok(self, pl, title):
+        """B600: the world's kits are not in the game (a reinstalled game, a deleted kits folder):
+        say so before a Build draws them all again, and point to the world's zip, which brings them
+        back in seconds. True: build (nothing missing, or the person chose to draw them)."""
+        import lbservers
+        try:
+            draw, real = lbservers.kits_away(pl, self.app.game.sider_dir)
+        except (OSError, ValueError, KeyError, IndexError, TypeError):
+            return True                  # the count is only advice: the Build finds out itself
+        if draw < lbservers.KITS_AWAY_DRAW and real < lbservers.KITS_AWAY_REAL:
+            return True
+        w = shown_world(self.app, pl["world"])
+        text = _("The kits of %s are not in the game: a reinstalled game, or a deleted kits folder?") % w
+        if draw >= lbservers.KITS_AWAY_DRAW:
+            text += "\n\n" + _("Build would draw %d kits again, about %d minutes.") % (
+                draw, max(1, round(draw * lbservers.KIT_SECONDS / 60)))
+        if real:
+            text += "\n\n" + _("%d real kits are not on this PC either: Build leaves them out.") % real
+        text += "\n\n" + _("If %s came from a zip, install the zip again first (My world > More > Import a world zip): its kits "
+                             "come back in seconds, the real ones too. Then My world > Make it editable, and Build.") % w
+        text += "\n\n" + _("Build now and draw them?")
+        return ask(self, title, text)
+
     def _build_planned(self, pl):
         if not can_write(self, self.app.game):       # a game under Program Files (B14)
+            return
+        if not self.kits_away_ok(pl, "Build"):
             return
         game = self.app.game.folder
         out = os.path.join(self.app.game.livecpk_dir, pl["world"])
@@ -9302,6 +9327,8 @@ class Build(BuilderPage):
         if not can_write(self, self.app.game):
             return
         if not old_set_ok(self, self.app.game.folder, "Build and install"):
+            return
+        if not self.kits_away_ok(pl, "Build and install"):
             return
         game = self.app.game.folder
         w = pl["world"]
