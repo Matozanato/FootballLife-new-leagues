@@ -6879,6 +6879,31 @@ def require_competition_runtime(pl):
             raise BuildError(str(e)) from e
 
 
+def check_concacaf_champions(pl):
+    """B601 (FL Testovi, 07.12.2026): "Include Leagues Cup" on the editable GigaPack 1.0 turned
+    its CONCACAF Champions Cup into the 27-club format (integration_draft puts the 29 places the
+    generic cup had in Round One), which needs 20 in Round One and 4 in the Round of 16 with the
+    Leagues Cup on. The plan only noted "omitting CONCACAF Champions Cup", the Build finished with
+    every tick and the world had no Champions Cup -- a cup the world had, lost unsaid (mato
+    25.11.: a Build must not lose the cup). Places given that do not fit stop the Build, with the
+    counts; a world that gives the cup no place at all still builds without it."""
+    cup = ((pl.get("concacaf_integration") or {}).get("access") or {}).get("champions_cup")
+    if not cup or cup.get("ready"):
+        return
+    configured = cup.get("configured") or {}
+    if not any(configured.values()):
+        return
+    required = cup.get("required") or {}
+    stages = (("round_one", "Round One"), ("round_of_16", "the Round of 16"))
+    have = ", ".join("%d in %s" % (configured.get(k, 0), t) for k, t in stages)
+    need = ", ".join("%d in %s" % (required.get(k, 0), t) for k, t in stages)
+    errors = "".join(" (%s)" % e for e in cup.get("errors") or [])
+    raise BuildError("CONCACAF Champions Cup: the places give %s, the cups switched on need %s%s. "
+                     "Nothing was built. Set the places in Cups > Continental > CONCACAF > Qualification, "
+                     "or switch the Leagues Cup / Central American Cup / Caribbean Cup off again."
+                     % (have, need, errors))
+
+
 def check_concacaf_runtime(pl):
     access = (pl.get("concacaf_integration") or {}).get("access", {})
     lc = access.get("leagues_cup", {}).get("ready")
@@ -8209,6 +8234,7 @@ def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=
         except ValueError as e:
             raise BuildError(str(e)) from e
     require_competition_runtime(pl)
+    check_concacaf_champions(pl)
     check_concacaf_runtime(pl)
     flpaths.use_game(game, siderdir.find(game))   # the exe readers (caltab, region headings) look here
     use_game(game)                                # the caps of that game: Mod Studio builds in a new process
