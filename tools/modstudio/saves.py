@@ -231,8 +231,10 @@ def swap_saves(old, new, sider_dir=None, r=None, running=None, log=None, first_c
                 pass
         raise SaveError(_("Windows did not let Mod Studio rename the save folder (%s). Everything is as "
                           "it was; nothing was switched.") % e)
-    shared = []
+    shared, careers = [], 0
     if moved and moved[0][1] == out:
+        # B596: what the old world had besides the settings files (careers, Edit data)
+        careers = sum(1 for f in os.listdir(out) if not is_shared(f))
         for f in sorted(os.listdir(out)):
             a, b = os.path.join(out, f), os.path.join(active, f)
             if not (is_shared(f) and os.path.isfile(a)):
@@ -256,7 +258,8 @@ def swap_saves(old, new, sider_dir=None, r=None, running=None, log=None, first_c
         name_of(new) if not made else _("a new empty folder"),
         (_("; settings copied: ") + ", ".join(shared)) if shared else ""))
     return {"old": old, "new": new, "out": out if moved and moved[0][1] == out else None,
-            "fresh": made, "first": first, "backup": copy, "shared": shared, "root": r}
+            "fresh": made, "first": first, "backup": copy, "shared": shared, "root": r,
+            "careers": careers}
 
 
 def _same_bytes(a, b):
@@ -370,6 +373,12 @@ class Switch:
         """the first swap ever: what happened, in plain words, once"""
         res = self.result
         if not res or not res.get("first"):
+            return ""
+        # B596 (07.12.2026, the "new player" test of beta 2): a new player's first world came
+        # with this note, about careers nobody has -- READY TO PLAY and "Master League careers"
+        # at the same moment. Nothing to say when neither world has a career: the old one's save
+        # folder held settings files only (or there was none) and the new one starts empty
+        if res.get("fresh") and not res.get("careers", 1):
             return ""
         text = _("Each world now keeps its own Master League careers. Your careers of %s are kept in %s "
                  "(in %s); %s starts with its own. Put %s back in the game and its careers come back.") % (
