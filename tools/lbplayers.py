@@ -2078,14 +2078,24 @@ def apply(pl, base, db, cap, log=print, faces=None, lineups=None, ids=None, port
     renamed = {}                                       # old player id -> the id of the recipe
 
     def new_id(want, old=None):
+        """the id the recipe gives a new player; None when it is in the game's own range now. B594
+        (xmbzz, 06.12.2026): a recipe made on FL27 1.1 gave a new player 186935, above the game's ids
+        then; 1.2 ships players up to 187738, and the Build stopped on him. He takes the next free id
+        instead, said in the log (below_top): a face or portrait made for the old id no longer finds
+        him, but the Build goes on"""
         pid = int(want)
         if pid <= game_top:
-            raise Error("player id %d: a new player's id has to be above the game's own (%d)" % (pid, game_top))
+            return None
         if pid > PID_MAX:
             raise Error("player id %d: above %d" % (pid, PID_MAX))
         if pid in index and pid != old:
             raise Error("player id %d is taken" % pid)
         return pid
+
+    def below_top(club, who, want, pid):
+        log("  NOTE: players of %s, %s: id %s is in the game's own range now (its players go up to %d; "
+            "the game was updated after the recipe gave it) -- he has id %d, and a face or portrait made "
+            "for %s no longer finds him" % (club, who, want, game_top, pid, want))
 
     def renumber(old, pid):
         o = index.pop(old)
@@ -2157,8 +2167,9 @@ def apply(pl, base, db, cap, log=print, faces=None, lineups=None, ids=None, port
                 raise Error("the player table is full (%d)" % cap)
             rec = bytearray(players[index[srcpid]:index[srcpid] + P_REC])
             again = reserved.pop((club, "+%d" % len(added_ids.get(club, []))), None)
-            if str(ch.get("id", "")).strip():
-                pid = new_id(ch["id"])
+            chosen = new_id(ch["id"]) if str(ch.get("id", "")).strip() else None
+            if chosen is not None:
+                pid = chosen
             elif again is not None and again not in index:
                 pid = again                            # the id the last Build gave him (#126)
             else:
@@ -2179,6 +2190,9 @@ def apply(pl, base, db, cap, log=print, faces=None, lineups=None, ids=None, port
                 else:
                     next_pid = pid + 1                 # only a handed-out id moves the cursor: a kept
                                                        # or chosen one near the top would skip every gap
+            if str(ch.get("id", "")).strip() and chosen is None:
+                below_top(club, "new player %s" % (ch.get("name") or "+%d" % len(added_ids.get(club, []))),
+                          ch["id"], pid)
             added_ids.setdefault(club, []).append(pid)
             rec[P_ID:P_ID + 4] = pid.to_bytes(4, "little")
             index[pid] = len(players)
@@ -2216,8 +2230,12 @@ def apply(pl, base, db, cap, log=print, faces=None, lineups=None, ids=None, port
                 continue
             pid, ao = where[key]
             if str(ch.get("id", "")).strip() and not club.isdigit() and int(ch["id"]) != pid:
-                renumber(pid, new_id(ch["id"], pid))
-                pid = int(ch["id"])
+                to = new_id(ch["id"], pid)
+                if to is None:
+                    below_top(club, "player %s" % (ch.get("name") or key), ch["id"], pid)
+                else:
+                    renumber(pid, to)
+                    pid = to
             named(pid, ch)
             _write(players, assigns, index[pid], ao, ch)
             if given_shirt(ch):
