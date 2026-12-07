@@ -16,6 +16,8 @@ affected: it keeps the same set. (Thanks magronegro_)
 
 ## Fixed
 
+- **FL 2027: a Master League day no longer closes the game on an empty club list.** Two steps of a day look a club up in a competition's list and read the list's first entry before checking that the list has one; for no competition, or one with no club, the game closed (after a Copa do Brasil match, sacul96; after a final in the Bundesliga, lxd8474). They now take the game's own "not in the list" way (fl26guards). *Not confirmed in the game yet.*
+
 - **FL 2027: the Promotion / Relegation screen shows the right two leagues.** After a season of a second division with groups below it (LaLiga 2 over the Primera Federación groups), the screen showed LaLiga's logo beside the Primera Federación's, with the wrong clubs, and not the club you had just taken up (awesome_49817). A league with one league above and one below now shows the pair above it, as the game does for its own second division. *Not confirmed in the game yet.*
 
 - **FL 2027: Random Selection Match lists the leagues by confederation too.** Picking a league

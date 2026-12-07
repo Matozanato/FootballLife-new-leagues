@@ -68,7 +68,8 @@ BUNDLES = {
                    "fl26nullguard16",   # B513: BAL, a cup fixture with a side to be decided simulated (Copa Chile)
                    "fl26nullguard17",   # B531: ML Players, a random pick from the user club's empty list
                    "fl26nullguard18",   # luiggi223: a day's team condition divided by an empty squad
-                   "fl26nullguard19"],  # luiggi223 on k050l: the second team condition step, same empty squad
+                   "fl26nullguard19",   # luiggi223 on k050l: the second team condition step, same empty squad
+                   "fl26nullguard20"],  # B543: a day step reads an empty club list of a competition (sacul96, lxd8474)
     "fl26lateguards": ["fl26superguard", "fl26resultsguard", "fl26ctlguard", "fl26kitguard",
                        "fl26menukits"],     # B175 for drawn kits (30.11.2026): last, it only serves files
 }
