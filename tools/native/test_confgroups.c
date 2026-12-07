@@ -727,6 +727,73 @@ int main(void)
     free(was);
   }
 
+  /* ---------------- the promotion screen (B545): the patched code, run ---------------- */
+  {
+    static const unsigned char SA[19] = { 0x85, 0xf6, 0x75, 0x06, 0x0f, 0xb7, 0x57, 0x7c, 0xeb, 0x04, 0x0f, 0xb7,
+                                          0x57, 0x7e, 0xb8, 0xff, 0xff, 0x00, 0x00 };
+    static const unsigned char SB[24] = { 0x44, 0x0f, 0xb7, 0x78, 0x7e, 0xb8, 0xff, 0xff, 0x00, 0x00, 0x66, 0x44,
+                                          0x3b, 0xf8, 0x66, 0x44, 0x0f, 0x44, 0xfb, 0x66, 0x44, 0x89, 0x7d, 0xbc };
+    /* the game's code after each site: what it hands on (edx for the emblem, r15w for the column) */
+    static const unsigned char TA[] = { 0x89, 0xd0, 0x41, 0x5d, 0x5e, 0x5f, 0xc3 };       /* mov eax,edx; pop r13,rsi,rdi; ret */
+    static const unsigned char TB[] = { 0x41, 0x0f, 0xb7, 0xc7, 0x5d, 0x41, 0x5f, 0x5b, 0xc3 }; /* movzx eax,r15w; pop rbp,r15,rbx; ret */
+    /* entries: rcx = the record, edx = esi (A) / the league (B), r8 = r13 (A) / rbp (B) */
+    static const unsigned char EA[] = { 0x57, 0x56, 0x41, 0x55, 0x48, 0x89, 0xcf, 0x89, 0xd6, 0x45, 0x89, 0xc5 };
+    static const unsigned char EB[] = { 0x53, 0x41, 0x57, 0x55, 0x48, 0x89, 0xc8, 0x89, 0xd3, 0x4c, 0x89, 0xc5 };
+    unsigned char* a = (unsigned char*)(uintptr_t)VA(EXA_AT);
+    unsigned char* b = (unsigned char*)(uintptr_t)VA(EXB_AT);
+    unsigned char* ea = (unsigned char*)(uintptr_t)VA(0x140001000);
+    unsigned char* eb = ea + 0x40;
+    char lg[2048];
+    memcpy(a, SA, 19); memcpy(a + 19, TA, sizeof TA);
+    memcpy(b, SB, 24); memcpy(b + 24, TB, sizeof TB);
+    memcpy(ea, EA, sizeof EA); jmp_abs(ea, sizeof EA, VA(EXA_AT));
+    memcpy(eb, EB, sizeof EB); jmp_abs(eb, sizeof EB, VA(EXB_AT));
+    typedef uint32_t (*fa_t)(void*, uint32_t, uint32_t);
+    typedef uint32_t (*fb_t)(void*, uint32_t, void*);
+    fa_t emb = (fa_t)(uintptr_t)ea;
+    fb_t col = (fb_t)(uintptr_t)eb;
+    unsigned char rec[0x100], frame[0x100];
+    /* { +0x7c, +0x7e, the league } -> { left emblem (before the game's 0xffff -> league), right emblem, right column } */
+    static const struct { uint16_t up, down, me; uint16_t was_r, was_c, now_r, now_c; const char* what; } C[] = {
+      { 0xffff, 80,     19,  80,     80,  80,     80,  "a first division (LaLiga): itself and below, as before" },
+      { 19,     0xffff, 80,  0xffff, 80,  80,     80,  "the game's second division (LaLiga 2): above and itself" },
+      { 19,     417,    80,  417,    417, 80,     80,  "a middle league (LaLiga 2 over the groups): above and itself now" },
+      { 80,     0xffff, 417, 0xffff, 417, 417,    417, "a group under it: LaLiga 2 and itself, as before" },
+      { 0xffff, 0xffff, 7,   0xffff, 7,   0xffff, 7,   "a single league: itself, as before" },
+    };
+    int k;
+    /* the game's code as it is, first: what the screen showed */
+    for (k = 0; k < 5; k++) {
+      memset(rec, 0, sizeof rec);
+      *(uint16_t*)(rec + 0x7c) = C[k].up; *(uint16_t*)(rec + 0x7e) = C[k].down;
+      uint32_t l = emb(rec, 0, C[k].me), r = emb(rec, 1, C[k].me), c = col(rec, C[k].me, frame + 0x80);
+      CHECK(l == C[k].up && r == C[k].was_r && c == C[k].was_c, "game's: %s (%x %x %x)", C[k].what, l, r, c);
+    }
+    CHECK(exch_fix(0) == 1 && !memcmp(a, SA, 19) && !memcmp(b, SB, 24), "not FL 2027: nothing written");
+    a[3] = 0x07;
+    CHECK(exch_fix(1) == 2 && a[3] == 0x07 && !memcmp(b, SB, 24), "other bytes at one site: 2, neither written");
+    fl26_confgroups_log(lg, sizeof lg);
+    CHECK(strstr(lg, "promotion screen: off bytes at 0x140afec04 / 0x140afe80b") != 0, "its line '%s'", lg);
+    a[3] = 0x06;
+    CHECK(exch_fix(1) == 0, "FL 2027, the game's bytes: written");
+    fl26_confgroups_log(lg, sizeof lg);
+    CHECK(strstr(lg, "confgroups: promotion screen: ok -- ") == lg, "its line '%s'", lg);
+    CHECK(a[0] == 0x85 && a[1] == 0xf6 && a[2] == 0xff && a[3] == 0x25 && b[0] == 0xff && b[1] == 0x25,
+          "the test before the jne stays; both sites jump");
+    CHECK(!memcmp(a + 19, TA, sizeof TA) && !memcmp(b + 24, TB, sizeof TB), "nothing after the sites changed");
+    for (k = 0; k < 5; k++) {
+      memset(rec, 0, sizeof rec); memset(frame, 0, sizeof frame);
+      *(uint16_t*)(rec + 0x7c) = C[k].up; *(uint16_t*)(rec + 0x7e) = C[k].down;
+      uint32_t l = emb(rec, 0, C[k].me), r = emb(rec, 1, C[k].me), c = col(rec, C[k].me, frame + 0x80);
+      CHECK(l == C[k].up && r == C[k].now_r && c == C[k].now_c && *(uint16_t*)(frame + 0x80 - 0x44) == C[k].now_c,
+            "now: %s (%x %x %x)", C[k].what, l, r, c);
+      CHECK(*(uint16_t*)(rec + 0x7c) == C[k].up && *(uint16_t*)(rec + 0x7e) == C[k].down, "the record is only read");
+    }
+    CHECK(exch_fix(1) == 0 && a[2] == 0xff, "asked again: ok, nothing more");
+    fl26_confgroups_log(lg, sizeof lg);
+    CHECK(strstr(lg, "ok (already written)") != 0, "its line '%s'", lg);
+  }
+
   printf("test_confgroups: %d checks, %d failed\n", checks, fails);
   return fails ? 1 : 0;
 }

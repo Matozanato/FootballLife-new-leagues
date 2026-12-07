@@ -157,6 +157,21 @@ if os.path.exists(exe):
               % (os.path.basename(exe26), "the same" if same else "other"))
 else:
     print("SKIPPED the numbers' bytes in the exe: no FL 2027 exe at %s (set FL27_EXE)" % exe)
+# ---- the promotion screen (fl26_confgroups_exchange, B545): two sites, FL 2027 1.2 ----
+exa = re.search('^#define EXA_HEX +"([0-9a-f]+)"', src, re.M).group(1)
+exb = re.search('^#define EXB_HEX +"([0-9a-f]+)"', src, re.M).group(1)
+assert defs["EXA_BACK"] - defs["EXA_AT"] == len(exa) // 2 == 19 and defs["EXB_BACK"] - defs["EXB_AT"] == len(exb) // 2 == 24
+assert "return exch_fix(exe_is_fl27());" in src and "exch_fix" not in src[src.index("int fl26_confgroups_install(uint64_t exe_base)"):]
+checks += 1
+if os.path.exists(exe):
+    for at, want in ((defs["EXA_AT"], exa), (defs["EXB_AT"], exb)):
+        assert read(raw, secs, at, len(want) // 2).hex() == want, hex(at)
+        checks += 1
+    # the vtable's init is the screen's: 0x140afe3c0 calls the emblems and both columns
+    vt_init = struct.unpack("<Q", read(raw, secs, 0x142689148 + 0xd8, 8))[0]
+    assert vt_init == 0x140afe3c0, hex(vt_init)
+    checks += 1
+    print("the promotion screen's two sites match %s" % os.path.basename(exe))
 
 # 3. the DLL as it ships (tools/native/fl26confgroups.dll), loaded into this process, which is
 #    not FL_2027.exe: the numbers' export writes nothing, though the 25 bytes are there
@@ -178,6 +193,13 @@ if (os.name == "nt" and struct.calcsize("P") == 8 and os.path.exists(dll)
     assert rc == 1 and bytes(img) == before, "the shipped DLL wrote outside FL_2027.exe (%d)" % rc
     assert text.value == b"confgroups: team numbers: off not FL 2027" + bytes([10]), text.value
     checks += 1
+    assert hasattr(lib, "fl26_confgroups_exchange"), "no fl26_confgroups_exchange: build it (build-confgroups.sh)"
+    lib.fl26_confgroups_exchange.argtypes, lib.fl26_confgroups_exchange.restype = [ctypes.c_uint64], ctypes.c_int
+    rc = lib.fl26_confgroups_exchange(ctypes.addressof(img))
+    lib.fl26_confgroups_log(text, 2048)
+    assert rc == 1 and bytes(img) == before, "the promotion screen written outside FL_2027.exe (%d)" % rc
+    assert text.value == b"confgroups: promotion screen: off not FL 2027" + bytes([10]), text.value
+    checks += 1
     print("the shipped DLL in %s: the numbers' export answers 1 and writes nothing"
           % os.path.basename(sys.executable))
 else:
@@ -187,7 +209,7 @@ else:
 #    asked for what, by the exe's name and the world file
 LOADER = os.path.join(os.path.dirname(HERE), "sider", "experimental", "fl26confgroups.lua")
 MOCK = """
-local exe, dll_ok, has_numbers, numbers_rc = ...
+local exe, dll_ok, has_numbers, numbers_rc, has_exchange = ...
 local calls, logs, pending = {}, {}, ""
 local function said(s) pending = pending .. s .. string.char(10) end
 local exports = {
@@ -202,6 +224,13 @@ if has_numbers then
     calls[#calls + 1] = "numbers"
     said(numbers_rc == 0 and "confgroups: team numbers: ok -- one byte" or "confgroups: team numbers: off bytes")
     return numbers_rc
+  end
+end
+if has_exchange then
+  exports.fl26_confgroups_exchange = function(base)
+    calls[#calls + 1] = "exchange"
+    said("confgroups: promotion screen: ok -- two sites")
+    return 0
   end
 end
 ffi = {
@@ -235,7 +264,7 @@ def lua_runtime():
     return lj.LuaRuntime()
 
 
-def loader_run(exe_path, world, dll_ok=True, has_numbers=True, numbers_rc=0):
+def loader_run(exe_path, world, dll_ok=True, has_numbers=True, numbers_rc=0, has_exchange=False):
     """what the loader does in a game whose exe is exe_path, with this world file (None: no file):
     (the DLL's calls in order, the sider.log lines)"""
     lua = lua_runtime()
@@ -244,7 +273,7 @@ def loader_run(exe_path, world, dll_ok=True, has_numbers=True, numbers_rc=0):
     if world is not None:
         with open(os.path.join(side, "modules", "fl26world.txt"), "w", encoding="utf-8") as f:
             f.write(world)
-    calls, logs = lua.execute(MOCK, exe_path, dll_ok, has_numbers, numbers_rc)
+    calls, logs = lua.execute(MOCK, exe_path, dll_ok, has_numbers, numbers_rc, has_exchange)
     module = lua.execute(open(LOADER, encoding="utf-8").read())
     module.init(lua.table_from({"sider_dir": side + os.sep}))
     shutil.rmtree(side, ignore_errors=True)
@@ -297,6 +326,16 @@ else:
     assert calls == ["load", "load"] and len(logs) == 2, (calls, logs)
     assert all("LoadLibraryA failed (err 126)" in l for l in logs), logs
     assert logs[0].startswith("confgroups: team numbers: off") and logs[1].startswith("confgroups: off"), logs
+    checks += 1
+    # B545: the promotion screen with the numbers, any world, FL 2027 only; an older DLL: nothing said
+    EX = "confgroups: promotion screen: ok -- two sites"
+    for world, tail in ((PLAIN, [NOLINE]), (LINED, ["confgroups: ok -- lists"])):
+        calls, logs = loader_run(FL27, world, has_exchange=True)
+        assert calls == ["load", "numbers", "exchange"] + (["install"] if world == LINED else []), calls
+        assert logs == [OK, EX] + tail, logs
+        checks += 1
+    calls, logs = loader_run(FL26, LINED, has_exchange=True)
+    assert "exchange" not in calls and not any("promotion" in l for l in logs), (calls, logs)
     checks += 1
     print("the loader: FL_2026.exe is never asked for the numbers, FL_2027.exe always, before the lists")
 print("test_confgroups_dll: %d checks OK" % checks)

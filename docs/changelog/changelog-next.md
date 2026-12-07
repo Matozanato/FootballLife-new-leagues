@@ -16,6 +16,8 @@ affected: it keeps the same set. (Thanks magronegro_)
 
 ## Fixed
 
+- **FL 2027: the Promotion / Relegation screen shows the right two leagues.** After a season of a second division with groups below it (LaLiga 2 over the Primera Federación groups), the screen showed LaLiga's logo beside the Primera Federación's, with the wrong clubs, and not the club you had just taken up (awesome_49817). A league with one league above and one below now shows the pair above it, as the game does for its own second division. *Not confirmed in the game yet.*
+
 - **FL 2027: Random Selection Match lists the leagues by confederation too.** Picking a league
   for a Random Selection Match meant scrolling the whole list of a big world's leagues (poku).
   Its team and league picks now go confederation, country, league, the way Select Team of a new

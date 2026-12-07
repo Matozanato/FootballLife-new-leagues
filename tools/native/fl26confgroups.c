@@ -1279,6 +1279,104 @@ __declspec(dllexport) int fl26_confgroups_numbers(uint64_t exe_base)
   return num_floor(exe_is_fl27());
 }
 
+/* ---- the Promotion / Relegation screen of a Master League (B545) ----
+ *
+ * ModeMLDivisionExchange (vtable 0x142689148, init 0x140afe3c0) shows two leagues side by side.
+ * Both come from the regulation record of the manager's league: the left from +0x7c (the league
+ * above), the right from +0x7e (the league below), each the league itself when the field is 0xffff
+ * -- the emblems in 0x140afeb30, the left column's clubs in 0x140afe3f0, the right's in 0x140afe780.
+ * The game has two tiers, so it always shows one pair: a first division (itself, below), its second
+ * division (above, itself).  A world's middle league has both fields: leaguebuilder.py links a set
+ * of groups to the league above them through the set's first group (LaLiga 2's +0x7e = Primera
+ * Federación Grupo 1), and a manager of LaLiga 2 saw LaLiga's emblem beside the Primera
+ * Federación's, the clubs of the game's own LaLiga 2 / group exchange under them, and not the club
+ * he had just taken up himself (awesome_49817, 03.12.2026).
+ *
+ * The two reads of +0x7e (the right emblem, the right column) take the league itself when +0x7c
+ * names a league above it: what the game shows a manager of its own second division.  A league with
+ * no league above (a first division, a single league) and the left side are as the game has them.
+ *
+ *   140afec04  85 f6 / 75 06 / 0f b7 57 7c / eb 04 / 0f b7 57 7e / b8 ff ff 00 00
+ *              (esi = 0 left emblem, 1 right; rdi = the record; r13w = the manager's league)
+ *   140afe80b  44 0f b7 78 7e / b8 ff ff 00 00 / 66 44 3b f8 / 66 44 0f 44 fb / 66 44 89 7d bc
+ *              (rax = the record; bx = the manager's league)
+ *
+ * Each goes through a jump to a page of its own (the instructions it covers, plus the test of
+ * +0x7c) and back.  FL_2027.exe 1.2 only: both sites are checked first, nothing written unless both
+ * are the game's.  No site has a jump into the bytes covered (checked on the whole function). */
+#define EXA_AT    0x140afec04
+#define EXA_HEX   "85f675060fb7577ceb040fb7577eb8ffff0000"
+#define EXA_BACK  0x140afec17
+#define EXB_AT    0x140afe80b
+#define EXB_HEX   "440fb7787eb8ffff000066443bf866440f44fb6644897dbc"
+#define EXB_BACK  0x140afe823
+
+static int g_exch;
+
+/* 0 written (or it already was); 1 not FL 2027; 2 the bytes are not FL 2027 1.2's (nothing
+   written); 3 no page near the exe; 4 VirtualProtect */
+static int exch_fix(int fl27)
+{
+  if (!fl27) { logf("confgroups: promotion screen: off not FL 2027"); return 1; }
+  if (g_exch) { logf("confgroups: promotion screen: ok (already written)"); return 0; }
+  if (!hexeq(EXA_AT, EXA_HEX) || !hexeq(EXB_AT, EXB_HEX)) {
+    logf("confgroups: promotion screen: off bytes at 0x%llx / 0x%llx are not FL 2027 1.2's -- nothing "
+         "written, the screen as the game has it", (unsigned long long)EXA_AT, (unsigned long long)EXB_AT);
+    return 2;
+  }
+  unsigned char* c = near_alloc(B);
+  if (!c) { logf("confgroups: promotion screen: off no page near the exe -- the screen as the game has it"); return 3; }
+  /* the emblems: left +0x7c; right +0x7e, or the league itself when +0x7c names one */
+  static const unsigned char A[] = {
+    0x85, 0xf6,                         /* test esi, esi */
+    0x75, 0x06,                         /* jne  right */
+    0x0f, 0xb7, 0x57, 0x7c,             /* movzx edx, word [rdi+0x7c] */
+    0xeb, 0x0f,                         /* jmp  done */
+    0x0f, 0xb7, 0x57, 0x7e,             /* right: movzx edx, word [rdi+0x7e] */
+    0x66, 0x83, 0x7f, 0x7c, 0xff,       /* cmp  word [rdi+0x7c], 0xffff */
+    0x74, 0x04,                         /* je   done */
+    0x41, 0x0f, 0xb7, 0xd5,             /* movzx edx, r13w */
+    0xb8, 0xff, 0xff, 0x00, 0x00 };     /* done: mov eax, 0xffff */
+  /* the right column: +0x7e, or the league itself when +0x7c names one; then the game's own */
+  static const unsigned char Bc[] = {
+    0x44, 0x0f, 0xb7, 0x78, 0x7e,       /* movzx r15d, word [rax+0x7e] */
+    0x66, 0x83, 0x78, 0x7c, 0xff,       /* cmp  word [rax+0x7c], 0xffff */
+    0x74, 0x04,                         /* je   +4 */
+    0x44, 0x0f, 0xb7, 0xfb,             /* movzx r15d, bx */
+    0xb8, 0xff, 0xff, 0x00, 0x00,       /* mov  eax, 0xffff */
+    0x66, 0x44, 0x3b, 0xf8,             /* cmp  r15w, ax */
+    0x66, 0x44, 0x0f, 0x44, 0xfb,       /* cmove r15w, bx */
+    0x66, 0x44, 0x89, 0x7d, 0xbc };     /* mov  [rbp-0x44], r15w */
+  memcpy(c, A, sizeof A); jmp_abs(c, sizeof A, VA(EXA_BACK));
+  memcpy(c + 0x40, Bc, sizeof Bc); jmp_abs(c + 0x40, sizeof Bc, VA(EXB_BACK));
+  FlushInstructionCache(GetCurrentProcess(), c, 0x80);
+  unsigned char ja[17], jb[24];
+  memset(ja, 0x90, sizeof ja); jmp_abs(ja, 0, (uint64_t)(uintptr_t)c);
+  memset(jb, 0x90, sizeof jb); jmp_abs(jb, 0, (uint64_t)(uintptr_t)(c + 0x40));
+  /* from the jne on: the test before it stays the game's */
+  if (!put_bytes((unsigned char*)(uintptr_t)VA(EXA_AT + 2), ja, sizeof ja)) {
+    logf("confgroups: promotion screen: off VirtualProtect failed at 0x%llx", (unsigned long long)EXA_AT);
+    return 4;
+  }
+  if (!put_bytes((unsigned char*)(uintptr_t)VA(EXB_AT), jb, sizeof jb)) {
+    static const unsigned char back[17] = { 0x75, 0x06, 0x0f, 0xb7, 0x57, 0x7c, 0xeb, 0x04, 0x0f, 0xb7, 0x57, 0x7e,
+                                            0xb8, 0xff, 0xff, 0x00, 0x00 };
+    put_bytes((unsigned char*)(uintptr_t)VA(EXA_AT + 2), back, sizeof back);
+    logf("confgroups: promotion screen: off VirtualProtect failed at 0x%llx", (unsigned long long)EXB_AT);
+    return 4;
+  }
+  g_exch = 1;
+  logf("confgroups: promotion screen: ok -- a league with one above and one below shows the pair above "
+       "it, as the game's second division (B545, 2 sites)");
+  return 0;
+}
+
+__declspec(dllexport) int fl26_confgroups_exchange(uint64_t exe_base)
+{
+  B = exe_base;
+  return exch_fix(exe_is_fl27());
+}
+
 static int g_installed;
 
 /* 0 ok; 1 not FL 2027 or no groups; 2 a byte check failed (nothing written); 3 no page; 4 VirtualProtect */

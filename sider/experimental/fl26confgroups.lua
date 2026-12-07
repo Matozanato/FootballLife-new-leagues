@@ -147,6 +147,13 @@ function m.init(ctx)
       else
         log("confgroups: team numbers: off -- they need a newer fl26confgroups.dll")
       end
+      -- B545: the Promotion / Relegation screen of a league with one above and one below shows the
+      -- pair above it (fl26_confgroups_exchange); any world, like the numbers. An older DLL: as before.
+      local exchange = fn("fl26_confgroups_exchange", "fl26_confgroups_install_t")
+      if exchange and numlog then
+        exchange(base)
+        drain(numlog)
+      end
     end
   end
   local line, why = read_line(dir)
