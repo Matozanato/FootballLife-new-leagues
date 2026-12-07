@@ -16,6 +16,11 @@ affected: it keeps the same set. (Thanks magronegro_)
 
 ## Fixed
 
+- **FL 2027: Random Selection Match lists the leagues by confederation too.** Picking a league
+  for a Random Selection Match meant scrolling the whole list of a big world's leagues (poku).
+  Its team and league picks now go confederation, country, league, the way Select Team of a new
+  Master League does. *Not confirmed in the game yet.*
+
 - **FL 2026: a League mode save loads right again.** After saving a League mode season, quitting
   and loading it, the league's logo was gone, the next match ended 3-0 right after its intro and
   Next showed the same match again (itak2035). The League mode save kept only the game's own

@@ -90,6 +90,17 @@ if os.path.exists(exe):
         got = struct.unpack("<Q", read(raw, secs, defs[vt] + int(off, 16), 8))[0]
         assert got == defs[fn], "%s: 0x%x, the DLL expects %s 0x%x" % (what, got, fn, defs[fn])
         checks += 1
+    # B592: Random Selection's team and league picks -- their init, decide and cancel are
+    # TeamSelectCommon's own, their dtor 0x140ae30c0 (the same body, an object of 0x188 bytes)
+    rsvt = re.findall(r"\{ (RS_\w+_VT) \+ (0x[0-9a-f]+), (\w+) \}", src)
+    assert len(rsvt) == 8, rsvt
+    for vt, off, fn in rsvt:
+        got = struct.unpack("<Q", read(raw, secs, defs[vt] + int(off, 16), 8))[0]
+        assert got == defs[fn], "Random Selection %s +%s: 0x%x, the DLL expects %s 0x%x" % (vt, off, got, fn, defs[fn])
+        checks += 1
+    rs_dtor = read(raw, secs, defs["RS_DTOR"], 0x34).hex()
+    assert rs_dtor.startswith("48895c240857" "4883ec20" "8bda" "488bf9" "e8") and "ba88010000" in rs_dtor, rs_dtor
+    checks += 1
     # the three direct hooks cover whole instructions and nothing rip-relative
     for name, n, want in (("TSC_INSERT", 6, "405556574154"), ("TSC_PICK", 5, "4889742418"),
                           ("TSC_JUMP", 11, "4883ec38488b8100010000")):

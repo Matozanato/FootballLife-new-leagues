@@ -84,9 +84,15 @@
  *                     when the row's confederation changes ("+ UEFA" -> "+ CONMEBOL").
  * Each of the direct hooks is a 5-byte jump at the function's entry; the bytes it covers (whole
  * instructions, none rip-relative) run in a trampoline that jumps back.
- * The subclasses with vtables of their own (0x1426802d0, 0x1426805c0 ...) are not touched: the
- * vtable entries are patched in TeamSelectCommon's vtable only, and the direct hooks do nothing
- * for an object this DLL did not take at init.
+ * Random Selection Match (B592, poku 06.12.2026: "the leagues are not split by confederation"):
+ * its team and league picks are subclasses of TeamSelectCommon with vtables of their own --
+ * MatchRsSelectionTeamSel 0x1426802d0 and MatchRsSelectionLeagueSel 0x1426805c0 -- whose init,
+ * decide and cancel are TeamSelectCommon's own functions (the same three addresses); only the
+ * dtor is theirs (0x140ae30c0: the same body 0x140c93170, an object of 0x188 bytes).  Their four
+ * entries get the same hooks, the dtor's going on to theirs.  Checked apart: if they are not
+ * the expected ones, Random Selection is left as the game's and the rest still goes in.
+ * The other subclasses (the nationality pick 0x1426808b0 has an init and decide of its own) are
+ * not touched, and the direct hooks do nothing for an object this DLL did not take at init.
  *
  * Competition Info (MenuModeLeagueSelectCategory, vtable 0x142677860).  The categories are a
  * vector of u32 region ids at +0x90, built by init; cell i of the grid "p_select" draws entry i
@@ -169,6 +175,9 @@ static uint64_t B;                                    /* the exe's base */
 #define TSC_INIT     0x140c95420          /* +0xd8 */
 #define TSC_DECIDE   0x140c95a10          /* +0x188 */
 #define TSC_CANCEL   0x140c95920          /* +0x190 */
+#define RS_TEAM_VT   0x1426802d0          /* MatchRsSelectionTeamSel (B592) */
+#define RS_LEAGUE_VT 0x1426805c0          /* MatchRsSelectionLeagueSel (B592) */
+#define RS_DTOR      0x140ae30c0          /* +0x18 of both */
 #define ROWS_CLEAR   0x140c97010          /* (vector*): destroys the rows, keeps the buffer */
 #define ROWS_PUSH    0x140c97070          /* (vector*, const row*): push_back, a deep copy */
 #define ROWS_FREE    0x140c96fa0          /* (vector*): destroys the rows and frees the buffer */
@@ -660,6 +669,15 @@ static uint64_t ts_dtor(char* t, uint64_t a)
   if (s) ts_drop(s);
   ts_pend(t, 0);
   return ((fn2_t)VA(TSC_DTOR))(t, a);
+}
+
+/* +0x18 of Random Selection's team and league picks (B592): theirs after ours */
+static uint64_t ts_dtor_rs(char* t, uint64_t a)
+{
+  tstate* s = ts_find(t);
+  if (s) ts_drop(s);
+  ts_pend(t, 0);
+  return ((fn2_t)VA(RS_DTOR))(t, a);
 }
 
 /* a list of the pending ones with its rows in now: taken, on the confederations' level */
@@ -1292,6 +1310,22 @@ __declspec(dllexport) int fl26_confgroups_install(uint64_t exe_base)
            (unsigned long long)VT[i].want);
       return 2;
     }
+  /* B592: Random Selection's two picks, all four entries as expected or none of them */
+  const struct { uint64_t slot, want; } RSVT[] = {
+    { RS_TEAM_VT + 0x18, RS_DTOR },     { RS_TEAM_VT + 0xd8, TSC_INIT },
+    { RS_TEAM_VT + 0x188, TSC_DECIDE }, { RS_TEAM_VT + 0x190, TSC_CANCEL },
+    { RS_LEAGUE_VT + 0x18, RS_DTOR },   { RS_LEAGUE_VT + 0xd8, TSC_INIT },
+    { RS_LEAGUE_VT + 0x188, TSC_DECIDE }, { RS_LEAGUE_VT + 0x190, TSC_CANCEL },
+  };
+  int rs_ok = 1;
+  for (unsigned i = 0; i < sizeof RSVT / sizeof RSVT[0] && rs_ok; i++)
+    if (*(uint64_t*)(uintptr_t)VA(RSVT[i].slot) != VA(RSVT[i].want)) {
+      logf("confgroups: Random Selection's vtable 0x%llx is 0x%llx, not 0x%llx -- its lists left as the game's",
+           (unsigned long long)RSVT[i].slot,
+           (unsigned long long)(*(uint64_t*)(uintptr_t)VA(RSVT[i].slot) - B + 0x140000000ULL),
+           (unsigned long long)RSVT[i].want);
+      rs_ok = 0;
+    }
   for (unsigned i = 0; i < sizeof SIGS / sizeof SIGS[0]; i++) {
     int st = sig_state(SIGS[i].va, SIGS[i].hex);
     if (!st) {
@@ -1355,6 +1389,18 @@ __declspec(dllexport) int fl26_confgroups_install(uint64_t exe_base)
       logf("confgroups: VirtualProtect failed at the vtable 0x%llx", (unsigned long long)NEWVT[i].slot);
       return 4;
     }
+  const struct { uint64_t slot; void* fn; } RSNEW[] = {
+    { RS_TEAM_VT + 0x18, (void*)ts_dtor_rs }, { RS_TEAM_VT + 0xd8, (void*)ts_init },
+    { RS_TEAM_VT + 0x188, (void*)ts_decide }, { RS_TEAM_VT + 0x190, (void*)ts_cancel },
+    { RS_LEAGUE_VT + 0x18, (void*)ts_dtor_rs }, { RS_LEAGUE_VT + 0xd8, (void*)ts_init },
+    { RS_LEAGUE_VT + 0x188, (void*)ts_decide }, { RS_LEAGUE_VT + 0x190, (void*)ts_cancel },
+  };
+  for (unsigned i = 0; rs_ok && i < sizeof RSNEW / sizeof RSNEW[0]; i++)
+    if (!put_qword(VA(RSNEW[i].slot), (uint64_t)(uintptr_t)RSNEW[i].fn)) {
+      logf("confgroups: VirtualProtect failed at the vtable 0x%llx", (unsigned long long)RSNEW[i].slot);
+      return 4;
+    }
+  if (rs_ok) logf("confgroups: Random Selection's team and league picks too (B592)");
   for (int i = 0; i < 3; i++) {
     unsigned char j[16];
     memset(j, 0xcc, sizeof j);
