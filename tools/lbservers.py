@@ -499,7 +499,7 @@ def _made(tid, words, away, crest, dst, numbers, log, lib=None, ready=False, red
     needs it)"""
     import kitmaker, kitpics, tempfile
     stamp = os.path.join(dst, "kitmaker.txt")
-    had, had_given, had_crest, had_env = _read_stamp(stamp)
+    had, had_given, had_crest, had_env = _read_stamp(stamp, ready)
     # B374: a Switch on draws a kit Mod Studio drew again only when what it is drawn from
     # changed (a crest put in the world's folder) -- not for another drawing (B213; B360 drew
     # the third kits anew on 09.11.: _FL26MegaNP's first Switch on drew one kit in three
@@ -607,15 +607,21 @@ STAMPS = {}                  # {normcase(path): [mtime_ns, size, lines]}
 INDEX = "kitmaker-index.json"
 
 
-def _read_stamp(stamp):
-    """the four lines of a kitmaker.txt ("" for those it has not), through STAMPS"""
+def _read_stamp(stamp, ready=False):
+    """the four lines of a kitmaker.txt ("" for those it has not), through STAMPS.
+    ready: the world came from a zip -- its kitmaker-index.json came in the same zip as the stamps,
+    with the times of the PC that built it, and the install gives every file the time it was
+    written here: an entry of the same size is the stamp (k050v D1, FL Testovi 07.12.2026: all
+    3894 stamps of the GigaPack opened at its first Switch on, ~46 s of 67 s on the old PC). The
+    entry takes this file's time, so the next Switch on matches it as before"""
     try:
         st = os.stat(stamp)
     except OSError:
         return [""] * 4
     k = os.path.normcase(stamp)
     c = STAMPS.get(k)
-    if c and c[0] == st.st_mtime_ns and c[1] == st.st_size:
+    if c and c[1] == st.st_size and (c[0] == st.st_mtime_ns or ready):
+        c[0] = st.st_mtime_ns
         return list(c[2])
     try:
         lines = (open(stamp, encoding="utf-8").read().split() + [""] * 4)[:4]

@@ -238,6 +238,24 @@ try:
         with open(stamp, "a", encoding="utf-8") as f:
             f.write("x\n")
         check("a stamp changed since: read again", lbservers._read_stamp(stamp) and len(opened) == 1)
+        # k050v D1 (07.12.2026): a world zip's index has the times of the PC that built it, the install
+        # gives each stamp the time it was written here -- same size, another time
+        st0 = os.stat(stamp)
+        os.utime(stamp, ns=(st0.st_atime_ns, st0.st_mtime_ns + 7 * 10 ** 9))
+        opened.clear()
+        check("another time, same size, not a zip's world: read again",
+              lbservers._read_stamp(stamp) and len(opened) == 1)
+        os.utime(stamp, ns=(st0.st_atime_ns, st0.st_mtime_ns + 9 * 10 ** 9))
+        opened.clear()
+        lines = lbservers._read_stamp(stamp, True)
+        check("another time, same size, a world from a zip: the index's lines, not opened",
+              not opened and lines[0] == open(stamp).read().split()[0])
+        lbservers._read_stamp(stamp)
+        check("... and the entry took the file's time: the next read does not open it either", not opened)
+        with open(stamp, "a", encoding="utf-8") as f:
+            f.write("y\n")
+        check("a world from a zip, a stamp of another size: read again",
+              lbservers._read_stamp(stamp, True) and len(opened) == 1)
     finally:
         del lbservers.open
         crest = crest_was
