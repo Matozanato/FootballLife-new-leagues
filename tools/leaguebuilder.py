@@ -13309,12 +13309,13 @@ def drawn_kit_folders(pl, game, only):
         w = lbservers.safe(pl.get("world") or "FL26 world")
         served = None
         out = {}
+        mi = lbservers.made_index(pl)
         for p in pl["leagues"] + (pl.get("others") or []):
             folders = p.get("kit_folders") or []
             for k, tid in enumerate(p["teams"]):
                 if tid is None or int(tid) not in only or (k < len(folders) and folders[k]):
                     continue
-                rel = lbservers.made_rel(pl, w, p.get("name") or "Other clubs", k)
+                rel = lbservers.made_rel(pl, w, p.get("name") or "Other clubs", k, mi)
                 d = lbservers.disk_path(sider, klib, rel)
                 # the first kit's texture under the club's id, or the id it was drawn under
                 # (mkkits.drawn_blob: 645 GigaPack kits, Brisbane Roar's u71734p1, k050k 01.12.2026)
@@ -13402,10 +13403,11 @@ def no_third(pl, ours, real, game=None):
         if sider and os.path.isdir(sider):
             klib = os.path.join(sider, lbservers.libs(sider)[0])
             w = lbservers.safe(pl.get("world") or "FL26 world")
+            mi = lbservers.made_index(pl)
             for p in pl["leagues"] + (pl.get("others") or []):
                 for k, tid in enumerate(p["teams"]):
                     if tid is not None:
-                        world[int(tid)] = os.path.join(klib, lbservers.made_rel(pl, w, p.get("name") or "Other clubs", k))
+                        world[int(tid)] = os.path.join(klib, lbservers.made_rel(pl, w, p.get("name") or "Other clubs", k, mi))
     except (OSError, ValueError, TypeError, IndexError, KeyError):
         world = {}
     out = set()

@@ -1301,6 +1301,7 @@ def kits_away(pl, sider):
         return 0, 0
     world = safe(pl.get("world") or "FL26 world")
     draw = 0
+    mi = made_index(pl)
     if pl.get("make_kits") is not False:
         for p in (pl.get("leagues") or []) + (pl.get("others") or []):
             teams, folders = p.get("teams") or [], p.get("kit_folders") or []
@@ -1309,7 +1310,7 @@ def kits_away(pl, sider):
             for k, tid in enumerate(teams):
                 if tid is None or k in game or (k < len(folders) and folders[k]):
                     continue
-                if not os.path.isdir(disk_path(root, made_rel(pl, world, league, k))):
+                if not os.path.isdir(disk_path(root, made_rel(pl, world, league, k, mi))):
                     draw += 1
     real = 0
     for _key, name, src in wanted(pl)[0]:
@@ -1322,14 +1323,29 @@ def kits_away(pl, sider):
     return draw, real
 
 
-def made_rel(pl, world, league, k):
+def made_index(pl):
+    """{league name: its club_names}, the first league of each name, as made_rel finds it: for a loop of
+    made_rel over the plan's clubs (08.12.2026: each call looked through the 400 leagues of the GigaPack,
+    7788 calls at a Switch on, ~1 s)"""
+    out = {}
+    for p in (pl.get("leagues") or []) + (pl.get("others") or []):
+        out.setdefault(p.get("name") or "Other clubs", p.get("club_names") or [])
+    return out
+
+
+def made_rel(pl, world, league, k, index=None):
     """the kit library folder (world\\league\\club) of the kit made for place k of league; for
-    GAME, k is the club's team id"""
+    GAME, k is the club's team id. index: made_index(pl), when pl has not changed since"""
     if league == GAME:
         name = (replaced_clubs(pl).get(k) or ("",))[0]
         return "%s\\%s\\%s" % (world, safe(GAME), safe(name or "club %d" % k))
-    cn = [p for p in (pl.get("leagues") or []) + (pl.get("others") or [])
-          if (p.get("name") or "Other clubs") == league][0].get("club_names") or []
+    if index is not None:
+        if league not in index:
+            raise IndexError("no league %r" % league)
+        cn = index[league]
+    else:
+        cn = [p for p in (pl.get("leagues") or []) + (pl.get("others") or [])
+              if (p.get("name") or "Other clubs") == league][0].get("club_names") or []
     return "%s\\%s\\%s" % (world, safe(league), safe(cn[k] if k < len(cn) and cn[k] else "club %d" % k))
 
 
@@ -1348,8 +1364,9 @@ def restamp(pl, sider, root, log=print):
     yours = _yours(sider, klib, world, {t: v[0] for t, v in replaced_clubs(pl).items()})
     numbers = numbers_kits(lib, world, skip=yours_folders(sider, klib, yours))
     n = renumbered = 0
+    mi = made_index(pl)
     for tid, league, k, words, away, crest, seed, third in to_make(pl, root):
-        stamp = disk_path(lib, made_rel(pl, world, league, k), "kitmaker.txt")
+        stamp = disk_path(lib, made_rel(pl, world, league, k, mi), "kitmaker.txt")
         try:
             had = open(stamp, encoding="utf-8").read().strip()
         except OSError:
@@ -1676,10 +1693,11 @@ def write(pl, sider, log=print, root=None, redraw=False):
             at = "%s\\%s\\%s" % (world, safe(league), safe(cname or "club %s" % k))
             own[key] = _src if _src and os.path.isdir(_src) else at
             own_world.add(at)
+    mi = made_index(pl)
     for x in make:
         if x[0] in yours:
-            own.setdefault(x[0], made_rel(pl, world, x[1], x[2]))
-            own_world.add(made_rel(pl, world, x[1], x[2]))
+            own.setdefault(x[0], made_rel(pl, world, x[1], x[2], mi))
+            own_world.add(made_rel(pl, world, x[1], x[2], mi))
     kits = [x for x in kits if x[0] not in yours]
     make = [x for x in make if x[0] not in yours]
     if kept:
@@ -1687,7 +1705,7 @@ def write(pl, sider, log=print, root=None, redraw=False):
     mine_folders = yours_folders(sider, klib, set(kept))
     done = []
     # the library folders the plan's clubs have (_lost_kit takes none of them for another club)
-    made = {made_rel(pl, world, x[1], x[2]).lower() for x in make}
+    made = {made_rel(pl, world, x[1], x[2], mi).lower() for x in make}
     taken = set(made)
     for p in (pl.get("leagues") or []) + (pl.get("others") or []):
         cn = p.get("club_names") or []
@@ -1765,7 +1783,7 @@ def write(pl, sider, log=print, root=None, redraw=False):
             index = os.path.join(root, world, INDEX)
             _load_index(index)
             for tid, league, k, words, away, crest, seed, third in make:
-                rel = made_rel(pl, world, league, k)
+                rel = made_rel(pl, world, league, k, mi)
                 if not os.path.isdir(disk_path(root, rel)) and _adopt(sider, lib, rel, what, log):
                     adopted += 1             # the kit the zip brought, not one drawn again
                 if crest is None and not redraw and not os.path.isdir(disk_path(root, rel)):

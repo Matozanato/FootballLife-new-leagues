@@ -323,7 +323,7 @@ try:
         lbservers.numbers_kits = lambda lib, world, skip=None: list(numbers)
         lbservers.yours_folders = lambda *a: set()
         lbservers.to_make = lambda pl, root: [(71594, "Liga", "k", colours, "", crest, None, None)]
-        lbservers.made_rel = lambda pl, world, league, k: "x"
+        lbservers.made_rel = lambda pl, world, league, k, index=None: "x"
         lbservers.disk_path = lambda lib, rel, *p: os.path.join(dst, *p)
         try:
             n = lbservers.restamp({"world": "_W"}, os.path.dirname(libA), "", said.append)
