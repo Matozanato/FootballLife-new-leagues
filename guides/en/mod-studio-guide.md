@@ -386,7 +386,7 @@ content**. **Other content** has a tab each for **Scoreboards**, **Menus**, **Re
 The program checks the tables before saving: a number where a number goes, no commas inside a
 name, an item that exists. A line with a problem is coloured: **hold the mouse over it to see
 why**. **Only lines with problems** shows just those. A club listed twice is marked too: only its
-first line counts. The most common problem, "... not found in the library", means the line points
+last line switched on counts (Kit Server keeps a club's last line), the earlier one is not used. The most common problem, "... not found in the library", means the line points
 at a folder that is not in the server's content folder, and the game shows nothing there (a black
 stadium, the club's old kit): point it at a folder the **Library** tab lists, or remove the line.
 **Look modules** (on **Other content**) switches modules without map files on or off.
