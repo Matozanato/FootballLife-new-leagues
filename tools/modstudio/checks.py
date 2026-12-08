@@ -927,6 +927,11 @@ def ready_check(game, world):
                               "EDIT00000000.fl26x next to it). In Edit mode a change to a club the world added is "
                               "not saved: Save goes back to the menu. Move it aside: the game then makes a new Edit "
                               "save with every club of the world.")))
+    elif G.edit_before_world(d):                     # B586 (06.12.2026)
+        out.append(("warn", _("An Edit save older than this world is in the game's save folder: its squads are "
+                              "the ones of before, so the world's clubs can show dummy players and a new Master "
+                              "League can crash. Move EDIT00000000 (and EDIT00000000.fl26x) out of that folder: "
+                              "the game then makes a new Edit save with the world's squads.")))
     from . import installer as I
     if I.face_pack_missing(game.sider_dir):
         out.append(("warn", _("The face pack is missing: the new players will all have the same face. "

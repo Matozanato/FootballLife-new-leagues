@@ -71,6 +71,25 @@ os.remove(side)
 with open(os.path.join(db, "Team.bin"), "wb") as f:
     f.write(bytes(W.T_REC * 749))
 ok("a world of 749 clubs fits the Edit save itself: no .fl26x needed", G.edit_without_world(world) is None)
+
+# B586 (toro_04 06.12.2026): an Edit save older than the world's tables
+tb = os.path.join(db, "Team.bin")
+now = time.time()
+os.utime(ef, (now - 7200, now - 7200))
+os.utime(tb, (now - 60, now - 60))
+ok("B586: an Edit save older than the world's Team.bin: found",
+   os.path.normcase(G.edit_before_world(world) or "") == os.path.normcase(ef))
+os.utime(ef, (now, now))
+ok("B586: made after the world: not said", G.edit_before_world(world) is None)
+ok("B586: a world without tables: not said", G.edit_before_world(os.path.join(T, "nowhere")) is None)
+os.remove(ef)
+ok("B586: no Edit save: not said", G.edit_before_world(world) is None)
+import modstudio.checks as CK
+src = open(CK.__file__, encoding="utf-8").read()
+ok("B586: ready_check says it after the EDIT7 line (one of the two, not both)",
+   "elif G.edit_before_world(d):" in src and src.index("G.edit_without_world(d)") < src.index("G.edit_before_world(d)"))
+with open(ef, "wb") as f:
+    f.write(b"x")
 os.remove(ef)
 del os.environ["FL26_SAVE_ROOT"]
 ok("without FL26_SAVE_ROOT: the game's save folder", G.edit_file() == REAL)

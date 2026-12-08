@@ -160,6 +160,21 @@ def edit_without_world(world_dir):
     return f if world_clubs(world_dir) > EDIT_OLD_PLACES else None
 
 
+def edit_before_world(world_dir):
+    """B586 (toro_04, 06.12.2026): the Edit save's path when it is older than the world's tables in
+    world_dir (its Team.bin: written by the Build, kept by Install's unpack), else None. Such an Edit
+    save was made before this world was built, so it lists the squads of before: in the game the
+    world's new clubs showed dummy players, and a new Master League can crash (B348). Moving it aside
+    fixed it. An Edit save newer than the tables is never named, whatever the clock of the maker"""
+    f = edit_file()
+    try:
+        t = os.path.getmtime(f)
+        built = os.path.getmtime(os.path.join(world_dir, "common", "etc", "pesdb", "Team.bin"))
+    except OSError:
+        return None
+    return f if t < built else None
+
+
 def edit_aside(tag):
     """rename the Edit save to EDIT00000000.before-<tag>-<date>, kept next to it; returns the new
     name. Nothing is deleted: renaming it back brings the old Edit data back"""

@@ -1882,6 +1882,7 @@
   "Start a new Master League career: a career saved before keeps the old world.": "Comece uma carreira nova na Master League: uma carreira salva antes continua com o mundo antigo.",
   "Only names changed: a career saved before goes on, with the new names.": "Só mudaram nomes: uma carreira salva antes continua, com os nomes novos.",
   "A career saved before goes on: this Build kept the competitions of the world where they were.": "Uma carreira salva antes continua: este Build deixou as competições do mundo onde estavam.",
+  "An Edit save older than this world is in the game's save folder: its squads are the ones of before, so the world's clubs can show dummy players and a new Master League can crash. Move EDIT00000000 (and EDIT00000000.fl26x) out of that folder: the game then makes a new Edit save with the world's squads.": "Na pasta de saves do jogo há um save de Edit mais antigo que este mundo: os elencos dele são os de antes, então os clubes do mundo podem mostrar jogadores dummy e uma Master League nova pode travar. Tire EDIT00000000 (e EDIT00000000.fl26x) dessa pasta: o jogo então cria um save de Edit novo com os elencos do mundo.",
   "Start the game to play it": "Inicie o jogo para jogar",
   "Switch world...": "Trocar de mundo...",
   "The Edit save is now %s, in the same folder. The game makes a new one; to get the old one back, rename it to EDIT00000000.": "O save do Edit agora é %s, na mesma pasta. O jogo cria um novo; para recuperar o antigo, renomeie-o para EDIT00000000.",
