@@ -260,17 +260,35 @@ def _take(pos, key):
     return q.pop(0) if q else None
 
 
-def keep(prev, comp, regs, ents, known_teams=None):
+def held_club(p, hold, now_in, prev_in):
+    """whether prev's entry p ([entry id, club, cid, position, flag]) keeps its club although the
+    Build entered another one there: hold = (cids, clubs) -- a continental cup of the world (the
+    plan's "ccup:" cup_ids) and a club of the game that filled a place of it (mato 08.12.2026,
+    B567's AFC fill on GigaPack 1.0: "stara mjesta"). Only a club still in every other competition
+    it had and in none new (now_in / prev_in: {club: its cids}): a club moved to another league
+    gives its places up"""
+    if not hold:
+        return False
+    cids, clubs = hold
+    if p[2] not in cids or p[1] not in clubs:
+        return False
+    others = lambda s: {c for c in s if c not in cids}
+    return others(now_in.get(p[1], ())) == others(prev_in.get(p[1], ()))
+
+
+def keep(prev, comp, regs, ents, known_teams=None, hold=None):
     """(comp, regs, ents, report): the three tables (raw) laid out as the version before had them
     (prev: rows_of it). Every row of prev at its index, by key (competition id, regulation id; an
     entry by its competition and club, else by its competition: another club in that place); the
     entry there gets prev's entry id and position; the other rows after them, in the order they are
     in, their entry ids above prev's highest (a new place in a competition of prev: after its places). known_teams: the club ids
     the version before had (its Team.bin, or the clubs of its ledger and the game's); the clubs of
-    prev's entries count too. report: see report_of"""
+    prev's entries count too. hold: (cids, club ids) -- a place of such a competition prev's club
+    of them filled keeps that club when the Build entered another (held_club; report "held":
+    [(entry id, prev's club, the club the Build had)]). report: see report_of"""
     rep = {"gone": {k: [] for k in KINDS}, "changed": {"competitions": [], "regulations": []},
            "other_club": [], "new_competitions": [], "new_regulations": [], "new_places": [],
-           "new_clubs_old": [], "new_clubs_new": [], "back": {k: 0 for k in KINDS}}
+           "new_clubs_old": [], "new_clubs_new": [], "held": [], "back": {k: 0 for k in KINDS}}
     out = []
     # competitions and regulations: by their id
     for kind, raw, size, key, pk in (("competitions", comp, COMP, comp_cid, 0), ("regulations", regs, REG, reg_id, 0)):
@@ -296,8 +314,15 @@ def keep(prev, comp, regs, ents, known_teams=None):
     # entries: a club prev had in a competition keeps prev's entry there (its entry id and place:
     # Build orders a league's entries by the clubs' names, so a renamed club would move); a place
     # of prev whose club is not in it now goes to a club of the competition prev did not have there
-    # (another club: other_club); what is left is new, after prev's places and entry ids
+    # (another club: other_club) -- or, a place of a continental cup a club of the game filled
+    # (hold, held_club), to prev's club again (held); what is left is new, after prev's places and
+    # entry ids
     rows = [ent_fields(r) for r in _split(ents, ENT)]
+    now_in, prev_in = {}, {}
+    for f in rows:
+        now_in.setdefault(f[1], set()).add(f[2])
+    for p in prev["entries"]:
+        prev_in.setdefault(p[1], set()).add(p[2])
     by_club, free = {}, {}
     for i, f in enumerate(rows):
         by_club.setdefault((f[2], f[1]), []).append(i)
@@ -319,10 +344,16 @@ def keep(prev, comp, regs, ents, known_teams=None):
                 rep["gone"]["entries"].append(p[0])
                 continue
             used.add(i)
-            rep["other_club"].append(p[0])
-        if i != len(laid) or rows[i][0] != p[0] or rows[i][3] != p[3]:
+            f = list(rows[i])
+            if held_club(p, hold, now_in, prev_in):
+                rep["held"].append((p[0], p[1], f[1]))
+                f[1] = p[1]
+            else:
+                rep["other_club"].append(p[0])
+        else:
+            f = list(rows[i])
+        if i != len(laid) or rows[i][0] != p[0] or rows[i][3] != p[3] or f[1] != rows[i][1]:
             rep["back"]["entries"] += 1
-        f = list(rows[i])
         f[0], f[3] = p[0], p[3]
         laid.append(ent_row(f))
     top = max([p[0] for p in prev["entries"]] or [0])
@@ -366,10 +397,10 @@ def report_of(rep):
     return rep
 
 
-def check(prev, comp, regs, ents, known_teams=None):
+def check(prev, comp, regs, ents, known_teams=None, hold=None):
     """keep's report of tables already built, and "moved": {kind: how many rows of prev are not at
     their index (or, an entry, not under its entry id)}. ok only when none moved either"""
-    c2, r2, e2, rep = keep(prev, comp, regs, ents, known_teams)
+    c2, r2, e2, rep = keep(prev, comp, regs, ents, known_teams, hold)
     moved = {}
     for kind, raw, size, key in (("competitions", comp, COMP, comp_cid), ("regulations", regs, REG, reg_id)):
         rows = _split(raw, size)
@@ -390,7 +421,7 @@ def summary(rep):
            "changed": {k: len(v) for k, v in rep["changed"].items() if v},
            "other_club": len(rep["other_club"]), "new_places": len(rep["new_places"]),
            "new_clubs_old": len(rep["new_clubs_old"]), "new_clubs_new": len(rep["new_clubs_new"]),
-           "new_competitions": len(rep["new_competitions"])}
+           "new_competitions": len(rep["new_competitions"]), "held": len(rep.get("held") or ())}
     if "moved" in rep:
         out["moved"] = {k: n for k, n in rep["moved"].items() if n}
     return out
@@ -414,6 +445,11 @@ def lines(rep, version):
             out.append("%d %s of %s are not as they were (%s): a season of them running in a career of it was "
                        "laid out the old way and may not go right (not checked in the game)"
                        % (len(rep["changed"][kind]), kind, v, _ids(rep["changed"][kind])))
+    if rep.get("held"):
+        out.append("%d places of continental cups keep the club of the game %s had there (entry ids %s; this "
+                   "Build had entered %s instead), so careers of it go on" % (
+                       len(rep["held"]), v, _ids(e for e, _c, _n in rep["held"]),
+                       _ids(n for _e, _c, n in rep["held"])))
     if rep["other_club"]:
         out.append("%d entry ids of %s hold another club now (%s): careers of it do not go on" % (
             len(rep["other_club"]), v, _ids(rep["other_club"])))

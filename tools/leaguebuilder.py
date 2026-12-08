@@ -1246,7 +1246,17 @@ def say_renamed(ren, ledger, log=print):
         log("  ids: ... and %d more clubs with another name" % (len(ren) - 30))
 
 
-def keep_ledger_rows(built, ledger, layout, out, log=print):
+def ccup_hold(plan, game_clubs):
+    """rowkeep's hold for a Build that follows a version shared before: its continental cups (the
+    plan's "ccup:" and "ccuppre:" cup_ids) and the clubs of the game. mato 08.12.2026 ("stara
+    mjesta"): B567 moved GigaPack 1.0's AFC fill (the ACL Two from J1's 4th, not its 5th; no J1 club
+    in the Challenge League), and the 3 entry ids that got another club sent its careers to Replace"""
+    cids = {w["cid"] for k, w in (plan.get("cup_ids") or {}).items()
+            if k.startswith(("ccup:", CCUP_PRE_KEY)) and isinstance(w, dict) and isinstance(w.get("cid"), int)}
+    return (cids, set(game_clubs or ())) if cids and game_clubs else None
+
+
+def keep_ledger_rows(built, ledger, layout, out, log=print, base=None):
     """08.12.2026 (test_ledger_world on k050ab: a club renamed in a world shared before went the quick
     way, its entries moved with the A-Z order, and the next export offered Replace): a Build of names
     only ends as a full Build does on a world pinned to an id ledger -- the competition tables laid out
@@ -1259,7 +1269,8 @@ def keep_ledger_rows(built, ledger, layout, out, log=print):
     db = os.path.join(out, "common", "etc", "pesdb")
     known = rowkeep.team_ids(rowkeep.tables_dir(db, (rowkeep.TEAM,))[rowkeep.TEAM]) \
         | set(idledger.of_ledger(ledger)["clubs"])
-    built["rows_kept"] = dict(keep_rows(db, layout, known, ledger.get("version"), log),
+    game = rowkeep.team_ids(rowkeep.tables_dir(base, (rowkeep.TEAM,))[rowkeep.TEAM]) if base else ()
+    built["rows_kept"] = dict(keep_rows(db, layout, known, ledger.get("version"), log, ccup_hold(built, game)),
                               of={k: ledger.get(k) for k in ("version", "number", "lineage", "digest")})
 
 
@@ -1315,11 +1326,11 @@ def unlink_new_below_old(pl, layout, version, log=print):
     return out
 
 
-def keep_rows(db, layout, known, version, log=print):
+def keep_rows(db, layout, known, version, log=print, hold=None):
     """the three competition tables in `db` laid out as the version before had them (rowkeep.keep):
     its rows at their index, its entry ids for its places, the new rows after them. Written only when
     that changes them. known: the club ids of the version before (the game's and its ledger's).
-    Returns rowkeep.summary, for the plan ("rows_kept") and the export's careers"""
+    hold: ccup_hold. Returns rowkeep.summary, for the plan ("rows_kept") and the export's careers"""
     import rowkeep
     rows, teams, _where = layout
     raw, head = [], []
@@ -1328,7 +1339,7 @@ def keep_rows(db, layout, known, version, log=print):
             d = f.read()
         head.append(d[:3] if d[3:8] == b"WESYS" else None)
         raw.append(rowkeep._unpack(d))
-    comp, regs, ents, rep = rowkeep.keep(rows, raw[0], raw[1], raw[2], set(known) | set(teams or ()))
+    comp, regs, ents, rep = rowkeep.keep(rows, raw[0], raw[1], raw[2], set(known) | set(teams or ()), hold)
     for n, h, old, new in zip(rowkeep.TABLES, head, raw, (comp, regs, ents)):
         if new != old:
             with open(os.path.join(db, n), "wb") as f:
@@ -9120,7 +9131,8 @@ def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=
         pl["id_ledger_of"] = {k: ledger.get(k) for k in ("version", "number", "made")}
         if layout is not None:
             # the last step on the tables: every row of the version shared last where it had it
-            pl["rows_kept"] = dict(keep_rows(db, layout, set(game_row) | set(old["clubs"]), ledger.get("version"), log),
+            pl["rows_kept"] = dict(keep_rows(db, layout, set(game_row) | set(old["clubs"]), ledger.get("version"), log,
+                                             ccup_hold(pl, game_row)),
                                    of={k: ledger.get(k) for k in ("version", "number", "lineage", "digest")})
     pl.pop("id_ledger", None)             # a path of this PC: not in the world
     pl.pop("prev_club_keys", None), pl.pop("id_spent", None)
@@ -10080,7 +10092,7 @@ def pictures_only(pl, base, game, out, key, log=print, key_nokits=None, key_nost
         put_names(out, names, base, built)
         n_comps = put_league_names(out, base, *lnames)
         if ledger is not None:
-            keep_ledger_rows(built, ledger, layout, out, log)
+            keep_ledger_rows(built, ledger, layout, out, log, base)
     with open(os.path.join(out, "leaguebuilder-plan.json"), "w", encoding="utf-8") as f:
         f.write(json.dumps(built))           # the C encoder (no indent), as Build writes it
     note_written_plan(os.path.join(out, "leaguebuilder-plan.json"), built)
