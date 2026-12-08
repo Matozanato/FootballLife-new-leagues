@@ -171,6 +171,56 @@ def replaced_clubs(pl):
     return out
 
 
+# 08.12.2026 (a club of the GigaPack renamed: every Switch on worked out the colours of the 134 clubs
+# with a crest and no colours from their crest pictures again, 1.9 s here): {normcase(crest): [size,
+# mtime_ns, words]}, kept beside kitmaker-index.json (CRESTS); a picture of another size or time is
+# read again
+CREST_WORDS = {}
+CRESTS = "kitmaker-crests.json"
+
+
+def crest_words(crest):
+    """kitmaker.crest_kit(crest), through CREST_WORDS"""
+    import kitmaker
+    try:
+        st = os.stat(crest)
+    except OSError:
+        return kitmaker.crest_kit(crest)
+    k = os.path.normcase(os.path.abspath(crest))
+    c = CREST_WORDS.get(k)
+    if isinstance(c, list) and len(c) == 3 and c[0] == st.st_size and c[1] == st.st_mtime_ns:
+        return c[2]
+    w = kitmaker.crest_kit(crest)
+    CREST_WORDS[k] = [st.st_size, st.st_mtime_ns, w]
+    return w
+
+
+def _crests_file(sider, klib, world):
+    return os.path.join(disk_path(sider, klib, world), CRESTS)
+
+
+def _load_crests(path):
+    import json
+    try:
+        with open(path, encoding="utf-8") as f:
+            got = json.load(f)
+        if isinstance(got, dict):
+            CREST_WORDS.update(got)
+    except (OSError, ValueError):
+        pass
+
+
+def _save_crests(path, before):
+    import json
+    if CREST_WORDS == before or not os.path.isdir(os.path.dirname(path)):
+        return
+    try:
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(CREST_WORDS, f)
+    except OSError:
+        pass
+
+
 def to_make(pl, root):
     """[(team id, league, place, home words, away words, crest picture, seed)] of the new clubs that
     get a kit made (kitmaker): no Kit Server folder of their own, and a crest drawn by the Build.
@@ -201,7 +251,7 @@ def to_make(pl, root):
             words = kitmaker.words(home[k] if k < len(home) else "")
             own = k < len(crests) and crests[k]
             if not words and own:
-                words = kitmaker.crest_kit(crest)
+                words = crest_words(crest)
             if not words:
                 # a numbered placeholder badge (every new club gets its kits, asked for 06.11.):
                 # colours picked by its name, and the badge is not put on the shirt
@@ -216,7 +266,7 @@ def to_make(pl, root):
         if tid in have or not os.path.isfile(crest) or not (words or own):
             continue                          # no colours and a badge of initials: the game's kit stays
         if not words:
-            words = kitmaker.crest_kit(crest)
+            words = crest_words(crest)
             if not words:
                 continue
         out.append((tid, GAME, tid, words, None, crest, (name or "club %d" % tid).strip(), None))
@@ -1598,7 +1648,11 @@ def write(pl, sider, log=print, root=None, redraw=False):
             log("kits: %s had no map_comp.txt, which Kit Server needs -- an empty one made" % klib)
         except OSError:
             pass
+    crests_at = _crests_file(sider, klib, world)
+    _load_crests(crests_at)
+    crests_had = dict(CREST_WORDS)
     make = to_make(pl, root) if root and os.path.isdir(os.path.join(sider, klib)) else []
+    _save_crests(crests_at, crests_had)
     # B104: a world that came ready from a zip brought its made kits along, drawn on the PC it was
     # built on -- they are kept, not drawn again
     ready = bool(root) and os.path.exists(os.path.join(root, ".modstudio"))
