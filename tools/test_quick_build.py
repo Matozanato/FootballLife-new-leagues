@@ -41,10 +41,36 @@ def read(p):
         return f.read()
 
 
+def strict(a, b):
+    """a == b, and of the same types all through (a tuple is not a list, 1 is not 1.0 or True)"""
+    if type(a) is not type(b):
+        return False
+    if isinstance(a, dict):
+        return list(a) == list(b) and all(type(k) is str and strict(a[k], b[k]) for k in a)
+    if isinstance(a, list):
+        return len(a) == len(b) and all(strict(x, y) for x, y in zip(a, b))
+    return a == b
+
+
+KEPT = []                       # (plan kept for the Switch on, the plan read from the file) checked
+
+
+def note_checked(path, plan):
+    """08.12.2026: the plan pictures_only keeps for the Switch on right after it (written_plan) is
+    the one a read of the file gives, type for type"""
+    REAL_NOTE(path, plan)
+    with open(path, encoding="utf-8") as f:
+        KEPT.append(strict(B.written_plan(path), json.load(f)))
+
+
+REAL_NOTE = B.note_written_plan
+
+
 def main():
     from PIL import Image
     tmp = tempfile.mkdtemp()
     real_build_kits = B.build_kits
+    B.note_written_plan = note_checked
     try:
         pic = os.path.join(tmp, "crest.png")
         Image.new("RGBA", (40, 60), (10, 20, 200, 255)).save(pic)
@@ -286,7 +312,16 @@ def main():
         log = []
         got = B.pictures_only(given(s3), base, None, out, key(s3), log.append, nokits(s3), nost(s3))
         ok("a stadium and a club renamed: a full Build", not got)
+        ok("the plan kept for the Switch on is the file's, type for type (%d/%d)" % (sum(KEPT), len(KEPT)),
+           KEPT and all(KEPT))
+        path = os.path.join(out, "leaguebuilder-plan.json")
+        REAL_NOTE(path, {"x": 1})
+        os.utime(path, ns=(os.stat(path).st_atime_ns, os.stat(path).st_mtime_ns + 10 ** 9))
+        ok("a plan file changed after it was written: read again", B.written_plan(path) is None)
+        REAL_NOTE(path, {"x": 1})
+        ok("taken once", B.written_plan(path) == {"x": 1} and B.written_plan(path) is None)
     finally:
+        B.note_written_plan = REAL_NOTE
         B.build_kits = real_build_kits
         shutil.rmtree(tmp, ignore_errors=True)
     print("%d passed" % N)

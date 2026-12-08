@@ -8291,8 +8291,11 @@ def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=
         learn_club_keys(out)                      # the clubs' key hashes of the last Build (this code's)
     key, key_nk, key_ns, key_nn = input_keys(pl, base, game)
     if replace and os.path.exists(out) and pictures_only(pl, base, game, out, key, log, key_nk, key_ns, key_nn):
-        if is_live(pl["world"], game):
-            switch_on(pl["world"], game, log, redraw=True)
+        try:
+            if is_live(pl["world"], game):
+                switch_on(pl["world"], game, log, redraw=True)
+        finally:
+            _WRITTEN_PLAN.clear()
         return out
     if before_full:
         # 26.11.2026: Mod Studio's copy of an edited world (apart.py) -- only for a full Build, which
@@ -9900,6 +9903,36 @@ def carry_pictures(src, dst):
                 carry_pictures(v, d)
 
 
+# 08.12.2026 (a club of the GigaPack renamed): the Build of names wrote the plan, and the Switch on right
+# after it read the same 274 MB back (3.3 s here, ~6 s on the old PC). The plan written is kept for that
+# one read: {normcase(path): (size, mtime_ns, plan)}, taken while the file is as it was written. The plan
+# kept is the one read from the last Build's file with names, pictures and kits of the recipe put in;
+# test_quick_build checks it is the file's, type for type
+_WRITTEN_PLAN = {}
+
+
+def note_written_plan(path, plan):
+    _WRITTEN_PLAN.clear()
+    try:
+        st = os.stat(path)
+    except OSError:
+        return
+    _WRITTEN_PLAN[os.path.normcase(os.path.abspath(path))] = (st.st_size, st.st_mtime_ns, plan)
+
+
+def written_plan(path):
+    """the plan just written to path (and forgotten), or None: read the file"""
+    got = _WRITTEN_PLAN.pop(os.path.normcase(os.path.abspath(path)), None)
+    _WRITTEN_PLAN.clear()
+    if got is None:
+        return None
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    return got[2] if (st.st_size, st.st_mtime_ns) == got[:2] else None
+
+
 def pictures_only(pl, base, game, out, key, log=print, key_nokits=None, key_nostadiums=None, key_nonames=None):
     """17.10. (Vicentico: 20 minutes to give one cup a new name and logo): when nothing has changed
     since the world's last Build but pictures (logos, crests, flags), draws only those again, in
@@ -10050,6 +10083,7 @@ def pictures_only(pl, base, game, out, key, log=print, key_nokits=None, key_nost
             keep_ledger_rows(built, ledger, layout, out, log)
     with open(os.path.join(out, "leaguebuilder-plan.json"), "w", encoding="utf-8") as f:
         f.write(json.dumps(built))           # the C encoder (no indent), as Build writes it
+    note_written_plan(os.path.join(out, "leaguebuilder-plan.json"), built)
     with open(os.path.join(out, MANIFEST), "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(r + ("\t" + h if h else "") for r, h in sorted(ours.items())) + "\n")
     write_input(out, key, built, base, key_nokits, key_nostadiums, nothird, key_nonames)
@@ -14563,9 +14597,11 @@ def switch_on(world, game, log=print, redraw=False):
     if not redraw and _just_switched(root, game):
         log("kits, scoreboards and home stadiums: as the Build wrote them a moment ago (nothing changed since)")
     else:
+        built = written_plan(os.path.join(root, "leaguebuilder-plan.json")) if redraw else None
         try:                                               # Edit club > Home stadium (Stadium Server)
-            with open(os.path.join(root, "leaguebuilder-plan.json"), encoding="utf-8") as f:
-                built = bigjson.load(f)
+            if built is None:
+                with open(os.path.join(root, "leaguebuilder-plan.json"), encoding="utf-8") as f:
+                    built = bigjson.load(f)
         except (OSError, ValueError):
             built = None
         if built is not None:
