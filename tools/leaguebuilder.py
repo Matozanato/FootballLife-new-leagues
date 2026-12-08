@@ -6968,7 +6968,11 @@ def central_phase_kind(phases, shapes):
             or any(pid not in shapes or not (2 <= shapes[pid][0] <= 40 and 1 <= shapes[pid][1] <= 7)
                    for pid in phases)):
         return None
-    tiered = len(phases) > 1 and sum(shapes[pid][0] for pid in phases[1:]) == shapes[phases[0]][0]
+    # B608: a split by division is the whole league and at least two groups of it (fl26swiss
+    # ca_sources_parse: last_tier >= 2). Apertura + Clausura of the same clubs (two phases, 10 and
+    # 10) also sum to the whole; written as tier 1 the runtime rejected the contract and fl26swiss
+    # stayed off for the whole career (antonimus_, beta 3).
+    tiered = len(phases) > 2 and sum(shapes[pid][0] for pid in phases[1:]) == shapes[phases[0]][0]
     return tiered if tiered or len({shapes[pid][0] for pid in phases}) == 1 else None
 
 
