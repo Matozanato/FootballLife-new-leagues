@@ -334,9 +334,7 @@ affected: it keeps the same set. (Thanks magronegro_)
   the game by team id). Build gives every player of its new clubs who has no age one within the
   limits, the same at every Build, and makes placeholder squads at a youth level; ages the recipe
   gives are kept and the Build log counts those outside. The world file gets a `youth` line per
-  league for the game module that will keep the squads young at the season change (older players
-  to the parent club or free agency, young players in their place) -- **that module is not
-  written yet**, so in the game the ages are only where the squads start. Recipe keys `age_limit`
+  league for the game half below (fl26regen replaces the too old players at New Year). Recipe keys `age_limit`
   and `parent_clubs`. Tests: `test_youth_leagues.py`, `test_youth_leagues_page.py`.
 
 - **Youth leagues, the game half (fl26regen, needs testing).** At New Year, a player of a youth
