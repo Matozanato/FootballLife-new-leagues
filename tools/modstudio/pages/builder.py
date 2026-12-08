@@ -8176,12 +8176,26 @@ def names_only_said(line):
     return isinstance(line, str) and line.startswith("only names")
 
 
+def careers_said(line):
+    """the build process's verdict on careers of the version before (leaguebuilder.keep_rows): True for
+    "careers of it go on", False for "careers of ... do not go on", None for any other line"""
+    if not isinstance(line, str) or not line.lstrip().startswith(("rows:", "warning: rows:")):
+        return None
+    if "do not go on" in line:
+        return False
+    return True if line.lstrip().startswith("rows: every competition") and "careers of it go on" in line else None
+
+
 def career_note(info):
     """Before you play's first line. 08.12.2026 (FL Testovi, k050ac D1): after a Build of names only,
     a career saved before loaded with the new club, league and player names -- the ids stay, so it
-    goes on; "keeps the old world" was wrong there"""
+    goes on; "keeps the old world" was wrong there. 08.12.2026 (FL Testovi, k050ag D1): the same after
+    a whole Build whose tables the version before's rows kept (the log's "careers of it go on"): the
+    GigaPack 1.0 career loaded, saved and loaded again after a restart"""
     if info.get("names_only"):
         return _("Only names changed: a career saved before goes on, with the new names.")
+    if info.get("careers") is True:
+        return _("A career saved before goes on: this Build kept the competitions of the world where they were.")
     return _("Start a new Master League career: a career saved before keeps the old world.")
 
 
@@ -9378,11 +9392,17 @@ class Build(BuilderPage):
             log(_("building ..."))
             said = []
 
+            verdict = []
+
             def told(line):
                 said.append(names_only_said(line))
+                v = careers_said(line)
+                if v is not None:
+                    verdict.append(v)
                 log(line)
             apart.build(pl, base, game, replace, told, ask_ledger=asker[0])
             info["names_only"] = any(said)
+            info["careers"] = bool(verdict) and all(verdict)
             self.switch_with_saves(sw, w, log)
             self.project.drop_names()
             info["secs"] = int(time.time() - info["t0"])
