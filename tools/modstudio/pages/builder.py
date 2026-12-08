@@ -8170,6 +8170,21 @@ class GameLeagues(BuilderPage):
             self.app.open_page("Players")
 
 
+def names_only_said(line):
+    """the build process's "only names ... changed since the last Build": the quick way, which always
+    ends that Build (leaguebuilder.pictures_only), the world's ids as they were"""
+    return isinstance(line, str) and line.startswith("only names")
+
+
+def career_note(info):
+    """Before you play's first line. 08.12.2026 (FL Testovi, k050ac D1): after a Build of names only,
+    a career saved before loaded with the new club, league and player names -- the ids stay, so it
+    goes on; "keeps the old world" was wrong there"""
+    if info.get("names_only"):
+        return _("Only names changed: a career saved before goes on, with the new names.")
+    return _("Start a new Master League career: a career saved before keeps the old world.")
+
+
 class AfterBuild(QDialog):
     """what Build and install did, step by step, and what is left to do"""
 
@@ -8259,7 +8274,7 @@ class AfterBuild(QDialog):
             l.setObjectName("tick_warn")
             l.setWordWrap(True)
             nv.addWidget(l)
-        for text in [_("Start a new Master League career: a career saved before keeps the old world.")]                 + info.get("notes", []):
+        for text in [career_note(info)] + info.get("notes", []):
             l = QLabel(text)
             l.setWordWrap(True)
             nv.addWidget(l)
@@ -9361,7 +9376,13 @@ class Build(BuilderPage):
             B.install_modules(game, log=log)
             log(B.describe(pl, base, game))
             log(_("building ..."))
-            apart.build(pl, base, game, replace, log, ask_ledger=asker[0])
+            said = []
+
+            def told(line):
+                said.append(names_only_said(line))
+                log(line)
+            apart.build(pl, base, game, replace, told, ask_ledger=asker[0])
+            info["names_only"] = any(said)
             self.switch_with_saves(sw, w, log)
             self.project.drop_names()
             info["secs"] = int(time.time() - info["t0"])
