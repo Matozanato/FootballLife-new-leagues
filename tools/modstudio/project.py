@@ -886,7 +886,7 @@ class Project(QObject):
     PLACE_LISTS = (("club_names", ""), ("club_abbrs", ""), ("club_crests", None), ("club_coaches", ""),
                    ("club_coach_countries", ""),
                    ("club_formations", ""), ("club_ids", ""), ("club_kits", ""), ("club_away_kits", ""),
-                   ("kit_folders", ""))
+                   ("kit_folders", ""), ("club_zones", ""))
 
     def move_club(self, name, k, dst):
         """move the new club at place k of league `name` to the end of league `dst`, with its name,

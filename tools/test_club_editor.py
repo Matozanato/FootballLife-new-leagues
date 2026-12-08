@@ -66,8 +66,9 @@ class ClubEditorTests(unittest.TestCase):
             page = self.added_page()
         self.assertEqual(before, self.project.recipe)
         self.assertEqual([page.tree.headerItem().text(i) for i in range(page.tree.columnCount())],
-                         ["#", "Name", "Short name", "Team ID", "Crest", "Players changed", "Manager"])
+                         ["#", "Name", "Short name", "Team ID", "Crest", "Players changed", "Manager", "Region"])
         self.assertFalse(page.tree.isColumnHidden(5))
+        self.assertTrue(page.tree.isColumnHidden(7))   # Region (Dolokhov 08.12.): only for a country with regions
         self.assertEqual(page.tree.topLevelItem(0).text(6), "Coach A")
         self.assertEqual(page.tree.topLevelItem(3).text(6), "Original coach")
         for query, expected in (("north", [0, 2, 3, 4]), ("bbb", [2]), ("#80000", [0]),

@@ -2136,6 +2136,19 @@ class LeagueDialog(Dialog):
                                                     relegation_fields, self.relegation_note)
         pyramid.addWidget(self.relegation_controls)
 
+        # regions (recipe "zones", Dolokhov 08.12.): the regions of its country a group of a division covers
+        self.zones = ZoneList(country_zones(project, L.get("country", "")), L.get("zones") or [])
+        self.zones.setAccessibleName(_("Regions"))
+        self.zones_panel = self.format_panel(
+            self.special_title(_("Regions")),
+            self.pyramid_note(_("for a group of a division: the regions it covers; none ticked = a national "
+                                "league. A club relegated into the groups, or promoted from a regional league "
+                                "below them, goes to the group of its region; the clubs of a league covering "
+                                "one region have it already. The list: Regions of a country on the Leagues "
+                                "page")),
+            self.zones)
+        pyramid.addWidget(self.zones_panel)
+
         po = L.get("playoff") if isinstance(L.get("playoff"), dict) else {}
         self.promo_kind = QComboBox()
         for k, t in (("", _("No play-off")), ("places", _("Knockout for the last promotion place")),
@@ -2495,6 +2508,7 @@ class LeagueDialog(Dialog):
             button.toggled.connect(self.cup_state)
         self.refresh_split_groups()
         self.context_state()
+        self.zones_state()
         self.initial_values = self.editor_values()
         settings = _settings_of(self.app)
         remembered = settings.get(self.SECTION_SETTING) if league is not None else None
@@ -2643,7 +2657,7 @@ class LeagueDialog(Dialog):
             self.cer.isChecked(), tuple(sorted(self.cine_value().items())), self.po_fmt.currentData(),
             tuple((k, e.text().strip()) for k, e in sorted(self.po_names.items())), self.gf.currentData(),
             self.fa_logo.path, self.fc_logo.path, self.gf_logo.path, self.calendar_days_value(),
-            self.porder.isChecked(), self.noabroad.isChecked(),
+            self.porder.isChecked(), self.noabroad.isChecked(), tuple(self.zones.ticked()),
         )
 
     @staticmethod
@@ -2766,9 +2780,23 @@ class LeagueDialog(Dialog):
 
     def country_changed(self, *_args):
         self.keep_legacy_places.setChecked(False)
+        self.zones_state()
         self.update_header()
         self.qualification_options()
         self.refresh_country_flag()
+
+    def zones_state(self):
+        """the Regions list shows the regions of the country picked; hidden for a country without
+        regions (unless the league still has some ticked: they can be taken off)"""
+        if not hasattr(self, "zones"):
+            return
+        c = self.country_name() or ""
+        same = c == getattr(self, "zones_country", self.league.get("country", ""))
+        self.zones_country = c
+        # the same country keeps what is ticked (a region the list lost too, so it can be taken off);
+        # another country starts with none ticked
+        self.zones.set_zones(country_zones(self.project, c), self.zones.ticked() if same else [])
+        self.zones_panel.setVisible(self.zones.count() > 0)
 
     def qualification_options(self):
         conf = self.project.confeds.get(self.country_name())
@@ -3879,6 +3907,10 @@ class LeagueDialog(Dialog):
             L.pop("above", None)
         elif str(above) != str(L.get("above")):
             L["above"] = above
+        if self.zones.ticked():
+            L["zones"] = self.zones.ticked()
+        else:
+            L.pop("zones", None)
         for key, f in (("logo", self.logo), ("trophy_logo", self.trophy_logo), ("playoff_logo", self.po_logo)):
             if f.path:
                 L[key] = f.path
@@ -3924,8 +3956,8 @@ class LeagueDialog(Dialog):
             for k in ("above", "cup", "supercup", "league_cup", "split", "apertura", "europe", "season",
                       "exhibition", "legs", "exchange", "logo", "cup_name", "supercup_name", "league_cup_name", "cup_logo",
                       "supercup_logo", "league_cup_logo", "playoff_logo", "trophy", "trophy_name", "trophy_logo",
-                      "trophy_days", "league_cup_days", "relegate", "zone_clubs", "zone_border", "playoff",
-                      "ceremony", "cinematics", "calendar_days",
+                      "trophy_days", "league_cup_days", "relegate", "zone_clubs", "zone_border", "zones", "club_zones",
+                      "playoff", "ceremony", "cinematics", "calendar_days",
                       "places_order", "first_season_abroad"):
                 L.pop(k, None)
             L["others"] = self.others.currentData()
@@ -3934,8 +3966,8 @@ class LeagueDialog(Dialog):
                 self.invalid(self.PYRAMID, _("%s is below this league; an exhibition league has none.") % below[0])
                 return
             for k in ("above", "cup", "supercup", "league_cup", "split", "apertura", "europe", "season", "select_team",
-                      "trophy", "trophy_days", "league_cup_days", "relegate", "zone_clubs", "zone_border", "playoff",
-                      "ceremony", "cinematics", "calendar_days", "places_order", "first_season_abroad"):
+                      "trophy", "trophy_days", "league_cup_days", "relegate", "zone_clubs", "zone_border", "zones", "club_zones",
+                      "playoff", "ceremony", "cinematics", "calendar_days", "places_order", "first_season_abroad"):
                 L.pop(k, None)
             L["exhibition"] = True
             L.pop("others", None)
@@ -4297,6 +4329,204 @@ class ShirtColours(QWidget):
         return "%s %s %s %s" % (self.pattern, self.cols[0], self.cols[1], self.cols[1])
 
 
+# ---- regions of a country (recipe "zones"; leaguebuilder.zone_problems, zone_homes) ----
+# A country gets a list of regions (Hungary's counties). A group of a division covers some of them
+# (the league's "zones"), every club has one (the league's "club_zones" by place, or its league's
+# when the league covers one region only), and Build makes each group the home of the clubs of its
+# regions: a club relegated into the groups goes to its own region's group.
+ZONE_PRESETS = {
+    "Hungary": ["Bács-Kiskun", "Baranya", "Békés", "Borsod-Abaúj-Zemplén", "Budapest", "Csongrád-Csanád",
+                "Fejér", "Győr-Moson-Sopron", "Hajdú-Bihar", "Heves", "Jász-Nagykun-Szolnok",
+                "Komárom-Esztergom", "Nógrád", "Pest", "Somogy", "Szabolcs-Szatmár-Bereg", "Tolna", "Vas",
+                "Veszprém", "Zala"],
+}
+
+
+def country_zones(project, country):
+    """the regions of a country (the recipe's "zones"), [] when it has none"""
+    z = (project.recipe.get("zones") or {}).get(country) if country else None
+    return [str(x) for x in z if str(x or "").strip()] if isinstance(z, list) else []
+
+
+def club_zone_shown(L, k):
+    """(the region of the club at place k, whether it is its league's and not its own)"""
+    own = (list(L.get("club_zones") or []) + [""] * (k + 1))[k]
+    if own:
+        return str(own), False
+    return B.club_zone(L, k), True
+
+
+def set_club_zone(L, k, value):
+    """the club at place k gets region `value`; "" = its league's again"""
+    n = int(L.get("clubs") or 0)
+    lst = [str(x or "") for x in (list(L.get("club_zones") or []) + [""] * n)[:n]]
+    if 0 <= k < n:
+        lst[k] = value or ""
+    if any(lst):
+        L["club_zones"] = lst
+    else:
+        L.pop("club_zones", None)
+
+
+def zone_box(zones, current, league_zone):
+    """a club's region: the league's (data ""), then each region of its country"""
+    box = QComboBox()
+    box.addItem(_("As its league (%s)") % league_zone if league_zone else _("(none)"), "")
+    for z in zones:
+        box.addItem(z, z)
+    if current and box.findData(current) < 0:          # a region the country lost: shown, Check says so
+        box.addItem(current, current)
+    box.setCurrentIndex(max(0, box.findData(current or "")))
+    return box
+
+
+class ZoneList(QListWidget):
+    """the regions a league covers: the country's regions, ticked"""
+
+    def __init__(self, zones=(), ticked=()):
+        super().__init__()
+        self.setMaximumHeight(150)
+        self.set_zones(zones, ticked)
+
+    def set_zones(self, zones, ticked=None):
+        keep = {z.lower() for z in (self.ticked() if ticked is None else ticked)}
+        extra = [z for z in (ticked or []) if z.lower() not in {x.lower() for x in zones}]
+        self.clear()
+        for z in list(zones) + extra:       # a ticked region the country lost stays, Check says so
+            it = QListWidgetItem(z)
+            it.setFlags(it.flags() | Qt.ItemIsUserCheckable)
+            it.setCheckState(Qt.Checked if z.lower() in keep else Qt.Unchecked)
+            self.addItem(it)
+
+    def ticked(self):
+        return [self.item(i).text() for i in range(self.count()) if self.item(i).checkState() == Qt.Checked]
+
+
+class ZonesDialog(Dialog):
+    """the regions of one country (the recipe's "zones")"""
+    help = ("The regions of a country: counties, states, districts ... one per line. A group of a division "
+            "(several leagues under one league, like three NB III groups under NB II) then covers some of "
+            "them (Edit league, Regions), and every club has one (New clubs, Region). A club relegated into "
+            "the groups goes to the group of its region, and a club promoted from a regional league below "
+            "goes to its region's group too.\n\n"
+            "A club of a league that covers one region only has that region without being given it.\n\n"
+            "Renaming a region here takes it off the leagues and clubs that had the old name: tick it again.")
+
+    def __init__(self, parent, project, country=""):
+        super().__init__(parent, "Regions of a country")
+        self.project = project
+        self.country = QComboBox()
+        self.country.setEditable(True)
+        for label, _n in B.country_choices(project.countries):
+            self.country.addItem(label)
+        self.country.setInsertPolicy(QComboBox.NoInsert)
+        self.country.completer().setFilterMode(Qt.MatchContains)
+        self.form.addRow(_("Country"), self.country)
+        self.text = QPlainTextEdit()
+        self.text.setMinimumSize(320, 320)
+        self.form.addRow(_("Regions"), self.text)
+        self.preset = QPushButton()
+        self.preset.clicked.connect(self.fill_preset)
+        self.form.addRow("", self.preset)
+        self.form.addRow("", hint(_("one region per line; a country with no lines has no regions")))
+        self.shown_for = None
+        self.country.currentTextChanged.connect(lambda _t: self.show_country())
+        self.country.setCurrentText(country or "")
+        self.show_country()
+        self.result = None
+
+    def name(self):
+        return B.country_of(self.country.currentText(), self.project.countries) or ""
+
+    def show_country(self):
+        c = self.name()
+        if c == self.shown_for:
+            return
+        self.shown_for = c
+        self.text.setPlainText("\n".join(country_zones(self.project, c)))
+        self.preset.setText(_("Fill in %s's %d counties / regions") % (c, len(ZONE_PRESETS[c])) if c in ZONE_PRESETS else "")
+        self.form.setRowVisible(self.preset, c in ZONE_PRESETS)
+
+    def fill_preset(self):
+        c = self.name()
+        if c in ZONE_PRESETS:
+            self.text.setPlainText("\n".join(ZONE_PRESETS[c]))
+
+    def ok(self):
+        c = self.name()
+        if not c or c not in self.project.countries:
+            error(self, "Regions of a country", _("Pick the country from the list."))
+            return
+        zones = []
+        for line in self.text.toPlainText().splitlines():
+            z = line.strip()
+            if not z:
+                continue
+            if "," in z or "/" in z:
+                error(self, "Regions of a country", _("%s: a region's name takes no comma or slash.") % z)
+                return
+            if z.lower() in {x.lower() for x in zones}:
+                error(self, "Regions of a country", _("%s is in the list twice.") % z)
+                return
+            zones.append(z)
+        self.result = (c, zones)
+        self.accept()
+
+
+def apply_zones(project, country, zones):
+    """the country's regions become `zones`; leagues and clubs of the country lose the regions that
+    are gone. Returns how many leagues and clubs lost one"""
+    keep = {z.lower() for z in zones}
+    allz = dict(project.recipe.get("zones") or {})
+    if zones:
+        allz[country] = list(zones)
+    else:
+        allz.pop(country, None)
+    if allz:
+        project.recipe["zones"] = allz
+    else:
+        project.recipe.pop("zones", None)
+    lost = 0
+    for L in project.recipe.get("leagues") or []:
+        if L.get("country") != country:
+            continue
+        if L.get("zones"):
+            z = [x for x in L["zones"] if str(x).lower() in keep]
+            if len(z) != len(L["zones"]):
+                lost += 1
+            if z:
+                L["zones"] = z
+            else:
+                L.pop("zones")
+        if L.get("club_zones"):
+            cz = [x if str(x or "").lower() in keep else "" for x in L["club_zones"]]
+            lost += sum(1 for a, b in zip(L["club_zones"], cz) if a != b)
+            if any(cz):
+                L["club_zones"] = cz
+            else:
+                L.pop("club_zones")
+    project.touch()
+    return lost
+
+
+class ZoneDialog(Dialog):
+    """the region of one club"""
+    help = ("The club's region, for regional groups: relegated into the groups (or promoted from a regional "
+            "league below them), it goes to the group of its region. As its league: the region of its league, "
+            "when the league covers one region only.")
+
+    def __init__(self, parent, club, zones, current, league_zone):
+        super().__init__(parent, "Region")
+        self.form.addRow(_("Club"), QLabel(club))
+        self.box = zone_box(zones, current, league_zone)
+        self.form.addRow(_("Region"), self.box)
+        self.result = None
+
+    def ok(self):
+        self.result = self.box.currentData() or ""
+        self.accept()
+
+
 class ClubDialog(Dialog):
     """one club: name, short name, crest -- a new club, or one of the game's"""
     help = ("The name, short name and crest of one club, and its home stadium when Stadium Server is "
@@ -4306,7 +4536,7 @@ class ClubDialog(Dialog):
 
     def __init__(self, parent, name, short, crest, was=None, coach=None, formation=None, formations=(),
                  league_formation="", portrait=None, stadium=None, stadium_lib=None, tid=None, kits=None,
-                 game_stadium=None, context=None):
+                 game_stadium=None, context=None, zone=None):
         super().__init__(parent, "Club")
         self.setObjectName("adddialog")
         self.context = context or {}
@@ -4374,6 +4604,12 @@ class ClubDialog(Dialog):
         self.form.addRow(_("Crest"), self.crest)
         if was:
             self.name.setToolTip(_("In the game: %s (%s)") % was)
+        self.zone, self.zone_value = None, None
+        if zone is not None:               # its region (club_zones, Dolokhov 08.12.)
+            self.zone = zone_box(*zone)
+            self.zone.setToolTip(_("for regional groups: relegated into them, or promoted from a regional "
+                                   "league below them, the club goes to the group of its region"))
+            self.form.addRow(_("Region"), self.zone)
 
         self.stadium, self.stadium_value = None, stadium
         self.game_stadium, self.game_stadium_value = None, game_stadium
@@ -4567,6 +4803,7 @@ class ClubDialog(Dialog):
             if self.stadium is not None else None,
             "game_stadium": self.game_stadium.currentData() if self.game_stadium is not None else None,
             "kits": tuple(shirt.value() for shirt in self.kits) if self.kits is not None else None,
+            "zone": self.zone.currentData() or "" if self.zone is not None else None,
         }
 
     def invalid(self, message, field):
@@ -4607,6 +4844,8 @@ class ClubDialog(Dialog):
             self.formation_value = self.formation.value()
         if self.kits is not None:
             self.kits_value = values["kits"]
+        if self.zone is not None:
+            self.zone_value = values["zone"]
         self.changed_fields = {key for key, value in values.items() if value != self.initial_values[key]}
         self.next_club = next_club
         self.accept()
@@ -6119,6 +6358,8 @@ class NewLeagues(BuilderPage):
             "or your own.\n"
             "- Seasons of the game's leagues: Japan, China, Brazil, Chile or Saudi Arabia August to May "
             "(experimental).\n"
+            "- Regions of a country: counties or regions for regional groups; each group covers some, each "
+            "club has one, and a relegated club goes to the group of its region.\n"
             "- World name: the folder the world is built into.")
 
     zip_notice = True       # B487c: Make it editable... does not carry these changes (ui.Page)
@@ -6155,6 +6396,9 @@ class NewLeagues(BuilderPage):
                     "Entrance.lua shows it in the game")
         self.action("League order", self.league_order, tip="The order of the countries in Select Team and the "
                     "Kick Off list: by continent as the game has it, A-Z, or your own")
+        self.action("Regions of a country", self.edit_zones, tip="The regions of a country (Hungary's counties): "
+                    "a group of a division covers some, every club has one, and relegated clubs go to the group "
+                    "of their region")
         self.action("Seasons of the game's leagues", self.game_seasons, tip="Experimental: the game's "
                     "February-December leagues (Japan, China, Brazil, Chile, Saudi Arabia) August to May")
         # 0.2.4: thirteen buttons do not fit next to the title; they go under it and wrap
@@ -6552,6 +6796,22 @@ class NewLeagues(BuilderPage):
                 self.project.recipe.pop("country_order", None)
             self.project.touch()
 
+    def edit_zones(self):
+        if self.need_tables(True):
+            return
+        L = self.project.league(self.selected()) if self.selected() else None
+        d = ZonesDialog(self, self.project, (L or {}).get("country", ""))
+        if d.finish() and d.result:
+            c, zones = d.result
+            lost = apply_zones(self.project, c, zones)
+            if lost:
+                self.say(_("%s's regions are saved; %d leagues or clubs had a region that is no longer in the "
+                           "list and lost it.") % (c, lost), "warn")
+            else:
+                self.say(_("%s has %d regions. Tick a group's regions with Edit, and give clubs theirs on the "
+                           "Clubs page (Region).") % (c, len(zones)) if zones else
+                         _("%s has no regions now.") % c, "ok")
+
     def game_seasons(self):
         if self.need_tables(True):
             return
@@ -6672,6 +6932,10 @@ class NewClubs(BuilderPage):
                    ("Paste names...", self.paste),
                    ("Paste manager names", lambda: self.paste_field(manager=True)),
                    ("Paste short names", self.paste_field),
+                   ("Region...", self.set_zone, "The club's region, for regional groups: relegated into them, it "
+                    "goes to the group of its region"),
+                   ("Paste regions", self.paste_zones, "Every club's region at once, one per line, in the order "
+                    "shown; blank = as its league"),
                    ("Load names from file...", self.load_file),
                    ("Import crests...", lambda: import_crests(self)), None,
                    ("Order in Select Team...", self.select_order,
@@ -6695,9 +6959,10 @@ class NewClubs(BuilderPage):
         self.tree.setAlternatingRowColors(True)
         self.tree.setIconSize(QSize(28, 28))
         self.tree.setHeaderLabels(["#", _("Name"), _("Short name"), _("Team ID"), _("Crest"),
-                                   _("Players changed"), _("Manager")])
+                                   _("Players changed"), _("Manager"), _("Region")])
         self.tree.headerItem().setToolTip(3, _("The club's id in the game, from the last Build"))
-        for c, w in enumerate((40, 265, 90, 85, 190, 125, 175)):
+        self.tree.headerItem().setToolTip(7, _("The club's region, for regional groups; grey = its league's"))
+        for c, w in enumerate((40, 265, 90, 85, 190, 125, 175, 160)):
             self.tree.setColumnWidth(c, w)
         self.tree.header().moveSection(6, 5)
         # the crest's file name is for modders (in the name's tooltip); the Team ID stays in sight,
@@ -6819,9 +7084,12 @@ class NewClubs(BuilderPage):
         pictures = self.isVisible() or not self.window().isVisible()
         directory = world_dir(self.app.game, world) if pictures else ""
         kits = L.get("club_kits") or []
+        self.tree.setColumnHidden(7, not (country_zones(self.project, L.get("country")) or L.get("zones")
+                                          or any(L.get("club_zones") or [])))
         for k in range(L["clubs"]):
             if k in game:
                 it = self.game_row(k, game[k], pl, managers, directory=directory, pictures=pictures)
+                self.zone_cell(it, L, k)
                 self.tree.addTopLevelItem(it)
                 if k == cur:
                     self.tree.setCurrentItem(it)
@@ -6832,6 +7100,7 @@ class NewClubs(BuilderPage):
                                   str(ids[k]) if k < len(ids) and ids[k] is not None else _("at Build"),
                                   os.path.basename(crests[k]) if crests[k] else "", str(n) if n else "",
                                   (coaches[k] or "") if k < len(coaches) else ""])
+            self.zone_cell(it, L, k)
             if not names[k]:
                 it.setForeground(1, QBrush(QColor(theme.SUBTLE)))
             it.setToolTip(1, _("Team ID: %s") % it.text(3) + ("   " + _("Crest: %s") % it.text(4) if it.text(4) else ""))
@@ -6850,6 +7119,16 @@ class NewClubs(BuilderPage):
     def game_places(L):
         """{place: {"at", "id", "swap"}} of the league's clubs of the game"""
         return {int(e.get("at", -1)): e for e in L.get("game_clubs") or []}
+
+    @staticmethod
+    def zone_cell(it, L, k):
+        """the Region column: the club's own region, or its league's in grey"""
+        z, inherited = club_zone_shown(L, k)
+        it.setText(7, z)
+        if inherited:
+            it.setForeground(7, QBrush(QColor(theme.SUBTLE)))
+            if z:
+                it.setToolTip(7, _("%s: the region of its league") % z)
 
     def game_row(self, k, e, pl, managers=None, *, directory="", pictures=True):
         tid = int(e["id"])
@@ -7194,7 +7473,7 @@ class NewClubs(BuilderPage):
         d = ClubDialog(self, names[k], abbrs[k], crests[k], coach=coaches[k], formation=forms[k],
                        formations=self.project.formations(), league_formation=L.get("formation", ""),
                        portrait=portrait, stadium=stadium, stadium_lib=stadium_lib(self.app), kits=kits,
-                       game_stadium=game_stadium, context=context)
+                       game_stadium=game_stadium, context=context, zone=self.zone_choice(L, k))
 
         def save():
             name, abbr, crest = d.result
@@ -7224,9 +7503,75 @@ class NewClubs(BuilderPage):
             if "kits" in d.changed_fields and kits != d.kits_value:
                 self.set_kit_words(L, k, d.kits_value)
                 changed = True
+            if "zone" in d.changed_fields and d.zone_value is not None:
+                set_club_zone(L, k, d.zone_value)
+                changed = True
             return changed
 
         return d, save
+
+    def zone_choice(self, L, k):
+        """what the Club window's Region offers: (the country's regions, the club's own, its league's),
+        or None when the country has no regions and the club none"""
+        zones = country_zones(self.project, L.get("country"))
+        own, inherited = club_zone_shown(L, k)
+        own = "" if inherited else own
+        if not zones and not own:
+            return None
+        return zones, own, B.club_zone({"zones": L.get("zones") or []}, 0)
+
+    def club_label(self, L, k):
+        g = self.game_places(L).get(k)
+        if g:
+            tid = int(g["id"])
+            return ((self.project.recipe.get("edits", {}).get("clubs") or {}).get(str(tid), {}).get("name")
+                    or self.project.game_cl.get(tid, (str(tid), ""))[0])
+        return self.lists(L, prepare=False)[0][k] or "%s %02d" % (L["name"], k + 1)
+
+    def set_zone(self):
+        L, k = self.league(), self.current()
+        if not L or k is None:
+            return
+        z = self.zone_choice(L, k)
+        if z is None:
+            QMessageBox.information(self, _("Region"), _("%s has no regions yet: give them with Regions of a "
+                                                         "country on the Leagues page.") % L.get("country", ""))
+            return
+        d = ZoneDialog(self, self.club_label(L, k), *z)
+        if d.finish() and d.result is not None:
+            set_club_zone(L, k, d.result)
+            self.project.touch()
+            self.show_clubs()
+
+    def paste_zones(self):
+        L = self.league()
+        if not L:
+            return
+        zones = country_zones(self.project, L.get("country"))
+        if not zones:
+            QMessageBox.information(self, _("Paste regions"), _("%s has no regions yet: give them with Regions of a "
+                                                                "country on the Leagues page.") % L.get("country", ""))
+            return
+        order = [self.tree.topLevelItem(i).data(0, Qt.UserRole) for i in range(self.tree.topLevelItemCount())]
+        own = (list(L.get("club_zones") or []) + [""] * L["clubs"])[:L["clubs"]]
+        d = PasteDialog(self, [own[k] or "" for k in order], "Paste regions",
+                        "One region per line, in the order shown. Blank = as its league.")
+        if not d.finish() or d.result is None:
+            return
+        canon = {z.lower(): z for z in zones}
+        rows = list(d.result)
+        if len(rows) > len(order):
+            QMessageBox.warning(self, _("Paste regions"), _("%d lines for %d clubs: the rest are left out.")
+                                % (len(rows), len(order)))
+        rows = rows[:len(order)] + [""] * max(0, len(order) - len(rows))
+        bad = [r for r in rows if r and r.lower() not in canon]
+        if bad:
+            error(self, "Paste regions", _("%s is not one of %s's regions.") % (bad[0], L.get("country", "")))
+            return
+        for k, r in zip(order, rows):
+            set_club_zone(L, k, canon.get(r.lower(), "") if r else "")
+        self.project.touch()
+        self.show_clubs()
 
     @staticmethod
     def kit_words(L, k):

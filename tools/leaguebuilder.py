@@ -1879,7 +1879,8 @@ def game_others(base, leagues):
 # order of the League list, NewLife's bookkeeping, what came from which league package): the plan
 # keeps them as the recipe had them ("settings"), so recipe_from_plan gives them back exactly and a
 # world made editable again builds the same (0.2.4, editing a ready world)
-RECIPE_SETTINGS = ("game_europe", "uefa_seed", "uefa_rank", "uefa_off", "uefa_suppressed", "uefa_replaced", "europe_first", "game_cups", "preseason_cups",
+RECIPE_SETTINGS = ("zones",          # the regions of each country (zone_problems, zone_homes)
+                   "game_europe", "uefa_seed", "uefa_rank", "uefa_off", "uefa_suppressed", "uefa_replaced", "europe_first", "game_cups", "preseason_cups",
                    "ccup_names", "ccup_logos", "caf_super_cup", "caf_super_cup_logo", "cup_draw",
                    "country_order", "game_seasons", "saudi_august", "newlife_ids", "newlife_game", "newlife_requirements", "newlife_safety",
                    "league_order", "packs", "conmebol", "conmebol_associations", "samerica_super_cup",
@@ -2306,6 +2307,10 @@ def recipe_from_plan(pl, base):
             r["zone_clubs"] = list(L["zone_clubs"])
         if L.get("zone_border"):
             r["zone_border"] = copy.deepcopy(L["zone_border"])
+        if L.get("zones"):
+            r["zones"] = list(L["zones"])
+        if any(L.get("club_zones") or []):
+            r["club_zones"] = list(L["club_zones"])
         if L.get("promo"):
             r["playoff"] = copy.deepcopy(L["promo"])
             for k, f in (("playoff_name", "promo_name"), ("playoff_logo", "promo_logo")):
@@ -3942,6 +3947,111 @@ def zone_homes(pl, homes, set_of=None):
                 raise BuildError("%s and %s both have %s in zone_clubs" % (where[(g, t)], p["name"], s))
             where[(g, t)] = p["name"]
             homes[p["rid"]].append(t)
+    # regions: a group that covers regions of its country is the home of every club of the country's
+    # leagues whose region is one of them -- the clubs above it, and the clubs of the groups below
+    # it that come up into the set. A club named in zone_clubs keeps that home; a club of a group of
+    # the set stays its own group's (member)
+    for p in pl["leagues"]:
+        if p["rid"] not in homes or not p.get("zones"):
+            continue
+        g, mine = set_of.get(p["rid"]), {str(z).strip().lower() for z in p["zones"]}
+        for q in pl["leagues"]:
+            if q is p or str(q.get("zone_country") or "").lower() != str(p.get("zone_country") or "").lower():
+                continue
+            for k, t in enumerate(q.get("teams") or []):
+                z = club_zone(q, k)
+                if not isinstance(t, int) or not z or z.lower() not in mine:
+                    continue
+                if t in member.get(g, ()) or (g, t) in where:
+                    continue
+                where[(g, t)] = p["name"]
+                homes[p["rid"]].append(t)
+
+
+def club_zone(p, k):
+    """the region of the club at place k of league p (recipe or plan): its own (club_zones), else
+    the league's when the league covers one region only, else "" -- a club of a group of several
+    regions has no region until it is given one"""
+    own = [str(x or "").strip() for x in p.get("club_zones") or []]
+    if k < len(own) and own[k]:
+        return own[k]
+    zs = [str(x or "").strip() for x in p.get("zones") or [] if str(x or "").strip()]
+    return zs[0] if len(zs) == 1 else ""
+
+
+def zone_problems(out, zones, gsets=()):
+    """the recipe's regions, in plain words (plan() reports them all). `zones` is the recipe's
+    {country name: [region, ...]} (Mod Studio's Regions of a country: Hungary's counties, say);
+    a league's `zones` the regions a group covers, `club_zones` each club's region by place. A
+    region is only for a group of a division (several leagues under one league), one region is in
+    one group of a division at most, and every region named is one of its country's"""
+    errs = []
+    if zones not in (None, {}) and not (isinstance(zones, dict) and all(isinstance(v, list) for v in zones.values())):
+        return ["zones: a list of region names for each country ({\"Hungary\": [\"Baranya\", ...]})"]
+    known = {str(c).strip().lower(): [str(z).strip() for z in v if str(z or "").strip()]
+             for c, v in (zones or {}).items()}
+    for c, v in (zones or {}).items():
+        dup = sorted({z for z in known[str(c).strip().lower()]
+                      if [x.lower() for x in known[str(c).strip().lower()]].count(z.lower()) > 1})
+        if dup:
+            errs.append("%s: the region %s is in the list twice" % (c, dup[0]))
+    lows = {}
+    for i, g in enumerate(gsets or []):
+        for r, _n, _a in g["lows"]:
+            lows[r] = i
+    by_rid = {p["rid"]: p for p in out}
+    for p in out:
+        country = str(p.get("zone_country") or "")
+        allowed = {z.lower() for z in known.get(country.lower(), [])}
+        if p.get("zones"):
+            if p["rid"] not in lows:
+                errs.append("%s: regions are for a group of a division (several leagues under one league) -- %s "
+                            "is not one; take its regions off" % (p["name"], p["name"]))
+            if not allowed:
+                errs.append("%s: %s has no regions -- give them with Regions of a country" % (p["name"], country))
+            else:
+                for z in p["zones"]:
+                    if z.lower() not in allowed:
+                        errs.append("%s: %r is not one of %s's regions" % (p["name"], z, country))
+            seen = [z.lower() for z in p["zones"]]
+            if len(set(seen)) != len(seen):
+                errs.append("%s: a region is ticked twice" % p["name"])
+        for k, z in enumerate(p.get("club_zones") or []):
+            if not z:
+                continue
+            nm = str((p.get("club_names") or [])[k] if k < len(p.get("club_names") or []) else "").strip()
+            if not allowed:
+                errs.append("%s: club %d (%s) has the region %r, but %s has no regions"
+                            % (p["name"], k + 1, nm or "no name", z, country))
+            elif z.lower() not in allowed:
+                errs.append("%s: club %d (%s) has the region %r, not one of %s's regions"
+                            % (p["name"], k + 1, nm or "no name", z, country))
+    for i, g in enumerate(gsets or []):
+        owner = {}
+        for r, _n, _a in g["lows"]:
+            p = by_rid.get(r)
+            for z in (p or {}).get("zones") or []:
+                o = owner.setdefault(z.lower(), p["name"])
+                if o != p["name"]:
+                    errs.append("%s and %s are groups of one division and both cover %s -- a region is in one "
+                                "group of a division" % (o, p["name"], z))
+    return errs
+
+
+def zone_notes(out):
+    """what Build says, without stopping, about the regions: the leagues of a country with regional
+    groups whose clubs have no region yet. Such a club relegated into the groups goes where the
+    groups have the most room, as before regions"""
+    used = {str(p.get("zone_country") or "").lower() for p in out if p.get("zones")}
+    notes = []
+    for p in out:
+        if str(p.get("zone_country") or "").lower() not in used:
+            continue
+        n = sum(1 for k in range(len(p.get("teams") or []) or int(p.get("clubs") or 0)) if not club_zone(p, k))
+        if n:
+            notes.append("%s: %d of its clubs have no region yet -- relegated into regional groups, a club "
+                         "without one goes to the group with the most room" % (p["name"], n))
+    return notes
 
 
 def zone_border_problems(out):
@@ -4371,6 +4481,11 @@ def plan(recipe, base, prev=None, *, player_check=None):
                  "zone_clubs": list(L.get("zone_clubs") or []),   # clubs above that go down into this group
                  # 16.11.2026: clubs of this group that may make room for one of its region (zone_border_problems)
                  "zone_border": copy.deepcopy(L.get("zone_border") or []),
+                 # regions (zone_problems, zone_homes): the regions of the country this group covers, the
+                 # region of each club by place ("" = the league's, when it covers one region only)
+                 "zones": [str(x).strip() for x in (L.get("zones") or []) if str(x or "").strip()],
+                 "club_zones": [str(x or "").strip() for x in (L.get("club_zones") or [])][:n],
+                 "zone_country": str(L.get("country") or ""),
                  "promo": dict(L["playoff"]) if isinstance(L.get("playoff"), dict) and L["playoff"] else None,
                  "promo_name": (L.get("playoff_name") or "").strip() or None,
                  "promo_logo": L.get("playoff_logo") if isinstance(L.get("playoff"), dict) else None,
@@ -4735,6 +4850,9 @@ def plan(recipe, base, prev=None, *, player_check=None):
     gsets = group_sets(out, regrow, base, errs, names)
     for t in zone_border_problems(out):
         _problem(errs, names, t)
+    for t in zone_problems(out, recipe.get("zones"), gsets):
+        _problem(errs, names, t)
+    fnotes += zone_notes(out)
     for p in out:
         if p.get("own_cup"):
             below = below_of(out, p["rid"])

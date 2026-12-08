@@ -313,6 +313,22 @@ affected: it keeps the same set. (Thanks magronegro_)
   added players, so careers and faces stay on the right players. A recipe you only open and save
   stays the same. Not checked in the game yet.
 
+- **Regions for regional groups: a relegated club goes to the group of its own county.** Leagues,
+  **Regions of a country** gives a country its regions, one per line (for Hungary its 19 counties
+  and Budapest are offered with one click). **Edit league** then ticks the regions a group of a
+  division covers (NB III Nyugat: Vas, Zala, Győr-Moson-Sopron ...), and every club has a region:
+  the clubs of a group covering one county have it from the start, any other club gets it on the
+  Clubs page (**Region...** in More, the Club window, or **Paste regions** for a whole league; a
+  Region column shows it, grey when it is the league's). Build turns the regions into each group's
+  home clubs, so a club relegated from NB II drops into its county's NB III group, a club relegated
+  from NB III into its own Megye I, and a Megye I champion goes up into the NB III group of its
+  county. It writes the same lines `zone_clubs` writes, so fl26chain is unchanged and a `zone_clubs`
+  typed by hand still wins. Check the plan stops on a region the country does not have, on two
+  groups of one division sharing a region and on regions given to a league that is no group; the
+  Build log names the leagues whose clubs still have no region. Recipe keys `zones` (the country's
+  list), `zones` on a league and `club_zones` (docs/developers/fork/recipe-keys.md). Tests:
+  `test_zone_regions.py`, `test_zone_regions_page.py`. Not yet checked in the game.
+
 - **Quick Build for logos and kits.** When you change only crests, logos, flags or kits since the
   last Build, Build redoes only those instead of the whole world. This works for a world made
   editable from a zip too, and for a club that gets its first crest. When a full Build is needed,
