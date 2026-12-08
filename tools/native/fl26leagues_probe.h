@@ -139,6 +139,17 @@ static int lc_field_for_year(int year, int gd, int committed)
   } else {
     lc_capture_annual(1);
     final_t* ranks=final_of(LC_ANNUAL_KEY(year-1));
+    if (!ranks && creation/365>=year-1) {
+      /* B608 (antonimus_, beta 3; mato 08.12.: "Isti sastav kao 2026."): a career that began after
+       * the MLS year before had started never has that year's whole round robin, and the edition was
+       * skipped. Like the Central American Cup's bootstrap, it takes the first edition's clubs. */
+      static int told=-1;
+      if (told!=year) logf("Leagues Cup: field year=%d bootstrap, MLS %d not complete in this career",year,year-1);
+      told=year;
+      memcpy(g_lc.clubs,lc_inaugural,sizeof lc_inaugural);
+      g_lc.year=(uint16_t)year;
+      return 1;
+    }
     int ended=ranks ? gd-(ad-ranks->day) : 0;
     const unsigned char* reg=get_rec(g_lc.mexico);
     if (!ranks || ranks->n!=30 || ended/365!=year-1 || ended<creation || ended>=gd ||
