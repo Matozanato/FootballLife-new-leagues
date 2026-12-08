@@ -1159,10 +1159,39 @@ def check_player_asset(kind, value):
     return [problem] if problem else []
 
 
+# 08.12.2026 (a club of the GigaPack renamed: plan() checked its 121,713 player edits again, 9.4 million
+# playeredit.parse calls, ~2.5 s of the 4.9): the answer for one rating field and one value, kept --
+# parse reads nothing but its two arguments and playeredit's constant tables. {(field, value): sentence
+# or None}, for a value that is a str or an int (not a bool)
+_FIELD_ERR = {}
+_UNSEEN = object()
+
+
+def _field_err(k, v):
+    s = str(v).strip()
+    if s == "":
+        return None
+    try:
+        E.parse(k, s)
+    except ValueError as e:
+        return str(e)
+    return None
+
+
 def check_edit(ch, *, asset_check=check_player_asset):
     """problems with one player's changes, as sentences"""
     err = []
     for k, v in ch.items():
+        t = type(v)
+        if (t is str or t is int) and k in E.FIELDS:
+            r = _FIELD_ERR.get((k, v), _UNSEEN)
+            if r is _UNSEEN:
+                if len(_FIELD_ERR) > 500000:
+                    _FIELD_ERR.clear()
+                r = _FIELD_ERR[(k, v)] = _field_err(k, v)
+            if r:
+                err.append(r)
+            continue
         v = str(v).strip()
         if v == "":
             continue
