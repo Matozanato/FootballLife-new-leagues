@@ -668,6 +668,7 @@ static void test_knockout_install(const char* path, int match_first)
     {0x152b07d,3,"\x8b\x17\x90"},
     {0xcaa84e,3,"\x8b\xd0\x90"}, {0xcaaad9,3,"\x8b\xd0\x90"},
     {0xca2219,3,"\x8b\xd3\x90"}, {0xca1fa4,5,"\x8b\x54\xd8\x04\x90"},
+    {0xca22bf,3,"\x8b\xd7\x90"}, /* fl26match LIST_WIDE (B608) */
     {0xca29c8,5,"\x8b\x54\x24\x24\x90"}, {0xca2b44,5,"\x8b\x54\x24\x24\x90"}
   };
   for (unsigned i=0;i<(match_first ? ARRAYSIZE(patches) : 3);i++) {
@@ -1017,7 +1018,7 @@ static void test_player_statistics(void)
   }
   for (unsigned p=0;p<2;p++) {
     lc_stats_rank(&phase[p],0,&goals);
-    assert(goals.count==40 && goals.rows[39].player!=90000 && goals.rows[39].rank==0);
+    assert(goals.count==40 && goals.rows[39].player!=90000 && goals.rows[39].rank==1);
   }
   assert(edition.played==62 && edition.count==91);
   assert(lc_stats_scoreboard_goals(&edition)==92);
@@ -1026,7 +1027,7 @@ static void test_player_statistics(void)
   assert(goals.count==40 && assists.count==40);
   assert(goals.rows[0].player==90000 && goals.rows[0].a==61 && goals.rows[0].n==3);
   assert(assists.rows[0].player==90000 && assists.rows[0].n==2);
-  assert(goals.rows[1].rank==1 && goals.rows[2].rank==1 && goals.rows[1].player<goals.rows[2].player);
+  assert(goals.rows[0].rank==1 && goals.rows[1].rank==2 && goals.rows[2].rank==2 && goals.rows[1].player<goals.rows[2].player);
   unsigned char replica[MATCH_STRIDE];
   memcpy(replica,matches[0],sizeof replica);
   memcpy(replica,&(uint32_t){222222},4);

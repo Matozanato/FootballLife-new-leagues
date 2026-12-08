@@ -140,7 +140,8 @@ static void lc_stats_rank(const lc_player_edition* total, int assists, lc_player
     out->rows[at]=(lb_row_t){p->key,p->id,p->club,0,n};
   }
   for (unsigned i=0;i<out->count;i++)
-    out->rows[i].rank=i && out->rows[i-1].n==out->rows[i].n ? out->rows[i-1].rank : i;
+    /* B608 (antonimus_, beta 3): places count from 1, as the other cups' tables (lb rank, fl26swiss.c) */
+    out->rows[i].rank=i && out->rows[i-1].n==out->rows[i].n ? out->rows[i-1].rank : i+1;
 }
 
 #endif
