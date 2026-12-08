@@ -2311,6 +2311,10 @@ def recipe_from_plan(pl, base):
             r["zones"] = list(L["zones"])
         if any(L.get("club_zones") or []):
             r["club_zones"] = list(L["club_zones"])
+        if L.get("age_limit_raw") is not None:
+            r["age_limit"] = copy.deepcopy(L["age_limit_raw"])
+        if any(L.get("parent_clubs") or []):
+            r["parent_clubs"] = list(L["parent_clubs"])
         if L.get("promo"):
             r["playoff"] = copy.deepcopy(L["promo"])
             for k, f in (("playoff_name", "promo_name"), ("playoff_logo", "promo_logo")):
@@ -4082,6 +4086,125 @@ def zone_notes(out):
     return notes
 
 
+# ---- youth leagues (recipe "age_limit", "parent_clubs") ----
+# A league whose clubs may only have players of some ages (an U19 league: 15 to 18). Build makes
+# their squads that young and writes a "youth" line per league; a game module (not written yet)
+# reads it at the season change: players over the limit go to the club's senior club (its
+# "parent", when it has room) or become free agents, and the squad is filled again with young
+# players. The game has no youth system of its own, so nothing happens without that module.
+AGE_MIN, AGE_MAX = 15, 45          # the game stores an age as 15 + 6 bits; 45 is a sane top
+# (a youth league's placeholder squads are made at lbplayers.YOUTH_LEVEL, their ages by lbplayers.fill_youth)
+
+
+def age_limit_of(v):
+    """(youngest, oldest) of a recipe's "age_limit" ([15, 18]), or None when it has none or it is
+    not two whole numbers (youth_problems says why)"""
+    if v in (None, "", []):
+        return None
+    try:
+        lo, hi = (int(x) for x in v)
+    except (TypeError, ValueError):
+        return None
+    return (lo, hi)
+
+
+def youth_problems(out):
+    """the recipe's youth leagues, in plain words (plan() reports them all)"""
+    errs = []
+    names = {}
+    for q in out:
+        for k, nm in enumerate(q.get("club_names") or []):
+            nm = str(nm or "").strip().lower()
+            if nm:
+                names.setdefault(nm, []).append((q["name"], k))
+    for p in out:
+        raw = p.get("age_limit_raw")
+        lim = p.get("age_limit")
+        if raw not in (None, "", []) and lim is None:
+            errs.append("%s: age_limit is two ages, the youngest and the oldest ([15, 18])" % p["name"])
+            continue
+        if lim:
+            lo, hi = lim
+            if not AGE_MIN <= lo <= hi <= AGE_MAX:
+                errs.append("%s: players aged %d to %d -- the youngest at least %d, the oldest at most %d and "
+                            "not younger than the youngest" % (p["name"], lo, hi, AGE_MIN, AGE_MAX))
+        par = [x for x in p.get("parent_clubs") or []]
+        if any(par) and not lim:
+            errs.append("%s: parent clubs are for a youth league (an age limit) -- give it one or take them off"
+                        % p["name"])
+            continue
+        mine = {str(x or "").strip().lower() for x in p.get("club_names") or []}
+        for k, x in enumerate(par):
+            if not x:
+                continue
+            nm = str((p.get("club_names") or [])[k] if k < len(p.get("club_names") or []) else "").strip()
+            who = "%s: club %d (%s)" % (p["name"], k + 1, nm or "no name")
+            if x.isdigit():
+                continue                     # a club of the game's own leagues, by team id
+            hits = names.get(x.lower(), [])
+            if not hits:
+                errs.append("%s: its parent club %r is no club of the leagues" % (who, x))
+            elif len(hits) > 1:
+                errs.append("%s: its parent club %r is the name of %d clubs (%s) -- give one of them another name"
+                            % (who, x, len(hits), ", ".join("%s %d" % (a, b + 1) for a, b in hits[:3])))
+            elif x.lower() in mine:
+                errs.append("%s: its parent club %s plays in the same youth league" % (who, x))
+    return errs
+
+
+def youth_lines(pl):
+    """the world file's "youth" lines: one per youth league,
+    youth <reg id> min=<age> max=<age> clubs=<team id>:<parent team id or 0>,...
+    (after build() gave the clubs their ids: pl's leagues have "teams")"""
+    by_name = {}
+    for q in pl.get("leagues") or []:
+        for k, t in enumerate(q.get("teams") or []):
+            nm = str((q.get("club_names") or [])[k] if k < len(q.get("club_names") or []) else "").strip().lower()
+            if nm and isinstance(t, int):
+                by_name.setdefault(nm, []).append(t)
+    out = []
+    for p in pl.get("leagues") or []:
+        lim = p.get("age_limit")
+        if not lim or not p.get("teams"):
+            continue
+        par = list(p.get("parent_clubs") or [])
+        pairs = []
+        for k, t in enumerate(p["teams"]):
+            if not isinstance(t, int):
+                continue
+            x = str(par[k] if k < len(par) else "").strip()
+            hit = by_name.get(x.lower()) or []
+            parent = int(x) if x.isdigit() else (hit[0] if len(hit) == 1 else 0)
+            pairs.append("%d:%d" % (t, parent))
+        out.append("youth %d min=%d max=%d clubs=%s" % (p["rid"], lim[0], lim[1], ",".join(pairs)))
+    return out
+
+
+def youth_id_lines(pl, db, per=64):
+    """the world file's "youthids <team id> <ids>" lines: the players a youth club starts with
+    (db's PlayerAssignment.bin), as "a-b" / "a" runs. fl26regen replaces only these when they
+    are too old -- a regen keeps his id, so the list holds for every season -- and never a
+    player who came from anywhere else: a Become a Legend player in a youth club is the user's
+    to move (09.12.2026)."""
+    from lbplayers import _runs
+    youth = {t for p in pl.get("leagues") or [] if p.get("age_limit")
+             for t in p.get("teams") or [] if isinstance(t, int)}
+    path = os.path.join(db, "PlayerAssignment.bin")
+    if not youth or not os.path.exists(path):
+        return []
+    asg = pesdb.wesys_unpack(open(path, "rb").read())
+    ids = {}
+    for o in range(0, len(asg) - 15, 16):
+        t = int.from_bytes(asg[o + 8:o + 12], "little")
+        if t in youth:
+            ids.setdefault(t, set()).add(int.from_bytes(asg[o + 4:o + 8], "little"))
+    out = []
+    for t in sorted(ids):
+        runs = _runs(ids[t])
+        out += ["youthids %d %s" % (t, " ".join(runs[k:k + per])) for k in range(0, len(runs), per)]
+    return out
+
+
 def zone_border_problems(out):
     """16.11.2026 (mato: "klubovi moraju po regijama ispadati ... kao u stvarnosti"): the recipe's
     `zone_border` on a group, [{"club": a club of this group, "to": another group of its
@@ -4514,6 +4637,11 @@ def plan(recipe, base, prev=None, *, player_check=None):
                  "zones": [str(x).strip() for x in (L.get("zones") or []) if str(x or "").strip()],
                  "club_zones": [str(x or "").strip() for x in (L.get("club_zones") or [])][:n],
                  "zone_country": zone_land(cty, L.get("country")),
+                 # youth leagues (youth_problems, youth_lines): the ages its players may have, and
+                 # each club's senior club by place ("" none) -- read by a game module at the season change
+                 "age_limit": age_limit_of(L.get("age_limit")),
+                 "age_limit_raw": copy.deepcopy(L.get("age_limit")),
+                 "parent_clubs": [str(x or "").strip() for x in (L.get("parent_clubs") or [])][:n],
                  "promo": dict(L["playoff"]) if isinstance(L.get("playoff"), dict) and L["playoff"] else None,
                  "promo_name": (L.get("playoff_name") or "").strip() or None,
                  "promo_logo": L.get("playoff_logo") if isinstance(L.get("playoff"), dict) else None,
@@ -4881,6 +5009,8 @@ def plan(recipe, base, prev=None, *, player_check=None):
     for t in zone_problems(out, zone_lands(cty, recipe.get("zones")), gsets):
         _problem(errs, names, t)
     fnotes += zone_notes(out)
+    for t in youth_problems(out):
+        _problem(errs, names, t)
     for p in out:
         if p.get("own_cup"):
             below = below_of(out, p["rid"])
@@ -8833,6 +8963,7 @@ def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=
     try:
         filled = dict(clubs, players=lbplayers.fill_newlife(clubs, base, log))   # the plan kept as it was
         filled["players"] = lbplayers.fill_tiers(filled, base, log)
+        filled["players"] = lbplayers.fill_youth(filled, log)
     except lbplayers.Error as e:
         raise BuildError(str(e))
     lap("squads")
@@ -9229,6 +9360,7 @@ def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=
                           + kickorder_lines(pl, base, confed) + confgroups_lines(pl, base, confed)
                           + (["nopool " + " ".join(str(t) for t in nopool)] if nopool else []) + newfaces
                           + fans + cwc_lines + (cwc_points_lines(pl, qlines) if cwc_lines else [])
+                          + youth_lines(pl) + youth_id_lines(pl, db)
                           + ["cupdraw %s" % pl.get("cup_draw", "seeded")],
                           qlines, glines)
     pl.pop("prev_cup_ids", None)      # this Build's own are in cup_ids; the old ones must not pile up

@@ -876,6 +876,135 @@ static void* lkp_hook(void* obj, uint64_t key)
   return r ? r : (void*)syn_find(key);
 }
 
+/* ---- youth leagues (09.12.2026) ----
+ *
+ * A youth league (Mod Studio: a league with an age limit, world file "youth" lines) keeps its
+ * squads young. Measured in FL27 over a whole season of a county U19 league (8 clubs of 30,
+ * 40-45 rated): nobody joined or left in either window, and at the July change every
+ * 19-year-old was still there. The game never moves a player out for his age, so this does.
+ *
+ * It needs no transfer: the game's own New Year retirement pass (0x140fd1a30, found
+ * 09.12.2026 in FL_2027.exe; the only caller of the regen wrapper 0x140eeaad0 that walks every
+ * player) regenerates IN PLACE each player whose status nibble (+0x13c bits 0-3) is 4,
+ * "retiring", once the countdown in bits 29-30 is 0 -- same slot, same club. The ages went up
+ * before it runs. So before the pass runs, a player
+ *   - whose club (+0x164, a team handle: id << 14 | slot) is a youth club of the world,
+ *   - who is older than its league's "max",
+ *   - whose id the world put into that club ("youthids" lines; a regen keeps his id, so the list
+ *     holds every season, and a Become a Legend player who joined is never on it),
+ *   - and whose status nibble is 0 (ordinary) or 2 (a regen of an earlier year),
+ * is marked retiring now, and the pass does the rest: the game's regen, then this module's new
+ * name, face, and a potential drawn for a youth player (YOUTH_P_*: the game pulls a regen toward
+ * 0.5 * p + 30, so 20-30 makes a 40-45 player, not one of the database's middle).
+ * Anything unexpected is left alone and counted in the log. */
+#define RETIRE_RVA 0xfd1a30
+#define R_STATUS   0x13c
+#define R_TEAM     0x164
+#define RET_ON_INSN 0xfd1a65            /* cmp byte [r13 + disp32], 0 -- the pass runs at all   */
+#define MAX_YOUTH  4096
+#define YOUTH_P_LO 20
+#define YOUTH_P_HI 30
+static const unsigned char SIG_RETIRE[17] = { 0x48,0x89,0x4c,0x24,0x08, 0x55, 0x53, 0x56, 0x57,
+                                              0x41,0x54, 0x41,0x55, 0x41,0x56, 0x41,0x57 };
+typedef uint64_t (*retire_fn)(void*);
+static retire_fn g_retire;
+static uint32_t  g_ret_on_disp;
+static uint32_t  g_ytid[MAX_YOUTH];
+static uint8_t   g_ymax[MAX_YOUTH];
+static int       g_ny;
+static uint8_t   g_youth_ids[(1u << SET_BITS) / 8];
+static uint8_t   g_youth_due[(1u << SET_BITS) / 8];
+static uint16_t  g_yrid[256];          /* youth leagues: their clubs are read from the regulation */
+static uint8_t   g_yrmax[256];
+static int       g_nyr;
+static int       g_yall;                /* no "youthids" in the world: every player of a youth club counts */
+#define REG_RVA   0x14bb000             /* void* regulation(void* block, unsigned id) (fl26clubs) */
+#define REG_CLUBS 0x170                 /* up to 48 club handles, 0xffffffff-terminated; id = h >> 14 */
+typedef void* (*reg_fn)(void*, unsigned);
+static uint32_t  g_ystat[6];            /* passes, marked, youth potentials, too old but not listed, too old but other status, players at youth clubs */
+
+static int bit_get(const uint8_t* s, uint32_t id) { return id < (1u << SET_BITS) && (s[id >> 3] >> (id & 7) & 1); }
+static void bit_set(uint8_t* s, uint32_t id, int on)
+{
+  if (id >= (1u << SET_BITS)) return;
+  if (on) s[id >> 3] |= (uint8_t)(1u << (id & 7)); else s[id >> 3] &= (uint8_t)~(1u << (id & 7));
+}
+static int youth_max(uint32_t tid)
+{
+  for (int i = 0; i < g_ny; i++) if (g_ytid[i] == tid) return g_ymax[i];
+  return -1;
+}
+
+/* the clubs each youth league has this season, from its regulation (a miss gives the game's
+   dummy record, which carries another id) */
+static void youth_league_clubs(unsigned char* blk)
+{
+  static const unsigned char SIG_REG[7] = { 0x40,0x53, 0x48,0x83,0xec,0x20, 0xb8 };
+  if (!g_nyr || memcmp((void*)(uintptr_t)(g_base + REG_RVA), SIG_REG, sizeof SIG_REG)) return;
+  for (int i = 0; i < g_nyr; i++) {
+    unsigned char* reg = (unsigned char*)((reg_fn)(uintptr_t)(g_base + REG_RVA))(blk, g_yrid[i]);
+    if (!reg || *(uint16_t*)reg != g_yrid[i]) continue;
+    uint32_t* h = (uint32_t*)(reg + REG_CLUBS);
+    for (int k = 0; k < 48 && h[k] && h[k] != 0xffffffffu; k++) {
+      uint32_t tid = h[k] >> 14;
+      int j = 0;
+      while (j < g_ny && g_ytid[j] != tid) j++;
+      if (j < g_ny) { if (g_ymax[j] > g_yrmax[i]) g_ymax[j] = g_yrmax[i]; continue; }
+      if (g_ny >= MAX_YOUTH) return;
+      g_ytid[g_ny] = tid; g_ymax[g_ny] = g_yrmax[i]; g_ny++;
+    }
+  }
+}
+
+static void youth_pass(unsigned char* blk)
+{
+  youth_league_clubs(blk);
+  uint32_t n = player_count(blk);
+  if (n > 30001) n = 30001;                    /* the game's own bound on the array (0x7531) */
+  uint32_t marked = 0, unlisted = 0, other = 0, seen = 0, hist[8] = {0};
+  for (uint32_t i = 0; i < n; i++) {
+    unsigned char* r = blk + (size_t)i * STRIDE;
+    uint32_t id = *(uint32_t*)(r + R_ID);
+    if (!id) continue;                         /* no player in this slot (the handle +0x2c is index | id << 32) */
+    int max = youth_max(*(uint32_t*)(r + R_TEAM) >> 14);
+    if (max < 0) continue;
+    seen++;
+    int age = r[R_AGE] & 0x3f;
+    if (age <= max) continue;
+    if (!g_yall && !bit_get(g_youth_ids, id)) { unlisted++; continue; }
+    uint32_t st = *(uint32_t*)(r + R_STATUS);
+    hist[(st & 0xf) < 7 ? (st & 0xf) : 7]++;
+    if ((st & 0xf) != 0 && (st & 0xf) != 2) { other++; continue; }
+    *(uint32_t*)(r + R_STATUS) = (st & ~0x6000000fu) | 4u;
+    bit_set(g_youth_due, id, 1);
+    marked++;
+    if (marked <= 12) {
+      char nm[NAME_LEN + 1]; memcpy(nm, r + R_NAME, NAME_LEN); nm[NAME_LEN] = 0;
+      logf("youth: %u \"%s\" (%d, club %u) is replaced",
+           id, nm, age, *(uint32_t*)(r + R_TEAM) >> 14);
+    }
+  }
+  g_ystat[0]++; g_ystat[1] += marked; g_ystat[3] += unlisted; g_ystat[4] += other; g_ystat[5] = seen;
+  logf("youth: New Year: %u players at %d youth clubs; too old: %u replaced, %u not the world's, %u other status",
+       seen, g_ny, marked, unlisted, other);
+  logf("youth: status of the too old listed ones, 0..7+: %u %u %u %u %u %u %u %u",
+       hist[0], hist[1], hist[2], hist[3], hist[4], hist[5], hist[6], hist[7]);
+}
+
+static uint64_t retire_hook(void* self)
+{
+  unsigned char* blk = block();
+  if (blk && (g_ny || g_nyr) && (!g_ret_on_disp || blk[g_ret_on_disp])) youth_pass(blk);
+  return g_retire(self);
+}
+
+/* the youth potential for a marked player: 20..30, so the game's two passes make him 40-45 */
+static unsigned youth_potential(uint32_t id)
+{
+  g_rng = mix(g_rng ^ id ^ GetTickCount64());
+  return YOUTH_P_LO + (unsigned)(g_rng % (YOUTH_P_HI - YOUTH_P_LO + 1));
+}
+
 /* ---- the two wrappers ---- */
 static void regen_hook(unsigned char* rec)
 {
@@ -883,14 +1012,19 @@ static void regen_hook(unsigned char* rec)
   if (rec && blk) {
     g_stat[0]++;
     if (g_flags & 1) build_pools(blk, player_count(blk), "the block at the first regen");  /* only if the start thread never got the database */
-    if (g_flags & 2) {
+    uint32_t yid = *(uint32_t*)(rec + R_ID);
+    int youth = bit_get(g_youth_due, yid);
+    if ((g_flags & 2) || youth) {
       unsigned idx = *(uint16_t*)(rec + R_INDEX);
       if (idx < g_side_lim) {                  /* the game itself writes entry 0 otherwise */
         uint32_t* side = (uint32_t*)(blk + g_side_disp) + idx;
-        *side = (*side & ~(0x7fu << 17)) | (draw_potential(*(uint32_t*)(rec + R_ID)) << 17);
+        unsigned p = youth ? youth_potential(yid) : draw_potential(yid);
+        *side = (*side & ~(0x7fu << 17)) | (p << 17);
         g_stat[6]++;
+        if (youth) g_ystat[2]++;
       } else g_stat[7]++;
     }
+    if (youth) bit_set(g_youth_due, yid, 0);
   }
   uint32_t id = rec ? *(uint32_t*)(rec + R_ID) : 0;
   int again = rec && id < (1u << SET_BITS) && (g_regen_set[id >> 3] >> (id & 7) & 1);
@@ -1118,6 +1252,50 @@ __declspec(dllexport) int fl26_regen_install(uint64_t exe_base, int flags)
        (flags & 1) ? "on" : "off", (flags & 2) ? "on" : "off", g_count_disp, g_side_disp, g_side_lim);
   return 0;
 }
+
+/* youth leagues: the loader hands over the world's "youth" clubs and "youthids" players, then
+   installs. Returns the number of clubs / id ranges held so far, -1 when full. */
+__declspec(dllexport) int fl26_regen_youth_club(uint32_t tid, int max)
+{
+  if (!tid || max < 15 || max > 63) return g_ny;
+  for (int i = 0; i < g_ny; i++) if (g_ytid[i] == tid) { g_ymax[i] = (uint8_t)max; return g_ny; }
+  if (g_ny >= MAX_YOUTH) return -1;
+  g_ytid[g_ny] = tid; g_ymax[g_ny] = (uint8_t)max;
+  return ++g_ny;
+}
+__declspec(dllexport) int fl26_regen_youth_ids(uint32_t lo, uint32_t hi)
+{
+  static int ranges;
+  if (hi < lo || hi >= (1u << SET_BITS)) return -1;
+  for (uint32_t id = lo; id <= hi; id++) bit_set(g_youth_ids, id, 1);
+  return ++ranges;
+}
+__declspec(dllexport) int fl26_regen_youth_league(uint32_t rid, int max)
+{
+  if (rid >= 0xffff || max < 15 || max > 63) return g_nyr;
+  for (int i = 0; i < g_nyr; i++) if (g_yrid[i] == rid) { g_yrmax[i] = (uint8_t)max; return g_nyr; }
+  if (g_nyr >= 256) return -1;
+  g_yrid[g_nyr] = (uint16_t)rid; g_yrmax[g_nyr] = (uint8_t)max;
+  return ++g_nyr;
+}
+/* with no "youthids" lines (a world built before them): every player of a youth club counts,
+   a Become a Legend player in one too */
+__declspec(dllexport) void fl26_regen_youth_all(int on) { g_yall = on != 0; }
+/* 0 ok (or nothing to do); 2 the retirement pass is not this build's bytes; 6 wrap failed.
+   After fl26_regen_install. */
+__declspec(dllexport) int fl26_regen_youth_install(void)
+{
+  if ((!g_ny && !g_nyr) || g_retire) return 0;
+  unsigned char* t = (unsigned char*)(uintptr_t)(g_base + RETIRE_RVA);
+  if (!g_base || memcmp(t, SIG_RETIRE, sizeof SIG_RETIRE)) return 2;
+  const unsigned char* on = (const unsigned char*)(uintptr_t)(g_base + RET_ON_INSN);
+  if (on[0] == 0x41 && on[1] == 0x80 && on[2] == 0xbd && on[7] == 0x00) g_ret_on_disp = *(uint32_t*)(on + 3);
+  if (!(g_retire = (retire_fn)wrap(t, sizeof SIG_RETIRE, (void*)retire_hook))) return 6;
+  logf("youth: retirement pass@%llx wrapped; %d youth leagues, %d clubs listed%s",
+       (unsigned long long)(g_base + RETIRE_RVA), g_nyr, g_ny, g_yall ? "; every player of them counts" : "");
+  return 0;
+}
+__declspec(dllexport) void fl26_regen_youth_stats(uint32_t* out6) { memcpy(out6, g_ystat, sizeof g_ystat); }
 
 __declspec(dllexport) int fl26_regen_log(char* out, int cap)
 {

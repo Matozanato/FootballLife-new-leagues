@@ -317,6 +317,66 @@ local function face_picks(pick, picks)
   return n
 end
 
+-- "youth 1234 min=15 max=18 clubs=5001:0,5002:812" / "youthids 5001 180000-180029": the world's
+-- youth leagues (Mod Studio's age limits). The DLL replaces a listed player of a youth club who is
+-- older than "max" at New Year, through the game's own retirement (see fl26regen.c, "youth").
+-- "clubs=" may be left out: the DLL reads the league's clubs from the game. Without any
+-- "youthids" line (a world built before them) every player of a youth club counts -- a Become a
+-- Legend player in one too, so the log says so.
+local function youth(h, dllpath)
+  local pc = ffi.C.GetProcAddress(h, "fl26_regen_youth_club")
+  local pl = ffi.C.GetProcAddress(h, "fl26_regen_youth_league")
+  local pi = ffi.C.GetProcAddress(h, "fl26_regen_youth_ids")
+  local pa = ffi.C.GetProcAddress(h, "fl26_regen_youth_all")
+  local pn = ffi.C.GetProcAddress(h, "fl26_regen_youth_install")
+  if pc == nil or pl == nil or pi == nil or pa == nil or pn == nil then return end
+  local club = ffi.cast("int (*)(uint32_t, int)", pc)
+  local league = ffi.cast("int (*)(uint32_t, int)", pl)
+  local ids = ffi.cast("int (*)(uint32_t, uint32_t)", pi)
+  local f = io.open((dllpath:gsub("fl26regen%.dll$", "fl26world.txt")), "r")
+  if not f then return end
+  local leagues, clubs, ranges, full = 0, 0, 0, false
+  for line in f:lines() do
+    local w1, rest = line:match("^%s*(youth%a*)%s+(.*)$")
+    if w1 == "youth" then
+      local rid = tonumber(rest:match("^(%d+)") or "")
+      local max = tonumber(rest:match("%smax=(%d+)") or "")
+      if rid and max then
+        local n = tonumber(league(rid, max))
+        if n < 0 then full = true else leagues = n end
+        for t in (rest:match("%sclubs=(%S+)") or ""):gmatch("(%d+):%d+") do
+          n = tonumber(club(tonumber(t), max))
+          if n < 0 then full = true else clubs = n end
+        end
+      end
+    elseif w1 == "youthids" then
+      local first = true
+      for a, b in rest:gmatch("(%d+)%-?(%d*)") do
+        if first then first = false   -- the team id
+        else
+          local lo = tonumber(a)
+          local n = tonumber(ids(lo, b ~= "" and tonumber(b) or lo))
+          if n > 0 then ranges = n end
+        end
+      end
+    end
+  end
+  f:close()
+  if leagues == 0 and clubs == 0 then return end
+  if full then log("fl26regen: WARNING more youth leagues or clubs than the module holds; the rest keep their old players") end
+  if ranges == 0 then
+    ffi.cast("void (*)(int)", pa)(1)
+    log("fl26regen: youth leagues without youthids lines: every player of their clubs counts, a Become a Legend player too")
+  end
+  local st = tonumber(ffi.cast("int (*)(void)", pn)())
+  if st == 0 then
+    log(string.format("fl26regen: youth leagues: %d league(s), %d club(s) listed, %d id range(s); too old players are replaced at New Year",
+                      leagues, clubs, ranges))
+  else
+    log("fl26regen: youth leagues NOT active (status " .. st .. ": " .. (st == 2 and "the retirement pass is not this game's bytes" or "could not wrap it") .. ")")
+  end
+end
+
 -- B294 (Pelda 30.10.): ctx.sider_dir is UTF-8, and LoadLibraryA reads a name in the system's
 -- code page: with the game in a folder named with a Czech u-ring, no DLL of ours loaded (error 126)
 -- and the leagues had no fixtures. LoadLibraryW takes any folder name. The wide calls are declared
@@ -464,6 +524,7 @@ function m.init(ctx)
       ctx.register("livecpk_rewrite", m.rewrite)
       ctx.register("livecpk_get_filepath", m.get_filepath)
     end
+    youth(h, dllpath)
     drain(nil)
     log("fl26regen: live, synthetic portrait keys from " .. portrait_dir
         .. " (counts in the sider overlay, F10 there = report)")

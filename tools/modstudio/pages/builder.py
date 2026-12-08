@@ -2149,6 +2149,33 @@ class LeagueDialog(Dialog):
             self.zones)
         pyramid.addWidget(self.zones_panel)
 
+        # youth league (recipe "age_limit", Dolokhov 08.12.): the ages its players may have; fl26regen
+        # replaces the players who are too old at New Year
+        lim = B.age_limit_of(L.get("age_limit"))
+        self.youth = QCheckBox(_("Youth league, players aged"))
+        self.youth.setChecked(bool(lim))
+        self.age_lo, self.age_hi = QSpinBox(), QSpinBox()
+        for w, v in ((self.age_lo, lim[0] if lim else 15), (self.age_hi, lim[1] if lim else 18)):
+            w.setRange(B.AGE_MIN, B.AGE_MAX)
+            w.setValue(v)
+        self.age_lo.setAccessibleName(_("Ages"))
+        self.age_hi.setAccessibleName(_("to"))
+        youth_fields = QWidget()
+        youth_row = FlowLayout(youth_fields)
+        youth_row.addWidget(row(self.youth, self.age_lo, QLabel(_("to")), self.age_hi, stretch=False))
+        self.youth_panel = self.format_panel(
+            self.special_title(_("Ages")),
+            youth_fields,
+            self.pyramid_note(_("an U19 league: 15 to 18. Build makes its squads that young; at each season "
+                                "change older players go to the club's parent club (Clubs page, Parent "
+                                "club) or become free agents, and young players take their places. That "
+                                "needs a game module that is not out yet: until then the ages are only "
+                                "where the squads start")))
+        self.youth.toggled.connect(lambda on: (self.age_lo.setEnabled(on), self.age_hi.setEnabled(on)))
+        self.age_lo.setEnabled(self.youth.isChecked())
+        self.age_hi.setEnabled(self.youth.isChecked())
+        pyramid.addWidget(self.youth_panel)
+
         po = L.get("playoff") if isinstance(L.get("playoff"), dict) else {}
         self.promo_kind = QComboBox()
         for k, t in (("", _("No play-off")), ("places", _("Knockout for the last promotion place")),
@@ -2658,6 +2685,7 @@ class LeagueDialog(Dialog):
             tuple((k, e.text().strip()) for k, e in sorted(self.po_names.items())), self.gf.currentData(),
             self.fa_logo.path, self.fc_logo.path, self.gf_logo.path, self.calendar_days_value(),
             self.porder.isChecked(), self.noabroad.isChecked(), tuple(self.zones.ticked()),
+            self.youth.isChecked(), self.age_lo.value(), self.age_hi.value(),
         )
 
     @staticmethod
@@ -3911,6 +3939,13 @@ class LeagueDialog(Dialog):
             L["zones"] = self.zones.ticked()
         else:
             L.pop("zones", None)
+        if self.youth.isChecked():
+            if self.age_lo.value() > self.age_hi.value():
+                error(self, "League", _("Ages: the youngest cannot be older than the oldest."))
+                return
+            L["age_limit"] = [self.age_lo.value(), self.age_hi.value()]
+        else:
+            L.pop("age_limit", None)
         for key, f in (("logo", self.logo), ("trophy_logo", self.trophy_logo), ("playoff_logo", self.po_logo)):
             if f.path:
                 L[key] = f.path
@@ -3957,7 +3992,7 @@ class LeagueDialog(Dialog):
                       "exhibition", "legs", "exchange", "logo", "cup_name", "supercup_name", "league_cup_name", "cup_logo",
                       "supercup_logo", "league_cup_logo", "playoff_logo", "trophy", "trophy_name", "trophy_logo",
                       "trophy_days", "league_cup_days", "relegate", "zone_clubs", "zone_border", "zones", "club_zones",
-                      "playoff", "ceremony", "cinematics", "calendar_days",
+                      "age_limit", "parent_clubs", "playoff", "ceremony", "cinematics", "calendar_days",
                       "places_order", "first_season_abroad"):
                 L.pop(k, None)
             L["others"] = self.others.currentData()
@@ -3967,7 +4002,8 @@ class LeagueDialog(Dialog):
                 return
             for k in ("above", "cup", "supercup", "league_cup", "split", "apertura", "europe", "season", "select_team",
                       "trophy", "trophy_days", "league_cup_days", "relegate", "zone_clubs", "zone_border", "zones", "club_zones",
-                      "playoff", "ceremony", "cinematics", "calendar_days", "places_order", "first_season_abroad"):
+                      "age_limit", "parent_clubs", "playoff", "ceremony", "cinematics", "calendar_days", "places_order",
+                      "first_season_abroad"):
                 L.pop(k, None)
             L["exhibition"] = True
             L.pop("others", None)
@@ -4524,6 +4560,80 @@ class ZoneDialog(Dialog):
 
     def ok(self):
         self.result = self.box.currentData() or ""
+        self.accept()
+
+
+# ---- youth leagues: a club's senior club (recipe "parent_clubs", leaguebuilder.youth_lines) ----
+def parent_of(L, k):
+    return str((list(L.get("parent_clubs") or []) + [""] * (k + 1))[k] or "")
+
+
+def set_parent_club(L, k, value):
+    """the club at place k of youth league L gets senior club `value` ("" = none)"""
+    n = int(L.get("clubs") or 0)
+    lst = [str(x or "") for x in (list(L.get("parent_clubs") or []) + [""] * n)[:n]]
+    if 0 <= k < n:
+        lst[k] = value or ""
+    if any(lst):
+        L["parent_clubs"] = lst
+    else:
+        L.pop("parent_clubs", None)
+
+
+def senior_clubs(project, L):
+    """{name in lower case: name} of the clubs of the recipe's other leagues, a parent club's choices"""
+    out = {}
+    for x in project.recipe.get("leagues") or []:
+        if x is L or x.get("age_limit"):
+            continue
+        for nm in x.get("club_names") or []:
+            nm = str(nm or "").strip()
+            if nm:
+                out.setdefault(nm.lower(), nm)
+    return out
+
+
+def parent_value(project, L, text):
+    """(the parent club as the recipe keeps it, or None, why not) for what was typed: a name of a
+    club of the other leagues (any case), a team id of a club of the game, or "" for none"""
+    t = str(text or "").strip()
+    if not t or t.isdigit():
+        return t, ""
+    hit = senior_clubs(project, L).get(t.lower())
+    if hit:
+        return hit, ""
+    return None, _("%s is no club of your other leagues (a club of the game: its team id).") % t
+
+
+class ParentDialog(Dialog):
+    """the senior club of one club of a youth league"""
+    help = ("The club's senior club: at the season change its players who are too old for the youth league go "
+            "there when it has room (else they become free agents). A club of your other leagues by name, or a "
+            "club of the game by its team id; empty = none. That needs a game module that is not out yet.")
+
+    def __init__(self, parent, project, L, club, current):
+        super().__init__(parent, "Parent club")
+        self.project, self.L = project, L
+        self.form.addRow(_("Club"), QLabel(club))
+        self.box = QComboBox()
+        self.box.setEditable(True)
+        self.box.setInsertPolicy(QComboBox.NoInsert)
+        self.box.addItem("")
+        self.box.addItems(sorted(senior_clubs(project, L).values(), key=str.lower))
+        self.box.completer().setFilterMode(Qt.MatchContains)
+        self.box.setCurrentText(current or "")
+        self.box.setMinimumWidth(300)
+        self.form.addRow(_("Parent club"), self.box)
+        self.form.addRow("", hint(_("a club of your other leagues, or a club of the game by its team id; "
+                                    "empty = none")))
+        self.result = None
+
+    def ok(self):
+        v, why = parent_value(self.project, self.L, self.box.currentText())
+        if v is None:
+            error(self, "Parent club", why)
+            return
+        self.result = v
         self.accept()
 
 
@@ -6936,6 +7046,10 @@ class NewClubs(BuilderPage):
                     "goes to the group of its region"),
                    ("Paste regions", self.paste_zones, "Every club's region at once, one per line, in the order "
                     "shown; blank = as its league"),
+                   ("Parent club...", self.set_parent, "A youth league's club: the senior club its players go to "
+                    "when they are too old"),
+                   ("Paste parent clubs", self.paste_parents, "Every club's parent club at once, one per line, in "
+                    "the order shown; blank = none"),
                    ("Load names from file...", self.load_file),
                    ("Import crests...", lambda: import_crests(self)), None,
                    ("Order in Select Team...", self.select_order,
@@ -6959,10 +7073,10 @@ class NewClubs(BuilderPage):
         self.tree.setAlternatingRowColors(True)
         self.tree.setIconSize(QSize(28, 28))
         self.tree.setHeaderLabels(["#", _("Name"), _("Short name"), _("Team ID"), _("Crest"),
-                                   _("Players changed"), _("Manager"), _("Region")])
+                                   _("Players changed"), _("Manager"), _("Region"), _("Parent club")])
         self.tree.headerItem().setToolTip(3, _("The club's id in the game, from the last Build"))
         self.tree.headerItem().setToolTip(7, _("The club's region, for regional groups; grey = its league's"))
-        for c, w in enumerate((40, 265, 90, 85, 190, 125, 175, 160)):
+        for c, w in enumerate((40, 265, 90, 85, 190, 125, 175, 160, 200)):
             self.tree.setColumnWidth(c, w)
         self.tree.header().moveSection(6, 5)
         # the crest's file name is for modders (in the name's tooltip); the Team ID stays in sight,
@@ -7086,6 +7200,7 @@ class NewClubs(BuilderPage):
         kits = L.get("club_kits") or []
         self.tree.setColumnHidden(7, not (country_zones(self.project, L.get("country")) or L.get("zones")
                                           or any(L.get("club_zones") or [])))
+        self.tree.setColumnHidden(8, not (L.get("age_limit") or any(L.get("parent_clubs") or [])))
         for k in range(L["clubs"]):
             if k in game:
                 it = self.game_row(k, game[k], pl, managers, directory=directory, pictures=pictures)
@@ -7122,7 +7237,8 @@ class NewClubs(BuilderPage):
 
     @staticmethod
     def zone_cell(it, L, k):
-        """the Region column: the club's own region, or its league's in grey"""
+        """the Region column: the club's own region, or its league's in grey; and the Parent club column"""
+        it.setText(8, parent_of(L, k))
         z, inherited = club_zone_shown(L, k)
         it.setText(7, z)
         if inherited:
@@ -7570,6 +7686,49 @@ class NewClubs(BuilderPage):
             return
         for k, r in zip(order, rows):
             set_club_zone(L, k, canon.get(r.lower(), "") if r else "")
+        self.project.touch()
+        self.show_clubs()
+
+    def set_parent(self):
+        L, k = self.league(), self.current()
+        if not L or k is None:
+            return
+        if not L.get("age_limit"):
+            QMessageBox.information(self, _("Parent club"), _("Parent clubs are for a youth league: give %s an age "
+                                                              "limit first (Edit league, Ages).") % L["name"])
+            return
+        d = ParentDialog(self, self.project, L, self.club_label(L, k), parent_of(L, k))
+        if d.finish() and d.result is not None:
+            set_parent_club(L, k, d.result)
+            self.project.touch()
+            self.show_clubs()
+
+    def paste_parents(self):
+        L = self.league()
+        if not L:
+            return
+        if not L.get("age_limit"):
+            QMessageBox.information(self, _("Paste parent clubs"), _("Parent clubs are for a youth league: give %s "
+                                                                     "an age limit first (Edit league, Ages).") % L["name"])
+            return
+        order = [self.tree.topLevelItem(i).data(0, Qt.UserRole) for i in range(self.tree.topLevelItemCount())]
+        d = PasteDialog(self, [parent_of(L, k) for k in order], "Paste parent clubs",
+                        "One parent club per line, in the order shown. Blank = none.")
+        if not d.finish() or d.result is None:
+            return
+        rows = list(d.result) + [""] * max(0, len(order) - len(d.result))
+        if len(rows) > len(order):
+            QMessageBox.warning(self, _("Paste parent clubs"), _("%d lines for %d clubs: the rest are left out.")
+                                % (len(rows), len(order)))
+        vals = []
+        for r in rows[:len(order)]:
+            v, why = parent_value(self.project, L, r)
+            if v is None:
+                error(self, "Paste parent clubs", why)
+                return
+            vals.append(v)
+        for k, v in zip(order, vals):
+            set_parent_club(L, k, v)
         self.project.touch()
         self.show_clubs()
 

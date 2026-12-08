@@ -526,6 +526,8 @@ def fill_tiers(pl, base, log=print):
             continue                      # fill_newlife's: the release's squads
         game = {int(k) for k in (p.get("game_clubs") or {})}
         want = TIER_LEVEL[min(tier_of(p, mine), len(TIER_LEVEL)) - 1]
+        if p.get("age_limit"):            # a youth league: its own level, not its division's
+            want = YOUTH_LEVEL
         for k in range(len(p.get("teams") or [])):
             if k in game:
                 continue
@@ -573,6 +575,60 @@ def fill_tiers(pl, base, log=print):
     if n:
         log("  placeholder squads of %d clubs brought to their division's level (%s)"
             % (clubs, ", ".join("%d. %d" % (i + 1, v) for i, v in enumerate(TIER_LEVEL))))
+    return out
+
+
+YOUTH_LEVEL = 45     # a youth league's placeholder squads (leaguebuilder.YOUTH_LEVEL, by level())
+
+
+def youth_age(league, k, place, lo, hi):
+    """the age Build gives a player of a youth league who has none of the recipe's: spread over lo..hi
+    and the same at every Build (by league, club and place)"""
+    import zlib
+    return lo + zlib.crc32(("%s/%d/%d" % (league, k, place)).encode("utf-8")) % (hi - lo + 1)
+
+
+def fill_youth(pl, log=print):
+    """pl's "players" with an age for every player of a youth league (a league with "age_limit")
+    who has none of the recipe's: youth_age, within its limits. A NewLife club keeps its real
+    players' ages, a club of the game its own, and an age the recipe gives stays as it is (Build
+    says how many are outside the limits: the game module moves them at the first season change).
+    Returns a new players dict; pl is not changed."""
+    import copy
+    out = copy.deepcopy(pl.get("players") or {})
+    given = outside = 0
+    for p in pl.get("leagues") or []:
+        lim = p.get("age_limit")
+        if not lim:
+            continue
+        lo, hi = lim
+        game = {int(k) for k in (p.get("game_clubs") or {})}
+        nl = list((p.get("newlife") or {}).get("clubs") or [])
+        for k in range(len(p.get("teams") or []) or int(p.get("clubs") or 0)):
+            if k in game or (k < len(nl) and nl[k]):
+                continue
+            key = new_key(p["name"], k)
+            c = out.setdefault(key, {})
+            edits, gone = c.setdefault("edits", {}), {str(x) for x in c.get("remove") or []}
+            for place in range(SQUAD):
+                if str(place) in gone:
+                    continue
+                e = edits.setdefault(str(place), {})
+                age = str(e.get("Age") or "").strip()
+                if not age.isdigit():
+                    e["Age"] = str(youth_age(p["name"], k, place, lo, hi))
+                    given += 1
+                elif not lo <= int(age) <= hi:
+                    outside += 1
+            if not edits:
+                del c["edits"]
+            if not c:
+                del out[key]
+    if given:
+        log("  youth leagues: %d players given an age within their league's limits" % given)
+    if outside:
+        log("  youth leagues: %d players have an age of the recipe outside their league's limits; the "
+            "game module moves them on at the first season change" % outside)
     return out
 
 

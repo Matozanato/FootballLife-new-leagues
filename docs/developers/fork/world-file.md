@@ -63,6 +63,8 @@ tables (`python tools/fl26world.py --root <world>`), but it only knows `league`,
 | `gset` | `gset 0 up=82:4 low=11:1:82,49:1:82,60:2:82` | `leaguebuilder.group_world_lines` (`fl26world.group_lines`) | fl26chain (`fl26_chain_gsets`) |
 | `ghome` | `ghome 49 <team id>,...` | `leaguebuilder.group_world_lines` | fl26chain (`fl26_chain_ghomes`) |
 | `poff` | `poff 255 up=82 low=60 hold=60:2 entry=60:2,60:5,60:3,60:4` | `leaguebuilder.poff_lines` | fl26chain (`fl26_chain_playoffs`) |
+| `youth` | `youth 340 min=15 max=18 clubs=<team id>:<parent team id or 0>,...` | `leaguebuilder.youth_lines` (recipe `age_limit`, `parent_clubs`) | fl26regen: at New Year a player of the league's clubs older than `max` is replaced in place through the game's own retirement and regen. `clubs=` may be left out (the module reads the league's clubs from the game), so `youth <reg id> max=18` alone is enough by hand |
+| `youthids` | `youthids <team id> 180000-180029 180031` | `leaguebuilder.youth_id_lines` (the world's `PlayerAssignment.bin`) | fl26regen: only these players are ever replaced (a regen keeps his id); a Become a Legend player who joined is not on it. Without any `youthids` line every player of a youth club counts (`fl26world.read_youth_ids`) |
 
 ## `league` keys
 
