@@ -8287,6 +8287,8 @@ def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=
     tmp = out + ".building"
     conf_logos_kept(pl, out)
     laps, clock = [], [time.time()]
+    if replace and os.path.exists(out):
+        learn_club_keys(out)                      # the clubs' key hashes of the last Build (this code's)
     key, key_nk, key_ns, key_nn = input_keys(pl, base, game)
     if replace and os.path.exists(out) and pictures_only(pl, base, game, out, key, log, key_nk, key_ns, key_nn):
         if is_live(pl["world"], game):
@@ -9640,6 +9642,43 @@ def no_club_names(rest):
     return out
 
 
+# 08.12.2026: {"old": {pickle hash of a club's edits: [its key hash, without stadiums, without names]} of
+# the last Build (its INPUT "clubkeys", taken only with the same code), "now": this Build's, written
+# into the INPUT record (write_input)}
+_CLUB_KEYS = {"old": {}, "now": {}}
+
+
+def learn_club_keys(out):
+    """the club hashes of the last Build of world folder out into _CLUB_KEYS["old"] -- only when it was
+    made by this code; none else (a full Build, another exe)"""
+    _CLUB_KEYS["old"] = {}
+    try:
+        with open(os.path.join(out, INPUT), encoding="utf-8") as f:
+            last = json.load(f)
+    except (OSError, ValueError):
+        return
+    if isinstance(last, dict) and last.get("code") == code_stamp() and isinstance(last.get("clubkeys"), dict):
+        _CLUB_KEYS["old"] = last["clubkeys"]
+
+
+def _club_keys(c, strip, digest, skip):
+    """[key hash, without stadiums or None, without player names or None] of one club's edits c"""
+    sc = strip(c, skip)
+    if not isinstance(sc, dict):
+        d = digest(sc)
+        return [d, d, d]
+    # 07.12.2026: the club's bulk (its players' changes but their names, its stadiums) is hashed
+    # once; the names and the stadiums are small parts beside it, left out of the key that does
+    # without them. A club left with nothing: as one that never had any (no_stadiums)
+    nn = no_player_names(sc)
+    names = player_names_of(sc) if nn is not sc else []
+    stad = {k: nn[k] for k in STADIUM_KEYS if k in nn}
+    core = {k: v for k, v in nn.items() if k not in STADIUM_KEYS} if stad else nn
+    dc = digest(core)
+    return [digest([dc, stad, names]), digest([dc, names]) if core or names else None,
+            digest([dc, stad]) if nn else None]
+
+
 def input_keys(pl, base, game):
     """(input_key(pl, base, game), input_key(..., kits=False), input_key(..., kits=False,
     stadiums=False)) in one pass. 27.11.2026 (the profile of the GigaPack's full Build): each key
@@ -9648,7 +9687,7 @@ def input_keys(pl, base, game):
     The tables, the exe and the other mods' files are read once; the players (the recipe's club
     edits, most of the plan) are walked once, a hash per club, the one without its stadiums beside
     it. A kit key inside a club's edits counts in all three keys (a full Build, never fewer)."""
-    import hashlib
+    import hashlib, pickle
     skip = ("prev_teams", "prev_names", "prev_cup_ids", "prev_clubs", "retired_tids", "prev_club_keys", "id_spent",
             "id_notes", "prev_swaps", "id_check", CONF_KEPT)
 
@@ -9683,24 +9722,27 @@ def input_keys(pl, base, game):
     rest = {k: v for k, v in pl.items() if k != "players" and k not in skip}
     if isinstance(players, dict):
         per, per_ns, per_nn = {}, {}, {}
+        # 08.12.2026 (a club renamed in the GigaPack: 8.3 s of these 12 went on stripping and hashing the
+        # 5,047 clubs' edits, the same as at the last Build): a club's three hashes are kept by the hash of
+        # its edits' pickle (_CLUB_KEYS, the last Build's from its INPUT record, this code only) -- the same
+        # bytes are the very same edits, so the same three hashes; edits not seen before are worked out
+        old, now = _CLUB_KEYS["old"], {}
+        _CLUB_KEYS["now"] = now
         for club, c in players.items():
-            sc = strip(c, skip)
-            if not isinstance(sc, dict):
-                per[club] = per_ns[club] = per_nn[club] = digest(sc)
-                continue
-            # 07.12.2026: the club's bulk (its players' changes but their names, its stadiums) is hashed
-            # once; the names and the stadiums are small parts beside it, left out of the key that does
-            # without them. A club left with nothing: as one that never had any (no_stadiums)
-            nn = no_player_names(sc)
-            names = player_names_of(sc) if nn is not sc else []
-            stad = {k: nn[k] for k in STADIUM_KEYS if k in nn}
-            core = {k: v for k, v in nn.items() if k not in STADIUM_KEYS} if stad else nn
-            dc = digest(core)
-            per[club] = digest([dc, stad, names])
-            if core or names:
-                per_ns[club] = digest([dc, names])
-            if nn:
-                per_nn[club] = digest([dc, stad])
+            try:
+                raw = hashlib.sha1(pickle.dumps(c, protocol=4)).hexdigest()
+            except Exception:             # not picklable: worked out, not kept
+                raw = None
+            got = old.get(raw) if raw else None
+            if not (isinstance(got, list) and len(got) == 3 and isinstance(got[0], str)):
+                got = _club_keys(c, strip, digest, skip)
+            if raw:
+                now[raw] = got
+            per[club] = got[0]
+            if got[1] is not None:
+                per_ns[club] = got[1]
+            if got[2] is not None:
+                per_nn[club] = got[2]
         # 08.12.2026: a league renamed, its clubs' "<league>/<n>" are the same clubs (league_refs)
         lref = league_refs(pl)
         pk, pk_ns, pk_nn = digest(per), digest(per_ns), digest({ref_of(c, lref): v for c, v in per_nn.items()})
@@ -9833,24 +9875,29 @@ def write_input(root, key, pl, base, key_nokits=None, key_nostadiums=None, nothi
         json.dump({"format": INPUT_FORMAT, "key": key, "key_nokits": key_nokits,
                    "key_nostadiums": key_nostadiums, "key_nonames": key_nonames, "code": code_stamp(),
                    "jobs": sigs, "gone": sorted(gone), "stats": stats, "src": _job_sources(jobs),
-                   "nothird": nothird}, f)
+                   "nothird": nothird, "clubkeys": _CLUB_KEYS["now"]}, f)
 
 
 def carry_pictures(src, dst):
-    """the pictures of plan src into dst, the plan the last Build wrote, place by place"""
+    """the pictures of plan src into dst, the plan the last Build wrote, place by place.
+    08.12.2026 (a club renamed in the GigaPack, 5.7 s here of a Build of names only): a part of src
+    equal to dst's (==, in C) has the same pictures there already, and is not walked -- only what
+    differs is, as before (a value that is not a dict or a list is never walked into)"""
     if isinstance(src, dict) and isinstance(dst, dict):
         for k, v in src.items():
             if k in dst:
-                if is_picture(v) or is_picture(dst[k]):
+                d = dst[k]
+                if is_picture(v) or is_picture(d):
                     dst[k] = v
-                else:
-                    carry_pictures(v, dst[k])
+                elif isinstance(v, (dict, list)) and v != d:
+                    carry_pictures(v, d)
     elif isinstance(src, list) and isinstance(dst, list) and len(src) == len(dst):
         for i, v in enumerate(src):
-            if is_picture(v) or is_picture(dst[i]):
+            d = dst[i]
+            if is_picture(v) or is_picture(d):
                 dst[i] = v
-            else:
-                carry_pictures(v, dst[i])
+            elif isinstance(v, (dict, list)) and v != d:
+                carry_pictures(v, d)
 
 
 def pictures_only(pl, base, game, out, key, log=print, key_nokits=None, key_nostadiums=None, key_nonames=None):

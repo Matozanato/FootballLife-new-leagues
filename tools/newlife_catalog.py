@@ -10,11 +10,19 @@ MIN_GAME = "27.1.2"
 V2_MANIFEST = "newlife-v2.json"
 
 
+_DECIMAL = re.compile(r"[0-9]{1,9}")
+
+
 def decimal(value):
-    if isinstance(value, bool):
+    # 08.12.2026: 2.4 million calls in the GigaPack's plan (previous_newlife_pins), the pattern looked up
+    # each time: compiled once, and an int (str(int) is its digits) answered without the text
+    t = type(value)
+    if t is int:
+        return value if 0 <= value <= 999999999 else None
+    if t is bool or isinstance(value, bool):
         return None
     token = str(value).strip()
-    return int(token) if re.fullmatch(r"[0-9]{1,9}", token) else None
+    return int(token) if _DECIMAL.fullmatch(token) else None
 
 
 def kind(value, native_max, block=CLUBS):
