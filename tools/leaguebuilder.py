@@ -3979,6 +3979,34 @@ def club_zone(p, k):
     return zs[0] if len(zs) == 1 else ""
 
 
+def zone_land(cty, country):
+    """the one name of a country for the regions: a league's country may be its code ("Hkg") or its
+    name ("Hong Kong"), and recipe_from_plan gives it back as the name (test_world_roundtrip,
+    hk_two_tiers 08.12.2026) -- both are the name of Country.bin, title case. A country Country.bin
+    does not know stays as written"""
+    import mkflags
+    s = str(country or "").strip()
+    fid = mkflags.by_name(cty, s) if s else None
+    if fid is None or fid not in cty or not cty[fid][0]:
+        return s
+    return mkflags.title(cty[fid][0])
+
+
+def zone_lands(cty, zones):
+    """the recipe's {country: [region, ...]} keyed by zone_land; anything that is not that shape is
+    passed on as it is, for zone_problems to say so"""
+    if not isinstance(zones, dict):
+        return zones
+    out = {}
+    for c, v in zones.items():
+        k = zone_land(cty, c)
+        if k in out and isinstance(out[k], list) and isinstance(v, list):
+            out[k] = out[k] + v
+        else:
+            out[k] = v
+    return out
+
+
 def zone_problems(out, zones, gsets=()):
     """the recipe's regions, in plain words (plan() reports them all). `zones` is the recipe's
     {country name: [region, ...]} (Mod Studio's Regions of a country: Hungary's counties, say);
@@ -4485,7 +4513,7 @@ def plan(recipe, base, prev=None, *, player_check=None):
                  # region of each club by place ("" = the league's, when it covers one region only)
                  "zones": [str(x).strip() for x in (L.get("zones") or []) if str(x or "").strip()],
                  "club_zones": [str(x or "").strip() for x in (L.get("club_zones") or [])][:n],
-                 "zone_country": str(L.get("country") or ""),
+                 "zone_country": zone_land(cty, L.get("country")),
                  "promo": dict(L["playoff"]) if isinstance(L.get("playoff"), dict) and L["playoff"] else None,
                  "promo_name": (L.get("playoff_name") or "").strip() or None,
                  "promo_logo": L.get("playoff_logo") if isinstance(L.get("playoff"), dict) else None,
@@ -4850,7 +4878,7 @@ def plan(recipe, base, prev=None, *, player_check=None):
     gsets = group_sets(out, regrow, base, errs, names)
     for t in zone_border_problems(out):
         _problem(errs, names, t)
-    for t in zone_problems(out, recipe.get("zones"), gsets):
+    for t in zone_problems(out, zone_lands(cty, recipe.get("zones")), gsets):
         _problem(errs, names, t)
     fnotes += zone_notes(out)
     for p in out:
