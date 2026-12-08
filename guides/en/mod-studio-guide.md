@@ -332,7 +332,10 @@ or right-click the world) do the same as **Rename** and **Delete** on a world's 
   bottom bar and on its card). A career keeps working after a rename: the game never sees the
   world's name, only the files in it.
 
-**Lua modules** (**4. Tools**) is the same for the `lua.module` lines. The line at the top says
+**Lua modules** (**4. Tools**) is the same for the `lua.module` lines (tick, drag, **Up**/**Down**,
+then **Apply**), but it has no **Remove from the list** or **Delete from disk...**: a line whose file
+is missing ("the file is missing from the modules folder") is unticked to switch it off, and stays
+in the list greyed out. The line at the top says
 whether Mod Studio's own modules are installed, up to date and switched on; when not, it names
 the ones that are missing, older or switched off, and **Install now** puts them right. The
 program knows the right order for the common modules (content servers after the modules they
