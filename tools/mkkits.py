@@ -251,14 +251,39 @@ def painted(blob, want):
     return bytes(b)
 
 
-def matched(clubs, pool, colours):
+# 08.12.2026 (FL Testovi D1a on k050ab: one club renamed in the GigaPack, 178 s, mato: "Pa ne treba za
+# nista puni build jebote"): a Build of names only makes the kits again (a new club's drawn kit folder goes
+# by its name), and 24 of its 45 s here went on matched -- 8,497 clubs, 7 million colour sums, the same
+# answer as the Build before, since no name is in them. CACHE: what the last Build's KITS_MANIFEST
+# ("matched", "sources") says it worked out, for the inputs it gives; a Build reads it with --same and
+# --stamp (the same code), and puts what it worked out in its own record (CACHE["now"])
+CACHE = {"old": {}, "now": {}}
+
+
+def _match_key(tag, clubs, pool, colours, cols):
+    import hashlib
+    firsts = [b["1st_realUni"] for _t, b in pool]
+    seconds = [b["2nd_realUni"] for _t, b in pool]
+    src = json.dumps([tag, [c[0] for c in clubs], [colours.get(c[0]) for c in clubs],
+                      [[t for t, _b in pool], [cols[id(b)] for b in firsts], [cols[id(b)] for b in seconds]]])
+    return hashlib.sha1(src.encode("utf-8")).hexdigest()
+
+
+def matched(clubs, pool, colours, tag="clubs"):
     """[(club, (home donor id, {kind: blob}))]: the home kit and goalkeeper kit of the donor whose
     first kit is nearest the club's home shirt, the second kit from whichever shipped first or
-    second kit is nearest its away shirt; a club with no colours keeps the donor its place gives"""
+    second kit is nearest its away shirt; a club with no colours keeps the donor its place gives.
+    The donors picked (home id, the away kit's place in both) for the same clubs, colours and donors are the last
+    Build's (CACHE): the same sums, the same answer"""
     firsts = [(tid, b["1st_realUni"]) for tid, b in pool]
     both = firsts + [(tid, b["2nd_realUni"]) for tid, b in pool]
     by_id = dict(pool)
     cols = {id(b): colours_of(b) for _t, b in both}     # the blobs live as long as `pool`: ids stay theirs
+    pos = {id(x): j for j, x in enumerate(both)}       # an away kit: its place in both
+    key = _match_key(tag, clubs, pool, colours, cols)
+    was = (CACHE["old"].get("matched") or {}).get(tag) or {}
+    picks = was.get("picks") if was.get("key") == key and len(was.get("picks") or []) == len(clubs) else None
+    now = []
     used, apart, out = {}, {}, []
     for i, c in enumerate(clubs):
         want = list(colours.get(c[0]) or [])
@@ -266,21 +291,30 @@ def matched(clubs, pool, colours):
         if not home:
             dtid, blobs = pool[i % len(pool)]
             out.append((c, (dtid, blobs)))
+            now.append(None)
             continue
-        # a third word ("kit server", B444): colours of a Kit Server kit, its donors counted apart
-        # so the NewLife clubs get the kits they got before
-        u = apart if len(want) > 2 else used
-        dtid = closest(firsts, home, u, cols)[0]
-        u[dtid] = u.get(dtid, 0) + 1
+        if picks is not None and picks[i]:
+            dtid, aj = picks[i]
+        else:
+            # a third word ("kit server", B444): colours of a Kit Server kit, its donors counted apart
+            # so the NewLife clubs get the kits they got before
+            u = apart if len(want) > 2 else used
+            dtid = closest(firsts, home, u, cols)[0]
+            u[dtid] = u.get(dtid, 0) + 1
+            aj = None
+            if away:
+                # rin_10 23.11.: with one shipped club able to lend a kit there was no other donor and
+                # Build stopped (min() of nothing); the away kit then comes from that one club too
+                x = closest([x for x in both if x[0] != dtid] or both, away, u, cols)
+                u[x[0]] = u.get(x[0], 0) + 1
+                aj = pos[id(x)]
         blobs = dict(by_id[dtid])
         blobs["1st_realUni"] = painted(blobs["1st_realUni"], home)
         if away:
-            # rin_10 23.11.: with one shipped club able to lend a kit there was no other donor and
-            # Build stopped (min() of nothing); the away kit then comes from that one club too
-            atid, ablob = closest([x for x in both if x[0] != dtid] or both, away, u, cols)
-            u[atid] = u.get(atid, 0) + 1
-            blobs["2nd_realUni"] = painted(ablob, away)
+            blobs["2nd_realUni"] = painted(both[aj][1], away)
         out.append((c, (dtid, blobs)))
+        now.append([dtid, aj])
+    CACHE["now"].setdefault("matched", {})[tag] = {"key": key, "picks": now}
     return out
 
 
@@ -361,6 +395,7 @@ def build(argv):
         print(__doc__)
         return 2
     root, do_list = opt("--root"), "--list" in argv
+    CACHE["old"], CACHE["now"] = old_cache(opt("--same"), opt("--stamp")), {"sources": {}}
 
     ids = opt("--clubs")
     clubs = roster(team_bin, {int(x) for x in ids.split(",") if x.strip()} if ids is not None else None)
@@ -398,7 +433,7 @@ def build(argv):
     colours = {int(k): v for k, v in json.load(open(col, encoding="utf-8")).items()} if col else {}
     pairs = with_third(matched(clubs, pool, colours), pool)
     # after ours, and numbered on their own: the clubs of ours keep their donors across re-runs
-    pairs += with_third(matched(fill, pool, {}), pool)
+    pairs += with_third(matched(fill, pool, {}, "fill"), pool)
     if colours:
         print("%d clubs dressed by their own colours" % sum(1 for (tid, _), _p in pairs if shirt((colours.get(tid) or [""])[0])))
     return write(argv, root, do_list, raw, es, hdr, pairs, items)
@@ -420,16 +455,32 @@ SAME_LIST = "kits-same.txt"           # --same: the files the world already has,
 KITS_MANIFEST = "leaguebuilder-kits.json"
 
 
-def old_manifest(same_dir, stamp):
-    """{absolute path: (size, mtime_ns, md5, source)} of the world's KITS_MANIFEST, made by the same code"""
+_READ = {}                                # the KITS_MANIFEST read last: (path, size, time) -> its JSON
+
+
+def read_manifest(same_dir, stamp):
+    """the world's KITS_MANIFEST when the same code made it, else {} -- read once for old_manifest and old_cache"""
     if not same_dir or not stamp:
         return {}
+    p = os.path.join(same_dir, KITS_MANIFEST)
     try:
-        with open(os.path.join(same_dir, KITS_MANIFEST), encoding="utf-8") as f:
-            m = json.load(f)
+        st = os.stat(p)
+        k = (os.path.normcase(os.path.abspath(p)), st.st_size, st.st_mtime_ns)
+        if k not in _READ:
+            with open(p, encoding="utf-8") as f:
+                m = json.load(f)
+            _READ.clear()
+            _READ[k] = m
+        m = _READ[k]
     except (OSError, ValueError):
         return {}
-    if not isinstance(m, dict) or m.get("code") != stamp or not isinstance(m.get("files"), dict):
+    return m if isinstance(m, dict) and m.get("code") == stamp else {}
+
+
+def old_manifest(same_dir, stamp):
+    """{absolute path: (size, mtime_ns, md5, source)} of the world's KITS_MANIFEST, made by the same code"""
+    m = read_manifest(same_dir, stamp)
+    if not isinstance(m.get("files"), dict):
         return {}
     out = {}
     for rel, v in m["files"].items():
@@ -438,10 +489,19 @@ def old_manifest(same_dir, stamp):
     return out
 
 
+def old_cache(same_dir, stamp):
+    """{"matched": ..., "sources": ...} of the world's KITS_MANIFEST made by the same code ({} else): CACHE"""
+    m = read_manifest(same_dir, stamp)
+    return {k: m[k] for k in ("matched", "sources") if isinstance(m.get(k), dict)}
+
+
 def write_manifest(root, stamp, manifest):
     rows = {os.path.relpath(dst, root).replace(os.sep, "/"): list(v) for dst, v in manifest.now.items()}
+    # dumps, then one write: json.dump goes through the encoder written in Python (9 s for the GigaPack's)
+    text = json.dumps(dict({"code": stamp, "files": rows}, **{k: v for k, v in CACHE["now"].items() if v}),
+                      sort_keys=True)
     with open(os.path.join(root, KITS_MANIFEST), "w", encoding="utf-8", newline="\n") as f:
-        json.dump({"code": stamp, "files": rows}, f, sort_keys=True)
+        f.write(text)
 REAL_VAR = {"1st_realUni": "p1", "2nd_realUni": "p2", THIRD: "p3", "GK1st_realUni": "g1"}
 REAL_SLOTS = (("KitFile", ""), ("BackNumbersFile", "_back"), ("ChestNumbersFile", "_chest"),
               ("LegNumbersFile", "_leg"), ("NameFontFile", "_name"))
@@ -467,9 +527,26 @@ def rgb(c):
     return tuple(int(c[k:k + 2], 16) for k in (1, 3, 5)) if re.fullmatch(r"#[0-9A-Fa-f]{6}", c or "") else None
 
 
+def _sig(path):
+    try:
+        st = os.stat(path)
+        return [st.st_size, st.st_mtime_ns]
+    except OSError:
+        return None
+
+
 def kit_sources(vdir):
-    """(kit_config(vdir), the set of its REAL_SLOTS textures that are there)"""
-    cfg = kit_config(vdir)
+    """(kit_config(vdir), the set of its REAL_SLOTS textures that are there). 08.12.2026: a config.txt of
+    the same size and time as the last Build's (CACHE "sources") is not read again -- opening the
+    GigaPack's 17,000 of them was most of the 9 s; whether each texture is there is asked as before"""
+    old = (CACHE["old"].get("sources") or {}).get(vdir)
+    sig = _sig(os.path.join(vdir, "config.txt"))
+    if old and sig and old[0] == sig and isinstance(old[1], dict):
+        cfg = old[1]
+    else:
+        cfg = kit_config(vdir)
+    if sig:
+        CACHE["now"].setdefault("sources", {})[vdir] = [sig, cfg]
     there = set()
     for key, _s in REAL_SLOTS:
         if cfg.get(key):
