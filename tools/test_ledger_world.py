@@ -576,6 +576,10 @@ def probes2(base):
     ok("review2 7 (p6 b): a club with another name in its place: the Build log names it (%s)"
        % [l for l in log3 if "is Other FC now" in l],
        any("club %d Alba 9 is Other FC now" % t1["Alba 9"] in l for l in log3))
+    # 08.12.2026 (k050ab): a club renamed is a Build of names only, no full Build -- it too lays the rows out
+    # as R2 had them (keep_ledger_rows), else the Update below is a Replace
+    ok("review2 7: ... a Build of names only (%s)" % [l for l in log3 if "only names" in l or "a full Build" in l],
+       any(l.startswith("only names") for l in log3))
     z3 = os.path.join(TMP, "r3.zip")
     export(a, "R3", z3)
     p = T.sider(os.path.join(TMP, "review2-player"))

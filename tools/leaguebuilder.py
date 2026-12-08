@@ -1235,6 +1235,34 @@ def ledger_of(pl):
         raise BuildError(str(e))
 
 
+def say_renamed(ren, ledger, log=print):
+    """review 18.11.2026: a name changed under a kept id is a rename -- or another club put in that
+    place, which a career of that version would see as the old one: listed, so the author can tell.
+    ren: idledger.renamed's [(team id, old name, new name)]"""
+    for t, was, now in ren[:30]:
+        log("  ids: club %d %s is %s now (the same id: a career of %s sees it as the same club)"
+            % (t, was, now, ledger.get("version")))
+    if len(ren) > 30:
+        log("  ids: ... and %d more clubs with another name" % (len(ren) - 30))
+
+
+def keep_ledger_rows(built, ledger, layout, out, log=print):
+    """08.12.2026 (test_ledger_world on k050ab: a club renamed in a world shared before went the quick
+    way, its entries moved with the A-Z order, and the next export offered Replace): a Build of names
+    only ends as a full Build does on a world pinned to an id ledger -- the competition tables laid out
+    as that version had them (keep_rows), the plan's id_ledger_of and rows_kept of this Build"""
+    import idledger, rowkeep
+    built["id_ledger_of"] = {k: ledger.get(k) for k in ("version", "number", "made")}
+    if layout is None:
+        built.pop("rows_kept", None)
+        return
+    db = os.path.join(out, "common", "etc", "pesdb")
+    known = rowkeep.team_ids(rowkeep.tables_dir(db, (rowkeep.TEAM,))[rowkeep.TEAM]) \
+        | set(idledger.of_ledger(ledger)["clubs"])
+    built["rows_kept"] = dict(keep_rows(db, layout, known, ledger.get("version"), log),
+                              of={k: ledger.get(k) for k in ("version", "number", "lineage", "digest")})
+
+
 def prev_layout(pl, ledger, out, log=print):
     """18.11.2026 evening (rowkeep.py, mato: an Update must never break a career of the version
     before): the rows of the competition tables of the version a Build follows (its id ledger), as
@@ -9080,13 +9108,7 @@ def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=
         ren = idledger.renamed(old, new)
         log("  ids: every club, league, cup and player of %s keeps its id (%d retired by the recipe, %d "
             "clubs with another name)" % (ledger.get("version"), went, len(ren)))
-        # review 18.11.2026: a name changed under a kept id is a rename -- or another club put in that
-        # place, which a career of that version would see as the old one: listed, so the author can tell
-        for t, was, now in ren[:30]:
-            log("  ids: club %d %s is %s now (the same id: a career of %s sees it as the same club)"
-                % (t, was, now, ledger.get("version")))
-        if len(ren) > 30:
-            log("  ids: ... and %d more clubs with another name" % (len(ren) - 30))
+        say_renamed(ren, ledger, log)
         for rid, nm, diff in idledger.structure_changes(old, new):
             log("  warning: %s plays another %s than in %s: a career of that version has its season laid out "
                 "the old way, and the season running may not go right" % (nm, ", ".join(diff), ledger.get("version")))
@@ -9971,8 +9993,14 @@ def pictures_only(pl, base, game, out, key, log=print, key_nokits=None, key_nost
         shutil.rmtree(work, ignore_errors=True)
     n_game = put_game_stadiums(out, stads) if stads else 0
     if names:
+        # a world shared before (its id ledger): its rows put back where that version had them, as a full Build
+        # does last (keep_rows) -- a club renamed moves in the A-Z order, and with it the entries
+        ledger = ledger_of(pl)
+        layout = prev_layout(pl, ledger, out, log) if ledger is not None else None
         put_names(out, names, base, built)
         n_comps = put_league_names(out, base, *lnames)
+        if ledger is not None:
+            keep_ledger_rows(built, ledger, layout, out, log)
     with open(os.path.join(out, "leaguebuilder-plan.json"), "w", encoding="utf-8") as f:
         f.write(json.dumps(built))           # the C encoder (no indent), as Build writes it
     with open(os.path.join(out, MANIFEST), "w", encoding="utf-8", newline="\n") as f:
@@ -9986,6 +10014,9 @@ def pictures_only(pl, base, game, out, key, log=print, key_nokits=None, key_nost
             "%d competition record(s) in the world's tables"
             % (" (and stadiums, pictures or kits)" if kits or changed or (stads and (stads["home"] or n_game))
                else "", len(names["teams"]), len(names["players"]), len(lnames[1]), n_comps))
+        if ledger is not None:
+            import idledger
+            say_renamed(idledger.renamed(idledger.of_ledger(ledger), idledger.ids_of(built, {})), ledger, log)
         if not (kits or changed):
             return True
     if stads and (not names or stads["home"] or n_game):
