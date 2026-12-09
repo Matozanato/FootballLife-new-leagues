@@ -313,6 +313,41 @@ affected: it keeps the same set. (Thanks magronegro_)
   added players, so careers and faces stay on the right players. A recipe you only open and save
   stays the same. Not checked in the game yet.
 
+- **Regions for regional groups: a relegated club goes to the group of its own county.** Leagues,
+  **Regions of a country** gives a country its regions, one per line (for Hungary its 19 counties
+  and Budapest are offered with one click). **Edit league** then ticks the regions a group of a
+  division covers (NB III Nyugat: Vas, Zala, Győr-Moson-Sopron ...), and every club has a region:
+  the clubs of a group covering one county have it from the start, any other club gets it on the
+  Clubs page (**Region...** in More, the Club window, or **Paste regions** for a whole league; a
+  Region column shows it, grey when it is the league's). Build turns the regions into each group's
+  home clubs, so a club relegated from NB II drops into its county's NB III group, a club relegated
+  from NB III into its own Megye I, and a Megye I champion goes up into the NB III group of its
+  county. It writes the same lines `zone_clubs` writes, so fl26chain is unchanged and a `zone_clubs`
+  typed by hand still wins. Check the plan stops on a region the country does not have, on two
+  groups of one division sharing a region and on regions given to a league that is no group; the
+  Build log names the leagues whose clubs still have no region. Recipe keys `zones` (the country's
+  list), `zones` on a league and `club_zones` (docs/developers/fork/recipe-keys.md). Tests:
+  `test_zone_regions.py`, `test_zone_regions_page.py`. Not yet checked in the game.
+- **Youth leagues, the Mod Studio half.** **Edit league → Ages** makes a league a youth league
+  (an U19: 15 to 18), and the Clubs page gets a **Parent club** for each of its clubs (More →
+  **Parent club...** or **Paste parent clubs**; a club of your other leagues by name, or a club of
+  the game by team id). Build gives every player of its new clubs who has no age one within the
+  limits, the same at every Build, and makes placeholder squads at a youth level; ages the recipe
+  gives are kept and the Build log counts those outside. The world file gets a `youth` line per
+  league for the game half below (fl26regen replaces the too old players at New Year). Recipe keys `age_limit`
+  and `parent_clubs`. Tests: `test_youth_leagues.py`, `test_youth_leagues_page.py`.
+
+- **Youth leagues, the game half (fl26regen, needs testing).** At New Year, a player of a youth
+  league's club who is now older than the league's limit is replaced in place: the game's own
+  retirement pass (0x140fd1a30) regenerates him in his club's slot, and fl26regen gives the new
+  16-year-old a new name, face and a youth level potential (40-45). No transfer and no refill:
+  the squad keeps its size. Only players the world put into the club are replaced (`youthids`
+  lines, a regen keeps his id), so a Become a Legend player who joins is the user's to move. A
+  world without `youthids` (built before) counts every player of the club, and a `youth` line
+  without `clubs=` takes the league's clubs from the game. A baseline season with no module
+  (8 clubs of 30, 40-45 rated) showed why it is needed: nobody joined or left in either window,
+  and every 19-year-old stayed. The parent club is not used yet: the old player is gone, not moved.
+
 - **Quick Build for logos and kits.** When you change only crests, logos, flags or kits since the
   last Build, Build redoes only those instead of the whole world. This works for a world made
   editable from a zip too, and for a club that gets its first crest. When a full Build is needed,

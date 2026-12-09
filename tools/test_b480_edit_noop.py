@@ -72,6 +72,24 @@ def main(tables):
                 "%s: no touch, nothing to save, no Undo step (touched %d, dirty %s)" % (name, len(touched), p.dirty)
         assert p.recipe["leagues"][0]["europe"] == [[1, 10], [0, 12], [2, 12]], p.recipe["leagues"][0]["europe"]
 
+        # D2 (rig, 09.12.2026): the page's own Edit button, as a player clicks it; clicked() hands
+        # edit() a bool, which became visible_order -> "'bool' object is not callable"
+        from PySide6.QtWidgets import QPushButton
+        opened = []
+        plan["more"] = lambda d: opened.append(d)
+        def in_dialog(w):
+            while w is not None and w is not page:
+                if isinstance(w, QDialog):
+                    return True
+                w = w.parentWidget()
+            return False
+        buttons = [b for b in page.findChildren(QPushButton) if b.text() == "Edit" and not in_dialog(b)]
+        assert len(buttons) == 1, len(buttons)
+        page.selected = lambda: 1
+        buttons[0].click()
+        assert len(opened) == 1, "the Edit button opens the league's dialog"
+        plan.pop("more")
+
         # a real change: one more place; kept, sorted as before, remembered for Undo
         def more(d):
             d.europe.set_places(list(d.europe.places()) + [[3, 12]])

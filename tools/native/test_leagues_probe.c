@@ -1101,6 +1101,13 @@ int main(int argc, char** argv)
   assert(!lc_select_field(field,rank,30,mexico,18));
   annual[ARRAYSIZE(annual)-1]=166;
   assert(!lc_parse(&second,annual,ARRAYSIZE(annual)));
+  { /* D1 09.12.2026: a world with 11 pre-rounds of its own (kreg1 had 8, with a 9-round cup) still takes the Leagues Cup -- 16 did not */
+    uint16_t pre[11*10];
+    for (int i=0;i<11;i++) { uint16_t r[10]={(uint16_t)(300+i),0,10,20,27,2,5,1,6,1}; memcpy(pre+10*i,r,sizeof r); }
+    assert(lpre_register(pre,11,1)==11);
+  }
+  assert(fl26_swiss_leagues_probe(contract,ARRAYSIZE(contract)) && g_nlpre==20 && lc_lpre_first==11);
+  g_nlpre=0; g_lc_enabled=0;            /* the rest below reads the cup's rounds from index 0 */
   assert(fl26_swiss_leagues_probe(contract,ARRAYSIZE(contract)) && g_nlpre==9);
   assert(!fl26_swiss_leagues_probe(contract,ARRAYSIZE(contract)) && g_nlpre==9);
   assert(lc_batch(&g_lc,701)<0 && lc_batch(&g_lc,710+1024*10)<0);

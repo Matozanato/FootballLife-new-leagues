@@ -6020,7 +6020,7 @@ __declspec(dllexport) int fl26_swiss_ccup_first(const uint16_t* v, int n)
  * July teardown closes it. A tie whose winner cannot be read (never played) sends the better
  * placed club. The cup, filled after it, leaves out the clubs the pre-round has: the tables can
  * have moved between the two fill days. */
-#define MAX_LPRE 16
+#define MAX_LPRE 32                       /* 16 until 09.12.2026: a GP world with 8 pre-rounds (CONCACAF Round One among them) left no room for the Leagues Cup's 9 (D1) */
 #define LPRE_TIES 8                       /* normal two-leg play-off replicas */
 #define LPRE_MAX 19                       /* modern Sudamericana first-stage ties; 19 since the staged
                                              league cup (a competition holds 20 tables: master + 19) */

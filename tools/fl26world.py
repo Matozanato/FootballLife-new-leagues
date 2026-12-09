@@ -888,6 +888,33 @@ def read_borders(path):
     return out
 
 
+def read_youth(path):
+    """{league: (youngest, oldest, [(team id, parent team id or 0)])} of a world file's youth lines
+    (leaguebuilder.youth_lines: the youth leagues, for the game module that keeps their squads
+    young); {} for a world without them"""
+    out = {}
+    for line in open(path, encoding="utf-8"):
+        w = line.split()
+        if len(w) >= 2 and w[0] == "youth" and w[1].isdigit():
+            kv = dict(b.partition("=")[::2] for b in w[2:] if "=" in b)
+            clubs = [tuple(int(x) for x in e.split(":")) for e in kv.get("clubs", "").split(",") if e]
+            out[int(w[1])] = (int(kv.get("min", 0)), int(kv.get("max", 0)), clubs)
+    return out
+
+
+def read_youth_ids(path):
+    """{team id: set of player ids} of a world file's "youthids" lines (leaguebuilder.youth_id_lines)"""
+    out = {}
+    for line in open(path, encoding="utf-8"):
+        w = line.split()
+        if len(w) >= 3 and w[0] == "youthids" and w[1].isdigit():
+            s = out.setdefault(int(w[1]), set())
+            for r in w[2:]:
+                a, _, b = r.partition("-")
+                s.update(range(int(a), int(b or a) + 1))
+    return out
+
+
 def read_groups(path):
     """(gsets, homes, poffs) of a world file, as group_lines takes them -- the reading fl26chain.lua does"""
     gsets, homes, poffs = [], {}, []

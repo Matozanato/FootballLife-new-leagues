@@ -516,6 +516,9 @@ class Leagues(BuilderPage):
                             # the order of the countries in Select Team; the 0.1.8 look left it and the
                             # two below out of this menu (Discord, laracroft7826 15.10.: "it was in the old one")
                             ("League order", "league_order"),
+                            # the counties of Hungary, say, for the regional groups of a division (D2 09.12.2026:
+                            # it was only a button of the New leagues page, not found from here)
+                            ("Regions of a country", "edit_zones"),
                             ("Seasons of the game's leagues", "game_seasons")):
             m.addAction(_(label)).triggered.connect(lambda _c=False, n=name: getattr(self.nl(), n)())
         m.addAction(_("Confederation logos")).triggered.connect(self.confederation_logos)
