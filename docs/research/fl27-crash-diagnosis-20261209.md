@@ -73,3 +73,28 @@ WER LocalDumps para FL_2027.exe en HKLM\SOFTWARE\Microsoft\Windows\Windows Error
 DumpFolder D:\FL27-dumps, DumpType 0 con CustomDumpFlags 0x1925 (datos de modulos, hilos, handles y
 mapa de memoria completo, sin el heap entero), DumpCount 5. Scripts: D:\FL27-dumps\enable-dumps.ps1 y
 disable-dumps.ps1 (este ultimo, con elevacion, quita la clave).
+
+## Causa del BEX64 confirmada por volcado (09/12/2026 10:59)
+
+D:\FL27-dumps\FL_2027.exe.8104.dmp: c0000409 FAST_FAIL_INVALID_ARG en ucrtbase!invoke_watson <-
+invalid_parameter <- strcpy_s <- FL_2027 0x1414f5b0f (hilo de trabajo). La llamada en 0x1414f5b09 copia
+la abreviatura del equipo (Team.bin +0x372, o +0x566 segun los flags +0x50/+0x54) a dst+0x4a con
+tamano 4. En el fusionado 35 equipos tenian 4-6 bytes ahi ("SUB-15", "B-17", "NETSK", "HANSK",
+"TIVE"); en el estable 0. No era memoria ni caps.
+
+Origen: national_extra.clone (rama fl27/conmebol-countries) escribe el nombre en las 16 ranuras de
+70 B desde +0x170 hasta el final del registro; la cola del nombre cae en +0x372 (ranura 7, byte 24) y
+en +0x566 (ranura 14, byte 34). Para los clones cuya abreviatura no se reescribio despues queda el
+trozo del nombre. (El relleno de 16 ranuras tambien existe en 258 equipos del estable y es inocuo.)
+
+Arreglo: tools/fix_team_abbr.py <mundo> [--apply] escribe 3 letras ASCII (abreviatura de la
+seleccion absoluta para las Sub-N, iniciales si no; Donetsk DON, Luhansk LUH). Aplicado a
+D:\Fusion\world y copiado a copia (2) (_FL26Fusion): hash d7fd7a3e en ambos, 0 abreviaturas >= 4
+bytes. Backup: D:\FL27-backups\team-abbr-fix-20261209-110123 (MANIFEST.sha256). Pruebas sin tocar.
+
+Regla nueva para la verificacion de cualquier mundo (runbook paso 6): fix_team_abbr.py sin --apply
+debe dar 0. Al portar national_extra/flatten a beta-0.5.0, reescribir la abreviatura despues de
+rellenar ranuras de nombre.
+
+Pendiente: la AV en FL_2027+0x159ecf0 (lookup de cabecera standings) no tiene volcado propio; si
+reaparece tras este arreglo, el volcado dira su pila.
