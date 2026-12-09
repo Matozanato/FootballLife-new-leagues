@@ -462,15 +462,34 @@ def build(world, stable):
     slotname.update({k: spanish(v) for k, v in slotname.items()})
     report.append("Spanish: %d league name(s) translated" % es_n)
 
+    # a FIFA member's senior team is in its continent's nationals list: its one-team row leaves
+    # No-FIFA / CONIFA / Regionales / Oceania / WUFA (China Taipéi -> Asia, Sudán del Sur -> África)
+    in_nationals = {int(x) for l in nat_lines for x in l.split("teams=")[1].split()[0].split(",")}
+    first_team = {}
+    for row in pesdb.entry_rows(pesdb.wesys_unpack((world / "common/etc/pesdb/CompetitionEntry.bin").read_bytes())):
+        if row["team"] != 0xFFFFFFFF:
+            first_team.setdefault(row["comp"], row["team"])
+    fifa_rows = set()
+    shared = collections.Counter(d["slot"] for d in lg)
+    for d in lg:
+        g = grp.get(d["slot"])
+        if d.get("clubs") == 1 and g in (6, 7, 8, 9, WUFA) and first_team.get(d["cid"]) in in_nationals                 and shared[d["slot"]] == 1:
+            grp.pop(d["slot"], None)
+            ctry.pop(d["slot"], None)
+            member.pop(d["slot"], None)
+            d["slot"] = NO_SLOT
+            fifa_rows.add(d["id"])
+            report.append("FIFA member %s: its row leaves group %d (in its continent's nationals)" % (d["name"], g))
+
     # check: mandatory groups held, selections and clubs where they belong
     bad = []
     for d in lg:
         g = grp.get(d["slot"])
-        if d["id"] in forced and g != forced[d["id"]]:
+        if d["id"] in forced and g != forced[d["id"]] and d["id"] not in fifa_rows:
             bad.append("%s: group %s, must be %s" % (d["name"], g, forced[d["id"]]))
         if g in (6, 7, 8, 9, SUB, WUFA) and d.get("clubs", 1) > 1:
             bad.append("%s: club league in selection group %d" % (d["name"], g))
-        if d["slot"] == NO_SLOT:
+        if d["slot"] == NO_SLOT and d["id"] not in fifa_rows:
             bad.append("%s: no slot" % d["name"])
     if bad:
         raise SystemExit("mandatory layout broken:\n  " + "\n  ".join(bad[:40]))

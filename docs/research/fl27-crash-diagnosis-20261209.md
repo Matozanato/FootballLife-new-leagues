@@ -211,3 +211,9 @@ grupo obligatorio, si hay una liga de clubes en un grupo de selecciones o si que
 Resultado: 6=11, 7=32, 8=94, 9=14, 10=826 (213 slots), 11=18, 12=11, 13=4.
 Quedan por decidir Chinese Taipei (No-FIFA) y South Sudan (CONIFA), que son miembros FIFA.
 Backup: D:\FL27-backups\menu-regroup-20261209-123734.
+
+### Miembros FIFA fuera de No-FIFA / CONIFA (2026-12-09)
+
+China Taipéi (AFC) y Sudán del Sur (CAF) son miembros FIFA: sus absolutos (81920 y 81921) ya estan en `nationals` Asia y
+África. Regla obligatoria nueva: la liga de un equipo de los grupos 6-9/13 cuyo equipo esta en `nationals` sale del grupo
+(slot 123). La seleccion queda solo en su continente; sus Sub siguen en Asia Sub y África Sub.
