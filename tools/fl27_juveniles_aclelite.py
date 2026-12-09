@@ -190,12 +190,13 @@ def knockout(first, third_place=True):
     level = 0
     while len(previous) > 1:
         level += 1
+        if len(previous) == 2 and third_place:
+            # before the final: fl26swiss keeps the winner of the cup's last tie as champion
+            ties.append((level, loser(previous[0]), loser(previous[1])))
         current = []
         for i in range(0, len(previous), 2):
             current.append(len(ties))
             ties.append((level, winner(previous[i]), winner(previous[i + 1])))
-        if len(current) == 1 and third_place:
-            ties.append((level, loser(previous[0]), loser(previous[1])))
         names.append(ROUND_NAMES[len(current)])
         previous = current
     return ties, names
@@ -249,7 +250,7 @@ def world_cup_entrants(w, rid, tables):
     if rid == 785:
         return (hosts + qualifiers(tables[869], 869, 4) + qualifiers(tables[877], 877, 4)
                 + [winner(i, 870) for i in range(4)] + [winner(i, 875) for i in range(4)]
-                + [winner(i, 876) for i in range(4)] + [winner(2, 878), loser(2, 878)])
+                + [winner(i, 876) for i in range(4)] + [winner(3, 878), loser(3, 878)])
     return (hosts + qualifiers(tables[867], 867, 11) + qualifiers(tables[873], 873, 7)
             + qualifiers(tables[868], 868, 8) + qualifiers(tables[871], 871, 10)
             + qualifiers(tables[872], 872, 8) + qualifiers(tables[874], 874, 3))

@@ -26,9 +26,10 @@ python tools/fl27_clasificacion.py --root "D:\SP Football Life 2027 - copia (2)\
 Probado en simulación sobre el mundo y aplicado en una copia. Sin probar en partida: la plaza
 se reparte al cambiar de temporada.
 
-## Fallo detectado
+## Fallo corregido: el tercer puesto quedaba como campeón
 
-En los torneos con partido por el tercer puesto creados por `fl27_juveniles_aclelite.py` (y en
-los Sub-23 anteriores) ese partido es el último cruce, y el motor guarda como campeón al ganador
-del último cruce. La herramienta rechaza esas copas como vía. Se arregla poniendo la final al
-final de la línea.
+El motor guarda como campeón al ganador del último cruce, y 19 copas (juveniles y Sub-23)
+terminaban con el partido por el tercer puesto. `tools/fl27_fix_final_ultima.py` puso la final
+la última y actualizó 21 referencias; los 226 cuadros enfrentan a los mismos equipos que antes.
+Aplicado al mundo vivo (respaldo `D:\FL27-backupsinal-ultima-20261209-165513`).
+Si se reconstruye el mundo desde una versión anterior, hay que volver a ejecutarlo.
