@@ -9292,18 +9292,39 @@ def write_manifest(root, known=None, md5s=None):
     is still the file copied. Returns {rel: hash} of the pictures. md5s (a dict): {rel: (size,
     mtime, md5)} of the crests kits are drawn from, for the kits' check (lbservers.CREST_MD5)"""
     import hashlib
+    from concurrent.futures import ThreadPoolExecutor
+    import pcopy
     lines, hashes = [], {}
-    for rel in sorted(built_files(root) - {MANIFEST}):
+    rels = sorted(built_files(root) - {MANIFEST})
+    # 09.12.2026 (the profile of the GigaPack's Build: 17,293 pictures read one by one, 94 s -- the
+    # time Windows takes to open a file, see pcopy.py): the pictures not known are read a few at
+    # a time first; the manifest is written in the same order with the same hashes as before
+    def read(rel):
+        with open(os.path.join(root, rel), "rb") as f:
+            data = f.read()
+        return hashlib.sha1(data).hexdigest(), hashlib.md5(data).hexdigest()
+    stats, need = {}, []
+    for rel in rels:
         if picture(rel):
-            path, k = os.path.join(root, rel), (known or {}).get(rel)
-            st = stat_of(path)
+            k = (known or {}).get(rel)
+            stats[rel] = st = stat_of(os.path.join(root, rel))
             kit = md5s is not None and KIT_CREST.search(rel)
-            if k and st == k[:2] and (len(k) > 3 or not kit):
+            if not (k and st == k[:2] and (len(k) > 3 or not kit)):
+                need.append(rel)
+    if len(need) < pcopy.SMALL:
+        got = dict(zip(need, map(read, need)))
+    else:
+        with ThreadPoolExecutor(max_workers=pcopy.WORKERS) as ex:
+            got = dict(zip(need, ex.map(read, need)))
+    for rel in rels:
+        if picture(rel):
+            k = (known or {}).get(rel)
+            st = stats[rel]
+            kit = md5s is not None and KIT_CREST.search(rel)
+            if rel not in got:
                 hashes[rel], md5 = k[2], k[3] if len(k) > 3 else None
             else:
-                with open(path, "rb") as f:
-                    data = f.read()
-                hashes[rel], md5 = hashlib.sha1(data).hexdigest(), kit and hashlib.md5(data).hexdigest()
+                hashes[rel], md5 = got[rel][0], kit and got[rel][1]
             if kit:
                 md5s[rel] = st + (md5,)
             lines.append(rel + "\t" + hashes[rel])
