@@ -217,3 +217,10 @@ Backup: D:\FL27-backups\menu-regroup-20261209-123734.
 China Taipéi (AFC) y Sudán del Sur (CAF) son miembros FIFA: sus absolutos (81920 y 81921) ya estan en `nationals` Asia y
 África. Regla obligatoria nueva: la liga de un equipo de los grupos 6-9/13 cuyo equipo esta en `nationals` sale del grupo
 (slot 123). La seleccion queda solo en su continente; sus Sub siguen en Asia Sub y África Sub.
+
+### CONIFA por continentes (2026-12-09)
+
+CONIFA queda como CONIFA → 6 continentes → selecciones. Habia 14 selecciones fuera de las carpetas continentales del mundo
+(Cataluña, País Vasco, Somaliland, Aymara...). Se colocan con la tabla de zonas: `PRESENT_CL` de `conifa_expand.py` donde la
+tiene y, si no, la geografia (`CONIFA_CONT`). Es obligatorio: el script aborta si queda una seleccion CONIFA sin continente.
+Resultado: Europa 37, Asia 29, África 14, Sudamérica 6, Norteamérica 5, Oceanía 2.

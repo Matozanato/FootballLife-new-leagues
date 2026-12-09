@@ -47,6 +47,13 @@ SUB_CONT = {2: "Europa Sub", 3: "Asia Sub", 4: "Sudamérica Sub", 5: "África Su
 SUB_CONT_EN = {2: "Europe U", 3: "Asia U", 4: "South America U", 5: "Africa U",
                6: "North and Central America U", 7: "Oceania U"}
 FIXED_FIRST, FIXED_LAST = 6, 12
+CONIFA = 8
+# CONIFA selections the world files in no continent folder: their CONIFA zone (conifa_expand.PRESENT_CL
+# where it has them, geography otherwise)
+CONIFA_CONT = {"cataluna": "Europa", "pais vasco": "Europa", "galicia": "Europa", "bretana": "Europa",
+               "corcega": "Europa", "provenza": "Europa", "guernsey": "Europa", "abjasia": "Europa",
+               "chipre del norte": "Europa", "groenlandia": "Europa", "somaliland": "África",
+               "kabylie": "África", "cabilia": "África", "aymara": "Sudamérica", "turkestan oriental": "Asia"}
 FOLDER_GROUP = {"CONIFA": 8, "NOFIFA": 7, "WUFA": WUFA}
 SUB_NAME = re.compile(r"Sub-?\d+|U-?\d\d")
 CONT_FOLDER = re.compile(r"^(CONIFA|WUFA|NOFIFA) ")
@@ -245,6 +252,18 @@ def build(world, stable):
     for f in cont_menu:
         del universe[f]
     report.append("CONIFA/WUFA/NOFIFA: %d continent folder(s) -> menu countries, %d slot(s)" % (len(cont_menu), conv))
+    conifa_menu = {cnames[c].split("/")[0][len("CONIFA "):]: c for c in cont_menu.values()
+                   if cnames[c].startswith("CONIFA ")}
+    menu_ids = set(cont_menu.values())
+    placed = 0
+    for d in lg:
+        if grp.get(d["slot"]) == CONIFA and ctry.get(d["slot"]) not in menu_ids:
+            cont = CONIFA_CONT.get(norm(d["name"]).strip())
+            if cont in conifa_menu:
+                ctry[d["slot"]] = conifa_menu[cont]
+                member.pop(d["slot"], None)
+                placed += 1
+    report.append("CONIFA: %d selection(s) placed in their continent by the CONIFA zone table" % placed)
 
     # Selecciones Sub: one slot per country, under its continent
     sub_menu = {c: menu_country(SUB_CONT[c], SUB_CONT_EN[c]) for c in sorted(SUB_CONT)}
@@ -489,6 +508,8 @@ def build(world, stable):
             bad.append("%s: group %s, must be %s" % (d["name"], g, forced[d["id"]]))
         if g in (6, 7, 8, 9, SUB, WUFA) and d.get("clubs", 1) > 1:
             bad.append("%s: club league in selection group %d" % (d["name"], g))
+        if g == CONIFA and not cnames.get(ctry.get(d["slot"]), "").startswith("CONIFA "):
+            bad.append("%s: CONIFA selection without a continent" % d["name"])
         if d["slot"] == NO_SLOT and d["id"] not in fifa_rows:
             bad.append("%s: no slot" % d["name"])
     if bad:
