@@ -3458,7 +3458,7 @@
   "Youth league, players aged": "Omladinska liga, igrači od",
   "Ages": "Dob",
   "to": "do",
-  "an U19 league: 15 to 18. Build makes its squads that young, and at each New Year a player of the squad who is now too old is replaced in his place by a new young player. The parent club is not used yet: the old player leaves the game, he does not move to it": "liga U19: od 15 do 18. Build napravi tako mlade momčadi, a svake Nove godine igrača momčadi koji je postao prestar na njegovom mjestu zamijeni novi mladi igrač. Matični klub se još ne koristi: stari igrač odlazi iz igre, ne prelazi u njega",
+  "an U19 league: 15 to 18. Build makes its squads that young, and at each New Year a player of the squad who is now too old is replaced in his place by a new young player. The parent club is not used yet: the old player leaves the game, he does not move to it.": "liga U19: od 15 do 18. Gradnja napravi tako mlade momčadi, a svake Nove godine igrača momčadi koji je postao prestar na njegovom mjestu zamijeni novi mladi igrač. Matični klub se još ne koristi: stari igrač odlazi iz igre, ne prelazi u njega.",
   "Ages: the youngest cannot be older than the oldest.": "Dob: najmlađi ne može biti stariji od najstarijeg.",
   "The club's senior club, kept for later: today a player too old for the youth league is replaced by a new young player at New Year, not moved here. A club of your other leagues by name, or a club of the game by its team id; empty = none.": "Seniorski klub ovog kluba, za kasnije: zasad igrača prestarog za omladinsku ligu za Novu godinu zamijeni novi mladi igrač, ne prelazi ovamo. Klub iz tvojih drugih liga po imenu, ili klub iz igre po ID-u ekipe; prazno = nijedan.",
   "Parent club": "Matični klub",

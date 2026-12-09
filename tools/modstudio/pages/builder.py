@@ -2,7 +2,7 @@
 
 Every page edits app.project.recipe (modstudio/project.py); leaguebuilder.py does the work.
 """
-import csv, html, io, json, os, re
+import contextlib, csv, html, io, json, os, re
 from collections import Counter, defaultdict
 from shiboken6 import isValid
 
@@ -2169,7 +2169,7 @@ class LeagueDialog(Dialog):
             self.pyramid_note(_("an U19 league: 15 to 18. Build makes its squads that young, and at each New "
                                 "Year a player of the squad who is now too old is replaced in his place by a "
                                 "new young player. The parent club is not used yet: the old player leaves "
-                                "the game, he does not move to it")))
+                                "the game, he does not move to it.")))
         self.youth.toggled.connect(lambda on: (self.age_lo.setEnabled(on), self.age_hi.setEnabled(on)))
         self.age_lo.setEnabled(self.youth.isChecked())
         self.age_hi.setEnabled(self.youth.isChecked())
@@ -9280,11 +9280,12 @@ class Build(BuilderPage):
                                % r["world"])
         return r, self.project.base, self.app.game
 
-    def plan_bg(self, then, busy):
+    def plan_bg(self, then, busy, installing=False):
         """plan() and the NewLife clubs' ids pinned (pin_newlife) in a worker, then(pl) on the window's
         thread. B480 (16.11.2026): on the window's thread the GigaPack's plan stood it still 2.4 s
         after the Build click (lbplayers.check and newlife_tids under leaguebuilder.plan; the stall
-        recorder). The Build buttons are off meanwhile; a BuildError is said as before"""
+        recorder). The Build buttons are off meanwhile; a BuildError is said as before. installing: Build
+        and install, which puts the pack's modules in first -- the plan counts on their caps set (B613)"""
         def said(e):
             self.out.clear()
             self.say(_("error: %s") % tr(str(e)))
@@ -9307,12 +9308,13 @@ class Build(BuilderPage):
             if getattr(self.project, "_gen", 0) == gen[0] and self.project.recipe is args[0]:
                 return False
             back()
-            self.plan_bg(then, busy)
+            self.plan_bg(then, busy, installing)
             return True
 
         def job(_progress):
             try:
-                pl = plan_of(*args, src=src)
+                with (B.planning_install(args[2].folder) if installing else contextlib.nullcontext()):
+                    pl = plan_of(*args, src=src)
                 return pl, B.pin_newlife(args[0], args[1], pl)
             except B.BuildError as e:
                 return e
@@ -9329,7 +9331,7 @@ class Build(BuilderPage):
             if isinstance(r, LineageAsk):
                 said(r)
                 if self.ask_lineage(r.ask, self.project.recipe):
-                    self.plan_bg(then, busy)
+                    self.plan_bg(then, busy, installing)
                 return
             if isinstance(r, B.BuildError):
                 said(r)
@@ -9862,7 +9864,7 @@ class Build(BuilderPage):
             return
         if not self.cup_drafts_ready():
             return
-        self.plan_bg(self._build_all_planned, _("Getting the Build ready"))
+        self.plan_bg(self._build_all_planned, _("Getting the Build ready"), installing=True)
 
     def _build_all_planned(self, pl):
         if not can_write(self, self.app.game):

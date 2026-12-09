@@ -16,6 +16,13 @@ affected: it keeps the same set. (Thanks magronegro_)
 
 ## Fixed
 
+- **Build and install works on a game without Mod Studio's modules.** On a fresh game (or one with the
+  modules of an older Mod Studio), Build and install of a world built before on the high league ids
+  stopped at once: "... on regulation ids 920..1022, which the caps set in this game does not date --
+  Install the modules of this Mod Studio, then Build again", though that button installs the modules
+  first. Its plan now counts on the modules it is about to install. A plain Build still asks for
+  Install the modules first, as before.
+
 - **Install's end check warns about an Edit save older than the world.** A player's new clubs showed dummy players in the game: the Edit save in the game's save folder was made before the world was built and still had the old squads, and moving it aside fixed it. After Install, the check now says so when the Edit save is older than the world's tables, and says which files to move out of the save folder (Build finished already warned after a Build). *Unit-tested; not yet checked through the exe.*
 - **A Build of a world shared before keeps the clubs of the game in its continental cups, so careers of it go on.** GigaPack 1.0 made editable and built again said "3 entry ids of GigaPack 1.0 hold another club now" and Install offered its careers Replace: since 0.5.0 beta 2 the AFC Champions League Two takes J1's (and China's and Saudi Arabia's) 4th, not the 5th, and no J1 club plays the AFC Challenge League, so three places got another club. Such a place now keeps the club of the game the version before had there, and the log says which. A club of the game moved to another league, or a club of your world, gives its place up as before. Build finished's "Before you play" now says a career saved before goes on when the Build kept the world's competitions where they were (it said to start a new career after every whole Build). *Checked through the exe on the old test PC: GigaPack 1.0 made editable, a whole Build, no Replace; a GigaPack 1.0 career loaded, saved and loaded again after a restart. The AFC cups in that career were not played.*
 

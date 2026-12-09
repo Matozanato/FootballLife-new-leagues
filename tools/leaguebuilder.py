@@ -570,12 +570,14 @@ def old_set_careers(game, root):
     return out
 
 
-def cid_wide(game):
+def cid_wide(game, installing=False):
     """the game's caps set reads the competition id's high byte (patchset.py step cidwide,
     tools/cidwide.py): the fl26caps.lua in its Sider modules has it, and so does the copy Install
     modules would put there from the pack, when there is a pack -- a Build installs that one, and
     a world with ids past 255 under a set without the step mixes them with id - 256 * k.
-    FL26_CIDWIDE=1 says yes without looking (research builds and tests, like FL26_LOW_CIDS)"""
+    FL26_CIDWIDE=1 says yes without looking (research builds and tests, like FL26_LOW_CIDS).
+    installing: Build and install puts the pack's set in before it builds (B613), so only that one
+    counts (the one in the game when there is no pack)"""
     if os.environ.get("FL26_CIDWIDE") == "1":
         return True
     try:
@@ -584,7 +586,8 @@ def cid_wide(game):
         return False
     sets = [caps_set(os.path.join(mods, "fl26caps.lua"))]
     try:
-        sets.append(caps_set(shipped_source(os.path.join(pack_dir(), "modules"), "fl26caps.lua", game)))
+        shipped = caps_set(shipped_source(os.path.join(pack_dir(), "modules"), "fl26caps.lua", game))
+        sets = [shipped] if installing else sets + [shipped]
     except (BuildError, OSError):
         pass
     return all(s and re.search(r"-cidwide(?=[-.]|$)", s) for s in sets)    # a later step may follow (-regions)
@@ -615,9 +618,10 @@ def dates_top_band(path):
                                for r in fl26world.TOP_BAND)
 
 
-def top_band(game):
+def top_band(game, installing=False):
     """the game's caps set dates the top band: its fl26caps.lua does, and so does the copy Install
-    modules would put there from the pack, when there is a pack (as cid_wide)"""
+    modules would put there from the pack, when there is a pack (as cid_wide). installing: only the
+    pack's copy, which Build and install puts in first (B613)"""
     if os.environ.get("FL26_TOPBAND") == "1":
         return True
     try:
@@ -626,10 +630,29 @@ def top_band(game):
         return False
     paths = [os.path.join(mods, "fl26caps.lua")]
     try:
-        paths.append(shipped_source(os.path.join(pack_dir(), "modules"), "fl26caps.lua", game))
+        shipped = shipped_source(os.path.join(pack_dir(), "modules"), "fl26caps.lua", game)
+        paths = [shipped] if installing else paths + [shipped]
     except (BuildError, OSError):
         pass
     return all(dates_top_band(p) for p in paths)
+
+
+@contextlib.contextmanager
+def planning_install(game):
+    """the plan of Build and install, made before its Install the modules: the top band and the wide
+    competition ids as the pack's caps set will have them (B613, rig kb6 09.12.2026: on a game without
+    Mod Studio's modules, Build and install of a world built on 920..1022 stopped with "Install the
+    modules of this Mod Studio, then Build again", though that button installs them first). The
+    install reads the game again at its end (use_game); this puts back what was here before"""
+    global TOP_BAND
+    was = TOP_BAND, M.CID_WIDE
+    TOP_BAND = bool(game) and top_band(game, installing=True)
+    W.set_cid_wide(bool(game) and cid_wide(game, installing=True))
+    try:
+        yield
+    finally:
+        TOP_BAND = was[0]
+        W.set_cid_wide(was[1])
 
 
 SLOTS_SUMMARY = re.compile(r"competition slots 123 -> (\d+)")
