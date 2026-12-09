@@ -126,3 +126,11 @@ con fila >= 16384 al sincronizar eliminatorias.
 
 Volver atrás: tablas y fl26world.txt de `D:\FL27-backups\ligas-newlife-20261209-170144`;
 `sider.ini` y `fl26join.dll` de `D:\FL27-backups\teamrows-20261209-170132`.
+
+## Patron completado en DLL propias (09/12, 17:35)
+
+- fl26swiss.c: team_array ya no devuelve 0 con mas de 0x3fff equipos (tope 0x10000); canon_club compara (v & 0x3fff) == (i & 0x3fff); real_club sondea fila, fila+16384... como fl26teamrows. Sin esto, en carrera no reconocia clubes con fila >= 16384 al sincronizar eliminatorias.
+- fl26match.c: user_club/has_club/clubs() comparan el handle completo (id<<14|fila) en vez de la fila de 14 bits (colisionaban equipos con la misma fila modulo 16384); centinela 0xFFFFFFFF.
+- fl26chain.c y fl26clubs.c verificados: trabajan por id (handle >> 14), no por fila; sin cambio. El centinela de relleno de clubs (0x3ffff) solo colisionaria con el equipo id 15 en la fila 16383 (el id 15 esta en la fila 15).
+- Rellenos en 16381-16383: NO movidos todavia. Con teamrows sondeando, los equipos reales en esas filas (Chrudim, Horni Redice, Hradec Kralove B) son encontrables; moverlos obliga a reempaquetar todas las referencias (CompetitionEntry, PlayerAssignment, etc.). Pendiente solo si el congelamiento persiste tras estos parches.
+- Verificado: DLLs recompiladas (zig 0.16.0) e instaladas con respaldo en D:\FL27-backups\teamrows-pattern-20261209-173533; arranque con FL 2027 start.exe vivo >150 s, 0 Application Error, teamrows cap 24000, swiss/match OK. Sin probar: menus/copas en uso y carrera (crear/guardar/cargar).
