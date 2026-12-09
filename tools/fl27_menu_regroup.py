@@ -53,6 +53,28 @@ CONT_FOLDER = re.compile(r"^(CONIFA|WUFA|NOFIFA) ")
 STOP = {"de", "del", "la", "el", "y", "the", "of"}
 
 
+ES = {"Chinese Taipei": "China Taipéi", "South Sudan": "Sudán del Sur", "Irish Travellers": "Nómadas Irlandeses",
+      "Kashmir": "Cachemira", "Khalistan FA": "Jalistán", "Palestine Refugees Football Initiative": "Refugiados Palestinos",
+      "Punjab": "Panyab", "East Turkestan": "Turkestán del Este", "Koreans in Japan": "Coreanos en Japón",
+      "Lazistan": "Lazistán", "Pakistan All Stars": "Pakistán All Stars", "Aramean People": "Pueblo Arameo",
+      "Lezgian People": "Pueblo Lezguino", "Rohingya People": "Pueblo Rohinyá", "Kabylia": "Cabilia",
+      "Barotseland": "Barotselandia", "Alberta Indigenous Sports Council": "Consejo Indígena de Alberta",
+      "Guna People": "Pueblo Guna", "Argentinian Armenian Community": "Comunidad Armenia de Argentina",
+      "Kurdistan": "Kurdistán", "Tibet": "Tíbet", "Romani": "Romaní", "REGIONALES Europa": "Regionales Europa",
+      "NOFIFA Europa": "No-FIFA Europa", "NOFIFA Oceanía": "No-FIFA Oceanía"}
+ES_PREFIX = (("Classic Clubs ", "Clubes Clásicos "), ("Classic Country ", "Selecciones Clásicas "),
+             ("Classic Brands ", "Marcas Clásicas "))
+
+
+def spanish(name):
+    """the Spanish name the menus show: the ES table, then the Classics' prefixes"""
+    name = ES.get(name, name)
+    for en, es in ES_PREFIX:
+        if name.startswith(en):
+            return es + name[len(en):]
+    return name
+
+
 def norm(s):
     s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode().lower()
     return re.sub(r"[^a-z0-9 ]", " ", s)
@@ -212,7 +234,7 @@ def build(world, stable):
     cont_menu = {}
     for f, (par, cid, nm) in sorted(universe.items()):
         if CONT_FOLDER.match(nm):
-            cont_menu[f] = menu_country(nm, nm)
+            cont_menu[f] = menu_country(spanish(nm), nm)
     conv = 0
     for s, f in list(member.items()):
         if f in cont_menu:
@@ -423,6 +445,22 @@ def build(world, stable):
                 lost += 1
         nat_lines.append("nationals slot=%s teams=%s name=%s" % (m[1], ",".join(map(str, ids)), m[3]))
         report.append("nationals %s: %d teams (%d by country, %d not found)" % (m[3], len(ids), swapped, lost))
+
+    # everything the menus show in Spanish
+    es_n = 0
+    for d in lg:
+        nm = spanish(d["name"])
+        if nm != d["name"]:
+            d["name"] = nm
+            es_n += 1
+    for c, v in list(cnames.items()):
+        parts = v.split("/")
+        es = spanish(parts[0])
+        cnames[c] = "/".join([es] + (parts[1:] or [parts[0]]))
+    for f, v in universe.items():
+        v[2] = spanish(v[2])
+    slotname.update({k: spanish(v) for k, v in slotname.items()})
+    report.append("Spanish: %d league name(s) translated" % es_n)
 
     # check: mandatory groups held, selections and clubs where they belong
     bad = []
