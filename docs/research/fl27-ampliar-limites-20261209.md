@@ -85,3 +85,31 @@ no fallaba, pero el juego se congelaba al usarlo. El mundo se restauró desde
 
 Los generadores quedan en `tools/fl27_ligas_newlife.py` (`--generic` para las inventadas). **No ejecutar
 con --apply hasta ampliar el tope de equipos a 15 bits** o liberar equipos.
+
+## Cómo pasar de 16.380 equipos sin ensanchar el número (09/12, análisis estático de FL_2027.exe)
+
+El valor de un club es `id << 14 | fila`. La carga de Team.bin escribe `id << 14` (0x1414f5a66,
+guardado en 0x1414f5a86); la fila se rellena después. El id ya identifica al club, así que las filas
+pueden repetirse módulo 16.384 siempre que quien busca compruebe el id. No hace falta cambiar el
+formato (el inventario de 15 bits toca miles de instrucciones).
+
+Sitios que convierten la fila en posición del array de equipos:
+
+| Dirección | Qué hace | Con filas >= 16.384 | Cambio propuesto |
+|---|---|---|---|
+| 0x1414b8520 | búsqueda binaria por (fila, id); un solo llamador (0x1414b8230) | el array deja de estar ordenado y no encuentra clubes | probar `fila`, `fila + 16384`; si no, recorrido lineal |
+| 0x1414bb5d4 (en 0x1414bb580, 964 llamadas) | modo 2: `array[fila]` sin mirar el id | devuelve otro club | comprobar el id; si no coincide, `fila + 16384` |
+| 0x1414bcae5 (en 0x1414bca80, 188 llamadas) | modo 2: `array[fila]` y comprueba el id | devuelve nulo | igual |
+
+Los otros `imul 0x690` con máscara cercana (0x140ddd9dc, 0x14151845a, 0x14157e361) recorren con contador
+y comparan el valor entero: no cambian.
+
+Pendiente además:
+- Filas cuyos 14 bits bajos son 0x3FFD-0x3FFF están reservadas: poner equipos de relleno en 16381-16383 y 32765-32767.
+- DLL propios que suponen `fila == posición`: fl26join.c (`canon_listed`, sale si hay más de 0x3fff equipos),
+  fl26swiss.c (`real_club`, `canon_club`); revisar fl26chain.c, fl26clubs.c y fl26match.c.
+- El tope de 0x2ee en modo 2 lo cambian los parches de capacidad; comprobar con qué valor queda.
+- Tablas por club con otro tamaño de registro indexadas por fila: el escaneo no halló ninguna, pero no
+  sigue la fila a través de llamadas.
+- Nada de esto está probado en el juego. Que la búsqueda binaria rota explique el congelamiento es una
+  deducción, no una medición.
