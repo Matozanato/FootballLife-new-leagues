@@ -715,11 +715,17 @@ def best_eleven(rows, lineup=None):
         return seen[k]
     for i, pos in enumerate(places):
         later = places[i + 1:]
+        # 09.12.2026 (the GigaPack's Build: 3.9 million sums over the squad, 36 s): the places
+        # left and the players left by position, counted once a place; ids_n takes r himself out
+        # (every copy of him, as `x is not r` did)
+        later_n = collections.Counter(later)
+        regs = collections.Counter(x.get("Registered Position") for x in left)
+        ids_n = collections.Counter(id(x) for x in left)
 
         def needed(r):
             """taking r for this place would leave a later place of his own position short"""
             reg = r.get("Registered Position")
-            return later.count(reg) > sum(1 for x in left if x is not r and x.get("Registered Position") == reg)
+            return later_n[reg] > regs[reg] - ids_n[id(r)]
 
         def score(r):
             rating = int(r.get(pos, "0") or 0) if str(r.get(pos, "")).isdigit() else 0
