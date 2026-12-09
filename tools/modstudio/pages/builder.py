@@ -6479,7 +6479,7 @@ class NewLeagues(BuilderPage):
         self.action("Add league", self.add, "primary")
         self.action("Add lower tier", self.add_lower, tip="A new league one division below the selected one: "
                     "same country, clubs and format, with promotion and relegation between the two")
-        self.action("Edit", self.edit)
+        self.action("Edit", lambda: self.edit())     # clicked() hands in a bool (D2 09.12.: "'bool' object is not callable")
         self.action("Remove", self.remove, "danger", tip="Several leagues at once: Ctrl+click or Shift+click "
                     "them (Ctrl+A for all), then Remove or the Delete key")
         self.action("Pre-season cups", self.preseason, tip="Friendly knockouts of 4 or 8 invited clubs in "
@@ -6711,6 +6711,8 @@ class NewLeagues(BuilderPage):
         return False
 
     def edit(self, visible_order=None, select=None):
+        if not callable(visible_order):     # a signal's bool, never an order
+            visible_order = select = None
         i = self.selected()
         section = None
         while i is not None:
