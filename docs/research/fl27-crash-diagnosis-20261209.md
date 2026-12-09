@@ -164,3 +164,29 @@ simbolos con `.exr`; y muestras `cdb -pv` que fallaban a mitad de comando y deja
 Suspend+1). Regla: en -pv, solo comandos que no puedan fallar, y comprobar `~0` Suspend: 1 despues.
 
 Arreglo propuesto: GpuPreference=2 para FL_2027.exe y "FL 2027 start.exe" de copia (2) (y pruebas).
+
+## Menu de Select Team clasificado como el PR estable (2026-12-09)
+
+Sintoma: el mundo fusionado cargaba, pero Select Team salia como una lista plana; Brasil, Argentina,
+Peru, Mexico, la Federacion espanola y otros no aparecian.
+
+Causas:
+- 732 ligas de clubes estaban en el slot 123 (sin fila en Select Team). Libres en 0..2047 habia 641 slots: faltaban 91.
+- `fl26confgroups` instalado era el antiguo (6 grupos). El estable tiene 13; WUFA iba mezclado con Classics en el grupo 12.
+- Faltaban las lineas `nationals`. `confnames` estaba roto (la entrada 1 era "Afganistán Sub-15"). Habia dos pares
+  `confsub`/`confsubnames` con ids de carpeta repetidos y 284 entradas en el slot 123.
+
+Arreglo (`tools/fl27_menu_regroup.py`, solo toca fl26world.txt):
+- Selecciones Sub: las cuatro ligas Sub de un pais comparten un slot, que se nombra con la linea nueva
+  `slotname <slot> <nombre>`. El arbol queda Selecciones Sub > 6 continentes (paises de menu 480+) > pais > Sub-15/17/20/23.
+  Libera 613 slots. fl26comptab admite slots compartidos por ligas de un mismo pais.
+  Los slots 850-852 se evitan, porque fl26clubs los sirve desde una regulacion fija.
+- Las 732 ligas reciben slot dentro de su confederacion y pais, ordenadas por nivel.
+- Carpetas: un solo par con ids distintos. Cada liga va a su carpeta del estable 1806 o, si no, a la carpeta de su pais
+  cuyos nombres de ruta contiene enteros (Brasil > Estatales > Campeonato X, Paraguay > Pre Copa > departamento).
+- Las carpetas continentales de CONIFA, WUFA y NOFIFA pasan a ser paises de menu de su grupo.
+  WUFA es el grupo 13: fl26confgroups.c con NG 14, compilado con zig 0.16.
+- Los nombres de seleccion en mayusculas toman la grafia del estable. `confnames` se rehace desde el estable cuando el pais
+  coincide. `nationals` son los del estable con los ids del fusionado; se cambian por pais (fid) 58 selecciones que faltaban.
+
+Backups: D:\FL27-backups\menu-regroup-20261209-122353 (mundo original y modulo anterior) y menu-regroup-20261209-122520.
