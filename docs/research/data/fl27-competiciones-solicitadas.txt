@@ -1,0 +1,197 @@
+# OFC
+Cook Islands|Cook Islands Round Cup|1
+Fiji|Fiji Senior League|2
+Kiribati|Kiribati National Championship|1
+New Caledonia|Promotion d'Honneur - Grande Terre|2
+New Caledonia|Promotion d'Honneur - Groupe Nord|2
+New Caledonia|Promotion d'Honneur - Groupe Sud (Poule A)|2
+New Caledonia|Promotion d'Honneur - Groupe Sud (Poule B)|2
+New Zealand|Southern League|3
+Papua New Guinea|Papua New Guinea Premier Soccer League|1
+Samoa|Upolu First Division|2
+Solomon Islands|HFA Super League|2
+Tahiti|Ligue 2|2
+Tahiti|Ligue 2 Moorea|3
+Tahiti|Ligue 2 Raiatea|3
+Tonga|Tonga Major League|1
+Tonga|Tonga Division 1|2
+Tuvalu|NPF League|1
+# CONCACAF
+Bahamas|BFA Senior League|1
+Bermuda|Cingular Wireless Premier Division|1
+Bonaire|Liga FFB|1
+British Virgin Islands|BVIFA National Football League|1
+Canada|Alberta Premier League|2
+Canada|British Columbia Premier League|2
+Canada|Ontario Premier League|2
+Canada|Prairies Premier League|2
+Canada|LS Pro|2
+Canada|Ontario Premier League 1|3
+Canada|Ligue1 Québec|3
+Cayman Islands|Cayman Islands Premier League|1
+Costa Rica|Liga Transcomer|2
+Cuba|Liga Nacional de Cuba|1
+El Salvador|Liga de Ascenso de El Salvador|2
+French Guiana|French Guiana Régional 1|1
+Guadeloupe|Guadeloupe Division of Honour|1
+Guatemala|Liga Primera Gana777|2
+Guatemala|Liga de Fútbol Segunda División|3
+Martinique|Martinique Championnat National|1
+Mexico|Premier A|4
+Mexico|Premier B|5
+Montserrat|Montserrat Championship|1
+Nicaragua|Segunda División de Nicaragua|2
+Panama|Liga Prom Tigo|2
+Panama|Liga de Fútbol Nacional Este|3
+Panama|Liga de Fútbol Nacional Oeste|3
+Saint Martin|Saint-Martin Senior League|1
+Sint Maarten|Sint Maarten Premier League|1
+Turks and Caicos Islands|Provo Premier League|1
+United States|MLS Next Pro East|3
+United States|MLS Next Pro West|3
+United States|USL League One|3
+US Virgin Islands|USVISF Premier League|1
+# CAF
+Algeria|Algerian League 2 Centre-West|2
+Algeria|Algerian League 2 Centre-East|2
+Angola|Segundona|2
+Cameroon|Elite Two|2
+Congo DR|Lina Foot Ligue 2 West|2
+Congo DR|Lina Foot Ligue 2 East|2
+Congo DR|Lina Foot Ligue 2 Center-South|2
+Cote d'Ivoire|Ligue 2 Poule A|2
+Cote d'Ivoire|Ligue 2 Poule B|2
+Djibouti|Djibouti Premier League|1
+Djibouti|Djibouti Division 2|2
+Eritrea|Eritrean Premier League|1
+Ethiopia|Ethiopian Higher League Group A|2
+Ethiopia|Ethiopian Higher League Group B|2
+Ethiopia|Ethiopian Higher League Group C|2
+Gambia|GFA League Second Division|2
+Kenya|Kenyan National Super League|2
+Kenya|FKF Division One Zone A|3
+Kenya|FKF Division One Zone B|3
+Réunion|Championnat de La Réunion de football|1
+Tanzania|NBC Championship League|2
+Tanzania|Ligi Daraja La Pili|3
+Uganda|FUFA Big League|2
+# AFC
+Afghanistan|Roshan Afghan Premier League|1
+Australia|Australian Championship|2
+Bahrain|Bahraini Second Division|2
+Bangladesh|Bangladesh Championship League|2
+Bangladesh|Dhaka Senior Division League|3
+Bangladesh|Dhaka Second Division League|4
+Bangladesh|Dhaka Third Division League|5
+Cambodia|Cambodian League 2|2
+China|China League Two|3
+China|Chinese Champions League Group A|4
+China|Chinese Champions League Group B|4
+China|Chinese Champions League Group C|4
+Chinese Taipei|Taiwan Second Division Football League|2
+Guam|Guam Soccer League|1
+Hong Kong|Hong Kong First Division|2
+Hong Kong|Hong Kong Second Division League|3
+Hong Kong|Hong Kong Third Division League|4
+India|I-League 2|3
+India|I-League 3|4
+Indonesia|Liga Nusantara Group A|3
+Indonesia|Liga Nusantara Group B|3
+Indonesia|Liga Nusantara Group C|3
+Iran|Iran League 2 Group 1|3
+Iran|Iran League 2 Group 2|3
+Iran|Iran League 3 Group 1|4
+Iran|Iran League 2 Group 2|4
+Iran|Iran League 2 Group 3|4
+Iraq|Iraqi First Division League Group 1|3
+Iraq|Iraqi First Division League Group 2|3
+Japan|Japan Football League|4
+Jordan|Jordanian First Division League|2
+Jordan|Jordanian Second Division League|3
+Kuwait|Kuwaiti Division One|2
+Kyrgyzstan|Kyrgyz First League|2
+Laos|Lao League 2|2
+Lebanon|Lebanese Third Division|3
+Macau|Campeonato da 2ª Divisão do Futebol|2
+Maldives|FAM Second Division|2
+Mongolia|Mongolian First League|2
+Myanmar|M League 2|2
+Nepal|Martyr's Memorial A-Division League|2
+Nepal|Martyr's Memorial B-Division League|3
+Nepal|Martyr's Memorial C-Division League|4
+Northern Mariana Islands|Marianas Soccer League 1|1
+Northern Mariana Islands|Marianas Soccer League 2|2
+Oman|Oman First Division League|2
+Singapore|SFL Division 1|2
+Singapore|SFL Division 2|3
+Singapore|Island Wide League|4
+South Korea|K3 League|3
+South Korea|K4 Leauge|4
+Sri Lanka|Sri Lanka Super League|1
+Sri Lanka|Sri Lanka Champions League|2
+Syria|Syrian First Division|2
+Tajikistan|Tajikistan First League|2
+United Arab Emirates|UAE Second Division League|3
+United Arab Emirates|UAE Third Division League|4
+Uzbekistan|Uzbekistan First League|3
+Vietnam|Vietnamese Second Division|3
+Vietnam|Vietnamese Third Division|4
+Yemen|Yemeni Second Division|2
+# CONMEBOL
+Argentina|Primera C Metropolitana|4
+Argentina|Torneo Promocional Amateur|5
+Paraguay|Primera División C|4
+Perú|Liga 3|3
+Uruguay|Primera División Amateur|3
+Uruguay|Liga Metropolitana Amateur|4
+Venezuela|Liga FUTVE 3|3
+# UEFA
+Albania|Kategoria e Dytë A|3
+Albania|Kategoria e Dytë B|3
+Albania|Kategoria e Tretë|4
+Andorra|Lliga Grup Pirineu|2
+Azerbaijan|I Liqa|2
+Azerbaijan|II Liqa|3
+Belgium|Flemish Division 2 VV A|4
+Belgium|Flemish Division 2 VV B|4
+Belgium|Walloon Division 2 FFA|4
+Cyprus|Cypriot Third Division|3
+Cyprus|STOK Elite Division|4
+Denmark|3. division|4
+Estonia|Esiliiga|2
+Estonia|Esiliiga B|3
+Faroe Islands|1. division men|2
+Faroe Islands|2. division men|3
+Faroe Islands|3. division men|4
+Finland|Ykkösliiga|2
+Finland|Ykkönen|3
+Georgia|Erovnuli Liga 2|2
+Georgia|Liga 3|3
+Georgia|Liga 4|4
+Iceland|2. deild karla|3
+Iceland|3. deild karla|4
+Iceland|4. deild karla|5
+Ireland|FAI National League|3
+Kazakhstan|Kazakhstan Second League|3
+Kosovo|Liga e Dytë|3
+Latvia|LVBET Līga|2
+Moldova|Liga 1|2
+Moldova|Liga 2|3
+Montenegro|2. CFL|2
+Netherlands|Derde Divisie A|4
+Netherlands|Derde Divisie B|4
+North Macedonia|2. MFL|2
+North Macedonia|3. MFL|3
+Northern Ireland|NCL Premier|3
+Portugal|Campeonato de Portugal - Serie A|4
+Portugal|Campeonato de Portugal - Serie B|4
+Portugal|Campeonato de Portugal - Serie C|4
+Portugal|Campeonato de Portugal - Serie D|4
+Spain|Segunda Federación Grupo 1|4
+Spain|Segunda Federación Grupo 2|4
+Spain|Segunda Federación Grupo 3|4
+Spain|Segunda Federación Grupo 4|4
+Spain|Segunda Federación Grupo 5|4
+Sweden|Ettan norra|3
+Ukraine|Ukrainian Second League A|3
+Ukraine|Ukrainian Second League B|3

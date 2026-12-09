@@ -1,0 +1,426 @@
+# UEFA
+Albania
+- Kategoria e Dytë A (3rd)
+- Kategoria e Dytë B (3rd)
+- Kategoria e Tretë (4th)
+Andorra
+- Lliga Grup Pirineu (2nd)
+Azerbaijan
+- I Liqa (2nd)
+- II Liqa (3rd)
+Belgium
+- Flemish Division 2 VV A (4th)
+- Flemish Division 2 VV B (4th)
+- Walloon Division 2 FFA (4th)
+Bulgaria
+- Treta Liga (North-East) (3rd)
+- Treta Liga (South-East) (3rd)
+- Treta Liga (North-West) (3rd)
+- Treta Liga (South-West) (3rd)
+Cyprus
+- Cypriot Third Division (3rd)
+- STOK Elite Division (4th)
+Czech Republic
+- 3rd Bohemian Football League A (3rd)
+- 3rd Bohemian Football League B (3rd)
+- Moravian-Silesian Football League (3rd)
+Denmark
+- 3. division (4th)
+Estonia
+- Esiliiga (2nd)
+- Esiliiga B (3rd)
+Faroe Islands
+- 1. division men (2nd)
+- 2. division men (3rd)
+- 3. division men (4th)
+Finland
+- Ykkösliiga (2nd)
+- Ykkönen (3rd)
+Georgia
+- Erovnuli Liga 2 (2nd)
+- Liga 3 (3rd)
+- Liga 4 (4th)
+Greece
+- Gamma Ethniki - Group 1 (3rd)
+- Gamma Ethniki - Group 2 (3rd)
+- Gamma Ethniki - Group 3 (3rd)
+- Gamma Ethniki - Group 4 (3rd)
+- Gamma Ethniki - Group 5 (3rd)
+- Gamma Ethniki - Group 6 (3rd)
+- Gamma Ethniki - Group 7 (3rd)
+- Gamma Ethniki - Group 8 (3rd)
+- Gamma Ethniki - Group 9 (3rd)
+- Gamma Ethniki - Group 10 (3rd)
+- Gamma Ethniki - Group 11 (3rd)
+Iceland
+- 2. deild karla (3rd)
+- 3. deild karla (4th)
+- 4. deild karla (5th)
+Ireland
+- FAI National League (3rd)
+Israel
+- Liga Alef North (3rd)
+- Liga Alef South (3rd)
+- Liga Bet North A (4th)
+- Liga Bet North B (4th)
+- Liga Bet South A (4th)
+- Liga Bet South B (4th)
+Kazakhstan
+- Kazakhstan Second League (3rd)
+Kosovo
+- Liga e Dytë (3rd)
+Latvia
+- LVBET Līga (2nd)
+Moldova
+- Liga 1 (2nd)
+- Liga 2 (3rd)
+Montenegro
+- Druga crnogorska liga (2nd)
+- Treća crnogorska liga - North (3rd)
+- Treća crnogorska liga - Center (3rd)
+- Treća crnogorska liga - South (3rd)
+Netherlands
+- Derde Divisie A (4th)
+- Derde Divisie B (4th)
+North Macedonia
+- 2. MFL (2nd)
+- 3. MFL - Region 1 (3rd)
+- 3. MFL - Region 2 (3rd)
+- 3. MFL - Region 3 (3rd)
+- 3. MFL - Region 4 (3rd)
+- 3. MFL - Region 5 (3rd)
+- 3. MFL - Region 6 (3rd)
+Northern Ireland
+- NCL Premier (3rd)
+Poland
+- III liga - Group I (4th)
+- III liga - Group II (4th)
+- III liga - Group III (4th)
+- III liga - Group IV (4th)
+Portugal
+- Campeonato de Portugal - Serie A (4th)
+- Campeonato de Portugal - Serie B (4th)
+- Campeonato de Portugal - Serie C (4th)
+- Campeonato de Portugal - Serie D (4th)
+Romania
+- Liga III - Series I (3rd)
+- Liga III - Series II (3rd)
+- Liga III - Series III (3rd)
+- Liga III - Series IV (3rd)
+- Liga III - Series V (3rd)
+- Liga III - Series VI (3rd)
+- Liga III - Series VII (3rd)
+- Liga III - Series VIII (3rd)
+Russia
+- Russian Second League Division A (3rd)
+- Russian Second League Division B1 (3rd)
+- Russian Second League Division B2 (3rd)
+Scotland
+- Highland Football League (5th)
+- Lowland League East (5th)
+- Lowland League West (5th)
+Slovakia
+- III. Liga Západ (3rd)
+- III. Liga Stred (3rd)
+- III. Liga Východ (3rd)
+Slovenia
+- 3. SNL (3rd)
+Sweden
+- Ettan Norra (3rd)
+- Ettan Södra (3rd)
+Ukraine
+- Ukrainian Second League A (3rd)
+- Ukrainian Second League B (3rd)
+Wales
+- Ardal Leagues NE (3rd)
+- Ardal Leagues NW (3rd)
+- Ardal Leagues SE (3rd)
+- Ardal Leagues SW (3rd)
+# AFC
+Afghanistan
+- Afghanistan Champions League (1st)
+Australia
+- Australian Championship (2nd)
+- NPL Capital (3rd)
+- NPL NSW (3rd)
+- Football NSW League 1 (4th)
+- Football NSW League 2 (5th)
+- NPL NNSW (3rd)
+- Northern League One (4th)
+- Zone Football League 1 (5th)
+- Zone Football League 2 (6th)
+- Zone Football League 3 (7th)
+- NPL Queensland (3rd)
+- Football Queensland Premier League (4th)
+- Football Queensland Premier League 2 (5th)
+- NPL South (3rd)
+- State League South Australia 1 (4th)
+- State League South Australia 2 (5th)
+- NPL Tasmania (3rd)
+- NPL Victoria (3rd)
+- Victorian Premier League 1 (4th)
+- Victorian Premier League 2 (5th)
+- NPL West (3rd)
+- Football West State League 1 (4th)
+- Football West State League 2 (5th)
+Bahrain
+- Bahraini Second Division (2nd)
+Bangladesh
+- Bangladesh Championship League (2nd)
+- Dhaka Senior Division League (3rd)
+- Dhaka Second Division League (4th)
+- Dhaka Third Division League (5th)
+Cambodia
+- Cambodian League 2 (2nd)
+China
+- China League Two (3rd)
+- Chinese Champions League Group A (4th)
+- Chinese Champions League Group B (4th)
+- Chinese Champions League Group C (4th)
+- Chinese Champions League Group D (4th)
+Chinese Taipei
+- Taiwan Football Challenge League (2nd)
+Guam
+- Guam Soccer League (1st)
+Hong Kong
+- Hong Kong First Division (2nd)
+- Hong Kong Second Division League (3rd)
+- Hong Kong Third Division League (4th)
+India
+- I-League 2 (3rd)
+- I-League 3 (4th)
+- CFL Premier Division Group 1 (5th)
+- CFL Premier Division Group 2 (5th)
+- J&K Premier Football League (5th)
+- Karnataka Super Division (5th)
+- FAO Diamond League (5th)
+- Maharashtra State League (5th)
+- Indrajit Namchoom Arunachal League (5th)
+- Telugu Super League (5th)
+Indonesia
+- Liga Nusantara Group A (3rd)
+- Liga Nusantara Group B (3rd)
+- Liga Nusantara Group C (3rd)
+Iran
+- Iran League 2 Group 1 (3rd)
+- Iran League 2 Group 2 (3rd)
+- Iran League 3 Group 1 (4th)
+- Iran League 3 Group 2 (4th)
+- Iran League 3 Group 3 (4th)
+Iraq
+- Iraqi First Division League Group 1 (3rd)
+- Iraqi First Division League Group 2 (3rd)
+Japan
+- Japan Football League (4th)
+- Hokkaido Soccer League (5th)
+- Tohoku Soccer League 1 (5th)
+- Tohoku Soccer League 2 (6th)
+- Kanto Soccer League 1 (5th)
+- Kanto Soccer League 2 (6th)
+- Hokushinetsu Football League 1 (5th)
+- Hokushinetsu Football League 2 (6th)
+- Tokai Adult Soccer League 1 (5th)
+- Tokai Adult Soccer League 2 (6th)
+- Kansai Adult Soccer League 1 (5th)
+- Kansai Adult Soccer League 2 (6th)
+- Chugoku Soccer League (5th)
+- Shikoku Soccer League (5th)
+- Kyushu Soccer League (5th)
+Jordan
+- Jordanian First Division League (2nd)
+- Jordanian Second Division League (3rd)
+Kuwait
+- Kuwaiti Division One (2nd)
+Kyrgyzstan
+- Kyrgyz First League (2nd)
+Laos
+- Lao League 2 (2nd)
+Lebanon
+- Lebanese Third Division (3rd)
+Macau
+- Campeonato da 2ª Divisão do Futebol (2nd)
+Maldives
+- FAM Second Division (2nd)
+Mongolia
+- Mongolian First League (2nd)
+Myanmar
+- M League 2 (2nd)
+Northern Mariana Islands
+- Marianas Soccer League 1 (1st)
+- Marianas Soccer League 2 (2nd)
+Oman
+- Oman First Division League (2nd)
+Saudi Arabia
+- Saudi Third Division League - Group A (4th)
+- Saudi Third Division League - Group B (4th)
+- Saudi Third Division League - Group C (4th)
+- Saudi Third Division League - Group D (4th)
+Singapore
+- SFL Division 1 (2nd)
+- SFL Division 2 (3rd)
+- Island Wide League (4th)
+South Korea
+- K3 League (3rd)
+- K4 League (4th)
+Sri Lanka
+- Sri Lanka Super League (1st)
+- Sri Lanka Champions League (2nd)
+Syria
+- Syrian First Division (2nd)
+Tajikistan
+- Tajikistan First League (2nd)
+United Arab Emirates
+- UAE Second Division League (3rd)
+- UAE Third Division League (4th)
+Uzbekistan
+- Uzbekistan First League (3rd)
+Vietnam
+- Vietnamese Second Division (3rd)
+- Vietnamese Third Division (4th)
+Yemen
+- Yemeni Second Division (2nd)
+# CAF
+Algeria
+- Ligue 2 Centre-Est (2nd)
+- Inter-Régions Est (3rd)
+- Inter-Régions Centre-Est (3rd)
+- Inter-Régions Sud-Est (3rd)
+- Ligue 2 Centre-Ouest (2nd)
+- Inter-Régions Ouest (3rd)
+- Inter-Régions Centre-Ouest (3rd)
+- Inter-Régions Sud-Ouest (3rd)
+Angola
+- Segundona - Grupo A (2nd)
+- Segundona - Grupo B (2nd)
+Botswana
+- Botswana First Division North (2nd)
+- Botswana First Division South (2nd)
+Burkina Faso
+- BF Ligue 2 (2nd)
+Burundi
+- Burundi Ligue B (2nd)
+Cameroon
+- MTN Elite Two (2nd)
+Congo DR
+- Ligue 2 Centre-Sud (2nd)
+- Ligue 2 Est (2nd)
+- Ligue 2 Ouest (2nd)
+Egypt
+- Egyptian Second Division B - Group A (3rd)
+- Egyptian Second Division B - Group B (3rd)
+- Egyptian Second Division B - Group C (3rd)
+- Egyptian Second Division B - Group D (3rd)
+- Egyptian Second Division B - Group E (3rd)
+- Egyptian Second Division B - Group F (3rd)
+Ethiopia
+- Ethiopia Higher League A (2nd)
+- Ethiopia Higher League B (2nd)
+- Ethiopian League 1 A (3rd)
+- Ethiopian League 1 B (3rd)
+- Ethiopian League 1 C (3rd)
+- Ethiopian League 1 D (3rd)
+Gabon
+- LINAF National Foot 2 (2nd)
+- LINAF Division 3 - Poule A (3rd)
+- LINAF Division 3 - Poule B (3rd)
+Gambia
+- GFA League Second Division (2nd)
+Ghana
+- Ghana Division One - Zone 1 (2nd)
+- Ghana Division One - Zone 2 (2nd)
+- Ghana Division One - Zone 3 (2nd)
+Guinea
+- Ligue 2 Pro (2nd)
+Ivory Coast
+- Ligue 2 MTN - Poule A (2nd)
+- Ligue 2 MTN - Poule B (2nd)
+- Ligue 3 MTN - Poule A (3rd)
+- Ligue 3 MTN - Poule B (3rd)
+- Ligue 3 MTN - Poule C (3rd)
+- Ligue 3 MTN - Poule D (3rd)
+Kenya
+- Kenyan National Super League (2nd)
+- Kenyan National Division 1 - Zone A (3rd)
+- Kenyan National Division 1 - Zone B (3rd)
+- Kenyan National Division 1 - Zone C (3rd)
+- Kenyan National Division 1 - Zone D (3rd)
+Liberia
+- Liberian Second Division (2nd)
+Mali
+- Ligue Régionale de Football de Bamako A (2nd)
+- Ligue Régionale de Football de Bamako B (2nd)
+- Ligue Régionale de Football de Gao (2nd)
+- Ligue Régionale de Football de Kayes (2nd)
+- Ligue Régionale de Football de Kidal (2nd)
+- Ligue Régionale de Football de Koulikoro (2nd)
+- Ligue Régionale de Football de Mopti (2nd)
+- Ligue Régionale de Football de Ségou (2nd)
+- Ligue Régionale de Football de Sikasso (2nd)
+- Ligue Régionale de Football de Tombouctou (2nd)
+Morocco
+- Ligue Nationale Amateur (3rd)
+- Amateur League I - Groupe Nord (4th)
+- Amateur League I - Groupe Sud (4th)
+- Amateur League II - Groupe Nord Est (5th)
+- Amateur League II - Groupe Nord Ouest (5th)
+- Amateur League II - Groupe Sahara (5th)
+- Amateur League II - Groupe Sud (5th)
+Niger
+- Ligue Nationale - Groupe A (2nd)
+- Ligue Nationale - Groupe B (2nd)
+Nigeria
+- Nigeria National League - Group A (2nd)
+- Nigeria National League - Group B (2nd)
+- Nigeria National League - Group C (2nd)
+- Nigeria National League - Group D (2nd)
+Senegal
+- Senegal Ligue 2 (2nd)
+- Senegal Nationale 1 A (3rd)
+- Senegal Nationale 1 B (3rd)
+- Senegal Nationale 1 C (3rd)
+- Senegal Nationale 1 D (3rd)
+- Senegal Nationale 2 - Poule A (4th)
+- Senegal Nationale 2 - Poule B (4th)
+- Senegal Nationale 2 - Poule C (4th)
+- Senegal Nationale 2 - Poule D (4th)
+- Senegal Nationale 2 - Poule E (4th)
+- Senegal Nationale 2 - Poule G (4th)
+- Senegal Nationale 2 - Poule H (4th)
+South Africa
+- National First Division (2nd)
+- Second Division - Eastern Cape (3rd)
+- Second Division - Free State (3rd)
+- Second Division - Gauteng (3rd)
+- Second Division - KwaZulu Natal (3rd)
+- Second Division - Limpopo (3rd)
+- Second Division - Mpumalanga (3rd)
+- Second Division - North West (3rd)
+- Second Division - Northern Cape (3rd)
+- Second Division - Western Cape (3rd)
+Tanzania
+- Tanzanian First League - Group A (2nd)
+- Tanzanian First League - Group B (2nd)
+Togo
+- Deuxième Division - Zone Nord (2nd)
+- Deuxième Division - Zone Sud (2nd)
+Tunisia
+- Ligue Professionnelle 2 - Groupe A (2nd)
+- Ligue Professionnelle 2 - Groupe B (2nd)
+Uganda
+- FUFA Big League (2nd)
+- Buganda Region League (3rd)
+- Ugandan Eastern Region League (3rd)
+- Kampala Region League (3rd)
+- Kitara Region League (3rd)
+- North Eastern Region League (3rd)
+- Northern Region League (3rd)
+- Western Region League (3rd)
+- West-Nile Region League (3rd)
+Zambia
+- National Division One North (2nd)
+- National Division One South (2nd)
+Zimbabwe
+- Zimbabwe Division One Central (2nd)
+- Zimbabwe Division One Eastern (2nd)
+- Zimbabwe Division One Northern (2nd)
+- Zimbabwe Division One Southern (2nd)
