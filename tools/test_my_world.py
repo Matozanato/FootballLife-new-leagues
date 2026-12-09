@@ -5,7 +5,7 @@ Import your world and NewLife Database.
   - the bar has five numbered items: Home, My world, Game content, Tools, Settings; Build, Import
     your world and NewLife Database still open (inside My world, with no tab lit);
   - My world shows a card for each world on disk: the one in the game green (IN THE GAME NOW)
-    with Export / Rename / Delete, Delete refused for it; another world has Put in the game, and
+    with Export / Rename / Delete, Delete asks for it too; another world has Put in the game, and
     pressing it switches that world on in sider.ini and turns its card green;
   - Cups is a real My world page; the previous tools remain accessible;
   - a card says "1 league · 1 new club", not "1 leagues" (B70);
@@ -156,17 +156,18 @@ def run():
     ok("its background is the live green", QColor(pic.pixel(pic.width() // 2, 4)).name().lower()
        == QColor(theme.LIVE_BG).name().lower())
     btns = [b.text() for b in live.findChildren(QPushButton)]
-    # 0.5.0: its first button takes it out of the game (unmodded.py); IN THE GAME NOW says it is live
-    ok("the live card has Take out / Export / Rename / Delete: %s" % btns,
+    # 0.5.0: its first button takes it out of the game (unmodded.py; mato 09.12.2026: Deactivate, the
+    # same button as Activate); IN THE GAME NOW and the green card say it is live
+    ok("the live card has Deactivate / Export / Rename / Delete: %s" % btns,
        # (offscreen has no theme font: its wider words can take the signs off, fit_buttons)
        any(t in btns for t in ("⇪ Export...", "Export...")) and all(t in btns for t in ("Rename", "Delete"))
-       and live.go.text().endswith("Take out")
+       and live.go.text().endswith("Deactivate")
        and live.go.isEnabled())
     fit = [(b.text(), b.geometry().right(), b.width(), b.fontMetrics().horizontalAdvance(b.text()))
            for b in (live.go, live.export, live.rename, live.delete)]
     # offscreen has no theme font: the words are measured against Export's, which fits on screen
-    ok("the live card's buttons are inside it, Take out no longer in words than Export...: %s" % fit,
-       all(r < M.CARD_W for _t, r, wd, adv in fit) and fit[0][3] <= fit[1][3])
+    ok("the live card's buttons are inside it, each word inside its button: %s" % fit,
+       all(r < M.CARD_W for _t, r, wd, adv in fit) and all(adv <= wd for _t, r, wd, adv in fit))
     # UI test fr 30.11.2026: "⏏  Retirer" touched its button's edge, "⇪ Exporter..." lost its dots. With
     # words too long for the card the signs go, the words stay whole
     was = (live.go.text(), live.export.text())
@@ -199,16 +200,20 @@ def run():
     live.rename.setText("Rename")
     live.go.setText(was[0])
     live.export.setText(was[1])
-    # a press says why (a grey button told a tester nothing, 12.11.2026) and deletes nothing
-    said, keep = [], M.info
-    M.info = lambda parent, title, text: said.append((title, text))
+    # mato 09.12.2026: Delete works on the world in the game too (Vicentico12: uninstall a world). A press
+    # asks once, with the copy as a tick (off); No deletes nothing
+    from modstudio.pages import roots as RP0
+    said, keep = [], RP0.ask_box
+    RP0.ask_box = lambda parent, title, text, box, checked=False: (said.append((title, text, box, checked)), (False, False))[1]
     try:
         live.delete.click()
     finally:
-        M.info = keep
-    ok("Delete is refused for the world in the game: a press says why, the world stays (%s)" % said,
-       live.delete.isEnabled() and "in the game now" in live.delete.toolTip() and len(said) == 1
-       and said[0][0] == "Delete world" and live.world in said[0][1] and "in the game now" in said[0][1]
+        RP0.ask_box = keep
+    ok("Delete on the world in the game asks (the game as before Mod Studio, a copy only if ticked); No keeps it: %s"
+       % [(t, b, c) for t, _x, b, c in said],
+       live.delete.isEnabled() and "before Mod Studio" in live.delete.toolTip() and len(said) == 1
+       and said[0][0] == "Delete world" and "as it was before Mod Studio" in said[0][1]
+       and "Keep a copy" in said[0][2] and said[0][3] is False
        and live.world in WL.live(sec.app.game)
        and os.path.isdir(os.path.join(sec.app.game.sider_dir, "livecpk", live.world)))
     old = cards["_FL26Old"]
@@ -260,7 +265,7 @@ def run():
     cards = {c.world: c for c in sec.cards}
     ok("the cards follow: _FL26Old green and first", sec.cards[0].world == "_FL26Old"
        and cards["_FL26Old"].objectName() == "worldlive" and cards["_FL26Live"].objectName() == "worldcard"
-       and cards["_FL26Live"].go.isEnabled() and cards["_FL26Old"].go.text().endswith("Take out"))
+       and cards["_FL26Live"].go.isEnabled() and cards["_FL26Old"].go.text().endswith("Deactivate"))
 
     # ---- B116 (jibibi 17.10.): two worlds on in sider.ini (edited by hand) -- the live cards offer
     # Keep only this one (they all said Active with the button off: no way back to one world)
@@ -285,7 +290,7 @@ def run():
     cards = {c.world: c for c in sec.cards}
     ok("B116: Keep only this one left _FL26Old alone in the game, its card live again: %s / %s"
        % (WL.live(game), boxes),
-       WL.live(game) == ["_FL26Old"] and cards["_FL26Old"].go.text().endswith("Take out")
+       WL.live(game) == ["_FL26Old"] and cards["_FL26Old"].go.text().endswith("Deactivate")
        and cards["_FL26Live"].go.text().endswith("Activate")
        and len(boxes) == 1 and boxes[0][0] == "info")
     ok("B116: the save folder stayed _FL26Old's (no swap to itself)",

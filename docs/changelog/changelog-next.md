@@ -290,6 +290,17 @@ affected: it keeps the same set. (Thanks magronegro_)
 
 ## New
 
+- **Delete a world completely, also the one in the game, and a clear card for the world that is on.**
+  A player asked how to uninstall a world: Delete refused the world in the game, and you had to
+  put another world in first. Now **Delete** on the card of the world in the game takes it out of
+  the game and off the disk: the game starts as it was before Mod Studio, with its own leagues,
+  and Mod Studio's modules go off. Your other mods, your careers and the world's recipe stay. A
+  tick *Keep a copy in Restore points* (off) keeps a copy if you want one. On **My world** the card
+  of the world in the game is now green all over, and one button does both ways: **Activate** on a
+  world that is not in the game, **Deactivate** on the one that is (the old *Take out*). After
+  Deactivate, Activate of another world switched that world on but left Mod Studio's modules off;
+  now it switches them all on again. (Thanks Vicentico12)
+
 - **Play the original game, or take only your world out, in one click.** Players asked how to
   play without the world or without the modules, and the old *safe mode* left Mod Studio's modules
   on when Mod Studio first saw a game that already had them. **Game → Play the original game (no
@@ -298,8 +309,8 @@ affected: it keeps the same set. (Thanks magronegro_)
   there before Mod Studio, while FL 2027's own modules stay on), and takes Mod Studio's lines out of
   the kits, scoreboards and stadiums maps in `SiderAddons\content` (FL 2027's own kit and scoreboard
   modules read them too); **Game → Back to my mods...** puts it
-  all back byte for byte. On **My world**, **Take out** on the card of the world in the game takes
-  out only the world and Mod Studio's modules, and **Put in the game** on that card brings them
+  all back byte for byte. On **My world**, **Deactivate** on the card of the world in the game takes
+  out only the world and Mod Studio's modules, and **Activate** on that card brings them
   back. Nothing is deleted, the world and its careers stay as they were, and the careers switch
   with the world as at every world switch. Works for FL26 and FL 2027. Not checked in the game
   yet.

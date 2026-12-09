@@ -322,8 +322,10 @@ def pages():
     ok("Apply without a world change: no question about careers, saves as they were",
        not any("careers" in a for a in asked) and os.path.isdir(os.path.join(KONAMI, "save__FL26Live")))
 
-    # Delete world says the careers stay
+    # Delete world says the careers stay; the copy in Restore points is a tick now (mato 09.12.2026, off):
+    # ticked here, the copy is put back below
     asked.clear()
+    RP.ask_box = lambda parent, title, text, box, checked=False: (asked.append(text), (True, True))[1]
     page.delete_world("_FL26Live")
     ok("Delete world: the question says its careers stay in save__FL26Live",
        asked and "save__FL26Live" in asked[-1] and "does not delete" in asked[-1])

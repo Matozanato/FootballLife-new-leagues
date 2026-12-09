@@ -156,11 +156,6 @@ def competition_room(project):
         return None
 
 
-def LIVE_NO_DELETE():
-    """why Delete does nothing for the world in the game: the card's tooltip and what a press says"""
-    return _("%s is the world in the game now. Put another world in the game first, then you can delete it.")
-
-
 def info_text(r, short=False):
     """the dim line of a card: only what is known. short: without the world's folder name"""
     bits = [r["world"]] if r["title"] != r["world"] and not short else []
@@ -336,10 +331,10 @@ class WorldCard(QFrame):
         top.setSpacing(8)
         txt = QVBoxLayout()
         txt.setSpacing(1)
-        # 0.5.0: taken out with Take out of the game (or Play the original game): Put in the game
-        # puts back exactly what went off (unmodded.switch_back)
+        # 0.5.0: Deactivated (or Play the original game): Activate puts back exactly what went off
+        # (unmodded.switch_back)
         taken = not r["live"] and r["world"] in getattr(sec, "_taken", ())
-        eye = QLabel(("● " + _("IN THE GAME NOW")) if r["live"] else _("TAKEN OUT OF THE GAME") if taken else
+        eye = QLabel(("● " + _("IN THE GAME NOW")) if r["live"] else _("DEACTIVATED") if taken else
                      _("NOT IN THE GAME") if r["built"] else _("NOT BUILT YET"))
         eye.setObjectName("worldeyebrow")
         self.eyebrow = eye
@@ -384,17 +379,20 @@ class WorldCard(QFrame):
             self.go.clicked.connect(lambda: sec.put_in_game(self.world))
         elif r["live"]:
             # 0.5.0 (Cam, NoobPilot 24.11.: how do I play without the world?): the world in the game
-            # has the way out on its own card; the eyebrow still says it is in the game
-            self.go.setText("⏏  " + _("Take out"))
+            # has the way out on its own card. mato 09.12.2026: one button, Activate turns into
+            # Deactivate (beta 3 had a green "Take out" that looked like the old Active); the green
+            # of the whole card says the world is in the game, the button is a plain one
+            self.go.setText("⏏  " + _("Deactivate"))
+            self.go.setObjectName("plain")
             self.go.setCursor(Qt.PointingHandCursor)
-            self.go.setToolTip(_("This is the world in the game now. Take it out and the game starts with its "
-                                 "own leagues: the world and Mod Studio's modules are switched off, nothing is "
-                                 "deleted, and Put in the game brings it back as it was."))
+            self.go.setToolTip(_("This is the world in the game now. Deactivate it and the game starts as it was "
+                                 "before Mod Studio, with its own leagues: the world and Mod Studio's modules "
+                                 "are switched off, nothing is deleted, and Activate brings it back as it was."))
             self.go.clicked.connect(lambda: sec.take_out(self.world))
         elif taken:
-            self.go.setText("▶  " + _("Put in the game"))
+            self.go.setText("▶  " + _("Activate"))
             self.go.setCursor(Qt.PointingHandCursor)
-            self.go.setToolTip(_("Back in the game as it was before Take out of the game: the same world, "
+            self.go.setToolTip(_("Back in the game as it was before Deactivate: the same world, "
                                  "the same modules, its careers"))
             self.go.clicked.connect(lambda: sec.put_back(self.world))
         elif r["built"]:
@@ -420,14 +418,14 @@ class WorldCard(QFrame):
         self.delete.setObjectName("danger")
         self.delete.clicked.connect(lambda: sec.delete(self.world))
         if r["live"]:
-            # the world in the game is never deleted (worlds.delete never takes it out). The button stays
-            # alive and a press says why: a grey button told a tester nothing (vmican, 12.11.2026)
-            self.delete.setToolTip(LIVE_NO_DELETE() % shown_world(sec.app, self.world))
+            # mato 09.12.2026: the world in the game is deleted too, the game left as before Mod Studio
+            self.delete.setToolTip(_("Out of the game and off the disk: the game starts as it was before Mod "
+                                     "Studio. A copy in Restore points only if you tick it"))
         elif not r["built"]:
             self.delete.setEnabled(False)
             self.delete.setToolTip(_("Nothing of it is on disk yet"))
         else:
-            self.delete.setToolTip(_("Out of the game and off the disk; kept in Restore points"))
+            self.delete.setToolTip(_("Out of the game and off the disk; a copy in Restore points only if you tick it"))
         if not r["built"]:
             self.rename.setToolTip(_("The name of a world not built yet: World name and file"))
         for b in (self.export, self.rename, self.delete):
@@ -1190,6 +1188,7 @@ class MyWorld(QWidget):
         switching the old world back on -- and a box says at the end how it went"""
         def over(ok):
             if ok and WL.live(self.app.game) == [w]:
+                self.ours_back()
                 # its recipe is read in the background, the cards stay held meanwhile: on the GUI
                 # thread the Modpack's (132 MB) stood the window still for 9-11 s (coldstart, 17.10.)
                 run_job(lambda _progress: self.app.live_recipe(), done=opened,
@@ -1241,14 +1240,28 @@ class MyWorld(QWidget):
             self._renaming = None
             self.hold_cards()
 
+    def ours_back(self):
+        """after Activate of a world while Deactivate (or Delete of the world in the game, or Play the
+        original game) holds Mod Studio's lines off: Switch on put the world and its own modules on,
+        the rest of ours come back here (unmodded.ours_back; mato 09.12.2026: they stayed off)"""
+        from .. import unmodded as U
+        try:
+            ini = self.app.ini()
+            if U.ours_back(self.app.game, ini):
+                self.app.save_ini(ini, "Activate")
+            if not U.pending(self.app.game, self.app.ini()):
+                U.drop_state(self.app.game.sider_dir)
+        except Exception as e:                    # the world is in; the Home page says what is off
+            self.app.status(_("Mod Studio's modules could not all be switched on: %s") % e)
+
     def take_out(self, w):
-        """the live card's Take out of the game (unmodded_ui)"""
+        """the live card's Deactivate (unmodded_ui; beta 3: Take out)"""
         from .. import unmodded_ui
         if unmodded_ui.take_out(self, self.app, w):
             self.refresh()
 
     def put_back(self, w):
-        """Put in the game on a card taken out: the lines Take out put off, on again, byte for byte"""
+        """Activate on a card Deactivated: the lines Deactivate put off, on again, byte for byte"""
         from .. import unmodded_ui
         if unmodded_ui.back(self, self.app):
             self.refresh()
@@ -1268,11 +1281,10 @@ class MyWorld(QWidget):
                 c.set_note()
 
     def delete(self, w):
-        if w in WL.live(self.app.game):
-            info(self, "Delete world", LIVE_NO_DELETE() % shown_world(self.app, w))
-            return
+        # mato 09.12.2026: the world in the game too (roots.delete_world takes Mod Studio's modules off
+        # with it); the Content folders page says how it went
         if self.app.page("Roots").delete_world(w):
-            self.app.status(_("%s is deleted. Restore points > Put this copy back brings it back.") % shown_world(self.app, w))
+            self.app.status(_("%s is deleted.") % shown_world(self.app, w))
         self.refresh()
 
     def add(self):

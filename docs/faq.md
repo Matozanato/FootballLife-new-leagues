@@ -57,10 +57,10 @@ on, *Help > Check for updates* does all of this for you; your settings and proje
 Two buttons, for FL26 and FL 2027 alike (Mod Studio 0.5.0 and later). Neither deletes anything:
 they only switch lines of `sider.ini` off, and the way back switches exactly those on again.
 
-- **Only the world out:** on **My world**, press **Take out** on the card of the world in the game.
-  The world and Mod Studio's modules go off, so the game starts with its own leagues; your other
-  mods stay as they are. The card then says **TAKEN OUT OF THE GAME**, and **Put in the game** on
-  the same card puts it all back as it was.
+- **Only the world out:** on **My world**, the card of the world in the game is green and says
+  **IN THE GAME NOW**. Press **Deactivate** on it. The world and Mod Studio's modules go off, so the
+  game starts with its own leagues; your other mods stay as they are. The card then says
+  **DEACTIVATED**, and **Activate** on the same card puts it all back as it was.
 - **The whole game as it came:** **Game → Play the original game (no mods)...** switches off the
   world, all of Mod Studio's modules and content folders, and the other mods in the game. The
   window lists those other mods: tick the ones you want to keep on. **Game → Back to my mods...**
@@ -71,6 +71,13 @@ Careers: a Master League career made with the world is for the world. Do not loa
 world is out, and do not load a career of the original game while the world is in. With
 *Each world keeps its own careers* on (Settings), the game's save folder switches with the
 world as it does at every world switch.
+
+**To remove a world completely** (also the one in the game, the GigaPack included): **Delete** on
+its card. For the world in the game, the game is then as it was before Mod Studio: the world goes
+off the disk and Mod Studio's modules go off; your other mods and your careers stay. You do not
+have to put another world in first. The question has a tick *Keep a copy in Restore points*
+(off): tick it only if you may want the world back (it keeps the world's size on the disk).
+**Activate** on another world's card later switches that world and Mod Studio's modules on again.
 
 ### The game crashes a few seconds after I start it
 

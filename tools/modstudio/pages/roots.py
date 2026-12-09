@@ -8,7 +8,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QHBoxLayout, QLabel
 from .. import theme, roots as R, worlds as WL
 from ..i18n import _
 from ..siderini import norm, root_path
-from ..ui import Page, section, hint, ask, run_job, pick_dir, row, error, can_write, denied, save_switch, save_note
+from ..ui import Page, section, hint, ask, ask_box, run_job, pick_dir, row, error, can_write, denied, save_switch, save_note
 from ..ui import shown_world, suppress_cell_highlight
 
 WORLD_PREFIX = "_fl26"
@@ -581,47 +581,68 @@ class Roots(Page):
         return w
 
     def delete_world(self, world=None):
-        """world: the one of a card of My world, else the selected row's; True when it is deleted"""
+        """world: the one of a card of My world, else the selected row's; True when it is deleted.
+
+        mato 09.12.2026 (Vicentico12, #beta-chat: "an option to completely uninstall a world"; mato: "the
+        GigaPack has to be deletable, and that's it, without putting another world in"): the world in
+        the game is deleted too. Mod Studio's modules go off with it first (Deactivate's switch,
+        unmodded_ui.switch_out), so the game starts as it was before Mod Studio. The copy in Restore
+        points is a tick, off: a delete frees the disk"""
+        from .. import unmodded as U, unmodded_ui as UU
         title = "Delete world"
         w = self._world_ready(title, world)
         if not w:
             return
-        if w in WL.live(self.app.game):
-            # the safe way: the world in the game is never taken out from under it (worlds.delete)
-            error(self, title, _("%s is the world in the game now (the green one).\n\nSwitch another world on "
-                                 "first (tick it here, untick this one, press Apply), or just untick this "
-                                 "one and press Apply. Then you can delete it.") % w)
+        game = self.app.game
+        on = WL.live(game)
+        if w in on and len(on) > 1:
+            # B116: two worlds switched on by hand; Deactivate's switch would take both out
+            error(self, title, _("More than one world is switched on in sider.ini: %s. Keep only this one first "
+                                 "(Keep only this one on its card in My world), then delete it.")
+                  % ", ".join(shown_world(self.app, x) for x in on))
             return
-        named = WL.in_modules(self.app.game) == w
-        size = R.human(WL.world_size(self.app.game, w))
-        where = os.path.join(os.path.basename(self.app.game.sider_dir), "ModStudio", "backups", "worlds", w)
+        named = WL.in_modules(game) == w
+        ini = self.app.ini()
+        out = (w in on or (named and not on)) and bool(U.classify(game, ini)["ours"])
+        sw = save_switch(self, self.app, None, title=title) if out else None
+        if out and sw is None:
+            return
+        size = R.human(WL.world_size(game, w))
+        where = os.path.join(os.path.basename(game.sider_dir), "ModStudio", "backups", "worlds", w)
         text = (_("Delete the world %s?") % shown_world(self.app, w) + "\n\n" +
-                _("It goes out of the game: its folder, its kits and scoreboards, and its lines in sider.ini "
-                  "and in the kit and scoreboard lists.") + "\n\n" +
-                _("Nothing is lost: it is all kept in %s, and Restore points > Put this copy back brings "
-                  "it back. Mod Studio keeps the last %d copies of each world.") % (where, WL.KEEP) + " " +
-                # B131: the space stays taken until that copy goes too
-                _("It takes %s on the disk until you delete that copy for good (Restore points > Delete this "
-                  "copy for good).") % size + "\n\n" +
-                _("Your leagues stay in Mod Studio (your saved world file is not deleted), so you can "
-                  "build it again."))
+                _("It goes out of the game and off the disk: its folder, its kits and scoreboards, and its "
+                  "lines in sider.ini and in the kit and scoreboard lists."))
+        if out:
+            text += "\n\n" + _("The game starts as it was before Mod Studio, with its own leagues: Mod Studio's "
+                                "modules go off with the world, your other mods stay as they are. Activate on "
+                                "another world's card puts that world in the game.")
+        elif named:
+            text += "\n\n" + _("Mod Studio's modules still read this world. After it is deleted the game "
+                                "has no world of yours until you switch one on (Build and install, or "
+                                "Import your world).")
         from .. import saves
         if saves.enabled(self.app.settings) or os.path.isdir(saves.folder_of(w)):
             # careers are the player's: Delete world never touches them (mato 15.10.)
             text += "\n\n" + _("Its Master League careers stay in %s (in %s): Mod Studio does not delete "
                                 "them.") % (saves.name_of(w), saves.root())
-        if named:
-            text += "\n\n" + _("Mod Studio's modules still read this world. After it is deleted the game "
-                                "has no world of yours until you switch one on (Build and install, or "
-                                "Import your world).")
-        if not ask(self, title, text):
+        if sw is not None and sw.ask_text():
+            text += "\n\n" + sw.ask_text()
+        text += "\n\n" + _("Your leagues stay in Mod Studio (your saved world file is not deleted), so you can "
+                           "build it again.")
+        yes, keep = ask_box(self, title, text, _("Keep a copy in Restore points (%s on the disk; Put this copy "
+                                                 "back brings the world back)") % size, False)
+        if not yes:
+            return
+        if out and not UU.switch_out(self, self.app, ini, sw, "Delete world"):
             return
         self.app.busy(True, _("Deleting %s ...") % shown_world(self.app, w))
         try:
-            folder, _info = WL.delete(self.app.game, w)
+            folder, _info = WL.delete(game, w)
         except WL.WorldError as e:
             self.app.busy(False)
-            error(self, title, str(e))
+            error(self, title, str(e) + ("\n\n" + _("Mod Studio's modules are off: Activate on its card puts it "
+                                                     "back in the game.") if out else ""))
+            self.after_world_change()
             return
         except OSError as e:
             self.app.busy(False)
@@ -630,11 +651,25 @@ class Roots(Page):
                       _("What was done so far can be put back from Restore points."))
             self.after_world_change()
             return
+        U.forget_world(game, w)
+        gone = None
+        if not keep:
+            try:
+                WL.discard(game.sider_dir, folder)
+                gone = size
+            except (OSError, WL.WorldError) as e:
+                self.app.busy(False)
+                error(self, title, _("%s is deleted, but its copy in Restore points could not be deleted:")
+                      % shown_world(self.app, w) + "\n\n" + str(e) + "\n\n" +
+                      _("Restore points > Delete this copy for good deletes it."))
         self.app.busy(False)
         self.after_world_change()
-        self.say(_("%s is deleted. It is kept in %s: Restore points > Put this copy back brings it back.")
-                 % (w, folder) + " " + _("To free %s on the disk: Restore points > Delete this copy for good.")
-                 % size, "ok")
+        said = (_("%s is deleted, %s freed on the disk.") % (shown_world(self.app, w), gone) if gone else
+                _("%s is deleted. It is kept in %s: Restore points > Put this copy back brings it back.")
+                % (shown_world(self.app, w), folder))
+        if out:
+            said += " " + _("The game starts as it was before Mod Studio.")
+        self.say(said, "ok")
         return True
 
     def rename_world(self, world=None, done=None):

@@ -476,10 +476,13 @@ class Overview(Page):
             if um and state and not state["missing"] and not state["changed"]:
                 state = None
                 line = ("ok", _("The original game is on: Mod Studio's modules are switched off") if um == unmodded.ORIGINAL
-                        else _("The world is out of the game: Mod Studio's modules are switched off"), "")
+                        else _("No world is active: Mod Studio's modules are switched off"), "")
                 mod_text = line[1]
+                # a world Deactivated comes back with Back to my mods; after Delete of the world in the game
+                # (mato 09.12.2026) there is none to come back: Activate of another world puts ours on
+                back = um == unmodded.ORIGINAL or unmodded_ui.taken_out(self.app)
                 rows.insert(0, line + (None, (_("Back to my mods"),
-                                              lambda: unmodded_ui.back(self, self.app) and self.refresh())))
+                                              lambda: unmodded_ui.back(self, self.app) and self.refresh()) if back else None))
                 line = None
             if line:
                 rows.insert(0, line + (None, None if line[0] == "ok" else

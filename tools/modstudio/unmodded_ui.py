@@ -1,4 +1,4 @@
-"""the questions and boxes of Play the original game, Take out of the game and Back to my mods
+"""the questions and boxes of Play the original game, Deactivate (My world) and Back to my mods
 (unmodded.py does the switching). My world's card, Home and the GAME menu call these."""
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QLabel, QScrollArea, QVBoxLayout,
@@ -146,8 +146,9 @@ def play_original(parent, app):
 
 
 def take_out(parent, app, world=None):
-    """My world > Take out of the game: the world and Mod Studio's modules off, other mods as they are"""
-    title = "Take out of the game"
+    """My world > Deactivate (0.5.0 beta 3: "Take out"; mato 09.12.2026: one button, Activate /
+    Deactivate): the world and Mod Studio's modules off, other mods as they are"""
+    title = "Deactivate"
     ini = app.ini() if app.game.ok() else None
     if ini is None:
         return False
@@ -162,14 +163,24 @@ def take_out(parent, app, world=None):
         return False
     from .ui import shown_world
     name = shown_world(app, world) if world else ", ".join(U.worlds_in(app.game, c["ours"])) or _("the world")
-    text = _("Take %s out of the game? The game starts with its own leagues again.") % name + "\n\n" + \
+    text = _("Deactivate %s? The game starts as it was before Mod Studio, with its own leagues.") % name + "\n\n" + \
         _("Mod Studio's modules go off with it, your other mods stay as they are. Nothing is deleted: the "
-          "world stays on disk and here in My world, and Put in the game puts it back as it was.") + \
+          "world stays on disk and here in My world, and Activate puts it back as it was.") + \
         "\n\n" + _careers(sw)
     if not ask(parent, title, text) or not _running_ok(parent, app, title):
         return False
+    if not switch_out(parent, app, ini, sw, "Deactivate"):
+        return False
+    app.status(_("%s is deactivated. Activate on its card puts it back.") % name)
+    return True
+
+
+def switch_out(parent, app, ini, sw, reason):
+    """the switch of Deactivate, asked already: Mod Studio's lines off in `ini`, the careers aside
+    (sw), the maps without our lines, the note for Activate / Back to my mods. Delete of the world in
+    the game makes it too, before the world goes (pages/roots.py). True when it is done"""
     st = U.switch_off(app.game, ini, U.TAKE_OUT)
-    if not _apply(parent, app, ini, sw, "Take out of the game"):
+    if not _apply(parent, app, ini, sw, reason):
         return False
     U.save_state(app.game.sider_dir, st)
     U.maps_off(app.game, st)
@@ -177,7 +188,6 @@ def take_out(parent, app, world=None):
     U.save_state(app.game.sider_dir, st)
     save_note(parent, sw)
     _done(parent, app)
-    app.status(_("%s is out of the game. Put in the game on its card brings it back.") % name)
     return True
 
 
@@ -190,7 +200,7 @@ def back(parent, app):
     if not st or not U.pending(app.game, ini):
         U.drop_state(app.game.sider_dir) if st else None
         info(parent, title, _("There is nothing to put back: no mod was switched off with Play the original "
-                              "game or Take out of the game."))
+                              "game or Deactivate."))
         return False
     if not can_write(parent, app.game):
         return False
@@ -201,7 +211,7 @@ def back(parent, app):
     if sw is None:
         return False
     what = _("Your mods go back on as they were before %s.") % (
-        _("Play the original game") if st.get("mode") == U.ORIGINAL else _("Take out of the game"))
+        _("Play the original game") if st.get("mode") == U.ORIGINAL else _("Deactivate"))
     if only:
         what += "\n\n" + _("%s is in the game now, so it stays: only your other mods come back.") % ", ".join(now)
     if not ask(parent, title, what + "\n\n" + _careers(sw)) or not _running_ok(parent, app, title):

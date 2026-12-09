@@ -128,9 +128,8 @@ try:
        '"After a Build of it, start a new Master League.") % shown_world(self.app, w)):' in src
        and 'Restore points.") % shown_world(self.app, w)' in src
        and '"shows the copy).") % shown_world(self.app, self._editing))' in src
-       and 'LIVE_NO_DELETE() % shown_world(self.app, w)' in src
-       and 'LIVE_NO_DELETE() % shown_world(sec.app, self.world)' in src
-       and "LIVE_NO_DELETE() % w)" not in src and "LIVE_NO_DELETE() % self.world)" not in src)
+       # mato 09.12.2026: Delete works on the world in the game too (no refusal text any more)
+       and '_("%s is deleted.") % shown_world(self.app, w)' in src and "LIVE_NO_DELETE" not in src)
     src = open(os.path.join(HERE, "modstudio", "pages", "stadiums.py"), encoding="utf-8").read()
     ok("Stadiums: Reading ... and its new clubs line",
        '_("Reading %s ...") % shown_world(self.app, w)' in src

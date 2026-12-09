@@ -436,6 +436,10 @@ def pages(t):
     RP.error = lambda parent, title, text: errors.append(text)
     RS.ask = RP.ask
     RS.error = RP.error
+    # Delete world asks with a tick for the copy in Restore points (mato 09.12.2026, off); here
+    # boxes[0] is the answer: (Yes?, ticked?)
+    boxes = [(False, False)]
+    RP.ask_box = lambda parent, title, text, box, checked=False: (asked.append(text + " [" + box + "]"), boxes[0])[1]
     page = RP.Roots(app)
 
     def rescan():
@@ -479,32 +483,38 @@ def pages(t):
     ok("Content folders: on screen the live row is green (%s)" % px.name(),
        abs(px.red() - want.red()) < 12 and abs(px.green() - want.green()) < 12 and abs(px.blue() - want.blue()) < 12)
 
-    # Delete world on the live one: refused, explained
+    # Delete world on the live one: asked like any other (mato 09.12.2026), No keeps it
     page.tree.setCurrentItem(it)
     ok("Content folders: Rename / Delete world shown for a world row",
        page.b_wdel.isVisibleTo(page) and page.b_wren.isVisibleTo(page))
     before = tree(sd)
+    asked.clear()
     page.delete_world()
-    ok("Delete world on the live world: refused with an explanation",
-       errors and "world in the game now" in errors[-1] and diff(tree(sd), before) == [])
+    # mato 09.12.2026: the world in the game can be deleted too (the game as before Mod Studio); No = nothing
+    ok("Delete world on the live world: asks (the game as before Mod Studio, the copy a tick), No changes nothing",
+       asked and "as it was before Mod Studio" in asked[-1] and "Keep a copy in Restore points" in asked[-1]
+       and diff(tree(sd), before) == [])
     page.tree.setCurrentItem(row("UserMod"))
     ok("Content folders: no world buttons for a mod folder", not page.b_wdel.isVisibleTo(page))
 
     # Delete world on the one switched off: asked in plain words, then all of it in the backup
     page.tree.setCurrentItem(row("_FL26Old"))
     asked.clear()
+    boxes[0] = (True, True)        # Yes, with the copy (Restore points below puts it back)
     page.delete_world()
-    ok("Delete world: asks first, names the world, where it is kept and that the recipe stays",
-       asked and "_FL26Old" in asked[-1] and "backups" in asked[-1] and "Restore points" in asked[-1]
+    ok("Delete world: asks first, names the world, the copy in Restore points and that the recipe stays",
+       asked and "_FL26Old" in asked[-1] and "Restore points" in asked[-1]
        and "not deleted" in asked[-1])
+    boxes[0] = (False, False)
     ok("Delete world: the world is out", not os.path.exists(os.path.join(sd, "livecpk", "_FL26Old"))
        and row("_FL26Old") is None)
     # "Delete from disk..." on a world goes the same safe way
     page.tree.setCurrentItem(it := row("_FL26Live"))
-    n = len(errors)
+    asked.clear()
     page.delete_folder()
-    ok("Delete from disk on a world row: the safe Delete world, refused for the live one",
-       len(errors) == n + 1 and os.path.isdir(os.path.join(sd, "livecpk", "_FL26Live")))
+    ok("Delete from disk on a world row: the safe Delete world (its question); No keeps the live one",
+       len(asked) == 1 and "Keep a copy in Restore points" in asked[-1]
+       and os.path.isdir(os.path.join(sd, "livecpk", "_FL26Live")))
 
     # Restore points lists it and puts it back
     rp = RS.Restore(app)

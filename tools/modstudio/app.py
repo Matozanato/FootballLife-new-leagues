@@ -1084,10 +1084,10 @@ class Main(QMainWindow):
             first = problems[0]
             self.status_state.setText("● " + (first if len(first) <= 60 else first[:57] + "..."))
         elif um and not live:
-            self.h_ready.setText("■ " + (_("ORIGINAL GAME") if um == unmodded.ORIGINAL else _("WORLD TAKEN OUT")))
+            self.h_ready.setText("■ " + (_("ORIGINAL GAME") if um == unmodded.ORIGINAL else _("NO WORLD ACTIVE")))
             state_ = "warn"
             self.status_state.setText("● " + (_("The original game, no mods") if um == unmodded.ORIGINAL
-                                               else _("The game's own leagues, the world is out")))
+                                               else _("The game's own leagues, no world active")))
         elif not live:
             self.h_ready.setText("■ " + _("NO WORLD YET"))
             state_ = "warn"

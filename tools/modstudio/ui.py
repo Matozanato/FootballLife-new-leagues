@@ -466,6 +466,17 @@ def ask(parent, title, text):
     return QMessageBox.question(parent, _(title), text) == QMessageBox.Yes
 
 
+def ask_box(parent, title, text, box, checked=False):
+    """a Yes / No question with one tick under it (Delete world: keep a copy). Returns (yes, ticked)"""
+    from PySide6.QtWidgets import QCheckBox
+    m = QMessageBox(QMessageBox.Question, _(title), text, QMessageBox.Yes | QMessageBox.No, parent)
+    b = QCheckBox(box)
+    b.setChecked(checked)
+    m.setCheckBox(b)
+    yes = m.exec() == QMessageBox.Yes
+    return yes, b.isChecked()
+
+
 def old_set_ok(parent, game_folder, title="Install the modules"):
     """True unless the install would leave careers that do not load and the player says No: an FL
     2027 game on Mod Studio 0.3.x's caps set with careers saved (leaguebuilder.old_set_careers;

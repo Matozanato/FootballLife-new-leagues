@@ -287,6 +287,37 @@ def switch_back(game, ini, only=None):
     return on, notes
 
 
+def forget_world(game, world):
+    """`world` was deleted while a switch held it off (Delete of the world in the game, or of one
+    Deactivated before): the note forgets its sider.ini line and the maps' copies (they hold its
+    lines), so Back to my mods and Activate do not look for it. Mod Studio's modules stay in the note:
+    Activate of another world puts them on again (ours_back). True when the note changed"""
+    sd = game.sider_dir
+    st = load_state(sd)
+    if not st or world not in (st.get("worlds") or []):
+        return False
+    gone = os.path.normcase(os.path.normpath(os.path.join(game.livecpk_dir, world)))
+    st["off"] = [r for r in st["off"] if not (
+        r[0] == "cpk.root" and os.path.normcase(os.path.normpath(root_path(sd, r[1]))) == gone)]
+    st["worlds"] = [x for x in st["worlds"] if x != world]
+    st["maps"] = []
+    shutil.rmtree(os.path.join(sd, backups.HOME, MAPS), ignore_errors=True)
+    save_state(sd, st)
+    return True
+
+
+def ours_back(game, ini):
+    """Activate of a world while a switch holds Mod Studio's lines off (Deactivate, Delete of the world
+    in the game, Play the original game): Switch on puts the world's line and its own modules on, and
+    the rest of Mod Studio's lines it switched off (fl26caps, fl26match ..., the face pack) come back
+    here, in `ini` (not saved). Other people's mods stay as the switch left them. mato 09.12.2026:
+    after Take out and Activate of another world those stayed off. Returns the lines switched on"""
+    if not load_state(game.sider_dir) or not pending(game, ini):
+        return []
+    on, _notes = switch_back(game, ini, only="ours")
+    return on
+
+
 # ---- the content servers' maps -------------------------------------------------------------------
 # FL 2027's own common\kits.lua and common\scoreboards.lua (and stadiums, SleeveBadge ...) read
 # SiderAddons\content\<server>\map*.txt whatever sider.ini says of the world: with the world's

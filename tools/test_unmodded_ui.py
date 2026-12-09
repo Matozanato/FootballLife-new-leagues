@@ -119,11 +119,14 @@ def run():
     settle(qa)
     cards = {c.world: c for c in sec.cards}
     live = cards["_FL26Live"]
-    ok("the live card offers Take out", live.go.text().endswith("Take out") and live.go.isEnabled())
+    # mato 09.12.2026: one button, Activate / Deactivate; the green is the card's, not the button's
+    ok("the live card offers Deactivate, a plain button (not the green of Activate): %r %r"
+       % (live.go.text(), live.go.objectName()),
+       live.go.text().endswith("Deactivate") and live.go.isEnabled() and live.go.objectName() != "go")
     live.go.click()
     settle(qa)
     ini = SiderIni.load(game.ini_path)
-    ok("Take out asked first, with the careers line", asked and asked[-1][0] == "Take out of the game"
+    ok("Deactivate asked first, with the careers line", asked and asked[-1][0] == "Deactivate"
        and "Master League" in asked[-1][1])
     ok("Take out: no line of ours on, UserMod still on",
        not [e for e in ini.entries() if e.enabled and UM.is_ours(game, e.key, e.value)]
@@ -139,11 +142,11 @@ def run():
     settle(qa)
     cards = {c.world: c for c in sec.cards}
     c = cards["_FL26Live"]
-    ok("the card: TAKEN OUT OF THE GAME, Put in the game: %r / %r" % (c.eyebrow.text(), c.go.text()),
-       "TAKEN OUT OF THE GAME" in c.eyebrow.text().upper() and c.go.text().endswith("Put in the game") and c.go.isEnabled())
+    ok("the card: DEACTIVATED, Activate: %r / %r" % (c.eyebrow.text(), c.go.text()),
+       "DEACTIVATED" in c.eyebrow.text().upper() and c.go.text().endswith("Activate") and c.go.isEnabled())
     ok("_FL26Old still says Activate", cards["_FL26Old"].go.text().endswith("Activate"))
     w.update_header()
-    ok("the header: WORLD TAKEN OUT, not NOT READY: %r %r" % (w.h_ready.text(), w.h_ready.toolTip()), "WORLD TAKEN OUT" in w.h_ready.text())
+    ok("the header: NO WORLD ACTIVE, not NOT READY: %r %r" % (w.h_ready.text(), w.h_ready.toolTip()), "NO WORLD ACTIVE" in w.h_ready.text())
     w.open_page("Overview")
     home = w.pages["Overview"]
     bars, own = [], home._problem
@@ -196,6 +199,74 @@ def run():
     w.back_to_mods()
     ok("and back: byte for byte", open(game.ini_path, "rb").read() == ini_before and diff(before, tree(sd)) == [])
     ok("Back to my mods with nothing to put back says so", not w.back_to_mods() and "nothing" in told[-1][1])
+
+    # ---- mato 09.12.2026 (Vicentico12: "an option to completely uninstall a world"): Delete of the
+    # world in the game, no other world put in first; the game left as it was before Mod Studio
+    from modstudio.pages import roots as RP, builder as PB, myworld as MW
+    from modstudio import worlds as WL
+    boxed = []
+    RP.ask_box = lambda parent, title, text, box, checked=False: boxed.append((title, text, box, checked)) or (True, False)
+    RP.error = UU.error
+    w.open_page("Build")
+    sec.refresh()
+    settle(qa)
+    c = {x.world: x for x in sec.cards}["_FL26Live"]
+    ok("the live card's Delete is on", c.delete.isEnabled())
+    c.delete.click()
+    settle(qa)
+    ini = SiderIni.load(game.ini_path)
+    ok("Delete asked once, with the tick for a copy, off: %s" % [(b[0], b[2], b[3]) for b in boxed],
+       len(boxed) == 1 and "Keep a copy" in boxed[0][2] and boxed[0][3] is False
+       and "as it was before Mod Studio" in boxed[0][1])
+    ok("Delete: the world's folder is gone, and no copy of it is kept (the tick was off): %s" % WL.backups_of(sd),
+       not os.path.isdir(os.path.join(game.livecpk_dir, "_FL26Live"))
+       and not [b for b in WL.backups_of(sd) if "_FL26Live" in str(b)])
+    ok("Delete: no line of the world in sider.ini, no line of ours on, UserMod still on",
+       not [e for e in ini.entries() if "_FL26Live" in e.value]
+       and not [e for e in ini.entries() if e.enabled and UM.is_ours(game, e.key, e.value)]
+       and any(e.enabled for e in ini.find("cpk.root", ".\\livecpk\\UserMod")))
+    ok("Delete: the careers of _FL26Live went aside, kept",
+       os.path.isfile(os.path.join(kr, "save__FL26Live", "ML00000000")))
+    st = UM.load_state(sd)
+    ok("Delete: the note forgets the world (nothing of it to put back): %s" % (st and st.get("worlds")),
+       st is not None and st.get("worlds") == [] and not [r for r in st["off"] if "_FL26Live" in r[1]])
+    w.update_header()
+    ok("the header: NO WORLD ACTIVE: %r" % w.h_ready.text(), "NO WORLD ACTIVE" in w.h_ready.text())
+    sec.refresh()
+    settle(qa)
+    cards = {x.world: x for x in sec.cards}
+    # its recipe stays (Build makes it again): its card says NOT BUILT YET, nothing of it on disk
+    ok("My world: _FL26Live NOT BUILT YET (its recipe stays), _FL26Old says Activate: %s"
+       % [(x, cards[x].eyebrow.text(), cards[x].go.text()) for x in cards],
+       not cards["_FL26Live"].r["built"] and not cards["_FL26Live"].go.isEnabled()
+       and cards["_FL26Live"].objectName() == "worldcard" and cards["_FL26Old"].go.text().endswith("Activate"))
+
+    # ---- Activate of another world after it: Switch on puts the world in, and Mod Studio's other lines
+    # come back with it (they stayed off after Take out + Activate in beta 3)
+    PB.ask = lambda *a, **k: True
+    MW.info = lambda parent, title, text: told.append((title, text))
+    MW.error = UU.error
+    cards["_FL26Old"].go.click()
+    t0 = time.time()
+    while sec._switching and time.time() - t0 < 60:
+        qa.processEvents()
+        time.sleep(0.02)
+    settle(qa, 1.0)
+    ini = SiderIni.load(game.ini_path)
+    on = {e.value for e in ini.entries() if e.enabled}
+    ok("Activate _FL26Old: it is the world in the game: %s" % WL.live(game), WL.live(game) == ["_FL26Old"])
+    ok("Activate: every module of ours on again, the face pack too: %s"
+       % [m for m in mods if (m + ".lua") not in on],
+       all((m + ".lua") in on for m in mods) and ".\\livecpk\\FL26 Regen Faces" in on)
+    ok("Activate: the note is gone", UM.load_state(sd) is None)
+    sec.refresh()
+    settle(qa)
+    c = {x.world: x for x in sec.cards}["_FL26Old"]
+    pic = c.grab().toImage()
+    from PySide6.QtGui import QColor
+    ok("the card of the world in the game is green all over: %s" % QColor(pic.pixel(pic.width() // 2, 6)).name(),
+       c.objectName() == "worldlive" and c.go.text().endswith("Deactivate")
+       and QColor(pic.pixel(pic.width() // 2, 6)).name().lower() == QColor(theme.LIVE_BG).name().lower())
     w.close()
 
 

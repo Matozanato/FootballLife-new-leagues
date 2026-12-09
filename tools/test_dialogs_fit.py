@@ -566,7 +566,9 @@ def run():
     opened("GAME > Play the original game (no mods)... (150 other mods)",
            lambda: UU.OriginalDialog(w, game, many, None).exec())
     opened("GAME > Play the original game (no mods)... (the game's sider.ini)", w.play_original)
-    opened("My world > Take out (question)", lambda: w.my_world.take_out("_FL26Live"))
+    opened("My world > Deactivate (question)", lambda: w.my_world.take_out("_FL26Live"))
+    opened("My world > Delete (the world in the game: the question with the tick for a copy)",
+           lambda: w.my_world.delete("_FL26Live"))
     opened("GAME > Back to my mods... (nothing to put back)", w.back_to_mods)
 
     # ---- unsaved changes on closing
