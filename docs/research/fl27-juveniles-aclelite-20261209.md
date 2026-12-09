@@ -62,3 +62,10 @@ Regulaciones 3809/4096, tcups 223/256, tablas de grupo hasta 234/255 (quedan 21)
 Añadidas las copas y supercopas nacionales (las que nombra una liga con `cup=`/`scup=` y las de
 código `*_CUP`/`*_SUPER`): el catálogo pasa de 570 a 1060 filas (máximo 4096). Respaldo:
 `D:\FL27-backups\catalogo-copas-20261209-162743`. Sin verificar en pantalla.
+
+## Torneo de Esperanzas de Toulon
+
+`tools/fl27_toulon.py`: tenía una eliminatoria sin regulación. Ahora son 2 grupos de 4 (regulación
+273, días 153/156/159) y tercer puesto y final entre los 1.º y 2.º de grupo (regulación 750,
+día 164). Aplicado al mundo vivo (respaldo `D:\FL27-backups	oulon-20261209-165834`);
+aceptado por la DLL en copia, sin probar en partida.
