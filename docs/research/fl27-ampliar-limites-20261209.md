@@ -1,6 +1,6 @@
 # Ampliar límites para ~350 ligas más (09/12/2026)
 
-Fase 1: investigación y generación de módulos. **Nada instalado y nada probado en el juego todavía.**
+Fase 1: investigación, generación y prueba de arranque. **Módulos ampliados instalados en copia (2) el 09/12 a las 16:18.**
 
 ## Qué cabe
 
@@ -52,10 +52,22 @@ Hay que regenerarlo con `--need` si una liga crece por encima de la base.
 `fl26slots250.lua` (2600), `fl26comptab.lua` y `fl26editlist.lua` (`NSLOTS = 2600`).
 `fl26clubs.dll` no cambia (ya admite 4096). Los instalados están copiados en `..\actuales`.
 
-## Pendiente: prueba A/B
+## Prueba en el juego (09/12)
 
-1. Sin el juego ni sider abiertos, copiar los cinco candidatos a `SiderAddons\modules`.
-2. Arrancar con `FL 2027 start.exe`, 150 s, sin Application Error; en `sider.log`, que apliquen caps, regs y slots.
-3. Si falla, restaurar desde `actuales` y probar por separado regulaciones y slots.
+| Arranque | Módulos | Mundo | Resultado |
+|---|---|---|---|
+| 16:12 | ampliados | antes de 10a18364 | cae a los ~130 s (ucrtbase, 0xc0000409) |
+| 16:15 | anteriores (control) | antes de 10a18364 | cae a los ~128 s, mismo fallo |
+| 16:18 | ampliados | con 10a18364 | vivo a los 210 s, 0 Application Error |
 
-Arrancar prueba la carga, no una temporada: crear una carrera nueva y guardarla/cargarla sigue sin probar.
+La caída era de la normalización de mayúsculas (arreglada en 10a18364), no de la ampliación.
+En el log del último arranque aplican los 8032 parches de caps, regs5200 (5/5) y slots 2600 (35/35).
+
+Para volver atrás: copiar `D:\FL27-backupsmpliacion-20261209ctuales\*.lua` a `SiderAddons\modules`.
+
+Sin probar: crear una carrera, guardarla y cargarla. Una carrera hecha con 2304 slots no debe darse por compatible.
+
+## Antes de crear ligas
+
+La sesión de copas informa que no quedan ids de regulación libres en 300-1023.
+Hay que comprobar qué ids pueden usar las ligas nuevas.
