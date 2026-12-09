@@ -98,3 +98,23 @@ rellenar ranuras de nombre.
 
 Pendiente: la AV en FL_2027+0x159ecf0 (lookup de cabecera standings) no tiene volcado propio; si
 reaparece tras este arreglo, el volcado dira su pila.
+
+## Tras el arreglo de abreviaturas: ya no crashea, se congela (09/12/2026 11:06-11:16)
+
+Arranque del usuario en copia (2): pasa el punto del BEX64 (el log sigue tras fl26slotnames Kick Off y
+kits.lua, 11:06:04) y se queda en la pantalla de carga. Medido: 0 lecturas de disco en 10 s, 15,7 s
+de CPU de usuario + 18,6 s de nucleo cada 10 s (bucles de espera activa). Dos muestras de pilas con
+cdb no invasivo (D:\FL27-dumps\stacks1.txt, stacks.txt), minutos de diferencia, mismas direcciones:
+
+- hilo principal: espera en bucle (SleepEx) en 0x1403f3ae1 <- 0x1403dc7de <- 0x14171713a.
+- hilo ad44: spinlock 0x141fed9c0 (lock xadd [rcx+0x18]; SwitchToThread) <- 0x141feca74 <- 0x141714110,
+  entrada de hilo 0x1403f3829. +39 s de CPU entre muestras.
+- hilo e2ac: trabajador del pool 0x141b3779c esperando en 0x141b3f9b5 (el mismo pool del strcpy_s).
+- hilo b1e8: EnumChildWindows(NULL, 0x141ae63c0) -> CryptQueryObject/ImageGetCertificateData de
+  los programas con ventanas (proteccion del exe). Abiertos en ese momento: hex.exe, Cheat Engine instalado.
+- Ningun hilo ejecuta codigo de sider/Lua/fl26 en ese momento.
+
+Conclusion: bloqueo (nadie libera el lock que espera ad44 / la tarea que espera el hilo principal).
+Hasta ahora quedaba oculto porque el BEX64 mataba el proceso en ese mismo punto. Falta saber el
+poseedor del lock: requiere un volcado completo (.dump /ma) del proceso congelado, o biseccion con el
+estable 1806 en el mismo entorno.
