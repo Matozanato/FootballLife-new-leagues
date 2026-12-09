@@ -1,0 +1,61 @@
+# Ampliar límites para ~350 ligas más (09/12/2026)
+
+Fase 1: investigación y generación de módulos. **Nada instalado y nada probado en el juego todavía.**
+
+## Qué cabe
+
+| Recurso | En uso | Tope actual | Tope con los candidatos | Libre con candidatos | Con +350 ligas |
+|---|---|---|---|---|---|
+| Regulaciones | 3.790 | 4.096 | 5.200 | 1.410 | cabe |
+| Slots Select Team (máximo usado) | 2.224 | 2.304 | 2.600 | 375 por encima del máximo | cabe |
+| Cids | 3.237 | 4.096 | 4.096 (sin cambio) | 859 | cabe |
+| Equipos (~12 por liga) | 16.321 | 24.000 | 24.000 (sin cambio) | 7.679 | ~20.500, cabe |
+| Ids de liga de fl26join | 2.183 | 4.096 | 4.096 (sin cambio) | 1.913 | cabe |
+
+El muro siguiente es el de cids (859 libres), suficiente si cada liga nueva usa uno.
+
+## Regulaciones: 4096 no era un tope duro
+
+`patchset.py --caps regulations=N` y `mkregs.py N` aceptan N hasta 65535. Con N=5200 ambos generan.
+Control: el set regenerado con N=4096 es idéntico (sin una sola línea distinta) al `fl26caps.lua` instalado.
+
+El generador del set instalado (`--teamwide`, equipos > 16.380) **no está en el HEAD de beta-0.5.0**.
+Está en el commit `5b942dec`; hay copia en `D:\FL27-backups\ampliacion-20261209\generador`.
+
+    git archive 5b942dec tools patches sider | tar -x -C <carpeta>
+    set FL26_EXE=<FL_2027.exe>
+    python tools/patchset.py teams-coaches-regs-players-dates-matches-upper-mlcopy-fixtures-calendar-pk32-standings-cidwide-regions --fl27 --calendar-elem4 --teamwide --caps teams=24000,coaches=18000,regulations=5200 --match-cap 600000 --fixture-cap 32000 --standings-tables 3600 --standings-header 1024 --install-copy
+
+## Slots: capacidad por slot
+
+La región de listas de clubes es fija (~91.000 entradas). `mkslots.py` admite ahora:
+
+- hasta 4096 slots;
+- `--need fl26world.txt`: cada slot recibe al menos los clubes de su liga (Classics de 30-32 no se recortan);
+- `--min-per N`: mínimo aceptable para el resto.
+
+| Slots | Capacidad base |
+|---|---|
+| 2304 (instalado) | 32 |
+| 2600 (candidato) | 28 |
+| 2816 | 26 |
+| 3072 | 24 |
+
+Con 2304 el módulo generado coincide con el instalado salvo `LOG_EVERY`.
+Hay que regenerarlo con `--need` si una liga crece por encima de la base.
+
+    python tools/mkslots.py 2600 --big 2600 --min-per 16 --need <fl26world.txt> --out fl26slots250.lua
+
+## Candidatos
+
+`D:\FL27-backups\ampliacion-20261209\candidatos`: `fl26caps.lua` (regs 5200), `fl26regs600.lua` (5200),
+`fl26slots250.lua` (2600), `fl26comptab.lua` y `fl26editlist.lua` (`NSLOTS = 2600`).
+`fl26clubs.dll` no cambia (ya admite 4096). Los instalados están copiados en `..\actuales`.
+
+## Pendiente: prueba A/B
+
+1. Sin el juego ni sider abiertos, copiar los cinco candidatos a `SiderAddons\modules`.
+2. Arrancar con `FL 2027 start.exe`, 150 s, sin Application Error; en `sider.log`, que apliquen caps, regs y slots.
+3. Si falla, restaurar desde `actuales` y probar por separado regulaciones y slots.
+
+Arrancar prueba la carga, no una temporada: crear una carrera nueva y guardarla/cargarla sigue sin probar.
