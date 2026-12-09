@@ -67,7 +67,25 @@ A_REC = E.A_REC
 SQUAD = 30            # places of a new club: leaguebuilder.SQUAD, which Build sets here (run3: the Modpack's)
 MIN_SQUAD = 18        # a new club may lose players down to this: eleven and seven on the bench
 FIELDS = list(E.FIELDS)
-CLUB_MAX = 40         # the most players a shipped club has
+# Players.row: (name, bit, mask, add, shown) of each field; shown: E.show writes it as a word, the
+# others are str() of the number (09.12.2026: 61.8 million E.show calls, 25 s of the GigaPack's Build)
+_ROW_FIELDS = [(n, E.FIELDS[n][0], (1 << E.FIELDS[n][1]) - 1, E.FIELDS[n][2],
+                n in ("Registered Position", "Stronger Foot")) for n in FIELDS]
+
+
+def plain_copy(x):
+    """a deep copy of recipe data (dicts, lists, strings, numbers) through pickle: the same as
+    copy.deepcopy for those, about ten times quicker (09.12.2026: 26 s of the GigaPack's Build);
+    anything pickle does not take goes to copy.deepcopy"""
+    import pickle
+    try:
+        return pickle.loads(pickle.dumps(x, pickle.HIGHEST_PROTOCOL))
+    except Exception:
+        import copy
+        return copy.deepcopy(x)
+
+
+CLUB_MAX = 40        # the most players a shipped club has
 NATIONAL_MAX = 26     # the most a shipped national team has
 # what to do when the ids run out (B161, vmican 19.10.: a world of 90 leagues stopped Build with
 # only this, and the game kept the world of the last Build, so "Remove does nothing")
@@ -301,9 +319,8 @@ class Squads:
         if shirt is not None:
             r["shirt"], r["order"] = str(shirt), str(order)
         v = int.from_bytes(rec, "little")     # once a row, not once a field (27.11.2026: 62 million reads)
-        for n in FIELDS:
-            b, w, add = E.FIELDS[n]
-            r[n] = E.show(n, (v >> b & ((1 << w) - 1)) + add)
+        for n, b, m, add, shown in _ROW_FIELDS:
+            r[n] = E.show(n, (v >> b & m) + add) if shown else str((v >> b & m) + add)
         return r
 
     def squad(self, tid):
@@ -420,8 +437,7 @@ def fill_newlife(pl, base, log=print):
     either -- or with no squad from the release at all -- kept the clones of a top club (70-81
     in a Polish fourth division). Those are brought to the division's level (TIER_LEVEL), as
     fill_tiers does for a new club with no squad."""
-    import copy
-    out = copy.deepcopy(pl.get("players") or {})
+    out = plain_copy(pl.get("players") or {})
     mine = {p["rid"]: p for p in pl.get("leagues") or [] if "rid" in p}
     proto, n, nt = None, 0, 0
     for L in pl.get("leagues") or []:
@@ -517,8 +533,7 @@ def fill_tiers(pl, base, log=print):
     own (no NewLife squad, not a club of the game) moved to their division's level
     (TIER_LEVEL): every player by the same amount, so the squad keeps its spread. A place the
     recipe edits or removes is left alone. Returns a new players dict; pl is not changed."""
-    import copy
-    out = copy.deepcopy(pl.get("players") or {})
+    out = plain_copy(pl.get("players") or {})
     mine = {p["rid"]: p for p in pl.get("leagues") or [] if "rid" in p}
     proto, n, clubs = None, 0, 0
     for p in pl.get("leagues") or []:
@@ -1718,6 +1733,12 @@ def _keep_ids(prev, prev_names, changes, first, players, assigns, index, game_to
             ids_of[(club, key)] = want
         old_of[club] = o
     held = []                                          # (club, "+k", id): added players kept by keep_id
+    # 09.12.2026 (the profile of the GigaPack's Build, 1068 s): the "+" ids of each club are found
+    # once here; a pass over every id of the world for every club took 43 s
+    own_of = collections.defaultdict(dict)
+    for (cl, key), want in ids_of.items():
+        if key.startswith("+"):
+            own_of[cl][want] = key
     for club, c in changes.items():
         n = {}
         gone = set(c.get("remove") or [])
@@ -1732,7 +1753,7 @@ def _keep_ids(prev, prev_names, changes, first, players, assigns, index, game_to
         # copy before him moved him up one place, onto the id of the copy before him. Mod Studio
         # writes "keep_id" (the id the last Build gave him) on the copies that move: he keeps it
         # wherever he stands, as long as the last Build gave it to an added player of this club
-        own = {want: key for (cl, key), want in ids_of.items() if cl == club and key.startswith("+")}
+        own = own_of.get(club, {})
         for k, ch in enumerate(c.get("add") or []):
             if not str(ch.get("id", "")).strip():
                 keep = str(ch.get("keep_id", "")).strip()
@@ -2601,10 +2622,19 @@ def club_label(pl, base, db, tid, club):
 def _write(players, assigns, po, ao, ch):
     rec = bytearray(players[po:po + P_REC])
     old = bytes(rec)
+    # 09.12.2026: E.setf for each field turned the record into a number and back every time
+    # (9.4 million times, 34 s of the GigaPack's Build); the same steps on one number
+    x = None
     for n, v in ch.items():
         v = str(v).strip()
         if n in E.FIELDS and v != "":
-            E.setf(rec, n, E.parse(n, v))
+            val = E.parse(n, v)
+            if x is None:
+                x = int.from_bytes(rec, "little")
+            b, w, add = E.FIELDS[n]
+            x = x & ~(((1 << w) - 1) << b) | ((val - add) << b)
+    if x is not None:
+        rec[:] = x.to_bytes(len(rec), "little")
     E.natural(rec, old, given={n for n, v in ch.items() if str(v).strip() != ""})
     name = str(ch.get("name", "")).strip()
     if name:

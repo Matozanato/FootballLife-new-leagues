@@ -8760,7 +8760,7 @@ def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=
         gone = set(retired)                            # apply adds the ids of the players who left
         log("  players: writing them into the tables")
         try:
-            lbplayers.apply(copy.deepcopy(filled), base, db, PLAYER_CAP + made * SQUAD, log, faces,
+            lbplayers.apply(lbplayers.plain_copy(filled), base, db, PLAYER_CAP + made * SQUAD, log, faces,
                             lineups=lineups, ids=ids, portraits=portraits,
                             prev=last.get("clubs"), prev_names=last.get("names"),
                             formations=formations(base), picked=picked,
