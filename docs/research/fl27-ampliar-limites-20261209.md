@@ -113,3 +113,16 @@ Pendiente además:
   sigue la fila a través de llamadas.
 - Nada de esto está probado en el juego. Que la búsqueda binaria rota explique el congelamiento es una
   deducción, no una medición.
+
+## Aplicado (09/12, 17:09)
+
+Instalados `fl26teamrows.lua` + DLL, `fl26entrysort.lua` + DLL y el `fl26join.dll` ajustado.
+Añadidas 320 ligas (59 con datos de NewLife, 261 genéricas): 2457 ligas, 20172 equipos,
+4131 regulaciones. Libres: 55 huecos de menú, 3828 equipos.
+
+Comprobado: arranque de 270 s sin errores. **Sin probar:** menús, partido rápido, crear, guardar y
+cargar una Liga Máster. `fl26swiss.dll` no se ha ajustado: en carrera no reconoce a los clubes
+con fila >= 16384 al sincronizar eliminatorias.
+
+Volver atrás: tablas y fl26world.txt de `D:\FL27-backups\ligas-newlife-20261209-170144`;
+`sider.ini` y `fl26join.dll` de `D:\FL27-backups\teamrows-20261209-170132`.
