@@ -1236,7 +1236,7 @@ static unsigned char* team_array(uint32_t* n)
   unsigned char* blk = o ? *(unsigned char**)(o + 0x48) : 0;
   if (!blk) return 0;
   *n = *(const uint32_t*)(blk + *(const int32_t*)(c + 2));
-  if (!*n || *n > 0x3fff) return 0;
+  if (!*n || *n > 0x10000) return 0;   /* >0x3fff teams: rows repeat modulo 16384 (fl26teamrows) */
   return blk + *(const int32_t*)(c + 9);
 }
 static uint32_t team_at(const unsigned char* a, uint32_t i) { return *(const uint32_t*)(a + (size_t)i * TEAM_STRIDE); }
@@ -1249,7 +1249,7 @@ static uint32_t canon_club(uint32_t h)
   int hits = 0;
   for (uint32_t i = 0; i < n; i++) {
     uint32_t v = team_at(a, i);
-    if ((v >> 14) == (h >> 14) && (v & 0x3fff) == i) { got = v; hits++; }
+    if ((v >> 14) == (h >> 14) && (v & 0x3fff) == (i & 0x3fff)) { got = v; hits++; }
   }
   return hits == 1 ? got : h;
 }
@@ -10299,7 +10299,9 @@ static int real_club(uint32_t v)
   uint32_t n;
   if ((v & KO_TBD) == KO_TBD || !(v >> 14)) return 0;
   unsigned char* ta = team_array(&n);
-  return ta && (v & 0x3fff) < n && team_at(ta, v & 0x3fff) == v;
+  if (!ta) return 0;
+  for (uint32_t i = v & 0x3fff; i < n; i += 0x4000) if (team_at(ta, i) == v) return 1;
+  return 0;
 }
 static int ko_sync_all(const char* why)
 {
