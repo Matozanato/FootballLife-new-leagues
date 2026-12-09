@@ -904,6 +904,7 @@ static void* lkp_hook(void* obj, uint64_t key)
 #define MAX_YOUTH  4096
 #define YOUTH_P_LO 20
 #define YOUTH_P_HI 30
+#define YOUTH_WALK 180017           /* fl26caps' players cap (the game's own: 30001) */
 static const unsigned char SIG_RETIRE[17] = { 0x48,0x89,0x4c,0x24,0x08, 0x55, 0x53, 0x56, 0x57,
                                               0x41,0x54, 0x41,0x55, 0x41,0x56, 0x41,0x57 };
 typedef uint64_t (*retire_fn)(void*);
@@ -959,8 +960,12 @@ static void youth_league_clubs(unsigned char* blk)
 static void youth_pass(unsigned char* blk)
 {
   youth_league_clubs(blk);
+  /* every player the game's retirement pass walks: fl26caps widens its bound (0x140fd1a90, cmp edx,
+     0x7531) and the array to 180017 records, the game's own is 30001. kb4 D4 (09.12.2026, the
+     GigaPack): with 30001 here the clubs Build made, whose players lie past 30001, were never
+     seen -- "0 players at 10 youth clubs", the 19-year-olds kept */
   uint32_t n = player_count(blk);
-  if (n > 30001) n = 30001;                    /* the game's own bound on the array (0x7531) */
+  if (n > YOUTH_WALK) n = YOUTH_WALK;
   uint32_t marked = 0, unlisted = 0, other = 0, seen = 0, hist[8] = {0};
   for (uint32_t i = 0; i < n; i++) {
     unsigned char* r = blk + (size_t)i * STRIDE;
@@ -985,8 +990,8 @@ static void youth_pass(unsigned char* blk)
     }
   }
   g_ystat[0]++; g_ystat[1] += marked; g_ystat[3] += unlisted; g_ystat[4] += other; g_ystat[5] = seen;
-  logf("youth: New Year: %u players at %d youth clubs; too old: %u replaced, %u not the world's, %u other status",
-       seen, g_ny, marked, unlisted, other);
+  logf("youth: New Year: %u players at %d youth clubs (%u walked); too old: %u replaced, %u not the world's, %u other status",
+       seen, g_ny, n, marked, unlisted, other);
   logf("youth: status of the too old listed ones, 0..7+: %u %u %u %u %u %u %u %u",
        hist[0], hist[1], hist[2], hist[3], hist[4], hist[5], hist[6], hist[7]);
 }
@@ -1398,6 +1403,8 @@ __declspec(dllexport) void fl26_regen_test_block(uint64_t base, uint32_t count_d
   g_base = base; g_count_disp = count_disp; g_new_blk = 0;
 }
 __declspec(dllexport) int fl26_regen_test_scan(void) { new_scan(); return g_nnlist; }
+/* tools/test_youth_walk.py: the New Year youth pass on the test's block (fl26_regen_test_block) */
+__declspec(dllexport) void fl26_regen_test_youth(void) { youth_pass(block()); }
 #endif
 
 /* a player who was given a face made for another player (Mod Studio's Face, moved to his id at
