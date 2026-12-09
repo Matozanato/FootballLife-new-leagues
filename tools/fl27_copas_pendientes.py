@@ -93,12 +93,15 @@ NEW_CUPS = [
 # native rows of the catalogue; their names in Spanish
 NATIVE = {
     1: "Mundial de Clubes", 2: "UEFA Champions League", 3: "UEFA Europa League",
+    174: "UEFA Conference League",
     4: "Supercopa de Europa", 5: "Copa Libertadores", 8: "Liga de Campeones de la AFC",
     15: "FA Cup", 16: "Coppa Italia", 17: "Copa del Rey", 18: "Copa de Francia",
     24: "Copa de Brasil", 27: "Copa Mundial", 33: "Eurocopa", 34: "Copa América",
     35: "Copa Asiática", 36: "Copa Africana de Naciones", 42: "Copa de Alemania",
     43: "US Open Cup", 44: "Copa del Emperador",
 }
+# the Conference League is neither a ccup nor a tcup; 1210 is its league phase, as 1027 and 1029 are the others'
+PREFERRED_REG = {174: 1210}
 
 
 class World:
@@ -234,7 +237,8 @@ def build_catalogue(w, old_text):
         own = w.regs_of(cid)
         if not own:
             continue
-        reg = old[cid] if old.get(cid) in own else own[0]
+        wanted = PREFERRED_REG.get(cid, old.get(cid))
+        reg = wanted if wanted in own else own[0]
         rows.append((cid, reg, name))
         seen.add(cid)
     for rid, name in list_world_cups(w):
@@ -244,6 +248,10 @@ def build_catalogue(w, old_text):
         rows.append((cid, rid, name))
         seen.add(cid)
     return rows
+
+
+def write_catalogue(path, rows):
+    path.write_bytes("".join("cup %d %d name=%s\r\n" % row for row in rows).encode("utf-8"))
 
 
 def copy_emblems(w, apply):
@@ -275,12 +283,24 @@ def main():
     ap.add_argument("--root", required=True)
     ap.add_argument("--modules", required=True)
     ap.add_argument("--apply", action="store_true")
+    ap.add_argument("--catalogue-only", action="store_true", help="rewrite fl26cups.txt and nothing else")
     ap.add_argument("--backups", default="D:/FL27-backups")
     a = ap.parse_args()
     w = World(a.root)
     modules = Path(a.modules)
     catalogue_path = modules / "fl26cups.txt"
     before = (len(w.comp) // M.COMP, len(w.regs) // M.REG)
+
+    if a.catalogue_only:
+        rows = build_catalogue(w, catalogue_path.read_text(encoding="utf-8"))
+        print("catalogo: %d filas" % len(rows))
+        if a.apply:
+            backup = Path(a.backups) / ("catalogo-copas-" + time.strftime("%Y%m%d-%H%M%S"))
+            backup.mkdir(parents=True)
+            shutil.copy2(catalogue_path, backup / "fl26cups.txt")
+            write_catalogue(catalogue_path, rows)
+            print("escrito. respaldo:", backup)
+        return
 
     for cup in NEW_CUPS:
         if w.find_code(cup["code"]) is None:
@@ -317,7 +337,7 @@ def main():
     (w.root / "fl26world.txt").write_bytes(text.encode("utf-8"))
     if (modules / "fl26world.txt").exists():
         (modules / "fl26world.txt").write_bytes(text.encode("utf-8"))
-    catalogue_path.write_bytes("".join("cup %d %d name=%s\r\n" % row for row in rows).encode("utf-8"))
+    write_catalogue(catalogue_path, rows)
     count, missing = copy_emblems(w, True)
     print("emblemas copiados: %d; fuentes ausentes: %s" % (count, missing))
 
