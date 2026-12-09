@@ -3,8 +3,9 @@
 Mundo: `D:\SP Football Life 2027 - copia (2)\SiderAddons\livecpk\_FL26Fusion`.
 Herramienta: `tools/fl27_copas_pendientes.py` (simulación por defecto, idempotente).
 
-**Estado: parche probado en una copia (`D:\FL27-work\copas\staging`), SIN aplicar al mundo vivo**
-(la sesión de límites seguía escribiendo). Sin prueba en juego.
+**Estado: APLICADO al mundo vivo el 09/12 16:08** (autorizado por el usuario; respaldo
+`D:\FL27-backups\copas-pendientes-20261209-160843`). El juego carga: `sider.log` acepta las 193 tcups
+sin errores. Falta entrar en Modo Copa para ver el catálogo en pantalla.
 
 ## Auditoría: casi todo existía ya
 
