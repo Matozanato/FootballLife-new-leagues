@@ -144,6 +144,8 @@ def main():
     print("Country.bin campos:", n_c, "| Team.bin campos:", n_t, "| mundo (ligas y carpetas):", n_w)
     for k, v in ex.items():
         print(" ", k, v[:8])
+    if a.apply:
+        sys.exit("desactivado: escribe fuera del campo; usa fl27_fix_case_overflow.py")
     if not a.apply:
         return
     bak = Path("D:/FL27-backups/case-names-" + time.strftime("%Y%m%d-%H%M%S"))
