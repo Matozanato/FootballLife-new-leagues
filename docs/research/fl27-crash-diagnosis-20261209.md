@@ -141,3 +141,26 @@ duplicados (0 en ambos mundos).
 
 Siguiente: arranque bajo cdb con registro de excepciones de primera oportunidad (C++ e06d7363 y AV)
 con pila, para ver que tarea muere y por que.
+
+## Causa de la congelacion: se pierde el dispositivo D3D11 en la GPU integrada (09/12/2026 11:49)
+
+Reproducida sin pulsar nada: la segunda carga de base de datos del arranque se congela igual que Kick Off.
+
+- Muestras no invasivas: el hilo principal espera `[G+0xc0]==0` en 0x141717110 (G=[0x143747e98]). El hilo de
+  fotograma (bucle 0x14170fa90 -> 0x1417140d0 -> 0x141feca30) gira en el spinlock 0x141fed9c0 con
+  SwitchToThread. La palabra del lock ([obj+0x18], obj 0x4e3be310) sube sin parar (0x34d73330 -> 0x35674821
+  en 3 s) y el puntero de tarea [obj+0x10] es 0: lock huerfano, ningun hilo vivo lo tiene.
+- cdb (D:\FL27-dumps\cdb-exc2.log, solo pilas cortas, sin simbolos): justo antes, `D3D11: Removing Device.`;
+  despues `Present` lanza C++ EH (d3d11!NDXGI::CDevice::PresentCB) y el hilo principal lanza otra desde
+  d3d11!...FinishCommandList llamada por el juego en 0x141fed960. La excepcion sale del render con el lock
+  tomado -> lock huerfano -> carga infinita. Ninguna excepcion C++ viene de codigo del juego.
+- El driver en todas las pilas es igd10um64xe (Intel Iris Xe). El portatil tiene RTX 3050 4 GB.
+  HKCU\Software\Microsoft\DirectX\UserGpuPreferences: `FL 2026 start.exe` GpuPreference=2 (alto rendimiento);
+  FL_2027.exe sin entrada -> Windows lo ejecuta en la integrada. Con el mundo ampliado la carga desborda la
+  integrada y Windows retira el dispositivo.
+
+Errores mios descartados: dos sesiones parecieron congeladas por el depurador (cdb atascado resolviendo
+simbolos con `.exr`; y muestras `cdb -pv` que fallaban a mitad de comando y dejaban los 161 hilos con
+Suspend+1). Regla: en -pv, solo comandos que no puedan fallar, y comprobar `~0` Suspend: 1 despues.
+
+Arreglo propuesto: GpuPreference=2 para FL_2027.exe y "FL 2027 start.exe" de copia (2) (y pruebas).
