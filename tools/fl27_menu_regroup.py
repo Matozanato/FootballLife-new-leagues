@@ -42,35 +42,81 @@ SERVED_FIXED = {850, 851, 852}
 SUB, CLASSICS, WUFA = 10, 12, 13
 NFOLD = 1024
 MENU_BASE = 480
-SUB_CONT = {2: "Europa Sub", 3: "Asia Sub", 4: "Sudamérica Sub", 5: "África Sub",
-            6: "Norte y Centroamérica Sub", 7: "Oceanía Sub"}
-SUB_CONT_EN = {2: "Europe U", 3: "Asia U", 4: "South America U", 5: "Africa U",
-               6: "North and Central America U", 7: "Oceania U"}
+SUB_CONT = {
+    2: "Europa Sub",
+    3: "Asia Sub",
+    4: "Sudamérica Sub",
+    5: "África Sub",
+    6: "Norte y Centroamérica Sub",
+    7: "Oceanía Sub",
+}
+SUB_CONT_EN = {
+    2: "Europe U",
+    3: "Asia U",
+    4: "South America U",
+    5: "Africa U",
+    6: "North and Central America U",
+    7: "Oceania U",
+}
 FIXED_FIRST, FIXED_LAST = 6, 12
 CONIFA = 8
 # CONIFA selections the world files in no continent folder: their CONIFA zone (conifa_expand.PRESENT_CL
 # where it has them, geography otherwise)
-CONIFA_CONT = {"cataluna": "Europa", "pais vasco": "Europa", "galicia": "Europa", "bretana": "Europa",
-               "corcega": "Europa", "provenza": "Europa", "guernsey": "Europa", "abjasia": "Europa",
-               "chipre del norte": "Europa", "groenlandia": "Europa", "somaliland": "África",
-               "kabylie": "África", "cabilia": "África", "aymara": "Sudamérica", "turkestan oriental": "Asia"}
+CONIFA_CONT = {
+    "cataluna": "Europa",
+    "pais vasco": "Europa",
+    "galicia": "Europa",
+    "bretana": "Europa",
+    "corcega": "Europa",
+    "provenza": "Europa",
+    "guernsey": "Europa",
+    "abjasia": "Europa",
+    "chipre del norte": "Europa",
+    "groenlandia": "Europa",
+    "somaliland": "África",
+    "kabylie": "África",
+    "cabilia": "África",
+    "aymara": "Sudamérica",
+    "turkestan oriental": "Asia",
+}
 FOLDER_GROUP = {"CONIFA": 8, "NOFIFA": 7, "WUFA": WUFA}
 SUB_NAME = re.compile(r"Sub-?\d+|U-?\d\d")
 CONT_FOLDER = re.compile(r"^(CONIFA|WUFA|NOFIFA) ")
 STOP = {"de", "del", "la", "el", "y", "the", "of"}
 
 
-ES = {"Chinese Taipei": "China Taipéi", "South Sudan": "Sudán del Sur", "Irish Travellers": "Nómadas Irlandeses",
-      "Kashmir": "Cachemira", "Khalistan FA": "Jalistán", "Palestine Refugees Football Initiative": "Refugiados Palestinos",
-      "Punjab": "Panyab", "East Turkestan": "Turkestán del Este", "Koreans in Japan": "Coreanos en Japón",
-      "Lazistan": "Lazistán", "Pakistan All Stars": "Pakistán All Stars", "Aramean People": "Pueblo Arameo",
-      "Lezgian People": "Pueblo Lezguino", "Rohingya People": "Pueblo Rohinyá", "Kabylia": "Cabilia",
-      "Barotseland": "Barotselandia", "Alberta Indigenous Sports Council": "Consejo Indígena de Alberta",
-      "Guna People": "Pueblo Guna", "Argentinian Armenian Community": "Comunidad Armenia de Argentina",
-      "Kurdistan": "Kurdistán", "Tibet": "Tíbet", "Romani": "Romaní", "REGIONALES Europa": "Regionales Europa",
-      "NOFIFA Europa": "No-FIFA Europa", "NOFIFA Oceanía": "No-FIFA Oceanía"}
-ES_PREFIX = (("Classic Clubs ", "Clubes Clásicos "), ("Classic Country ", "Selecciones Clásicas "),
-             ("Classic Brands ", "Marcas Clásicas "))
+ES = {
+    "Chinese Taipei": "China Taipéi",
+    "South Sudan": "Sudán del Sur",
+    "Irish Travellers": "Nómadas Irlandeses",
+    "Kashmir": "Cachemira",
+    "Khalistan FA": "Jalistán",
+    "Palestine Refugees Football Initiative": "Refugiados Palestinos",
+    "Punjab": "Panyab",
+    "East Turkestan": "Turkestán del Este",
+    "Koreans in Japan": "Coreanos en Japón",
+    "Lazistan": "Lazistán",
+    "Pakistan All Stars": "Pakistán All Stars",
+    "Aramean People": "Pueblo Arameo",
+    "Lezgian People": "Pueblo Lezguino",
+    "Rohingya People": "Pueblo Rohinyá",
+    "Kabylia": "Cabilia",
+    "Barotseland": "Barotselandia",
+    "Alberta Indigenous Sports Council": "Consejo Indígena de Alberta",
+    "Guna People": "Pueblo Guna",
+    "Argentinian Armenian Community": "Comunidad Armenia de Argentina",
+    "Kurdistan": "Kurdistán",
+    "Tibet": "Tíbet",
+    "Romani": "Romaní",
+    "REGIONALES Europa": "Regionales Europa",
+    "NOFIFA Europa": "No-FIFA Europa",
+    "NOFIFA Oceanía": "No-FIFA Oceanía",
+}
+ES_PREFIX = (
+    ("Classic Clubs ", "Clubes Clásicos "),
+    ("Classic Country ", "Selecciones Clásicas "),
+    ("Classic Brands ", "Marcas Clásicas "),
+)
 
 
 def spanish(name):
@@ -78,7 +124,7 @@ def spanish(name):
     name = ES.get(name, name)
     for en, es in ES_PREFIX:
         if name.startswith(en):
-            return es + name[len(en):]
+            return es + name[len(en) :]
     return name
 
 
@@ -98,6 +144,11 @@ def pairs(s):
 def is_caps(s):
     letters = [c for c in s if c.isalpha()]
     return len(letters) > 3 and all(c.isupper() for c in letters)
+
+
+def is_classic(s):
+    n = norm(s)
+    return "classic" in n or "clasico" in n or "clasica" in n
 
 
 def title(s):
@@ -138,15 +189,24 @@ def team_table(db):
     raw = pesdb.wesys_unpack((db / "Team.bin").read_bytes())
     out = {}
     for o in range(0, len(raw), 1532):
-        r = raw[o:o + 1532]
+        r = raw[o : o + 1532]
         tid = struct.unpack_from("<I", r, 8)[0]
-        out[tid] = dict(nat=r[0x53], fid=(struct.unpack_from("<H", r, 0x46)[0] >> 2) & 0x1FF,
-                        en=pesdb.cstr(r[0x170:0x170 + 70]), es=pesdb.cstr(r[0x9E:0x9E + 70]))
+        out[tid] = dict(
+            nat=r[0x53],
+            fid=(struct.unpack_from("<H", r, 0x46)[0] >> 2) & 0x1FF,
+            en=pesdb.cstr(r[0x170 : 0x170 + 70]),
+            es=pesdb.cstr(r[0x9E : 0x9E + 70]),
+        )
     return out
 
 
 def senior(t):
-    return t["nat"] & 0x80 and t["es"] and "sub-" not in t["en"].lower() and "classic" not in t["en"].lower()
+    return (
+        t["nat"] & 0x80
+        and t["es"]
+        and "sub-" not in t["en"].lower()
+        and "classic" not in t["en"].lower()
+    )
 
 
 def build(world, stable):
@@ -182,7 +242,11 @@ def build(world, stable):
     # mandatory: a league the stable world had in groups 6..12 goes to that group -- Oceania the
     # FIFA members of the OFC, No-FIFA the selections of a confederation outside FIFA, CONIFA,
     # Regionales, Clubes No-FIFA the club leagues of those territories (Monaco), Classics
-    s_keys = dict(re.findall(r"(\w+)=(\S+)", next(l for l in slines if l.startswith("confgroups "))))
+    s_keys = dict(
+        re.findall(
+            r"(\w+)=(\S+)", next(l for l in slines if l.startswith("confgroups "))
+        )
+    )
     s_grp = dict(pairs(s_keys["slots"]))
     s_by_ctry, s_by_name = {}, {}
     for d in slg:
@@ -205,8 +269,10 @@ def build(world, stable):
         forced[d["id"]] = g
         if d["slot"] != NO_SLOT:
             grp[d["slot"]] = g
-    report.append("mandatory groups from the stable world: %s"
-                  % dict(sorted(collections.Counter(forced.values()).items())))
+    report.append(
+        "mandatory groups from the stable world: %s"
+        % dict(sorted(collections.Counter(forced.values()).items()))
+    )
 
     # WUFA: group 13 (Classics stay in 12)
     wufa_folders = {f for f, v in universe.items() if v[2].startswith("WUFA ")}
@@ -215,7 +281,9 @@ def build(world, stable):
         s = d["slot"]
         if d["id"] in forced:
             continue
-        if (grp.get(s) == CLASSICS and not d["name"].lower().startswith("classic")) or member.get(s) in wufa_folders:
+        if (grp.get(s) == CLASSICS and not is_classic(d["name"])) or member.get(
+            s
+        ) in wufa_folders:
             if grp.get(s) != WUFA:
                 grp[s] = WUFA
                 moved += 1
@@ -225,7 +293,9 @@ def build(world, stable):
     used_c = {d["country"] for d in lg if "country" in d} | set(ctry.values())
     cn_i = next(i for i, l in enumerate(lines) if l.startswith("confnames "))
     cnames = collections.OrderedDict(
-        (int(c), v.strip()) for c, v in re.findall(r"(\d+):([^|]+)", lines[cn_i].split(" ", 1)[1]))
+        (int(c), v.strip())
+        for c, v in re.findall(r"(\d+):([^|]+)", lines[cn_i].split(" ", 1)[1])
+    )
     used_c |= set(cnames)
     menu_next = [MENU_BASE]
 
@@ -251,9 +321,15 @@ def build(world, stable):
             del member[s]
     for f in cont_menu:
         del universe[f]
-    report.append("CONIFA/WUFA/NOFIFA: %d continent folder(s) -> menu countries, %d slot(s)" % (len(cont_menu), conv))
-    conifa_menu = {cnames[c].split("/")[0][len("CONIFA "):]: c for c in cont_menu.values()
-                   if cnames[c].startswith("CONIFA ")}
+    report.append(
+        "CONIFA/WUFA/NOFIFA: %d continent folder(s) -> menu countries, %d slot(s)"
+        % (len(cont_menu), conv)
+    )
+    conifa_menu = {
+        cnames[c].split("/")[0][len("CONIFA ") :]: c
+        for c in cont_menu.values()
+        if cnames[c].startswith("CONIFA ")
+    }
     menu_ids = set(cont_menu.values())
     placed = 0
     for d in lg:
@@ -263,18 +339,39 @@ def build(world, stable):
                 ctry[d["slot"]] = conifa_menu[cont]
                 member.pop(d["slot"], None)
                 placed += 1
-    report.append("CONIFA: %d selection(s) placed in their continent by the CONIFA zone table" % placed)
+    report.append(
+        "CONIFA: %d selection(s) placed in their continent by the CONIFA zone table"
+        % placed
+    )
 
-    # Selecciones Sub: one slot per country, under its continent
-    sub_menu = {c: menu_country(SUB_CONT[c], SUB_CONT_EN[c]) for c in sorted(SUB_CONT)}
-    by_country = collections.defaultdict(list)
+    # Selecciones Sub: one slot per country, continent -> country -> its four teams
+    cont_id = {2: 307, 3: 310, 4: 308, 5: 309, 6: 314, 7: 315}
+    cont_es = {2: "UEFA", 3: "AFC", 4: "CONMEBOL", 5: "CAF", 6: "CONCACAF", 7: "OFC"}
+    sub_menu = set(cont_id.values())
+    for c, cid in cont_id.items():
+        cnames[cid] = "%s/%s" % (cont_es[c], cont_es[c])
+    sub_leagues = [
+        d for d in lg if grp.get(d["slot"]) == SUB or SUB_NAME.search(d["name"])
+    ]
+    country_conf = {}
+    for d in sub_leagues:
+        if d.get("conf") in cont_id:
+            country_conf.setdefault(d["country"], d["conf"])
     for d in lg:
-        if grp.get(d["slot"]) == SUB:
-            by_country[d["country"]].append(d)
+        if d["country"] not in country_conf and d.get("conf") in cont_id:
+            country_conf[d["country"]] = d["conf"]
+    by_country = collections.defaultdict(list)
+    for d in sub_leagues:
+        by_country[d["country"]].append(d)
     slotname, freed = {}, set()
     for c, ds in by_country.items():
+        ds.sort(key=lambda d: d["cid"])
         target = min((d["slot"] for d in ds), key=lambda s: (s in SERVED_FIXED, s))
-        conf = collections.Counter(d.get("conf") for d in ds).most_common(1)[0][0]
+        conf = country_conf.get(c)
+        if conf not in cont_id:
+            conf = next((d.get("conf") for d in ds if d.get("conf") in cont_id), None)
+        if conf is None:
+            raise SystemExit("Sub league without confederation: %s" % ds[0]["name"])
         base = re.sub(r"\s+Sub-?\d+\s*$", "", ds[0]["name"]).strip()
         if is_caps(base):
             base = title(base)
@@ -283,36 +380,58 @@ def build(world, stable):
                 freed.add(d["slot"])
                 d["slot"] = target
         grp[target] = SUB
-        if conf in sub_menu:
-            ctry[target] = sub_menu[conf]
+        ctry[target] = cont_id[conf]
+        member.pop(target, None)
         slotname[target] = base
     for s in freed:
         grp.pop(s, None)
         ctry.pop(s, None)
         member.pop(s, None)
-    report.append("Sub: %d countries, %d slot(s) freed" % (len(by_country), len(freed)))
+    report.append(
+        "Sub: %d countries, %d slot(s) freed" % (len(by_country), len(freed))
+    )
 
     # slots for the leagues on 123
     used = {d["slot"] for d in lg}
-    pool = [s for s in range(SLOT_FIRST, SLOT_END) if s not in used and s not in SERVED_FIXED]
+    pool = [
+        s
+        for s in range(SLOT_FIRST, SLOT_END)
+        if s not in used and s not in SERVED_FIXED
+    ]
     conf_group = collections.defaultdict(collections.Counter)
     for d in lg:
-        if d["slot"] != NO_SLOT and d.get("clubs", 0) > 1 and grp.get(d["slot"]) is not None and grp[d["slot"]] <= 5:
+        if (
+            d["slot"] != NO_SLOT
+            and d.get("clubs", 0) > 1
+            and grp.get(d["slot"]) is not None
+            and grp[d["slot"]] <= 5
+        ):
             conf_group[d.get("conf")][grp[d["slot"]]] += 1
     conf_group = {c: v.most_common(1)[0][0] for c, v in conf_group.items()}
     report.append("conf -> group: %s" % dict(sorted(conf_group.items())))
-    todo = sorted((d for d in lg if d["slot"] == NO_SLOT),
-                  key=lambda d: (forced.get(d["id"], conf_group.get(d.get("conf"), 99)), d["country"],
-                                 d.get("tier", 9), d["cid"]))
+    todo = sorted(
+        (d for d in lg if d["slot"] == NO_SLOT),
+        key=lambda d: (
+            forced.get(d["id"], conf_group.get(d.get("conf"), 99)),
+            d["country"],
+            d.get("tier", 9),
+            d["cid"],
+        ),
+    )
     if len(todo) > len(pool):
-        raise SystemExit("not enough slots: %d leagues, %d free" % (len(todo), len(pool)))
+        raise SystemExit(
+            "not enough slots: %d leagues, %d free" % (len(todo), len(pool))
+        )
     for d, s in zip(todo, pool):
         d["slot"] = s
         g = forced.get(d["id"], conf_group.get(d.get("conf")))
         if g is not None:
             grp[s] = g
         ctry[s] = d["country"]
-    report.append("slot 123: %d league(s) given slots %d..%d" % (len(todo), pool[0], pool[len(todo) - 1]))
+    report.append(
+        "slot 123: %d league(s) given slots %d..%d"
+        % (len(todo), pool[0], pool[len(todo) - 1])
+    )
 
     # file the newly slotted leagues in folders
     fco = collections.defaultdict(collections.Counter)
@@ -357,8 +476,16 @@ def build(world, stable):
             if f_new is None:
                 parent = 0
                 for k in range(len(want) - 1, -1, -1):
-                    hit = next((f for f in universe if universe[f][0] == parent and universe[f][2] == want[k]
-                                and fcountry(f) in (None, d["country"])), None)
+                    hit = next(
+                        (
+                            f
+                            for f in universe
+                            if universe[f][0] == parent
+                            and universe[f][2] == want[k]
+                            and fcountry(f) in (None, d["country"])
+                        ),
+                        None,
+                    )
                     if hit is None:
                         hit = next(x for x in range(1, NFOLD) if x not in universe)
                         universe[hit] = [parent, 0, want[k]]
@@ -379,14 +506,27 @@ def build(world, stable):
             if best is None:
                 for f, v in s_names.items():
                     fw = words(" ".join(chain(s_names, f)))
-                    if s_fcountry.get(f) == d["country"] and fw and fw <= nw and (len(fw), 0) > bs:
+                    if (
+                        s_fcountry.get(f) == d["country"]
+                        and fw
+                        and fw <= nw
+                        and (len(fw), 0) > bs
+                    ):
                         best, bs = -f, (len(fw), 0)
                 if best is not None:
                     want = chain(s_names, -best)
                     parent = 0
                     for k in range(len(want) - 1, -1, -1):
-                        hit = next((g for g in universe if universe[g][0] == parent and universe[g][2] == want[k]
-                                    and fcountry(g) in (None, d["country"])), None)
+                        hit = next(
+                            (
+                                g
+                                for g in universe
+                                if universe[g][0] == parent
+                                and universe[g][2] == want[k]
+                                and fcountry(g) in (None, d["country"])
+                            ),
+                            None,
+                        )
                         if hit is None:
                             hit = next(x for x in range(1, NFOLD) if x not in universe)
                             universe[hit] = [parent, 0, want[k]]
@@ -399,8 +539,10 @@ def build(world, stable):
         if f_new:
             member[d["slot"]] = f_new
             fco[f_new][d["country"]] += 1
-    report.append("folders: %d by the stable world, %d by name, %d folder(s) created, %d left at country level"
-                  % (by_stable, by_name, created, len(todo) - by_stable - by_name))
+    report.append(
+        "folders: %d by the stable world, %d by name, %d folder(s) created, %d left at country level"
+        % (by_stable, by_name, created, len(todo) - by_stable - by_name)
+    )
     live = set(member.values())
     for f in list(live):
         p = universe.get(f, [0])[0]
@@ -416,17 +558,23 @@ def build(world, stable):
     renamed = 0
     for d in lg:
         if is_caps(d["name"]) and grp.get(d["slot"], -1) >= 6:
-            alt = [n for n in s_by_country.get(d["country"], []) if norm(n) == norm(d["name"])]
+            alt = [
+                n
+                for n in s_by_country.get(d["country"], [])
+                if norm(n) == norm(d["name"])
+            ]
             d["name"] = alt[0] if alt else title(d["name"])
             renamed += 1
     report.append("names: %d all-caps selection name(s) respelled" % renamed)
 
     # confnames from the stable world where the country is the same
     sci = next(l for l in slines if l.startswith("confnames "))
-    s_cn = {int(c): v.strip() for c, v in re.findall(r"(\d+):([^|]+)", sci.split(" ", 1)[1])}
+    s_cn = {
+        int(c): v.strip() for c, v in re.findall(r"(\d+):([^|]+)", sci.split(" ", 1)[1])
+    }
     fixed = 0
     for c, v in list(cnames.items()):
-        if c not in s_cn or c >= MENU_BASE and c in sub_menu.values():
+        if c not in s_cn or c in sub_menu:
             continue
         en = v.split("/")[-1]
         s_en = s_cn[c].split("/")[-1]
@@ -435,10 +583,15 @@ def build(world, stable):
                 cnames[c] = s_cn[c]
                 fixed += 1
     for c, v in list(cnames.items()):
+        if c in sub_menu:
+            continue
         if is_caps(v.split("/")[0]):
             cnames[c] = "/".join(title(x) for x in v.split("/"))
             fixed += 1
-    report.append("confnames: %d name(s) fixed, %d menu countries added" % (fixed, len(cont_menu) + len(sub_menu)))
+    report.append(
+        "confnames: %d name(s) fixed, %d menu countries added"
+        % (fixed, len(cont_menu) + len(sub_menu))
+    )
 
     # nationals: stable lines, fused ids
     teams_s = team_table(stable / "common/etc/pesdb")
@@ -462,8 +615,13 @@ def build(world, stable):
                 swapped += 1
             else:
                 lost += 1
-        nat_lines.append("nationals slot=%s teams=%s name=%s" % (m[1], ",".join(map(str, ids)), m[3]))
-        report.append("nationals %s: %d teams (%d by country, %d not found)" % (m[3], len(ids), swapped, lost))
+        nat_lines.append(
+            "nationals slot=%s teams=%s name=%s" % (m[1], ",".join(map(str, ids)), m[3])
+        )
+        report.append(
+            "nationals %s: %d teams (%d by country, %d not found)"
+            % (m[3], len(ids), swapped, lost)
+        )
 
     # everything the menus show in Spanish
     es_n = 0
@@ -483,22 +641,36 @@ def build(world, stable):
 
     # a FIFA member's senior team is in its continent's nationals list: its one-team row leaves
     # No-FIFA / CONIFA / Regionales / Oceania / WUFA (China Taipéi -> Asia, Sudán del Sur -> África)
-    in_nationals = {int(x) for l in nat_lines for x in l.split("teams=")[1].split()[0].split(",")}
+    in_nationals = {
+        int(x) for l in nat_lines for x in l.split("teams=")[1].split()[0].split(",")
+    }
     first_team = {}
-    for row in pesdb.entry_rows(pesdb.wesys_unpack((world / "common/etc/pesdb/CompetitionEntry.bin").read_bytes())):
+    for row in pesdb.entry_rows(
+        pesdb.wesys_unpack(
+            (world / "common/etc/pesdb/CompetitionEntry.bin").read_bytes()
+        )
+    ):
         if row["team"] != 0xFFFFFFFF:
             first_team.setdefault(row["comp"], row["team"])
     fifa_rows = set()
     shared = collections.Counter(d["slot"] for d in lg)
     for d in lg:
         g = grp.get(d["slot"])
-        if d.get("clubs") == 1 and g in (6, 7, 8, 9, WUFA) and first_team.get(d["cid"]) in in_nationals                 and shared[d["slot"]] == 1:
+        if (
+            d.get("clubs") == 1
+            and (g in (6, 7, 8, 9, WUFA) or d["slot"] == NO_SLOT)
+            and first_team.get(d["cid"]) in in_nationals
+            and (d["slot"] == NO_SLOT or shared[d["slot"]] == 1)
+        ):
             grp.pop(d["slot"], None)
             ctry.pop(d["slot"], None)
             member.pop(d["slot"], None)
             d["slot"] = NO_SLOT
             fifa_rows.add(d["id"])
-            report.append("FIFA member %s: its row leaves group %d (in its continent's nationals)" % (d["name"], g))
+            report.append(
+                "FIFA member %s: its row leaves group %d (in its continent's nationals)"
+                % (d["name"], g)
+            )
 
     # check: mandatory groups held, selections and clubs where they belong
     bad = []
@@ -508,14 +680,19 @@ def build(world, stable):
             bad.append("%s: group %s, must be %s" % (d["name"], g, forced[d["id"]]))
         if g in (6, 7, 8, 9, SUB, WUFA) and d.get("clubs", 1) > 1:
             bad.append("%s: club league in selection group %d" % (d["name"], g))
-        if g == CONIFA and not cnames.get(ctry.get(d["slot"]), "").startswith("CONIFA "):
+        if g == CONIFA and not cnames.get(ctry.get(d["slot"]), "").startswith(
+            "CONIFA "
+        ):
             bad.append("%s: CONIFA selection without a continent" % d["name"])
         if d["slot"] == NO_SLOT and d["id"] not in fifa_rows:
             bad.append("%s: no slot" % d["name"])
     if bad:
         raise SystemExit("mandatory layout broken:\n  " + "\n  ".join(bad[:40]))
     count = collections.Counter(grp.get(d["slot"]) for d in lg)
-    report.append("leagues per group: %s" % dict(sorted(count.items(), key=lambda kv: (kv[0] is None, kv[0] or 0))))
+    report.append(
+        "leagues per group: %s"
+        % dict(sorted(count.items(), key=lambda kv: (kv[0] is None, kv[0] or 0)))
+    )
 
     # write
     for d in lg:
@@ -525,8 +702,12 @@ def build(world, stable):
         lines[d["i"]] = head + " name=" + d["name"]
     keys["slots"] = ",".join("%d:%d" % kv for kv in sorted(grp.items()))
     keys["countries"] = ",".join("%d:%d" % kv for kv in sorted(ctry.items()))
-    order = ["slots", "regions", "countries"] + [k for k in keys if k not in ("slots", "regions", "countries")]
-    lines[ci] = "confgroups " + " ".join("%s=%s" % (k, keys[k]) for k in order if k in keys)
+    order = ["slots", "regions", "countries"] + [
+        k for k in keys if k not in ("slots", "regions", "countries")
+    ]
+    lines[ci] = "confgroups " + " ".join(
+        "%s=%s" % (k, keys[k]) for k in order if k in keys
+    )
     lines[cn_i] = "confnames " + "|".join("%d:%s" % kv for kv in cnames.items())
     ki = next((i for i, l in enumerate(lines) if l.startswith("kickorder ")), None)
     if ki is not None:
@@ -536,8 +717,13 @@ def build(world, stable):
     first = next(i for i, l in enumerate(lines) if l.startswith("confsub "))
     lines = [l for i, l in enumerate(lines) if not l.startswith(drop)]
     first = min(first, len(lines))
-    block = ["confsub slots=" + ",".join("%d:%d" % kv for kv in sorted(member.items())),
-             "confsubnames " + "|".join("%d:%d:%d:%s" % (f, v[0], v[1], v[2]) for f, v in sorted(universe.items()))]
+    block = [
+        "confsub slots=" + ",".join("%d:%d" % kv for kv in sorted(member.items())),
+        "confsubnames "
+        + "|".join(
+            "%d:%d:%d:%s" % (f, v[0], v[1], v[2]) for f, v in sorted(universe.items())
+        ),
+    ]
     lines[first:first] = block + nat_lines
     lines += ["slotname %d %s" % kv for kv in sorted(slotname.items())]
     return lines, report
