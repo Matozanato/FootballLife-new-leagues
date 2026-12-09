@@ -69,7 +69,9 @@
    every base id, 1..1023 (a regulation id is stage << 10 | base id). Until the league band it was
    256, and an id of 256 or more silently skipped the bookkeeping -- for a January-December league
    of ours that is the doubled schedule and the missing second season the comments below describe. */
-#define ID_SLOTS  1024
+/* 1024 until 09/12/2026: the fused FL27 world's league ids (1345, 32785 ...) are all past it and every one
+   of them lost the door / calendar / confederation bookkeeping; 65536 covers any uint16 id (3 x 64 KB). */
+#define ID_SLOTS  65536
 
 /* 15 whole instructions worth of prologue at each site, checked before anything is written */
 static const unsigned char SIG_JOIN[16] = {
