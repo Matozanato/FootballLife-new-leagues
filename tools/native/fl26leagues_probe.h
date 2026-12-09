@@ -185,6 +185,23 @@ typedef struct {
 } lc_records;
 
 static unsigned char lc_pending_us[365];
+/* Diagnostics (LC on the GigaPack world, 09.12.2026): which competition blocks a group day for
+   all the field's clubs: up to four regulations per day, how many rows, how many unresolved. */
+static uint16_t lc_why_reg[365][4], lc_why_rows[365], lc_why_unres[365];
+static uint64_t lc_why_clubs[365];
+static void lc_why(int day, uint16_t reg, int unresolved, uint64_t clubs)
+{
+  for (int d=day-LC_REST+1;d<day+LC_REST;d++) {
+    if (d<0 || d>=365 || !clubs) continue;
+    for (int k=0;k<4;k++) {
+      if (lc_why_reg[d][k]==reg) break;
+      if (!lc_why_reg[d][k]) { lc_why_reg[d][k]=reg; break; }
+    }
+    if (lc_why_rows[d]<0xffff) lc_why_rows[d]++;
+    if (unresolved && lc_why_unres[d]<0xffff) lc_why_unres[d]++;
+    lc_why_clubs[d]|=clubs;
+  }
+}
 static int lc_pending_timeline=-1;
 
 static void lc_note_cup(const vec_t* v)
@@ -210,6 +227,8 @@ static int lc_scan(lc_results* results, lc_records* records, lc_calendar* calend
   if (calendar) {
     memset(calendar,0,sizeof *calendar);
     calendar->group_detail=1;
+    memset(lc_why_reg,0,sizeof lc_why_reg); memset(lc_why_rows,0,sizeof lc_why_rows);
+    memset(lc_why_unres,0,sizeof lc_why_unres); memset(lc_why_clubs,0,sizeof lc_why_clubs);
     /* A known participant in a competition makes its unresolved rows relevant. */
     relevant[LC_US_CUP]=3;
     participants[LC_US_CUP]=(UINT64_C(1)<<LC_SIDE)-1;
@@ -256,6 +275,7 @@ static int lc_scan(lc_results* results, lc_records* records, lc_calendar* calend
         if (unresolved) for (int i=0;i<LC_CLUBS;i++)
           if (cohorts&(1u<<(i/LC_TIES%2))) clubs|=UINT64_C(1)<<i;
         lc_block_clubs(calendar->group_blocked,clubs,day);
+        lc_why(day,reg,unresolved,clubs);
       }
     }
   }
@@ -276,6 +296,7 @@ static int lc_scan(lc_results* results, lc_records* records, lc_calendar* calend
           lc_block(calendar,3,d);
           lc_block_knockout(calendar,participants[LC_US_CUP],d);
           lc_block_clubs(calendar->group_blocked,LC_ALL_CLUBS,d);
+          lc_why(d,LC_US_CUP,1,LC_ALL_CLUBS);
         }
   }
   return valid;
@@ -1102,6 +1123,12 @@ static void lc_tick(void* ctx)
            g_lc.year,day,!!(plan.group_rejection&LC_GROUP_WINDOW),!!(plan.group_rejection&LC_GROUP_NO_ASSIGNMENT),
            !!(plan.group_rejection&LC_GROUP_SEARCH_LIMIT),!!(plan.group_rejection&LC_GROUP_NO_KNOCKOUT));
       lc_group_domains_trace(&calendar,day,0);
+      if (last_status!=4)
+        for (int d=g_lc.first;d<=g_lc.last+(LC_GROUP_LAST-LC_AUG_LAST);d++)
+          if (lc_why_rows[d])
+            logf("Leagues Cup blocker day=%d regs=%u,%u,%u,%u rows=%u unresolved=%u clubs=%u/%u",
+                 d,lc_why_reg[d][0],lc_why_reg[d][1],lc_why_reg[d][2],lc_why_reg[d][3],lc_why_rows[d],lc_why_unres[d],
+                 (unsigned)__builtin_popcountll(lc_why_clubs[d]),(unsigned)LC_CLUBS);
       last_status=4;
       return;
     }
