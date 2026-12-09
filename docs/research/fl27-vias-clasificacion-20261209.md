@@ -31,5 +31,5 @@ se reparte al cambiar de temporada.
 El motor guarda como campeón al ganador del último cruce, y 19 copas (juveniles y Sub-23)
 terminaban con el partido por el tercer puesto. `tools/fl27_fix_final_ultima.py` puso la final
 la última y actualizó 21 referencias; los 226 cuadros enfrentan a los mismos equipos que antes.
-Aplicado al mundo vivo (respaldo `D:\FL27-backupsinal-ultima-20261209-165513`).
+Aplicado al mundo vivo (respaldo `D:\FL27-backups\final-ultima-20261209-165513`).
 Si se reconstruye el mundo desde una versión anterior, hay que volver a ejecutarlo.
