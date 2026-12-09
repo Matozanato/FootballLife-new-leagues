@@ -190,3 +190,24 @@ Arreglo (`tools/fl27_menu_regroup.py`, solo toca fl26world.txt):
   coincide. `nationals` son los del estable con los ids del fusionado; se cambian por pais (fid) 58 selecciones que faltaban.
 
 Backups: D:\FL27-backups\menu-regroup-20261209-122353 (mundo original y modulo anterior) y menu-regroup-20261209-122520.
+
+### Grupos obligatorios desde el estable (2026-12-09)
+
+Regla del usuario, ahora obligatoria en `fl27_menu_regroup.py`:
+- Oceania (6): selecciones de la OFC afiliadas a la FIFA.
+- No-FIFA (7): selecciones ligadas a una confederacion pero fuera de la FIFA.
+- Clubes No-FIFA (11): ligas de clubes de esos territorios (Monaco Premier League, Vaticano, Reunion...).
+
+El mundo fusionado lo tenia mal:
+- las 11 selecciones de Oceania estaban en UEFA;
+- 21 No-FIFA estaban repartidas entre CONIFA, Oceania y UEFA;
+- Oceania tenia Cataluña, País Vasco o Somaliland;
+- las 18 ligas de Clubes No-FIFA estaban en el slot 123.
+
+Cada liga que el estable tenia en los grupos 6-12 (menos Sub) va ahora a ese grupo. Las selecciones se emparejan por pais
+(y toman el nombre del estable) y el resto por nombre. Un chequeo final aborta sin escribir si alguna liga queda fuera de su
+grupo obligatorio, si hay una liga de clubes en un grupo de selecciones o si queda alguna liga sin slot.
+
+Resultado: 6=11, 7=32, 8=94, 9=14, 10=826 (213 slots), 11=18, 12=11, 13=4.
+Quedan por decidir Chinese Taipei (No-FIFA) y South Sudan (CONIFA), que son miembros FIFA.
+Backup: D:\FL27-backups\menu-regroup-20261209-123734.

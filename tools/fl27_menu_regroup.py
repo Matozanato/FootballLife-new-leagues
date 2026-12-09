@@ -46,6 +46,9 @@ SUB_CONT = {2: "Europa Sub", 3: "Asia Sub", 4: "Sudamérica Sub", 5: "África Su
             6: "Norte y Centroamérica Sub", 7: "Oceanía Sub"}
 SUB_CONT_EN = {2: "Europe U", 3: "Asia U", 4: "South America U", 5: "Africa U",
                6: "North and Central America U", 7: "Oceania U"}
+FIXED_FIRST, FIXED_LAST = 6, 12
+FOLDER_GROUP = {"CONIFA": 8, "NOFIFA": 7, "WUFA": WUFA}
+SUB_NAME = re.compile(r"Sub-?\d+|U-?\d\d")
 CONT_FOLDER = re.compile(r"^(CONIFA|WUFA|NOFIFA) ")
 STOP = {"de", "del", "la", "el", "y", "the", "of"}
 
@@ -147,11 +150,42 @@ def build(world, stable):
     for d in lg:
         byslot.setdefault(d["slot"], []).append(d)
 
+    # mandatory: a league the stable world had in groups 6..12 goes to that group -- Oceania the
+    # FIFA members of the OFC, No-FIFA the selections of a confederation outside FIFA, CONIFA,
+    # Regionales, Clubes No-FIFA the club leagues of those territories (Monaco), Classics
+    s_keys = dict(re.findall(r"(\w+)=(\S+)", next(l for l in slines if l.startswith("confgroups "))))
+    s_grp = dict(pairs(s_keys["slots"]))
+    s_by_ctry, s_by_name = {}, {}
+    for d in slg:
+        g = s_grp.get(d["slot"])
+        if g is not None and FIXED_FIRST <= g <= FIXED_LAST and g != SUB:
+            s_by_name.setdefault(norm(d["name"]).replace(" ", ""), g)
+            if d.get("clubs") == 1:
+                s_by_ctry.setdefault(d["country"], (g, d["name"]))
+    forced = {}
+    for d in lg:
+        if grp.get(d["slot"]) == SUB or SUB_NAME.search(d["name"]):
+            continue
+        key = norm(d["name"]).replace(" ", "")
+        if d.get("clubs") == 1 and d["country"] in s_by_ctry:
+            g, d["name"] = s_by_ctry[d["country"]]
+        elif key in s_by_name:
+            g = s_by_name[key]
+        else:
+            continue
+        forced[d["id"]] = g
+        if d["slot"] != NO_SLOT:
+            grp[d["slot"]] = g
+    report.append("mandatory groups from the stable world: %s"
+                  % dict(sorted(collections.Counter(forced.values()).items())))
+
     # WUFA: group 13 (Classics stay in 12)
     wufa_folders = {f for f, v in universe.items() if v[2].startswith("WUFA ")}
     moved = 0
     for d in lg:
         s = d["slot"]
+        if d["id"] in forced:
+            continue
         if (grp.get(s) == CLASSICS and not d["name"].lower().startswith("classic")) or member.get(s) in wufa_folders:
             if grp.get(s) != WUFA:
                 grp[s] = WUFA
@@ -182,9 +216,10 @@ def build(world, stable):
     conv = 0
     for s, f in list(member.items()):
         if f in cont_menu:
-            ctry[s] = cont_menu[f]
+            if grp.get(s) == FOLDER_GROUP[universe[f][2].split()[0]]:
+                ctry[s] = cont_menu[f]
+                conv += 1
             del member[s]
-            conv += 1
     for f in cont_menu:
         del universe[f]
     report.append("CONIFA/WUFA/NOFIFA: %d continent folder(s) -> menu countries, %d slot(s)" % (len(cont_menu), conv))
@@ -226,12 +261,13 @@ def build(world, stable):
     conf_group = {c: v.most_common(1)[0][0] for c, v in conf_group.items()}
     report.append("conf -> group: %s" % dict(sorted(conf_group.items())))
     todo = sorted((d for d in lg if d["slot"] == NO_SLOT),
-                  key=lambda d: (conf_group.get(d.get("conf"), 99), d["country"], d.get("tier", 9), d["cid"]))
+                  key=lambda d: (forced.get(d["id"], conf_group.get(d.get("conf"), 99)), d["country"],
+                                 d.get("tier", 9), d["cid"]))
     if len(todo) > len(pool):
         raise SystemExit("not enough slots: %d leagues, %d free" % (len(todo), len(pool)))
     for d, s in zip(todo, pool):
         d["slot"] = s
-        g = conf_group.get(d.get("conf"))
+        g = forced.get(d["id"], conf_group.get(d.get("conf")))
         if g is not None:
             grp[s] = g
         ctry[s] = d["country"]
@@ -387,6 +423,21 @@ def build(world, stable):
                 lost += 1
         nat_lines.append("nationals slot=%s teams=%s name=%s" % (m[1], ",".join(map(str, ids)), m[3]))
         report.append("nationals %s: %d teams (%d by country, %d not found)" % (m[3], len(ids), swapped, lost))
+
+    # check: mandatory groups held, selections and clubs where they belong
+    bad = []
+    for d in lg:
+        g = grp.get(d["slot"])
+        if d["id"] in forced and g != forced[d["id"]]:
+            bad.append("%s: group %s, must be %s" % (d["name"], g, forced[d["id"]]))
+        if g in (6, 7, 8, 9, SUB, WUFA) and d.get("clubs", 1) > 1:
+            bad.append("%s: club league in selection group %d" % (d["name"], g))
+        if d["slot"] == NO_SLOT:
+            bad.append("%s: no slot" % d["name"])
+    if bad:
+        raise SystemExit("mandatory layout broken:\n  " + "\n  ".join(bad[:40]))
+    count = collections.Counter(grp.get(d["slot"]) for d in lg)
+    report.append("leagues per group: %s" % dict(sorted(count.items(), key=lambda kv: (kv[0] is None, kv[0] or 0))))
 
     # write
     for d in lg:
