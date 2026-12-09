@@ -50,7 +50,7 @@ Hay que regenerarlo con `--need` si una liga crece por encima de la base.
 
 `D:\FL27-backups\ampliacion-20261209\candidatos`: `fl26caps.lua` (regs 5200), `fl26regs600.lua` (5200),
 `fl26slots250.lua` (2600), `fl26comptab.lua` y `fl26editlist.lua` (`NSLOTS = 2600`).
-`fl26clubs.dll` no cambia (ya admite 4096). Los instalados están copiados en `..\actuales`.
+`fl26clubs.dll` no cambia (ya admite 4096). Los anteriores están copiados en `..\actuales`.
 
 ## Prueba en el juego (09/12)
 
@@ -63,7 +63,7 @@ Hay que regenerarlo con `--need` si una liga crece por encima de la base.
 La caída era de la normalización de mayúsculas (arreglada en 10a18364), no de la ampliación.
 En el log del último arranque aplican los 8032 parches de caps, regs5200 (5/5) y slots 2600 (35/35).
 
-Para volver atrás: copiar `D:\FL27-backupsmpliacion-20261209ctuales\*.lua` a `SiderAddons\modules`.
+Para volver atrás: copiar `D:\FL27-backups\ampliacion-20261209\actuales\*.lua` a `SiderAddons\modules`.
 
 Sin probar: crear una carrera, guardarla y cargarla. Una carrera hecha con 2304 slots no debe darse por compatible.
 
