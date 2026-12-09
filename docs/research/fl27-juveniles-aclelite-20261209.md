@@ -54,4 +54,11 @@ Regulaciones 3809/4096, tcups 223/256, tablas de grupo hasta 234/255 (quedan 21)
 - Los juveniles se juegan cada temporada (no cada 2 años).
 - Sin emblemas (ni los juveniles antiguos tenían, ni hay emblema de la competición 8).
 - Las tablas de grupo no tienen entrada propia en el menú.
-- El catálogo del Modo Copa sigue sin las copas y supercopas nacionales.
+- Muchas copas nacionales se muestran con su nombre en inglés: `fl26cup.dll` ignora el `name=` del
+  catálogo y usa el nombre de la regulación.
+
+## Copas nacionales en el Modo Copa
+
+Añadidas las copas y supercopas nacionales (las que nombra una liga con `cup=`/`scup=` y las de
+código `*_CUP`/`*_SUPER`): el catálogo pasa de 570 a 1060 filas (máximo 4096). Respaldo:
+`D:\FL27-backups\catalogo-copas-20261209-162743`. Sin verificar en pantalla.

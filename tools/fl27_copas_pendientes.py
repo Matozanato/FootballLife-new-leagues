@@ -247,7 +247,35 @@ def build_catalogue(w, old_text):
             continue
         rows.append((cid, rid, name))
         seen.add(cid)
+    for cid, rid in list_domestic_cups(w):
+        if cid not in seen and 0 < cid < 4096:
+            rows.append((cid, rid, w.reg_name(rid)))
+            seen.add(cid)
     return rows
+
+
+# the game's own cups and super cups, and the builder's (FL_<n>_CUP, _SUPER, _SCUP)
+DOMESTIC_CODE = re.compile(r"(FL_\w+_(CUP|SUPER|SCUP)|(?!FIFA|CUSTOM|CHAMPIONS)[A-Z]+(_D1)?(_SUPER)?_CUP)$")
+
+
+def list_domestic_cups(w):
+    """(cid, rid) of every national cup and super cup: the ones a league names and the ones by code"""
+    comps, regs = w.comp_offsets(), w.reg_offsets()
+    own = {}
+    for rid, offset in regs.items():
+        own.setdefault(M.reg_cid(w.regs, offset), []).append(rid)
+    found = {}
+    for line in w.lines:
+        if line.startswith("league "):
+            for value in re.findall(r" s?cup=(\d+)", line.split(" name=")[0]):
+                rid = int(value)
+                if rid in regs:
+                    found.setdefault(M.reg_cid(w.regs, regs[rid]), rid)
+    for cid, offset in comps.items():
+        if cid in own and DOMESTIC_CODE.match(M.code_of(w.comp[offset:offset + M.COMP])):
+            found.setdefault(cid, min(own[cid]))
+    return sorted(((cid, rid) for cid, rid in found.items() if cid in comps),
+                  key=lambda row: w.reg_name(row[1]).casefold())
 
 
 def write_catalogue(path, rows):
