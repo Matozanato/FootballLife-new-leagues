@@ -118,3 +118,26 @@ Conclusion: bloqueo (nadie libera el lock que espera ad44 / la tarea que espera 
 Hasta ahora quedaba oculto porque el BEX64 mataba el proceso en ese mismo punto. Falta saber el
 poseedor del lock: requiere un volcado completo (.dump /ma) del proceso congelado, o biseccion con el
 estable 1806 en el mismo entorno.
+
+## Volcado completo del proceso congelado (09/12/2026 11:18)
+
+D:\FL27-dumps\hang-full.dmp (5,2 GB), del PID 53912 que siguio vivo tras cerrar la ventana.
+Analisis en D:\FL27-dumps\hang-analysis.txt:
+
+- Ningun trabajador esta bloqueado: los 104 hilos esperan (56 en NtSignalAndWaitForSingleObject del
+  pool, eventos, sondeos con Sleep) salvo el ciclo de fotograma (ad44, entrada 0x1403f3829, bucle en
+  0x14170fa90: actualiza y dibuja la pantalla de carga; el spinlock 0x141fed9c0 es suyo y normal).
+- La tarea que sondea en 0x1414b12c0 es de fondo (0x1414b11a0 la lanza con flag 0, 0x1414b12f0 la para):
+  normal.
+- Orden de eventos en el log: en la sesion que crasheaba, Team.bin (kits.lua p/q) -> "uniparam loaded"
+  -> crash. En una sesion buena (sider.log.prev de pruebas): Team.bin -> uniparam loaded -> step 1..3
+  del kitserver -> fl26swiss "watch reg" desde 0x1414f7ef0/0x1414f1db9/0x1414f6cb3 (pool). En la
+  congelada: Team.bin y nada mas; el juego no llega a pedir uniparam y ningun hilo esta en 0x1414f....
+
+Conclusion: la tarea de carga del pool que procesa los equipos (familia 0x1414f..., la del strcpy_s)
+termino o se aborto sin avisar; la pantalla de carga espera un estado que no llega. Hipotesis: una
+excepcion C++ capturada en el pool. Descartado en Team.bin: nombres no UTF-8, ranuras sin NUL, ids
+duplicados (0 en ambos mundos).
+
+Siguiente: arranque bajo cdb con registro de excepciones de primera oportunidad (C++ e06d7363 y AV)
+con pila, para ver que tarea muere y por que.
