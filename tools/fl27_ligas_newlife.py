@@ -436,7 +436,7 @@ def main():
     nreg = len(regs) // M.REG
     nteam = len(team) // E.T_REC
     print(dict(totals), "| regulaciones %d, equipos %d, jugadores totales %d" % (nreg, nteam, len(player) // E.P_REC))
-    if nreg > 5200 or nteam > 24000:
+    if nreg > 5200 or nteam > 16380:
         raise SystemExit("pasa de los topes instalados")
     if not a.apply:
         print("ensayo: no se ha escrito nada")

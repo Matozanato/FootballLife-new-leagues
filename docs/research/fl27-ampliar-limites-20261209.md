@@ -9,7 +9,7 @@ Fase 1: investigación, generación y prueba de arranque. **Módulos ampliados i
 | Regulaciones | 3.790 | 4.096 | 5.200 | 1.410 | cabe |
 | Slots Select Team (máximo usado) | 2.224 | 2.304 | 2.600 | 375 por encima del máximo | cabe |
 | Cids | 3.237 | 4.096 | 4.096 (sin cambio) | 859 | cabe |
-| Equipos (~12 por liga) | 16.321 | 24.000 | 24.000 (sin cambio) | 7.679 | ~20.500, cabe |
+| Equipos | 16.333 | **16.380** | 16.380 (sin cambio) | **47** | **no cabe** (ver abajo) |
 | Ids de liga de fl26join | 2.183 | 4.096 | 4.096 (sin cambio) | 1.913 | cabe |
 
 El muro siguiente es el de cids (859 libres), suficiente si cada liga nueva usa uno.
@@ -71,3 +71,17 @@ Sin probar: crear una carrera, guardarla y cargarla. Una carrera hecha con 2304 
 
 La sesión de copas informa que no quedan ids de regulación libres en 300-1023.
 Hay que comprobar qué ids pueden usar las ligas nuevas.
+
+## Corrección: el tope de equipos es 16.380 (09/12, 16:50)
+
+La cifra de 24.000 equipos era errónea. El número de fila de un equipo ocupa 14 bits
+(`id << 14 | fila`), y 0x3FFD-0x3FFF están reservados. La opción `--teamwide` de `patchset.py`
+(commit 5b942dec) solo cambia el número que acepta `--caps`: no parchea el exe ni los DLL.
+El inventario de lo que habría que cambiar está en `docs/research/teamwide15-inventory.md` (commit 090fc506).
+
+Se añadieron 320 ligas (59 con clubes de NewLife y 261 genéricas), hasta 20.172 equipos. El arranque
+no fallaba, pero el juego se congelaba al usarlo. El mundo se restauró desde
+`D:\FL27-backups\ligas-newlife-20261209-163039` (16.333 equipos).
+
+Los generadores quedan en `tools/fl27_ligas_newlife.py` (`--generic` para las inventadas). **No ejecutar
+con --apply hasta ampliar el tope de equipos a 15 bits** o liberar equipos.
