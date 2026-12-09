@@ -3916,15 +3916,23 @@ def poff_lines(pl):
     return out
 
 
-def zone_homes(pl, homes, set_of=None):
-    """adds to `homes` ({group rid: team ids}) the clubs each group's `zone_clubs` names: clubs of
-    the leagues above (or further up) whose region the group is, so a club relegated into the
+def zone_homes(pl, homes, set_of=None, said=None):
+    """adds to `homes` ({group rid: team ids}) the clubs whose home a group is: by region, then by
+    the group's `zone_clubs`. Regions: a group that covers regions of its country (`zones`) is the
+    home of every club of the country's leagues whose region is one of them -- the clubs above it,
+    and the clubs of the groups below it that come up into the set -- so a club relegated into the
     set goes to its own region's group (Bayern's to Regionalliga Bayern) and not to the one with
-    the most room. A name is a club of this Build's leagues, a number a team id (a club of the
-    game's own leagues). `set_of` ({group rid: set}) tells the sets apart: a club has one home in
-    each set (FL 2027, 08.11.2026: a Süper Lig club's region group in the TFF 2. Lig and again in
-    the TFF 3. Lig below it); None is one set. A club of a group stays that group's in its set; a
-    name no league has, or a club named by two groups of one set, is a BuildError"""
+    the most room. zone_clubs: the clubs of the leagues above (or further up) a group names, a name
+    a club of this Build's leagues, a number a team id (a club of the game's own leagues); they are
+    for the clubs no region places. A club with a region that a group of the set covers goes there
+    even when another group's zone_clubs names it (kb4 D3, 09.12.2026: the GigaPack's NB III groups
+    name clubs by an older list, and 6 of 16 NB II clubs with regions of their own went to a group
+    of another region; mato: "Regija pobjeduje"); `said`, a list, gets (team id, the group that
+    named it, the region's group) of each. `set_of` ({group rid: set}) tells the sets apart: a club
+    has one home in each set (FL 2027, 08.11.2026: a Super Lig club's region group in the TFF 2.
+    Lig and again in the TFF 3. Lig below it); None is one set. A club of a group stays that
+    group's in its set; a name no league has, or a club named by two groups of one set, is a
+    BuildError"""
     set_of = set_of or {}
     by_name = {}
     for p in pl["leagues"]:
@@ -3935,6 +3943,24 @@ def zone_homes(pl, homes, set_of=None):
     member = {}
     for r in homes:
         member.setdefault(set_of.get(r), set()).update(homes[r])
+    # regions first: a club of a group of the set stays its own group's (member)
+    by_region = {}                      # (set, team id) -> the name of its region's group
+    for p in pl["leagues"]:
+        if p["rid"] not in homes or not p.get("zones"):
+            continue
+        g, mine = set_of.get(p["rid"]), {str(z).strip().lower() for z in p["zones"]}
+        for q in pl["leagues"]:
+            if q is p or str(q.get("zone_country") or "").lower() != str(p.get("zone_country") or "").lower():
+                continue
+            for k, t in enumerate(q.get("teams") or []):
+                z = club_zone(q, k)
+                if not isinstance(t, int) or not z or z.lower() not in mine:
+                    continue
+                if t in member.get(g, ()) or (g, t) in by_region:
+                    continue
+                by_region[(g, t)] = p["name"]
+                homes[p["rid"]].append(t)
+    # then zone_clubs, for the clubs no region placed
     where = {}
     for p in pl["leagues"]:
         if p["rid"] not in homes:
@@ -3950,26 +3976,11 @@ def zone_homes(pl, homes, set_of=None):
             if where.get((g, t), p["name"]) != p["name"]:
                 raise BuildError("%s and %s both have %s in zone_clubs" % (where[(g, t)], p["name"], s))
             where[(g, t)] = p["name"]
-            homes[p["rid"]].append(t)
-    # regions: a group that covers regions of its country is the home of every club of the country's
-    # leagues whose region is one of them -- the clubs above it, and the clubs of the groups below
-    # it that come up into the set. A club named in zone_clubs keeps that home; a club of a group of
-    # the set stays its own group's (member)
-    for p in pl["leagues"]:
-        if p["rid"] not in homes or not p.get("zones"):
-            continue
-        g, mine = set_of.get(p["rid"]), {str(z).strip().lower() for z in p["zones"]}
-        for q in pl["leagues"]:
-            if q is p or str(q.get("zone_country") or "").lower() != str(p.get("zone_country") or "").lower():
+            if (g, t) in by_region:
+                if by_region[(g, t)] != p["name"] and said is not None:
+                    said.append((t, p["name"], by_region[(g, t)]))
                 continue
-            for k, t in enumerate(q.get("teams") or []):
-                z = club_zone(q, k)
-                if not isinstance(t, int) or not z or z.lower() not in mine:
-                    continue
-                if t in member.get(g, ()) or (g, t) in where:
-                    continue
-                where[(g, t)] = p["name"]
-                homes[p["rid"]].append(t)
+            homes[p["rid"]].append(t)
 
 
 def club_zone(p, k):
@@ -4266,13 +4277,19 @@ def zone_borders(pl):
     return out
 
 
-def group_world_lines(pl):
+def group_world_lines(pl, log=None):
     """gset, ghome, poff and gborder lines (fl26world.group_lines) of the plan: the sets of
-    group_sets, the clubs each group was built with, the play-offs, the border clubs"""
+    group_sets, the clubs each group was built with, the play-offs, the border clubs. log: says
+    the clubs a group's zone_clubs named that go to their own region's group instead"""
     teams = {p["rid"]: p.get("teams") or [] for p in pl["leagues"]}
     sets = pl.get("gsets") or []
     homes = {r: list(teams.get(r, [])) for g in sets for r, _n, _a in g["lows"]}
-    zone_homes(pl, homes, {r: i for i, g in enumerate(sets) for r, _n, _a in g["lows"]})
+    said = []
+    zone_homes(pl, homes, {r: i for i, g in enumerate(sets) for r, _n, _a in g["lows"]}, said)
+    if said and log:
+        log("  regions: %d club(s) named in a group's zone_clubs go to the group of their own region: %s"
+            % (len(said), "; ".join("%d %s -> %s" % (t, a, b) for t, a, b in said[:12])
+               + (" ..." if len(said) > 12 else "")))
     return fl26world.group_lines([(g["ups"], [(r, n, a) for r, n, a in g["lows"]]) for g in sets],
                                  homes, poff_lines(pl), zone_borders(pl))
 
@@ -9348,7 +9365,7 @@ def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=
     if uefa:
         log("  European places: %d of the new leagues, %d in all"
             % (sum(1 for e in own_places(pl) if e[2] in fl26world.UEFA_LINE), len(uefa)))
-    glines = group_world_lines(pl)
+    glines = group_world_lines(pl, log)
     # every final of the world ends in the trophy ceremony: found in the lines that name them
     tmaps = tmap_lines(pl, db, ccups + dates_lines(pl, db) + gsuper_lines(pl) + cwc_lines + glines, bool(uecl))
     fl26world.write_world(os.path.join(tmp, MARK), pl["world"], leagues, split_lines, uefa, uecl,

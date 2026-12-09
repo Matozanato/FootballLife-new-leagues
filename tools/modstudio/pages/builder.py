@@ -2166,11 +2166,10 @@ class LeagueDialog(Dialog):
         self.youth_panel = self.format_panel(
             self.special_title(_("Ages")),
             youth_fields,
-            self.pyramid_note(_("an U19 league: 15 to 18. Build makes its squads that young; at each season "
-                                "change older players go to the club's parent club (Clubs page, Parent "
-                                "club) or become free agents, and young players take their places. That "
-                                "needs a game module that is not out yet: until then the ages are only "
-                                "where the squads start")))
+            self.pyramid_note(_("an U19 league: 15 to 18. Build makes its squads that young, and at each New "
+                                "Year a player of the squad who is now too old is replaced in his place by a "
+                                "new young player. The parent club is not used yet: the old player leaves "
+                                "the game, he does not move to it")))
         self.youth.toggled.connect(lambda on: (self.age_lo.setEnabled(on), self.age_hi.setEnabled(on)))
         self.age_lo.setEnabled(self.youth.isChecked())
         self.age_hi.setEnabled(self.youth.isChecked())
@@ -4607,9 +4606,9 @@ def parent_value(project, L, text):
 
 class ParentDialog(Dialog):
     """the senior club of one club of a youth league"""
-    help = ("The club's senior club: at the season change its players who are too old for the youth league go "
-            "there when it has room (else they become free agents). A club of your other leagues by name, or a "
-            "club of the game by its team id; empty = none. That needs a game module that is not out yet.")
+    help = ("The club's senior club, kept for later: today a player too old for the youth league is replaced "
+            "by a new young player at New Year, not moved here. A club of your other leagues by name, or a club "
+            "of the game by its team id; empty = none.")
 
     def __init__(self, parent, project, L, club, current):
         super().__init__(parent, "Parent club")
@@ -7048,8 +7047,8 @@ class NewClubs(BuilderPage):
                     "goes to the group of its region"),
                    ("Paste regions", self.paste_zones, "Every club's region at once, one per line, in the order "
                     "shown; blank = as its league"),
-                   ("Parent club...", self.set_parent, "A youth league's club: the senior club its players go to "
-                    "when they are too old"),
+                   ("Parent club...", self.set_parent, "A youth league's club: its senior club, kept for later "
+                    "(not used yet)"),
                    ("Paste parent clubs", self.paste_parents, "Every club's parent club at once, one per line, in "
                     "the order shown; blank = none"),
                    ("Load names from file...", self.load_file),

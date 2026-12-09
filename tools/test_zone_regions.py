@@ -79,13 +79,36 @@ def main():
     ok("Megye I Pest: NB II's Pest club (%s)" % hm[311], hm[311] == [4100, 800])
     ok("Megye I Zala: NB III Nyugat's Zala club drops home (%s)" % hm[312], hm[312] == [4200, 3001])
 
-    # zone_clubs typed by hand wins over the region
+    # the region wins over zone_clubs (kb4 D3 09.12.2026, mato "Regija pobjeduje": the GigaPack's
+    # NB III groups name clubs by an older list); zone_clubs still places a club without a region
+    pl = pyramid()
+    pl["leagues"][2]["zone_clubs"] = [801, 802]
+    hm = homes_of(pl)
+    said = []
+    B.zone_homes(pl, hm, SET_OF, said)
+    ok("region wins: NB II's Vas club named in Kozep's zone_clubs is Nyugat's, not Kozep's (%s / %s)"
+       % (hm[300], hm[301]), 801 in hm[300] and 801 not in hm[301] and 801 in hm[310])
+    ok("zone_clubs still places NB II's club without a region in Kozep (%s)" % hm[301],
+       802 in hm[301] and 802 not in hm[300] and 802 not in hm[302])
+    ok("said: the club zone_clubs named, the group that named it, its region's group (%s)" % said,
+       said == [(801, "NB III Kozep", "NB III Nyugat")])
+    ok("each club once per set (%s)" % hm,
+       all(sum(t in hm[r] for r in hm if SET_OF[r] == s) <= 1 for s in (0, 1) for t in (800, 801, 802)))
+    # a group naming a club of its own region: no note, no double entry
+    pl = pyramid()
+    pl["leagues"][1]["zone_clubs"] = [801]
+    hm, said = homes_of(pl), []
+    B.zone_homes(pl, hm, SET_OF, said)
+    ok("zone_clubs and region agree: once in Nyugat, nothing said (%s, %s)" % (hm[300], said),
+       hm[300].count(801) == 1 and said == [])
+    # group_world_lines says it in the Build log
     pl = pyramid()
     pl["leagues"][2]["zone_clubs"] = [801]
-    hm = homes_of(pl)
-    B.zone_homes(pl, hm, SET_OF)
-    ok("zone_clubs wins: NB II's Vas club named in Kozep's zone_clubs is Kozep's, not Nyugat's",
-       801 in hm[301] and 801 not in hm[300] and 801 in hm[310])
+    pl["gsets"] = SETS
+    logged = []
+    B.group_world_lines(pl, logged.append)
+    ok("group_world_lines logs the clubs their region took (%s)" % logged,
+       any("1 club(s) named in a group's zone_clubs" in l and "801 NB III Kozep -> NB III Nyugat" in l for l in logged))
 
     # a world without regions: nothing changes
     pl = pyramid()

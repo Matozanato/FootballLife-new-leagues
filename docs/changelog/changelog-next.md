@@ -322,8 +322,10 @@ affected: it keeps the same set. (Thanks magronegro_)
   Region column shows it, grey when it is the league's). Build turns the regions into each group's
   home clubs, so a club relegated from NB II drops into its county's NB III group, a club relegated
   from NB III into its own Megye I, and a Megye I champion goes up into the NB III group of its
-  county. It writes the same lines `zone_clubs` writes, so fl26chain is unchanged and a `zone_clubs`
-  typed by hand still wins. Check the plan stops on a region the country does not have, on two
+  county. It writes the same lines `zone_clubs` writes, so fl26chain is unchanged. A club's region
+  wins over a group's `zone_clubs`: those place only the clubs no region places (beta 4 test on the
+  GigaPack, whose NB III groups name clubs by an older list: 6 of 16 NB II clubs went to a group of
+  another county), and the Build log names each club its region took. Check the plan stops on a region the country does not have, on two
   groups of one division sharing a region and on regions given to a league that is no group; the
   Build log names the leagues whose clubs still have no region. Recipe keys `zones` (the country's
   list), `zones` on a league and `club_zones` (docs/developers/fork/recipe-keys.md). Tests:
