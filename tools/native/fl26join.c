@@ -854,7 +854,7 @@ static void canon_listed(uint16_t cid)
   }
   uint32_t nt = *(const uint32_t*)(blk + *(const int32_t*)(c + 2));
   const unsigned char* arr = blk + *(const int32_t*)(c + 9);
-  if (!nt || nt > 0x3fff) return;
+  if (!nt || nt > 0x7fff) return;   /* rows repeat past 16384: fl26teamrows */
   uint32_t* l = (uint32_t*)(rec + 0x170);
   int bad = 0, fixed = 0;
   uint32_t was = 0, now = 0, held = 0, n = 0;
@@ -862,10 +862,11 @@ static void canon_listed(uint16_t cid)
   for (uint32_t i = 0; i < n; i++) {
     uint32_t h = l[i], row = h & 0x3fff;
     if (!(h >> 14) || (row < nt && *(const uint32_t*)(arr + (size_t)row * TEAM_STRIDE) == h)) continue;
+    if (row + 0x4000 < nt && *(const uint32_t*)(arr + (size_t)(row + 0x4000) * TEAM_STRIDE) == h) continue;
     uint32_t got = 0; int hits = 0;
     for (uint32_t j = 0; j < nt; j++) {
       uint32_t v = *(const uint32_t*)(arr + (size_t)j * TEAM_STRIDE);
-      if ((v >> 14) == (h >> 14) && (v & 0x3fff) == j) { got = v; hits++; }
+      if ((v >> 14) == (h >> 14) && (v & 0x3fff) == (j & 0x3fff)) { got = v; hits++; }
     }
     if (!bad++) { was = h; held = row < nt ? *(const uint32_t*)(arr + (size_t)row * TEAM_STRIDE) : 0; now = hits == 1 ? got : h; }
     if (hits == 1) { l[i] = got; fixed++; }
