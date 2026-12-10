@@ -2,7 +2,8 @@
 
 Fecha: 2026-12-09. Análisis estático de `FL_2027.exe` (capstone), cruzado con
 `research-findings.md` y las notas de `fl27-cup-menu-20261205.md` / `fl27-cup-cid-switch-20261207.md`.
-Módulo construido e instalado (ver «Módulo» al final); **sin probar en juego todavía.** Direcciones con base `0x140000000`.
+**Jugable en el juego desde el 10/12 (Copa Sudamericana)**: la receta para repetirlo con otra copa
+está en «Receta» al final. Direcciones con base `0x140000000`.
 
 ## Resumen
 
@@ -232,3 +233,92 @@ número de clubes (`+0xab0`) con un caso para cada copa nativa y, por defecto (c
   filas, se copian en ese orden (el sorteo del juego o lo editado). El sorteo propio queda como
   último recurso.
 - Pruebas: `t_type.py` (switch), `t_draw2.py` / `t_draw.py` (sorteo), `tools/test_cupmode.py`.
+
+## Quinta ronda (10/12): por qué seguía en bucle y por qué el sorteo traía clubes de cualquier liga
+
+### El bucle: los grupos no tenían fechas
+
+Una sonda en la comprobación de parada del bucle de días (`0x141306b50`, `fl26cupdiag`) cuenta,
+después de cada armado de la copa, sus partidos en las listas de días (365 registros del calendario;
+`0x14150d990` → `0x14151cc70` solo se detiene en un día con partido de un club de usuario, byte
+`+0x41d` de su ficha != 0xff):
+
+```
+antes:  days on 2026-04-25: Sudamericana 0 match(es) on 0 day(s) ...       (y otra vez cada año: 2027, 2028 ...)
+        days on 2026-03-04: ... Libertadores 84 (first 2026-03-04), 6 with a user's club
+despues: days on 2026-03-04: Sudamericana 96 match(es) on 6 day(s), 6 with a user's club ... 2717 (0) v 5366 (255)
+```
+
+- El juego fecha una regulación por su id (`0x14157f810`): solo los ids nativos 1..175 y sus grupos
+  `id + 1024·k` hasta el séptimo (`0x141583980` da a un grupo, p. ej. `0x409`, las fechas de su fase 9).
+- `fl26swiss` fecha la fase y la eliminatoria de una línea `ccup` (una copa `cal=1` como 9 y 10,
+  log «cup reg 2287 dated as the Libertadores' group stage»), pero **no sus grupos**: `ccup_of()`
+  (`fl26swiss.c`) acepta un grupo solo si `(id & 0x3ff) == regulación`, y eso nunca se cumple con
+  una regulación de 1024 o más (2287 & 0x3ff = 239). El mismo patrón está en `lpre` (`(id & 0x3ff) ==
+  g_lpre[i].reg`): pendiente de corregir allí.
+- Los partidos de los grupos se generaban, pero ningún día los listaba: el bucle nunca encontraba
+  el partido del usuario, recorría la temporada entera, empezaba otra y volvía a armar la copa.
+- El 8.º grupo de la Libertadores (8201 = 9 + 1024·8) tampoco tenía fechas: 84 de 96 partidos.
+- Arreglo (solo datos): `tools/fl27_cup_dates.py` escribe `dates <grupo> like=<grupo de la plantilla>`
+  (fl26swiss fecha una línea `dates` como la regulación nativa; se mira antes que `ccup`).
+- La marca de usuario **no** se perdía: 2717 conserva el byte 0 después de empezar. La lectura en
+  `on_start` daba -1 porque `0x141269090` copia las fichas de la sesión al bloque **después** de ese
+  gancho (dentro de `0x14126f000`).
+
+### El sorteo: de dónde salen los bombos
+
+`0x14150c930(u16 reg, vector<u32>* slots)` llena las fuentes de los bombos (callers: Seleccionar
+equipo `0x140adf534`, bombos `0x14155627c`, `0x141556fc5`, `0x141558480`, `0x14155ba44`): el slot
+de la copa (`0x1414cb2e0`), un slot de «otros clubes» de la región (0x45 = 69, 0x49 = 73, 0x1e, 0x46)
+y **todas** las ligas de la región, de cualquier nivel (`0x1414cac20`). En FL27 el slot 73 es la Pro
+League de Uzbekistán (cid 792) y el 69 la Segunda de Egipto (cid 802): por eso salían clubes uzbekos,
+de ligas regionales argentinas, de la Intermedia paraguaya…
+
+`fl26cupmode` sustituye la lista por los slots de la línea de `fl26cupconf.txt` de esa copa, los
+mismos que filtra Seleccionar equipo (el cid se lee en `regulación + 0x80`, `0x1414bb000` reg_by_id;
+push `0x14047be40`). Solo en el Modo Copa (`0x14149a470` → `0x14149f4f0` == 7): en la LM el juego
+hace su propio sorteo. Comprobado: los 32 clubes del sorteo, de las 10 primeras divisiones del filtro
+(Liga FUTVE, LigaPro, Primera de Paraguay, División Profesional, Liga 1, Primera División y las
+nativas cid 21, 22, 23 y 122).
+
+## Receta: hacer jugable en el Modo Copa una copa con grupos y eliminatoria
+
+Copa con cid **C**, regulación de la fase de grupos **G**, eliminatoria **K** y **n** grupos
+(`G + 1024·1 … G + 1024·n`). Archivos en `SiderAddons\modules` (copia de `fl26world.txt` también en
+`livecpk\_FL26Fusion`). Antes: copia de seguridad en `D:\FL27-backups`.
+
+1. **Plantilla de la misma forma** (tabla «Las 20 fases jugables»): grupos y eliminatoria de clubes →
+   Libertadores 9/10 (8×4) o Champions 3/4; selecciones → Mundial 34/35, EURO 41/42 (6 grupos), Copa
+   América 104/43, Asiática 44/45; eliminatoria pura → Africana 46.
+2. **`fl26cupmode.txt`**: `cup G K <plantilla G> <plantilla K> n C`. Da las filas de la tabla de fases,
+   de la de grupos y del calendario de eventos, y con el sexto campo (C), la pantalla de sorteo
+   (switch de `0x1412eff4d`, C se cambia por el cid de la plantilla).
+3. **`fl26cupconf.txt`**: `C <confederación> <slots,...>` (0 UEFA, 1 CONMEBOL, 2 CONCACAF, 3 AFC, 4 CAF,
+   5 OFC). Los slots son las ligas que muestra Seleccionar equipo y las **únicas** de donde salen los
+   bombos. Para una copa nativa, también (la Libertadores, cid 5, tiene su línea).
+4. **Fechas**: `python tools/fl27_cup_dates.py --modules <modules> --apply`, y lo mismo con
+   `--world <livecpk>\fl26world.txt`. Escribe las líneas de los grupos, las de G y K si ninguna `ccup`
+   las fecha y la del 8.º grupo nativo; quita las suyas que sobran. Sin --apply solo informa.
+5. **Comprobar la configuración**: `python tools/fl27_cupmode_check.py --modules <modules>` (sale 1 si a
+   una copa le falta cid, filtro o fechas).
+6. **Probar** (abrir con `FL 2027 start.exe`): Modo Copa → la copa → Seleccionar equipo (solo las
+   ligas del filtro) → sorteo (pantalla de grupos y su edición) → Avanzar tiempo → el día se detiene
+   en el primer partido del usuario.
+7. **Verificar los registros**: `python tools/fl27_cupmode_check.py --modules <modules> --pesdb
+   <livecpk>\common\etc\pesdb`. Muestra lo que instaló el módulo («pots: regulation G (cid C) takes its
+   clubs from the filter's …»), qué regulaciones fechó fl26swiss (deben salir G, K y todos los grupos),
+   los clubes sorteados fuera del filtro (0) y, con `fl26cupdiag.dll` instalado, la línea «days on»
+   (partidos > 0 y alguno con club de usuario). Un grupo armado más de una vez = el bucle no se detuvo.
+
+Síntomas y su causa:
+
+| Síntoma | Causa | Dónde |
+|---|---|---|
+| La copa sale en gris o sin «Avanzar tiempo» | sin fila en la tabla de fases | paso 2 |
+| Pasa directo al hub, sin sorteo | la línea `cup` no tiene el cid | paso 2 |
+| El sorteo trae clubes de otras ligas o niveles | sin línea en `fl26cupconf.txt` | paso 3 |
+| Tras el sorteo se queda en bucle (años que pasan) | grupos sin fechas | paso 4 |
+| Faltan partidos de un grupo | grupo > 7 de una copa nativa sin `dates` | paso 4 |
+
+Pruebas sin juego: `tools/test_cupmode.py <FL_2027.exe> <fl26cupmode.dll>` (exe real),
+`tools/test_fl27_cup_dates.py`, `tools/test_fl27_cupmode_check.py`.
