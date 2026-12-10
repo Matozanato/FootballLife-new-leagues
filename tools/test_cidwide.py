@@ -235,7 +235,8 @@ def modstudio():
     W.set_cid_wide(True)
     try:
         ok("wide: CID_MAX 1023, the pool starts as before", W.CID_MAX == 1023 and M.CID_WIDE
-           and W.cid_pool()[:126] == list(range(130, 256)) and max(W.cid_pool()) == 1023)
+           and W.cid_pool()[:125] == [c for c in range(130, 256) if c not in W.EMBLEM_ONLY_CIDS]   # #178: 145 only kept
+           and max(W.cid_pool()) == 1023)
         for setter, getter, n in ((M.set_comp_cid, M.comp_cid, M.COMP), (M.set_reg_cid, M.reg_cid, M.REG),
                                   (M.set_ent_cid, M.ent_cid, M.ENT)):
             b = bytearray(n)

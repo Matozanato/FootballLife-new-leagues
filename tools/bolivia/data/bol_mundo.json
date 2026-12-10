@@ -1,0 +1,529 @@
+{
+ "pro": [
+  [
+   "ABB",
+   109377
+  ],
+  [
+   "Always Ready",
+   109394
+  ],
+  [
+   "Aurora",
+   109650
+  ],
+  [
+   "Blooming",
+   98682
+  ],
+  [
+   "Bolívar",
+   2283
+  ],
+  [
+   "Guabirá",
+   104588
+  ],
+  [
+   "GV San José",
+   102843
+  ],
+  [
+   "Independiente Petrolero",
+   104587
+  ],
+  [
+   "Nacional Potosí",
+   109369
+  ],
+  [
+   "Oriente Petrolero",
+   98823
+  ],
+  [
+   "Real Potosí",
+   104584
+  ],
+  [
+   "Real Tomayapo",
+   109401
+  ],
+  [
+   "San Antonio Bulo Bulo",
+   102485
+  ],
+  [
+   "The Strongest",
+   2502
+  ],
+  [
+   "Real Oruro",
+   102706
+  ],
+  [
+   "Universitario de Vinto",
+   109396
+  ]
+ ],
+ "pro_dep": {
+  "ABB": "La Paz",
+  "Always Ready": "La Paz",
+  "Aurora": "Cochabamba",
+  "Blooming": "Santa Cruz",
+  "Bolívar": "La Paz",
+  "Guabirá": "Santa Cruz",
+  "GV San José": "Oruro",
+  "Independiente Petrolero": "Chuquisaca",
+  "Nacional Potosí": "Potosí",
+  "Oriente Petrolero": "Santa Cruz",
+  "Real Potosí": "Potosí",
+  "Real Tomayapo": "Tarija",
+  "San Antonio Bulo Bulo": "Cochabamba",
+  "The Strongest": "La Paz",
+  "Real Oruro": "Oruro",
+  "Universitario de Vinto": "Cochabamba"
+ },
+ "deps": {
+  "Santa Cruz": {
+   "A": [
+    "Royal Pari",
+    "Ciudad Nueva Santa Cruz Academia",
+    "Esperanza",
+    "Nueva Santa Cruz",
+    "Real Santa Cruz",
+    "Virginia USC",
+    "24 de Septiembre",
+    "Argentinos Juniors",
+    "Atlético Juniors",
+    "Ciudad Nueva Santa Cruz F C",
+    "Deportivo Cooper",
+    "Destroyer's",
+    "Ferroviario",
+    "Magisterio",
+    "Oriente Petrolero B",
+    "Club Atlético Cotoca"
+   ],
+   "B": [
+    "25 de Junio",
+    "Atlético Santa Cruz",
+    "Bancruz Pirai",
+    "Calleja",
+    "Canarios",
+    "Deportivo Amboro",
+    "Dios es Amor",
+    "Estudiantes del Norte Integrado"
+   ],
+   "P": [
+    "I. N. San Juan",
+    "Los Ángeles FC",
+    "River 66",
+    "Warnes"
+   ],
+   "gone": [],
+   "real_a": [
+    "Royal Pari",
+    "Ciudad Nueva Santa Cruz Academia",
+    "Esperanza",
+    "Nueva Santa Cruz",
+    "Real Santa Cruz",
+    "Virginia USC"
+   ],
+   "real_p": [
+    "I. N. San Juan",
+    "Los Ángeles FC"
+   ]
+  },
+  "Cochabamba": {
+   "A": [
+    "Tiquipaya",
+    "Atlético Independiente",
+    "Olympic",
+    "Deportivo Tigres",
+    "Israel University",
+    "Mi Llajta",
+    "Alianza FC",
+    "Atlético Francisco Díez",
+    "Ayacucho",
+    "Cala Cala",
+    "Cochabamba FC",
+    "Deportivo Tigres F.C.",
+    "Enrique Happ del Trópico",
+    "FUNINKA",
+    "Jorge Wilstermann",
+    "Mi Llajta F.C."
+   ],
+   "B": [
+    "Arauco Prado",
+    "Atlético Cosmos",
+    "Chacacollo",
+    "Eduardo Avaroa",
+    "Enrique Happ",
+    "Estudiantes Quillacollo",
+    "Futvalle",
+    "Ladislao Cabrera"
+   ],
+   "P": [
+    "Deportivo Libertad",
+    "Amanecer",
+    "Exótico Tiquipaya",
+    "Tordoya Roniel"
+   ],
+   "gone": [],
+   "real_a": [
+    "Tiquipaya",
+    "Atlético Independiente",
+    "Olympic",
+    "Deportivo Tigres",
+    "Israel University",
+    "Mi Llajta"
+   ],
+   "real_p": [
+    "Deportivo Libertad",
+    "Amanecer"
+   ]
+  },
+  "La Paz": {
+   "A": [
+    "Hiska Nacional",
+    "Torrez El Alto",
+    "Ingenio Fútbol",
+    "Virgen de Chijipata",
+    "Deportivo Fatic",
+    "Chaco Petrolero",
+    "31 de Octubre",
+    "Deportivo ICC",
+    "L D V Copacabana",
+    "Real Palcoma",
+    "Unión Maestranza",
+    "Universitario",
+    "White Star",
+    "Atlético Magallanes",
+    "Ayuda País",
+    "Cobras Emprender"
+   ],
+   "B": [
+    "El Tejar",
+    "Fénix Caluyo",
+    "Ferroviario",
+    "Mariscal Braun",
+    "Paz García Romero",
+    "Saavedra",
+    "Santos La Paz Norte Paceño",
+    "Universidad Loyola"
+   ],
+   "P": [
+    "26 de Febrero",
+    "Pucarani",
+    "Achacachi",
+    "Águilas Paceñas Carabuco"
+   ],
+   "gone": [],
+   "real_a": [
+    "Hiska Nacional",
+    "Torrez El Alto",
+    "Ingenio Fútbol",
+    "Virgen de Chijipata",
+    "Deportivo Fatic",
+    "Chaco Petrolero"
+   ],
+   "real_p": [
+    "26 de Febrero",
+    "Pucarani"
+   ]
+  },
+  "Tarija": {
+   "A": [
+    "Municipal",
+    "García Agreda",
+    "Nacional La Pampa",
+    "Universitario de Tarija",
+    "Unión Tarija",
+    "Chapaquito Nacional Senac",
+    "Agro Tarija",
+    "Atlético Bermejo",
+    "Atlético Entre Ríos",
+    "Avilés Industrial",
+    "Ciclón",
+    "Juan Carlos Ríos",
+    "Nacional SENAC",
+    "Petrolero-Méndez",
+    "Pumas Chapacos",
+    "Real Sociedad-Tolaba"
+   ],
+   "B": [
+    "15 de Abril",
+    "Atletic Club Lourdes",
+    "Estudiantes Chiquiacá",
+    "Gobierno Municipal",
+    "Independiente",
+    "León",
+    "Magisterio",
+    "Pedro Antonio Flores"
+   ],
+   "P": [
+    "San Martín",
+    "Bilbao Rioja",
+    "APS Tarija",
+    "Fabril"
+   ],
+   "gone": [],
+   "real_a": [
+    "Municipal",
+    "García Agreda",
+    "Nacional La Pampa",
+    "Universitario de Tarija",
+    "Unión Tarija",
+    "Chapaquito Nacional Senac"
+   ],
+   "real_p": [
+    "San Martín",
+    "Bilbao Rioja"
+   ]
+  },
+  "Chuquisaca": {
+   "A": [
+    "Universitario de Sucre",
+    "Atlético Sucre",
+    "Fancesa",
+    "Nacional Sucre",
+    "Flamengo",
+    "Tomina Lions",
+    "Atlas Wirasay",
+    "Atlético Aullagas",
+    "Deportivo Alemán",
+    "Deportivo Churuquella",
+    "Fígaro",
+    "IEPYM"
+   ],
+   "B": [
+    "Atlético Sajlina",
+    "Atlético Villa Charcas",
+    "Briscar",
+    "Concretec",
+    "Independiente",
+    "Junín",
+    "Mojocoya",
+    "Morro Municipal"
+   ],
+   "P": [
+    "Atlético Juniors",
+    "Impacto Deportivo",
+    "Alianza Sur",
+    "Audiencia"
+   ],
+   "gone": [],
+   "real_a": [
+    "Universitario de Sucre",
+    "Atlético Sucre",
+    "Fancesa",
+    "Nacional Sucre",
+    "Flamengo",
+    "Tomina Lions"
+   ],
+   "real_p": [
+    "Atlético Juniors",
+    "Impacto Deportivo"
+   ]
+  },
+  "Oruro": {
+   "A": [
+    "Empresa Minera Huanuni",
+    "Ingenieros",
+    "Deportivo Shalon",
+    "AFIZ",
+    "Oruro Royal",
+    "Deportivo Escara",
+    "Deportivo Kala",
+    "Deportivo Totora Real Oruro",
+    "San Isidro",
+    "SUR-CAR",
+    "Aurora",
+    "Corque"
+   ],
+   "B": [
+    "Deportivo Sevaruyo",
+    "JCDT Bolivia",
+    "La Cantera",
+    "Rosario Central",
+    "Strongest de Saucarí",
+    "VHSR",
+    "Atlético La Joya",
+    "Deportivo Pomata"
+   ],
+   "P": [
+    "Guadalajara",
+    "22 de Octubre",
+    "AMDECAR",
+    "Choquecota"
+   ],
+   "gone": [],
+   "real_a": [
+    "Empresa Minera Huanuni",
+    "Ingenieros",
+    "Deportivo Shalon",
+    "AFIZ",
+    "Oruro Royal",
+    "Deportivo Escara"
+   ],
+   "real_p": [
+    "Guadalajara",
+    "22 de Octubre"
+   ]
+  },
+  "Beni": {
+   "A": [
+    "Universitario del Beni",
+    "Primero de Mayo",
+    "Kivón",
+    "Nueva Trinidad",
+    "Germán Busch",
+    "Atlético del Beni",
+    "Amazónico",
+    "Atlético 31 de Julio",
+    "Gran Moxos",
+    "Real Kateri"
+   ],
+   "B": [
+    "Atlético Trinidad",
+    "El Salvador",
+    "Maranata",
+    "Millonario",
+    "Villa Real Sociedad",
+    "Villa Vecinal",
+    "Atlético Casarabe",
+    "Atlético Nacional Marino"
+   ],
+   "P": [
+    "Deportivo A y B",
+    "The Strongest Guayaramerín",
+    "Aviador Beni",
+    "Cedro El Carmen"
+   ],
+   "gone": [
+    "Nueva Trinidad"
+   ],
+   "real_a": [
+    "Universitario del Beni",
+    "Primero de Mayo",
+    "Kivón",
+    "Nueva Trinidad",
+    "Germán Busch",
+    "Atlético del Beni"
+   ],
+   "real_p": [
+    "Deportivo A y B",
+    "The Strongest Guayaramerín"
+   ]
+  },
+  "Pando": {
+   "A": [
+    "Chaco FC",
+    "Libertad FC",
+    "Universitario de Pando",
+    "Astros de Pando",
+    "Noroeste Santa Nelly",
+    "Real Mapajo",
+    "Gatty Ribeiro",
+    "Guerreros de Dios",
+    "Mega Sport",
+    "Vaca Díez"
+   ],
+   "B": [
+    "Deportivo Litoral",
+    "Horizonte Amazónico",
+    "Mariscal Sucre",
+    "Raulino Rodríguez Ronbol",
+    "Unión Cobija",
+    "Unión Juvenil Cobija",
+    "Vendaval Porvenir",
+    "Vaca Díez Juvenil"
+   ],
+   "P": [
+    "El Sena",
+    "Filadelfia"
+   ],
+   "gone": [
+    "Real Mapajo"
+   ],
+   "real_a": [
+    "Chaco FC",
+    "Libertad FC",
+    "Universitario de Pando",
+    "Astros de Pando",
+    "Noroeste Santa Nelly",
+    "Real Mapajo"
+   ],
+   "real_p": [
+    "El Sena",
+    "Filadelfia"
+   ]
+  },
+  "Potosí": {
+   "A": [
+    "10 de Noviembre WC",
+    "Independiente Unificada",
+    "Mineros Potosí",
+    "Highland Players",
+    "Juan Aurich",
+    "Deportivo JU.VA.",
+    "Deportivo Cervecería",
+    "Ferrocarril del Sur",
+    "Ferrocarril Palmeiras",
+    "INTERFI"
+   ],
+   "B": [
+    "Galácticos",
+    "Juniors Pulacayo",
+    "Sinchi Wayra",
+    "Sporting Potosí",
+    "Temerarios",
+    "Universitario",
+    "Stormers San Lorenzo",
+    "Wilstermann Cooperativas"
+   ],
+   "P": [
+    "Río San Juan",
+    "Atlético Minero Amayapampa",
+    "Alianza",
+    "Andesmar"
+   ],
+   "gone": [
+    "Deportivo JU.VA."
+   ],
+   "real_a": [
+    "10 de Noviembre WC",
+    "Independiente Unificada",
+    "Mineros Potosí",
+    "Highland Players",
+    "Juan Aurich",
+    "Deportivo JU.VA."
+   ],
+   "real_p": [
+    "Río San Juan",
+    "Atlético Minero Amayapampa"
+   ]
+  }
+ },
+ "up": {
+  "Santa Cruz": 2,
+  "Cochabamba": 2,
+  "La Paz": 2,
+  "Tarija": 2,
+  "Chuquisaca": 2,
+  "Oruro": 2,
+  "Beni": 1,
+  "Pando": 1,
+  "Potosí": 1
+ },
+ "order": [
+  "Santa Cruz",
+  "Cochabamba",
+  "La Paz",
+  "Tarija",
+  "Chuquisaca",
+  "Oruro",
+  "Beni",
+  "Pando",
+  "Potosí"
+ ]
+}

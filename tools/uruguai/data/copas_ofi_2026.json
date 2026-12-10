@@ -1,0 +1,298 @@
+{
+ "copaB": [
+  {
+   "dep": "Artigas",
+   "localidad": "Baltasar Brum",
+   "club": "Tabaré del Norte"
+  },
+  {
+   "dep": "Artigas",
+   "localidad": "Cuareim",
+   "club": "Cuareim"
+  },
+  {
+   "dep": "Canelones",
+   "localidad": "Empalme Olmos",
+   "club": "Ferrocarrilero"
+  },
+  {
+   "dep": "Canelones",
+   "localidad": "Estación La Floresta",
+   "club": "La Floresta"
+  },
+  {
+   "dep": "Canelones",
+   "localidad": "Juanicó",
+   "club": "Juanicó"
+  },
+  {
+   "dep": "Canelones",
+   "localidad": "Olmos",
+   "club": "Olmos"
+  },
+  {
+   "dep": "Canelones",
+   "localidad": "San Jacinto",
+   "club": "Vida Nueva"
+  },
+  {
+   "dep": "Canelones",
+   "localidad": "Santa Lucía",
+   "club": "Wanderers"
+  },
+  {
+   "dep": "Canelones",
+   "localidad": "Tala",
+   "club": "Nacional"
+  },
+  {
+   "dep": "Canelones",
+   "localidad": "Villa Don Bosco (Montevideo)",
+   "club": "Juvenil 16"
+  },
+  {
+   "dep": "Colonia",
+   "localidad": "Cardona (Soriano)",
+   "club": "Colón"
+  },
+  {
+   "dep": "Colonia",
+   "localidad": "Cardona (Soriano)",
+   "club": "Nacional"
+  },
+  {
+   "dep": "Colonia",
+   "localidad": "Colonia del Sacramento",
+   "club": "El General"
+  },
+  {
+   "dep": "Colonia",
+   "localidad": "Colonia Larrañaga",
+   "club": "Larrañaga"
+  },
+  {
+   "dep": "Colonia",
+   "localidad": "Juan Lacaze",
+   "club": "Independiente"
+  },
+  {
+   "dep": "Colonia",
+   "localidad": "La Paz",
+   "club": "Nacional"
+  },
+  {
+   "dep": "Colonia",
+   "localidad": "Miguelete",
+   "club": "Uruguayo"
+  },
+  {
+   "dep": "Colonia",
+   "localidad": "Ombúes de Lavalle",
+   "club": "Peñarol"
+  },
+  {
+   "dep": "Colonia",
+   "localidad": "Paso de la Horqueta",
+   "club": "Horqueta Wanderers"
+  },
+  {
+   "dep": "Colonia",
+   "localidad": "Riachuelo",
+   "club": "Huracán"
+  },
+  {
+   "dep": "Durazno",
+   "localidad": "Santa Bernardina",
+   "club": "Sportivo Yí"
+  },
+  {
+   "dep": "Flores",
+   "localidad": "Trinidad",
+   "club": "Chacarita"
+  },
+  {
+   "dep": "Florida",
+   "localidad": "Florida",
+   "club": "Candil"
+  },
+  {
+   "dep": "Florida",
+   "localidad": "Florida",
+   "club": "Quilmes"
+  },
+  {
+   "dep": "Florida",
+   "localidad": "Mendoza",
+   "club": "Mendoza"
+  },
+  {
+   "dep": "Florida",
+   "localidad": "Sarandí Grande",
+   "club": "Fraternidad"
+  },
+  {
+   "dep": "Florida",
+   "localidad": "Sarandí Grande",
+   "club": "La Kmorra"
+  },
+  {
+   "dep": "Lavalleja",
+   "localidad": "José Pedro Varela",
+   "club": "Unión Barrio Coya"
+  },
+  {
+   "dep": "Lavalleja",
+   "localidad": "Minas",
+   "club": "Nacional"
+  },
+  {
+   "dep": "Maldonado",
+   "localidad": "Aiguá",
+   "club": "La Cuchilla"
+  },
+  {
+   "dep": "Maldonado",
+   "localidad": "Maldonado",
+   "club": "Atlético Fernandino"
+  },
+  {
+   "dep": "Maldonado",
+   "localidad": "Piriápolis",
+   "club": "Piriápolis"
+  },
+  {
+   "dep": "Maldonado",
+   "localidad": "Punta del Este",
+   "club": "Punta del Este"
+  },
+  {
+   "dep": "Maldonado",
+   "localidad": "San Carlos",
+   "club": "Colón"
+  },
+  {
+   "dep": "Paysandú",
+   "localidad": "Guichón",
+   "club": "Obreros Unidos"
+  },
+  {
+   "dep": "Río Negro",
+   "localidad": "Fray Bentos",
+   "club": "18 de Julio"
+  },
+  {
+   "dep": "Río Negro",
+   "localidad": "Fray Bentos",
+   "club": "Tulipán"
+  },
+  {
+   "dep": "Río Negro",
+   "localidad": "Young",
+   "club": "San Lorenzo"
+  },
+  {
+   "dep": "Rocha",
+   "localidad": "La Coronilla",
+   "club": "La Coronilla"
+  },
+  {
+   "dep": "Salto",
+   "localidad": "Albisu",
+   "club": "Barrio Albisu"
+  },
+  {
+   "dep": "Salto",
+   "localidad": "Salto",
+   "club": "Ceibal"
+  },
+  {
+   "dep": "Salto",
+   "localidad": "Salto",
+   "club": "Nacional"
+  },
+  {
+   "dep": "San José",
+   "localidad": "Libertad",
+   "club": "Juventud Unida"
+  },
+  {
+   "dep": "San José",
+   "localidad": "Rodríguez",
+   "club": "Oriental"
+  },
+  {
+   "dep": "San José",
+   "localidad": "San José de Mayo",
+   "club": "Central"
+  },
+  {
+   "dep": "San José",
+   "localidad": "San José de Mayo",
+   "club": "Universal"
+  },
+  {
+   "dep": "Soriano",
+   "localidad": "Carmelo (Colonia)",
+   "club": "Uruguayo"
+  },
+  {
+   "dep": "Soriano",
+   "localidad": "Dolores",
+   "club": "Libertad"
+  },
+  {
+   "dep": "Soriano",
+   "localidad": "José Enrique Rodó",
+   "club": "Fraternidad"
+  },
+  {
+   "dep": "Soriano",
+   "localidad": "Mercedes",
+   "club": "Independiente"
+  },
+  {
+   "dep": "Tacuarembó",
+   "localidad": "Paso de los Toros",
+   "club": "Libertad"
+  },
+  {
+   "dep": "Treinta y Tres",
+   "localidad": "Treinta y Tres",
+   "club": "Treinta y Tres"
+  }
+ ],
+ "copaA_grupos": {
+  "Ferro Carril (Salto)": "A",
+  "Bella Vista (Paysandú)": "A",
+  "Arsenal (Salto)": "A",
+  "Peñarol (Rivera)": "A",
+  "Gladiador (Salto)": "B",
+  "Universitario (Salto)": "B",
+  "Estudiantes (Tacuarembó)": "B",
+  "Uruguay (Bella Unión)": "B",
+  "Laureles (Fray Bentos)": "C",
+  "Juventud (Colonia)": "C",
+  "San Carlos (Colonia)": "C",
+  "Nacional (Nueva Helvecia)": "C",
+  "Sportivo Barracas (Dolores)": "D",
+  "Porongos (Trinidad)": "D",
+  "Polancos (Nueva Palmira)": "D",
+  "Independiente (Trinidad)": "D",
+  "Racing (Durazno)": "E",
+  "Nacional (Florida)": "E",
+  "Atlético Florida (Florida)": "E",
+  "Atenas (Tala)": "E",
+  "Río Negro (San José)": "F",
+  "Wanderers (Durazno)": "F",
+  "Campana (Libertad)": "F",
+  "Vida Nueva (San Bautista)": "F",
+  "Libertad (San Carlos)": "G",
+  "Barrio Olímpico (Minas)": "G",
+  "Lavalleja (Rocha)": "G",
+  "Ituzaingó (Punta del Este)": "G",
+  "San Carlos (San Carlos)": "H",
+  "Lavalleja (Minas)": "H",
+  "Huracán (Treinta y Tres)": "H",
+  "Cerro (Vergara)": "H"
+ }
+}

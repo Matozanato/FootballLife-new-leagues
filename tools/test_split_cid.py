@@ -65,7 +65,7 @@ def main(base):
         # no free id under 255: the split swaps with the league that is no split
         B_rest = B.W.cid_pool
         try:
-            B.W.cid_pool = lambda a, b: [c for c in B_rest(a, b) if c >= 0xff or c == 190]
+            B.W.cid_pool = lambda a, b, keep=(): [c for c in B_rest(a, b, keep=keep) if c >= 0xff or c == 190]
             swap = cids(B.plan(recipe(True), base, {"leagues": [{"name": "Parva Test", "cid": 769},
                                                                  {"name": "Vtora Test", "cid": 190}]}))
         finally:

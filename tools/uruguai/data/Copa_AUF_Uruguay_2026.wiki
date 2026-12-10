@@ -1,0 +1,2880 @@
+{{Evento actual|deporte|fútbol}}
+{{Ficha de competición deportiva
+| titulo = Copa AUF Uruguay 2026
+| logo = 
+| pixels = (300 × 250 píxeles, tamaño de archivo: 28 KB; tipo MIME: image / png )
+| deporte = Fútbol
+| organizador = [[Archivo:Selección de fútbol de Uruguay.png|15x15px]] [[AUF]]<br />[[Archivo:Fic Logo OFI.png|15x15px]] [[Organización del Fútbol del Interior|OFI]]
+| edición = V
+| fecha de inicio = 25 de agosto
+| fecha de cierre = noviembre 
+| participantes = 40
+| país = {{Uruguay}}
+| campeón = 
+| subcampeón = 
+| semifinalistas =  
+| partidos = 
+| goles = 
+| goleador = 
+| anterior = [[Copa AUF Uruguay 2025|2025]]
+| actual = [[Copa AUF Uruguay|2026]]
+| siguiente = [[Copa AUF Uruguay 2027|2027]]
+| televisión = AUFTV<br>[[Disney+]]
+| imagen = [[archivo:COPA AUFURUGUAY.png]]
+}}
+
+La '''[[Copa AUF Uruguay]] 2026''' es la quinta edición del torneo de copa organizado por la [[Asociación Uruguaya de Fútbol]], en donde se enfrentan equipos de todas las [[Sistema de ligas de fútbol de Uruguay|divisionales del fútbol uruguayo]], y también clubes provenientes de la [[Organización del Fútbol del Interior]].<ref>{{Cita web|url=https://auf.org.uy/copa-auf-uruguay-2026/|título=Cuándo y cómo se juega la Copa Uruguay 2026|sitioweb=auf.org.uy|fecha=9 de julio de 2026}}</ref>
+
+El torneo otorga un cupo a la [[Copa Libertadores 2027]], clasificando a su campeón como ''Uruguay 4''.<ref>{{Cita web|url=https://ladiaria.com.uy/deporte/articulo/2025/2/justo-y-necesario-el-campeon-de-la-copa-uruguay-a-la-libertadores/|título=Justo y necesario: el campeón de la Copa Uruguay a la Libertadores|sitioweb=[[La Diaria]]|fecha=5 de febrero de 2025}}</ref>
+
+== Sistema de disputa ==
+
+=== Clasificación ===
+
+Se otorga una plaza a cada uno de los 16 equipos de la [[Campeonato Uruguayo de Primera División 2026|Primera División]] y 8 para la [[Campeonato Uruguayo de Segunda División 2026|Segunda División]], completando así los 24 cupos profesionales. A su vez 6 equipos amateurs se unen para completar 30 plazas para equipos AUF: 4 de la [[Campeonato Uruguayo de Primera Divisional C 2026|Primera Divisional C]] y 2 de la [[Campeonato Uruguayo de Divisional D 2025|Divisional D]]. Los clasificados fueron determinados por su ubicación en la Tabla Anual de la temporada corriente: los equipos de Segunda fueron determinados al momento de finalizar la primera rueda de la Fase Regular, los de Primera Amateur tras una fase eliminatoria entre los 4 mejores posicionados no ascendidos del [[Campeonato Uruguayo de Primera Divisional C 2025]] y los 4 semifinalistas del Torneo Inicial del [[Campeonato Uruguayo de Primera Divisional C 2026]] y los equipos de Divisional D serán los dos mejores clasificados en la [[Campeonato Uruguayo de Divisional D 2025|2025]] que mantengan la categoría.
+
+Por la [[Organización del Fútbol del Interior]] participan 10 equipos, clasificados a través de la actual [[Copa Nacional de Clubes]]. Los mismos corresponden a los clubes clasificados a cuartos de final de la [[Copa Nacional de Clubes "A" 2026]], así como los dos ganadores de los ''play-off'' disputados entre los 4 mejores equipos perdedores en octavos de final, completando así los 40 clasificados.
+
+=== Fase Eliminatoria ===
+
+La primera etapa del torneo, o fase clasificatoria, se divide en dos partes. Los 24 equipos profesionales formarán 6 grupos de 4 equipos, enfrentándose todos contra todos a una sola rueda, en un total de 3 fechas por grupo. Los dos mejores posicionados en cada grupo, y los 4 mejores terceros, avanzan a la segunda fase. Para el sorteo de las series, estuvieron en el primer copón [[Club Nacional de Football|Nacional]], [[Club Atlético Peñarol|Peñarol]], los dos mejores clasificados de la tabla anual de la Primera División al finalizar el Torneo Intermedio 2026 y los dos mejores clasificados en la Tabla Anual de la Segunda División Profesional al terminar el Torneo Inicial 2026. En el segundo copón estarán los siguientes 6 mejores clasificados de la Primera División, en el tercer copón los restantes 6, y en el cuarto los restantes 6 equipos de la Segunda División Profesional.
+
+La etapa clasificatoria para los equipos de la Primera División Amateur se definirá mediante una llave eliminatoria entre los cuatro mejores equipos clasificados del Torneo Inicial 2026 y los cuatro clasificados en la temporada anterior. Se sortearán entre los ocho equipos los enfrentamientos y respectivas localías. Una vez definido lo anterior, se disputará un partido eliminatorio en las respectivas cuatro llaves, que de terminar empatado en los noventa minutos reglamentarios, definirán su clasificación por penales. De esta manera, surgirán los cuatro clubes clasificados a la Segunda Etapa.
+
+=== Segunda Etapa ===
+
+La segunda etapa se divide nuevamente entre Profesional y Amateur. Los 16 clubes profesionales disputarán una etapa de eliminación directa entre sí, con sorteo de localías, clasificando los 8 ganadores a octavos de final. De igual manera sucederá entre los 16 equipos amateur.
+
+=== Fase final ===
+
+Para los octavos de final se sortean cruces de eliminación directa. En caso de haber un equipo amateur en la llave, será local. En caso de que dos equipos amateur coincidan, la preferencia de localía la tendrá el club OFI. De otra manera, se sortea la localía. Este criterio se mantiene durante los cuartos de final. Las semifinales se disputarán en cancha neutral, al igual que la final.
+
+== Equipos participantes ==
+
+{{Columnas}}
+{| class="wikitable" align=center cellpadding="2" cellspacing="0" style="background: #FFFFFF; border: 1px #aaa solid; border-collapse: collapse; font-size: 90%;" width=100%
+|- align=center
+! align=center colspan=2|[[Primera División de Uruguay|Primera División Profesional]]<br>(16 equipos)
+|- align=center
+! Equipo
+! Localía
+|- align=left
+| [[Archivo:Bandera Albion Football Club.png|borde|20x20px]] [[Albion Football Club|Albion]] 
+| [[Montevideo]]
+|- align=left
+| [[Archivo:Bandera CA Boston River sin el escudo.png|borde|20x20px]] [[Club Atlético Boston River|Boston River]] 
+| [[Florida (Uruguay)|Florida]] ([[Departamento de Florida|Florida]])<ref group="nota.">[[Club Atlético Boston River|Boston River]] es un equipo originario de Montevideo, que oficia de local en Florida.</ref>
+|- align=left
+| [[Archivo:Bandera Central Español FC.png|borde|20x20px]] [[Central Español Fútbol Club|Central Español]] 
+| [[Montevideo]]
+|- align=left
+| [[Archivo:Bandera CA Cerro.png|borde|20x20px]] [[Club Atlético Cerro|Cerro]]
+| [[Montevideo]]
+|- align=left
+| [[Archivo:Bandera Cerro Largo FC.png|borde|20x20px]] [[Cerro Largo Fútbol Club|Cerro Largo]] 
+| [[Melo]] ([[Departamento de Cerro Largo|Cerro Largo]])
+|- align=left
+| [[Archivo:Bandera Danubio Fútbol Club.png|borde|20x20px]] [[Danubio Fútbol Club|Danubio]] 
+| [[Montevideo]]
+|- align=left
+| [[Archivo:Bandera Defensor Sporting C.png|borde|20x20px]] [[Defensor Sporting Club|Defensor Sporting]] 
+| [[Montevideo]]
+|- align=left
+| [[Archivo:Bandera C Deportivo Maldonado.png|borde|20x20px]] [[Deportivo Maldonado S.A.D.|Dep. Maldonado]] 
+| [[Maldonado]] ([[Departamento de Maldonado|Maldonado]])
+|- align=left
+| [[Archivo:Bandera CA Juventud.png|borde|20x20px]] [[Club Atlético Juventud (Las Piedras)|Juventud]] 
+| [[Las Piedras (Uruguay)|Las Piedras]] ([[Departamento de Canelones|Canelones]])
+|- align=left
+| [[Archivo:Bandera Liverpool FC.png|borde|20x20px]] [[Liverpool Fútbol Club|Liverpool]] 
+| [[Montevideo]]
+|- align=left
+| [[Montevideo City Torque|Mvd. City Torque]]
+| [[Montevideo]]
+|- align=left
+| [[Archivo:Bandera Montevideo Wanderers FC.png|borde|20x20px]] [[Montevideo Wanderers Fútbol Club|M. Wanderers]]
+| [[Montevideo]]
+|- align=left
+| [[Archivo:Bandera del Club Nacional de Football.svg|borde|20x20px]] [[Club Nacional de Football|Nacional]]
+| [[Montevideo]]
+|- align=left
+| [[Archivo:Bandera-club-atletico-penarol.png|borde|20x20px]] [[Club Atlético Peñarol|Peñarol]]
+| [[Montevideo]]
+|- align=left
+| [[Archivo:Bandera C.A. Progreso.png|borde|20x20px]] [[Club Atlético Progreso|Progreso]] 
+| [[Montevideo]]
+|- align=left
+| [[Archivo:Bandera Racing Club de M.png|borde|20x20px]] [[Racing Club de Montevideo|Racing]] 
+| [[Montevideo]]
+|}
+
+{{Nueva columna}}
+{| class="wikitable" align=center cellpadding="2" cellspacing="0" style="background: #FFFFFF; border: 1px #aaa solid; border-collapse: collapse; font-size: 90%;" width=100%
+|- align=center
+! align=center colspan=2|[[Segunda División Profesional de Uruguay|Segunda División Profesional]]<br>(8 equipos)
+|- align=center
+! Equipo
+! Localía
+|- align=left
+| [[Archivo:Bandera CA Atenas.png|borde|20x20px]] [[Club Atlético Atenas (San Carlos)|Atenas]] 
+| [[San Carlos (Uruguay)|San Carlos]] ([[Departamento de Maldonado|Maldonado]])
+|- align=left
+| [[Archivo:Bandera CS Cerrito.png|borde|20x20px]] [[Club Sportivo Cerrito|Cerrito]] 
+| [[Montevideo]]
+|- align=left
+| [[Archivo:Bandera Colón FC.png|borde|20x20px]] [[Colón Fútbol Club|Colón]] 
+| [[Montevideo]]
+|- align=left
+| [[Archivo:Bandera CA Fénix.png|borde|20x20px]] [[Centro Atlético Fénix|Fénix]] 
+| [[Montevideo]]
+|- align=left
+| [[Archivo:Bandera C Oriental de F.png|borde|20x20px]] [[Club Oriental de Football|Oriental]]
+| [[La Paz (Canelones)|La Paz]] ([[Departamento de Canelones|Canelones]])
+|- align=left
+| [[Archivo:Bandera C Plaza Colonia de D.png|borde|20x20px]] [[Club Plaza Colonia de Deportes|Plaza Colonia]] 
+| [[Colonia del Sacramento]] ([[Departamento de Colonia|Colonia]])
+|- align=left
+| [[Archivo:Bandera CA Rentistas.png|borde|20x20px]] [[Club Atlético Rentistas|Rentistas]] 
+| [[Montevideo]]
+|- align=left
+| [[Archivo:Bandera CA River Plate.png|borde|20x20px]] [[Club Atlético River Plate (Uruguay)|River Plate]] 
+| [[Montevideo]]
+|}
+
+{{Nueva columna}}
+{| class="wikitable" align=center cellpadding="2" cellspacing="0" style="background: #FFFFFF; border: 1px #aaa solid; border-collapse: collapse; font-size: 90%;" width=100%
+|- align=center
+! align=center colspan=2|[[Campeonato Uruguayo de Primera División Amateur 2024|Primera Divisional C]]<br>(4 equipos)
+|- align=center
+! Equipo
+! Localía
+|- align=left
+| [[Archivo:Flag of Italy.svg|borde|20x20px]] [[Deportivo Italiano Football Club del Uruguay|Deportivo Italiano]] 
+| [[Montevideo]]
+|- align=left
+| [[Archivo:C A Lito.jpg|borde|20x20px]] [[Centro Atlético Lito|Lito]] 
+| [[Montevideo]]
+|- align=left
+| [[Archivo:Bandera CA Bella Vista.png|borde|20x20px]] [[Club Atlético Bella Vista|Bella Vista]] 
+| [[Montevideo]]
+|- align=left
+| {{AUF|Durazno}}
+| [[Durazno (Uruguay)|Durazno]] ([[Departamento de Durazno|Durazno]])
+|}
+
+{{Nueva columna}}
+{| class="wikitable" align=center cellpadding="2" cellspacing="0" style="background: #FFFFFF; border: 1px #aaa solid; border-collapse: collapse; font-size: 90%;" width=100%
+|- align=center
+! align=center colspan=2|[[Divisional D AUF]]<br>(2 equipos)
+|- align=center
+! Equipo
+! Localía
+|- align-left
+| [[Archivo:Bandera Real Montevideo CF.png|border|20x20px]] [[Real Montevideo Club de Fútbol|Real Montevideo]]
+| [[Montevideo]]
+|- align-left
+| [[Archivo:600px pentasection horizontal HEX-09872C White.svg|border|20x20px]] [[Rincón Fútbol Club|Rincón]]
+| [[Ciudad de la Costa]] ([[Departamento de Canelones|Canelones]]) 
+|}
+
+{{Nueva columna}}
+{| class="wikitable" align=center cellpadding="2" cellspacing="0" style="background: #FFFFFF; border: 1px #aaa solid; border-collapse: collapse; font-size: 90%;" width=100%
+|- align=center
+! align=center colspan=2|[[Organización del Fútbol del Interior|OFI]]<br>(10 equipos)
+|- align=center
+! Equipo
+! Localía
+|- align=left
+| [[Archivo:Flag of Salto Department.svg|borde|20x20px]] [[Ferro Carril Fútbol Club|Ferro Carril]]
+| [[Salto (Uruguay)|Salto]] ([[Departamento de Salto|Salto]])
+|- align=left
+| [[Archivo:Flag of Salto Department.svg|borde|20x20px]] [[Gladiador Fútbol Club|Gladiador]]
+| [[Salto (Uruguay)|Salto]] ([[Departamento de Salto|Salto]])
+|- align=left
+| [[Archivo:Flag of Maldonado Department.png|borde|20x20px]] [[Club Atlético Libertad (San Carlos)|Libertad]]
+| [[San Carlos (Uruguay)|San Carlos]] ([[Departamento de Maldonado|Maldonado]])
+|- align=left
+| [[Archivo:Flag of Florida Department.png|borde|20x20px]] [[Club Nacional de Football (Florida)|Nacional]]
+| [[Florida (Uruguay)|Florida]] ([[Departamento de Florida|Florida]])
+|- align=left
+| [[Archivo:Flag of Flores Department.svg|borde|20x20px]] [[Centro Recreativo Porongos Fútbol Club|Porongos]]
+| [[Trinidad (Uruguay)|Trinidad]] ([[Departamento de Flores|Flores]])
+|- align=left
+| [[Archivo:Flag of Durazno Department.svg|borde|20x20px]] [[Centro Social y Deportivo Racing|Racing]]
+| [[Durazno (Uruguay)|Durazno]] ([[Departamento de Durazno|Durazno]])
+|- align=left
+| [[Archivo:Flag of San José Department.svg|borde|20x20px]] [[Institución Atlética Río Negro|Río Negro]]
+| [[San José de Mayo]] ([[Departamento de San José|San José]])
+|- align=left
+| [[Archivo:Flag of Maldonado Department.png|borde|20x20px]] [[Club Atlético San Carlos|San Carlos]]
+| [[San Carlos (Uruguay)|San Carlos]] ([[Departamento de Maldonado|Maldonado]])
+|- align=left
+| [[Archivo:Flag of Soriano Department.svg|borde|20x20px]] [[Sportivo Barracas Fútbol Club|Sportivo Barracas]]
+| [[Dolores (Uruguay)|Dolores]] ([[Departamento de Soriano|Soriano]])
+|- align=left
+| [[Archivo:Flag of Durazno Department.svg|borde|20x20px]] [[Club Atlético Wanderers (Durazno)|Wanderers]]
+| [[Durazno (Uruguay)|Durazno]] ([[Departamento de Durazno|Durazno]])
+|}
+|}
+
+=== Distribución geográfica ===
+
+Distribución de los equipos por divisional, según su respectiva localía.
+{| class="wikitable" style="font-size:85%" width="40%" border="1"
+|- 
+! rowspan="2" width=200|Departamento
+! rowspan="2" width=50|N.º Equipos
+! width=10 colspan=5|Por divisional
+|-
+! width=10 |[[Primera División de Uruguay|1°D]] 
+! width=10 |[[Segunda División Profesional de Uruguay|2°D]]
+! width=10 |[[Primera División Amateur de Uruguay|3ºD]]
+! width=10 |[[Divisional D AUF|4ºD]]
+! width=10 |[[Copa Nacional de Clubes|OFI]]
+|- bgcolor="#F5FAFF"
+|-
+|{{URY|MO}}
+|align=center|'''22'''
+|align=center|'''13'''
+|align=center|'''5'''
+|align=center|'''3'''
+|align=center|'''1'''
+|align=center|-
+|-
+|{{URY|MA}}
+|align=center|'''4'''
+|align=center|'''1'''
+|align=center|'''1'''
+|align=center|-
+|align=center|-
+|align=center|'''2'''
+|- 
+|{{URY|CA}}
+|align=center|'''3'''
+|align=center|'''1'''
+|align=center|'''1'''
+|align=center|-
+|align=center|'''1'''
+|align=center|-
+|-
+|{{URY|DU}}
+|align=center|'''3'''
+|align=center|-
+|align=center|-
+|align=center|'''1'''
+|align=center|-
+|align=center|'''2'''
+|-
+|{{URY|SA}}
+|align=center|'''2'''
+|align=center|-
+|align=center|-
+|align=center|-
+|align=center|-
+|align=center|'''2'''
+|-
+|{{URY|CL}}
+|align=center|'''1'''
+|align=center|'''1'''
+|align=center|-
+|align=center|-
+|align=center|-
+|align=center|-
+|-
+|{{URY|CO}}
+|align=center|'''1'''
+|align=center|-
+|align=center|'''1'''
+|align=center|-
+|align=center|-
+|align=center|-
+|- 
+|{{URY|FS}}
+|align=center|'''1'''
+|align=center|-
+|align=center|-
+|align=center|-
+|align=center|-
+|align=center|'''1'''
+|- 
+|{{URY|FD}}
+|align=center|'''1'''
+|align=center|
+|align=center|-
+|align=center|-
+|align=center|-
+|align=center|'''1'''
+|-
+|{{URY|SJ}}
+|align=center|'''1'''
+|align=center|-
+|align=center|-
+|align=center|-
+|align=center|-
+|align=center|'''1'''
+|- 
+|{{URY|SO}}
+|align=center|'''1'''
+|align=center|-
+|align=center|-
+|align=center|-
+|align=center|-
+|align=center|'''1'''
+|- 
+|{{URY|AR}}
+|align=center|'''0'''
+|align=center|-
+|align=center|-
+|align=center|-
+|align=center|-
+|align=center|-
+|- 
+|{{URY|LA}}
+|align=center|'''0'''
+|align=center|-
+|align=center|-
+|align=center|-
+|align=center|-
+|align=center|-
+|- 
+|{{URY|PA}}
+|align=center|'''0'''
+|align=center|-
+|align=center|-
+|align=center|-
+|align=center|-
+|align=center|-
+|-
+|{{URY|RN}}
+|align=center|'''0'''
+|align=center|-
+|align=center|-
+|align=center|-
+|align=center|-
+|align=center|-
+|-
+|{{URY|RV}}
+|align=center|'''0'''
+|align=center|-
+|align=center|-
+|align=center|-
+|align=center|-
+|align=center|-
+|- 
+|{{URY|RO}}
+|align=center|'''0'''
+|align=center|-
+|align=center|-
+|align=center|-
+|align=center|-
+|align=center|-
+|-
+|{{URY|TA}}
+|align=center|'''0'''
+|align=center|-
+|align=center|-
+|align=center|-
+|align=center|-
+|align=center|-
+|- 
+|{{URY|TT}}
+|align=center|'''0'''
+|align=center|-
+|align=center|-
+|align=center|-
+|align=center|-
+|align=center|-
+{{Fin columnas}}
+
+== Fase Eliminatoria ==
+
+=== Ruta Amateur ===
+
+Participan los 4 mejores equipos del Torneo Inicial 2026 de la Primera C y los 4 mejores equipos del Campeonato 2025 que no lograron el ascenso.
+
+{| cellpadding="2" width="60%" border="1" align="center" style="background:#FFFFFF; border:1px #AAA solid; border-collapse:collapse; font-size:95%;"
+|- bgcolor=#006699 style="color:white;"
+! colspan="2" | Clasificados
+|-
+|
+* {{AUF|Deutscher}}
+* {{AUF|Rampla Juniors}}
+* {{AUF|Deportivo Colonia}}
+* {{AUF|Lito}}
+|
+* {{AUF|Bella Vista}}
+* {{AUF|Terremoto}}
+* {{AUF|Durazno}}
+* {{AUF|Deportivo Italiano}}
+|}
+
+{{OneLegStart}}
+{{OneLegResult
+| [[Club Atlético Terremoto|Terremoto]] [[Archivo:CA Terremoto.png|sinmarco|17x17px]]
+|
+|'''0:2
+| '''{{AUF|Bella Vista}}
+|
+|vencedor= 2
+}}
+{{OneLegResult
+| [[Deutscher Fussball Klub Montevideo|Deutscher]] [[Archivo:Escudo Deutscher 2021.png|sinmarco|17x17px]]
+|
+|'''0:2
+|'''{{AUF|Deportivo Italiano}}
+|
+|vencedor=2
+}}
+{{OneLegResult
+| [[Rampla Juniors Fútbol Club|Rampla Juniors]] [[Archivo:Escudo Antiguo Rampla Juniors Fútbol Club.png|sinmarco|17x17px]]
+|
+|'''1:2
+|'''{{AUF|Lito}}
+|
+|vencedor=2
+}}
+{{OneLegResult
+|'''[[Durazno Fútbol Club|Durazno]] [[Archivo:Imagen Durazno FC 2022 v2.png|sinmarco|17x17px]]
+|
+|'''2:0
+| {{AUF|Deportivo Colonia}}
+|
+|vencedor=1
+}}
+|}
+
+{{Partidos
+|fecha              = {{fecha|09|09|2026}}, 20:00
+|local              = [[Club Atlético Terremoto|Terremoto]]
+|resultado          = 0:2''' (0:1)
+|visita             = '''[[Club Atlético Bella Vista|Bella Vista]]
+|estadio            = [[Estadio José Pedro Damiani|Estadio Cr. José Pedro Damiani]]
+|ciudad             = [[Montevideo]]
+|árbitro            = Ignacio Donato
+|goleslocal         = 
+|golesvisita        = 
+* {{gol|29}} Facundo de Cuadro
+* {{gol|83}} Kevin Ferraz
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = {{fecha|02|09|2026}}, 19:00
+|local              = [[Deutscher Fussball Klub Montevideo|Deutscher]]
+|resultado          = 0:2''' (0:1)
+|visita             = '''[[Deportivo Italiano Football Club del Uruguay|Deportivo Italiano]]
+|estadio            = [[Estadio Complejo Rentistas]]
+|ciudad             = [[Montevideo]]
+|árbitro            = Ignacio González
+|goleslocal         = 
+|golesvisita        = 
+* {{gol|25}} Santiago Rodríguez
+* {{gol|51}} Anthony Stella
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = {{fecha|03|09|2026}}, 15:00
+|local              = [[Rampla Juniors Fútbol Club|Rampla Juniors]]
+|resultado          = 1:2''' (0:1)
+|visita             = '''[[Centro Atlético Lito|Lito]]
+|estadio            = [[Estadio Olímpico Pedro Arispe]]
+|ciudad             = [[Montevideo]]
+|árbitro            = Fernando Silva
+|goleslocal         = 
+* Ismael Tejería {{gol|79}} 
+|golesvisita        = 
+* {{gol|14}} Andrés García
+* {{gol|57}} Maximiliano Viquez
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = {{fecha|17|09|2026}}, 19:00
+|local              = '''[[Durazno Fútbol Club|Durazno]]
+|resultado          = 2:0''' (0:0) 
+|visita             = [[Club Deportivo Colonia|Deportivo Colonia]]
+|estadio            = [[Estadio Silvestre Octavio Landoni]]
+|ciudad             = [[Durazno (Uruguay)|Durazno]]
+|árbitro            = Facundo Cardoso
+|goleslocal         = 
+* Luis Caicedo {{gol|57|pen.}} 
+* [[Gonzalo Godoy]] {{gol|90+1|pen.}} 
+|golesvisita        = 
+|reporte            = 
+|estado             = 
+}}
+{{clear}}
+
+=== Ruta Profesional ===
+
+Participan los equipos de Primera División y los 8 mejores de Segunda División al finalizar la primera ronda de su respectivo torneo. Clasifican los mejores dos clasificados de cada grupo, así como los 4 mejores terceros.
+
+{| cellpadding="2" width="80%" border="1" align="center" style="background:#FFFFFF; border:1px #AAA solid; border-collapse:collapse; font-size:95%;"
+|- bgcolor=#006699 style="color:white;"
+! width="25%" |Bombo 1
+! width="25%" |Bombo 2
+! width="25%" |Bombo 3
+! width="25%" |Bombo 4
+|-
+|
+* {{AUF|Nacional}}
+* {{AUF|Peñarol}}
+* {{AUF|Deportivo Maldonado}}
+* {{AUF|Racing}}
+* {{AUF|Plaza Colonia}}
+* {{AUF|Fénix}}
+|
+* {{AUF|Montevideo City Torque}}
+* {{AUF|Montevideo Wanderers}}
+* {{AUF|Albion}}
+* {{AUF|Central Español}}
+* {{AUF|Liverpool}}
+* {{AUF|Cerro Largo}}
+|
+* {{AUF|Defensor Sporting}}
+* {{AUF|Juventud}}
+* {{AUF|Danubio}}
+* {{AUF|Boston River}}
+* {{AUF|Cerro}}
+* {{AUF|Progreso}}
+|
+* {{AUF|Atenas}}
+* {{AUF|Cerrito}}
+* {{AUF|Oriental}}
+* {{AUF|Rentistas}}
+* {{AUF|Colón}}
+* {{AUF|River Plate}}
+|}
+
+==== Grupo 1 ====
+{| cellpadding="3" cellspacing="0" style="background-color: #f5faff; border: 1px #aaa solid; border-collapse: collapse; font-size: 95%; margin: 36px auto; text-align: center;" width="45%"
+|- bgcolor="#006699" style="color: white;"
+! width="44%" | Equipo
+! width="7%" | {{abreviación|Pts|Puntos}}
+! width="7%" | {{abreviación|PJ|Partido jugados}}
+! width="7%" | {{abreviación|PG|Partido ganados}}
+! width="7%" | {{abreviación|PE|Partido empatados}}
+! width="7%" | {{abreviación|PP|Partido perdidos}}
+! width="7%" | {{abreviación|GF|Goles a favor}}
+! width="7%" | {{abreviación|GC|Goles en contra}}
+! width="7%" | {{abreviación|Dif|Diferencia de goles}}
+|- bgcolor="#d0e7ff"
+|align="left"|'''{{AUF|Peñarol}}'''
+|'''5'''||3||1||2||0||4||3||1
+|- bgcolor="#d0e7ff"
+|align="left"|'''{{AUF|Montevideo City Torque}}'''
+|'''4'''||3||1||1||1||5||4||1  
+|- bgcolor="#d0e7ff"
+|align="left"|'''{{AUF|Danubio}}'''
+|'''4'''||3||1||1||1||4||5||-1
+|-
+|align="left"|{{AUF|Atenas}}
+|'''2'''||3||0||2||1||7||8||-1
+|}
+
+{{Partidos
+|fecha              = {{fecha|26|08|2026}}, 20:15
+|local              = [[Club Atlético Peñarol|Peñarol]]
+|resultado          = 1:0''' (0:0)
+|visita             = [[Montevideo City Torque]]
+|estadio            = [[Estadio Centenario]]
+|ciudad             = [[Montevideo]]
+|árbitro            = Leandro Lasso
+|goleslocal         = 
+* [[Eric Remedi]] {{gol|73}} 
+|golesvisita        = 
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = {{fecha|26|08|2026}}, 15:00
+|local              = [[Danubio Fútbol Club|Danubio]]
+|resultado          = 3:2''' (3:2)
+|visita             = [[Club Atlético Atenas (San Carlos)|Atenas]]
+|estadio            = [[Estadio Jardines del Hipódromo María Mincheff de Lazaroff|Estadio Jardines del Hipódromo]]
+|ciudad             = [[Montevideo]]
+|árbitro            = Bruno Sacarelo
+|goleslocal         = 
+* [[Sebastián Fernández Miglierina|Sebastián Fernández]] {{gol|21|pen.}}
+* [[Alexander Velázquez]] {{gol|24}}
+* [[Ivo Costantino]] {{gol|45}} 
+|golesvisita        = 
+* {{gol|6|pen.}} Facundo Milán 
+* {{gol|18}} Lucas Bassadone 
+|reporte            = 
+|estado             = 
+}}
+<br />
+{{Partidos
+|fecha              = {{fecha|01|09|2026}}, 20:15
+|local              = [[Montevideo City Torque]]
+|resultado          = 2:0''' (0:0)
+|visita             = [[Danubio Fútbol Club|Danubio]]
+|estadio            = [[Estadio Charrúa]]
+|ciudad             = [[Montevideo]]
+|árbitro            = Elías Lorenzo
+|goleslocal         = 
+* Nahuel da Silva {{gol|76||80}} 
+|golesvisita        = 
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = {{fecha|02|09|2026}}, 20:00
+|local              = [[Club Atlético Atenas (San Carlos)|Atenas]]
+|resultado          = 2:2''' (2:0)
+|visita             = [[Club Atlético Peñarol|Peñarol]]
+|estadio            = [[Estadio Domingo Burgueño Miguel|Estadio Domingo Burgueño]]
+|ciudad             = [[Maldonado]]
+|árbitro            = Santiago Motta
+|goleslocal         = 
+* [[Brian Barboza]] {{gol|12|a.g.}} 
+* Thiago Salischiker {{gol|28}}
+|golesvisita        = 
+* {{gol|47}} Leandro Umpiérrez
+* {{gol|63|a.g.}} Agustín Acosta
+|reporte            = 
+|estado             = 
+}}
+<br />
+{{Partidos
+|fecha              = {{fecha|24|09|2026}}, 16:00{{refn|group=nota.|name=DANPEÑ|Originalmente a disputarse a las 15:30. Se retrasó por problemas de televisación.<ref>{{Cita web|url=https://www.montevideo.com.uy/Deportes/Copa-AUF-Uruguay-se-retraso-Danubio-Penarol-que-se-jugara-a-las-16-00-en-Jardines-uc976422|título=Copa AUF Uruguay: Danubio y Peñarol empataron 1-1 en Jardines y ambos avanzaron de ronda|sitioweb=montevideo.com.uy|fecha=24 de septiembre de 2026}}</ref>}}
+|local              = [[Danubio Fútbol Club|Danubio]]
+|resultado          = 1:1''' (0:0)
+|visita             = [[Club Atlético Peñarol|Peñarol]]
+|estadio            = [[Estadio Jardines del Hipódromo María Mincheff de Lazaroff|Estadio Jardines del Hipódromo]]
+|ciudad             = [[Montevideo]]
+|árbitro            = Federico Río
+|goleslocal         = 
+* Mateo Peralta {{gol|81}}
+|golesvisita        = 
+* {{gol|53|a.g.}} Gonzalo Rodríguez
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = {{fecha|24|09|2026}}, 15:30
+|local              = [[Montevideo City Torque]]
+|resultado          = 3:3''' (1:1)
+|visita             = [[Club Atlético Atenas (San Carlos)|Atenas]]
+|estadio            = [[Estadio Charrúa]]
+|ciudad             = [[Montevideo]]
+|árbitro            = Elías Lorenzo
+|goleslocal         = 
+* [[Ezequiel Busquets]] {{gol|40}}
+* Santiago Zampieri {{gol|50}}
+* Nahuel da Silva {{gol|90+6}}
+|golesvisita        = 
+* {{gol|38||56||79}} Nicolás Suárez
+|reporte            = 
+|estado             = 
+}}
+
+==== Grupo 2 ====
+{| cellpadding="3" cellspacing="0" style="background-color: #f5faff; border: 1px #aaa solid; border-collapse: collapse; font-size: 95%; margin: 36px auto; text-align: center;" width="45%"
+|- bgcolor="#006699" style="color: white;"
+! width="44%" | Equipo
+! width="7%" | {{abreviación|Pts|Puntos}}
+! width="7%" | {{abreviación|PJ|Partido jugados}}
+! width="7%" | {{abreviación|PG|Partido ganados}}
+! width="7%" | {{abreviación|PE|Partido empatados}}
+! width="7%" | {{abreviación|PP|Partido perdidos}}
+! width="7%" | {{abreviación|GF|Goles a favor}}
+! width="7%" | {{abreviación|GC|Goles en contra}}
+! width="7%" | {{abreviación|Dif|Diferencia de goles}}
+|- bgcolor="#d0e7ff"
+|align="left"|'''{{AUF|Plaza Colonia}}'''
+|'''6'''||3||2||0||1||4||3||1
+|- bgcolor="#d0e7ff"
+|align="left"|'''{{AUF|Cerro Largo}}'''
+|'''4'''||3||0||1||1||3||3||0
+|- bgcolor="#d0e7ff"
+|align="left"|'''{{AUF|Rentistas}}'''
+|'''4'''||3||1||1||1||2||2||0
+|- 
+|align="left"|{{AUF|Defensor Sporting}}
+|'''2'''||3||0||2||1||1||2||-1
+|}
+
+{{Partidos
+|fecha              = {{fecha|26|08|2026}}, 17:30
+|local              = [[Club Plaza Colonia de Deportes|Plaza Colonia]]
+|resultado          = 2:1''' (1:0) 
+|visita             = [[Cerro Largo Fútbol Club|Cerro Largo]]
+|estadio            = [[Estadio Juan Gaspar Prandi]]
+|ciudad             = [[Colonia del Sacramento]]
+|árbitro            = Elías Lorenzo
+|goleslocal         = 
+* Hebert Vergara {{gol|42}}
+* Valentín Amoroso {{gol|58}}
+|golesvisita        = 
+* {{gol|90+6}} Lucas Píriz 
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = {{fecha|25|08|2026}}, 18:15
+|local              = [[Defensor Sporting Club|Defensor Sporting]]
+|resultado          = 0:0
+|visita             = [[Club Atlético Rentistas|Rentistas]]
+|estadio            = [[Estadio Luis Franzini]]
+|ciudad             = [[Montevideo]]
+|árbitro            = Kevin Fontes
+|goleslocal         = 
+|golesvisita        = 
+|reporte            = 
+|estado             = 
+}}
+<br />
+{{Partidos
+|fecha              = {{fecha|09|09|2026}}, 19:45
+|local              = [[Cerro Largo Fútbol Club|Cerro Largo]]
+|resultado          = 1:1''' (1:1) 
+|visita             = [[Defensor Sporting Club|Defensor Sporting]]
+|estadio            = [[Estadio Municipal Arquitecto Antonio Eleuterio Ubilla|Estadio Arq. Antonio Ubilla]]
+|ciudad             = [[Melo_(Uruguay)|Melo]]
+|árbitro            = Rúben Umpiérrez
+|goleslocal         = 
+* [[Alexis Segovia]] {{gol|27}}
+|golesvisita        = 
+* {{gol|42}} [[José Neris]]
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = {{fecha|16|09|2026}}, 15:30{{refn|group=nota.|name=RENPLZ|Originalmente a disputarse el 3 de septiembre a las 15:00. Se suspendió por falta de guardias de seguridad y ambulancias.<ref>{{Cita web|url=https://www.elpais.com.uy/ovacion/futbol/rentistas-vs-plaza-colonia-por-la-copa-auf-uruguay-el-bicho-colorado-recibe-al-lider-del-grupo|título=Rentistas vs. Plaza Colonia por la Copa AUF Uruguay: esperaron una hora, pero el partido fue suspendido|sitioweb=elpais.com.uy|fecha=3 de septiembre de 2026}}</ref>}}
+|local              = [[Club Atlético Rentistas|Rentistas]]
+|resultado          = 2:1''' (0:0)
+|visita             = [[Club Plaza Colonia de Deportes|Plaza Colonia]]
+|estadio            = [[Estadio Complejo Rentistas]]
+|ciudad             = [[Montevideo]]
+|árbitro            = Pablo Silveira
+|goleslocal         = 
+* [[Carlos Andrés Sánchez|Carlos Sánchez]] {{gol|90+3}}
+* Agustín García {{gol|90+6}}
+|golesvisita        = 
+* {{gol|48}} Nahuel Bargas
+|reporte            = 
+|estado             = 
+}}
+<br />
+{{Partidos
+|fecha              = {{fecha|30|09|2026}}, 16:00
+|local              = [[Defensor Sporting Club|Defensor Sporting]]
+|resultado          = 0:1''' (0:1)
+|visita             = [[Club Plaza Colonia de Deportes|Plaza Colonia]]
+|estadio            = [[Estadio Luis Franzini]]
+|ciudad             = [[Montevideo]]
+|árbitro            = Bruno Sacarelo
+|goleslocal         = 
+|golesvisita        = 
+* {{gol|21}} Hebert Vergara
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = {{fecha|30|09|2026}}, 16:00
+|local              = [[Cerro Largo Fútbol Club|Cerro Largo]]
+|resultado          = 1:0''' (0:0)
+|visita             = [[Club Atlético Rentistas|Rentistas]]
+|estadio            = [[Estadio Municipal Arquitecto Antonio Eleuterio Ubilla|Estadio Arq. Antonio Ubilla]]
+|ciudad             = [[Melo_(Uruguay)|Melo]]
+|árbitro            = Juan Cianni
+|goleslocal         = 
+* Borys Barone {{gol|80}} 
+|golesvisita        = 
+|reporte            = 
+|estado             = 
+}}
+
+==== Grupo 3 ====
+{| cellpadding="3" cellspacing="0" style="background-color: #f5faff; border: 1px #aaa solid; border-collapse: collapse; font-size: 95%; margin: 36px auto; text-align: center;" width="45%"
+|- bgcolor="#006699" style="color: white;"
+! width="44%" | Equipo
+! width="7%" | {{abreviación|Pts|Puntos}}
+! width="7%" | {{abreviación|PJ|Partido jugados}}
+! width="7%" | {{abreviación|PG|Partido ganados}}
+! width="7%" | {{abreviación|PE|Partido empatados}}
+! width="7%" | {{abreviación|PP|Partido perdidos}}
+! width="7%" | {{abreviación|GF|Goles a favor}}
+! width="7%" | {{abreviación|GC|Goles en contra}}
+! width="7%" | {{abreviación|Dif|Diferencia de goles}}
+|- bgcolor="#d0e7ff"
+|align="left"|'''{{AUF|Deportivo Maldonado}}'''
+|'''6'''{{refn|group=lower-alpha|name=WANDMA|Montevideo Wanderers obtuvo los puntos del partido disputado ante Deportivo Maldonado por alineación indebida.}}||3||3||0||0||8||2||6
+|- bgcolor="#d0e7ff"
+|align="left"|'''{{AUF|Cerrito}}'''
+|'''6'''||3||2||0||1||5||3||2
+|- bgcolor="#d0e7ff"
+|align="left"|'''{{AUF|Montevideo Wanderers}}'''
+|'''4'''{{refn|group=lower-alpha|name=WANDMA|}}||3||0||1||2||3||8||-5
+|-
+|align="left"|{{AUF|Cerro}}
+|'''1'''||3||0||1||2||2||5||-3
+|}
+
+{{Partidos
+|fecha              = {{fecha|09|09|2026}}, 20:00
+|local              = [[Club Deportivo Maldonado|Deportivo Maldonado]]
+|resultado          = 4:1''' (2:0)
+|visita             = [[Montevideo Wanderers Fútbol Club|Montevideo Wanderers]]
+|estadio            = [[Estadio Domingo Burgueño Miguel|Estadio Domingo Burgueño]]
+|ciudad             = [[Maldonado]]
+|árbitro            = Daniel Rodríguez
+|goleslocal         = 
+* Álvaro Araújo {{gol|2}} 
+* [[Joaquín Fernández Pertusso|Joaquín Fernández]] {{gol|42}} 
+* Bruno Centeno {{gol|82}} 
+* Sebastián Tormo {{gol|90+2}} 
+|golesvisita        = 
+* {{gol|87}} Antonio Caballero
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = {{fecha|10|09|2026}}, 16:00
+|local              = [[Club Atlético Cerro|Cerro]]
+|resultado          = 0:2''' (0:1)
+|visita             = [[Club Sportivo Cerrito|Cerrito]]
+|estadio            = [[Estadio Luis Tróccoli]]
+|ciudad             = [[Montevideo]]
+|árbitro            = Juan Cianni
+|goleslocal         = 
+|golesvisita        = 
+* {{gol|8}} Santiago Pereira
+* {{gol|90+5}} Jonathan Isasmendi
+|reporte            = 
+|estado             = 
+}}
+<br />
+{{Partidos
+|fecha              = {{fecha|01|09|2026}}, 18:00
+|local              = [[Montevideo Wanderers Fútbol Club|Montevideo Wanderers]]
+|resultado          = 1:1''' (0:1)
+|visita             = [[Club Atlético Cerro|Cerro]]
+|estadio            = [[Estadio Alfredo Víctor Viera]]
+|ciudad             = [[Montevideo]]
+|árbitro            = Juan Cianni
+|goleslocal         = 
+* Agustín López {{gol|78}} 
+|golesvisita        = 
+* {{gol|2}} [[Jorge Alejandro Severo|Alejandro Severo]] 
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = {{fecha|02|09|2026}}, 15:00
+|local              = [[Club Sportivo Cerrito|Cerrito]]
+|resultado          = 0:2''' (0:0) 
+|visita             = [[Club Deportivo Maldonado|Deportivo Maldonado]]
+|estadio            = [[Estadio Parque Maracaná]]
+|ciudad             = [[Montevideo]]
+|árbitro            = Federico Río
+|goleslocal         = 
+|golesvisita        = 
+* {{gol|80}} Gonzalo Larrazábal 
+* {{gol|90+6}} [[Santiago Cartagena]] 
+|reporte            = 
+|estado             = 
+}}
+<br />
+{{Partidos
+|fecha              = {{fecha|23|09|2026}}, 20:00
+|local              = [[Club Atlético Cerro|Cerro]]
+|resultado          = 1:2''' (0:0)
+|visita             = [[Club Deportivo Maldonado|Deportivo Maldonado]]
+|estadio            = [[Estadio Luis Tróccoli]]
+|ciudad             = [[Montevideo]]
+|árbitro            = Leandro Lasso
+|goleslocal         = 
+* Bruno Morales {{gol|87}} 
+|golesvisita        = 
+* {{gol|48||66}} Adrián Vila
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = {{fecha|23|09|2026}}, 20:00
+|local              = [[Montevideo Wanderers Fútbol Club|Montevideo Wanderers]]
+|resultado          = 1:3''' (1:1)
+|visita             = [[Club Sportivo Cerrito|Cerrito]]
+|estadio            = [[Estadio Alfredo Víctor Viera]]
+|ciudad             = [[Montevideo]]
+|árbitro            = Jonathan de León
+|goleslocal         = 
+* [[Santiago Ormeño]] {{gol|45+1}} 
+|golesvisita        = 
+* {{gol|23||50}} Luciano Batista 
+* {{gol|90}} Jonathan Isasmendi
+|reporte            = 
+|estado             = 
+}}
+
+==== Grupo 4 ====
+{| cellpadding="3" cellspacing="0" style="background-color: #f5faff; border: 1px #aaa solid; border-collapse: collapse; font-size: 95%; margin: 36px auto; text-align: center;" width="45%"
+|- bgcolor="#006699" style="color: white;"
+! width="44%" | Equipo
+! width="7%" | {{abreviación|Pts|Puntos}}
+! width="7%" | {{abreviación|PJ|Partido jugados}}
+! width="7%" | {{abreviación|PG|Partido ganados}}
+! width="7%" | {{abreviación|PE|Partido empatados}}
+! width="7%" | {{abreviación|PP|Partido perdidos}}
+! width="7%" | {{abreviación|GF|Goles a favor}}
+! width="7%" | {{abreviación|GC|Goles en contra}}
+! width="7%" | {{abreviación|Dif|Diferencia de goles}}
+|- bgcolor="#d0e7ff"
+|align="left"|'''{{AUF|Central Español}}'''
+|'''7'''||3||2||1||0||8||3||5
+|-  bgcolor="#d0e7ff"
+|align="left"|'''{{AUF|Juventud}}'''
+|'''6'''||3||2||0||1||4||3||1
+|- 
+|align="left"|{{AUF|Racing}}
+|'''3'''||3||1||0||2||4||8||-4
+|-
+|align="left"|{{AUF|Oriental}}
+|'''1'''||3||0||1||2||2||4||-2
+|}
+
+{{Partidos
+|fecha              = {{fecha|09|09|2026}}, 15:00
+|local              = [[Racing Club de Montevideo|Racing]]
+|resultado          = 2:4''' (1:1)  
+|visita             = [[Central Español Fútbol Club|Central Español]]
+|estadio            = [[Estadio Parque Osvaldo Roberto]]
+|ciudad             = [[Montevideo]]
+|árbitro            = Bruno Sacarelo
+|goleslocal         = 
+* Ivan Manzur {{gol|28}}
+* [[Agustín de la Cuesta]] {{gol|90+1}}
+|golesvisita        = 
+* {{gol|10}} Franco Muñoz
+* {{gol|63|a.g.}} Felipe Álvarez
+* {{gol|85}} Ignacio Gonella
+* {{gol|89}} [[Máximo Alonso]]
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = {{fecha|26|08|2026}}, 15:00
+|local              = [[Club Atlético Juventud (Las Piedras)|Juventud]] 
+|resultado          = 1:0''' (1:0)
+|visita             = [[Club Oriental de Football|Oriental]]
+|estadio            = [[Estadio Juventud Parque Artigas|Estadio Parque Artigas]]
+|ciudad             = [[Las Piedras (Uruguay)|Las Piedras]]
+|árbitro            = Esteban Guerra
+|goleslocal         = 
+* Ramiro Peralta {{gol|1|pen.}}
+|golesvisita        = 
+|reporte            = 
+|estado             = 
+}}
+<br />
+{{Partidos
+|fecha              = {{fecha|02|09|2026}}, 15:00
+|local              = [[Central Español Fútbol Club|Central Español]]
+|resultado          = 3:0''' (1:0)
+|visita             = [[Club Atlético Juventud (Las Piedras)|Juventud]] 
+|estadio            = [[Estadio Parque Palermo]]
+|ciudad             = [[Montevideo]]
+|árbitro            = Jonathan de León
+|goleslocal         = .
+* Isaac Méndez {{gol|34}}
+* [[Raúl Tarragona]] {{gol|53||61}}
+|golesvisita        = 
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = {{fecha|03|09|2026}}, 20:00
+|local              = [[Club Oriental de Football|Oriental]]
+|resultado          =  1:2''' (1:1)
+|visita             = [[Racing Club de Montevideo|Racing]]
+|estadio            = [[Estadio Parque Palermo]]
+|ciudad             = [[Montevideo]]
+|árbitro            = Marcelo García
+|goleslocal         = 
+* Bruno Motta {{gol|31}} 
+|golesvisita        = 
+* {{gol|35}} Franco Suárez 
+* {{gol|90+4}} Esteban Da Silva
+|reporte            = 
+|estado             = 
+}}
+<br />
+{{Partidos
+|fecha              = {{fecha|17|09|2026}}, 15:30
+|local              = [[Club Atlético Juventud (Las Piedras)|Juventud]] 
+|resultado          = 3:0''' (2:0)
+|visita             = [[Racing Club de Montevideo|Racing]]
+|estadio            = [[Estadio Juventud Parque Artigas|Estadio Parque Artigas]]
+|ciudad             = [[Las Piedras (Uruguay)|Las Piedras]]
+|árbitro            = Daniel Rodríguez
+|goleslocal         = 
+* [[Bruno Larregui]] {{gol|27}} 
+* [[Alejo Cruz]] {{gol|45}} 
+* [[Fernando Mimbacas]] {{gol|83}} 
+|golesvisita        = 
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = {{fecha|17|09|2026}}, 15:30
+|local              = [[Central Español Fútbol Club|Central Español]] 
+|resultado          = 1:1''' (0:1)
+|visita             = [[Club Oriental de Football|Oriental]]
+|estadio            = [[Estadio Parque Palermo]]
+|ciudad             = [[Montevideo]]
+|árbitro            = Marcio Cierra
+|goleslocal         = 
+* [[Jonathan Dellarossa]] {{gol|83}} 
+|golesvisita        = 
+* {{gol|38}} Bruno Motta
+|reporte            = 
+|estado             = 
+}}
+
+==== Grupo 5 ====
+{| cellpadding="3" cellspacing="0" style="background-color: #f5faff; border: 1px #aaa solid; border-collapse: collapse; font-size: 95%; margin: 36px auto; text-align: center;" width="45%"
+|- bgcolor="#006699" style="color: white;"
+! width="44%" | Equipo
+! width="7%" | {{abreviación|Pts|Puntos}}
+! width="7%" | {{abreviación|PJ|Partido jugados}}
+! width="7%" | {{abreviación|PG|Partido ganados}}
+! width="7%" | {{abreviación|PE|Partido empatados}}
+! width="7%" | {{abreviación|PP|Partido perdidos}}
+! width="7%" | {{abreviación|GF|Goles a favor}}
+! width="7%" | {{abreviación|GC|Goles en contra}}
+! width="7%" | {{abreviación|Dif|Diferencia de goles}}
+|- bgcolor="#d0e7ff"
+|align="left"|'''{{AUF|Nacional}}'''
+|'''7'''||3||2||1||0||4||2||2
+|- bgcolor="#d0e7ff"
+|align="left"|'''{{AUF|Albion}}'''
+|'''5'''||3||1||2||0||2||1||1
+|- bgcolor="#d0e7ff"
+|align="left"|'''{{AUF|River Plate}}'''
+|'''4'''||3||1||1||1||4||3||1
+|- 
+|align="left"|{{AUF|Progreso}}
+|'''0'''||3||0||0||3||1||5||-4
+|}
+
+{{Partidos
+|fecha              = {{fecha|27|08|2026}}, 18:15
+|local              = [[Club Nacional de Football|Nacional]]
+|resultado          = 0:0
+|visita             = [[Albion Football Club|Albion]]
+|estadio            = [[Estadio Gran Parque Central]]
+|ciudad             = [[Montevideo]]
+|árbitro            = Augusto Olmos
+|goleslocal         = 
+|golesvisita        = 
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = {{fecha|26|08|2026}}, 15:00
+|local              = [[Club Atlético Progreso|Progreso]]
+|resultado          = 0:2''' (0:1)
+|visita             = [[Club Atlético River Plate (Uruguay)|River Plate]]
+|estadio            = [[Estadio Abraham Paladino]]
+|ciudad             = [[Montevideo]]
+|árbitro            = Marcelo García
+|goleslocal         = 
+|golesvisita        = 
+* {{gol|3}} [[Diego Vera]] 
+* {{gol|90}} Inti López
+|reporte            = 
+|estado             = 
+}}
+<br />
+{{Partidos
+|fecha              = {{fecha|03|09|2026}}, 15:00
+|local              = [[Albion Football Club|Albion]]
+|resultado          = 2:1''' (1:0)
+|visita             = [[Club Atlético Progreso|Progreso]]
+|estadio            = [[Estadio Luis Franzini]]
+|ciudad             = [[Montevideo]]
+|árbitro            = Kevin Fontes
+|goleslocal         = 
+* [[Tobías Figueroa]] {{gol|9}} 
+* [[Carlos Airala]] {{gol|90+6}} 
+|golesvisita        = 
+* {{gol|80|pen.}} [[Jonathan David dos Santos|Jonathan dos Santos]]
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = {{fecha|03|09|2026}}, 15:30
+|local              = [[Club Atlético River Plate (Uruguay)|River Plate]]
+|resultado          = 2:3''' (2:3)
+|visita             = [[Club Nacional de Football|Nacional]]
+|estadio            = [[Estadio Parque Federico Omar Saroldi|Estadio Federico Omar Saroldi]]
+|ciudad             = [[Montevideo]]
+|árbitro            = Esteban Guerra
+|goleslocal         = 
+* Matías Escobar {{gol|13}} 
+* Maximiliano Burruzo {{gol|31}} 
+|golesvisita        = 
+* {{gol|9||39}} [[Tiziano Correa]] 
+* {{gol|26}} Luciano González
+|reporte            = 
+|estado             = 
+}}
+<br />
+{{Partidos
+|fecha              = {{fecha|16|09|2026}}, 15:00
+|local              = [[Club Atlético Progreso|Progreso]]
+|resultado          = 0:1''' (0:1) 
+|visita             = [[Club Nacional de Football|Nacional]]
+|estadio            = [[Parque Saroldi]]
+|ciudad             = [[Montevideo]]
+|árbitro            = Kevin Fontes
+|goleslocal         = 
+|golesvisita        = 
+* {{gol|32|pen.}} [[Tiziano Correa]] 
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = {{fecha|16|09|2026}}, 15:00
+|local              = [[Albion Football Club|Albion]]
+|resultado          = 0:0
+|visita             = [[Club Atlético River Plate (Uruguay)|River Plate]]
+|estadio            = [[Parque Palermo]]
+|ciudad             = [[Montevideo]]
+|árbitro            = Juan Cianni
+|goleslocal         = 
+|golesvisita        = 
+|reporte            = 
+|estado             = 
+}}
+
+==== Grupo 6 ====
+{| cellpadding="3" cellspacing="0" style="background-color: #f5faff; border: 1px #aaa solid; border-collapse: collapse; font-size: 95%; margin: 36px auto; text-align: center;" width="45%"
+|- bgcolor="#006699" style="color: white;"
+! width="44%" | Equipo
+! width="7%" | {{abreviación|Pts|Puntos}}
+! width="7%" | {{abreviación|PJ|Partido jugados}}
+! width="7%" | {{abreviación|PG|Partido ganados}}
+! width="7%" | {{abreviación|PE|Partido empatados}}
+! width="7%" | {{abreviación|PP|Partido perdidos}}
+! width="7%" | {{abreviación|GF|Goles a favor}}
+! width="7%" | {{abreviación|GC|Goles en contra}}
+! width="7%" | {{abreviación|Dif|Diferencia de goles}}
+|- bgcolor="#d0e7ff"
+|align="left"|'''{{AUF|Boston River}}'''
+|'''9'''||3||3||0||0||6||2||4
+|- bgcolor="#d0e7ff"
+|align="left"|'''{{AUF|Liverpool}}'''
+|'''6'''||3||2||0||1||5||1||4
+|-
+|align="left"|{{AUF|Fénix}}
+|'''1'''||3||0||1||2||5||8||-3
+|-
+|align="left"|{{AUF|Colón}}
+|'''1'''||3||0||1||2||3||8||-5
+|}
+
+{{Partidos
+|fecha              = {{fecha|27|08|2026}}, 15:00
+|local              = [[Centro Atlético Fénix|Fénix]] 
+|resultado          = 0:2''' (0:0)
+|visita             = [[Liverpool Fútbol Club|Liverpool]] 
+|estadio            = [[Estadio Parque Capurro]]
+|ciudad             = [[Montevideo]]
+|árbitro            = Juan Cianni
+|goleslocal         = 
+|golesvisita        = 
+* {{gol|57}} [[Ramiro Degregorio]]
+* {{gol|90+5}} [[Diego Romero Lanz|Diego Romero]]
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = {{fecha|09|09|2026}}, 15:00
+|local              = [[Club Atlético Boston River|Boston River]]
+|resultado          = 2:0''' (1:0)
+|visita             = [[Colón Fútbol Club|Colón]]
+|estadio            = [[Estadio Campeones Olímpicos]]
+|ciudad             = [[Florida (Uruguay)|Florida]]
+|árbitro            = Federico Rio
+|goleslocal         = 
+* [[Nicolás Siri]] {{gol|41}}
+* [[Felipe Avenatti]] {{gol|64}}
+|golesvisita        = 
+|reporte            = 
+|estado             = 
+}}
+<br />
+{{Partidos
+|fecha              = {{fecha|02|09|2026}}, 17:00
+|local              = [[Liverpool Fútbol Club|Liverpool]] 
+|resultado          =  0:1''' (0:0)
+|visita             = [[Club Atlético Boston River|Boston River]]
+|estadio            = [[Estadio Alfredo Víctor Viera]]
+|ciudad             = [[Montevideo]]
+|árbitro            = Augusto Olmos
+|goleslocal         = 
+|golesvisita        = 
+* {{gol|90}} [[Felipe Avenatti]]
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = {{fecha|01|09|2026}}, 15:00
+|local              = [[Colón Fútbol Club|Colón]]
+|resultado          = 3:3''' (1:1)
+|visita             = [[Centro Atlético Fénix|Fénix]] 
+|estadio            = [[Estadio Parque Palermo]]
+|ciudad             = [[Montevideo]]
+|árbitro            = Lucas Andrade
+|goleslocal         = 
+* Bryan Paz {{gol|18}} 
+* Ramiro Quintana {{gol|64||89}} 
+|golesvisita        = 
+* {{gol|26||69}} Jorge González
+* {{gol|49}} Matías Cabrera 
+|reporte            = 
+|estado             = 
+}}
+<br />
+{{Partidos
+|fecha              = {{fecha|23|09|2026}}, 15:30
+|local              = [[Club Atlético Boston River|Boston River]]
+|resultado          = 3:2''' (2:2)
+|visita             = [[Centro Atlético Fénix|Fénix]] 
+|estadio            = [[Estadio Campeones Olímpicos]]
+|ciudad             = [[Florida (Uruguay)|Florida]]
+|árbitro            = Esteban Guerra
+|goleslocal         = 
+* Facundo Muñoa {{gol|19}} 
+* [[Rodrigo Saravia Salvia|Rodrigo Saravia]] {{gol|38}} 
+* [[Leonardo Suárez]] {{gol|66}} 
+|golesvisita        = 
+* {{gol|11}} Luca Babino
+* {{gol|26}} Nahuel de Armas
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = {{fecha|23|09|2026}}, 15:30
+|local              = [[Liverpool Fútbol Club|Liverpool]] 
+|resultado          = 3:0''' (1:0) 
+|visita             = [[Colón Fútbol Club|Colón]]
+|estadio            = [[Estadio Alfredo Víctor Viera]]
+|ciudad             = [[Montevideo]]
+|árbitro            = Felipe Vikonis
+|goleslocal         = 
+* [[Facundo Barceló]] {{gol|16||60}} 
+* Santiago Laquidaín {{gol|90+5}} 
+|golesvisita        = 
+|reporte            = 
+|estado             = 
+}}
+
+=== Tabla de terceros ===
+{| cellpadding="3" cellspacing="0" style="background-color: #f5faff; border: 1px #aaa solid; border-collapse: collapse; font-size: 95%; margin: 36px auto; text-align: center;" width="45%"
+|- bgcolor="#006699" style="color: white;"
+! width="44%" | Equipo
+! width="7%" | {{abreviación|Pts|Puntos}}
+! width="7%" | {{abreviación|PJ|Partido jugados}}
+! width="7%" | {{abreviación|PG|Partido ganados}}
+! width="7%" | {{abreviación|PE|Partido empatados}}
+! width="7%" | {{abreviación|PP|Partido perdidos}}
+! width="7%" | {{abreviación|GF|Goles a favor}}
+! width="7%" | {{abreviación|GC|Goles en contra}}
+! width="7%" | {{abreviación|Dif|Diferencia de goles}}
+|- bgcolor="#d0e7ff"
+|align="left"|'''{{AUF|River Plate}}'''
+|'''4'''||3||1||1||1||4||3||1
+|-  bgcolor="#d0e7ff"
+|align="left"|'''{{AUF|Rentistas}}'''
+|'''4'''||3||1||1||1||2||2||0
+|-  bgcolor="#d0e7ff"
+|align="left"|'''{{AUF|Danubio}}'''
+|'''4'''||3||1||1||1||4||5||-1
+|-  bgcolor="#d0e7ff"
+|align="left"|'''{{AUF|Montevideo Wanderers}}'''
+|'''4'''||3||0||1||2||3||8||-5
+|-
+|align="left"|{{AUF|Racing}}
+|'''3'''||3||1||0||2||4||8||-4
+|-
+|align="left"|{{AUF|Fénix}}
+|'''1'''||3||0||1||2||5||8||-3
+|}
+
+== Segunda Etapa ==
+
+=== Ruta Amateur ===
+
+Participaron 4 clasificados de la primera etapa, 2 de la Divisional D y los 10 equipos de OFI.
+
+{| cellpadding="3" width="60%" border="1" align="center" style="background:#FFFFFF; border:1px #AAA solid; border-collapse:collapse; font-size:95%;"
+|- bgcolor=#006699 style="color:white;"
+! width="25%" |Primera C
+! width="25%" |Divisional D
+! width="25%" |OFI
+|-
+|
+* {{AUF|Bella Vista}}
+* {{AUF|Deportivo Italiano}}
+* {{AUF|Lito}}
+* {{AUF|Durazno}}
+|
+* {{AUF|Real Montevideo}}
+* {{AUF|Rincón}}
+|
+* [[Archivo:Flag of Salto Department.svg|borde|20x20px]] [[Gladiador Fútbol Club|Gladiador]]
+* [[Archivo:Flag of Salto Department.svg|borde|20x20px]] [[Ferro Carril Fútbol Club|Ferro Carril]]
+* [[Archivo:Flag of Maldonado Department.png|borde|20x20px]] [[Club Atlético Libertad (San Carlos)|Libertad]]
+* [[Archivo:Flag of Florida Department.png|borde|20x20px]] [[Club Nacional de Football (Florida)|Nacional]]
+* [[Archivo:Flag of Flores Department.svg|borde|20x20px]] [[Centro Recreativo Porongos Fútbol Club|Porongos]]
+* [[Archivo:Flag of Durazno Department.svg|borde|20x20px]] [[Centro Social y Deportivo Racing|Racing]]
+* [[Archivo:Flag of San José Department.svg|borde|20x20px]] [[Institución Atlética Río Negro|Río Negro]]
+* [[Archivo:Flag of Maldonado Department.png|borde|20x20px]] [[Club Atlético San Carlos|San Carlos]]
+* [[Archivo:Flag of Soriano Department.svg|borde|20x20px]] [[Sportivo Barracas Fútbol Club|Sportivo Barracas]]
+* [[Archivo:Flag of Durazno Department.svg|borde|20x20px]] [[Club Atlético Wanderers (Durazno)|Wanderers]]
+|}
+
+{{OneLegStart}}
+{{OneLegResult
+|''' [[Centro Atlético Lito|Lito]] [[Archivo:CA Lito 2022.png|borde|20x20px]] 
+|
+|'''2:0
+| {{AUF|Durazno}}
+|
+|vencedor=1
+}}
+{{OneLegResult
+| [[Centro Social y Deportivo Racing|Racing (Durazno)]] [[Archivo:Flag of Durazno Department.svg|borde|20x20px]] 
+|
+|'''0:1
+| '''[[Archivo:Flag of Maldonado Department.png|borde|20x20px]] [[Club Atlético San Carlos|San Carlos]]
+|
+|vencedor=2
+}}
+{{OneLegResult
+|''' [[Club Nacional de Football (Florida)|Nacional (Florida)]] [[Archivo:Flag of Florida Department.png|borde|20x20px]] 
+|
+|'''2:0
+| {{AUF|Rincón}}
+|
+|vencedor=1
+}}
+{{OneLegResult
+|''' [[Centro Recreativo Porongos Fútbol Club|Porongos]] [[Archivo:Flag of Flores Department.svg|borde|20x20px]] 
+|
+|'''1:1
+|penaltis=4:3
+| {{AUF|Deportivo Italiano}}
+|
+|vencedor=1
+}}
+{{OneLegResult
+|'''  [[Gladiador Fútbol Club|Gladiador]] [[Archivo:Flag of Salto Department.svg|borde|20x20px]]
+|
+|'''1:1
+|penaltis=4:1
+|[[Archivo:Flag of Soriano Department.svg|borde|20x20px]] [[Sportivo Barracas Fútbol Club|Sportivo Barracas]]
+|
+|vencedor=1
+}}
+{{OneLegResult
+|''' [[Club Atlético Libertad (San Carlos)|Libertad (San Carlos)]] [[Archivo:Flag of Maldonado Department.png|borde|20x20px]] 
+|
+|'''3:1
+| {{AUF|Bella Vista}}
+|
+|vencedor=1
+}}
+{{OneLegResult
+|''' [[Ferro Carril Fútbol Club|Ferro Carril]] [[Archivo:Flag of Salto Department.svg|borde|20x20px]]
+|
+|'''2:1
+| {{AUF|Real Montevideo}}
+|
+|vencedor=1
+}}
+{{OneLegResult
+| [[Institución Atlética Río Negro|Río Negro (San José)]] [[Archivo:Flag of San José Department.svg|borde|20x20px]]
+|
+|'''1:4
+|''' [[Archivo:Flag of Durazno Department.svg|borde|20x20px]] [[Club Atlético Wanderers (Durazno)|Wanderers (Durazno)]]
+|
+|vencedor=2
+}}
+|}
+
+{{Partidos
+|fecha              = {{fecha|26|09|2026}}, 15:30
+|local              = [[Club Nacional de Football (Florida)|Nacional (Florida)]]
+|resultado          = 2:0''' (0:0)
+|visita             = [[Rincón Fútbol Club|Rincón]]
+|estadio            = [[Estadio Campeones Olímpicos]]
+|ciudad             = [[Florida (Uruguay)|Florida]]
+|árbitro            = Sebastián Montenegro
+|goleslocal         = 
+* Brian Ganachippi {{gol|48}}
+* [[Marcos Labandeira]] {{gol|83}} 
+|golesvisita        = 
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = {{fecha|30|09|2026}}, 15:30
+|local              = [[Centro Atlético Lito|Lito]]
+|resultado          = 2:0''' (1:0)
+|visita             = [[Durazno Fútbol Club|Durazno]]
+|estadio            = [[Estadio Parque ANCAP]]
+|ciudad             = [[Montevideo]]
+|árbitro            = Julián Ithurralde
+|goleslocal         = 
+*  [[Gonzalo Sena]] {{gol|40}}
+*  Andrés García {{gol|52}}
+|golesvisita        = 
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = {{fecha|04|10|2026}}, 15:00
+|local              = [[Ferro Carril Fútbol Club|Ferro Carril]]
+|resultado          = 2:1''' (1:1)
+|visita             = [[Real Montevideo Club de Fútbol|Real Montevideo]]
+|estadio            = [[Estadio Ernesto Dickinson]]
+|ciudad             = [[Salto (Uruguay)|Salto]]
+|árbitro            = Rodrigo González
+|goleslocal         = 
+* Santiago Falcón {{gol|6}}
+* Leandro De Mora {{gol|51}}
+|golesvisita        = 
+* {{gol|1}} Rodrigo Hernández
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = {{fecha|04|10|2026}}, 15:30
+|local              = [[Institución Atlética Río Negro|Río Negro (San José)]]
+|resultado          = 1:4''' (0:1)
+|visita             = [[Club Atlético Wanderers (Durazno)|Wanderers (Durazno)]]
+|estadio            = [[Estadio Municipal Casto Martínez Laguarda|Estadio Casto Martínez Laguarda]]
+|ciudad             = [[San José de Mayo]]
+|árbitro            = Cristian Bouvier
+|goleslocal         = 
+* Germán Alayón {{gol|87}}
+|golesvisita        = 
+* {{gol|15||63||74}} Juan Ramón Bolognini
+* {{gol|81|pen.}} Mauro Olivera
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = {{fecha|04|10|2026}}, 16:15
+|local              = [[Centro Social y Deportivo Racing|Racing (Durazno)]]
+|resultado          = 0:1''' (0:1)
+|visita             = [[Club Atlético San Carlos|San Carlos]]
+|estadio            = [[Estadio Silvestre Octavio Landoni]]
+|ciudad             = [[Durazno (Uruguay)|Durazno]]
+|árbitro            = Nicolás Azuri
+|goleslocal         = 
+|golesvisita        = 
+* {{gol|40}} Agustín Vidal
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = {{fecha|04|10|2026}}, 18:00
+|local              = [[Gladiador Fútbol Club|Gladiador]]
+|resultado          = 1:1''' (1:0)
+|visita             = [[Sportivo Barracas Fútbol Club|Sportivo Barracas]]
+|estadio            = [[Estadio Ernesto Dickinson]]
+|ciudad             = [[Salto (Uruguay)|Salto]]
+|árbitro            = Carlos Paz
+|goleslocal         = 
+* Jorge Echenaussi {{gol|36}}
+|golesvisita        = 
+* {{gol|90+7}} Thomas Romero
+|penaltis1          = Agustín Panza {{pengol}}<br/>Javier Rocha {{pengol}}<br/>Giovanni Santana {{pengol}}<br/>Jorge Echenausi {{pengol}}
+|penaltis2          = {{pengol}} Fredi Cabrera<br/>{{penfallo|errado}} Franco Chasampi<br/>{{penfallo|atajado}} Stewart Aquino
+|resultado penalti  = 4:1
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = {{fecha|07|10|2026}}, 20:00
+|local              = [[Club Atlético Libertad (San Carlos)|Libertad (San Carlos)]] 
+|resultado          = 3:1''' (2:1)
+|visita             = [[Club Atlético Bella Vista|Bella Vista]]
+|estadio            = [[Estadio Álvaro Pérez]]
+|ciudad             = [[San Carlos (Uruguay)|San Carlos]]
+|árbitro            = Néstor Pereyra
+|goleslocal         = 
+* Matias Tavares  {{gol|23|pen.}}
+* Federico Ramos {{gol|33}}
+* Rodrigo Tabárez {{gol|89}}
+|golesvisita        = 
+* {{gol|26}} Facundo Morales
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = {{fecha|21|10|2026}}, 21:00
+|local              = [[Centro Recreativo Porongos Fútbol Club|Porongos]]
+|resultado          = 1:1''' (0:0)
+|visita             = [[Deportivo Italiano Football Club del Uruguay|Deportivo Italiano]]
+|estadio            = [[Estadio Juan Antonio Lavalleja (Trinidad)|Estadio Juan A. Lavalleja]]
+|ciudad             = [[Trinidad (Uruguay)|Trinidad]]
+|árbitro            = Matías Pérez
+|goleslocal         =
+* Santiago Acosta {{gol|63}}
+|golesvisita        = 
+* {{gol|90+3}} Joaquín Vera 
+|penaltis1          = [[Matías Quagliotti]] {{pengol}}<br/>Federico Ruiz Díaz {{penfallo|errado}}<br/>Matías Deorta {{pengol}}<br/>[[Gabriel Leyes]] {{pengol}}<br/>Rodrigo Salvo{{pengol}}
+|penaltis2          = {{pengol}} Román Urgarriza<br/>{{pengol}} [[Jonathan Álvez]]<br/>{{penfallo|atajado}} Santiago Rodríguez<br/>{{pengol}} Joaquín Vera<br/>{{penfallo|errado}} Anthony Hernández
+|resultado penalti  = 4:3
+|reporte            = 
+|estado             = 
+}}
+
+=== Ruta Profesional ===
+
+Participaron los mejores dos clasificados de cada grupo, así como los 4 mejores terceros de la fase de grupos. 
+
+{| cellpadding="2" width="60%" border="1" align="center" style="background:#FFFFFF; border:1px #AAA solid; border-collapse:collapse; font-size:95%;"
+|- bgcolor=#006699 style="color:white;"
+! colspan="2" | Clasificados
+|-
+|
+* {{AUF|Albion}}
+* {{AUF|Boston River}}
+* {{AUF|Central Español}}
+* {{AUF|Cerrito}}
+* {{AUF|Danubio}}
+* {{AUF|Deportivo Maldonado}}
+* {{AUF|Juventud}}
+* {{AUF|Plaza Colonia}}
+|
+* {{AUF|Liverpool}}
+* {{AUF|Montevideo City Torque}}
+* {{AUF|Montevideo Wanderers}}
+* {{AUF|Nacional}}
+* {{AUF|Peñarol}}
+* {{AUF|Rentistas}}
+* {{AUF|River Plate}}
+* {{AUF|Cerro Largo}}
+|}
+
+{{OneLegStart}}
+{{OneLegResult
+|[[Club Sportivo Cerrito|Cerrito]] [[Archivo:Mini Free Logo Cerrito.png|borde|15x15px]] 
+|
+|'''2:2
+|penaltis=3:4
+|'''{{AUF|Montevideo Wanderers}}
+|vencedor=2
+}}
+{{OneLegResult
+|'''[[Club Deportivo Maldonado|Deportivo Maldonado]] [[Archivo:Escudo Deportivo Maldonado.png|borde|15x15px]] 
+|
+|'''4:1
+|{{AUF|Albion}}
+|
+|vencedor=1
+}}
+{{OneLegResult
+|'''[[Club Atlético Boston River|Boston River]] [[Archivo:Bostonriversad-alta.png|borde|15x15px]] 
+|
+|'''0:0
+|penaltis=4:3
+|{{AUF|River Plate}}
+|
+|vencedor=1
+}}
+{{OneLegResult
+|[[Central Español Fútbol Club|Central Español]] [[Archivo:Escudo Central Español 2020.png|borde|15x15px]] 
+|
+|'''0:6
+|'''{{AUF|Danubio}}
+|
+|vencedor=2
+}}
+{{OneLegResult
+|[[Club Plaza Colonia de Deportes|Plaza Colonia]] [[Archivo:Nuevo escudo Club Plaza Colonia de Deportes.png|borde|15x15px]] 
+|
+|'''0:1
+|'''{{AUF|Juventud}}
+|
+|vencedor=2
+}}
+{{OneLegResult
+|'''[[Club Nacional de Football|Nacional]] [[Archivo:Club Nacional de Football logo.svg|borde|15x15px]] 
+|
+|'''3:0
+|{{AUF|Rentistas}}
+|
+|vencedor=1
+}}
+{{OneLegResult
+|'''[[Liverpool Fútbol Club|Liverpool]] [[Archivo:Escudo-Liverpool.png|borde|15x15px]] 
+|
+|'''1:0
+|{{AUF|Cerro Largo}}
+|
+|vencedor=1
+}}
+{{OneLegResult
+|[[Club Atlético Peñarol|Peñarol]] [[Archivo:Escudo del Club Atlético Peñarol.svg|borde|15x15px]] 
+|
+|'''0:2
+|'''{{AUF|Montevideo City Torque}}
+|
+|vencedor=2
+}}
+|}
+
+{{Partidos
+|fecha              = {{fecha|7|10|2026}}, 15:30
+|local              = [[Club Sportivo Cerrito|Cerrito]]
+|resultado          = 2:2''' (1:0)
+|visita             = [[Montevideo Wanderers Fútbol Club|Montevideo Wanderers]]
+|estadio            = [[Estadio Parque Maracaná]]
+|ciudad             = [[Montevideo]]
+|árbitro            = Andrés Martínez
+|goleslocal         = 
+* Luis Machado {{gol|14}}
+* Ezequiel Silveira {{gol|90+1}}
+|golesvisita        = 
+* {{gol|54}} Cristofer Márques
+* {{gol|90+4}} [[Renzo Sánchez]]
+|penaltis1          = Ezequiel Silveira {{pengol}}<br/>Rodrigo Viera {{pengol}}<br/>Matías Soto {{pengol}}<br/>Jonathan Isasmendi {{penfallo|atajado}}<br/>Joaquín Avilés {{penfallo|atajado}}
+|penaltis2          = {{penfallo|atajado}} [[Rodrigo Rivero]]<br/>{{pengol}} Santiago Guzmán<br/>{{pengol}} José Río<br/>{{pengol}} [[Renzo Sánchez]]<br/>{{pengol}} Sergi Oriol
+|resultado penalti  = 3:4
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = {{fecha|7|10|2026}}, 20:00
+|local              = [[Club Plaza Colonia de Deportes|Plaza Colonia]]
+|resultado          = 0:1''' (0:0)
+|visita             = [[Club Atlético Juventud (Las Piedras)|Juventud]]
+|estadio            = [[Estadio Juan Gaspar Prandi]]
+|ciudad             = [[Colonia del Sacramento]]
+|árbitro            = Pablo Silveira
+|goleslocal         = 
+|golesvisita        = 
+* {{gol|64}} Facundo Dominguez
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = {{fecha|14|10|2026}}, 15:30
+|local              = [[Club Atlético Boston River|Boston River]]
+|resultado          = 0:0''' (0:0)
+|visita             = [[Club Atlético River Plate (Uruguay)|River Plate]]
+|estadio            = [[Estadio Campeones Olímpicos]]
+|ciudad             = [[Florida (Uruguay)|Florida]]
+|árbitro            = Augusto Olmos
+|goleslocal         = 
+|golesvisita        = 
+|penaltis1          = [[Rodrigo Saravia Salvia|Rodrigo Saravia]] {{pengol}}<br/>[[Leonardo Suárez]] {{penfallo|atajado}}<br/>[[Jairo O'Neil]] {{pengol}}<br/>[[Francisco Bonfiglio]] {{pengol}}<br/>[[Leandro Suhr]] {{pengol}}
+|penaltis2          = {{pengol}} [[Matías de los Santos ]]<br/>{{penfallo|errado}} Mauricio Gómez<br/>{{pengol}} [[Carlos Rodríguez Rodríguez|Carlos Rodríguez]]<br/>{{penfallo|errado}} [[Mathías Rodríguez]]<br/>{{pengol}} Lucas Camejo
+|resultado penalti  = 4:3
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = {{fecha|14|10|2026}}, 21:00
+|local              = [[Club Deportivo Maldonado|Deportivo Maldonado]]
+|resultado          = 4:1''' (1:1)
+|visita             = [[Albion Football Club|Albion]]
+|estadio            = [[Estadio Domingo Burgueño Miguel|Estadio Domingo Burgueño]]
+|ciudad             = [[Maldonado]]
+|árbitro            = Leandro Lasso
+|goleslocal         = 
+* [[Christian Tabó]] {{gol|45+1}}
+* Emiliano Mozzone {{gol|58|pen.}}
+* Mauro Marichal {{gol|90+2|a.g.}}
+* Álvaro Araújo {{gol|90+4}}
+|golesvisita        = 
+* {{gol|30}} [[Agustín Vera Flores|Agustín Vera]]
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = {{fecha|15|10|2026}}, 16:00
+|local              = [[Central Español Fútbol Club|Central Español]]
+|resultado          = 0:6''' (0:3)
+|visita             = [[Danubio Fútbol Club|Danubio]]
+|estadio            = [[Estadio Parque Palermo]]
+|ciudad             = [[Montevideo]]
+|árbitro            = Federico Arman
+|goleslocal         = 
+|golesvisita        = 
+* {{gol|31}} Cristhian Tizón
+* {{gol|36}} Maicol Ferreira
+* {{gol|45||46}} Enzo Cabrera
+* {{gol|75}} Bautista Pereira
+* {{gol|86}} Diego Píriz
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = {{fecha|15|10|2026}}, 20:00
+|local              = [[Club Nacional de Football|Nacional]]
+|resultado          = 3:0''' (1:0)
+|visita             = [[Club Atlético Rentistas|Rentistas]]
+|estadio            = [[Estadio Gran Parque Central]]
+|ciudad             = [[Montevideo]]
+|árbitro            = Eduardo Varela
+|goleslocal         = 
+* [[Agustín Dos Santos]] {{gol|38}}
+* Tomás Viera {{gol|63}}
+* [[Ruben Botta]] {{gol|73}}
+|golesvisita        = 
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = {{fecha|21|10|2026}}, 16:00
+|local              = [[Liverpool Fútbol Club|Liverpool]]
+|resultado          = 1:0''' (0:0)
+|visita             = [[Cerro Largo Fútbol Club|Cerro Largo]]
+|estadio            = [[Estadio Alfredo Víctor Viera]]
+|ciudad             = [[Montevideo]]
+|árbitro            = Juan Cianni
+|goleslocal         = 
+* Vicenzo Macchia {{gol|89}}
+|golesvisita        = 
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = {{fecha|27|10|2026}}, 19:30
+|local              = [[Club Atlético Peñarol|Peñarol]]
+|resultado          = 0:2''' (0:0)
+|visita             = [[Montevideo City Torque]]
+|estadio            = [[Estadio Campeón del Siglo]]
+|ciudad             = [[Montevideo]]
+|árbitro            = Bruno Sacarelo
+|goleslocal         = 
+|golesvisita        = 
+* Nahuel da Silva {{gol|54|pen.|72}}
+|reporte            = 
+|estado             = 
+}}
+
+== Fase final ==
+=== Cuadro de desarrollo ===
+<div style="white-space:nowrap;">
+{{Copa 
+| seed-width= 20| team-width= 180| score-width= 20
+| seeds = si
+
+| RD1=[[#Octavos de final|Octavos de final]]
+| RD1-date=
+
+| RD1-seed1= 
+| RD1-team1= [[Archivo:Flag of Maldonado Department.png|borde|15x15px]] [[Club Atlético San Carlos|San Carlos]]
+| RD1-score1-1= 0
+| RD1-seed2= 
+| RD1-team2= '''{{AUF|Boston River}}'''
+| RD1-score2-1= '''2'''
+
+| RD1-seed3= 
+| RD1-team3= [[Archivo:Flag of Maldonado Department.png|borde|15x15px]] [[Club Atlético Libertad (San Carlos)|Libertad]]
+| RD1-score3-1= 0
+| RD1-seed4= 
+| RD1-team4= '''{{AUF|Montevideo City Torque}}'''
+| RD1-score4-1= '''6'''
+
+| RD1-seed5= 
+| RD1-team5= [[Archivo:Flag of Flores Department.svg|borde|15x215px]] [[Centro Recreativo Porongos Fútbol Club|Porongos]]
+| RD1-score5-1= 0
+| RD1-seed6= 
+| RD1-team6= '''{{AUF|Deportivo Maldonado}}'''
+| RD1-score6-1= '''4'''
+
+| RD1-seed7= 
+| RD1-team7= [[Archivo:Flag of Salto Department.svg|borde|15x15px]] [[Ferro Carril Fútbol Club|Ferro Carril]]
+| RD1-score7-1= 1
+| RD1-seed8= 
+| RD1-team8= '''{{AUF|Nacional}}'''
+| RD1-score8-1= '''2'''
+
+| RD1-seed9= 
+| RD1-team9= [[Archivo:Flag of Durazno Department.svg|borde|15x15px]] [[Club Atlético Wanderers (Durazno)|Wanderers (Durazno)]]
+| RD1-score9-1= 0
+| RD1-seed10= 
+| RD1-team10= '''{{AUF|Danubio}}'''
+| RD1-score10-1= '''3'''
+
+| RD1-seed11= 
+| RD1-team11= '''{{AUF|Lito}}'''
+| RD1-score11-1= '''4'''
+| RD1-seed12= 
+| RD1-team12= {{AUF|Montevideo Wanderers}}
+| RD1-score12-1= 0
+
+| RD1-seed13= 
+| RD1-team13= [[Archivo:Flag of Salto Department.svg|borde|15x15px]] [[Gladiador Fútbol Club|Gladiador]]
+| RD1-score13-1= 0
+| RD1-seed14= 
+| RD1-team14= '''{{AUF|Liverpool}}'''
+| RD1-score14-1= '''2'''
+
+| RD1-seed15= 
+| RD1-team15= [[Archivo:Flag of Florida Department.png|borde|15x15px]] [[Club Nacional de Football (Florida)|Nacional (Florida)]]
+| RD1-score15-1= 0
+| RD1-seed16= 
+| RD1-team16= '''{{AUF|Juventud}}'''
+| RD1-score16-1= '''2'''
+
+| RD2=[[#Cuartos de final|Cuartos de final]]
+| RD2-date=
+
+| RD2-seed1= 
+| RD2-team1= {{AUF|Boston River}}
+| RD2-score1-1= 1
+| RD2-seed2= 
+| RD2-team2= '''{{AUF|Montevideo City Torque}}'''
+| RD2-score2-1= '''2'''
+
+| RD2-seed3= 
+| RD2-team3= {{AUF|Deportivo Maldonado}}
+| RD2-score3-1= 1
+| RD2-seed4= 
+| RD2-team4= '''{{AUF|Nacional}}'''
+| RD2-score4-1= '''2'''
+
+| RD2-seed5= 
+| RD2-team5= '''{{AUF|Danubio}}'''
+| RD2-score5-1= '''1 {{small|(5)}}'''
+| RD2-seed6= 
+| RD2-team6= {{AUF|Lito}}
+| RD2-score6-1= 1 {{small|(4)}}
+
+| RD2-seed7= 
+| RD2-team7= {{AUF|Liverpool}}
+| RD2-score7-1= 1 {{small|(0)}}
+| RD2-seed8= 
+| RD2-team8= '''{{AUF|Juventud}}'''
+| RD2-score8-1= '''1 {{small|(3)}}'''
+
+| RD3=[[#Semifinales|Semifinales]]
+| RD3-date=
+
+| RD3-seed1= 
+| RD3-team1= {{AUF|Montevideo City Torque}}
+| RD3-score1-1= 
+| RD3-seed2= 
+| RD3-team2= {{AUF|Nacional}}
+| RD3-score2-1= 
+
+| RD3-seed3= 
+| RD3-team3= {{AUF|Danubio}}
+| RD3-score3-1= 
+| RD3-seed4= 
+| RD3-team4= {{AUF|Juventud}}
+| RD3-score4-1= 
+
+| RD4=[[#Final|Final]]
+| RD4-date= 
+| RD4-team1= 
+| RD4-score1= 
+| RD4-team2= 
+| RD4-score2= 
+}}
+
+</div>
+{{clear}}
+
+</div>
+{{small|'''Nota:''' Para los octavos de final se sortearon cruces de eliminación directa. En caso de haber un equipo amateur en la llave, será local. En caso de que dos equipos amateur coincidan, la preferencia de localía la tendrá el club OFI. De otra manera, se sortea la localía. Este criterio se mantiene durante los cuartos de final. Las semifinales se disputarán en cancha neutral, al igual que la final.}}
+{{clear}}
+
+=== Octavos de final ===
+{| cellpadding="3" width="60%" border="1" align="center" style="background:#FFFFFF; border:1px #AAA solid; border-collapse:collapse; font-size:95%;"
+|- bgcolor=#006699 style="color:white;"
+! width="25%" |Profesionales
+! width="25%" |Amateur
+|-
+|
+* {{AUF|Boston River}}
+* {{AUF|Danubio}}
+* {{AUF|Deportivo Maldonado}}
+* {{AUF|Juventud}}
+* {{AUF|Liverpool}}
+* {{AUF|Montevideo Wanderers}}
+* {{AUF|Nacional}}
+* {{AUF|Montevideo City Torque}}
+|
+{| width="100%" style="border-collapse:collapse;"
+! style="background:#006699; color:white;" | AUF
+|-
+|
+* {{AUF|Lito}}
+|-
+! style="background:#006699; color:white;" | OFI
+|-
+|
+* [[Archivo:Flag of Salto Department.svg|borde|15x15px]] [[Ferro Carril Fútbol Club|Ferro Carril (Salto)]]
+* [[Archivo:Flag of Salto Department.svg|borde|15x15px]] [[Gladiador Fútbol Club|Gladiador (Salto)]]
+* [[Archivo:Flag of Maldonado Department.png|borde|15x15px]] [[Club Atlético Libertad (San Carlos)|Libertad (San Carlos)]]
+* [[Archivo:Flag of Florida Department.png|borde|15x15px]] [[Club Nacional de Football (Florida)|Nacional (Florida)]]
+* [[Archivo:Flag of Flores Department.svg|borde|15x215px]] [[Centro Recreativo Porongos Fútbol Club|Porongos (Flores)]]
+* [[Archivo:Flag of Maldonado Department.png|borde|15x15px]] [[Club Atlético San Carlos|San Carlos (Maldonado)]]
+* [[Archivo:Flag of Durazno Department.svg|borde|15x15px]] [[Club Atlético Wanderers (Durazno)|Wanderers (Durazno)]]
+|}
+|-
+|}
+
+{{OneLegStart}}
+{{OneLegResult
+|[[Club Atlético San Carlos|San Carlos (San Carlos)]] [[Archivo:Flag of Maldonado Department.png|borde|15x15px]] 
+|
+|'''0:2
+| '''{{AUF|Boston River}}
+|
+|vencedor=2
+}}
+{{OneLegResult
+|[[Club Atlético Libertad (San Carlos)|Libertad (San Carlos)]] [[Archivo:Flag of Maldonado Department.png|borde|15x15px]] 
+|
+|'''0:6
+| '''{{AUF|Montevideo City Torque}} 
+|
+|vencedor=2
+}}
+{{OneLegResult
+|  [[Centro Recreativo Porongos Fútbol Club|Porongos (Flores)]] [[Archivo:Flag of Flores Department.svg|borde|15x15px]]
+|
+|'''0:4
+| '''{{AUF|Deportivo Maldonado}}
+|
+|vencedor=2
+}}
+{{OneLegResult
+|[[Ferro Carril Fútbol Club|Ferro Carril (Salto)]] [[Archivo:Flag of Salto Department.svg|borde|15x15px]] 
+|
+|'''1:2
+| '''{{AUF|Nacional}}
+|
+|vencedor=2
+}}
+{{OneLegResult
+|[[Club Atlético Wanderers (Durazno)|Wanderers (Durazno)]] [[Archivo:Flag of Durazno Department.svg|borde|15x15px]] 
+|
+|'''0:3
+|''' {{AUF|Danubio}}
+|
+|vencedor=2
+}}
+{{OneLegResult
+|'''[[Centro Atlético Lito|Lito]] [[Archivo:CA Lito 2022.png|borde|15x15px]] 
+|
+|'''4:0
+| {{AUF|Montevideo Wanderers}}
+|
+|vencedor=1
+}}
+{{OneLegResult
+|[[Gladiador Fútbol Club|Gladiador (Salto)]] [[Archivo:Flag of Salto Department.svg|borde|15x15px]] 
+|
+|'''0:2
+| '''{{AUF|Liverpool}}
+|
+|vencedor=2
+}}
+{{OneLegResult
+|[[Club Nacional de Football (Florida)|Nacional (Florida)]] [[Archivo:Flag of Florida Department.png|borde|20x20px]] 
+|
+|'''0:2
+|''' {{AUF|Juventud}}
+|
+|vencedor=2
+}}
+|}
+
+{{Partidos
+|fecha              = {{fecha|28|10|2026}}, 16:00
+|local              = [[Club Nacional de Football (Florida)|Nacional (Florida)]]
+|resultado          = 0:2''' (0:2)
+|visita             = [[Club Atlético Juventud (Las Piedras)|Juventud]]
+|estadio            = [[Estadio Campeones Olímpicos]]
+|ciudad             = [[Florida (Uruguay)|Florida]]
+|árbitro            = Leandro Lasso
+|goleslocal         = 
+|golesvisita        = 
+* {{gol|38}} [[Emanuel Cecchini]]
+* {{gol|69}} [[Juan Boselli]]
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = {{fecha|28|10|2026}}, 20:30
+|local              = [[Centro Recreativo Porongos Fútbol Club|Porongos (Flores)]]
+|resultado          = 0:4''' (0:1)
+|visita             = [[Deportivo Maldonado S.A.D.|Deportivo Maldonado]]
+|estadio            = [[Estadio Juan Antonio Lavalleja (Trinidad)|Estadio Juan A. Lavalleja]]
+|ciudad             = [[Trinidad (Uruguay)|Trinidad]]
+|árbitro            = Felipe Vikonis
+|goleslocal         = 
+|golesvisita        = 
+* {{gol|5}} [[Gonzalo Sebastián Sosa|Gonzalo Sosa]]
+* {{gol|63}} [[ Bruno Centeno]]
+* {{gol|83|pen.}} Cayetano Bolzán
+* {{gol|88}} Guillermo López
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = {{fecha|29|10|2026}}, 20:30
+|local              = [[Club Atlético Wanderers (Durazno)|Wanderers (Durazno)]]
+|resultado          = 0:3''' (0:2)
+|visita             = [[Danubio Fútbol Club|Danubio]]
+|estadio            = [[Estadio Silvestre Octavio Landoni]]
+|ciudad             = [[Durazno (Uruguay)|Durazno]]
+|árbitro            = Andrés Martínez
+|goleslocal         = 
+|golesvisita        = 
+* {{gol|23}} Axel Montaña
+* {{gol|31}} [[Sebastián Fernández Miglierina|Sebastián Fernández]]
+* {{gol|90+6}} [[Ivo Costantino]]
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = {{fecha|04|11|2026}}, 15:30
+|local              = [[Club Atlético San Carlos|San Carlos (San Carlos)]]
+|resultado          = 0:2''' (0:1)
+|visita             = [[Club Atlético Boston River|Boston River]]
+|estadio            = [[Estadio Ateniense|Estadio Atenas]]
+|ciudad             = [[San Carlos (Uruguay)|San Carlos]]
+|árbitro            = Kevin Fontes
+|goleslocal         = 
+|golesvisita        = 
+* {{gol|15}} [[Nicolás Siri]]
+* {{gol|90+1}} [[Francisco Bonfiglio]]
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = {{fecha|04|11|2026}}, 21:00
+|local              = [[Ferro Carril Fútbol Club|Ferro Carril (Salto)]]
+|resultado          = 1:2''' (1:2)
+|visita             = [[Club Nacional de Football|Nacional]]
+|estadio            = [[Estadio Artigas (Paysandú)|Estadio Artigas]]
+|ciudad             = [[Paysandú]]
+|árbitro            = Esteban Guerra
+|goleslocal         = 
+* Natanael Tabárez {{gol|45+3|pen}} 
+|golesvisita        = 
+* {{gol|5||20}} [[Maximiliano Silvera]]
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = {{fecha|05|11|2026}}, 16:00
+|local              = [[Centro Atlético Lito|Lito]]
+|resultado          = 4:0''' (2:0)
+|visita             = [[Montevideo Wanderers Fútbol Club|Montevideo Wanderers]]
+|estadio            = [[Estadio Parque Abraham Paladino]]
+|ciudad             = [[Montevideo]]
+|árbitro            = Juan Cianni
+|goleslocal         = 
+* Francisco Brener {{gol|13}} 
+* Anthony Aires {{gol|26||55||74}} 
+|golesvisita        = 
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = {{fecha|05|11|2026}}, 18:00
+|local              = [[Gladiador Fútbol Club|Gladiador (Salto)]]
+|resultado          = 0:2''' (0:1)
+|visita             = [[Liverpool Fútbol Club|Liverpool]] 
+|estadio            = [[Estadio Raúl Goyenola]]
+|ciudad             = [[Tacuarembó]]
+|árbitro            = Eduardo Varela
+|goleslocal         = 
+|golesvisita        = 
+* {{gol|20}} Joaquín Pintos 
+* {{gol|71}} Vicenzo Macchia 
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = {{fecha|05|11|2026}}, 21:00
+|local              = [[Club Atlético Libertad (San Carlos)|Libertad (San Carlos)]]
+|resultado          = 0:6''' (0:4)
+|visita             = [[Montevideo City Torque]]
+|estadio            = [[Estadio Domingo Burgueño Miguel|Estadio Domingo Burgueño]]
+|ciudad             = [[Maldonado]]
+|árbitro            = Augusto Olmos
+|goleslocal         = 
+|golesvisita        = 
+* {{gol|35||61}} Nahuel Da Silva 
+* {{gol|45}} Ramiro Lecchini 
+* {{gol|57}} Tomás Shaw 
+* {{gol|74}} Ignacio Molina 
+* {{gol|81}} Lucas Duré 
+|reporte            = 
+|estado             = 
+}}
+
+=== Cuartos de final ===
+{| cellpadding="3" width="60%" border="1" align="center" style="background:#FFFFFF; border:1px #AAA solid; border-collapse:collapse; font-size:95%;"
+|- bgcolor=#006699 style="color:white;"
+! width="25%" |Profesionales
+! width="25%" |Amateur
+|-
+|
+* {{AUF|Boston River}}
+* {{AUF|Danubio}}
+* {{AUF|Deportivo Maldonado}}
+* {{AUF|Juventud}}
+* {{AUF|Liverpool}}
+* {{AUF|Montevideo City Torque}}
+* {{AUF|Nacional}}
+|
+{| width="100%" style="border-collapse:collapse;"
+! style="background:#006699; color:white;" | AUF
+|-
+|
+* {{AUF|Lito}}
+|-
+|
+|}
+|-
+|}
+
+{{OneLegStart}}
+{{OneLegResult
+|[[Club Atlético Boston River|Boston River]] [[Archivo:Bostonriversad-alta.png|borde|15x15px]] 
+|
+|'''1:2
+|'''{{AUF|Montevideo City Torque}}'''
+|
+|vencedor=2
+}}
+{{OneLegResult
+|[[Club Deportivo Maldonado|Deportivo Maldonado]] [[Archivo:Escudo Deportivo Maldonado.png|borde|15x15px]] 
+|
+|'''1:2
+|'''{{AUF|Nacional}}'''
+|
+|vencedor=2
+}}
+{{OneLegResult
+| [[Centro Atlético Lito|Lito]] [[Archivo:CA Lito 2022.png|borde|15x15px]] 
+|
+|'''1:1 <small> (4–5 [[Tiros desde el punto penal|p.]])</small>
+|'''{{AUF|Danubio}}'''
+|
+|vencedor=2
+}}
+{{OneLegResult
+|[[Liverpool Fútbol Club|Liverpool]] [[Archivo:Escudo-Liverpool.png|borde|15x15px]] 
+|
+|'''1:1 <small> (0–3 [[Tiros desde el punto penal|p.]])</small>
+|'''{{AUF|Juventud}}'''
+|
+|vencedor=2
+}}
+|}
+
+{{Partidos
+|fecha              = {{fecha|09|11|2026}}, 16:30
+|local              = [[Centro Atlético Lito|Lito]]
+|resultado          = 1:1''' (0:0)
+|visita             = [[Danubio Fútbol Club|Danubio]]
+|estadio            = [[Estadio Abraham Paladino]]
+|ciudad             = [[Montevideo]]
+|árbitro            = Federico Arman
+|goleslocal         = 
+* [[Gustavo Alles]] {{gol|80|pen.}} 
+|golesvisita        = 
+* {{gol|87}} Enzo Cabrera
+|penaltis1          = [[Gustavo Alles]] {{pengol}}<br/>[[Gonzalo Sena]] {{pengol}}<br/>[[Martín Correa]] {{pengol}}<br/>Francisco Brener {{penfallo|atajado}}<br/>Emiliano Romero {{pengol}}<br/>[[Jonathan Cubero|Mathías Cubero]] {{penfallo|atajado}}
+|penaltis2          = {{pengol}} [[Sebastián Fernández Miglierina|Sebastián Fernández]]<br/>{{pengol}} Juan Millán<br/>{{pengol}} [[Emiliano Velázquez]]<br/>{{pengol}} [[Mauro Brasil]]<br/>{{penfallo|atajado}} Enzo Cabrera<br/>{{pengol}} [[Bautista Tomatis]]
+|resultado penalti  = 4:5
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = {{fecha|09|11|2026}}, 21:00
+|local              = [[Club Deportivo Maldonado|Deportivo Maldonado]]
+|resultado          = 1:2''' (0:1)
+|visita             = [[Club Nacional de Football|Nacional]]
+|estadio            = [[Estadio Domingo Burgueño Miguel|Estadio Domingo Burgueño]]
+|ciudad             = [[Maldonado]]
+|árbitro            = Kevin Fontes
+|goleslocal         = 
+* [[Santiago Cartagena]] {{gol|87}}
+|golesvisita        = 
+* {{gol|8}} [[Maxi Gómez|Maximiliano Gómez]]
+* {{gol|74}} [[Maximiliano Silvera]]
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = {{fecha|10|11|2026}}, 16:30
+|local              = [[Club Atlético Boston River|Boston River]]
+|resultado          = 1:2''' (0:2)
+|visita             = [[Montevideo City Torque]]
+|estadio            = [[Estadio Campeones Olímpicos]]
+|ciudad             = [[Florida (Uruguay)|Florida]]
+|árbitro            = Daniel Rodríguez
+|goleslocal         = 
+* [[Rodrigo Saravia Salvia|Rodrigo Saravia]] {{gol|83|pen.}}
+|golesvisita        = 
+* {{gol|30|a.g.}} Fredy Martínez 
+* {{gol|39|pen.}} Nahuel da Silva
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = {{fecha|10|11|2026}}, 21:00
+|local              = [[Liverpool Fútbol Club|Liverpool]]
+|resultado          = 1:1''' (0:1)
+|visita             = [[Club Atlético Juventud (Las Piedras)|Juventud]]  
+|estadio            = [[Estadio Alfredo Víctor Viera]]
+|ciudad             = [[Montevideo]]
+|árbitro            = Juan Cianni
+|goleslocal         = 
+* [[Federico Martínez Berroa|Federico Martínez]] {{gol|80}}
+|golesvisita        = 
+* {{gol|43}} [[Gastón Pereiro]]
+|penaltis1          = [[Rubén Bentancourt]] {{penfallo|atajado}}<br/>[[Diego Zabala]] {{penfallo|atajado}}<br/>Agustín Cayetano {{penfallo|atajado}}
+|penaltis2          = {{pengol}} [[Federico Barrandeguy]]<br/>{{pengol}} Kevin Rolón<br/>{{pengol}} Leonel Roldán
+|resultado penalti  = 0:3
+|reporte            = 
+|estado             = 
+}}
+
+=== Semifinal ===
+{| cellpadding="3" width="30%" border="1" style="background:#FFFFFF; border:1px #AAA solid; border-collapse:collapse; font-size:95%; margin:auto;"
+|- bgcolor=#006699 style="color:white;"
+! width="25%" |Profesionales
+|-
+|
+* {{AUF|Danubio}}
+* {{AUF|Juventud}}
+* {{AUF|Montevideo City Torque}}
+* {{AUF|Nacional}}
+|-
+|}
+
+{{OneLegStart}}
+{{OneLegResult
+|[[Montevideo City Torque]] [[Archivo:City Football Group Limited ®.png|borde|15x15px]] 
+|
+|
+|{{AUF|Nacional}}
+|
+|vencedor=
+}}
+{{OneLegResult
+|[[Danubio Fútbol Club|Danubio]] [[Archivo:Escudo oficial de Danubio FC.png|borde|15x15px]] 
+|
+|
+|{{AUF|Juventud}}
+|
+|vencedor=
+}}
+|}
+
+{{Partidos
+|fecha              = 26 de noviembre, 21:30
+|local              = [[Montevideo City Torque]]
+|resultado          = 
+|visita             = [[Club Nacional de Football|Nacional]]
+|estadio            = [[Estadio Silvestre Octavio Landoni]]
+|ciudad             = [[Durazno (Uruguay)|Durazno]]
+|árbitro            = 
+|goleslocal         =  
+|golesvisita        = 
+|reporte            = 
+|estado             = 
+}}
+{{Partidos
+|fecha              = 30 de noviembre, 20:30
+|local              = [[Danubio Fútbol Club|Danubio]]
+|resultado          = 
+|visita             = [[Club Atlético Juventud (Las Piedras)|Juventud]]
+|estadio            = [[Estadio Parque Alfredo Víctor Viera|Estadio Alfredo Víctor Viera]]
+|ciudad             = [[Montevideo]]
+|árbitro            = 
+|goleslocal         = 
+|golesvisita        = 
+|reporte            = 
+|estado             = 
+}}
+
+== Goleadores ==
+<center>
+{| style="background: #f5faff; border: 1px #aaa solid; border-collapse: collapse; font-size: 90%; white-space: nowrap;" width="50%" cellspacing="0" cellpadding="2" align="thumb"
+|- style="color:white;" bgcolor="#006699" align="center"
+! width="120" |Jugador
+! width="120" |Equipo
+! width="100" |Goles
+|- bgcolor="#D0E7FF"
+|{{Bandera|URU}} '''Nahuel da Silva
+| align="center" |'''{{AUF|Montevideo City Torque}}
+| align="center" |'''8
+|- 
+|{{Bandera|URU}} Anthony Aires
+| align="center" |{{AUF|Lito}}
+| align="center" |3
+|- 
+|{{Bandera|URU}} Ramón Bolognini
+| align="center" |[[Archivo:Flag of Durazno Department.png|borde|15x15px]] [[Club Atlético Wanderers (Durazno)|Wanderers (Durazno)]]
+| align="center" |3
+|- 
+|{{Bandera|URU}} Enzo Cabrera
+| align="center" |{{AUF|Danubio}}
+| align="center" |3
+|-
+|{{Bandera|ESP}} [[Tiziano Correa]]
+| align="center" |{{AUF|Nacional}}
+| align="center" |3
+|-
+|{{Bandera|URU}} [[Maximiliano Silvera]]
+| align="center" |{{AUF|Nacional}}
+| align="center" |3
+|- 
+|{{Bandera|URU}} Nicolás Suárez
+| align="center" |{{AUF|Atenas}}
+| align="center" |3
+|}
+</center>
+{| class="collapsible collapsed" cellpadding="2" cellspacing="0" style="margin:0.5em auto; background:#f5faff; border:1px #aaa solid; border-collapse:collapse; font-size:90%; width:50%;"
+|-
+! colspan="3" style="background:#006699; color:white; border:none;" | Lista completa
+|-
+! width="120" style="background:#006699; color:white; border:none; text-align:left;" | Jugador
+! width="120" style="background:#006699; color:white; border:none; text-align:center;" | Equipo
+! width="100" style="background:#006699; color:white; border:none; text-align:center;" | Goles
+|- 
+|{{Bandera|ARG}} Álvaro Araújo
+| align="center" |{{AUF|Deportivo Maldonado}}
+| align="center" |2
+|- 
+|{{Bandera|URU}} [[Felipe Avenatti]]
+| align="center" |{{AUF|Boston River}}
+| align="center" |2
+|- 
+|{{Bandera|URU}} Facundo Barceló
+| align="center" |{{AUF|Liverpool}}
+| align="center" |2
+|- 
+|{{Bandera|URU}} Luciano Batista
+| align="center" |{{AUF|Cerrito}}
+| align="center" |2
+|- 
+|{{Bandera|URU}} [[Santiago Cartagena]]
+| align="center" |{{AUF|Deportivo Maldonado}}
+| align="center" |2
+|- 
+|{{Bandera|URU}} Bruno Centeno
+| align="center" |{{AUF|Deportivo Maldonado}}
+| align="center" |2
+|- 
+|{{Bandera|ARG}} [[Ivo Costantino]]
+| align="center" |{{AUF|Danubio}}
+| align="center" |2
+|- 
+|{{Bandera|URU}} [[Sebastián Fernández Miglierina|Sebastián Fernández]]
+| align="center" |{{AUF|Danubio}}
+| align="center" |2
+|- 
+|{{Bandera|URU}} Jorge González
+| align="center" |{{AUF|Fénix}}
+| align="center" |2
+|- 
+|{{Bandera|URU}} Jonathan Isasmendi
+| align="center" |{{AUF|Cerrito}}
+| align="center" |2
+|- 
+|{{Bandera|URU}} Vicenzo Macchia
+| align="center" |{{AUF|Liverpool}}
+| align="center" |2
+|- 
+|{{Bandera|URU}} Bruno Motta
+| align="center" |{{AUF|Oriental}}
+| align="center" |2
+|- 
+|{{Bandera|URU}} Ramiro Quintana
+| align="center" |{{AUF|Colón}}
+| align="center" |2
+|- 
+|{{Bandera|URU}} [[Rodrigo Saravia Salvia|Rodrigo Saravia]]
+| align="center" |{{AUF|Boston River}}
+| align="center" |2
+|- 
+|{{Bandera|URU}} [[Nicolás Siri]]
+| align="center" |{{AUF|Boston River}}
+| align="center" |2
+|- 
+|{{Bandera|URU}} [[Raúl Tarragona]]
+| align="center" |{{AUF|Central Español}}
+| align="center" |2
+|-
+|{{Bandera|URU}} Hebert Vergara
+| align="center" |{{AUF|Plaza Colonia}}
+| align="center" |2
+|- 
+|{{Bandera|URU}} Adrián Vila
+| align="center" |{{AUF|Deportivo Maldonado}}
+| align="center" |2
+|- 
+|{{Bandera|URU}} Santiago Acosta
+| align="center" |[[Centro Recreativo Porongos Fútbol Club|Porongos (Flores)]]
+| align="center" |1
+|- 
+|{{Bandera|ARG}} [[Carlos Airala]]
+| align="center" |{{AUF|Albion}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Germán Alayón
+| align="center" |[[Institución Atlética Río Negro|Río Negro (San José)]]
+| align="center" |1
+|- 
+|{{Bandera|URU}} [[Gustavo Alles]]
+| align="center" |{{AUF|Lito}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} [[Máximo Alonso]]
+| align="center" |{{AUF|Central Español}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Valentín Amoroso
+| align="center" |{{AUF|Plaza Colonia}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Luca Babino
+| align="center" |{{AUF|Fénix}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Nahuel Bargas
+| align="center" |{{AUF|Plaza Colonia}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Borys Barone
+| align="center" |{{AUF|Cerro Largo}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Lucas Bassadone
+| align="center" |{{AUF|Atenas}}
+| align="center" |1
+|- 
+|{{Bandera|ARG}} Cayetano Bolzán
+| align="center" |{{AUF|Deportivo Maldonado}}
+| align="center" |1
+|- 
+|{{Bandera|ARG}} [[Francisco Bonfiglio]]
+| align="center" |{{AUF|Boston River}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} [[Juan Boselli|Juan Martín Boselli]]
+| align="center" |{{AUF|Juventud}}
+| align="center" |1
+|-
+|{{Bandera|ARG}} [[Rubén Botta]]
+| align="center" |{{AUF|Nacional}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Francisco Brener
+| align="center" |{{AUF|Lito}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Maximiliano Burruzo
+| align="center" |{{AUF|River Plate}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} [[Ezequiel Busquets]]
+| align="center" |{{AUF|Montevideo City Torque}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Matías Cabrera
+| align="center" |{{AUF|Fénix}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Antonio Caballero
+| align="center" |{{AUF|Montevideo Wanderers}}
+| align="center" |1
+|- 
+|{{Bandera|ARG}} [[Emanuel Cecchini]]
+| align="center" |{{AUF|Juventud}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} [[Alejo Cruz]]
+| align="center" |{{AUF|Juventud}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Esteban da Silva
+| align="center" |{{AUF|Racing}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Nahuel de Armas
+| align="center" |{{AUF|Fénix}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Leandro De Mora
+| align="center" |[[Ferro Carril Fútbol Club|Ferro Carril (Salto)]]
+| align="center" |1
+|- 
+|{{Bandera|ARG}} [[Ramiro Degregorio]]
+| align="center" |{{AUF|Liverpool}}
+| align="center" |1
+|- 
+|{{Bandera|ARG}} [[Agustín de la Cuesta]]
+| align="center" |{{AUF|Racing}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} [[Jonathan David dos Santos|Jonathan dos Santos]]
+| align="center" |{{AUF|Progreso}}
+| align="center" |1
+|- 
+|{{Bandera|ARG}} [[Jonathan Dellarossa]]
+| align="center" |{{AUF|Central Español}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Facundo Domínguez
+| align="center" |{{AUF|Juventud}}
+| align="center" |1
+|-
+|{{Bandera|URU}} [[Agustín Dos Santos]]
+| align="center" |{{AUF|Nacional}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Lucas Duré
+| align="center" |{{AUF|Montevideo City Torque}}
+| align="center" |1
+|- 
+|{{Bandera|ARG}} Jorge Echenaussi
+| align="center" |[[Gladiador Fútbol Club|Gladiador (Salto)]]
+| align="center" |1
+|- 
+|{{Bandera|URU}} Matías Escobar
+| align="center" |{{AUF|River Plate}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Santiago Falcón
+| align="center" |[[Ferro Carril Fútbol Club|Ferro Carril (Salto)]]
+| align="center" |1
+|- 
+|{{Bandera|ARG}} [[Joaquín Fernández Pertusso|Joaquín Fernández]]
+| align="center" |{{AUF|Deportivo Maldonado}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Maicol Ferreira
+| align="center" |{{AUF|Danubio}}
+| align="center" |1
+|- 
+|{{Bandera|ARG}} [[Tobías Figueroa]]
+| align="center" |{{AUF|Albion}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Brian Ganachippi
+| align="center" |[[Archivo:Flag of Florida Department.png|borde|20x20px]] [[Club Nacional de Football (Florida)|Nacional (Florida)]]
+| align="center" |1
+|- 
+|{{Bandera|URU}} Agustín García
+| align="center" |{{AUF|Rentistas}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Andrés García
+| align="center" |{{AUF|Lito}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} [[Maxi Gómez|Maximiliano Gómez]]
+| align="center" |{{AUF|Nacional}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Ignacio Gonella
+| align="center" |{{AUF|Central Español}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Luciano González
+| align="center" |{{AUF|Nacional}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Rodrigo Hernández
+| align="center" |{{AUF|Real Montevideo}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} [[Marcos Labandeira]]
+| align="center" |[[Archivo:Flag of Florida Department.png|borde|20x20px]] [[Club Nacional de Football (Florida)|Nacional (Florida)]]
+| align="center" |1
+|- 
+|{{Bandera|ARG}} Santiago Laquidaín
+| align="center" |{{AUF|Liverpool}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Gonzalo Larrazábal
+| align="center" |{{AUF|Deportivo Maldonado}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} [[Bruno Larregui]]
+| align="center" |{{AUF|Juventud}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Ramiro Lecchini
+| align="center" |{{AUF|Montevideo City Torque}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Agustín López
+| align="center" |{{AUF|Montevideo Wanderers}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Guillermo López
+| align="center" |{{AUF|Deportivo Maldonado}}
+| align="center" |1
+|- 
+|{{Bandera|ITA}} Inti López
+| align="center" |{{AUF|River Plate}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Luis Machado
+| align="center" |{{AUF|Cerrito}}
+| align="center" |1
+|- 
+|{{Bandera|ARG}} Iván Manzur
+| align="center" |{{AUF|Racing}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Cristofer Márques
+| align="center" |{{AUF|Montevideo Wanderers}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} [[Federico Martínez Berroa|Federico Martínez]]
+| align="center" |{{AUF|Liverpool}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Isaac Méndez
+| align="center" |{{AUF|Central Español}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Facundo Milán
+| align="center" |{{AUF|Atenas}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} [[Fernando Mimbacas]]
+| align="center" |{{AUF|Juventud}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Ignacio Molina
+| align="center" |{{AUF|Montevideo City Torque}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Axel Montaña
+| align="center" |{{AUF|Danubio}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Bruno Morales
+| align="center" |{{AUF|Cerro}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Facundo Morales
+| align="center" |{{AUF|Bella Vista}}
+| align="center" |1
+|-
+|{{Bandera|URU}} Emiliano Mozzone
+| align="center" |{{AUF|Deportivo Maldonado}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Facundo Muñoa
+| align="center" |{{AUF|Boston River}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Franco Muñóz
+| align="center" |{{AUF|Central Español}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} [[José Neris]]
+| align="center" |{{AUF|Defensor Sporting}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Mauro Olivera
+| align="center" |[[Club Atlético Wanderers (Durazno)|Wanderers (Durazno)]]
+| align="center" |1
+|- 
+|{{Bandera|PER}} [[Santiago Ormeño]]
+| align="center" |{{AUF|Montevideo Wanderers}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Bryan Paz
+| align="center" |{{AUF|Colón}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Ramiro Peralta
+| align="center" |{{AUF|Juventud}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Bautista Pereira
+| align="center" |{{AUF|Danubio}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Santiago Pereira
+| align="center" |{{AUF|Cerrito}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} [[Gastón Pereiro]]
+| align="center" |{{AUF|Juventud}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Joaquín Pintos
+| align="center" |{{AUF|Liverpool}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Diego Píriz
+| align="center" |{{AUF|Danubio}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Lucas Píriz
+| align="center" |{{AUF|Cerro Largo}}
+| align="center" |1
+|-
+|{{Bandera|URU}} Federico Ramos
+| align="center" |[[Club Atlético Libertad (San Carlos)|Libertad (San Carlos)]]
+| align="center" |1
+|- 
+|{{Bandera|ARG}} [[Eric Remedi]]
+| align="center" |{{AUF|Peñarol}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} [[Diego Romero Lanz|Diego Romero]]
+| align="center" |{{AUF|Liverpool}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Thomas Romero
+| align="center" |[[Sportivo Barracas Fútbol Club|Sportivo Barracas (Dolores)]]
+| align="center" |1
+|- 
+|{{Bandera|ARG}} Thiago Salischiker
+| align="center" |{{AUF|Atenas}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} [[Carlos Andrés Sánchez|Carlos Sánchez]]
+| align="center" |{{AUF|Rentistas}}
+| align="center" |1
+|- 
+|{{Bandera|ARG}} [[Alexis Segovia]]
+| align="center" |{{AUF|Cerro Largo}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} [[Gonzalo Sena]]
+| align="center" |{{AUF|Lito}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} [[Alejandro Severo]]
+| align="center" |{{AUF|Cerro}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Tomás Shaw
+| align="center" |{{AUF|Montevideo City Torque}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Ezequiel Silveira
+| align="center" |{{AUF|Cerrito}}
+| align="center" |1
+|- 
+|{{Bandera|ARG}} [[Gonzalo Sebastián Sosa|Gonzalo Sosa]]
+| align="center" |{{AUF|Deportivo Maldonado}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Franco Suárez
+| align="center" |{{AUF|Racing}}
+| align="center" |1
+|- 
+|{{Bandera|ARG}} [[Leonardo Suárez]]
+| align="center" |{{AUF|Boston River}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Natanael Tabárez
+| align="center" |[[Ferro Carril Fútbol Club|Ferro Carril (Salto)]]
+| align="center" |1
+|-
+|{{Bandera|URU}} Rodrigo Tabárez
+| align="center" |[[Club Atlético Libertad (San Carlos)|Libertad (San Carlos)]]
+| align="center" |1
+|-
+|{{Bandera|URU}} [[Christian Tabó]]
+| align="center" |{{AUF|Deportivo Maldonado}}
+| align="center" |1
+|-
+|{{Bandera|URU}} Matías Tavares
+| align="center" |[[Club Atlético Libertad (San Carlos)|Libertad (San Carlos)]]
+| align="center" |1
+|- 
+|{{Bandera|URU}} Cristhian Tizón
+| align="center" |{{AUF|Danubio}}
+| align="center" |1
+|-
+|{{Bandera|URU}} Sebastián Tormo
+| align="center" |{{AUF|Deportivo Maldonado}}
+| align="center" |1
+|- 
+|{{Bandera|URU}} Leandro Umpiérrez
+| align="center" |{{AUF|Peñarol}}
+| align="center" |1
+|-
+|{{Bandera|URU}} [[Alexander Velázquez]]
+| align="center" |{{AUF|Danubio}}
+| align="center" |1
+|-
+|{{Bandera|URU}} [[Diego Vera]]
+| align="center" |{{AUF|River Plate}}
+| align="center" |1
+|-
+|{{Bandera|URU}} Joaquín Vera
+| align="center" |{{AUF|Deportivo Italiano}}
+| align="center" |1
+|-
+|{{Bandera|URU}} Agustín Vidal
+| align="center" |[[Club Atlético San Carlos|San Carlos (Maldonado)]]
+| align="center" |1
+|-
+|{{Bandera|URU}} Tomás Viera
+| align="center" |{{AUF|Nacional}}
+| align="center" |1
+|-
+|{{Bandera|ARG}} Santiago Zampieri
+| align="center" |{{AUF|Montevideo City Torque}}
+| align="center" |1
+|-
+|{{Bandera|}} Autogoles
+| align="center" |
+| align="center" |5
+|}
+
+== Véase también ==
+* [[Primera División de Uruguay]]
+* [[Segunda División Profesional de Uruguay]]
+* [[Primera División Amateur de Uruguay|Primera Divisional C]]
+* [[Divisional D AUF]]
+* [[Copa AUF Uruguay]]
+* [[Fútbol en Uruguay]]
+* [[Sistema de ligas de fútbol de Uruguay]]
+* [[Asociación Uruguaya de Fútbol]]
+* [[Organización del Fútbol del Interior]]
+
+== Notas ==
+{{listaref|group=lower-alpha}}
+{{listaref|group=nota.}}
+
+== Referencias ==
+{{listaref}}
+
+== Enlaces externos ==
+* {{Portal|Deporte en Uruguay}}
+* [http://www.auf.org.uy/ Sitio oficial de la AUF]
+
+{{Control de autoridades}}
+[[Categoría:Copa AUF Uruguay|2026]]
+[[Categoría:Fútbol en Uruguay en 2026]]
+[[Categoría:Campeonatos de fútbol en curso]]

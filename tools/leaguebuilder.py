@@ -387,6 +387,7 @@ leagues' European places. on() makes it the live world: the one active _FL26
 cpk.root in sider.ini (siderroot.py) and the world file copied to modules\. check() reads
 sider.log after a start and says, module by module, whether the world file was taken.
 """
+import importlib
 import bigjson
 import newlife_catalog as Catalog
 import newlife_runtime as NewLifeRuntime
@@ -861,6 +862,13 @@ LIBQ_P1 = {"fill": 2, "days": [6, 13]}
 # Copa do Brasil (16 20 23 27 31 37 44 ..., cupdays_lines), so a Chilean club in it had both on one day.
 # 18 and 25 are two days from each of them; 6 and 13 come before the cups start.
 LIBQ_P2 = {"fill": 14, "days": [18, 25]}
+# #178 (nissindiaz), the real calendar (CONMEBOL 2026 base dates, Wednesdays): F1 4/11 Feb, F2 18/25 Feb, the native
+# F3 4/11 Mar (fl26swiss moves reg 8/9/10 to the real days, `sline fl26_swiss_libcal`). F2 is filled the day after
+# F1's second leg. Only a world whose recipe has "conmebol" in its country_rules (conmebol_real); every other world
+# keeps the days above.
+LIBQ_P1_REAL = {"fill": 2, "days": [34, 41]}
+LIBQ_P2_REAL = {"fill": 42, "days": [48, 55]}
+LIB_F3_REAL = 62                          # fl26swiss LIBR_F3[0]: the native phase 3's first day
 LIB_QUAL = 8
 LIB_ROOM = 8                              # Libertadores group stage: the pool clubs (73) ours replace, 8 (GitHub #127)
 SEASONS = ("august", "calendar")           # a new country's season: August-May, February-December
@@ -1028,6 +1036,12 @@ SUDAM = 9                                # fl26world.CCUPS number of Copa Sudame
 # days from 37 and four from 44, and not the Libertadores phase 3 day 41
 SAM_FIRST_FILL, SAM_FIRST_DAY = 36, 40
 SAM_GROUP_FILL = 49                      # draw groups just after the national first stage
+# #178, the real calendar: the national first stage Tuesday 3 Mar (real 2026: 3-5 Mar), filled after the Libertadores F2
+# (42): a club the Libertadores takes first is skipped here -- filled before it, three first-stage winners also had a
+# Libertadores place and the groups never started (2026-10-15). The groups drawn after the first stage and the
+# Libertadores F3 (its four losers come in): F3's second leg is Wednesday 11 Mar (69)
+SAM_FIRST_FILL_REAL, SAM_FIRST_DAY_REAL = 45, 61
+SAM_GROUP_FILL_REAL = 70
 SAM_FIRST_TIES = 16                      # 32 clubs -> 16 national one-match ties
 SAM_FIRST_NAME, SAM_FIRST_CODE = "Copa Sudamericana", "FL_SUDA1"
 SAM_LIB_LOSERS = 4
@@ -1046,6 +1060,29 @@ CONMEBOL_DAYS = {"libertadores_1": (2, LIBQ_P1["fill"], LIBQ_P2["fill"], tuple(L
                  "libertadores_2": (2, LIBQ_P2["fill"], 34, tuple(LIBQ_P2["days"])),
                  "sudamericana_first": (1, SAM_FIRST_FILL, SAM_GROUP_FILL, (SAM_FIRST_DAY,)),
                  "sudamericana_playoff": (2, SPO_FILL, 200, SPO_DAYS)}
+SPO_FILL_REAL, SPO_DAYS_REAL = 148, (202, 209)    # #178, real 2026: 22/29 Jul; filled when both group stages are done (147)
+# the real calendar's pieces (conmebol_real): the same rooms, on its days (the play-off before the Sudamericana's
+# round of 16, fl26swiss LIBR_KO[1][0][0] 224)
+CONMEBOL_DAYS_REAL = {"libertadores_1": (2, LIBQ_P1_REAL["fill"], LIBQ_P2_REAL["fill"], tuple(LIBQ_P1_REAL["days"])),
+                      "libertadores_2": (2, LIBQ_P2_REAL["fill"], LIB_F3_REAL, tuple(LIBQ_P2_REAL["days"])),
+                      "sudamericana_first": (1, SAM_FIRST_FILL_REAL, SAM_GROUP_FILL_REAL, (SAM_FIRST_DAY_REAL,)),
+                      "sudamericana_playoff": (2, SPO_FILL_REAL, 224, SPO_DAYS_REAL)}
+
+
+def conmebol_real(recipe):
+    """#178: the real 2026 CONMEBOL calendar -- a recipe (or a plan's settings) with "conmebol" in its country_rules"""
+    return "conmebol" in ((recipe or {}).get("country_rules") or [])
+
+
+def conmebol_fills(recipe):
+    """the modern CONMEBOL rounds' fill days: {"libq_1", "libq_2", "sam_first", "sam_group", "spo"}"""
+    if conmebol_real(recipe):
+        return {"libq_1": LIBQ_P1_REAL["fill"], "libq_2": LIBQ_P2_REAL["fill"], "sam_first": SAM_FIRST_FILL_REAL,
+                "sam_group": SAM_GROUP_FILL_REAL, "spo": SPO_FILL_REAL}
+    return {"libq_1": LIBQ_P1["fill"], "libq_2": LIBQ_P2["fill"], "sam_first": SAM_FIRST_FILL,
+            "sam_group": SAM_GROUP_FILL, "spo": SPO_FILL}
+
+
 LIB_GROUPS = 9
 LEAGUE_CUP_SIZES = (16, 8, 4)
 # A league cup's clubs past its 16, 8 or 4 play a pre-round first: the last 2x places of the
@@ -1206,6 +1243,7 @@ def id_mask_clash(have):
     """the ids of the new-club block whose id & ID_MASK is a game club's: a new club never gets one"""
     seen = {t & ID_MASK for t in have}
     return {t for t in range(max(have) + 1 if have else 1, CLUB_ID_MAX + 1) if t & ID_MASK in seen}
+COUNTRY_RULES = ("argentina", "peru", "uruguai", "paraguai", "venezuela", "bolivia", "colombia", "equador", "chile", "conmebol")   # a recipe's "country_rules": a country's own rules (tools/<name>)
 # These are Studio catalog keys. Only allocated world IDs reach game tables.
 NEWLIFE_TEAMS = Catalog.CLUBS
 
@@ -4446,7 +4484,7 @@ def plan(recipe, base, prev=None, *, player_check=None):
     # a league built before keeps its competition id; the others take the first free ones
     cid_of, taken_cid = {}, set()
     low = low_cids(prev)
-    pool = [c for c in W.cid_pool(CID_FROM, low) if c not in used_cid and c != UECL_CID]
+    pool = [c for c in W.cid_pool(CID_FROM, low, keep=held_cids(prev) | spent_c) if c not in used_cid and c != UECL_CID]
     for i, nm in enumerate(names):
         c = (pins.get(nm.lower()) or {}).get("cid")
         if isinstance(c, int) and c in pool and c not in taken_cid and not (split_league(leagues[i]) and ff_cid(c)):
@@ -4821,6 +4859,14 @@ def plan(recipe, base, prev=None, *, player_check=None):
                     raise BuildError("%s: division %d -- the rank field stops at 7" % (name, p["tier"]))
             else:
                 key = fid
+                # 30/11/2026: an exhibition league of a country whose leagues all hang below a league of the game (Argentina: the
+                # Liga Profesional, region 17) takes that region -- a region of its own (35) made Argentina's competitions show the
+                # exhibition leagues only (the Ligas Santafesinas). Only with country_rules (#178): every other world keeps
+                # its exhibition leagues' regions
+                if p["exhibition"] and key not in country_region and recipe.get("country_rules"):
+                    kin = next((q["region"] for q in out if q.get("country") == fid and q.get("region") is not None), None)
+                    if kin is not None:
+                        country_region[key] = kin
                 if key not in country_region:
                     reg = next((r for r in range(REGION_FIRST, REGION_LAST + 1) if r not in used_region), None)
                     if reg is None:
@@ -5234,7 +5280,7 @@ def plan(recipe, base, prev=None, *, player_check=None):
         # the groups immediately after the one-match first stage, and closes it
         # at the calendar-year teardown rather than in July.
         sud = next(c for c in cups if c["number"] == SUDAM)
-        sud["opts"] = {"fill": SAM_GROUP_FILL, "national": 0, "days": [], "cal": 1}
+        sud["opts"] = {"fill": conmebol_fills(recipe)["sam_group"], "national": 0, "days": [], "cal": 1}
     elif recipe.get("sudamericana_calendar") is not False and any(c["number"] == SUDAM for c in cups):
         # the classic Copa Sudamericana on the same calendar (the World Modpack, mato 23.10.; every
         # world since mato 07.11.2026, Vicentico: "that sudamericana that runs from december to april
@@ -5373,6 +5419,15 @@ def low_cids(prev):
     cids = [L.get("cid") for L in (p.get("leagues") or []) + (p.get("others") or []) if isinstance(L, dict)]
     cids += [w.get("cid") for w in (p.get("cup_ids") or {}).values() if isinstance(w, dict)]
     return any(isinstance(c, int) and c < CID_FROM for c in cids)
+
+
+def held_cids(prev):
+    """the competition ids the last Build gave its leagues and cups: an id the pool leaves out for new
+    worlds (mkworld.EMBLEM_ONLY_CIDS, #178) stays theirs"""
+    p = prev or {}
+    cids = [L.get("cid") for L in (p.get("leagues") or []) + (p.get("others") or []) if isinstance(L, dict)]
+    cids += [w.get("cid") for w in (p.get("cup_ids") or {}).values() if isinstance(w, dict)]
+    return {c for c in cids if isinstance(c, int)}
 
 
 def kept_cups(ids, names, codes=None):
@@ -5985,7 +6040,7 @@ def conmebol_days(recipe):
     if bad:
         raise BuildError("conmebol_days: no %s -- the pieces are %s" % (", ".join(bad), ", ".join(CONMEBOL_DAYS)))
     out = {}
-    for k, (n, after, before, ship) in CONMEBOL_DAYS.items():
+    for k, (n, after, before, ship) in (CONMEBOL_DAYS_REAL if conmebol_real(recipe) else CONMEBOL_DAYS).items():
         if k not in hand:
             out[k] = tuple(ship)
             continue
@@ -9041,6 +9096,14 @@ def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=
     # mapped to a region. No Country.bin: every filler gets a name from the world pool.
     nation_region = fillernames.country_regions(base)
     log("  squads: filling them (a big world takes some minutes)")   # 0.2.4: the window says where Build is
+    if "conmebol" in ((pl.get("settings") or {}).get("country_rules") or []):
+        # 28.11.2026 (tools/conmebol/squads.py): the collector's real squads and made-up ones for the new clubs that have none, before the placeholders
+        try:
+            from conmebol import squads as _cm_squads
+            clubs["players"] = pl["players"] = pl.get("players") or {}
+            _cm_squads.fill(clubs, base, log)
+        except ImportError as e:
+            log("  conmebol squads not made (%s)" % e)
     try:
         filled = dict(clubs, players=lbplayers.fill_newlife(clubs, base, log))   # the plan kept as it was
         filled["players"] = lbplayers.fill_tiers(filled, base, log)
@@ -9501,11 +9564,10 @@ def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=
     # 23.11.2026: a country's own rules, on the tables and the world file just written (tools/argentina: the
     # Argentine pyramid's knockouts, phases and New Year mover, its cups, Competition Info's and Select Team's levels)
     for rules in (pl.get("settings") or {}).get("country_rules") or []:
-        if rules == "argentina":
-            import argentina
-            argentina.apply(pl, tmp, base, log)
+        if rules in COUNTRY_RULES:   # tools/<rules>/__init__.py: apply(pl, root, base, log)
+            importlib.import_module(rules).apply(pl, tmp, base, log)
         else:
-            raise BuildError("country_rules: %r -- the rules known are argentina" % (rules,))
+            raise BuildError("country_rules: %r -- the rules known are %s" % (rules, ", ".join(COUNTRY_RULES)))
     pl.pop("prev_club_keys", None), pl.pop("id_spent", None)
     # 27.11.2026: without indent, json's C encoder writes it (the Python one took 36 s of the GigaPack's)
     with open(os.path.join(tmp, "leaguebuilder-plan.json"), "w", encoding="utf-8") as f:
@@ -9515,6 +9577,14 @@ def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=
     gone = set()                          # pictures whose source is not on this PC (have_picture)
     known = {}                            # the pictures copied from the last Build (drawn_before)
     pictures(pl, tmp, base, log, game, gone, out if os.path.isdir(out) else None, known)
+    try:                                  # 02/12/2026: the country rules' real emblems over the drawn ones (argentina/emblems.replay)
+        from argentina import emblems as _emb
+        _emb.replay(tmp, log)
+    except ImportError:
+        pass
+    if "conmebol" in ((pl.get("settings") or {}).get("country_rules") or []):   # 04/12/2026: the real club crests last --
+        from conmebol import crests as _crests                                   # pictures() drew 3197 placeholders over the 1011 found (v25)
+        _crests.apply(pl, tmp, base, log)
     lap("pictures and kits")
     region_modules(pl, tmp, game, log)
     mp_column(tmp, game, log)
@@ -9750,6 +9820,14 @@ def _code_stamp():
         if f.endswith(".py"):
             with open(os.path.join(here, f), "rb") as fh:
                 h.update(f.encode() + fh.read())
+    # 30/11/2026: the country rules too (tools/<country>/*.py, COUNTRY_RULES): a change in one of them was taken for "only pictures
+    # changed" and the Build left the world as it was
+    for d in COUNTRY_RULES:
+        sub = os.path.join(here, d)
+        for f in sorted(os.listdir(sub)) if os.path.isdir(sub) else []:
+            if f.endswith(".py"):
+                with open(os.path.join(sub, f), "rb") as fh:
+                    h.update((d + "/" + f).encode() + fh.read())
     return h.hexdigest()
 
 
@@ -11264,7 +11342,7 @@ def sudamericana_first_line(pl):
     entries = [e for tie in q["ties"] for e in tie]
     entry, alt = lpre_entry_text(entries)
     return ["lpre %d cup=%d fill=%d days=%d,%d entry=%s single=1%s" % (
-        q["reg"], sud["ko"], SAM_FIRST_FILL, plan_conmebol_days(pl)["sudamericana_first"][0],
+        q["reg"], sud["ko"], conmebol_fills(pl.get("settings"))["sam_first"], plan_conmebol_days(pl)["sudamericana_first"][0],
         plan_conmebol_days(pl)["sudamericana_first"][0], entry, alt)]
 
 
@@ -11291,6 +11369,8 @@ def sudamericana_playoffs(pl, root, db, log=print):
         raise BuildError("Sudamericana play-off: %s" % e)
 
     spo = plan_conmebol_days(pl)["sudamericana_playoff"]
+    if conmebol_real(pl.get("settings")):
+        pl["spo_cid"] = cid              # #178, pictures(): the Sudamericana's emblem for it (tools/conmebol worlds only)
     entry = []
     for k in range(8):
         entry += [(LIB_GROUPS + 1024 * (8 - k), 3),
@@ -11300,7 +11380,7 @@ def sudamericana_playoffs(pl, root, db, log=print):
         "Suda runners-up v Libertadores thirds -> round of 16 reg %d"
         % (SPO_NAME, cid, master, spo[0], spo[1], sud["ko"]))
     return ["lpre %d cup=%d fill=%d days=%d,%d entry=%s poko=1" % (
-        master, sud["ko"], SPO_FILL, spo[0], spo[1],
+        master, sud["ko"], conmebol_fills(pl.get("settings"))["spo"], spo[0], spo[1],
         ",".join("%d:%d" % e for e in entry))]
 
 
@@ -11477,9 +11557,9 @@ def libertadores_qualifying(pl, root, db, log=print):
 
     lines = [
         "lpre %d cup=0 fill=%d days=%d,%d entry=%s po=1%s"
-        % (m1, LIBQ_P1["fill"], d1[0], d1[1], e1, a1),
+        % (m1, conmebol_fills(pl.get("settings"))["libq_1"], d1[0], d1[1], e1, a1),
         "lpre %d cup=0 fill=%d days=%d,%d entry=%s po=1 feed=8%s"
-        % (m2, LIBQ_P2["fill"], d2[0], d2[1], e2, a2),
+        % (m2, conmebol_fills(pl.get("settings"))["libq_2"], d2[0], d2[1], e2, a2),
     ]
 
     log(
@@ -12032,7 +12112,7 @@ def free_comp_ids(db, reserved=(), low=False, keep=(), keep_c=()):
              | set(fl26world.NO_SLOT_IDS) | set(fl26world.SHARED_IDS) | set(fl26world.SKIP_IDS)
              | (set(fl26world.TOP_BAND) - set(keep)) | set(reserved) | (SPENT["rids"] - set(keep)))
     used_cid = used_cid | (SPENT["cids"] - set(keep_c))
-    return ([c for c in W.cid_pool(CID_FROM, low) if c not in used_cid and c != UECL_CID and c not in AVOID_CIDS],
+    return ([c for c in W.cid_pool(CID_FROM, low, keep=set(keep_c)) if c not in used_cid and c != UECL_CID and c not in AVOID_CIDS],
             [r for r in range(CCUP_REG_FROM, fl26world.BASE_ID_LIMIT) if r not in taken])
 
 
