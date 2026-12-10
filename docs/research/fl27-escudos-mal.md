@@ -11,7 +11,8 @@ arreglados con el escudo de `Downloads\Logos`.
 | 1. Bandera en lugar del escudo | 31 clubes nativos: escudo del dt15, versión clara u oscura (la que se lee mejor en los dos fondos), en los tres tamaños del principal. 3 copias (CF Monterrey 66810, Club Racing 71927, São Paulo 83010) toman el de su gemelo. Sin fuente: Cádiz CF (4308) y The Old Boys (4971). | `fl27_placeholder_crests.py --from-variants`, `fl27_pack_crests.py` |
 | 2. Clásicos «año + club» | Los 112 llevan el escudo de su club actual (tabla `CLASSICS`). | `fl27_placeholder_crests.py --classics` |
 | 3. Círculos de tres letras | Sin fuente local; siguen así. | — |
-| 4. Al-Saqer (76882) | No estaba mal: su escudo real es un halcón dorado de trazo fino. | — |
+| 4. Al-Saqer (76882) | No estaba mal: lleva el escudo del juego (halcón dorado de trazo fino, el mismo que el original de Fusion del 01/12; el pase de genéricos le quitó un «SAQ» provisional). Igual su Sub-17 y Sub-20. | — |
+| Clubes con año en el nombre | 1922 Akşehir Spor Kulübü, 1976 FC Phoenix (y Sub-17/Sub-20) y 1908 Szentlőrinci AC son clubes reales, no clásicos: `--classics` no los toca y llevan su escudo real. | — |
 
 Esos clubes nativos traen en el dt15 solo las versiones clara y oscura (`_r_w`, `_r_b`), que es lo que el
 juego lee para ellos (ver `mkcrests.GAME_VARIANTS`), así que en el juego la bandera seguramente no se
