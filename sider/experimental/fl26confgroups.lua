@@ -81,9 +81,12 @@ local function read_line(dir)
   local nationals, ctryemb = {}, {}
   local subs, subnames = {}, {}   -- lab 23/11/2026: folders inside a country (confsub / confsubnames)
   local leaguenames = {}           -- a league's slot and the name the world gives it
+  local added = {}                 -- slots with a `league` line: every other league is the game's own
   for line in f:lines() do
     local ls, ln = line:match("^%s*league%s+%d+%s+.-%bslot=(%d+)%s+.-%sname=(.*)$")
     if ls and ln then leaguenames[#leaguenames + 1] = { tonumber(ls), (ln:gsub("%s+$", "")) } end
+    local added_slot = line:match("^%s*league%s.-%sslot=(%d+)")
+    if added_slot then added[tonumber(added_slot)] = true end
     local xs, xn = line:match("^%s*slotname%s+(%d+)%s+(.-)%s*$")
     if xs and xn ~= "" then leaguenames[#leaguenames + 1] = { tonumber(xs), xn } end
     local ns, ids, label = line:match("^%s*nationals%s+slot=(%d+)%s+teams=([%d,]+)%s+name=(.+)$")
@@ -130,6 +133,7 @@ local function read_line(dir)
   out.ctryemb = ctryemb
   out.subs, out.subnames = subs, subnames
   out.leaguenames = leaguenames
+  out.added = added
   return out
 end
 
@@ -219,6 +223,14 @@ function m.init(ctx)
     setctry(e[1], direct_slot[e[1]] and -1 or e[2])
   end
   for _, e in ipairs(line.cups) do setcup(e[1], e[2]) end
+  local setnative = fn("fl26_confgroups_native", "fl26_confgroups_set_t")
+  if setnative then
+    local count = 0
+    for _, e in ipairs(line.countries) do
+      if not line.added[e[1]] then setnative(e[1], 1); count = count + 1 end
+    end
+    log(string.format("confgroups: %d league(s) of the game's listed first in their country", count))
+  end
   for _, e in ipairs(line.names) do setname(e[1], e[2]) end
   for _, e in ipairs(line.heads) do sethead(e[1], e[2]) end
   local setcemb = fn("fl26_confgroups_cname_emblem", "fl26_confgroups_set_t")

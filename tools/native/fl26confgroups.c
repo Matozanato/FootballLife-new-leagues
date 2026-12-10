@@ -378,6 +378,12 @@ static uint64_t nrows(const rvec* v) { return v->b ? (uint64_t)(v->e - v->b) / R
 static int grp_slot(uint32_t s) { return s < MAXSLOT ? g_slot[s] : -1; }
 static int ctry_slot(uint32_t s) { return s < MAXSLOT ? g_sctry[s] : -1; }
 static int fold_slot(uint32_t s) { return s < MAXSLOT ? g_sfold[s] : 0; }
+/* the game's own leagues (no `league` line in the world file): a country lists them first */
+static uint8_t g_snative[MAXSLOT];
+__declspec(dllexport) void fl26_confgroups_native(int slot, int on)
+{
+  if (slot >= 0 && slot < MAXSLOT) g_snative[slot] = on != 0;
+}
 /* the folder to show at level f for a league in folder x: x itself (0 when x == f: the league's own row), the child of
    f on x's way up, -1 when x is not under f */
 static int fold_at(int x, int f)
@@ -622,10 +628,12 @@ static void ts_layout(tstate* s)
     if (s->fold) push(vis, our_row(s->fslot[s->fold], "- %s", fname_of(s->fold)));
     else push(vis, our_row(g_cemb[s->ctry] ? HEAD_SLOT : s->cslot[s->ctry], "- %s", cname_of(s->ctry)));
     s->kind[k++] = K_BACK;
-    for (uint64_t i = first; i < n; i++) {
+    for (uint64_t j = 0; j < 2 * (n - first); j++) {   /* the game's own leagues, then the rest */
+      uint64_t i = first + j % (n - first);
       char* r = s->master.b + i * ROW;
       uint32_t slot = *(uint32_t*)r;
       if (grp_slot(slot) != s->open || ctry_slot(slot) != s->ctry) continue;
+      if ((slot < MAXSLOT && g_snative[slot]) != (j < n - first)) continue;
       int f = fold_at(fold_slot(slot), s->fold);
       if (f < 0) continue;
       if (!f) { push(vis, r); s->kind[k++] = K_GAME; continue; }
