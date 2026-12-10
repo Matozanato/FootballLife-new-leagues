@@ -408,3 +408,18 @@ mismo arreglo que los eventos de la Sudamericana. Pendiente de confirmación en 
   usuario en la tabla de equipos en `on_start` (allí aún no están los clubes de la copa: se copian
   después, en `0x141269090`). Hay que rehacerlo solo para el modo 7.
 
+
+## Champions/Europa en Modo Copa: tabla de 36 y sorteo (10/12, 16:38)
+
+- **Tabla en páginas con filas repetidas**: la tabla con desplazamiento (`UEFA10`) estaba apagada
+  (`UEFA10 disabled` en `sider.log`). Con las capacidades ampliadas la competición elegida está en
+  `bloque+0x5194e75c`, por encima del tope `0x10000000` de `u10_decode_offset`. Tope retirado;
+  respaldo `D:\FL27-backups\uefa-tabla-20261210-163800`. **Pendiente de probar en juego**
+  (debe salir `UEFA10 install=0`).
+- Sin la tabla, `stand_handler` pagina de 8 en 8 y la página 5 (33-36) deja las filas 5-8 con los
+  clubes de la primera.
+- **Sorteo que no aparece (abierto)**: en el exe, el switch de `0x1412efef0` devuelve "group" para
+  los cid 2 y 3, y ni la pantalla ni el sorteo (`0xb2f500`, `0xb31840`, `0xb30610`) vienen
+  parcheados. Aun así el vídeo pasa de Seleccionar equipo al hub. Causa no determinada. La
+  Conference (cid 174) sí sortea porque está clonada como eliminatoria (`cup 671 3084 46 46 0 174`).
+  Siguiente dato: empezar la Champions con `fl26cupdiag` y mirar si sale una línea `draw:`.
