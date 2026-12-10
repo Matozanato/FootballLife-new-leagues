@@ -265,7 +265,176 @@ __declspec(dllexport) int fl26_cupmode_install_at(uintptr_t base, const char* di
   return 0;
 }
 
+/* The draw. Cup mode fills the groups from the Groupings screen (0x140b30610 runs the draw
+ * 0x140b31840), which a cup of ours never opens: its groups reach the season with no slots and
+ * no clubs, so nothing is ever scheduled. 0x14126be60 hands each regulation its clubs (the cup's
+ * entries are still on the group stage row when it starts, and it clears them); 0x14126f000 then
+ * copies the regulations into the season. So the entries are kept at the first and dealt into the
+ * groups at the second: pots in entry order (first quarter pot 1), shuffled, one per group, and
+ * the user's club (0x1436f9dc0 -> +0x1d5cc) is put in place of the last one if it is missing.
+ * A club is stored as id << 14 | position in the draw, as the game's own draw leaves it. */
+#define ASSIGN_RVA   0x126be60u
+#define START_RVA    0x126f000u
+#define USER_RVA     0x36f9dc0u
+#define USER_TEAM    0x1d5ccu
+#define EMPTY_RVA    0x351ae44u
+#define REC_SZ       0x314u
+#define TEAMS_OFF    0x170u
+#define SLOTS_OFF    0x30au
+#define TEAM_MAX     48
+
+static cup_t g_cups[MAX_CUPS];
+static int g_ncups;
+static uintptr_t g_base;
+static uint32_t g_held[MAX_CUPS][TEAM_MAX];
+static int g_nheld[MAX_CUPS];
+
+static unsigned char* find_reg(unsigned char* session, unsigned id)
+{
+  unsigned char* b = *(unsigned char**)(session + 0x48);
+  unsigned char* e = *(unsigned char**)(session + 0x50);
+  for (unsigned char* r = b; r && r < e; r += REC_SZ)
+    if (*(uint16_t*)r == id) return r;
+  return NULL;
+}
+
+static unsigned slots_of(const unsigned char* r) { return *(const uint16_t*)(r + SLOTS_OFF) & 0x7f; }
+
+static uint32_t user_team(void)
+{
+  unsigned char* user = *(unsigned char**)(g_base + USER_RVA);
+  if (!user) return 0xffffffffu;
+  return *(uint32_t*)(user + USER_TEAM);
+}
+
+static void on_assign(unsigned char* session)
+{
+  uint32_t empty = *(uint32_t*)(g_base + EMPTY_RVA) & 0xffffc000u;
+  for (int i = 0; i < g_ncups; i++) {
+    unsigned char* m = find_reg(session, g_cups[i].master);
+    g_nheld[i] = 0;
+    if (!m) continue;
+    unsigned n = slots_of(m);
+    for (unsigned k = 0; k < n && k < TEAM_MAX; k++) {
+      uint32_t t = *(uint32_t*)(m + TEAMS_OFF + 4 * k) & 0xffffc000u;
+      if (t != empty) g_held[i][g_nheld[i]++] = t;
+    }
+    logf_("draw: cup %u holds %d entries", g_cups[i].master, g_nheld[i]);
+  }
+}
+
+static void on_start(unsigned char* session)
+{
+  uint32_t empty = *(uint32_t*)(g_base + EMPTY_RVA) & 0xffffc000u;
+  for (int i = 0; i < g_ncups; i++) {
+    const cup_t* c = &g_cups[i];
+    unsigned groups = c->groups, n = (unsigned)g_nheld[i];
+    if (n < 2 * groups) continue;
+    unsigned char* reg[MAX_GROUPS];
+    int ready = 1;
+    for (unsigned g = 0; g < groups; g++) {
+      reg[g] = find_reg(session, c->master + 1024 * (g + 1));
+      if (!reg[g] || slots_of(reg[g])) ready = 0;
+    }
+    if (!ready) continue;
+    unsigned per = n / groups;
+    if (per * groups > TEAM_MAX) per = TEAM_MAX / groups;
+    n = per * groups;
+    uint32_t t[TEAM_MAX];
+    memcpy(t, g_held[i], n * sizeof t[0]);
+    uint32_t user = user_team() & 0xffffc000u;
+    if (user != empty) {
+      unsigned k = 0;
+      while (k < n && t[k] != user) k++;
+      if (k == n) t[n - 1] = user;
+    }
+    uint32_t seed = GetTickCount() | 1;
+    for (unsigned p = 0; p < per; p++)
+      for (unsigned g = groups - 1; g > 0; g--) {
+        seed = seed * 1103515245u + 12345u;
+        unsigned j = (seed >> 16) % (g + 1);
+        uint32_t x = t[p * groups + g]; t[p * groups + g] = t[p * groups + j]; t[p * groups + j] = x;
+      }
+    for (unsigned g = 0; g < groups; g++) {
+      uint16_t* sl = (uint16_t*)(reg[g] + SLOTS_OFF);
+      *sl = (uint16_t)((*sl & ~0x7fu) | per);
+      char line[256];
+      size_t q = 0;
+      for (unsigned s = 0; s < per; s++) {
+        uint32_t v = t[s * groups + g] | (g * per + s);
+        *(uint32_t*)(reg[g] + TEAMS_OFF + 4 * s) = v;
+        q += (size_t)snprintf(line + q, sizeof line - q, " %u", v >> 14);
+      }
+      logf_("draw: cup %u group %u:%s", c->master, g + 1, line);
+    }
+  }
+}
+
+typedef struct { uint32_t rva; const char* head; int len; void* fn; const char* name; } hook_t;
+
+static const hook_t HOOKS[] = {
+  { ASSIGN_RVA, "\x48\x8b\xc4\x55\x41\x54", 6, (void*)on_assign, "assign" },
+  { START_RVA,  "\x48\x89\x4c\x24\x08\x55", 6, (void*)on_start,  "start" },
+};
+
+static int put_hook(unsigned char* stub, const hook_t* h)
+{
+  unsigned char* site = (unsigned char*)(g_base + h->rva);
+  if (memcmp(site, h->head, (size_t)h->len) != 0) return 1;
+  static const unsigned char save[] = { 0x51, 0x52, 0x41, 0x50, 0x41, 0x51, 0x50, 0x41, 0x52, 0x41, 0x53,
+                                        0x48, 0x83, 0xec, 0x20 };
+  static const unsigned char restore[] = { 0x48, 0x83, 0xc4, 0x20, 0x41, 0x5b, 0x41, 0x5a, 0x58,
+                                           0x41, 0x59, 0x41, 0x58, 0x5a, 0x59 };
+  size_t n = 0;
+  memcpy(stub + n, save, sizeof save); n += sizeof save;
+  stub[n++] = 0xff; stub[n++] = 0x15;
+  size_t call_disp = n; n += 4;
+  memcpy(stub + n, restore, sizeof restore); n += sizeof restore;
+  memcpy(stub + n, site, (size_t)h->len); n += (size_t)h->len;
+  stub[n++] = 0xff; stub[n++] = 0x25; stub[n++] = 0; stub[n++] = 0; stub[n++] = 0; stub[n++] = 0;
+  uint64_t back = (uint64_t)(site + h->len);
+  memcpy(stub + n, &back, 8); n += 8;
+  int32_t disp = (int32_t)((stub + n) - (stub + call_disp + 4));
+  memcpy(stub + call_disp, &disp, 4);
+  uint64_t fn = (uint64_t)h->fn;
+  memcpy(stub + n, &fn, 8); n += 8;
+  FlushInstructionCache(GetCurrentProcess(), stub, n);
+  DWORD old;
+  if (!VirtualProtect(site, (SIZE_T)h->len, PAGE_EXECUTE_READWRITE, &old)) return 2;
+  int32_t rel = (int32_t)(stub - (site + 5));
+  site[0] = 0xe9;
+  memcpy(site + 1, &rel, 4);
+  for (int i = 5; i < h->len; i++) site[i] = 0x90;
+  VirtualProtect(site, (SIZE_T)h->len, old, &old);
+  FlushInstructionCache(GetCurrentProcess(), site, (SIZE_T)h->len);
+  return 0;
+}
+
+static void install_draw(uintptr_t base)
+{
+  g_base = base;
+  g_ncups = read_cups(g_cups);
+  unsigned char* page = NULL;
+  for (uintptr_t off = 0x20000000; !page && off < 0x78000000; off += 0x00400000)
+    page = VirtualAlloc((void*)(base + off), 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+  if (!page || g_ncups <= 0) { logf_("draw: not installed"); return; }
+  int bad = 0;
+  for (size_t i = 0; i < sizeof HOOKS / sizeof HOOKS[0]; i++)
+    if (put_hook(page + i * 0x80, &HOOKS[i])) { bad++; logf_("draw: %s at %#x is not as expected", HOOKS[i].name, HOOKS[i].rva); }
+  if (!bad) logf_("draw: installed for %d cup(s)", g_ncups);
+}
+
 __declspec(dllexport) int fl26_cupmode_install(const char* dir)
 {
-  return fl26_cupmode_install_at((uintptr_t)GetModuleHandleW(NULL), dir);
+  uintptr_t base = (uintptr_t)GetModuleHandleW(NULL);
+  int status = fl26_cupmode_install_at(base, dir);
+  if (status == 0) install_draw(base);
+  return status;
+}
+
+/* the test hands a copy of the pieces the draw reads */
+__declspec(dllexport) void fl26_cupmode_draw_at(uintptr_t base, const char* dir)
+{
+  snprintf(g_dir, sizeof g_dir, "%s", dir);
+  install_draw(base);
 }
