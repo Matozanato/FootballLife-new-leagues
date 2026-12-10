@@ -429,6 +429,27 @@ int main(void)
   ts_dtor(t, 0);
   s_free((rvec*)(t + 0x100));
 
+  /* Clubes No-FIFA: a territory with its selection in No-FIFA counts only its league here, and a
+     territory the world names nowhere takes its league's name */
+  fl26_confgroups_slot(600, 7); fl26_confgroups_slot(601, 11); fl26_confgroups_slot(602, 11);
+  fl26_confgroups_country(600, 60); fl26_confgroups_country(601, 60); fl26_confgroups_country(602, 61);
+  fl26_confgroups_cname(60, "Martinica");
+  fl26_confgroups_slot_name(602, "Coca Cola GM");
+  memset(obj, 0, sizeof obj);
+  const uint32_t S3[] = { 7, 50, 8, 13, 17, 102, 300, 600, 601, 602, 0, 1, 257 };
+  put_rows(t, S3, 13);
+  ts_init(t, 0);
+  CHECK(shown(t) == 10 && slot_at(t, 5) == 600 && strstr(name_at(t, 6), "(2)"),
+        "five confederations, No-FIFA's one row, Clubes No-FIFA (2), the others: '%s' '%s' (%llu rows)",
+        name_at(t, 5), name_at(t, 6), (unsigned long long)shown(t));
+  *(uint32_t*)(t + 0x118) = 6;
+  ts_decide(t, 0);
+  CHECK(shown(t) == 3 && !strcmp(name_at(t, 1), "+ Martinica (1)") && !strcmp(name_at(t, 2), "+ Coca Cola GM (1)"),
+        "Clubes No-FIFA: '%s' '%s'", name_at(t, 1), name_at(t, 2));
+  ts_dtor(t, 0);
+  s_free((rvec*)(t + 0x100));
+  fl26_confgroups_slot(600, -1); fl26_confgroups_slot(601, -1); fl26_confgroups_slot(602, -1);
+
   {                                                  /* Kick Off: init on an empty list, the rows after it */
     static char ko[0x170];
     char* k = ko;

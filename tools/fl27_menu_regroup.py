@@ -19,6 +19,8 @@ What it does to fl26world.txt (the tables are not touched):
   * Names: all-caps selection names take the stable world's spelling; confnames is rebuilt from
     the stable one where the country is the same; `nationals` lines (senior teams per
     confederation) are the stable ones with the fused world's ids.
+  * Every country of a group has a name (fl27_country_names): a territory added with its leagues
+    only takes its selection's name or the TERRITORY one, never an empty "+ (1)" row.
 """
 
 import argparse
@@ -35,6 +37,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import pesdb
+from fl27_country_names import name_countries
 
 NO_SLOT = 123
 SLOT_FIRST, SLOT_END = 362, 2048
@@ -726,6 +729,13 @@ def build(world, stable):
     ]
     lines[first:first] = block + nat_lines
     lines += ["slotname %d %s" % kv for kv in sorted(slotname.items())]
+    lines, named, unnamed = name_countries(lines)
+    report += named
+    if unnamed:
+        raise SystemExit(
+            "countries of Select Team without a name:\n  "
+            + "\n  ".join("%d %s" % u for u in unnamed)
+        )
     return lines, report
 
 

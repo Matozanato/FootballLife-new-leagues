@@ -581,6 +581,16 @@ static const char* nm_text(const int* nmem)
  *                   leagues of no country, in the game's order;
  *   a country open  "- Albania", then its leagues */
 
+/* a country's row: its name, or, for a country the world names nowhere (a territory added with
+ * its leagues only), its first league's, so a row never reads "+ (1)" */
+static const char* ctry_label(int c, int slot)
+{
+  const char* nm = cname_of(c);
+  if (nm[0]) return nm;
+  if (slot >= 0 && slot < MAXSLOT && g_slotname[slot][0]) return g_slotname[slot];
+  return "?";
+}
+
 static void ts_layout(tstate* s)
 {
   rvec* vis = (rvec*)(s->obj + 0x100);
@@ -615,8 +625,17 @@ static void ts_layout(tstate* s)
     for (uint64_t i = first; i < n; i++)
       if (grp_slot(*(uint32_t*)(s->master.b + i * ROW)) < 0) { push(vis, s->master.b + i * ROW); s->kind[k++] = K_GAME; }
   } else if (s->ctry < 0) {
+    /* a country's count is of its leagues in this group: Martinica has its selection in No-FIFA
+     * and its league in Clubes No-FIFA */
     static uint8_t done[NCTRY];
+    static uint16_t here[NCTRY], first_here[NCTRY];
     memset(done, 0, sizeof done);
+    memset(here, 0, sizeof here);
+    for (uint64_t i = first; i < n; i++) {
+      uint32_t slot = *(uint32_t*)(s->master.b + i * ROW);
+      int c = grp_slot(slot) == s->open ? ctry_slot(slot) : -1;
+      if (c >= 0 && !here[c]++) first_here[c] = (uint16_t)slot;
+    }
     push(vis, our_row((uint32_t)g_head[s->open], "- %s", gname_of(s->open)));
     s->kind[k++] = K_BACK;
     for (uint64_t i = first; i < n; i++) {
@@ -627,14 +646,14 @@ static void ts_layout(tstate* s)
       if (c < 0) { push(vis, r); s->kind[k++] = K_GAME; continue; }
       if (done[c]) continue;
       done[c] = 1;
-      push(vis, our_row(g_cemb[c] ? HEAD_SLOT : s->cslot[c], "+ %s (%d)", cname_of(c), s->ccnt[c]));
+      push(vis, our_row(g_cemb[c] ? HEAD_SLOT : s->cslot[c], "+ %s (%d)", ctry_label(c, first_here[c]), here[c]));
       s->kind[k++] = (int16_t)(K_CTRY + c);
     }
   } else {
     static uint8_t fdone[NFOLD];
     memset(fdone, 0, sizeof fdone);
     if (s->fold) push(vis, our_row(s->fslot[s->fold], "- %s", fname_of(s->fold)));
-    else push(vis, our_row(g_cemb[s->ctry] ? HEAD_SLOT : s->cslot[s->ctry], "- %s", cname_of(s->ctry)));
+    else push(vis, our_row(g_cemb[s->ctry] ? HEAD_SLOT : s->cslot[s->ctry], "- %s", ctry_label(s->ctry, s->cslot[s->ctry])));
     s->kind[k++] = K_BACK;
     for (uint64_t j = 0; j < 2 * (n - first); j++) {   /* the game's own leagues, then the rest */
       uint64_t i = first + j % (n - first);
