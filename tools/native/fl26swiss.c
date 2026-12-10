@@ -20953,12 +20953,12 @@ static int u10_decode_offset(unsigned char* compare,unsigned char* load,int32_t*
  /* FL27: SmokePatch's jmp sits on af4ea9 (their own league-phase routing); aed39c is as in FL26 */
  if(g_native_uefa && compare[0]==0xe9 && !memcmp(load,mov,4)) {
    memcpy(&y,load+4,4);
-   if(y<0x1000 || y>0x10000000)return 0;
+   if(y<0x1000)return 0;
    *out=y;return 1;
  }
  if(memcmp(compare,cmp,3) || compare[7]!=8 || memcmp(load,mov,4))return 0;
  memcpy(&x,compare+3,4);memcpy(&y,load+4,4);
- if(x!=y || x<0x1000 || x>0x10000000)return 0;
+ if(x!=y || x<0x1000)return 0;
  *out=x;return 1;
 }
 static void u10_install(void) {
