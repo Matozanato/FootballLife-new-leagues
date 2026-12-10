@@ -229,7 +229,7 @@ __declspec(dllexport) int fl26_cupmode_install_at(uintptr_t base, const char* di
       memset(row + INFO_OFF, 0xff, 8);
     }
     for (unsigned k = 0; k < c->groups; k++) ids[k] = c->master + 1024 * (k + 1);
-    for (unsigned k = 0; !native_ko && k < c->groups + 2; k++) {
+    for (unsigned k = 0; k < c->groups + 2; k++) {   /* native KO cups keep their phase row but take the template's event row: their own event (0) already started before the hub date, so the builder simulated the whole cup at build */
       unsigned id = k == 0 ? c->master : k == c->groups + 1 ? c->ko : ids[k - 1];
       const unsigned char* like = k == 0 ? em : k == c->groups + 1 ? ek : eg;
       unsigned char* row = (unsigned char*)find_event(ne, en, id);

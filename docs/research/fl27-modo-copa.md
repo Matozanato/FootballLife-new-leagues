@@ -382,3 +382,10 @@ usuario comparando el handle completo, y el enmascarado no coincide. El relleno 
 ahora los handles completos de la tabla de elegidos (con el del usuario forzado si falta);
 log: `knockout filled ... (full handles)`. Vale igual para la Supercopa (2) y para la
 Superliga BetPlay (cid 124) ida y vuelta: las piernas las pone la regulación.
+
+Con la ficha nativa intacta el cuadro igualmente se simulaba entero al construir la
+temporada (eliminado en 2ª ronda / subcampeón sin jugar, «Avanzar» en gris): la fila de
+evento nativa de esas regs es la 0, ya empezada antes de la fecha del hub, y el builder
+juega todo lo anterior a esa fecha al construir. Ahora las eliminatorias nativas también
+clonan la fila de evento de la plantilla (Africana), conservando su fila de fase; es el
+mismo arreglo que los eventos de la Sudamericana. Pendiente de confirmación en juego.
