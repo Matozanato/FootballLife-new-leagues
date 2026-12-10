@@ -38,9 +38,24 @@ etiqueta de 5 cifras tapa el punto lateral del anillo.
   categorías inferiores (Brasil 933, Uruguay 760, España 725, Perú 591, Argentina 585, Ecuador 395).
 - Guayaquil City (73482) lleva el escudo del Barcelona SC, y el paquete OFC también: necesita otra fuente.
 
-## Lo que el paquete trae y el juego no tiene
+## Equipaciones (instaladas el 10/12)
 
-- Equipaciones (`content/kit-server`, 5298 clubes, 121 469 archivos): `common\kits.lua` lee
-  `content\kits`, que está vacía. Con las reglas de los escudos, 5718 clubes del mundo tendrían la suya
-  (612 por id, 5087 por nombre). Sin instalar.
+`common\kits.lua` lee `SiderAddons\content\kits\map.txt` (`<id>, "<carpeta>"`; quita los comentarios con
+`#`) y, en cada carpeta, `order.ini`/`gk_order.ini` con las equipaciones y su `config.txt`. Antes estaba
+vacía: ningún club tenía equipación propia.
+
+`python tools/fl27_pack_kits.py <juego> --apply` copia las equipaciones del paquete
+(`SiderAddons/content/kit-server/` del zip, 5298 clubes en el OFC) para los clubes del mundo que son
+clubes del paquete, con las reglas de los escudos (mismo id en el mismo país con un nombre parecido, o
+el único homónimo del país), y escribe sus líneas en un bloque `# fl27_pack_kits: begin/end` de
+`map.txt`. Las carpetas van en ASCII («Atletico Ottawa»): el paquete tiene tildes en 1512 rutas y
+Lua abre las rutas en la página de códigos ANSI; los nombres de archivo ya eran ASCII. Un club con
+línea propia fuera del bloque la conserva.
+
+Resultado: 5718 clubes (5699 del OFC y 19 del GigaPack), 5230 carpetas, 119 893 archivos, 3,7 GB.
+Copia del `map.txt` anterior en `D:\FL27-backups\equipaciones-20261210-123204`. Para quitarlas:
+borrar el bloque de `map.txt` y la carpeta `content\kits\_FL26Megapack*`.
+
+## Lo que el paquete trae y aún no está en el juego
+
 - Marcadores (`scoreboard-server`, 352 competiciones), trofeos y caras (`character0`): sin revisar.
