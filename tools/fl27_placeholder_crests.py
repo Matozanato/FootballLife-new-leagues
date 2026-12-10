@@ -1,0 +1,128 @@
+"""Put the game's own crest back where a numbered placeholder covers it.
+
+    python tools/fl27_placeholder_crests.py <game dir> [--base <Team.bin>] [--backup <dir>] [--apply]
+
+A crest pass of 2026-12-01 wrote mkcrests placeholders (a ring with the club's number or
+abbreviation) as loose e_<tid>_r[_l|_ll].png files in livecpk for clubs that already have a
+crest in Data/dt15_x64.cpk: FC Barcelona showed "108", Atletico Madrid "172", and the rest of
+LaLiga likewise. The loose file wins over the cpk, so the real crest never shows.
+
+This takes every crest entry of dt15_x64.cpk whose loose file in livecpk is a placeholder and,
+with --apply, writes the cpk's bytes over it, after copying the placeholder to the backup
+folder. Only the game's own ids (below 65536) whose name in the world's Team.bin is the same as
+in the base Team.bin: dt15 also holds crests for ids the world gave to other clubs (68103 is
+Al-Duhail SC in dt15 and Gladiator 1924 in the world), and those keep their placeholder.
+Without --apply it only reports.
+"""
+
+import re
+import shutil
+import struct
+import sys
+import time
+import unicodedata
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import cpkread
+import mkcrests
+import pesdb
+
+FLAG_DIR = "SiderAddons/livecpk/_FL26Fusion/common/render/symbol/flag"
+TEAM_BIN = "SiderAddons/livecpk/_FL26Fusion/common/etc/pesdb/Team.bin"
+BASE_TEAM_BIN = r"C:\Users\viarm\test-carpeta\pesdb\_base\Team.bin"
+NATIVE_END = 0x10000
+CREST = re.compile(r"symbol/flag/(e_(\d{6})_r(?:_[lwb][^/]*)?\.png)$")
+
+
+def team_names(path):
+    raw = pesdb.wesys_unpack(Path(path).read_bytes())
+    out = {}
+    for o in range(0, len(raw) - mkcrests.REC + 1, mkcrests.REC):
+        r = raw[o:o + mkcrests.REC]
+        out[struct.unpack_from("<I", r, mkcrests.ID_OFF)[0]] = \
+            r[mkcrests.NAME_OFF:mkcrests.NAME_OFF + mkcrests.NAME_LEN].split(b"\0")[0].decode("utf-8", "replace")
+    return out
+
+
+def norm(s):
+    s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]", "", s)
+
+
+def is_placeholder(img, tid, tol=14):
+    """True when img is mkcrests.crest(tid, ...): transparent corners, the ring and the fill in
+    the colours mkcrests gives that id"""
+    im = img.convert("RGBA")
+    w = im.size[0]
+    px = im.load()
+    if px[1, 1][3] > 10 or px[w - 2, w - 2][3] > 10:
+        return False
+    ring, fill, _ = mkcrests.colours(tid)
+    edge = int(w * 0.08)
+    ring_at = [px[edge, w // 2], px[w // 2, edge], px[w - 1 - edge, w // 2]]
+    fill_at = [px[w // 2, int(w * 0.2)], px[w // 2, w - 1 - int(w * 0.2)]]
+    def close(p, c):
+        return all(abs(a - b) <= tol for a, b in zip(p[:3], c))
+    return all(close(p, ring) for p in ring_at) and all(close(p, fill) for p in fill_at)
+
+
+def plan(entries, flags, world, base):
+    """[(file name, tid)] of the cpk crest entries to write over a placeholder; entries are the
+    cpk paths, flags the livecpk crest folder, world/base {tid: name}"""
+    from PIL import Image
+    out = []
+    for e in entries:
+        m = CREST.search(e)
+        if not m:
+            continue
+        fn, tid = m.group(1), int(m.group(2))
+        if tid >= NATIVE_END or tid not in world or tid not in base or norm(world[tid]) != norm(base[tid]):
+            continue
+        p = flags / fn
+        if p.exists() and is_placeholder(Image.open(p), tid):
+            out.append((fn, tid))
+    return out
+
+
+def main():
+    a = sys.argv[1:]
+    if not a or a[0].startswith("--"):
+        print(__doc__)
+        return 1
+    game = Path(a[0])
+    def opt(name, default):
+        return a[a.index(name) + 1] if name in a else default
+    apply_ = "--apply" in a
+    flags = game / FLAG_DIR
+    cpk = game / "Data/dt15_x64.cpk"
+    world = team_names(game / TEAM_BIN)
+    base = team_names(opt("--base", BASE_TEAM_BIN))
+    todo = plan(cpkread.names(str(cpk)), flags, world, base)
+    clubs = sorted({t for _f, t in todo})
+    print("placeholders over a dt15 crest: %d file(s), %d club(s)" % (len(todo), len(clubs)))
+    for t in clubs:
+        print("  %6d %s" % (t, world[t]))
+    if not apply_ or not todo:
+        print("(sin aplicar)" if not apply_ else "nothing to do")
+        return 0
+    backup = Path(opt("--backup", r"D:\FL27-backups\escudos-provisionales-%s" % time.strftime("%Y%m%d-%H%M%S")))
+    backup.mkdir(parents=True, exist_ok=True)
+    staging = backup / "dt15"
+    n = cpkread.extract(str(cpk), str(staging), [fn[:-4] for fn, _t in todo])
+    got = {p.name: p for p in staging.rglob("e_*.png")}
+    written = 0
+    for fn, _t in todo:
+        src = got.get(fn)
+        if not src or src.read_bytes()[:4] != b"\x89PNG":
+            print("not in the cpk as a PNG, kept:", fn)
+            continue
+        shutil.copy2(flags / fn, backup / fn)
+        shutil.copyfile(src, flags / fn)
+        written += 1
+    print("extracted %d, written %d over placeholders; the placeholders are in %s" % (n, written, backup))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
