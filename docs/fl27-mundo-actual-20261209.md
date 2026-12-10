@@ -85,3 +85,14 @@ Con el juego y sider cerrados, copiar desde el respaldo: `pesdb\*.bin` a
 
 Se reactivó `fl26cup` y se añadió `fl26cupmode` (copas jugables en Modo Copa, ver
 `docs/research/fl27-modo-copa.md`). Sin probar en juego. La foto de arriba es la anterior a ese cambio.
+
+## Tiempos de carga (2026-12-09, 22:34)
+
+Perfil de `fl26watch.log` en el arranque de las 22:21: un hilo pasó unos 50 s seguidos
+(22:21:57 → 22:22:47) en 0x1414cb725, el recorrido lineal de las regulaciones dentro de
+0x1414cb660 (unas 2.600 fichas por 2.600 regulaciones en cada llamada). `fl26compcache.c` ya lo
+resuelve con OPT_REG_O1 desde el commit 35665e74, pero la DLL instalada (6/12, 80 KB) no traía
+ninguna opción OPT_* (sider.log solo tenía 4 líneas de fl26compcache). Se instaló la compilación
+del código actual (99 KB). Antes pasaron test_compcache_lf, _league y _rml contra este
+FL_2027.exe con 0 diferencias. Respaldo: D:\FL27-backups\compcache-carga-20261209-223409.
+Al arrancar, sider.log debe listar las líneas OPT_DB_NOSLEEP … OPT_OVR_CACHE.
