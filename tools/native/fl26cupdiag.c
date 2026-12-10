@@ -121,6 +121,36 @@ static void on_start(unsigned char* session)
   log_regs("start", session);
 }
 
+static int ours(unsigned reg)
+{
+  return reg == 2288 || (reg >= 2287 && reg <= 2287 + 16 * 1024 && (reg - 2287) % 1024 == 0);
+}
+
+static unsigned g_nsched, g_ncount, g_nemit;
+
+static void on_sched(unsigned char* ctx, uint64_t reg)
+{
+  unsigned r = (unsigned)(reg & 0xffff);
+  if (!(g_nsched++ % 500)) logf_("schedule: %u call(s) so far", g_nsched);
+  if (ours(r)) logf_("schedule: reg %u ctx=%p", r, (void*)ctx);
+}
+
+static void on_count(unsigned char* ctx, uint64_t reg)
+{
+  unsigned r = (unsigned)(reg & 0xffff);
+  if (!(g_ncount++ % 500)) logf_("matchdays: %u call(s) so far", g_ncount);
+  if (ours(r)) logf_("matchdays: reg %u ctx=%p", r, (void*)ctx);
+}
+
+static void on_emit(unsigned char* ctx, uint64_t reg)
+{
+  unsigned r = (unsigned)(reg & 0xffff);
+  if (!(g_nemit++ % 500)) logf_("emit: %u call(s) so far", g_nemit);
+  if (ours(r) && readable(ctx, 0x48))
+    logf_("emit: reg %u matchdays=%u legs=%u clubs=%u odd=%u", r, *(uint32_t*)(ctx + 0x38),
+          *(uint32_t*)(ctx + 0x3c), *(uint32_t*)(ctx + 0x40), *(uint32_t*)(ctx + 0x44));
+}
+
 typedef struct { uint32_t rva; const char* head; int len; void* fn; const char* name; } hook_t;
 
 static const hook_t HOOKS[] = {
@@ -128,6 +158,9 @@ static const hook_t HOOKS[] = {
   { 0x1556200, "\x48\x8b\xc4\x4c\x89\x40\x18", 7, (void*)on_pots,   "pots" },
   { 0x126be60, "\x48\x8b\xc4\x55\x41\x54",     6, (void*)on_assign, "assign" },
   { 0x126f000, "\x48\x89\x4c\x24\x08\x55",     6, (void*)on_start,  "start" },
+  { 0x13f36c0, "\x48\x89\x5c\x24\x08",         5, (void*)on_sched,  "schedule" },
+  { 0x13f29e0, "\x40\x53\x56\x57\x48\x83\xec\x20", 8, (void*)on_count, "matchdays" },
+  { 0x13f4430, "\x66\x89\x54\x24\x10",         5, (void*)on_emit,   "emit" },
 };
 
 static unsigned char* alloc_near(uintptr_t base, size_t size)
