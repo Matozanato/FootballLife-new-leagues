@@ -99,7 +99,18 @@ def parse_world(lines):
 
 def name_conf(name):
     u = name.upper()
-    if any(k in u for k in ("UEFA", "EURO", "EUROPA", "CHAMPIONS LEAGUE")):
+    if any(
+        k in u
+        for k in (
+            "UEFA",
+            "EURO",
+            "EUROPA",
+            "CHAMPIONS LEAGUE",
+            "EFL",
+            "CARABAO",
+            "SCOTTISH",
+        )
+    ):
         return 0
     if any(k in u for k in ("CONMEBOL", "LIBERTADORES", "SUDAMERICANA", "COPA AM")):
         return 1
