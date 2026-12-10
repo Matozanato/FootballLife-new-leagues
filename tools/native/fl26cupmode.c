@@ -40,7 +40,7 @@
 #define EVROW_MAX  4096
 
 typedef struct { uint32_t parent, pad; uint32_t* ids; uint32_t count, pad2; } group_row;
-typedef struct { unsigned master, ko, like_master, like_ko, groups; } cup_t;
+typedef struct { unsigned master, ko, like_master, like_ko, groups, cid; } cup_t;
 
 static char g_dir[MAX_PATH];
 
@@ -67,7 +67,8 @@ static int read_cups(cup_t* out)
   int n = 0;
   while (n < MAX_CUPS && fgets(line, sizeof line, f)) {
     cup_t c;
-    if (sscanf(line, " cup %u %u %u %u %u", &c.master, &c.ko, &c.like_master, &c.like_ko, &c.groups) != 5)
+    c.cid = 0;
+    if (sscanf(line, " cup %u %u %u %u %u %u", &c.master, &c.ko, &c.like_master, &c.like_ko, &c.groups, &c.cid) < 5)
       continue;
     if (!c.master || !c.ko || c.groups < 1 || c.groups > MAX_GROUPS || c.ko > 0xfffe ||
         c.master + 1024u * c.groups > 0xfffe) {
@@ -288,6 +289,8 @@ static int g_ncups;
 static uintptr_t g_base;
 static uint32_t g_held[MAX_CUPS][TEAM_MAX];
 static int g_nheld[MAX_CUPS];
+static uint32_t g_grp[MAX_CUPS][MAX_GROUPS][TEAM_MAX];
+static int g_ngrp[MAX_CUPS][MAX_GROUPS];
 
 static unsigned char* find_reg(unsigned char* session, unsigned id)
 {
@@ -315,7 +318,7 @@ static uint32_t user_team(void)
 #define SETUP_ROWS   0x120u
 #define SETUP_ROW    0xc4u
 
-static unsigned char* setup_row(unsigned id)
+static unsigned char* setup_row(unsigned id, int say)
 {
   const unsigned char* ins = (const unsigned char*)(g_base + SETUP_LEA);
   if (ins[0] != 0x49 || ins[1] != 0x8d || ins[2] != 0x8f) return NULL;
@@ -336,7 +339,7 @@ static unsigned char* setup_row(unsigned id)
       q += (size_t)snprintf(line + q, sizeof line - q, " %u:%d", *(uint16_t*)r, n);
     if (*(uint16_t*)r == id) hit = r;
   }
-  logf_("draw: picked-club rows (regulation:clubs):%s", q ? line : " none");
+  if (say) logf_("draw: picked-club rows (regulation:clubs):%s", q ? line : " none");
   return hit;
 }
 
@@ -353,7 +356,16 @@ static void on_assign(unsigned char* session)
       if (t != empty) g_held[i][g_nheld[i]++] = t;
     }
     logf_("draw: cup %u holds %d entries", g_cups[i].master, g_nheld[i]);
-    unsigned char* row = setup_row(g_cups[i].master);
+    for (unsigned g = 0; g < g_cups[i].groups; g++) {
+      g_ngrp[i][g] = 0;
+      unsigned char* gr = setup_row(g_cups[i].master + 1024 * (g + 1), 0);
+      if (!gr) continue;
+      for (int k = 0; k < TEAM_MAX; k++) {
+        uint32_t t = *(uint32_t*)(gr + 4 + 4 * k) & 0xffffc000u;
+        if (t != empty) g_grp[i][g][g_ngrp[i][g]++] = t;
+      }
+    }
+    unsigned char* row = setup_row(g_cups[i].master, 1);
     if (!row) { logf_("draw: cup %u has no row in the picked clubs", g_cups[i].master); continue; }
     uint32_t picked[TEAM_MAX];
     int np = 0;
@@ -393,7 +405,6 @@ static void on_start(unsigned char* session)
   for (int i = 0; i < g_ncups; i++) {
     const cup_t* c = &g_cups[i];
     unsigned groups = c->groups, n = (unsigned)g_nheld[i];
-    if (n < 2 * groups) continue;
     unsigned char* reg[MAX_GROUPS];
     int ready = 1;
     for (unsigned g = 0; g < groups; g++) {
@@ -401,6 +412,25 @@ static void on_start(unsigned char* session)
       if (!reg[g] || slots_of(reg[g])) ready = 0;
     }
     if (!ready) continue;
+    int drawn = 1;
+    for (unsigned g = 0; g < groups; g++) drawn &= g_ngrp[i][g] > 0 && g_ngrp[i][g] == g_ngrp[i][0];
+    if (drawn) {
+      unsigned gper = (unsigned)g_ngrp[i][0];
+      for (unsigned g = 0; g < groups; g++) {
+        uint16_t* sl = (uint16_t*)(reg[g] + SLOTS_OFF);
+        *sl = (uint16_t)((*sl & ~0x7fu) | gper);
+        char line[256];
+        size_t q = 0;
+        for (unsigned s2 = 0; s2 < gper; s2++) {
+          uint32_t v = g_grp[i][g][s2] | (g * gper + s2);
+          *(uint32_t*)(reg[g] + TEAMS_OFF + 4 * s2) = v;
+          q += (size_t)snprintf(line + q, sizeof line - q, " %u", v >> 14);
+        }
+        logf_("draw: cup %u group %u (the game's draw):%s", c->master, g + 1, line);
+      }
+      continue;
+    }
+    if (n < 2 * groups) continue;
     unsigned per = n / groups;
     if (per * groups > TEAM_MAX) per = TEAM_MAX / groups;
     n = per * groups;
@@ -432,6 +462,77 @@ static void on_start(unsigned char* session)
       logf_("draw: cup %u group %u:%s", c->master, g + 1, line);
     }
   }
+}
+
+/* The flow after Select Team: Compe/CompeTypeCheck (0x1412efef0) switches on the cup's id, 1..91
+ * only: "group" opens Compe/CompeGroupings (the draw, and its Change screen), "knockout" the
+ * bracket, anything else "proceed", straight to the hub, so a cup of ours was never drawn, its
+ * groups had no slots and the user's club never got in. Here the id is swapped, for that switch
+ * only, for the id of the cup it was cloned from (Libertadores 9 -> 5 ...):
+ *   1412eff47  8b 8f disp32        mov ecx, [rdi + cid]   (disp as fl26caps left it)
+ *   1412eff4d  ff c9               dec ecx
+ *   1412eff4f  83 f9 5a            cmp ecx, 0x5a
+ *   1412eff52  0f 87 92 00 00 00   ja 0x1412effea          ("proceed") */
+#define TYPE_RVA     0x12eff4du
+#define TYPE_LEN     11
+#define TYPE_CASES   0x12eff58u
+#define TYPE_PROCEED 0x12effeau
+
+static unsigned like_cid(unsigned like_master)
+{
+  static const unsigned short m[][2] = { {3, 2}, {5, 3}, {9, 5}, {15, 8}, {34, 27}, {41, 33}, {104, 34},
+                                         {44, 35}, {46, 36}, {47, 37} };
+  for (unsigned i = 0; i < sizeof m / sizeof m[0]; i++) if (m[i][0] == like_master) return m[i][1];
+  return 0;
+}
+
+static unsigned __stdcall type_cid(unsigned cid)
+{
+  static unsigned said;
+  for (int i = 0; i < g_ncups; i++)
+    if (g_cups[i].cid == cid && like_cid(g_cups[i].like_master)) {
+      if (said != cid) logf_("draw: cup %u (cid %u) goes to the draw screen as cid %u", g_cups[i].master, cid,
+                             like_cid(g_cups[i].like_master));
+      said = cid;
+      return like_cid(g_cups[i].like_master);
+    }
+  return cid;
+}
+
+static int put_type(unsigned char* stub)
+{
+  static const unsigned char want[TYPE_LEN] = { 0xff, 0xc9, 0x83, 0xf9, 0x5a, 0x0f, 0x87, 0x92, 0x00, 0x00, 0x00 };
+  unsigned char* site = (unsigned char*)(g_base + TYPE_RVA);
+  if (memcmp(site, want, TYPE_LEN) != 0) return 1;
+  static const unsigned char save[] = { 0x50, 0x51, 0x52, 0x41, 0x50, 0x41, 0x51, 0x41, 0x52, 0x41, 0x53,
+                                        0x48, 0x83, 0xec, 0x28 };
+  static const unsigned char restore[] = { 0x48, 0x83, 0xc4, 0x28, 0x41, 0x5b, 0x41, 0x5a, 0x41, 0x59,
+                                           0x41, 0x58, 0x5a, 0x59, 0x89, 0xc1, 0x58 };
+  size_t n = 0;
+  memcpy(stub + n, save, sizeof save); n += sizeof save;
+  stub[n++] = 0xff; stub[n++] = 0x15;
+  size_t call_disp = n; n += 4;
+  memcpy(stub + n, restore, sizeof restore); n += sizeof restore;
+  stub[n++] = 0xff; stub[n++] = 0xc9;
+  stub[n++] = 0x83; stub[n++] = 0xf9; stub[n++] = 0x5a;
+  stub[n++] = 0x77; stub[n++] = 14;
+  stub[n++] = 0xff; stub[n++] = 0x25; memset(stub + n, 0, 4); n += 4;
+  uint64_t cases = g_base + TYPE_CASES; memcpy(stub + n, &cases, 8); n += 8;
+  stub[n++] = 0xff; stub[n++] = 0x25; memset(stub + n, 0, 4); n += 4;
+  uint64_t proceed = g_base + TYPE_PROCEED; memcpy(stub + n, &proceed, 8); n += 8;
+  int32_t disp = (int32_t)((stub + n) - (stub + call_disp + 4));
+  memcpy(stub + call_disp, &disp, 4);
+  uint64_t fn = (uint64_t)(uintptr_t)type_cid; memcpy(stub + n, &fn, 8); n += 8;
+  FlushInstructionCache(GetCurrentProcess(), stub, n);
+  DWORD old;
+  if (!VirtualProtect(site, TYPE_LEN, PAGE_EXECUTE_READWRITE, &old)) return 2;
+  int32_t rel = (int32_t)(stub - (site + 5));
+  site[0] = 0xe9;
+  memcpy(site + 1, &rel, 4);
+  for (int i = 5; i < TYPE_LEN; i++) site[i] = 0x90;
+  VirtualProtect(site, TYPE_LEN, old, &old);
+  FlushInstructionCache(GetCurrentProcess(), site, TYPE_LEN);
+  return 0;
 }
 
 typedef struct { uint32_t rva; const char* head; int len; void* fn; const char* name; } hook_t;
@@ -486,6 +587,11 @@ static void install_draw(uintptr_t base)
   for (size_t i = 0; i < sizeof HOOKS / sizeof HOOKS[0]; i++)
     if (put_hook(page + i * 0x80, &HOOKS[i])) { bad++; logf_("draw: %s at %#x is not as expected", HOOKS[i].name, HOOKS[i].rva); }
   if (!bad) logf_("draw: installed for %d cup(s)", g_ncups);
+  int typed = 0;
+  for (int i = 0; i < g_ncups; i++) typed += g_cups[i].cid && like_cid(g_cups[i].like_master);
+  if (!typed) logf_("draw: no cup line names its cid; the draw screen stays the game's");
+  else if (put_type(page + 0x200)) logf_("draw: the type check at %#x is not as expected; no draw screen", TYPE_RVA);
+  else logf_("draw: %d cup(s) open the draw screen", typed);
 }
 
 __declspec(dllexport) int fl26_cupmode_install(const char* dir)

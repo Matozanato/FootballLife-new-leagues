@@ -186,3 +186,49 @@ toma el nombre de la propia regulación.
 
 `tools/test_cupmode.py` comprueba las 10 filas nuevas del calendario y las fichas sin etiquetas,
 con y sin fl26comptab. Falta probarlo en el juego.
+
+## Cuarta ronda (10/12): el sorteo, su edición y por qué la copa se repetía
+
+### Flujo de pantallas del Modo Copa
+
+Los nombres de página están en `.rdata` y se registran en `.data` con `{fábrica, clase, nombre, 1, 0}`:
+
+| Página | Fábrica | Clase |
+|---|---|---|
+| `Compe/CompeTeamSel` | `0x140adef10` | `CreateStartupTeamSelectMulti` |
+| `Compe/CompeGroupings` | `0x140b2f500` | `ModeGroupLeagueBase::CreateGroupLeague` (sorteo de grupos) |
+| `Compe/CompeTeamSelGroupingsChange` | `0x140addff0` | `CreateCompeChangeGLTeamSelect` (editar el sorteo) |
+| `Compe/CompeKnockout` | `0x140b33250` | `MenuModeTournamentBase::CreateObject` (cuadro de eliminatoria) |
+| `Compe/CompeTeamSelTournamentChange` | `0x140ade000` | `CreateCompeChangeKOTeamSelect` |
+| `Compe/CompeTypeCheck` | `0x1412efee0` | `ProcessCompeTypeCheck` (nodo de decisión) |
+
+### El nodo que decide (0x1412efef0)
+
+Tras elegir equipo, `ProcessCompeTypeCheck` hace `switch (cid)` solo para 1..91 y devuelve una
+etiqueta a `0x141311980`:
+
+- **"group"** (pantalla de grupos): 2, 3, 5, 6, 8, 27, 33, 34, 35, 48, 91; la 37 según `+0xaa0`.
+- **"knockout"**: 1, 15–20, 24, 36, 42–44, 49.
+- **"proceed"** (directo al hub, sin sorteo): todo lo demás, incluida la Sudamericana (1807).
+
+Consecuencia: la copa nunca pasaba por el sorteo. Los grupos llegaban con 0 plazas, la tabla de
+clubes elegidos (lea en `0x14126bf97`, +0x120: 32 filas de 0xc4 `{u16 reg, u32 club[48] en +4}`)
+quedaba vacía y el club del usuario no entraba. Los partidos de los grupos sí se generaban
+(sondas en `0x1413f36c0` / `0x1413f29e0` / `0x1413f4430`: 6 jornadas, 4 clubes), pero sin partido
+del usuario el avance simulaba la temporada entera y empezaba otra (137–160 veces).
+
+Otras lecturas del cid (40 funciones): la mayoría solo compara con 86 o 37. `0x1412f0a60` fija el
+número de clubes (`+0xab0`) con un caso para cada copa nativa y, por defecto (cueva de FL27 en
+`0x1426da590`), las plazas de la regulación; `0x14150c3c0` (cid → regulación) y `0x14150c930`
+(fuentes de los bombos; switch por regulación) caen en el caso genérico con nuestros ids.
+
+### Parche (fl26cupmode)
+
+- La línea `cup` admite un sexto campo, el cid. Con él, en `0x1412eff4d` (`dec ecx; cmp ecx,0x5a;
+  ja`) el cid se cambia, solo para ese switch, por el de la copa plantilla (Libertadores 9 → 5,
+  Champions 3 → 2, Europa 5 → 3, AFC 15 → 8, Mundial 34 → 27, EURO 41 → 33, Copa América 104 → 34,
+  Asiática 44 → 35, Africana 46 → 36, personalizada 47 → 37).
+- Al empezar (`0x14126f000`), si los grupos siguen sin plazas pero la tabla de elegidos trae sus
+  filas, se copian en ese orden (el sorteo del juego o lo editado). El sorteo propio queda como
+  último recurso.
+- Pruebas: `t_type.py` (switch), `t_draw2.py` / `t_draw.py` (sorteo), `tools/test_cupmode.py`.
