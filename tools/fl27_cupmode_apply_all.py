@@ -53,6 +53,11 @@ YOUTH = re.compile(
 )
 
 
+# a knockout cup of ours copied from a shipped knockout cup of the list instead of the Africana (46):
+# fl26cupmode gives it that cup's rounds and dates it as that cup from the Cup mode hub (the Carabao Cup,
+# cid 4074, from the FA Cup, reg 23)
+KO_TEMPLATE = {4074: 23}
+
 def parse_world(lines):
     leagues, by_reg, inv_cup, ccup = {}, {}, {}, {}
     for l in lines:
@@ -295,7 +300,8 @@ def main():
             if master > 0xFFFE or ko > 0xFFFE:
                 skipped.append((cid, name, "reg overflow"))
                 continue
-            cup_lines.append("cup %d %d 46 46 0 %d" % (master, ko, cid))
+            tpl = KO_TEMPLATE.get(cid, 46)
+            cup_lines.append("cup %d %d %d %d 0 %d" % (master, ko, tpl, tpl, cid))
             if cid not in NATIONS_CID:
                 conf = confs.get(cid, 0)
                 conf_lines[cid] = "%d %d %s" % (
@@ -312,7 +318,8 @@ def main():
             if reg > 0xFFFE:
                 skipped.append((cid, name, "reg overflow"))
                 continue
-            cup_lines.append("cup %d %d 46 46 0 %d" % (reg, reg, cid))
+            tpl = KO_TEMPLATE.get(cid, 46)
+            cup_lines.append("cup %d %d %d %d 0 %d" % (reg, reg, tpl, tpl, cid))
             if cid not in NATIONS_CID:
                 conf = confs.get(cid, 0)
                 conf_lines[cid] = "%d %d %s" % (

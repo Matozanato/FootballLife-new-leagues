@@ -201,7 +201,13 @@ __declspec(dllexport) int fl26_cupmode_install_at(uintptr_t base, const char* di
     unsigned tgroups = 0, tfirst = 0;
     for (int g = 0; g < GROUP_N; g++)
       if (groups[g].parent == c->like_master) { tgroups = groups[g].count; tfirst = groups[g].ids[0]; }
-    if (!tm || !tk || !tm[PLAY_OFF] || !tk[PLAY_OFF] || tgroups != c->groups) {
+    /* a knockout cup of ours copied from a shipped knockout cup of this list (the Carabao Cup from the FA
+       Cup): the template's rounds, which have no Cup mode flag of their own (the list's line sets it) */
+    int ko_tpl = 0;
+    for (int j = 0; j < ncups && c->groups == 0 && c->master > 177; j++)
+      ko_tpl |= cups[j].groups == 0 && cups[j].master == c->like_master && c->like_master == c->like_ko &&
+                c->like_master <= 175;
+    if (!tm || !tk || (!ko_tpl && (!tm[PLAY_OFF] || !tk[PLAY_OFF])) || tgroups != c->groups) {
       logf_("cup %u skipped: template %u/%u is not a playable cup with %u groups",
             c->master, c->like_master, c->like_ko, c->groups);
       continue;
@@ -219,7 +225,7 @@ __declspec(dllexport) int fl26_cupmode_install_at(uintptr_t base, const char* di
     /* a shipped knockout cup starts on the Libertadores knockout's event (2, the calendar year from
        1 January, the Cup mode hub): its own (event 0, a season from 1 July) put its August-May days
        in the year before the hub, and the Africana's (12) is a fixed 2019 tournament */
-    const unsigned char* eko = native_ko ? find_event(events, en0, 10) : NULL;
+    const unsigned char* eko = native_ko || ko_tpl ? find_event(events, en0, 10) : NULL;
     for (int p = 0; p < 2; p++) {          /* a row the table already has for that id is replaced */
       unsigned char* row = (unsigned char*)find_phase(np, pn, ours[p]);
       if (native_ko) {   /* shipped knockout cup: its own row (rounds, team count) is right, only the Cup-mode flag is missing */
@@ -229,6 +235,7 @@ __declspec(dllexport) int fl26_cupmode_install_at(uintptr_t base, const char* di
       if (!row) row = np + pn++ * PHASE_SZ;
       memcpy(row, like[p], PHASE_SZ);
       *(uint16_t*)row = (uint16_t)ours[p];
+      if (ko_tpl) row[PLAY_OFF] = 1;
       /* the template's name label and League Info lines would show its name and text: without
          them the screens take the cup's own name from its regulation (fl26comptab does the same) */
       memset(row + NAME_OFF, 0xff, 8);
@@ -251,7 +258,8 @@ __declspec(dllexport) int fl26_cupmode_install_at(uintptr_t base, const char* di
     }
     ids += c->groups;
     added++;
-    logf_("cup %u/%u added, cloned from %u/%u (%u groups)", c->master, c->ko, c->like_master, c->like_ko, c->groups);
+    logf_("cup %u/%u added, cloned from %u/%u (%u groups)%s", c->master, c->ko, c->like_master, c->like_ko, c->groups,
+          ko_tpl ? ", a shipped knockout's rounds, dated as it from the Cup mode hub" : "");
   }
   if (!added) { VirtualFree(block, 0, MEM_RELEASE); return 5; }
 
@@ -627,18 +635,35 @@ static unsigned like_cid(unsigned like_master)
   return 0;
 }
 
+/* the template whose draw screen a cup opens: its own, or, for a cup copied from a cup of the list (the
+   Carabao Cup from the FA Cup), that cup's (the FA Cup's: the Africana's, cid 36) */
+static unsigned like_screen(const cup_t* c)
+{
+  unsigned like = c->like_master;
+  for (int hop = 0; hop < 2 && !like_cid(like); hop++) {
+    int j = 0;
+    while (j < g_ncups && g_cups[j].master != like) j++;
+    if (j == g_ncups || g_cups[j].like_master == like) break;
+    like = g_cups[j].like_master;
+  }
+  return like_cid(like);
+}
+
 static unsigned __stdcall type_cid(unsigned cid)
 {
   static unsigned said;
-  for (int i = 0; i < g_ncups; i++)
-    if (g_cups[i].cid == cid && like_cid(g_cups[i].like_master)) {
-      if (said != cid) logf_("draw: cup %u (cid %u) goes to the draw screen as cid %u", g_cups[i].master, cid,
-                             like_cid(g_cups[i].like_master));
+  for (int i = 0; i < g_ncups; i++) {
+    unsigned to = g_cups[i].cid == cid ? like_screen(&g_cups[i]) : 0;
+    if (to) {
+      if (said != cid) logf_("draw: cup %u (cid %u) goes to the draw screen as cid %u", g_cups[i].master, cid, to);
       said = cid;
-      return like_cid(g_cups[i].like_master);
+      return to;
     }
+  }
   return cid;
 }
+
+__declspec(dllexport) unsigned fl26_cupmode_type_cid(unsigned cid) { return type_cid(cid); }
 
 static int put_type(unsigned char* stub)
 {
@@ -913,6 +938,17 @@ static int ko_native(unsigned id)
   return 0;
 }
 
+/* a knockout cup of ours (above the switch's 175) copied from a shipped knockout cup of the list: the
+   template's reg, else 0 */
+static unsigned ko_like(unsigned id)
+{
+  if (id <= DSW_TOP) return 0;
+  for (int i = 0; i < g_ncups; i++)
+    if (g_cups[i].groups == 0 && g_cups[i].master == id && g_cups[i].like_master == g_cups[i].like_ko &&
+        ko_native(g_cups[i].like_master)) return g_cups[i].like_master;
+  return 0;
+}
+
 /* lays n records (12 bytes, the day first) from KO_FIRST: the order and the gaps of the shipped days,
    a gap cut to KO_GAP; returns the last day */
 static unsigned ko_lay(unsigned char* r, size_t n)
@@ -948,7 +984,7 @@ static unsigned ko_lay(unsigned char* r, size_t n)
 __declspec(dllexport) void fl26_cupmode_ko_dates(uint64_t reg, unsigned char* vec, uint64_t before)
 {
   unsigned id = (unsigned)(reg & 0xffff);
-  if (!vec || id > DSW_TOP || !cup_mode() || !ko_native(id)) return;
+  if (!vec || !cup_mode() || !(ko_native(id) || ko_like(id))) return;
   unsigned char* b = *(unsigned char**)vec;
   unsigned char* e = *(unsigned char**)(vec + 8);
   if (!b || e <= b) return;
@@ -957,8 +993,9 @@ __declspec(dllexport) void fl26_cupmode_ko_dates(uint64_t reg, unsigned char* ve
   unsigned char* r = b + 12 * n0;
   uint32_t d0 = *(uint32_t*)r, dl = *(uint32_t*)(r + 12 * (n - n0 - 1));
   unsigned last = ko_lay(r, n - n0);
-  if (g_dsaid[id] < 2) {
-    g_dsaid[id]++;
+  static int said_like;
+  if (id <= DSW_TOP ? g_dsaid[id] < 2 : said_like < 4) {
+    if (id <= DSW_TOP) g_dsaid[id]++; else said_like++;
     logf_("dates: reg %u in Cup mode, %u record(s) from day %u (last %u) laid on days %u..%u", id,
           (unsigned)(n - n0), d0, dl, KO_FIRST, last);
   }
@@ -983,10 +1020,69 @@ static unsigned char* date_stub(unsigned char* at, uintptr_t fn)
   return at + ((n + 15) & ~(size_t)15);
 }
 
+/* A cup of ours is above the switch's last case (175): 0x14157f84b `ja 0x14158013b` sends it to the
+ * default, which adds no record, so a knockout cup of ours had no date and no match in Cup mode. The
+ * jump goes to a stub that asks ko_like_stub: in Cup mode, for a cup copied from a shipped knockout of
+ * the list (the Carabao Cup from the FA Cup), the stub of the template's function, which the stub then
+ * enters as the template's case does (r8 = rbp + 0x20, rdx = the vector, cx = the cup's own reg: the
+ * function reads the cup's own regulation record for its legs) -- its records are laid from the hub as
+ * the template's are. Anything else goes on to the default. */
+#define DSW_DEFAULT_JA  0x157f84bu
+#define DSW_DEFAULT     0x158013bu
+static uintptr_t g_kfn[KO_MAXFN], g_kcase[KO_MAXFN];
+static unsigned char* g_kstub[KO_MAXFN];
+static int g_nkfn, g_nkcase;
+
+static uintptr_t case_of(unsigned id)
+{
+  unsigned char k = *(const unsigned char*)(g_base + DSW_IDX + id - 1);
+  return g_base + (uintptr_t)(intptr_t)*(const int32_t*)(g_base + DSW_JMP + 4u * k);
+}
+
+__declspec(dllexport) uintptr_t fl26_cupmode_ko_like_stub(uint64_t reg)
+{
+  unsigned id = (unsigned)(reg & 0xffff), like = ko_like(id);
+  if (!like || !cup_mode()) return 0;
+  uintptr_t t = case_of(like);
+  for (int i = 0; i < g_nkcase; i++)
+    if (g_kcase[i] == t) return t + 22 + (uintptr_t)(intptr_t)*(const int32_t*)(t + 18);
+  return 0;
+}
+
+static int put_default(uintptr_t base, unsigned char* at)
+{
+  unsigned char* site = (unsigned char*)(base + DSW_DEFAULT_JA);
+  if (site[0] != 0x0f || site[1] != 0x87) return 1;
+  if ((uintptr_t)(site + 6) + (uintptr_t)(intptr_t)*(const int32_t*)(site + 2) != base + DSW_DEFAULT) return 2;
+  static const unsigned char a[] = { 0x48, 0x83, 0xec, 0x30, 0x48, 0x89, 0x44, 0x24, 0x28, 0x89, 0xf9, 0x48, 0xb8 };
+  static const unsigned char b[] = { 0xff, 0xd0, 0x49, 0x89, 0xc3, 0x48, 0x8b, 0x44, 0x24, 0x28, 0x48, 0x83, 0xc4, 0x30,
+                                     0x4d, 0x85, 0xdb, 0x74, 0x14,
+                                     0x4c, 0x8d, 0x45, 0x20, 0x48, 0x8b, 0xd3, 0x0f, 0xb7, 0xcf, 0x48, 0x83, 0xc4, 0x20,
+                                     0x5f, 0x5b, 0x5d, 0x41, 0xff, 0xe3,
+                                     0xff, 0x25, 0x00, 0x00, 0x00, 0x00 };
+  uint64_t f = (uint64_t)(uintptr_t)fl26_cupmode_ko_like_stub, d = (uint64_t)(base + DSW_DEFAULT);
+  size_t n = 0;
+  memcpy(at + n, a, sizeof a); n += sizeof a;
+  memcpy(at + n, &f, 8); n += 8;
+  memcpy(at + n, b, sizeof b); n += sizeof b;
+  memcpy(at + n, &d, 8); n += 8;
+  FlushInstructionCache(GetCurrentProcess(), at, n);
+  int64_t rel = (int64_t)(intptr_t)at - (int64_t)(intptr_t)(site + 6);
+  if (rel > 0x7fffffffLL || rel < -0x80000000LL) return 3;
+  DWORD old;
+  if (!VirtualProtect(site, 6, PAGE_EXECUTE_READWRITE, &old)) return 4;
+  int32_t r32 = (int32_t)rel;
+  memcpy(site + 2, &r32, 4);
+  VirtualProtect(site, 6, old, &old);
+  FlushInstructionCache(GetCurrentProcess(), site, 6);
+  return 0;
+}
+
 static void install_dates(uintptr_t base, unsigned char* page, size_t cap)
 {
-  uintptr_t fns[KO_MAXFN], cases[KO_MAXFN];
-  unsigned char* stubs[KO_MAXFN];
+  uintptr_t* fns = g_kfn;
+  uintptr_t* cases = g_kcase;
+  unsigned char** stubs = g_kstub;
   int nf = 0, nc = 0, bad = 0;
   unsigned char* next = page;
   for (int i = 0; i < g_ncups; i++) {
@@ -998,6 +1094,7 @@ static void install_dates(uintptr_t base, unsigned char* page, size_t cap)
     int seen = 0;
     for (int j = 0; j < nc; j++) seen |= cases[j] == t;
     if (seen) continue;
+    if (nc == KO_MAXFN) break;
     if (memcmp(code, CASE_HEAD, sizeof CASE_HEAD) || code[17] != 0xe9) {
       logf_("dates: reg %u's case at %#llx is not as expected; its dates stay the game's", id,
             (unsigned long long)(t - base));
@@ -1024,8 +1121,16 @@ static void install_dates(uintptr_t base, unsigned char* page, size_t cap)
     FlushInstructionCache(GetCurrentProcess(), (void*)t, 22);
     cases[nc++] = t;
   }
+  g_nkfn = nf;
+  g_nkcase = nc;
   logf_("dates: %d case(s) of the date switch, %d function(s), laid from day %u in Cup mode%s", nc, nf, KO_FIRST,
         bad ? " (some cases left as they were)" : "");
+  int nlike = 0;
+  for (int i = 0; i < g_ncups; i++) nlike += ko_like(g_cups[i].master) != 0;
+  if (!nlike) return;
+  int e = (size_t)(next - page) + 0x60 > cap ? 5 : put_default(base, next);
+  if (e) logf_("dates: the switch's default at %#x is not as expected (%d); %d cup(s) of ours stay undated", DSW_DEFAULT_JA, e, nlike);
+  else logf_("dates: %d knockout cup(s) of ours dated as the shipped cup they copy, in Cup mode", nlike);
 }
 
 typedef struct { uint32_t rva; const char* head; int len; void* fn; const char* name; } hook_t;
@@ -1082,7 +1187,7 @@ static void install_draw(uintptr_t base)
   if (!bad) logf_("draw: installed for %d cup(s)", g_ncups);
   install_dates(base, page + 0x400, 0xc00);
   int typed = 0;
-  for (int i = 0; i < g_ncups; i++) typed += g_cups[i].cid && like_cid(g_cups[i].like_master);
+  for (int i = 0; i < g_ncups; i++) typed += g_cups[i].cid && like_screen(&g_cups[i]);
   if (!typed) logf_("draw: no cup line names its cid; the draw screen stays the game's");
   else if (put_type(page + 0x200)) logf_("draw: the type check at %#x is not as expected; no draw screen", TYPE_RVA);
   else logf_("draw: %d cup(s) open the draw screen", typed);

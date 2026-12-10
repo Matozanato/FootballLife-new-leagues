@@ -10507,6 +10507,8 @@ static int kc_cup_mode(void)
   void* m = ((void* (*)(void))(uintptr_t)(g_base + KC_MODE_RVA))();
   return m && ((int (*)(void*))(uintptr_t)(g_base + KC_MODE_ID_RVA))(m) == 7;
 }
+/* the kcup is live: its line taken, and not in Cup mode (its screens, names and pages are the Master League's) */
+static int kc_on(void) { return g_kc.on && !kc_cup_mode(); }
 /* the round record of (R, kind), or 0 */
 static unsigned char* kc_rnd(uint8_t kind) { return ko_round(g_kc.reg, kind); }
 /* the season (August-May: the year it starts) of day d of calendar year y */
@@ -12477,7 +12479,7 @@ uint64_t phkind_handler(uint32_t* comp, uint64_t kind)
   if (!comp) return r;
   /* kcup (13/11): its competition's grouped phase (Fase inicial) and, for the Knockout page only,
      its knockout phase are the one regulation */
-  if (g_kc.on && g_kc.reg &&
+  if (kc_on() && g_kc.reg &&
       ((kind == 0 && (ra == g_base + PAGE_GRP_RA || ra == g_base + LIBQ_PAGE_LIST_RA)) || (kind == 3 && ra == g_base + KCPG_KO_RA)) && kc_is_comp(*comp)) {
     static int said_kc = 0;
     if ((uint16_t)r != g_kc.reg && said_kc++ < 8)
@@ -13037,7 +13039,7 @@ static uint32_t kc_comp(void)
 /* competition c is the kcup's: its record says so, or its active regulation is the kcup's */
 static int kc_is_comp(uint32_t c)
 {
-  if (!g_kc.on || !g_kc.reg) return 0;
+  if (!kc_on() || !g_kc.reg) return 0;
   uint32_t mine = kc_comp();
   int yes = c == mine;
   if (!yes) {
@@ -13108,17 +13110,17 @@ uint64_t kct_handler(void* out, void* info, uint64_t a3, uint64_t a4, uint64_t a
 {
   uint64_t r = ((kct_fn)(uintptr_t)g_tramp_kct)(out, info, a3, a4, a5, a6);
   /* the first rounds' kinds read as group matchdays ("Fase de grupos - Jornada 34"): the round's name */
-  if (g_kc.on && info && out && *(uint16_t*)info == g_kc.reg) {
+  if (kc_on() && info && out && *(uint16_t*)info == g_kc.reg) {
     uint32_t kind = *(const uint16_t*)((const unsigned char*)info + 4);
-    const char* nm = kind == 0x20 ? "Preliminar" : kind >= 0x21 && kind <= 0x24 ? "1\xc2\xaa fase"
-                   : kind >= 0x25 && kind <= 0x28 ? "2\xc2\xaa fase" : kind == 0x30 ? "3\xc2\xaa fase"
-                   : kind == 0x31 ? "Oitavas de final" : kind == 0x33 ? "Quartas de final"
+    const char* nm = kind == 0x20 ? "Preliminar" : kind >= 0x21 && kind <= 0x24 ? "Primera ronda"
+                   : kind >= 0x25 && kind <= 0x28 ? "Segunda ronda" : kind == 0x30 ? "Tercera ronda"
+                   : kind == 0x31 ? "Octavos de final" : kind == 0x33 ? "Cuartos de final"
                    : kind == 0x34 ? "Semifinal" : kind == 0x35 ? "Final" : 0;
     unsigned char* o = (unsigned char*)out;
     uint64_t cap = *(uint64_t*)(o + 0x18);
     size_t len = nm ? strlen(nm) : 0;
-    if (nm && len > cap && kind == 0x31) { nm = "Oitavas"; len = 7; }
-    if (nm && len > cap && kind == 0x33) { nm = "Quartas"; len = 7; }
+    if (nm && len > cap && kind == 0x31) { nm = "Octavos"; len = 7; }
+    if (nm && len > cap && kind == 0x33) { nm = "Cuartos"; len = 7; }
     if (nm && len <= cap) {
       char* d = cap >= 16 ? *(char**)o : (char*)o;
       memcpy(d, nm, len); d[len] = 0; *(uint64_t*)(o + 0x10) = len;
@@ -13153,7 +13155,7 @@ static void libq_tlist_handler(uint64_t phase, void* out)
     return;
   }
   g_kcpg.on = 0;
-  if (g_kc.on && !g_libq_tlist_only && (uint16_t)phase == g_kc.reg && out && kcpg_build(out) > 0)
+  if (kc_on() && !g_libq_tlist_only && (uint16_t)phase == g_kc.reg && out && kcpg_build(out) > 0)
     return;
 
   if (g_libq_tlist_only) {
@@ -16310,7 +16312,7 @@ uint64_t ci_menu2_handler(ci_vec_t* v, uint16_t* reg, uint64_t flag)
 {
   uint64_t r = ((cimenu2_fn)(uintptr_t)g_tramp_cimenu2)(v, reg, flag);
   g_kc_menu_live = 0;
-  if (g_kc.on && g_kc.reg && reg && *reg == g_kc.reg && v && v->b && v->e >= v->b) kc_menu(v);
+  if (kc_on() && g_kc.reg && reg && *reg == g_kc.reg && v && v->b && v->e >= v->b) kc_menu(v);
   return r;
 }
 uint64_t ci_menu_handler(ci_vec_t* v, uint32_t* comp, uint64_t flag)
@@ -16328,7 +16330,7 @@ uint64_t ci_menu_handler(ci_vec_t* v, uint32_t* comp, uint64_t flag)
     return r;
   }
   if (!v->b) return r;
-  if (g_kc.on && g_kc.reg && kc_is_comp(*comp)) { kc_menu(v); return r; }
+  if (kc_on() && g_kc.reg && kc_is_comp(*comp)) { kc_menu(v); return r; }
   if (g_ca_pre && *comp!=CI_NO_COMP && *comp==ci_live_comp(g_ca_ko)) {
     unsigned char* a=get_rec(g_ca_ids[7]), *b=get_rec(g_ca_ids[8]);
     if (a && b && rec_count(a)==2 && rec_count(b)==2 &&
