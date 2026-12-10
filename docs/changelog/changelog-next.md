@@ -16,6 +16,14 @@ affected: it keeps the same set. (Thanks magronegro_)
 
 ## Fixed
 
+- **The new CONCACAF Champions Cup counts for the Club World Cup.** In a world with the new CONCACAF
+  Champions Cup (27 clubs, Round One and Round of 16), Cups > International > Club World Cup showed
+  CONCACAF 0 / 4 places, and the CONCACAF ranking in the game (Data > Ranking CWC) stayed empty after
+  its matches were played: the cup's matches gave no ranking points. Now the page shows 4 / 4, and the
+  Champions Cup's Round One and knockout give CONCACAF ranking points as the old CONCACAF cup did.
+  Build and install your world again to get it; a career goes on, and its ranking fills from the
+  matches played after that.
+
 - **The Leagues Cup is drawn on the GigaPack too.** On the GigaPack, MLS plays its clubs every 3-4
   days from mid August, so no August had three group days with 3 days' rest from the MLS matches
   around them, and the cup was never drawn ("Leagues Cup: no complete edition plan"). When 3 days do

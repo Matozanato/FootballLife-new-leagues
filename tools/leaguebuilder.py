@@ -2144,10 +2144,21 @@ def cwc_untick(recipe, key):
 CWC_BUILT_CONFEDS = (("CAF", 4, (6, 7)), ("CONCACAF", 4, (13,)), ("OFC", 1, (14,)))
 
 
+def integrated_champions_cup(pl):
+    """whether the plan has the integrated CONCACAF Champions Cup (format concacaf27, #172): it is
+    not one of the plan's ccups but concacaf_integration's champions_cup, made by build_concacaf
+    when its access is ready (B612, antonimus_ 10.12.2026: the Club World Cup page gave CONCACAF
+    0 of 4 places and the CONCACAF ranking stayed empty)"""
+    access = (pl.get("concacaf_integration") or {}).get("access") or {}
+    return bool((access.get("champions_cup") or {}).get("ready"))
+
+
 def cwc_short_confeds(pl):
     """[(confederation, places)] the Club World Cup gives that this plan has no continental cup
-    for (pl: a plan, its ccups)"""
+    for (pl: a plan, its ccups and the integrated CONCACAF Champions Cup)"""
     have = {c.get("number") for c in pl.get("ccups") or []}
+    if integrated_champions_cup(pl):
+        have.add(concacaf.TARGET)
     return [(name, n) for name, n, cups in CWC_BUILT_CONFEDS if not have & set(cups)]
 
 
@@ -2245,6 +2256,10 @@ def cwc_points_lines(pl, qlines):
         put(c.get("ko"), s)
         put(c.get("pre_reg"), s + "qr")
     ids = pl.get("cup_ids") or {}
+    if integrated_champions_cup(pl):        # B612: its knockout and Round One, as the generic cup's
+        import mkconcacaf
+        put((ids.get("ccup:" + concacaf.CODE) or {}).get("reg"), "")
+        put((ids.get("concacaf:" + mkconcacaf.HELPER_CODE) or {}).get("reg"), "qr")
     if pl.get("suda_first"):
         put(pl["suda_first"].get("reg"), "sqr")                       # the Sudamericana's first stage
         put((ids.get("conmebol:" + SPO_CODE) or {}).get("reg"), "sr")  # and its play-off

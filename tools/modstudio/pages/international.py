@@ -58,6 +58,14 @@ def allocation_projection(plan):
     return effective, transfers
 
 
+def checked_source(summary):
+    """the plan Check Competition Plan's summary (competition_catalog.plan_summary) stands for in
+    allocation_projection: its cups, and the integrated CONCACAF Champions Cup, which is not one
+    of them (B612)"""
+    return {"ccups": [{"number": number} for number in summary["cups"]],
+            "concacaf_integration": {"access": summary.get("concacaf_access") or {}}}
+
+
 def cwc_name(recipe):
     return ((recipe.get("edits") or {}).get("competitions") or {}).get(IC_CID, {}).get("name") or ""
 
@@ -380,7 +388,7 @@ class InternationalEditor(QWidget):
         built = self.plan if self.plan.get(CWC) else None
         plan = self._checked_plan
         if plan is not None:
-            source = {"ccups": [{"number": number} for number in plan["cups"]]}
+            source = checked_source(plan)
             scope = _("Checked configuration: effective / standard places")
         elif built:
             source = built
