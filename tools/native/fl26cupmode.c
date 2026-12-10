@@ -216,6 +216,10 @@ __declspec(dllexport) int fl26_cupmode_install_at(uintptr_t base, const char* di
     const unsigned ours[2] = { c->master, c->ko };
     const unsigned char* like[2] = { tm, tk };
     const int native_ko = c->groups == 0 && c->master <= 177 && c->ko <= 177;
+    /* a shipped knockout cup starts on the Libertadores knockout's event (2, the calendar year from
+       1 January, the Cup mode hub): its own (event 0, a season from 1 July) put its August-May days
+       in the year before the hub, and the Africana's (12) is a fixed 2019 tournament */
+    const unsigned char* eko = native_ko ? find_event(events, en0, 10) : NULL;
     for (int p = 0; p < 2; p++) {          /* a row the table already has for that id is replaced */
       unsigned char* row = (unsigned char*)find_phase(np, pn, ours[p]);
       if (native_ko) {   /* shipped knockout cup: its own row (rounds, team count) is right, only the Cup-mode flag is missing */
@@ -231,9 +235,9 @@ __declspec(dllexport) int fl26_cupmode_install_at(uintptr_t base, const char* di
       memset(row + INFO_OFF, 0xff, 8);
     }
     for (unsigned k = 0; k < c->groups; k++) ids[k] = c->master + 1024 * (k + 1);
-    for (unsigned k = 0; k < c->groups + 2; k++) {   /* native KO cups keep their phase row but take the template's event row: their own event (0) already started before the hub date, so the builder simulated the whole cup at build */
+    for (unsigned k = 0; k < c->groups + 2; k++) {   /* native KO cups keep their phase row, with event 2 (eko above) */
       unsigned id = k == 0 ? c->master : k == c->groups + 1 ? c->ko : ids[k - 1];
-      const unsigned char* like = k == 0 ? em : k == c->groups + 1 ? ek : eg;
+      const unsigned char* like = eko ? eko : k == 0 ? em : k == c->groups + 1 ? ek : eg;
       unsigned char* row = (unsigned char*)find_event(ne, en, id);
       if (!row) row = ne + en++ * EVENT_SZ;
       memcpy(row, like, EVENT_SZ);
@@ -882,6 +886,152 @@ static int put_potsrc(unsigned char* stub)
   return 0;
 }
 
+/* The dates of a shipped knockout cup in Cup mode. 0x14157f810 dates a regulation by its id: a
+ * switch (regs 1..0xaf: case byte at 0x1415802e8 + reg - 1, case RVA at 0x1415801ec + 4 * case)
+ * whose case for a cup tail-jumps to the cup's own date function:
+ *   4c 8d 45 20  48 8b d3  0f b7 cf  48 83 c4 20  5f 5b 5d  e9 rel32
+ * which appends {u32 day of the year, u32 round kind, u32 leg} records from a table: the Super Cup
+ * (7, 0x14298dee8) on day 222, the FA Cup (23..28, 53, 122, 123, 125: 0x14298e950) from day 251 to
+ * 135 of the next year. The Cup mode season is the calendar year from 1 January, so those days fell
+ * before the hub and the season build played them: runner-up of the Super Cup, out in the second
+ * round of the FA Cup, never a match of the user's. The jump of each such case goes to a stub that
+ * runs the cup's function and then, in Cup mode only, lays the records it added from day 62 (4 March,
+ * the Sudamericana's first day), in their order (a day before the first is in the next year), the
+ * gaps kept but cut to a week. fl26swiss hooks the entry of 0x14157f810 and reaches the switch
+ * through its trampoline, so the case still runs; any other mode gets the game's own records. */
+#define DSW_IDX    0x15802e8u
+#define DSW_JMP    0x15801ecu
+#define DSW_TOP    0xafu
+#define KO_FIRST   62u
+#define KO_GAP     7u
+#define KO_MAXREC  64
+#define KO_MAXFN   32
+static const unsigned char CASE_HEAD[17] = { 0x4c, 0x8d, 0x45, 0x20, 0x48, 0x8b, 0xd3, 0x0f, 0xb7, 0xcf,
+                                             0x48, 0x83, 0xc4, 0x20, 0x5f, 0x5b, 0x5d };
+static unsigned char g_dsaid[DSW_TOP + 1];
+
+static int ko_native(unsigned id)
+{
+  for (int i = 0; i < g_ncups; i++)
+    if (g_cups[i].groups == 0 && g_cups[i].master == id && id <= DSW_TOP) return 1;
+  return 0;
+}
+
+/* lays n records (12 bytes, the day first) from KO_FIRST: the order and the gaps of the shipped days,
+   a gap cut to KO_GAP; returns the last day */
+static unsigned ko_lay(unsigned char* r, size_t n)
+{
+  uint32_t first = *(uint32_t*)r, rel[KO_MAXREC], uniq[KO_MAXREC], at[KO_MAXREC];
+  size_t nu = 0;
+  for (size_t i = 0; i < n; i++) {
+    uint32_t d = *(uint32_t*)(r + 12 * i);
+    rel[i] = d >= first ? d - first : d + 365 - first;
+    size_t k = 0;
+    while (k < nu && uniq[k] < rel[i]) k++;
+    if (k < nu && uniq[k] == rel[i]) continue;
+    memmove(uniq + k + 1, uniq + k, (nu - k) * sizeof uniq[0]);
+    uniq[k] = rel[i];
+    nu++;
+  }
+  at[0] = 0;
+  for (size_t k = 1; k < nu; k++) {
+    uint32_t gap = uniq[k] - uniq[k - 1];
+    at[k] = at[k - 1] + (gap > KO_GAP ? KO_GAP : gap);
+  }
+  unsigned last = KO_FIRST;
+  for (size_t i = 0; i < n; i++) {
+    size_t k = 0;
+    while (uniq[k] != rel[i]) k++;
+    *(uint32_t*)(r + 12 * i) = KO_FIRST + at[k];
+    if (KO_FIRST + at[k] > last) last = KO_FIRST + at[k];
+  }
+  return last;
+}
+
+/* the stub's second call: reg in cx, the vector {begin, end, ...}, its size in bytes before the call */
+__declspec(dllexport) void fl26_cupmode_ko_dates(uint64_t reg, unsigned char* vec, uint64_t before)
+{
+  unsigned id = (unsigned)(reg & 0xffff);
+  if (!vec || id > DSW_TOP || !cup_mode() || !ko_native(id)) return;
+  unsigned char* b = *(unsigned char**)vec;
+  unsigned char* e = *(unsigned char**)(vec + 8);
+  if (!b || e <= b) return;
+  size_t n = (size_t)(e - b) / 12, n0 = (size_t)before / 12;
+  if (n0 >= n || n - n0 > KO_MAXREC) return;
+  unsigned char* r = b + 12 * n0;
+  uint32_t d0 = *(uint32_t*)r, dl = *(uint32_t*)(r + 12 * (n - n0 - 1));
+  unsigned last = ko_lay(r, n - n0);
+  if (g_dsaid[id] < 2) {
+    g_dsaid[id]++;
+    logf_("dates: reg %u in Cup mode, %u record(s) from day %u (last %u) laid on days %u..%u", id,
+          (unsigned)(n - n0), d0, dl, KO_FIRST, last);
+  }
+}
+
+static unsigned char* date_stub(unsigned char* at, uintptr_t fn)
+{
+  static const unsigned char a[] = { 0x53, 0x56, 0x57, 0x48, 0x83, 0xec, 0x30, 0x89, 0xcb, 0x48, 0x89, 0xd6,
+                                     0x48, 0x8b, 0x7a, 0x08, 0x48, 0x2b, 0x3a, 0x48, 0xb8 };
+  static const unsigned char b[] = { 0xff, 0xd0, 0x48, 0x89, 0x44, 0x24, 0x20, 0x89, 0xd9, 0x48, 0x89, 0xf2,
+                                     0x49, 0x89, 0xf8, 0x48, 0xb8 };
+  static const unsigned char c[] = { 0xff, 0xd0, 0x48, 0x8b, 0x44, 0x24, 0x20, 0x48, 0x83, 0xc4, 0x30,
+                                     0x5f, 0x5e, 0x5b, 0xc3 };
+  uint64_t f = fn, g = (uint64_t)(uintptr_t)fl26_cupmode_ko_dates;
+  size_t n = 0;
+  memcpy(at + n, a, sizeof a); n += sizeof a;
+  memcpy(at + n, &f, 8); n += 8;
+  memcpy(at + n, b, sizeof b); n += sizeof b;
+  memcpy(at + n, &g, 8); n += 8;
+  memcpy(at + n, c, sizeof c); n += sizeof c;
+  FlushInstructionCache(GetCurrentProcess(), at, n);
+  return at + ((n + 15) & ~(size_t)15);
+}
+
+static void install_dates(uintptr_t base, unsigned char* page, size_t cap)
+{
+  uintptr_t fns[KO_MAXFN], cases[KO_MAXFN];
+  unsigned char* stubs[KO_MAXFN];
+  int nf = 0, nc = 0, bad = 0;
+  unsigned char* next = page;
+  for (int i = 0; i < g_ncups; i++) {
+    unsigned id = g_cups[i].master;
+    if (g_cups[i].groups || id < 1 || id > DSW_TOP) continue;
+    unsigned char k = *(const unsigned char*)(base + DSW_IDX + id - 1);
+    uintptr_t t = base + (uintptr_t)(intptr_t)*(const int32_t*)(base + DSW_JMP + 4u * k);
+    const unsigned char* code = (const unsigned char*)t;
+    int seen = 0;
+    for (int j = 0; j < nc; j++) seen |= cases[j] == t;
+    if (seen) continue;
+    if (memcmp(code, CASE_HEAD, sizeof CASE_HEAD) || code[17] != 0xe9) {
+      logf_("dates: reg %u's case at %#llx is not as expected; its dates stay the game's", id,
+            (unsigned long long)(t - base));
+      bad++;
+      continue;
+    }
+    uintptr_t fn = t + 22 + (uintptr_t)(intptr_t)*(const int32_t*)(code + 18);
+    int j = 0;
+    while (j < nf && fns[j] != fn) j++;
+    if (j == nf) {
+      if (nf == KO_MAXFN || (size_t)(next - page) + 0x60 > cap) break;
+      fns[nf] = fn;
+      stubs[nf] = next;
+      next = date_stub(next, fn);
+      nf++;
+    }
+    int64_t rel = (int64_t)(intptr_t)stubs[j] - (int64_t)(t + 22);
+    if (rel > 0x7fffffffLL || rel < -0x80000000LL) { bad++; continue; }
+    DWORD old;
+    if (!VirtualProtect((void*)(t + 18), 4, PAGE_EXECUTE_READWRITE, &old)) { bad++; continue; }
+    int32_t r32 = (int32_t)rel;
+    memcpy((void*)(t + 18), &r32, 4);
+    VirtualProtect((void*)(t + 18), 4, old, &old);
+    FlushInstructionCache(GetCurrentProcess(), (void*)t, 22);
+    cases[nc++] = t;
+  }
+  logf_("dates: %d case(s) of the date switch, %d function(s), laid from day %u in Cup mode%s", nc, nf, KO_FIRST,
+        bad ? " (some cases left as they were)" : "");
+}
+
 typedef struct { uint32_t rva; const char* head; int len; void* fn; const char* name; } hook_t;
 
 static const hook_t HOOKS[] = {
@@ -934,6 +1084,7 @@ static void install_draw(uintptr_t base)
   for (size_t i = 0; i < sizeof HOOKS / sizeof HOOKS[0]; i++)
     if (put_hook(page + i * 0x80, &HOOKS[i])) { bad++; logf_("draw: %s at %#x is not as expected", HOOKS[i].name, HOOKS[i].rva); }
   if (!bad) logf_("draw: installed for %d cup(s)", g_ncups);
+  install_dates(base, page + 0x400, 0xc00);
   int typed = 0;
   for (int i = 0; i < g_ncups; i++) typed += g_cups[i].cid && like_cid(g_cups[i].like_master);
   if (!typed) logf_("draw: no cup line names its cid; the draw screen stays the game's");

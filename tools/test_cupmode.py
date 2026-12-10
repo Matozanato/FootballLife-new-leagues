@@ -93,7 +93,7 @@ extra = [] if "--sin-comptab" in sys.argv else [3001, 3003]
 native = [9, 10, 41, 42, 1033, 8201, 6185, 177] + extra
 ours = [2287, 2288, 3311, 10479]
 before = {r: find(r) for r in native + ours}
-(tmp / "fl26cupmode.txt").write_text("cup 2287 2288 9 10 8\ncup 2281 2282 41 42 8\n", encoding="ascii")
+(tmp / "fl26cupmode.txt").write_text("cup 2287 2288 9 10 8\ncup 2281 2282 41 42 8\ncup 7 7 46 46 0\n", encoding="ascii")
 mod = ctypes.CDLL(dll)
 mod.fl26_cupmode_install_at.argtypes = [ctypes.c_uint64, ctypes.c_char_p]
 status = mod.fl26_cupmode_install_at(base, (str(tmp) + "\\").encode())
@@ -136,8 +136,10 @@ for reg, like in [(2287, 9), (2288, 10)] + [(2287 + 1024 * k, 1033) for k in ran
     assert ev[reg] == ev[like], (reg, ev.get(reg))
 assert struct.unpack_from("<I", ev[2287], 14)[0] == 2
 print("calendario OK: 10 filas nuevas con el evento", struct.unpack_from("<I", ev[2287], 14)[0])
+assert ev[7] == ev[10] and ev0[7] != ev[7], "the Super Cup must start on the Libertadores knockout's event in Cup mode"
+print("calendario OK: la Supercopa (7) con el evento 2 en el Modo Copa; en la LM, su evento", struct.unpack_from("<I", ev0[7], 14)[0])
 assert ctypes.string_at(base + 0x157e77d, 1) == b"\xe9", "the event read is not switched"
-assert n0 == 251 and 2287 not in ev0 and all(ev0[r] == ev[r] for r in ev0 if r < 176), "the game's table changed"
+assert n0 == 251 and 2287 not in ev0 and all(ev0[r] == ev[r] for r in ev0 if r < 176 and r != 7), "the game's table changed"
 assert now == cup_at, "Cup mode must read the extended table"
 assert tables(2)[2] == game_at, "another mode must read the game's own table"
 print("eventos OK: tabla ampliada en el Modo Copa, la del juego (251 filas) en cualquier otro modo")
@@ -165,4 +167,62 @@ for k, tid in enumerate((77932, 79025, 2717)):
     assert mod.fl26_cupmode_team_handle(session, tid << 14) == tid << 14 | k, tid
 assert mod.fl26_cupmode_team_handle(session, 5 << 14) == 0xffffffff
 print("eliminatoria OK: cada club con su sitio en la tabla de equipos (79025 -> 1, 2717 -> 2)")
+
+# the dates of a shipped knockout cup: the case of the date switch (0x14157f810) for the Super Cup and the
+# FA Cup jumps to a stub; in Cup mode the records the cup's function adds are laid from day 62
+put(0x157f810, read(0x157f810, 0xa00))
+put(0x15801ec, read(0x15801ec, 0x200))
+(tmp / "fl26cupmode.txt").write_text("cup 2287 2288 9 10 8\ncup 7 7 46 46 0\ncup 23 23 46 46 0\ncup 31 31 46 46 0\n",
+                                     encoding="ascii")
+mod.fl26_cupmode_draw_at.argtypes = [ctypes.c_uint64, ctypes.c_char_p]
+mod.fl26_cupmode_draw_at(base, (str(tmp) + "\\").encode())
+log = (tmp / "fl26cupmode.log").read_text()
+assert "dates: 3 case(s) of the date switch, 3 function(s)" in log, log[-600:]
+
+
+def case_of(reg):
+    k = ctypes.string_at(base + 0x15802e8 + reg - 1, 1)[0]
+    return base + struct.unpack("<i", ctypes.string_at(base + 0x15801ec + 4 * k, 4))[0]
+
+
+stubs = {}
+for reg, fn in ((7, 0x1585860), (23, 0x1582b30), (24, 0x1582b30), (31, 0x1584e00)):
+    t = case_of(reg)
+    to = t + 22 + struct.unpack("<i", ctypes.string_at(t + 18, 4))[0]
+    assert to != base + fn, "reg %d still jumps to its function" % reg
+    assert struct.unpack("<Q", ctypes.string_at(to + 21, 8))[0] == base + fn, "the stub of %d calls another function" % reg
+    stubs[reg] = to
+assert stubs[23] == stubs[24]
+assert case_of(9) == base + struct.unpack("<i", read(0x15801ec + 4 * read(0x15802e8 + 8, 1)[0], 4))[0]
+print("casos OK: Supercopa, FA Cup (y las que comparten su funcion) y Copa do Brasil van a su stub")
+
+fa = read(0x298e950, 14 * 12)
+put(0x1582b30, bytes.fromhex("488b02" "48 05 a8000000" "48894208" "c3".replace(" ", "")))   # end = begin + 14 records
+buf = ctypes.create_string_buffer(14 * 12)
+vec = (ctypes.c_uint64 * 3)()
+stub = ctypes.CFUNCTYPE(ctypes.c_uint64, ctypes.c_uint64, ctypes.c_void_p, ctypes.c_void_p)(stubs[23])
+scratch = ctypes.create_string_buffer(64)
+
+
+def run_fa(mode, reg=23):
+    put(0x149a470, bytes.fromhex("48b8") + struct.pack("<Q", base + 0x100) + bytes.fromhex("c3"))
+    put(0x149f4f0, bytes.fromhex("b8") + struct.pack("<I", mode) + bytes.fromhex("c3"))
+    ctypes.memmove(buf, fa, len(fa))
+    vec[0] = vec[1] = ctypes.addressof(buf)
+    vec[2] = ctypes.addressof(buf) + len(fa)
+    stub(reg, ctypes.addressof(vec), ctypes.addressof(scratch))
+    assert vec[1] == vec[0] + len(fa)
+    return [struct.unpack_from("<3I", buf.raw, 12 * i) for i in range(14)]
+
+
+lm = run_fa(9)
+assert [r[0] for r in lm] == [struct.unpack_from("<I", fa, 12 * i)[0] for i in range(14)], "another mode must keep the days"
+cup = run_fa(7)
+assert [r[0] for r in cup] == [62, 65, 72, 75, 82, 85, 92, 95, 102, 105, 112, 115, 112, 115], [r[0] for r in cup]
+assert [r[1:] for r in cup] == [r[1:] for r in lm], "kinds and legs must stay"
+assert [r[0] for r in run_fa(7, reg=40)] == [r[0] for r in lm], "a cup not in the list keeps its days"
+print("fechas OK: FA Cup en el Modo Copa del dia 62 al 115 (4 mar - 26 abr), en la LM las del juego")
+print((tmp / "fl26cupmode.log").read_text().splitlines()[-1])
+
+(tmp / "fl26cupmode.txt").write_text("cup 7 7 46 46 0 4\ncup 23 23 46 46 0 15\n", encoding="ascii")
 print("OK")
