@@ -1,0 +1,117 @@
+# FL27 · Cómo funciona el Modo Copa y cómo hacer jugable una copa nueva
+
+Fecha: 2026-12-09. Análisis estático de `FL_2027.exe` (capstone), cruzado con
+`research-findings.md` y las notas de `fl27-cup-menu-20261205.md` / `fl27-cup-cid-switch-20261207.md`.
+**Nada se ha parcheado ni probado en juego todavía.** Direcciones con base `0x140000000`.
+
+## Resumen
+
+- Que una copa **aparezca** en la lista lo decide `fl26cup` + `fl26cups.txt` (ya resuelto).
+- Que una copa **se pueda jugar** lo decide una **tabla fija dentro del ejecutable**: 165 fases,
+  de las que solo **20** están marcadas como jugables en Modo Copa.
+- Una copa nueva no está en esa tabla, así que el juego carga **cero fases** y el hub sale con
+  «Avanzar en el tiempo» deshabilitado. No es un problema de datos del mundo.
+- Solución: un **módulo** que amplíe esa tabla clonando la ficha de una copa nativa.
+
+## Recorrido al confirmar una copa
+
+```
+0x141267040  cargador de la sesión; [G+0x78] = modo (7 Copa, 8 Liga, 9/10 Liga Máster)
+ ├─ 0x141264880  junta las fases de la competición elegida en el vector G+0x48
+ │    └─ 0x1414cab50(cid)  -> 0x1414cb660  recorre la TABLA DE FASES (0x1414fdde0)
+ │                            deja las fases cuya regulación tiene ese cid
+ │                            y 0x1414cab50 solo conserva las que tienen byte +0x28 != 0
+ ├─ 0x1412687a0  completa equipos (en modo 7 no hace nada)
+ ├─ 0x14126be60  asigna los equipos (usa 0x141266ab0)
+ └─ 0x14126f000  copia cada regulación al bloque de la partida, le pone los clubes
+                 y enciende el bit de temporada (+0x304 bit 8, setter 0x1414ca020)
+```
+
+Después, el constructor de temporada (`0x1413156e0`) solo registra las regulaciones que llegaron
+hasta aquí y tienen ese bit; con cero fases no hay sorteo ni calendario.
+
+## La tabla de fases
+
+- Dirección `0x1434fdf00`, **165 entradas de 0x108 bytes**.
+- En el archivo está vacía: la rellena el inicializador estático `0x1401e7130` con constantes.
+  `tools/fl27_cup_phase_table.py <FL_2027.exe>` la reconstruye sin abrir el juego.
+- Campos identificados: `+0x00` u16 id de regulación · `+0x28` **jugable en Copa**.
+  El resto (`+0x04`, `+0x38..0x68`, etc.) varía por competición y **no está descifrado**: por eso
+  conviene clonar una ficha entera y cambiar solo el id.
+- Segunda tabla en `0x14297d810` (28 entradas de 0x18: id padre, puntero a ids hijos, cantidad):
+  relaciona cada fase de grupos con sus grupos (41 → 1065, 2089 … 6185).
+
+### Las 20 fases jugables
+
+| cid | Copa | Grupos (reg) | Eliminatoria (reg) |
+|---|---|---|---|
+| 2 | UEFA Champions League | 3 | 4 |
+| 3 | UEFA Europa League | 5 | 6 |
+| 5 | Copa Libertadores | 9 | 10 |
+| 8 | Liga de Campeones de la AFC | 15 | 16 |
+| 27 | Copa Mundial | 34 | 35 |
+| 33 | Eurocopa | 41 | 42 |
+| 34 | Copa América | 104 | 43 |
+| 35 | Copa Asiática | 44 | 45 |
+| 36 | Copa Africana de Naciones | — | 46 |
+| 37 | Copa personalizada | 47 | 48 |
+
+(La entrada 177 no tiene regulación en el mundo actual.)
+
+De las 1.050 filas del catálogo del menú, solo estas 9 copas visibles (más la personalizada)
+tienen ficha. Coincide con todo lo medido antes en juego: Libertadores y EURO sortean; la Copa
+Paulista, la Copa de Rusia y nuestras copas no. Además, EURO cargaba exactamente 8 regulaciones
+(41, sus 6 grupos y la 42).
+
+## Cómo hacer jugable una copa nueva
+
+Módulo propuesto (`fl26cupmode.dll` + una lista de texto «copa → plantilla»):
+
+1. Reservar una copia de la tabla con sitio para N fichas más y copiar las 165 originales
+   (después de que el inicializador haya corrido).
+2. Por cada copa nueva, clonar las fichas de una plantilla **con la misma forma** (p. ej.
+   Libertadores 9 + 10 para clubes con grupos y eliminatoria; 46 para eliminatoria pura) y poner
+   en `+0x00` los ids de nuestras regulaciones.
+3. Hacer lo mismo con la tabla de grupos (id padre → ids de nuestros grupos).
+4. Redirigir las instrucciones que leen ambas tablas:
+
+| Instrucción | Bytes actuales | Qué es |
+|---|---|---|
+| `0x1414fdbda` | `4c8d251f030002` | `lea r12` → tabla de fases |
+| `0x1414fdd71` | `488d0588010002` | `lea rax` → tabla de fases |
+| `0x1414fde07` | `4c8d35f2000002` | `lea r14` → tabla de fases |
+| `0x1414fdc4a` | `81fea5000000` | límite 165 |
+| `0x1414fdd60` | `81f9a5000000` | límite 165 |
+| `0x1414fde1b` | `41bca5000000` | límite 165 |
+| `0x1414fdbe7` | `4c8d3d22fc4701` | `lea r15` → tabla de grupos |
+| `0x1414fdc3b` | `4183fb1c` | límite 28 (inmediato de 8 bits: máximo 127) |
+| `0x1414fdf7a` | `488d2d8ff84701` | `lea rbp` → tabla de grupos |
+| `0x1414fdf81` | `41bf1c000000` | límite 28 |
+
+Los `lea` son relativos (±2 GB): la tabla nueva debe reservarse cerca de la imagen. Antes de
+parchear, comprobar los bytes; si no coinciden, no instalar.
+
+El límite de 127 grupos padre obliga, para muchas copas con grupos, a sustituir `0x1414fdbc0` y el
+tramo de `0x1414fdde0` en vez de solo cambiar el inmediato.
+
+## Primera prueba recomendada
+
+Una sola copa: clonar la Libertadores para una copa propia de 32 clubes en 8 grupos (o EURO para
+24 selecciones en 6). Éxito = aparece la pantalla de grupos y «Avanzar en el tiempo» se activa.
+Luego: jugar un partido, llegar a la final, guardar y cargar.
+
+## Correcciones a notas anteriores
+
+- El «switch de temporada» de `0x141518dd0` **no construye la temporada**: está dentro de
+  `0x141518610`, que arma la lista de equipos de la pantalla de selección.
+- El parche `hook_cup_switch` de `fl26cup.dll` además nunca se activa: compara con `0x1000`
+  (4096) y todos los cid son menores. Se puede retirar.
+- El bit `+0x304` no hay que encenderlo a mano: lo pone `0x14126f000` cuando la fase entra.
+
+## Riesgos y cosas sin verificar
+
+- Que no haya otra comprobación posterior por cid (hay otra en `0x14133f420`, que por lo visto solo
+  elige presentación por copa: sin ficha propia, la copa nueva podría salir sin ella).
+- La ficha clonada puede arrastrar nombre, trofeo o calendario de la plantilla.
+- Una copa con forma distinta a la plantilla (otro número de grupos o clubes) puede fallar.
+- Solo afecta al Modo Copa; las copas de Liga Máster van por `fl26swiss`.
