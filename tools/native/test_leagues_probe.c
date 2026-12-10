@@ -950,6 +950,77 @@ static void lc_test_archived_calendar(const char* path)
          plan.knockout[0],plan.knockout[1],plan.knockout[2],plan.alternatives,plan.contingency,plan.recovery);
 }
 
+/* GigaPack world on the rig (kb10 + lcdiag, Toronto FC, 10.12.2026): MLS plays its clubs on days
+   213 and 220, then from 228 every 3-4 days; Liga MX from 257; the US Open Cup's undrawn round on
+   226 holds every club. With 3 days' rest from those matches no edition fits (only 216, 217 and
+   223 are open for the MLS clubs); with LC_REST_MIN it does, and the cup's own rounds keep LC_REST. */
+static void lc_gp_calendar(lc_calendar* cal, int rest)
+{
+  static const short mls[]={206,213,220,228,231,235,238,242,245,249,252,256,259,263,266,270,273,
+                            277,280,284,287,291,294,298,301,305};
+  static const short mx[]={257,261,265,269,273,277,281,285,289,293,297,301,305};
+  uint64_t side[2]={0,0};
+  for (int i=0;i<LC_CLUBS;i++) side[i>=LC_SIDE]|=UINT64_C(1)<<i;
+  int keep=lc_ext_rest;
+  lc_ext_rest=rest;
+  memset(cal,0,sizeof *cal);
+  cal->capacity=4140;
+  cal->group_detail=1;
+  for (unsigned k=0;k<sizeof mls/sizeof *mls;k++) {
+    lc_block(cal,3,mls[k]);
+    lc_block_knockout(cal,side[0],mls[k]);
+  }
+  for (unsigned k=0;k<sizeof mx/sizeof *mx;k++) {
+    lc_block(cal,3,mx[k]);
+    lc_block_knockout(cal,side[1],mx[k]);
+  }
+  lc_block(cal,3,226);
+  lc_block_knockout(cal,LC_ALL_CLUBS,226);
+  memcpy(cal->group_blocked,cal->knockout_blocked,sizeof cal->group_blocked);
+  lc_ext_rest=keep;
+}
+
+static void test_gp_mls_rest(void)
+{
+  lc_phase phase={0};
+  phase.first=LC_AUG_FIRST;
+  phase.last=LC_AUG_LAST;
+  phase.year=LC_YEAR;
+  for (int i=0;i<LC_CLUBS;i++) phase.clubs[i]=5000+i;
+  lc_calendar cal;
+  lc_edition_plan plan;
+  unsigned domains[LC_BATCHES];
+  const int today=LC_FILL;
+  lc_gp_calendar(&cal,LC_REST);
+  memset(&plan,0,sizeof plan);
+  assert(!lc_plan_edition(&phase,&cal,today,&plan,domains));
+  lc_gp_calendar(&cal,LC_REST_MIN);
+  memset(&plan,0,sizeof plan);
+  assert(lc_plan_edition(&phase,&cal,today,&plan,domains));
+  assert(lc_ext_rest==LC_REST);
+  lc_results group={0};
+  memcpy(group.fixture,plan.fixture,sizeof group.fixture);
+  assert(lc_group_rest(&group)); /* the cup's own rounds: LC_REST apart */
+  unsigned load[365]={0};
+  int last_group=0;
+  for (int b=0;b<LC_BATCHES;b++) for (int t=0;t<LC_TIES;t++) {
+    unsigned d=plan.fixture[b][t];
+    assert(d>(unsigned)today && d<=LC_GROUP_LAST);
+    assert(!lc_group_date_reason(&cal,b,d,lc_group_pair(b,t),load[d]++));
+    if ((int)d>last_group) last_group=(int)d;
+  }
+  int previous=last_group;
+  for (int s=0;!plan.contingency && s<LC_KO_STAGES;s++) {
+    unsigned d=plan.knockout[s];
+    assert((int)d>=previous+LC_REST+LC_PROCESS_BUFFER && d<=LC_KO_RECOVERY_LAST);
+    assert(lc_test_open(&cal,LC_ALL_CLUBS,d,lc_ko_ties[s]));
+    previous=(int)d;
+  }
+  printf("GigaPack MLS calendar: no edition with %d days' rest, with %d groups %u/%u/%u/%u/%u/%u knockout %u/%u/%u\n",
+         LC_REST,LC_REST_MIN,plan.groups[0],plan.groups[1],plan.groups[2],plan.groups[3],plan.groups[4],plan.groups[5],
+         plan.knockout[0],plan.knockout[1],plan.knockout[2]);
+}
+
 static void test_group_calendar_recovery(void)
 {
   lc_phase phase={.year=2027,.first=LC_AUG_FIRST,.last=LC_AUG_LAST};
@@ -1172,5 +1243,6 @@ int main(int argc, char** argv)
   assert(h.played==2 && a.played==2);
   test_registration();
   test_allocator();
+  test_gp_mls_rest();
   puts("Leagues Cup native registry, exact fixtures, score isolation and replay passed");
 }
