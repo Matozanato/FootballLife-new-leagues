@@ -322,7 +322,26 @@ typedef uint32_t* (*info_t)(uint32_t*, uint32_t);
 typedef uint32_t (*slot_fn_t)(void*);
 
 /* the trampolines: the bytes a hook covers, then a jump back */
-static fn2_t t_insert, t_pick, t_jump;
+static fn2_t t_insert, t_pick, t_jump, t_row;
+
+/* ---- Cup mode: Select Team with the cup's confederation only ----
+ *
+ * Every row of Select Team is made by 0x140c93780 (this, slot, out): the clubs of that league slot
+ * (0x141518610), then the sorted insert. 0x140c933e0 calls it for every slot of the world, which is
+ * the wait before the list shows. In Cup mode the cup confirmed (0x140c6bdd0 stores its id at
+ * 0x140c6be76, `mov [rbx+disp], eax`, the disp as fl26caps left it) says which confederation it
+ * belongs to (modules/fl26cupconf.txt, `<cid> <group>`: 0 UEFA, 1 CONMEBOL ...); then a slot of
+ * another group is not built at all. */
+#define TSC_ROW      0x140c93780
+#define ROW_LEN      6                    /* push rbp; push rsi; push rdi; push r12 */
+#define CUP_STORE    0x140c6be76          /* mov [rbx+disp32], eax: the confirmed cup's id */
+#define MODE_FN      0x14149a470          /* () -> the mode */
+#define MODE_ID      0x14149f4f0          /* (mode) -> 7 in Cup mode */
+#define MAXCUPCONF   64
+static uint32_t g_cupconf_cid[MAXCUPCONF];
+static int8_t g_cupconf_g[MAXCUPCONF];
+static int g_ncupconf;
+static uint32_t g_row_kept, g_row_skipped;
 
 typedef struct { char *b, *e, *c; } rvec;
 
@@ -1400,6 +1419,60 @@ static int exe_is_fl27(void)
 }
 
 /* the first bytes of every function this calls or hooks (FL 2027 1.00) */
+static int cup_group_now(void)
+{
+  if (!g_ncupconf) return -1;
+  void* mode = ((game_t)VA(MODE_FN))();
+  if (!mode || ((fn1_t)VA(MODE_ID))(mode) != 7) return -1;
+  const unsigned char* st = (const unsigned char*)(uintptr_t)VA(CUP_STORE);
+  if (st[0] != 0x89 || st[1] != 0x83) return -1;
+  char* game = ((game_t)VA(GAME_FN))();
+  if (!game) return -1;
+  char* data = *(char**)(game + GAME_DATA);
+  if (!data) return -1;
+  uint32_t cid = *(const uint32_t*)(data + *(const int32_t*)(st + 2));
+  for (int i = 0; i < g_ncupconf; i++)
+    if (g_cupconf_cid[i] == cid) return g_cupconf_g[i];
+  return -1;
+}
+
+typedef uint64_t (*fn3_t)(void*, uint64_t, uint64_t);
+
+static uint64_t ts_row(void* t, uint64_t slot, uint64_t out)
+{
+  int g = cup_group_now();
+  uint32_t s = (uint32_t)slot;
+  if (g >= 0 && (s >= MAXSLOT || g_slot[s] != g)) {
+    if (!(g_row_skipped++ & 0x3ff)) trace("cup mode: league slot %u left out (group %d only)", s, g);
+    return 0;
+  }
+  if (g >= 0 && !(g_row_kept++ & 0x3f)) trace("cup mode: league slot %u kept", s);
+  return ((fn3_t)(void*)t_row)(t, slot, out);
+}
+
+static void read_cupconf(void)
+{
+  HMODULE me = 0;
+  char p[MAX_PATH];
+  if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                          (LPCSTR)(void*)read_cupconf, &me)) return;
+  DWORD k = GetModuleFileNameA(me, p, MAX_PATH);
+  while (k > 0 && p[k - 1] != '\\' && p[k - 1] != '/') k--;
+  if (k + 20 >= MAX_PATH) return;
+  strcpy(p + k, "fl26cupconf.txt");
+  FILE* f = fopen(p, "r");
+  if (!f) return;
+  char line[128];
+  unsigned cid;
+  int g;
+  while (g_ncupconf < MAXCUPCONF && fgets(line, sizeof line, f))
+    if (sscanf(line, " %u %d", &cid, &g) == 2 && g >= 0 && g < NG) {
+      g_cupconf_cid[g_ncupconf] = cid;
+      g_cupconf_g[g_ncupconf++] = (int8_t)g;
+    }
+  fclose(f);
+}
+
 static const struct { uint64_t va; const char* hex; const char* what; } SIGS[] = {
   { TSC_INIT,   "48895c240848896c24104889", "Select Team init" },
   { TSC_DECIDE, "40574883ec4048c7442420fe", "Select Team decide" },
@@ -1409,6 +1482,7 @@ static const struct { uint64_t va; const char* hex; const char* what; } SIGS[] =
   { ROWS_PUSH,  "40574883ec3048c7442420fe", "rows push_back" },
   { ROWS_FREE,  "48895c2418574883ec20488b", "rows free" },
   { TSC_INSERT, "405556574154415541564157", "rows sorted insert" },
+  { TSC_ROW,    "405556574154415541564157488d6c24", "a league's row" },
   { TSC_PICK,   "4889742418574883ec308b05", "cursor on a team" },
   { TSC_JUMP,   "4883ec38488b81000100004533c9", "cursor on a slot" },
   { LIST_SET,   "48895c2408574883ec20410f", "list cursor" },
@@ -1582,13 +1656,15 @@ __declspec(dllexport) int fl26_confgroups_install(uint64_t exe_base)
   memset(t, 0xcc, 0x1000);
   int n = 0;
   /* trampolines: the covered bytes, then back */
-  const struct { uint64_t va; int len; fn2_t* tr; void* to; } HK[3] = {
+  read_cupconf();
+  const struct { uint64_t va; int len; fn2_t* tr; void* to; } HK[4] = {
     { TSC_INSERT, INSERT_LEN, &t_insert, (void*)ts_insert },
     { TSC_PICK,   PICK_LEN,   &t_pick,   (void*)ts_pick },
     { TSC_JUMP,   JUMP_LEN,   &t_jump,   (void*)ts_jump },
+    { TSC_ROW,    ROW_LEN,    &t_row,    (void*)ts_row },
   };
-  unsigned char* entry[3];
-  for (int i = 0; i < 3; i++) {
+  unsigned char* entry[4];
+  for (int i = 0; i < 4; i++) {
     n = (n + 15) & ~15;
     *HK[i].tr = (fn2_t)(void*)(t + n);
     memcpy(t + n, (void*)(uintptr_t)VA(HK[i].va), HK[i].len); n += HK[i].len;
@@ -1628,7 +1704,7 @@ __declspec(dllexport) int fl26_confgroups_install(uint64_t exe_base)
       logf("confgroups: VirtualProtect failed at the vtable 0x%llx", (unsigned long long)NEWVT[i].slot);
       return 4;
     }
-  for (int i = 0; i < 3; i++) {
+  for (int i = 0; i < 4; i++) {
     unsigned char j[16];
     memset(j, 0xcc, sizeof j);
     j[0] = 0xe9;
@@ -1658,6 +1734,7 @@ __declspec(dllexport) int fl26_confgroups_install(uint64_t exe_base)
     logf("confgroups: ok -- Select Team and Competition Info by confederation, then country (%d slots, %d of them "
          "by country, %d regions: %s)", ns, nc, nr, gl);
   }
+  if (g_ncupconf) logf("confgroups: Cup mode Select Team by the cup's confederation for %d cup(s) (fl26cupconf.txt)", g_ncupconf);
   trace("installed: %d slots, %d regions", ns, nr);
   return 0;
 }
