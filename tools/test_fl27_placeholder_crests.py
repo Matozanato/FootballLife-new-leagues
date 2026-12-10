@@ -45,6 +45,12 @@ with tempfile.TemporaryDirectory() as tmp:
     assert not P.is_placeholder(mkcrests.crest(4145, "ALA", 512), 4146)
     assert not P.is_placeholder(real_crest(512), 108)
     print("is_placeholder OK in the three sizes' master")
+    for tid in (108, 4145, 66528, 69471, 73718, 71578, 90000):
+        for px in (128, 256, 512):
+            assert P.is_any_placeholder(mkcrests.crest(tid, str(tid), px)), (tid, px)
+    assert not P.is_any_placeholder(real_crest(512))
+    assert not P.is_any_placeholder(Image.new("RGBA", (128, 128), (200, 30, 30, 255)))
+    print("is_any_placeholder OK: any id's placeholder, never a crest")
     for suf, px in mkcrests.FLAG_SIZES:
         mkcrests.crest(68226, "CLB", px).save(flags / ("e_068226%s.png" % suf))
         real_crest(px).save(flags / ("e_081752%s.png" % suf))

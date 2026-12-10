@@ -56,6 +56,21 @@ def norm(s):
     return re.sub(r"[^a-z0-9]", "", s)
 
 
+def samples(im):
+    """(ring, fill) pixels of a mkcrests placeholder's layout, away from its label: the ring (from
+    4% to 12% of the size in) at the top, the bottom and the four diagonals, the fill above and
+    below the label"""
+    w = im.size[0]
+    px = im.load()
+    mid, d = w * 0.42, w * 0.42 * 0.7071
+    c = w / 2
+    ring = [(c, c - mid), (c, c + mid), (c - d, c - d), (c + d, c - d), (c - d, c + d), (c + d, c + d)]
+    fill = [(c, w * 0.2), (c, w * 0.8)]
+    def at(pts):
+        return [px[min(w - 1, int(x)), min(w - 1, int(y))] for x, y in pts]
+    return at(ring), at(fill)
+
+
 def is_placeholder(img, tid, tol=14):
     """True when img is mkcrests.crest(tid, ...): transparent corners, the ring and the fill in
     the colours mkcrests gives that id"""
@@ -65,12 +80,32 @@ def is_placeholder(img, tid, tol=14):
     if px[1, 1][3] > 10 or px[w - 2, w - 2][3] > 10:
         return False
     ring, fill, _ = mkcrests.colours(tid)
-    edge = int(w * 0.08)
-    ring_at = [px[edge, w // 2], px[w // 2, edge], px[w - 1 - edge, w // 2]]
-    fill_at = [px[w // 2, int(w * 0.2)], px[w // 2, w - 1 - int(w * 0.2)]]
+    ring_at, fill_at = samples(im)
     def close(p, c):
         return all(abs(a - b) <= tol for a, b in zip(p[:3], c))
     return all(close(p, ring) for p in ring_at) and all(close(p, fill) for p in fill_at)
+
+
+def is_any_placeholder(img, tol=0.06):
+    """True when img is a mkcrests placeholder of any id: transparent corners, a ring and a fill of
+    one hue, the ring at mkcrests' saturation 0.62 / value 0.55, the fill at 0.42 / 0.93 (a crest
+    copied from another club's placeholder passes is_placeholder(img, its own id) but not this)"""
+    import colorsys
+    im = img.convert("RGBA")
+    w = im.size[0]
+    px = im.load()
+    if px[1, 1][3] > 10 or px[w - 2, w - 2][3] > 10:
+        return False
+    ring, fill = samples(im)
+    if any(p[3] < 250 for p in ring + fill):
+        return False
+    hsv = [colorsys.rgb_to_hsv(*(c / 255 for c in p[:3])) for p in ring + fill]
+    hues = [h for h, _s, _v in hsv]
+    if max(hues) - min(hues) > tol and not (max(hues) > 1 - tol and min(hues) < tol):
+        return False
+    ok_ring = all(abs(sv[1] - 0.62) <= tol and abs(sv[2] - 0.55) <= tol for sv in hsv[:len(ring)])
+    ok_fill = all(abs(sv[1] - 0.42) <= tol and abs(sv[2] - 0.93) <= tol for sv in hsv[len(ring):])
+    return ok_ring and ok_fill
 
 
 def plan(entries, flags, world, base):
