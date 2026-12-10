@@ -185,6 +185,23 @@ typedef struct {
 } lc_records;
 
 static unsigned char lc_pending_us[365];
+/* Diagnostics (LC on the GigaPack world, 09.12.2026): which competition blocks a group day for
+   all the field's clubs: up to four regulations per day, how many rows, how many unresolved. */
+static uint16_t lc_why_reg[365][4], lc_why_rows[365], lc_why_unres[365];
+static uint64_t lc_why_clubs[365];
+static void lc_why(int day, uint16_t reg, int unresolved, uint64_t clubs)
+{
+  for (int d=day-lc_ext_rest+1;d<day+lc_ext_rest;d++) {
+    if (d<0 || d>=365 || !clubs) continue;
+    for (int k=0;k<4;k++) {
+      if (lc_why_reg[d][k]==reg) break;
+      if (!lc_why_reg[d][k]) { lc_why_reg[d][k]=reg; break; }
+    }
+    if (lc_why_rows[d]<0xffff) lc_why_rows[d]++;
+    if (unresolved && lc_why_unres[d]<0xffff) lc_why_unres[d]++;
+    lc_why_clubs[d]|=clubs;
+  }
+}
 static int lc_pending_timeline=-1;
 
 static void lc_note_cup(const vec_t* v)
@@ -210,6 +227,8 @@ static int lc_scan(lc_results* results, lc_records* records, lc_calendar* calend
   if (calendar) {
     memset(calendar,0,sizeof *calendar);
     calendar->group_detail=1;
+    memset(lc_why_reg,0,sizeof lc_why_reg); memset(lc_why_rows,0,sizeof lc_why_rows);
+    memset(lc_why_unres,0,sizeof lc_why_unres); memset(lc_why_clubs,0,sizeof lc_why_clubs);
     /* A known participant in a competition makes its unresolved rows relevant. */
     relevant[LC_US_CUP]=3;
     participants[LC_US_CUP]=(UINT64_C(1)<<LC_SIDE)-1;
@@ -256,6 +275,7 @@ static int lc_scan(lc_results* results, lc_records* records, lc_calendar* calend
         if (unresolved) for (int i=0;i<LC_CLUBS;i++)
           if (cohorts&(1u<<(i/LC_TIES%2))) clubs|=UINT64_C(1)<<i;
         lc_block_clubs(calendar->group_blocked,clubs,day);
+        lc_why(day,reg,unresolved,clubs);
       }
     }
   }
@@ -271,13 +291,24 @@ static int lc_scan(lc_results* results, lc_records* records, lc_calendar* calend
       if ((unsigned)filed>calendar->load[d]) calendar->load[d]=(unsigned)filed;
     }
     if (lc_pending_timeline==g_timeline)
-      for (int d=g_lc.first-LC_REST+1;d<=LC_KO_RECOVERY_LAST+LC_REST-1;d++)
+      for (int d=g_lc.first-lc_ext_rest+1;d<=LC_KO_RECOVERY_LAST+lc_ext_rest-1;d++)
         if (lc_pending_us[d]) {
           lc_block(calendar,3,d);
           lc_block_knockout(calendar,participants[LC_US_CUP],d);
           lc_block_clubs(calendar->group_blocked,LC_ALL_CLUBS,d);
+          lc_why(d,LC_US_CUP,1,LC_ALL_CLUBS);
         }
   }
+  return valid;
+}
+
+/* lc_scan with `rest` days from other competitions' matches, for this scan only. */
+static int lc_scan_rest(lc_results* results, lc_records* records, lc_calendar* calendar, int rest)
+{
+  int keep=lc_ext_rest;
+  lc_ext_rest=rest;
+  int valid=lc_scan(results,records,calendar);
+  lc_ext_rest=keep;
   return valid;
 }
 
@@ -1062,7 +1093,8 @@ static void lc_tick(void* ctx)
   lc_results results;
   lc_records records;
   lc_calendar calendar;
-  int valid=lc_scan(&results,&records,&calendar);
+  /* Checks of a registered edition accept either rest. */
+  int valid=lc_scan_rest(&results,&records,&calendar,LC_REST_MIN);
   if (!valid) {
     if (last_status!=0) logf("Leagues Cup prototype: invalid fixture or result; tables withheld");
     last_status=0;
@@ -1091,23 +1123,39 @@ static void lc_tick(void* ctx)
     unsigned domains[LC_BATCHES];
     lc_phase window=g_lc;
     if (window.first<=day) window.first=(uint16_t)(day+1);
-    int planned=g_lc.ko[0] ? lc_plan_edition(&g_lc,&calendar,day,&plan,domains) :
-                             lc_allocate(&window,&calendar,plan.groups,domains);
+    /* LC_REST from other competitions when the edition fits, else LC_REST_MIN. */
+    int planned=0, rest=LC_REST;
+    for (;;) {
+      if (!lc_scan_rest(&results,&records,&calendar,rest)) break;
+      memset(&plan,0,sizeof plan);
+      planned=g_lc.ko[0] ? lc_plan_edition(&g_lc,&calendar,day,&plan,domains) :
+                           lc_allocate(&window,&calendar,plan.groups,domains);
+      if (planned || rest<=LC_REST_MIN) break;
+      if (last_status!=4)
+        logf("Leagues Cup: no edition with %d days' rest from other matches; trying %d",rest,rest-1);
+      rest--;
+    }
     if (!planned) {
       if (last_status!=4) {
-        logf("Leagues Cup: no complete edition plan; August %u-%u, knockout horizon=%d; group domains: %u %u %u %u %u %u (rest=3, capacity=%u)",
-               window.first-211,window.last-211,LC_KO_RECOVERY_LAST,domains[0],domains[1],domains[2],domains[3],domains[4],domains[5],calendar.capacity);
+        logf("Leagues Cup: no complete edition plan; August %u-%u, knockout horizon=%d; group domains: %u %u %u %u %u %u (rest=%d, capacity=%u)",
+               window.first-211,window.last-211,LC_KO_RECOVERY_LAST,domains[0],domains[1],domains[2],domains[3],domains[4],domains[5],rest,calendar.capacity);
       }
       logf("Leagues Cup group planner failure year=%u today=%d window=%d assignment=%d search_limit=%d knockout=%d",
            g_lc.year,day,!!(plan.group_rejection&LC_GROUP_WINDOW),!!(plan.group_rejection&LC_GROUP_NO_ASSIGNMENT),
            !!(plan.group_rejection&LC_GROUP_SEARCH_LIMIT),!!(plan.group_rejection&LC_GROUP_NO_KNOCKOUT));
       lc_group_domains_trace(&calendar,day,0);
+      if (last_status!=4)
+        for (int d=g_lc.first;d<=g_lc.last+(LC_GROUP_LAST-LC_AUG_LAST);d++)
+          if (lc_why_rows[d])
+            logf("Leagues Cup blocker day=%d regs=%u,%u,%u,%u rows=%u unresolved=%u clubs=%u/%u",
+                 d,lc_why_reg[d][0],lc_why_reg[d][1],lc_why_reg[d][2],lc_why_reg[d][3],lc_why_rows[d],lc_why_unres[d],
+                 (unsigned)__builtin_popcountll(lc_why_clubs[d]),(unsigned)LC_CLUBS);
       last_status=4;
       return;
     }
-    logf("Leagues Cup plan: year=%u group days in master order=%u/%u/%u/%u/%u/%u knockout=%u/%u/%u alternatives=%u recovery=%d contingency=%d rest=%d processing_buffer=%d",
+    logf("Leagues Cup plan: year=%u group days in master order=%u/%u/%u/%u/%u/%u knockout=%u/%u/%u alternatives=%u recovery=%d contingency=%d rest=%d other_matches=%d processing_buffer=%d",
          g_lc.year,plan.groups[0],plan.groups[1],plan.groups[2],plan.groups[3],plan.groups[4],plan.groups[5],
-         plan.knockout[0],plan.knockout[1],plan.knockout[2],plan.alternatives,plan.recovery,plan.contingency,LC_REST,LC_PROCESS_BUFFER);
+         plan.knockout[0],plan.knockout[1],plan.knockout[2],plan.alternatives,plan.recovery,plan.contingency,LC_REST,rest,LC_PROCESS_BUFFER);
     if (g_lc.ko[0]) {
       lc_trace_group_dates("plan",plan.fixture);
       lc_group_domains_trace(&calendar,day,&plan);
@@ -1137,7 +1185,7 @@ static void lc_tick(void* ctx)
            plan.knockout[0],plan.knockout[1],plan.knockout[2],plan.alternatives,plan.recovery,plan.contingency);
     }
     g_lc_busy=0;
-    valid=lc_scan(&results,&records,&calendar);
+    valid=lc_scan_rest(&results,&records,&calendar,LC_REST_MIN);
     if (registered>0 && valid && records.count==LC_MATCHES) {
       lc_trace_registration(0,&records);
       lc_trace_group_dates("registered",results.fixture);

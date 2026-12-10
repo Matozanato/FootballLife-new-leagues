@@ -16,6 +16,13 @@ affected: it keeps the same set. (Thanks magronegro_)
 
 ## Fixed
 
+- **The Leagues Cup is drawn on the GigaPack too.** On the GigaPack, MLS plays its clubs every 3-4
+  days from mid August, so no August had three group days with 3 days' rest from the MLS matches
+  around them, and the cup was never drawn ("Leagues Cup: no complete edition plan"). When 3 days do
+  not fit, the cup now plans with 2 days' rest from other competitions' matches; its own rounds stay 3
+  days apart, and a world where 3 days fit plays as before. The log says which one it took
+  ("Leagues Cup plan: ... rest=3 other_matches=2").
+
 - **My world's header is never cut off.** In a window narrower than the screen (the first start's
   size), the yellow note ("a world from a zip: changes made here do not reach the game yet") and the
   world's state beside it lost their ends, in every language. They take a second line now.

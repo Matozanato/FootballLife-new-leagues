@@ -7,7 +7,12 @@
 enum { LC_CLUBS=36, LC_SIDE=18, LC_BATCHES=6, LC_TIES=9, LC_YEAR=2026,
        LC_FILL=211, LC_FILL_END=215 }; /* July 31 through August 3, inclusive. */
 static const uint16_t lc_preferred[LC_BATCHES]={217,217,224,224,231,231};
-enum { LC_AUG_FIRST=212, LC_AUG_LAST=242, LC_REST=3 };
+enum { LC_AUG_FIRST=212, LC_AUG_LAST=242, LC_REST=3, LC_REST_MIN=2 };
+/* Days of rest between a Leagues Cup match and a club's match in another competition.
+   LC_REST between the cup's own rounds always; from other competitions LC_REST when the
+   edition fits, LC_REST_MIN when it does not (MLS of the GigaPack plays every 3-4 days
+   from mid August, mato 10.12.2026). Set by lc_tick before each calendar scan. */
+static int lc_ext_rest=LC_REST;
 enum { LC_KO_STAGES=3, LC_KO_LAST=272 }; /* September 30 */
 enum { LC_KO_RECOVERY_LAST=303, LC_PROCESS_BUFFER=2 }; /* October 31 */
 enum { LC_GROUP_LAST=LC_KO_LAST, LC_GROUP_FIXTURES=LC_BATCHES*LC_TIES };
@@ -150,7 +155,7 @@ static uint64_t lc_club_mask(const lc_phase* phase, uint32_t club)
 static void lc_block_clubs(uint64_t blocked[365], uint64_t clubs, int day)
 {
   if (!clubs) return;
-  for (int d=day-LC_REST+1;d<day+LC_REST;d++)
+  for (int d=day-lc_ext_rest+1;d<day+lc_ext_rest;d++)
     if (d>=0 && d<365) blocked[d]|=clubs;
 }
 
@@ -161,9 +166,9 @@ static void lc_block_knockout(lc_calendar* calendar, uint64_t clubs, int day)
 
 static void lc_block(lc_calendar* calendar, unsigned cohorts, int day)
 {
-  if (!cohorts || day<LC_AUG_FIRST-LC_REST+1 || day>LC_AUG_LAST+LC_REST-1) return;
+  if (!cohorts || day<LC_AUG_FIRST-lc_ext_rest+1 || day>LC_AUG_LAST+lc_ext_rest-1) return;
   for (int b=0;b<LC_BATCHES;b++) if (cohorts & (1u<<(b%2)))
-    for (int d=day-LC_REST+1;d<day+LC_REST;d++) calendar->blocked[b][d]=1;
+    for (int d=day-lc_ext_rest+1;d<day+lc_ext_rest;d++) calendar->blocked[b][d]=1;
 }
 
 static unsigned lc_cohort(const lc_phase* phase, uint32_t club)
