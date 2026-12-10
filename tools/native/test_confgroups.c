@@ -325,8 +325,9 @@ int main(void)
   ts_decide(t, 0);                                   /* into UEFA */
   CHECK(game_decide == 0, "a confederation is not the game's decide");
   CHECK(shown(t) == 3 && !strcmp(name_at(t, 0), "- UEFA") && !strcmp(name_at(t, 1), "+ England (2)")
-        && !strcmp(name_at(t, 2), "+ France (1)"), "UEFA: '%s' '%s' '%s'", name_at(t, 0), name_at(t, 1), name_at(t, 2));
-  CHECK(slot_at(t, 0) == HEAD_SLOT && slot_at(t, 1) == 7 && slot_at(t, 2) == 8, "a country on its first league's slot");
+        && !strcmp(name_at(t, 2), "L8"), "UEFA: '%s' '%s' '%s'", name_at(t, 0), name_at(t, 1), name_at(t, 2));
+  CHECK(slot_at(t, 0) == HEAD_SLOT && slot_at(t, 1) == 7 && slot_at(t, 2) == 8,
+        "a country on its first league's slot, a country of one league is that league's row");
   CHECK(is_header(((rvec*)(t + 0x100))->b + ROW), "a country row is ours");
   CHECK(ts_cur(t) == 1 && last_list_idx == 0 && list_sets == 1, "cursor on the first country (%llu)", (unsigned long long)ts_cur(t));
 
@@ -341,11 +342,8 @@ int main(void)
   CHECK(game_cancel == 0 && shown(t) == 3 && ts_cur(t) == 1 && !strcmp(name_at(t, 1), "+ England (2)"),
         "Back from England (cursor %llu)", (unsigned long long)ts_cur(t));
   *(uint32_t*)(t + 0x118) = 2;
-  ts_decide(t, 0);                                   /* France: one league, a level of its own too */
-  CHECK(shown(t) == 2 && !strcmp(name_at(t, 0), "- France") && slot_at(t, 1) == 8, "France: '- France', 8");
-  *(uint32_t*)(t + 0x118) = 0;
-  ts_decide(t, 0);                                   /* Confirm on "- France": Back */
-  CHECK(shown(t) == 3 && ts_cur(t) == 2, "'- France' goes back, cursor on France (%llu)", (unsigned long long)ts_cur(t));
+  ts_decide(t, 0);                                   /* France's only league: the game's decide */
+  CHECK(game_decide == 2 && shown(t) == 3, "France's one league is the game's decide (%d)", game_decide);
   *(uint32_t*)(t + 0x118) = 0;
   ts_decide(t, 0);                                   /* "- UEFA": the confederations */
   CHECK(shown(t) == 8 && ts_cur(t) == 0, "'- UEFA' goes back, cursor on UEFA");
@@ -360,7 +358,7 @@ int main(void)
 
   *(uint8_t*)(t + 0x9b) = 1;                         /* the club column: decide / cancel are the game's */
   ts_decide(t, 0); ts_cancel(t, 0);
-  CHECK(game_decide == 2 && game_cancel == 2, "club column: the game's");
+  CHECK(game_decide == 3 && game_cancel == 2, "club column: the game's");
   *(uint8_t*)(t + 0x9b) = 0;
 
   ts_pick(t, 102 * 100 + 1);                         /* a team of China: AFC / China shown, the game finds it */
