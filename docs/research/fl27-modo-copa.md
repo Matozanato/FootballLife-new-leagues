@@ -348,3 +348,18 @@ con grupos < 128). `tools/fl27_cupmode_apply_all.py` generó desde el inventario
   44, calendar events 1409`, 0 omitidas por el módulo, sin crashes. Queda por probar a mano en
   el Modo Copa una copa de grupos nueva (p. ej. CAF Champions League) y una de eliminatoria
   (p. ej. FA Cup). Respaldo: `D:\FL27-backups\cupmode-all-20261210-091641`.
+
+## Supercopas de partido único y escudos RGBA (10/12)
+
+- La Supercopa de Europa (reg 7, 2 clubes) sorteaba bien (2 elegidos) y se colgaba tras el
+  sorteo: su regulación resuelve las entradas como ganadores de otras copas, inexistentes en
+  una temporada nueva de Modo Copa, y el constructor entra en bucle. `fl26cupmode` ahora, en
+  `on_start`, mete los 2 clubes elegidos en los slots de la regulación cuando `grupos=0` y hay
+  exactamente 2 (equivale al relleno de grupos; log: `single match filled`). Aplica a las
+  supercopas de partido único habilitadas (Community Shield, Supercopas nacionales, etc.).
+  Verificación pendiente en juego: al confirmar el sorteo debe aparecer esa línea en
+  `fl26cupmode.log` y avanzar al partido.
+- Los escudos restaurados desde `dt15_x64.cpk` seguían sin verse: son PNG paletizados
+  (colortype 3) y los emblemas sueltos de livecpk que renderizan son RGBA (colortype 6).
+  `tools/fl27_fix_crest_png_rgba.py` convierte in situ los paletizados de los clubes
+  restaurados (1485 ficheros + Cádiz): 1488 convertidos. Respaldo: `cupmode-supercup-*`.

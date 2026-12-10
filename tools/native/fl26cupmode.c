@@ -430,6 +430,21 @@ static void on_start(unsigned char* session)
   for (int i = 0; i < g_ncups; i++) {
     const cup_t* c = &g_cups[i];
     unsigned groups = c->groups, n = (unsigned)g_nheld[i];
+    if (groups == 0 && n == 2) {
+      /* single-match cup (Super Cup and sisters): the season builder resolves its entries
+         as other cups' winners, which do not exist in a fresh Cup-mode season, and loops.
+         Deal the two picked clubs into the regulation's slots, as the group draw does. */
+      unsigned char* r = find_reg(session, c->master);
+      if (!r) r = find_reg(session, c->ko);
+      if (r && !slots_of(r)) {
+        for (unsigned k = 0; k < 2; k++)
+          *(uint32_t*)(r + TEAMS_OFF + 4 * k) = g_held[i][k] | k;
+        uint16_t* sl = (uint16_t*)(r + SLOTS_OFF);
+        *sl = (uint16_t)((*sl & ~0x7fu) | 2u);
+        logf_("draw: cup %u single match filled with the %u picked clubs", c->master, n);
+      }
+      continue;
+    }
     unsigned char* reg[MAX_GROUPS];
     int ready = 1, filled = 1;
     for (unsigned g = 0; g < groups; g++) {
