@@ -80,3 +80,8 @@ Con el juego y sider cerrados, copiar desde el respaldo: `pesdb\*.bin` a
 - Modo Copa: solo 10 copas nativas son jugables (`docs/research/fl27-modo-copa.md`).
 - Clásicos con plantillas genéricas, no históricas.
 - Copas con nombres en inglés o repetidos (`docs/research/fl27-inventario-copas.md`).
+
+## Cambio posterior (21:16)
+
+Se reactivó `fl26cup` y se añadió `fl26cupmode` (copas jugables en Modo Copa, ver
+`docs/research/fl27-modo-copa.md`). Sin probar en juego. La foto de arriba es la anterior a ese cambio.

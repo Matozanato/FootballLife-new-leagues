@@ -2,7 +2,7 @@
 
 Fecha: 2026-12-09. Análisis estático de `FL_2027.exe` (capstone), cruzado con
 `research-findings.md` y las notas de `fl27-cup-menu-20261205.md` / `fl27-cup-cid-switch-20261207.md`.
-**Nada se ha parcheado ni probado en juego todavía.** Direcciones con base `0x140000000`.
+Módulo construido e instalado (ver «Módulo» al final); **sin probar en juego todavía.** Direcciones con base `0x140000000`.
 
 ## Resumen
 
@@ -115,3 +115,17 @@ Luego: jugar un partido, llegar a la final, guardar y cargar.
 - La ficha clonada puede arrastrar nombre, trofeo o calendario de la plantilla.
 - Una copa con forma distinta a la plantilla (otro número de grupos o clubes) puede fallar.
 - Solo afecta al Modo Copa; las copas de Liga Máster van por `fl26swiss`.
+
+## Módulo (09/12, 21:16)
+
+- `tools/native/fl26cupmode.c` + `sider/experimental/fl26cupmode.lua`; lista en
+  `modules/fl26cupmode.txt` (`cup <grupos> <elim> <plantilla grupos> <plantilla elim> <n grupos>`);
+  registro en `modules/fl26cupmode.log`. Admite 90 copas.
+- `tools/test_cupmode.py <FL_2027.exe> <dll>` ejecuta la función real del juego antes y después:
+  las fases nativas no cambian y las de la copa nueva (y sus grupos) pasan a resolverse.
+- `fl26cup.dll` se recompiló con las sondas apagadas (solo amplía la lista).
+- Instalado en copia (2) con la Copa Sudamericana (cid 1807, regs 2287/2288, forma Libertadores),
+  puesta la primera de las añadidas en el menú.
+- Con la misma forma quedan listas para añadir: CAF Champions League (2281/2282), CAF Confederation
+  Cup (2283/2284), AFC Champions League Two (2285/2286), AFC Challenge League (2292/2293).
+- Volver atrás: `D:\FL27-backups\cupmode-20261209-211630` (`sider.ini`, `fl26cup.dll`, `fl26cups.txt`).
