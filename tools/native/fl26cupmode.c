@@ -454,22 +454,37 @@ static void list_groups(const cup_t* c, unsigned char** reg)
 #define TEAM_USER    0x41du
 
 /* the session's team list: [session + 0, session + 8), one record of 0x690 bytes per club, its
-   full handle at +0 and the user's mark at +0x41d (0xff for the CPU) */
-static uint32_t team_handle(unsigned char* session, uint32_t id)
+   full handle at +0 and the user's mark at +0x41d (0xff for the CPU). At the entry of START it is
+   still empty: START builds it afterwards from the regulations' slots, so it is only logged here */
+/* A knockout's slots from the picked row: a club is id << 14 | its place in the season's team
+   table, and the game finds its record by that place alone (0x1414bca80: table[handle & 0x3fff],
+   then checks the id). The picked row keeps the id only (place 0): every club in place 0 pointed
+   at one record and the matches were simulated. Slot k gets place k, as a group's slot gets
+   g * per + s; the user's club is forced in (last slot when it was not picked) the same way */
+static int ko_fill(uint32_t* out, const uint32_t* row, int n, uint32_t empty, uint32_t user)
 {
-  unsigned char* b = *(unsigned char**)(session + 0);
-  unsigned char* e = *(unsigned char**)(session + 8);
-  for (unsigned char* r = b; r && r < e; r += TEAM_REC)
-    if ((*(uint32_t*)r & 0xffffc000u) == id) return *(uint32_t*)r;
-  return 0xffffffffu;
+  int nf = 0;
+  for (int k = 0; k < n && nf < TEAM_MAX; k++)
+    if ((row[k] & 0xffffc000u) != empty) out[nf++] = row[k] & 0xffffc000u;
+  if (user != 0xffffffffu && (user & 0xffffc000u) != empty) {
+    uint32_t um = user & 0xffffc000u;
+    int k = 0;
+    while (k < nf && out[k] != um) k++;
+    if (k == nf) {
+      if (nf < TEAM_MAX) out[nf++] = um;
+      else out[nf - 1] = um;
+    }
+  }
+  for (int k = 0; k < nf; k++) out[k] |= (uint32_t)k;
+  return nf;
 }
 
-__declspec(dllexport) uint32_t fl26_cupmode_team_handle(unsigned char* session, uint32_t id)
+__declspec(dllexport) int fl26_cupmode_ko_fill(uint32_t* out, const uint32_t* row, int n, uint32_t empty, uint32_t user)
 {
-  return team_handle(session, id);
+  return ko_fill(out, row, n, empty, user);
 }
 
-static void log_teams(unsigned char* session, unsigned cup, int placed, int n)
+static void log_teams(unsigned char* session, unsigned cup)
 {
   unsigned char* b = *(unsigned char**)(session + 0);
   unsigned char* e = *(unsigned char**)(session + 8);
@@ -481,8 +496,8 @@ static void log_teams(unsigned char* session, unsigned cup, int placed, int n)
     if (count < 12 && q < sizeof line - 24)
       q += (size_t)snprintf(line + q, sizeof line - q, " %u@%u:%u", *(uint32_t*)r >> 14, *(uint32_t*)r & 0x3fff,
                             r[TEAM_USER]);
-  logf_("draw: cup %u knockout: %d of %d club(s) placed from the session's %d team record(s) (mode %u):%s",
-        cup, placed, n, count, *(uint32_t*)(session + 0x78), line);
+  logf_("draw: cup %u knockout: the session's %d team record(s) at START (mode %u):%s",
+        cup, count, *(uint32_t*)(session + 0x78), line);
 }
 
 static void on_start(unsigned char* session)
@@ -502,48 +517,29 @@ static void on_start(unsigned char* session)
       unsigned char* r = find_reg(session, c->master);
       if (!r) r = find_reg(session, c->ko);
       if (r && !slots_of(r) && n >= 2) {
-        /* A club is id << 14 | its place in the season's team table, and the game finds its
-           record by that place alone (0x1414bca80: table[handle & 0x3fff], then checks the
-           id): the picked row keeps the id only (place 0), so every club but the first
-           missed its record, the user's included, and its matches were simulated. The table
-           is the session's team list copied in order at the start (0x141269090), so the full
-           handle is the one on the club's record in that list. */
-        uint32_t full[TEAM_MAX];
-        int nf = 0, placed = 0;
+        uint32_t full[TEAM_MAX], vals[TEAM_MAX];
         unsigned char* row = setup_row(c->master, 0);
         if (!row) row = setup_row(c->ko, 0);
-        if (row)
-          for (unsigned k = 0; k < TEAM_MAX; k++) {
-            uint32_t v = *(uint32_t*)(row + 4 + 4 * k);
-            if ((v & 0xffffc000u) == empty) continue;
-            uint32_t h = team_handle(session, v & 0xffffc000u);
-            placed += h != 0xffffffffu;
-            full[nf++] = h != 0xffffffffu ? h : v;
-          }
-        log_teams(session, c->master, placed, nf);
+        if (row) memcpy(vals, row + 4, sizeof vals);
         uint32_t user = user_team();
-        if (user != 0xffffffffu) {
-          uint32_t um = user & 0xffffc000u;
-          unsigned k = 0;
-          while (k < (unsigned)nf && (full[k] & 0xffffc000u) != um) k++;
-          if (k == (unsigned)nf) {
-            if (nf < TEAM_MAX) full[nf++] = user;
-            else full[nf - 1] = user;
-          }
+        int nf = row ? ko_fill(full, vals, TEAM_MAX, empty, user) : 0;
+        const char* from = "picked row";
+        if (nf < 2) {   /* no picked row: the held clubs */
+          nf = ko_fill(full, g_held[i], (int)(n > TEAM_MAX ? TEAM_MAX : n), empty, user);
+          from = "held clubs";
         }
-        uint16_t* sl = (uint16_t*)(r + SLOTS_OFF);
-        logf_("draw: cup %u KO user=0x%x nf=%d slotsBefore=%u row0=0x%x row1=0x%x held0=0x%x", c->master, user, nf, slots_of(r), nf > 0 ? full[0] : 0u, nf > 1 ? full[1] : 0u, g_held[i][0]);
+        log_teams(session, c->master);
         if (nf >= 2) {
-          for (unsigned k = 0; k < (unsigned)nf; k++)
+          uint16_t* sl = (uint16_t*)(r + SLOTS_OFF);
+          char line[256];
+          size_t q = 0;
+          line[0] = 0;
+          for (int k = 0; k < nf; k++) {
             *(uint32_t*)(r + TEAMS_OFF + 4 * k) = full[k];
+            if (k < 16 && q < sizeof line - 24) q += (size_t)snprintf(line + q, sizeof line - q, " %u@%u", full[k] >> 14, full[k] & 0x3fff);
+          }
           *sl = (uint16_t)((*sl & ~0x7fu) | (unsigned)nf);
-          logf_("draw: cup %u knockout filled with the %u picked clubs (full handles)", c->master, nf);
-        } else {   /* no picked row: fall back to the masked held clubs */
-          if (n > TEAM_MAX) n = TEAM_MAX;
-          for (unsigned k = 0; k < n; k++)
-            *(uint32_t*)(r + TEAMS_OFF + 4 * k) = g_held[i][k] | k;
-          *sl = (uint16_t)((*sl & ~0x7fu) | n);
-          logf_("draw: cup %u knockout filled with the %u picked clubs", c->master, n);
+          logf_("draw: cup %u knockout filled from the %s, %d club(s), club k in place k (user 0x%x):%s", c->master, from, nf, user, line);
         }
       }
       continue;

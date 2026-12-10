@@ -155,18 +155,19 @@ for mode, want, rows in ((7, cup_at, n), (2, game_at, n0)):
     got = run()
     assert got == want and struct.unpack("<I", ctypes.string_at(cell, 4))[0] == rows, (mode, hex(got), hex(want))
 print("salto OK: el stub de 0x14157e77d deja la tabla y las filas de cada modo")
-# a knockout's clubs: the full handle (id << 14 | place in the team table) from the session's list
-recs = ctypes.create_string_buffer(3 * 0x690)
-for k, tid in enumerate((77932, 79025, 2717)):
-    struct.pack_into("<I", recs, k * 0x690, tid << 14 | k)
-session = ctypes.create_string_buffer(0x80)
-struct.pack_into("<QQ", session, 0, ctypes.addressof(recs), ctypes.addressof(recs) + 3 * 0x690)
-mod.fl26_cupmode_team_handle.restype = ctypes.c_uint32
-mod.fl26_cupmode_team_handle.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
-for k, tid in enumerate((77932, 79025, 2717)):
-    assert mod.fl26_cupmode_team_handle(session, tid << 14) == tid << 14 | k, tid
-assert mod.fl26_cupmode_team_handle(session, 5 << 14) == 0xffffffff
-print("eliminatoria OK: cada club con su sitio en la tabla de equipos (79025 -> 1, 2717 -> 2)")
+# a knockout's clubs: slot k is id << 14 | k (its place in the team table), the user's club forced in
+mod.fl26_cupmode_ko_fill.restype = ctypes.c_int
+mod.fl26_cupmode_ko_fill.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_uint32, ctypes.c_uint32]
+E = 5 << 14
+out = (ctypes.c_uint32 * 48)()
+row = (ctypes.c_uint32 * 48)(*([E | 0] * 48))
+row[0], row[1] = 79025 << 14, 2717 << 14
+assert mod.fl26_cupmode_ko_fill(out, row, 48, E, 2717 << 14 | 9) == 2
+assert list(out[:2]) == [79025 << 14 | 0, 2717 << 14 | 1], [hex(v) for v in out[:2]]
+assert mod.fl26_cupmode_ko_fill(out, row, 48, E, 101 << 14 | 3) == 3
+assert list(out[:3]) == [79025 << 14 | 0, 2717 << 14 | 1, 101 << 14 | 2]
+assert mod.fl26_cupmode_ko_fill(out, row, 48, E, 0xffffffff) == 2
+print("eliminatoria OK: el club k en el sitio k de la tabla (79025@0, 2717@1), el del usuario metido al final")
 
 # the dates of a shipped knockout cup: the case of the date switch (0x14157f810) for the Super Cup and the
 # FA Cup jumps to a stub; in Cup mode the records the cup's function adds are laid from day 62
