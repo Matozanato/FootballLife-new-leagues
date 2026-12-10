@@ -566,6 +566,9 @@ static int lc_ko_try_day(int* attempted, int stage, int today)
   return 1;
 }
 
+/* the audit after a knockout round: another match of a club less than LC_REST_MIN days from its tie.
+   LC_REST_MIN, not LC_REST: the plan may take 2 days from other competitions when 3 do not fit
+   (GigaPack MLS, rig 10.12.2026: "late knockout calendar conflict" for every round played as planned) */
 static int lc_ko_conflict(int stage, const lc_knockout* round, const uint32_t* pairs)
 {
   uint32_t cap;
@@ -579,7 +582,7 @@ static int lc_ko_conflict(int stage, const lc_knockout* round, const uint32_t* p
     int day=ko_mdate(m)-g_lc.year*365;
     uint32_t home=*(const uint32_t*)(m+0x14)>>14, away=*(const uint32_t*)(m+0x18)>>14;
     for (int t=0;t<2*lc_ko_ties[stage];t++)
-      if (abs(day-round->tie_day[t/2])<LC_REST && (pairs[t]==home || pairs[t]==away)) return 1;
+      if (abs(day-round->tie_day[t/2])<LC_REST_MIN && (pairs[t]==home || pairs[t]==away)) return 1;
   }
   return 0;
 }
