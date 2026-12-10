@@ -389,3 +389,22 @@ evento nativa de esas regs es la 0, ya empezada antes de la fecha del hub, y el 
 juega todo lo anterior a esa fecha al construir. Ahora las eliminatorias nativas también
 clonan la fila de evento de la plantilla (Africana), conservando su fila de fase; es el
 mismo arreglo que los eventos de la Sudamericana. Pendiente de confirmación en juego.
+
+## Revisión del pase de OpenCode (10/12, 11:20)
+
+- **Filtro con tope**: `fl26cupconf.txt` pasó a 957 líneas, pero `fl26cupmode` leía 16 y
+  `fl26confgroups` 64. La Sudamericana (línea 515) perdió el filtro: sorteo con grupos de club
+  vacío (262143), «days on … 0 with a user's club» y el bucle de años. Ahora: 2048 líneas, 128 ligas
+  por línea y búfer de 4096 caracteres.
+- **Eventos del calendario en todos los modos**: la tabla ampliada (las eliminatorias nativas con el
+  evento de la Copa Africana) también la leía la LM: `0x14157e760` es el único lector y lo usa el
+  calendario de temporada de todos los modos. Ahora el par `lea rdi / mov ebp` de `0x14157e77d`
+  salta a un stub que elige por modo (7: la ampliada; otro: las 251 filas del juego).
+- **Fechas de las eliminatorias**: el comprobador exigía `like=<plantilla>` también con 0 grupos y se
+  reescribieron 470 líneas (`like=23` → `like=46`) que valen para la LM. Restauradas; las copas de 0
+  grupos ya no reciben ni pierden líneas `dates` (fl27_cup_dates.py, fl27_cupmode_check.py).
+- **Sin aplicar** (stash `opencode 10:45`): parchear en memoria las fechas nativas de la Supercopa
+  (`0x298dee8`) y la FA Cup (`0x298e950`) al cargar el juego, en todos los modos, y marcar al
+  usuario en la tabla de equipos en `on_start` (allí aún no están los clubes de la copa: se copian
+  después, en `0x141269090`). Hay que rehacerlo solo para el modo 7.
+
