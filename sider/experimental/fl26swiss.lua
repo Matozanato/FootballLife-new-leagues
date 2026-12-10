@@ -404,6 +404,35 @@ end
 
 -- `rcal <reg> <first> <last> <break from> <break to> <days> <also> [eu]` lines of the world file
 -- (tools/realcal.py, 0.2.0): a league's real calendar, eight numbers each, eu 0 when left out
+-- lab (12/11/2026, nissindiaz): `kcup reg=<R> top=<reg> low=<reg>,... size=<n> sf2=<day> fill=<f0..f7> days=<d0..d7>`
+-- (fl26_swiss_kcup): reg, top, size, sf2, number of lows, lows, eight fill days, eight days
+local function world_kcup(ctx)
+  local sep = string.char(92)
+  local path = ctx.sider_dir:gsub("[/" .. sep .. "]+$", "") .. sep .. "modules" .. sep .. "fl26world.txt"
+  local f = io.open(path, "r")
+  if not f then return nil end
+  local out
+  for line in f:lines() do
+    local rest = line:match("^%s*kcup%s+(.*)$")
+    if rest then
+      local function nums(key)
+        local t = {}
+        for x in ((" " .. rest):match("%s" .. key .. "=([%d,]+)") or ""):gmatch("%d+") do t[#t + 1] = tonumber(x) end
+        return t
+      end
+      local low, fill, days = nums("low"), nums("fill"), nums("days")
+      if #fill == 8 and #days == 8 then
+        out = { nums("reg")[1] or 0, nums("top")[1] or 0, nums("size")[1] or 32, nums("sf2")[1] or 0, #low }
+        for _, x in ipairs(low) do out[#out + 1] = x end
+        for _, x in ipairs(fill) do out[#out + 1] = x end
+        for _, x in ipairs(days) do out[#out + 1] = x end
+      end
+    end
+  end
+  f:close()
+  return out
+end
+
 local function world_rcal(ctx)
   local sep = string.char(92)
   local path = ctx.sider_dir:gsub("[/" .. sep .. "]+$", "") .. sep .. "modules" .. sep .. "fl26world.txt"
@@ -1464,6 +1493,20 @@ function m.init(ctx)
         ffi.cast("fl26_swiss_access_t", pj)(jbuf, #july)
       elseif #july > 0 then
         log("fl26swiss: this fl26swiss.dll has no fl26_swiss_july -- July leagues start in August")
+      end
+      do   -- the staged league cup on one regulation (kcup, nissindiaz): the Carabao Cup of the Master League
+        local kc = world_kcup(ctx)
+        if kc then
+          local pk = ffi.C.GetProcAddress(h, "fl26_swiss_kcup")
+          if pk == nil then
+            log("fl26swiss: this fl26swiss.dll has no one-regulation league cup (fl26_swiss_kcup); the kcup line is not played")
+          else
+            local b = ffi.new("uint16_t[?]", #kc)
+            for i, x in ipairs(kc) do b[i - 1] = x end
+            local ok = tonumber(ffi.cast("int(*)(const uint16_t*, int)", pk)(b, #kc))
+            log(string.format("fl26swiss: world file -- one-regulation league cup (reg %d) %s", kc[1], ok == 1 and "taken" or "refused"))
+          end
+        end
       end
       -- `rcal`: the real calendar of a league of ours (fl26_swiss_rcal, 0.2.0); without the
       -- export (an older DLL) the leagues keep the calendar above

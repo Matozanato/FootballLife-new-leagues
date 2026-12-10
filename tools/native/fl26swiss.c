@@ -10498,6 +10498,15 @@ __declspec(dllexport) int fl26_swiss_kcup(const uint16_t* v, int n)
        "first round filled on day %u", (unsigned)g_kc.reg, (unsigned)g_kc.top, g_kc.nlow, (unsigned)g_kc.fill[0]);
   return 1;
 }
+/* Cup mode (7): the kcup's regulation is the Cup mode cup fl26cupmode makes of it (the Carabao Cup,
+   reg 272, in its menu), with that mode's own dates and draw; the staged cup is the Master League's */
+#define KC_MODE_RVA    0x149a470u      /* () -> the mode */
+#define KC_MODE_ID_RVA 0x149f4f0u      /* (mode) -> 7 in Cup mode */
+static int kc_cup_mode(void)
+{
+  void* m = ((void* (*)(void))(uintptr_t)(g_base + KC_MODE_RVA))();
+  return m && ((int (*)(void*))(uintptr_t)(g_base + KC_MODE_ID_RVA))(m) == 7;
+}
 /* the round record of (R, kind), or 0 */
 static unsigned char* kc_rnd(uint8_t kind) { return ko_round(g_kc.reg, kind); }
 /* the season (August-May: the year it starts) of day d of calendar year y */
@@ -10725,7 +10734,7 @@ static unsigned kc_lower(uint32_t* out)
 
 static void kcup_tick(void)
 {
-  if (!g_kc.on || today() < 1) return;
+  if (!g_kc.on || today() < 1 || kc_cup_mode()) return;
   int year = lpre_year();
   for (int r = 0; r < KC_ROUNDS; r++) {
     if (g_kc.year_made[r] == year || !kc_window(r)) continue;
@@ -10809,7 +10818,7 @@ static void kcup_tick(void)
 /* date_handler: reg R's dates, one record per kind and leg */
 static int kc_dates(uint64_t reg, void* vec, uint64_t* rv)
 {
-  if (!g_kc.on || (uint16_t)reg != g_kc.reg) return 0;
+  if (!g_kc.on || (uint16_t)reg != g_kc.reg || kc_cup_mode()) return 0;
   *rv = ((date_fn)(uintptr_t)g_tramp_date)((reg & ~(uint64_t)0xffff) | 17, vec);   /* 38 records to write over */
   vec_t* v = (vec_t*)vec;
   size_t have = (v->b && v->e >= v->b) ? (size_t)(v->e - v->b) / sizeof(date_t) : 0;
