@@ -129,3 +129,18 @@ Luego: jugar un partido, llegar a la final, guardar y cargar.
 - Con la misma forma quedan listas para añadir: CAF Champions League (2281/2282), CAF Confederation
   Cup (2283/2284), AFC Champions League Two (2285/2286), AFC Challenge League (2292/2293).
 - Volver atrás: `D:\FL27-backups\cupmode-20261209-211630` (`sider.ini`, `fl26cup.dll`, `fl26cups.txt`).
+
+## Primera prueba en juego (09/12, 21:18): seguía en gris
+
+`fl26cupmode.log`: `site 0x14fdbda is not as expected; nothing changed`. `fl26comptab` ya había
+movido la tabla de fases (una fila por liga añadida) y reescrito sus tres `lea` y cuatro
+contadores (el cuarto, `0x1414fe1e0`). El módulo ahora lee tabla y número de filas de esas
+instrucciones y se encadena detrás; `tools/test_cupmode.py` simula a `fl26comptab`
+(`--sin-comptab` para el caso sin él). Reinstalado; **pendiente de probar en juego**. La señal de
+que cargó es `installed: 1 cup(s)` en `modules/fl26cupmode.log`.
+
+## Ligas nativas que no salían
+
+La Liga Profesional (30 clubes) y la MLS no cabían en los 28 puestos de su hueco tras ampliar a
+2600 huecos. `mkslots.py --native-min 40` y `fl26confgroups` lista primero en cada país las ligas
+del juego. Respaldo: `D:\FL27-backups\ligas-nativas-20261209-213125`.

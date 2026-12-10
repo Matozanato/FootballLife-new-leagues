@@ -4,8 +4,10 @@
  * bytes, docs/research/fl27-modo-copa.md). This copies that table to a bigger one, adds for
  * each cup in fl26cupmode.txt a clone of a native cup of the same shape with our regulation ids,
  * does the same for the table that maps a group stage to its groups, and points the game's ten
- * instructions at the copies. Nothing is written unless every one of those instructions and the
- * templates are exactly as expected.
+ * instructions at the copies. fl26comptab has already moved the phase table (one row per added
+ * league), so the table and its row count are read from the instructions themselves, and this
+ * module must load after it. Nothing is written unless every instruction and the templates are
+ * as expected.
  *
  *   cup <group stage reg> <knockout reg> <template group reg> <template ko reg> <groups>
  *
@@ -17,8 +19,8 @@
 #include <stdio.h>
 #include <string.h>
 
-#define PHASES_RVA 0x34fdf00u
-#define PHASE_N    165
+#define PHASE_MIN  165
+#define PHASE_MAX  8192
 #define PHASE_SZ   0x108
 #define PLAY_OFF   0x28
 #define GROUPS_RVA 0x297d800u
@@ -75,20 +77,23 @@ static const unsigned char* find_phase(const unsigned char* t, int n, unsigned i
   return NULL;
 }
 
-typedef struct { uint32_t rva; const char* bytes; int len, at, width, what; } site_t;
+/* `same` is how many leading bytes must match: all of them, or only the opcode where
+   fl26comptab has rewritten the operand */
+typedef struct { uint32_t rva; const char* bytes; int len, at, width, what, same; } site_t;
 enum { TO_PHASES, TO_GROUPS, N_PHASES, N_GROUPS };
 
 static const site_t SITES[] = {
-  { 0x14fdbda, "\x4c\x8d\x25\x1f\x03\x00\x02", 7, 3, 4, TO_PHASES },
-  { 0x14fdd71, "\x48\x8d\x05\x88\x01\x00\x02", 7, 3, 4, TO_PHASES },
-  { 0x14fde07, "\x4c\x8d\x35\xf2\x00\x00\x02", 7, 3, 4, TO_PHASES },
-  { 0x14fdc4a, "\x81\xfe\xa5\x00\x00\x00",     6, 2, 4, N_PHASES },
-  { 0x14fdd60, "\x81\xf9\xa5\x00\x00\x00",     6, 2, 4, N_PHASES },
-  { 0x14fde1b, "\x41\xbc\xa5\x00\x00\x00",     6, 2, 4, N_PHASES },
-  { 0x14fdbe7, "\x4c\x8d\x3d\x22\xfc\x47\x01", 7, 3, 4, TO_GROUPS },
-  { 0x14fdf7a, "\x48\x8d\x2d\x8f\xf8\x47\x01", 7, 3, 4, TO_GROUPS },
-  { 0x14fdc3b, "\x41\x83\xfb\x1c",             4, 3, 1, N_GROUPS },
-  { 0x14fdf81, "\x41\xbf\x1c\x00\x00\x00",     6, 2, 4, N_GROUPS },
+  { 0x14fdbda, "\x4c\x8d\x25\x1f\x03\x00\x02", 7, 3, 4, TO_PHASES, 3 },
+  { 0x14fdd71, "\x48\x8d\x05\x88\x01\x00\x02", 7, 3, 4, TO_PHASES, 3 },
+  { 0x14fde07, "\x4c\x8d\x35\xf2\x00\x00\x02", 7, 3, 4, TO_PHASES, 3 },
+  { 0x14fdc4a, "\x81\xfe\xa5\x00\x00\x00",     6, 2, 4, N_PHASES, 2 },
+  { 0x14fdd60, "\x81\xf9\xa5\x00\x00\x00",     6, 2, 4, N_PHASES, 2 },
+  { 0x14fde1b, "\x41\xbc\xa5\x00\x00\x00",     6, 2, 4, N_PHASES, 2 },
+  { 0x14fe1e0, "\xb8\xa5\x00\x00\x00",         5, 1, 4, N_PHASES, 1 },
+  { 0x14fdbe7, "\x4c\x8d\x3d\x22\xfc\x47\x01", 7, 3, 4, TO_GROUPS, 7 },
+  { 0x14fdf7a, "\x48\x8d\x2d\x8f\xf8\x47\x01", 7, 3, 4, TO_GROUPS, 7 },
+  { 0x14fdc3b, "\x41\x83\xfb\x1c",             4, 3, 1, N_GROUPS, 4 },
+  { 0x14fdf81, "\x41\xbf\x1c\x00\x00\x00",     6, 2, 4, N_GROUPS, 6 },
 };
 #define N_SITES ((int)(sizeof SITES / sizeof SITES[0]))
 
@@ -111,18 +116,37 @@ __declspec(dllexport) int fl26_cupmode_install_at(uintptr_t base, const char* di
   int ncups = read_cups(cups);
   if (ncups <= 0) { logf_("no cups in fl26cupmode.txt (%d)", ncups); return 1; }
 
-  for (int i = 0; i < N_SITES; i++)
-    if (memcmp((void*)(base + SITES[i].rva), SITES[i].bytes, (size_t)SITES[i].len)) {
-      logf_("site %#x is not as expected; nothing changed", SITES[i].rva);
+  const unsigned char* phases = NULL;
+  int pn0 = 0;
+  for (int i = 0; i < N_SITES; i++) {
+    const site_t* s = &SITES[i];
+    const unsigned char* at = (const unsigned char*)(base + s->rva);
+    int ok = !memcmp(at, s->bytes, (size_t)s->same);
+    if (ok && s->what == TO_PHASES) {
+      int32_t disp;
+      memcpy(&disp, at + s->at, 4);
+      const unsigned char* t = at + s->len + disp;
+      if (!phases) phases = t;
+      ok = t == phases;
+    }
+    if (ok && s->what == N_PHASES) {
+      int32_t n;
+      memcpy(&n, at + s->at, 4);
+      if (!pn0) pn0 = n;
+      ok = n == pn0 && n >= PHASE_MIN && n <= PHASE_MAX;
+    }
+    if (!ok) {
+      logf_("site %#x is not as expected; nothing changed", s->rva);
       return 2;
     }
+  }
 
-  const unsigned char* phases = (const unsigned char*)(base + PHASES_RVA);
   const group_row* groups = (const group_row*)(base + GROUPS_RVA);
-  const unsigned char* liber = find_phase(phases, PHASE_N, 9);
+  const unsigned char* liber = find_phase(phases, pn0, 9);
   if (!liber || !liber[PLAY_OFF]) { logf_("the phase table is not filled yet; nothing changed"); return 3; }
+  logf_("phase table found with %d rows", pn0);
 
-  size_t psz = (size_t)(PHASE_N + 2 * MAX_CUPS) * PHASE_SZ;
+  size_t psz = (size_t)(pn0 + 2 * MAX_CUPS) * PHASE_SZ;
   size_t gsz = (size_t)(GROUP_N + MAX_CUPS) * GROUP_SZ;
   size_t isz = (size_t)MAX_CUPS * MAX_GROUPS * sizeof(uint32_t);
   unsigned char* block = alloc_near(base, psz + gsz + isz);
@@ -130,14 +154,14 @@ __declspec(dllexport) int fl26_cupmode_install_at(uintptr_t base, const char* di
   unsigned char* np = block;
   group_row* ng = (group_row*)(block + psz);
   uint32_t* ids = (uint32_t*)(block + psz + gsz);
-  memcpy(np, phases, (size_t)PHASE_N * PHASE_SZ);
+  memcpy(np, phases, (size_t)pn0 * PHASE_SZ);
   memcpy(ng, groups, (size_t)GROUP_N * GROUP_SZ);
-  int pn = PHASE_N, gn = GROUP_N, added = 0;
+  int pn = pn0, gn = GROUP_N, added = 0;
 
   for (int i = 0; i < ncups; i++) {
     const cup_t* c = &cups[i];
-    const unsigned char* tm = find_phase(phases, PHASE_N, c->like_master);
-    const unsigned char* tk = find_phase(phases, PHASE_N, c->like_ko);
+    const unsigned char* tm = find_phase(phases, pn0, c->like_master);
+    const unsigned char* tk = find_phase(phases, pn0, c->like_ko);
     unsigned tgroups = 0;
     for (int g = 0; g < GROUP_N; g++)
       if (groups[g].parent == c->like_master) tgroups = groups[g].count;
@@ -146,14 +170,14 @@ __declspec(dllexport) int fl26_cupmode_install_at(uintptr_t base, const char* di
             c->master, c->like_master, c->like_ko, c->groups);
       continue;
     }
-    if (find_phase(np, pn, c->master) || find_phase(np, pn, c->ko)) {
-      logf_("cup %u skipped: already in the table", c->master);
-      continue;
+    const unsigned ours[2] = { c->master, c->ko };
+    const unsigned char* like[2] = { tm, tk };
+    for (int p = 0; p < 2; p++) {          /* a row the table already has for that id is replaced */
+      unsigned char* row = (unsigned char*)find_phase(np, pn, ours[p]);
+      if (!row) row = np + pn++ * PHASE_SZ;
+      memcpy(row, like[p], PHASE_SZ);
+      *(uint16_t*)row = (uint16_t)ours[p];
     }
-    memcpy(np + pn * PHASE_SZ, tm, PHASE_SZ);
-    *(uint16_t*)(np + pn++ * PHASE_SZ) = (uint16_t)c->master;
-    memcpy(np + pn * PHASE_SZ, tk, PHASE_SZ);
-    *(uint16_t*)(np + pn++ * PHASE_SZ) = (uint16_t)c->ko;
     for (unsigned k = 0; k < c->groups; k++) ids[k] = c->master + 1024 * (k + 1);
     ng[gn].parent = c->master;
     ng[gn].ids = ids;

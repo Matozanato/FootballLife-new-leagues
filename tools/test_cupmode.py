@@ -40,7 +40,7 @@ def read(rva, n):
 k32 = ctypes.WinDLL("kernel32", use_last_error=True)
 k32.VirtualAlloc.restype = ctypes.c_void_p
 k32.VirtualAlloc.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32, ctypes.c_uint32]
-base = k32.VirtualAlloc(None, 0x3600000, 0x3000, 0x40)
+base = k32.VirtualAlloc(None, 0x3800000, 0x3000, 0x40)
 assert base
 
 
@@ -48,7 +48,7 @@ def put(rva, b):
     ctypes.memmove(base + rva, b, len(b))
 
 
-put(0x14fdbc0, read(0x14fdbc0, 0x500))
+put(0x14fdbc0, read(0x14fdbc0, 0x700))
 put(0x34fdf00, (tmp / "t.bin").read_bytes())
 groups = bytearray(read(0x297d800, 28 * 0x18))
 for k in range(28):
@@ -67,7 +67,26 @@ def find(reg):
     return (struct.unpack_from("<H", out.raw)[0], out.raw[0x28]) if ok & 1 else None
 
 
-native = [9, 10, 41, 42, 1033, 8201, 6185, 177]
+
+def comptab():
+    """What fl26comptab does first in the game: a longer copy of the phase table elsewhere, the
+    three leas pointed at it and the four row counts raised."""
+    rows = bytearray((tmp / "t.bin").read_bytes()[:165 * 0x108])
+    for reg in (3001, 3002, 3003):
+        row = bytearray(0x108)
+        struct.pack_into("<H", row, 0, reg)
+        rows += row
+    put(0x3600000, bytes(rows))
+    for rva in (0x14fdbda, 0x14fdd71, 0x14fde07):
+        put(rva + 3, struct.pack("<i", 0x3600000 - (rva + 7)))
+    for rva, at in ((0x14fdc4a, 2), (0x14fdd60, 2), (0x14fde1b, 2), (0x14fe1e0, 1)):
+        put(rva + at, struct.pack("<I", 168))
+
+
+if "--sin-comptab" not in sys.argv:
+    comptab()
+extra = [] if "--sin-comptab" in sys.argv else [3001, 3003]
+native = [9, 10, 41, 42, 1033, 8201, 6185, 177] + extra
 ours = [2287, 2288, 3311, 10479]
 before = {r: find(r) for r in native + ours}
 (tmp / "fl26cupmode.txt").write_text("cup 2287 2288 9 10 8\ncup 2281 2282 41 42 8\n", encoding="ascii")
