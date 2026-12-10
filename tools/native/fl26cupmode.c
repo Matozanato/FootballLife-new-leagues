@@ -643,17 +643,17 @@ static int put_type(unsigned char* stub)
 #define PUSH_U32_FN  0x47be40u
 #define MODE_FN      0x149a470u        /* () -> the mode */
 #define MODE_ID_FN   0x149f4f0u        /* (mode) -> 7 in Cup mode */
-#define MAX_CONF     16
-#define MAX_CSLOTS   64
+#define MAX_CONF     2048     /* fl26cupconf.txt: one line per cup of fl26cupmode.txt (957 with every cup) */
+#define MAX_CSLOTS   128      /* the UEFA filter of a national cup lists up to 115 leagues */
 typedef unsigned char* (*regbyid_t)(void*, uint64_t);
 typedef void* (*push_u32_t)(void*, const uint32_t*);
-typedef struct { uint32_t cid; int n; uint32_t slot[MAX_CSLOTS]; int said; } conf_t;
+typedef struct { uint32_t cid; int n; uint16_t slot[MAX_CSLOTS]; int said; } conf_t;
 static conf_t g_conf[MAX_CONF];
 static int g_nconf;
 
 static void read_cupconf(void)
 {
-  char path[MAX_PATH + 32], line[1024];
+  char path[MAX_PATH + 32], line[4096];
   snprintf(path, sizeof path, "%sfl26cupconf.txt", g_dir);
   FILE* f = fopen(path, "r");
   if (!f) return;
@@ -668,7 +668,7 @@ static void read_cupconf(void)
       char* end;
       unsigned long v = strtoul(q, &end, 10);
       if (end == q) { q++; continue; }
-      if (v && v < 0x10000) c->slot[c->n++] = (uint32_t)v;
+      if (v && v < 0x10000) c->slot[c->n++] = (uint16_t)v;
       q = end;
     }
     if (c->n) g_nconf++;
@@ -698,7 +698,10 @@ static int pots_src(uint64_t reg, void* vec)
   for (int i = 0; i < g_nconf; i++) {
     conf_t* c = &g_conf[i];
     if (c->cid != cid) continue;
-    for (int k = 0; k < c->n; k++) ((push_u32_t)(g_base + PUSH_U32_FN))(vec, &c->slot[k]);
+    for (int k = 0; k < c->n; k++) {
+      uint32_t v = c->slot[k];
+      ((push_u32_t)(g_base + PUSH_U32_FN))(vec, &v);
+    }
     if (c->said < 4) {
       c->said++;
       char line[400];

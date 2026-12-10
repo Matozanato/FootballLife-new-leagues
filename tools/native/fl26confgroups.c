@@ -338,10 +338,10 @@ static fn2_t t_insert, t_pick, t_jump, t_row;
 #define CUP_STORE    0x140c6be76          /* mov [rbx+disp32], eax: the confirmed cup's id */
 #define MODE_FN      0x14149a470          /* () -> the mode */
 #define MODE_ID      0x14149f4f0          /* (mode) -> 7 in Cup mode */
-#define MAXCUPCONF   64
+#define MAXCUPCONF   2048     /* one fl26cupconf.txt line per cup of fl26cupmode.txt (957 with every cup) */
 static uint32_t g_cupconf_cid[MAXCUPCONF];
 static int8_t g_cupconf_g[MAXCUPCONF];
-#define MAXCUPSLOTS  64
+#define MAXCUPSLOTS  128      /* the UEFA filter of a national cup lists up to 115 leagues */
 static uint16_t g_cupconf_slots[MAXCUPCONF][MAXCUPSLOTS];
 static int g_cupconf_nslots[MAXCUPCONF];
 static int g_cup_now = -1;
@@ -1476,7 +1476,7 @@ static void read_cupconf(void)
   strcpy(p + k, "fl26cupconf.txt");
   FILE* f = fopen(p, "r");
   if (!f) return;
-  char line[512];
+  char line[4096];
   unsigned cid;
   int g, used;
   while (g_ncupconf < MAXCUPCONF && fgets(line, sizeof line, f))
