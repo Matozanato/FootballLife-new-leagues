@@ -389,6 +389,24 @@ static void on_assign(unsigned char* session)
       if (q < sizeof line - 16) q += (size_t)snprintf(line + q, sizeof line - q, " %u", t >> 14);
     }
     logf_("draw: cup %u picked %d club(s):%s", g_cups[i].master, np, np ? line : " none");
+    {
+      /* The picked row stores masked handles (id<<14); the assign step flags the user's
+         team record by comparing the whole handle with the user team, so write the user's
+         full handle into its row entry before the game's assign runs. */
+      uint32_t uf = user_team();
+      if (uf != 0xffffffffu) {
+        uint32_t um = uf & 0xffffc000u;
+        int at = -1;
+        for (int k = 0; k < np; k++) if ((picked[k] & 0xffffc000u) == um) { at = k; break; }
+        if (at < 0 && np > 0) { at = np - 1; picked[at] = um; }
+        if (at >= 0) {
+          *(uint32_t*)(row + 4 + 4 * at) = uf;
+          logf_("draw: cup %u user=0x%x full in picked row at %d", g_cups[i].master, uf, at);
+        }
+      } else {
+        logf_("draw: cup %u: user_team unavailable at assign", g_cups[i].master);
+      }
+    }
     if (np >= g_nheld[i]) {
       memcpy(g_held[i], picked, np * sizeof picked[0]);
       g_nheld[i] = np;
@@ -463,6 +481,7 @@ static void on_start(unsigned char* session)
           }
         }
         uint16_t* sl = (uint16_t*)(r + SLOTS_OFF);
+        logf_("draw: cup %u KO user=0x%x nf=%d slotsBefore=%u row0=0x%x row1=0x%x held0=0x%x", c->master, user, nf, slots_of(r), nf > 0 ? full[0] : 0u, nf > 1 ? full[1] : 0u, g_held[i][0]);
         if (nf >= 2) {
           for (unsigned k = 0; k < (unsigned)nf; k++)
             *(uint32_t*)(r + TEAMS_OFF + 4 * k) = full[k];
