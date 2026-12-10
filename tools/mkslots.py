@@ -203,6 +203,7 @@ class Asm:
 
 
 NEED = {}
+NATIVE_MIN = 40
 
 
 def read_need(path):
@@ -462,10 +463,11 @@ def main():
         MIN_PER = int(sys.argv[sys.argv.index("--min-per") + 1])
     if "--need" in sys.argv:
         NEED.update(read_need(sys.argv[sys.argv.index("--need") + 1]))
-    if "--native-min" in sys.argv:
-        # the game's own leagues have no `league` line: Argentina's has 30 clubs and the MLS 30, and a
+    if "--need" in sys.argv or "--native-min" in sys.argv:
+        # the game's own leagues have no `league` line: Argentina's and the MLS have 30 clubs, and a
         # list longer than its slot is refused whole, so the league vanishes from Select Team
-        floor = int(sys.argv[sys.argv.index("--native-min") + 1])
+        floor = (int(sys.argv[sys.argv.index("--native-min") + 1]) if "--native-min" in sys.argv
+                 else NATIVE_MIN)
         for s in range(OLD_N):
             NEED[s] = max(NEED.get(s, 0), floor)
     out = (sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv
