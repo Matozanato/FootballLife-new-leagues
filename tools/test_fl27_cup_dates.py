@@ -33,6 +33,13 @@ def check():
 
     again, a2, r2 = add_dates(out, w, cup_regs(CUPS))
     assert again == out and not a2 and not r2
+
+    ko_cups = CUPS + ["cup 1041 1041 46 46 0 900", "cup 23 23 46 46 0 15"]
+    ko_world = WORLD + ["dates 1041 like=23"]
+    kw = wanted(ko_cups, ko_world)
+    assert 1041 not in kw and 23 not in kw, kw
+    kout, _, krem = add_dates(ko_world, kw, cup_regs(ko_cups))
+    assert "dates 1041 like=23" in kout and "dates 1041 like=23" not in krem, krem
     print("test_fl27_cup_dates: ok")
 
 

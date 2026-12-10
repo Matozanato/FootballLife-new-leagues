@@ -123,9 +123,7 @@ def static_checks(cups, conf, dates, ccup):
                     "%s: group %d has no `dates %d like=%d` (tools/fl27_cup_dates.py)"
                     % (tag, g, g, c["like_m"])
                 )
-        covered = ccup.get(c["master"]) == c["ko"] or (
-            c["n"] == 0 and c["master"] <= 177 and c["ko"] <= 177
-        )
+        covered = ccup.get(c["master"]) == c["ko"] or c["n"] == 0
         for reg, like in ((c["master"], c["like_m"]), (c["ko"], c["like_ko"])):
             if not covered and dates.get(reg) != like:
                 problems.append(

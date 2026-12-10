@@ -14,6 +14,10 @@ like=<shipped>` line dates its regulation as the shipped one (like 2..175), so e
     dates <groups> + 1024 * k like=<like groups> (k = 1..n),
 the stage and the knockout too when no `ccup <groups>` line dates them, and the template's own
 groups past the seventh (8201, the Libertadores' eighth: 84 of its 96 group matches were dated).
+A knockout-only cup (0 groups) is left alone, its own lines too: it keeps the dates the League
+Builder gave it (`dates <reg> like=23`, a national cup dated as the FA Cup), the same in the
+Master League and in Cup mode. Writing like=46 (the template's) over them moved 470 national
+cups of the Master League to the African Cup of Nations' days.
 Without --apply it only reports; with it fl26world.txt is backed up next to itself and rewritten.
 """
 
@@ -39,9 +43,9 @@ def wanted(cup_lines, world_lines=()):
         if not m:
             continue
         master, ko, like_m, like_ko, n = map(int, m.groups())
-        if not (2 <= like_m <= 175 and 2 <= like_ko <= 175):
+        if not (2 <= like_m <= 175 and 2 <= like_ko <= 175) or n == 0:
             continue
-        if ccup.get(master) != ko and not (n == 0 and master <= 177 and ko <= 177):
+        if ccup.get(master) != ko:
             out[master] = like_m
             out[ko] = like_ko
         for k in range(1, n + 1):
@@ -79,6 +83,8 @@ def cup_regs(cup_lines):
         m = re.match(r"\s*cup\s+(\d+)\s+(\d+)\s+\d+\s+\d+\s+(\d+)", l)
         if m:
             master, ko, n = map(int, m.groups())
+            if n == 0:
+                continue
             regs.update([master, ko] + [master + 1024 * k for k in range(1, n + 1)])
     return regs
 
