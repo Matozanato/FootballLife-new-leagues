@@ -37,10 +37,11 @@ with tempfile.TemporaryDirectory() as tmp:
     entries += ["common/render/symbol/flag/e_000120_r_w.png", "common/etc/pesdb/Team.bin"]
     got = P.plan(entries, flags, world, base)
     files = sorted(fn for fn, _t in got)
-    want = sorted(["e_000108_r.png", "e_000108_r_l.png", "e_000108_r_ll.png", "e_000172_r.png", "e_000172_r_ll.png"])
+    want = sorted(["e_000108_r.png", "e_000108_r_l.png", "e_000108_r_ll.png", "e_000172_r.png", "e_000172_r_l.png",
+                   "e_000172_r_ll.png"])
     assert files == want, files
-    print("plan OK: the placeholders of 108 and 172 go; Sevilla's own crest, another club's placeholder "
-          "on 172_r_l, 68103 (not the game's id) and 9003 (renamed) stay")
+    print("plan OK: the placeholders of 108 and 172 go (another club's on 172_r_l too); Sevilla's own crest, "
+          "68103 (not the game's id) and 9003 (renamed) stay")
     assert P.is_placeholder(mkcrests.crest(4145, "ALA", 512), 4145)
     assert not P.is_placeholder(mkcrests.crest(4145, "ALA", 512), 4146)
     assert not P.is_placeholder(real_crest(512), 108)
@@ -51,6 +52,14 @@ with tempfile.TemporaryDirectory() as tmp:
     assert not P.is_any_placeholder(real_crest(512))
     assert not P.is_any_placeholder(Image.new("RGBA", (128, 128), (200, 30, 30, 255)))
     print("is_any_placeholder OK: any id's placeholder, never a crest")
+    import shieldcrest
+    for kit, label in (("plain #ffd700 #ffd700 #000000", "WAS"), ("stripes #ffffff #0052d5 #ffffff", "OLY"),
+                       ("hoops #ffffff #39ac52 #207b31", "CEL"), ("halves #000000 #ff0000 #ffffff", "1OM")):
+        for px in (128, 256, 512):
+            im = shieldcrest.shield(kit, label, px)
+            assert P.is_shield(im) and P.is_generated(im, 99999), (kit, px)
+    assert not P.is_shield(real_crest(512)) and not P.is_shield(mkcrests.crest(108, "108", 256))
+    print("is_shield OK: shieldcrest's shields in the three sizes, not a crest nor a ring")
     for suf, px in mkcrests.FLAG_SIZES:
         mkcrests.crest(68226, "CLB", px).save(flags / ("e_068226%s.png" % suf))
         real_crest(px).save(flags / ("e_081752%s.png" % suf))

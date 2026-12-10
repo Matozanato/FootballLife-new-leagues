@@ -108,6 +108,31 @@ def is_any_placeholder(img, tol=0.06):
     return ok_ring and ok_fill
 
 
+def is_shield(img, tol=24):
+    """True when img is a shieldcrest.shield() (a shield in the shirt's colours with the short name
+    on a scroll): the scroll sticks out past both sides of the shield (5% to 12% and 88% to 95%
+    across, 47% to 66% down) with nothing above or below it there"""
+    im = img.convert("RGBA")
+    w = im.size[0]
+    px = im.load()
+    def at(x, y):
+        return px[min(w - 1, int(w * x)), min(w - 1, int(w * y))]
+    clear = [at(0.02, 0.02), at(0.98, 0.02), at(0.02, 0.56), at(0.98, 0.56),
+             at(0.08, 0.30), at(0.92, 0.30), at(0.08, 0.80), at(0.92, 0.80),
+             at(0.10, 0.44), at(0.90, 0.44), at(0.10, 0.69), at(0.90, 0.69)]
+    if any(p[3] > 10 for p in clear):
+        return False
+    bar = [at(0.065, 0.50), at(0.065, 0.63), at(0.935, 0.50), at(0.935, 0.63)]
+    if any(p[3] < 245 for p in bar):
+        return False
+    return all(sum(abs(a - b) for a, b in zip(p[:3], bar[0][:3])) <= tol for p in bar)
+
+
+def is_generated(img, tid):
+    """a placeholder of any kind: mkcrests' ring (this id's or another's) or shieldcrest's shield"""
+    return is_placeholder(img, tid) or is_any_placeholder(img) or is_shield(img)
+
+
 def plan(entries, flags, world, base):
     """[(file name, tid)] of the cpk crest entries to write over a placeholder; entries are the
     cpk paths, flags the livecpk crest folder, world/base {tid: name}"""
@@ -121,7 +146,7 @@ def plan(entries, flags, world, base):
         if tid >= NATIVE_END or tid not in world or tid not in base or norm(world[tid]) != norm(base[tid]):
             continue
         p = flags / fn
-        if p.exists() and is_placeholder(Image.open(p), tid):
+        if p.exists() and is_generated(Image.open(p), tid):
             out.append((fn, tid))
     return out
 
@@ -134,8 +159,8 @@ def twin_plan(pairs, flags):
     for dst, src in pairs:
         for suf, _px in mkcrests.FLAG_SIZES:
             d, s = flags / ("e_%06d%s.png" % (dst, suf)), flags / ("e_%06d%s.png" % (src, suf))
-            if d.exists() and s.exists() and is_placeholder(Image.open(d), dst) \
-                    and not is_placeholder(Image.open(s), src):
+            if d.exists() and s.exists() and is_generated(Image.open(d), dst) \
+                    and not is_generated(Image.open(s), src):
                 out.append((d.name, s.name))
     return out
 

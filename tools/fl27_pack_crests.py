@@ -109,7 +109,7 @@ class Source:
         from PIL import Image
         try:
             im = Image.open(io.BytesIO(self.read(v["_r"])))
-            return not (P.is_placeholder(im, tid) or P.is_any_placeholder(im))
+            return not P.is_generated(im, tid)
         except Exception:
             return False
 
@@ -192,11 +192,11 @@ def variant_plan(flags):
                 continue
             if main not in mains:
                 im = Image.open(main)
-                mains[main] = not (P.is_placeholder(im, t) or P.is_any_placeholder(im))
+                mains[main] = not P.is_generated(im, t)
             if not mains[main]:
                 continue
             im = Image.open(path)
-            if P.is_placeholder(im, t) or P.is_any_placeholder(im):
+            if P.is_generated(im, t):
                 out.append((path, main))
     return out
 
@@ -210,7 +210,7 @@ def write(todo, flags, backup):
             if dst.exists():
                 try:
                     im = Image.open(dst)
-                    if not (P.is_placeholder(im, t) or P.is_any_placeholder(im)):
+                    if not P.is_generated(im, t):
                         continue
                 except Exception:
                     continue

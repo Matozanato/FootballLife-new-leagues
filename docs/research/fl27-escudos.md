@@ -1,0 +1,46 @@
+# FL27: escudos provisionales y cómo cambiarlos por los reales
+
+Estado al 10/12/2026 (juego `D:\SP Football Life 2027 - copia (2)`, raíz `livecpk\_FL26Fusion`).
+
+## Tres tipos de provisional
+
+Un archivo suelto `common/render/symbol/flag/e_<id>_r[_l|_ll].png` gana siempre al escudo del cpk, así que
+un provisional tapa el escudo real aunque este exista en `Data/dt15_x64.cpk`.
+
+| Tipo | Quién lo dibuja | Cómo se reconoce (`tools/fl27_placeholder_crests.py`) |
+|---|---|---|
+| Anillo con el número o la abreviatura | `tools/mkcrests.py` | `is_placeholder(img, id)`: los colores que `mkcrests.colours(id)` da a ese id |
+| Anillo con los colores de otro id | `mkcrests.py`, cuando el club tenía otro id | `is_any_placeholder(img)`: anillo con saturación 0.62 y brillo 0.55, relleno con 0.42 y 0.93, mismo tono |
+| Escudo con banda y tres letras | `tools/shieldcrest.py` | `is_shield(img)`: la banda sobresale del escudo (47–66 % de alto) con transparencia encima y debajo |
+
+`is_generated(img, id)` agrupa los tres. Los puntos de muestra evitan la etiqueta: con 128 px, una
+etiqueta de 5 cifras tapa el punto lateral del anillo.
+
+## Receta (en este orden; cada paso hace copia de los provisionales en `D:\FL27-backups`)
+
+1. `python tools/fl27_placeholder_crests.py <juego> --apply`: el escudo del `dt15` encima del
+   provisional, solo en ids del juego (< 65536) con el mismo nombre en el mundo y en el `Team.bin` base.
+2. `python tools/fl27_pack_crests.py <juego> --apply`: desde `D:\Fusion\OFCGigapack.zip` y
+   `D:\GigaPack-1.0.zip`, por mismo id (mismo país, nombres con una palabra en común), por mismo nombre
+   (único, mismo paréntesis) o desde el gemelo del mundo. Repetir hasta que diga 0: un club que recibe
+   escudo puede dárselo a su gemelo.
+3. `python tools/fl27_pack_crests.py <juego> --variants --apply`: las variantes clara/oscura (`_r_w`,
+   `_r_b`) que siguen provisionales con el principal ya real.
+4. `--twin <destino>=<origen>` (en `fl27_placeholder_crests.py`) para los gemelos que el nombre no une
+   (70137 «Liga de Quito» ← 1907 «LDU Quito»).
+
+## Resultado del 10/12
+
+- 20 clubes desde `dt15` (LaLiga, Alavés, The Strongest) + 9 que tenían escudo genérico (Partizan,
+  Estrella Roja, Omonia, Bolívar, CF Montréal, Vancouver, Qarabağ, Sheriff, Pafos).
+- 1614 clubes desde el paquete OFC o un gemelo; 2700 variantes clara/oscura.
+- Quedan 9036 clubes con provisional (de 18 784) sin escudo en ninguna fuente local: sobre todo
+  categorías inferiores (Brasil 933, Uruguay 760, España 725, Perú 591, Argentina 585, Ecuador 395).
+- Guayaquil City (73482) lleva el escudo del Barcelona SC, y el paquete OFC también: necesita otra fuente.
+
+## Lo que el paquete trae y el juego no tiene
+
+- Equipaciones (`content/kit-server`, 5298 clubes, 121 469 archivos): `common\kits.lua` lee
+  `content\kits`, que está vacía. Con las reglas de los escudos, 5718 clubes del mundo tendrían la suya
+  (612 por id, 5087 por nombre). Sin instalar.
+- Marcadores (`scoreboard-server`, 352 competiciones), trofeos y caras (`character0`): sin revisar.
