@@ -448,18 +448,29 @@ PLAYER_KEY_MAX = 65533
 GAME_CAPS = {"fl26": (2400, 61905), "fl27": (4800, min(123825, PLAYER_KEY_MAX))}
 
 
-def installed_caps(game):
+def installed_caps(game, installing=False):
     """(teams, players) of the caps set installed in this game folder, read off the `Caps:` line
     of its modules/fl26caps.lua (patchset.py writes it, from the limits sets of 06.11.2026 on), or
     None when there is no such line (an older set, or nothing installed). players is what a
     career can hold: past PLAYER_KEY_MAX only with the player step of fl26match.lua on
     (`local PLAYERS = true`, the lift16f port: a key whose index word is 0xffff found by its id)
-    and the set's pk32 fixes in; else PLAYER_KEY_MAX at most."""
+    and the set's pk32 fixes in; else PLAYER_KEY_MAX at most.
+    installing: Build and install puts the pack's set in before it builds (B613, rig kb8 G4
+    10.12.2026: "4504 new clubs, but the game has room for 1751 more" on a game without our
+    modules), so the pack's fl26caps.lua and fl26match.lua count (the game's when there is no pack)"""
     if not game:
         return None
-    mdir = os.path.join(siderdir.find(game), "modules")
+    caps_lua = os.path.join(siderdir.find(game), "modules", "fl26caps.lua")
+    match_lua = os.path.join(os.path.dirname(caps_lua), "fl26match.lua")
+    if installing:
+        try:
+            pack = os.path.join(pack_dir(), "modules")
+            caps_lua = shipped_source(pack, "fl26caps.lua", game)
+            match_lua = shipped_source(pack, "fl26match.lua", game)
+        except (BuildError, OSError):
+            pass
     try:
-        with open(os.path.join(mdir, "fl26caps.lua"), encoding="utf-8", errors="replace") as f:
+        with open(caps_lua, encoding="utf-8", errors="replace") as f:
             head = f.read(4096)
     except OSError:
         return None
@@ -471,15 +482,15 @@ def installed_caps(game):
         teams, players, pk32 = int(caps["teams"]), int(caps["players"]), caps.get("pk32") == "1"
     except (KeyError, ValueError):
         return None
-    if players > PLAYER_KEY_MAX and not (pk32 and dll_players_on(mdir)):
+    if players > PLAYER_KEY_MAX and not (pk32 and dll_players_on(match_lua)):
         players = PLAYER_KEY_MAX
     return teams, players
 
 
-def dll_players_on(mdir):
-    """fl26match.lua in the modules folder `mdir` has its player step on (`local PLAYERS = true`)"""
+def dll_players_on(match_lua):
+    """the fl26match.lua at `match_lua` (a modules folder's) has its player step on (`local PLAYERS = true`)"""
     try:
-        with open(os.path.join(mdir, "fl26match.lua"), encoding="utf-8", errors="replace") as f:
+        with open(match_lua, encoding="utf-8", errors="replace") as f:
             return re.search(r"^local PLAYERS\s*=\s*true\b", f.read(), re.M) is not None
     except OSError:
         return False
@@ -643,16 +654,23 @@ def planning_install(game):
     competition ids as the pack's caps set will have them (B613, rig kb6 09.12.2026: on a game without
     Mod Studio's modules, Build and install of a world built on 920..1022 stopped with "Install the
     modules of this Mod Studio, then Build again", though that button installs them first). The
-    install reads the game again at its end (use_game); this puts back what was here before"""
-    global TOP_BAND
-    was = TOP_BAND, M.CID_WIDE
+    install reads the game again at its end (use_game); this puts back what was here before.
+    Rig kb8 G4 (10.12.2026): the same for the room for new clubs and players (TEAM_CAP, PLAYER_CAP:
+    "4504 new clubs, but the game has room for 1751 more") and the Select Team slots"""
+    global TOP_BAND, TEAM_CAP, PLAYER_CAP
+    was = TOP_BAND, M.CID_WIDE, TEAM_CAP, PLAYER_CAP, fl26world.SLOT_COUNT
     TOP_BAND = bool(game) and top_band(game, installing=True)
     W.set_cid_wide(bool(game) and cid_wide(game, installing=True))
+    if game:
+        TEAM_CAP, PLAYER_CAP = (installed_caps(game, installing=True)
+                                or GAME_CAPS["fl27" if is_fl27(game) else "fl26"])
+        fl26world.set_slot_count(slot_count(game, installing=True))
     try:
         yield
     finally:
-        TOP_BAND = was[0]
+        TOP_BAND, TEAM_CAP, PLAYER_CAP = was[0], was[2], was[3]
         W.set_cid_wide(was[1])
+        fl26world.set_slot_count(was[4])
 
 
 SLOTS_SUMMARY = re.compile(r"competition slots 123 -> (\d+)")
@@ -669,10 +687,12 @@ def slots_in(path):
     return int(m.group(1)) if m else None
 
 
-def slot_count(game):
+def slot_count(game, installing=False):
     """the Select Team slots the game will have (fl26world.set_slot_count): the fewest of the
     installed modules/fl26slots250.lua and the copy Install modules puts there from the pack;
-    362 (fl26world.SLOT_BASE) when neither says. FL26_SLOTS=<n> says it without looking"""
+    362 (fl26world.SLOT_BASE) when neither says. FL26_SLOTS=<n> says it without looking.
+    installing: only the pack's copy (Build and install puts it in first, B613; the game's when
+    there is no pack)"""
     if os.environ.get("FL26_SLOTS", "").isdigit():
         return int(os.environ["FL26_SLOTS"])
     try:
@@ -680,7 +700,8 @@ def slot_count(game):
     except Exception:
         return fl26world.SLOT_BASE
     try:
-        paths.append(shipped_source(os.path.join(pack_dir(), "modules"), "fl26slots250.lua", game))
+        shipped = shipped_source(os.path.join(pack_dir(), "modules"), "fl26slots250.lua", game)
+        paths = [shipped] if installing else paths + [shipped]
     except (BuildError, OSError):
         pass
     got = [n for n in map(slots_in, paths) if n]

@@ -45,6 +45,8 @@ def caps_lua(path, top, wide):
         f.write("-- Set:     fl26caps.teams-coaches%s\n" % ("-cidwide" if wide else ""))
         f.write('Set:     fl26caps.teams-coaches%s\n' % ("-cidwide" if wide else ""))
         f.write('local p = {va=0x163000000, old="00", new="%s"}\n' % stub.hex())
+        if wide:
+            f.write("-- Caps:    teams=4800 players=123825 pk32=1\nCaps: teams=4800 players=123825 pk32=1\n")
 
 
 tmp = tempfile.mkdtemp(prefix="b613_")
@@ -66,13 +68,32 @@ try:
     ok("... installing: the pack's set counts, top_band True", B.top_band(game, installing=True) is True)
     ok("... cid_wide False, installing True", B.cid_wide(game) is False and B.cid_wide(game, installing=True) is True)
 
+    # rig kb8 G4 (10.12.): the room for new clubs is the pack's set's too, and its slots
+    with open(os.path.join(pack, "modules", "fl26match.lua"), "w", encoding="utf-8") as f:
+        f.write("local PLAYERS = true\n")
+    with open(os.path.join(pack, "modules", "fl26slots250.lua"), "w", encoding="utf-8") as f:
+        f.write("-- competition slots 123 -> 400\n")
+    ok("a game without fl26caps.lua: installed_caps None (the plan used the bare game's room)",
+       B.installed_caps(game) is None)
+    ok("... installing: the pack's Caps line, players past 65533 with its fl26match PLAYERS on (%s)"
+       % (B.installed_caps(game, installing=True),), B.installed_caps(game, installing=True) == (4800, 123825))
+    ok("... slot_count installing: the pack's 400", B.slot_count(game, installing=True) == 400)
+
     B.TOP_BAND = False
     B.W.set_cid_wide(False)
+    B.TEAM_CAP, B.PLAYER_CAP = B.GAME_CAPS["fl26"]
+    import fl26world
+    fl26world.set_slot_count(fl26world.SLOT_BASE)
+    before = B.TEAM_CAP, B.PLAYER_CAP, fl26world.SLOT_COUNT
     with B.planning_install(game):
         inside = B.TOP_BAND, M.CID_WIDE
+        caps_in = B.TEAM_CAP, B.PLAYER_CAP, fl26world.SLOT_COUNT
     ok("planning_install: inside, the top band and the wide ids on (%s)" % (inside,), inside == (True, True))
+    ok("planning_install: inside, the room of the pack's set (%s) -- kb8 G4 '4504 new clubs, but the game has "
+       "room for 1751 more'" % (caps_in,), caps_in == (4800, 123825, 400))
     ok("planning_install: after, as before (Build without install still counts the game's set)",
        (B.TOP_BAND, M.CID_WIDE) == (False, False))
+    ok("... the caps and slots too", (B.TEAM_CAP, B.PLAYER_CAP, fl26world.SLOT_COUNT) == before)
     try:
         with B.planning_install(game):
             raise B.BuildError("x")

@@ -20,7 +20,9 @@ affected: it keeps the same set. (Thanks magronegro_)
   modules of an older Mod Studio), Build and install of a world built before on the high league ids
   stopped at once: "... on regulation ids 920..1022, which the caps set in this game does not date --
   Install the modules of this Mod Studio, then Build again", though that button installs the modules
-  first. Its plan now counts on the modules it is about to install. A plain Build still asks for
+  first. A big world (GigaPack) stopped the same way on "... new clubs, but the game has room for ...
+  more". Its plan now counts on the modules it is about to install: their dates, their room for clubs
+  and players, and their Select Team slots. A plain Build still asks for
   Install the modules first, as before.
 
 - **Install's end check warns about an Edit save older than the world.** A player's new clubs showed dummy players in the game: the Edit save in the game's save folder was made before the world was built and still had the old squads, and moving it aside fixed it. After Install, the check now says so when the Edit save is older than the world's tables, and says which files to move out of the save folder (Build finished already warned after a Build). *Unit-tested; not yet checked through the exe.*
