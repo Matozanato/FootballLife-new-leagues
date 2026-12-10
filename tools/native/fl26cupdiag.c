@@ -21,6 +21,7 @@
 
 static char g_dir[MAX_PATH];
 static uintptr_t g_base;
+#include "fl26layout.h"
 
 static void logf_(const char* fmt, ...)
 {
@@ -123,16 +124,33 @@ static void on_start(unsigned char* session)
 
 static int ours(unsigned reg)
 {
-  return reg == 2288 || (reg >= 2287 && reg <= 2287 + 16 * 1024 && (reg - 2287) % 1024 == 0);
+  if (reg == 2288 || reg == 10) return 1;
+  if (reg >= 2287 && reg <= 2287 + 16 * 1024 && (reg - 2287) % 1024 == 0) return 1;
+  return reg >= 9 && reg <= 9 + 16 * 1024 && (reg - 9) % 1024 == 0;
 }
 
 static unsigned g_nsched, g_ncount, g_nemit;
+static int g_scan, g_nscan;
+
+typedef uint32_t* (*date_fn)(uint32_t*);
+
+static void today(char* out, size_t cap)
+{
+  uint32_t d = 0;
+  ((date_fn)(g_base + 0x15765e0))(&d);
+  snprintf(out, cap, "%04u-%02u-%02u", d & 0xffff, (d >> 16) & 0xff, d >> 24);
+}
 
 static void on_sched(unsigned char* ctx, uint64_t reg)
 {
   unsigned r = (unsigned)(reg & 0xffff);
   if (!(g_nsched++ % 500)) logf_("schedule: %u call(s) so far", g_nsched);
-  if (ours(r)) logf_("schedule: reg %u ctx=%p", r, (void*)ctx);
+  if (ours(r)) {
+    char d[16];
+    today(d, sizeof d);
+    logf_("schedule: reg %u ctx=%p on %s", r, (void*)ctx, d);
+    if (r == 3311 || r == 1033) g_scan = 1;
+  }
 }
 
 static void on_count(unsigned char* ctx, uint64_t reg)
@@ -151,6 +169,114 @@ static void on_emit(unsigned char* ctx, uint64_t reg)
           *(uint32_t*)(ctx + 0x3c), *(uint32_t*)(ctx + 0x40), *(uint32_t*)(ctx + 0x44));
 }
 
+/* The day loop (0x141307150) stops when 0x141306b50 says so: a day whose list (the calendar's 365
+ * day records, block + lay_calendar()) holds a match (0x1414bc990) of a club whose team record
+ * (+0x41d) carries a user's number. After each build of a group schedule the calendar is read
+ * once: the matches of the Sudamericana (2287 + 1024k, 2288) and of the Libertadores (9 + 1024k,
+ * 10), the first one's date and clubs, and the team records marked as a user's. */
+#define STOP_RVA     0x1306b50u
+#define MATCH_FN     0x14bc990u
+#define T_LEA        0x14bcadeu
+#define T_COUNT      0x14bcb24u
+#define T_CAP        0x14bb753u
+typedef unsigned char* (*match_fn)(void*, uint64_t);
+static unsigned g_nstop;
+
+static int sud(unsigned r) { return r == 2288 || (r >= 2287 && (r - 2287) % 1024 == 0 && r <= 2287 + 16 * 1024); }
+static int lib(unsigned r) { return r == 10 || (r >= 9 && (r - 9) % 1024 == 0 && r <= 9 + 16 * 1024 && r != 9); }
+
+static unsigned char* block_of(void)
+{
+  uintptr_t owner = *(uintptr_t*)(g_base + OWNER_RVA);
+  if (!owner || !readable((void*)(owner + 0x48), 8)) return NULL;
+  return *(unsigned char**)(owner + 0x48);
+}
+
+static int user_byte(unsigned char* block, uint32_t value)
+{
+  const unsigned char* a = (const unsigned char*)(g_base + T_LEA);
+  const unsigned char* b = (const unsigned char*)(g_base + T_COUNT);
+  const unsigned char* c = (const unsigned char*)(g_base + T_CAP);
+  if (a[0] != 0x49 || a[1] != 0x8d || a[2] != 0xb8 || b[0] != 0x41 || b[1] != 0x8b || c[0] != 0x81) return -2;
+  unsigned char* t = block + *(const int32_t*)(a + 3);
+  uint32_t n = *(uint32_t*)(block + *(const int32_t*)(b + 3)), cap = *(const uint32_t*)(c + 2);
+  if (n > cap) n = cap;
+  for (uint32_t k = 0; k < n; k++) {
+    unsigned char* e = t + (size_t)k * 0x690;
+    if (*(uint32_t*)e == value) return e[0x41d];
+  }
+  return -1;
+}
+
+static void marks_line(unsigned char* block, char* line, size_t cap)
+{
+  const unsigned char* a = (const unsigned char*)(g_base + T_LEA);
+  const unsigned char* b = (const unsigned char*)(g_base + T_COUNT);
+  const unsigned char* c = (const unsigned char*)(g_base + T_CAP);
+  line[0] = 0;
+  if (a[0] != 0x49 || b[0] != 0x41 || c[0] != 0x81) return;
+  unsigned char* t = block + *(const int32_t*)(a + 3);
+  uint32_t n = *(uint32_t*)(block + *(const int32_t*)(b + 3)), cap2 = *(const uint32_t*)(c + 2);
+  if (n > cap2) n = cap2;
+  size_t q = (size_t)snprintf(line, cap, "%u team record(s), a user's:", n);
+  int m = 0;
+  for (uint32_t k = 0; k < n; k++) {
+    unsigned char* e = t + (size_t)k * 0x690;
+    if (e[0x41d] == 0xff) continue;
+    if (++m <= 8 && q < cap - 24) q += (size_t)snprintf(line + q, cap - q, " %u:%u", *(uint32_t*)e >> 14, e[0x41d]);
+  }
+  if (!m) snprintf(line + q, cap - q, " none");
+}
+
+static void scan_days(void)
+{
+  unsigned char* block = block_of();
+  if (!block) return;
+  unsigned char* cal = block + lay_calendar();
+  uint32_t size = lay_day_size(), cnt = lay_day_count();
+  int ids = lay_day_ids(), ns = 0, nl = 0, ds = 0, user_s = 0, user_l = 0;
+  char first[160] = "none", firstl[48] = "none";
+  for (int d = 0; d < 365; d++) {
+    unsigned char* day = cal + (size_t)d * size;
+    unsigned n = *(uint16_t*)(day + cnt);
+    int had = 0;
+    for (unsigned i = 0; i < n && (int)i < ids; i++) {
+      uint32_t id = lay_day_id(day, (int)i);
+      if (id == 0xffff || id == 0xffffffffu) continue;
+      unsigned char* m = ((match_fn)(g_base + MATCH_FN))(block, id);
+      if (!m) continue;
+      unsigned r = *(uint16_t*)(m + 4);
+      uint32_t dt = *(uint32_t*)(m + 8), h = *(uint32_t*)(m + 0x14), w = *(uint32_t*)(m + 0x18);
+      if (sud(r)) {
+        int bh = user_byte(block, h), bw = user_byte(block, w);
+        user_s += (bh >= 0 && bh != 0xff) || (bw >= 0 && bw != 0xff);
+        if (!ns) snprintf(first, sizeof first, "day %d, %04u-%02u-%02u reg %u: %u (%d) v %u (%d)", d, dt & 0xffff,
+                          (dt >> 16) & 0xff, dt >> 24, r, h >> 14, bh, w >> 14, bw);
+        ns++;
+        had = 1;
+      } else if (lib(r)) {
+        int bh = user_byte(block, h), bw = user_byte(block, w);
+        user_l += (bh >= 0 && bh != 0xff) || (bw >= 0 && bw != 0xff);
+        if (!nl) snprintf(firstl, sizeof firstl, "%04u-%02u-%02u", dt & 0xffff, (dt >> 16) & 0xff, dt >> 24);
+        nl++;
+      }
+    }
+    ds += had;
+  }
+  char now[16], marks[256];
+  today(now, sizeof now);
+  marks_line(block, marks, sizeof marks);
+  logf_("days on %s: Sudamericana %d match(es) on %d day(s), %d with a user's club, first %s; "
+        "Libertadores %d (first %s), %d with a user's club; %s", now, ns, ds, user_s, first, nl, firstl, user_l, marks);
+}
+
+static void on_stop(void* obj)
+{
+  (void)obj;
+  g_nstop++;
+  if (g_scan && g_nscan < 40) { g_scan = 0; g_nscan++; scan_days(); }
+}
+
 typedef struct { uint32_t rva; const char* head; int len; void* fn; const char* name; } hook_t;
 
 static const hook_t HOOKS[] = {
@@ -161,6 +287,7 @@ static const hook_t HOOKS[] = {
   { 0x13f36c0, "\x48\x89\x5c\x24\x08",         5, (void*)on_sched,  "schedule" },
   { 0x13f29e0, "\x40\x53\x56\x57\x48\x83\xec\x20", 8, (void*)on_count, "matchdays" },
   { 0x13f4430, "\x66\x89\x54\x24\x10",         5, (void*)on_emit,   "emit" },
+  { STOP_RVA,  "\x48\x83\xec\x28\x48\x8b\x41\x18", 8, (void*)on_stop, "stop" },
 };
 
 static unsigned char* alloc_near(uintptr_t base, size_t size)
