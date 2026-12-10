@@ -128,6 +128,8 @@ static unsigned char* alloc_near(uintptr_t base, size_t size)
 }
 
 /* base is the image base of the game; the test passes a copy of the pieces it needs */
+static int put_evswitch(uintptr_t base, const unsigned char* game, int ngame, const unsigned char* cup, int ncup);
+
 __declspec(dllexport) int fl26_cupmode_install_at(uintptr_t base, const char* dir)
 {
   static int done = 0;
@@ -271,6 +273,9 @@ __declspec(dllexport) int fl26_cupmode_install_at(uintptr_t base, const char* di
   }
   done = 1;
   logf_("installed: %d cup(s), phase table %d entries, group table %d, calendar events %d", added, pn, gn, en);
+  int sw = put_evswitch(base, events, en0, ne, en);
+  if (sw) logf_("events: the switch at %#x is not as expected (%d); every mode reads the extended table", 0x157e77du, sw);
+  else logf_("events: the extended table in Cup mode only; any other mode reads the game's %d rows", en0);
   return 0;
 }
 
@@ -683,6 +688,90 @@ static int cup_mode(void)
 {
   void* m = ((mode_t_)(g_base + MODE_FN))();
   return m && ((modeid_t)(g_base + MODE_ID_FN))(m) == 7;
+}
+
+/* The calendar's event table is read by 0x14157e760 alone, for the season calendar of every
+ * mode: a shipped knockout cup made playable here takes its template's start event (its own,
+ * event 0, is behind a Cup mode hub), and the Master League would start the FA Cup on the
+ * African Cup of Nations' event. So the lea/mov pair that names the table is replaced by a jump
+ * to a stub that asks the mode on every read: the extended copy in Cup mode (7), the game's
+ * own rows in any other.
+ *   14157e77d  48 8d 3d disp32   lea rdi, [table]
+ *   14157e784  bd imm32          mov ebp, rows
+ */
+#define EVREAD_RVA 0x157e77du
+#define EVREAD_LEN 12
+static const unsigned char* g_ev_tab;
+static uint32_t g_ev_n;
+static const unsigned char* g_ev_game;
+static const unsigned char* g_ev_cup;
+static uint32_t g_ev_ngame, g_ev_ncup;
+
+static void pick_events(void)
+{
+  int cup = cup_mode();
+  g_ev_tab = cup ? g_ev_cup : g_ev_game;
+  g_ev_n = cup ? g_ev_ncup : g_ev_ngame;
+}
+
+/* for tools/test_cupmode.py: both tables, and the one a read in the current mode gets */
+__declspec(dllexport) int fl26_cupmode_event_tables(const unsigned char** cup, uint32_t* ncup,
+                                                    const unsigned char** game, uint32_t* ngame,
+                                                    const unsigned char** now, uint32_t* nnow)
+{
+  if (!g_ev_cup) return 0;
+  *cup = g_ev_cup; *ncup = g_ev_ncup; *game = g_ev_game; *ngame = g_ev_ngame;
+  pick_events();
+  *now = g_ev_tab; *nnow = g_ev_n;
+  return 1;
+}
+
+static int put_evswitch(uintptr_t base, const unsigned char* game, int ngame, const unsigned char* cup, int ncup)
+{
+  unsigned char* site = (unsigned char*)(base + EVREAD_RVA);
+  if (site[0] != 0x48 || site[1] != 0x8d || site[2] != 0x3d || site[7] != 0xbd) return 1;
+  if (!game || !cup || ngame <= 0 || ncup <= 0) return 2;
+  g_base = base;
+  g_ev_game = game; g_ev_ngame = (uint32_t)ngame;
+  g_ev_cup = cup;   g_ev_ncup = (uint32_t)ncup;
+  g_ev_tab = cup;   g_ev_n = (uint32_t)ncup;
+  unsigned char* stub = NULL;
+  for (uintptr_t off = 0x10000000; off < 0x70000000 && !stub; off += 0x10000)
+    stub = VirtualAlloc((void*)(base - off), 0x100, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+  if (!stub) return 3;
+  int64_t dist = (int64_t)(intptr_t)stub - (int64_t)(intptr_t)(site + 5);
+  if (dist > 0x7fffffffLL || dist < -0x80000000LL) return 4;
+  static const unsigned char save[] = { 0x51, 0x52, 0x41, 0x50, 0x41, 0x51, 0x50, 0x41, 0x52, 0x41, 0x53,
+                                        0x48, 0x83, 0xec, 0x28 };
+  static const unsigned char restore[] = { 0x48, 0x83, 0xc4, 0x28, 0x41, 0x5b, 0x41, 0x5a, 0x58,
+                                           0x41, 0x59, 0x41, 0x58, 0x5a, 0x59 };
+  size_t n = 0;
+  memcpy(stub + n, save, sizeof save); n += sizeof save;
+  stub[n++] = 0xff; stub[n++] = 0x15;
+  size_t call_disp = n; n += 4;
+  memcpy(stub + n, restore, sizeof restore); n += sizeof restore;
+  uint64_t pt = (uint64_t)(uintptr_t)&g_ev_tab, pn = (uint64_t)(uintptr_t)&g_ev_n;
+  stub[n++] = 0x48; stub[n++] = 0xbf; memcpy(stub + n, &pt, 8); n += 8;     /* mov rdi, &g_ev_tab */
+  stub[n++] = 0x48; stub[n++] = 0x8b; stub[n++] = 0x3f;                    /* mov rdi, [rdi]     */
+  stub[n++] = 0x48; stub[n++] = 0xbd; memcpy(stub + n, &pn, 8); n += 8;     /* mov rbp, &g_ev_n   */
+  stub[n++] = 0x8b; stub[n++] = 0x6d; stub[n++] = 0x00;                    /* mov ebp, [rbp]     */
+  stub[n++] = 0xff; stub[n++] = 0x25; memset(stub + n, 0, 4); n += 4;
+  uint64_t back = (uint64_t)(uintptr_t)(site + EVREAD_LEN);
+  memcpy(stub + n, &back, 8); n += 8;
+  int32_t disp = (int32_t)((stub + n) - (stub + call_disp + 4));
+  memcpy(stub + call_disp, &disp, 4);
+  uint64_t fn = (uint64_t)(uintptr_t)pick_events;
+  memcpy(stub + n, &fn, 8); n += 8;
+  FlushInstructionCache(GetCurrentProcess(), stub, n);
+  DWORD old;
+  if (!VirtualProtect(site, EVREAD_LEN, PAGE_EXECUTE_READWRITE, &old)) return 5;
+  int32_t rel = (int32_t)dist;
+  site[0] = 0xe9;
+  memcpy(site + 1, &rel, 4);
+  for (int i = 5; i < EVREAD_LEN; i++) site[i] = 0x90;
+  VirtualProtect(site, EVREAD_LEN, old, &old);
+  FlushInstructionCache(GetCurrentProcess(), site, EVREAD_LEN);
+  return 0;
 }
 
 static int pots_src(uint64_t reg, void* vec)

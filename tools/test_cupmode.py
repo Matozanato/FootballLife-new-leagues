@@ -108,12 +108,21 @@ assert after[2287] == (2287, 1) and after[2288] == (2288, 1)
 assert after[3311] and after[10479], "los grupos de la copa nueva no resuelven"
 assert find(2281) is None, "la plantilla con otra forma tenia que rechazarse"
 
-def events():
-    at = base + 0x157e77d
-    table = at + 7 + struct.unpack("<i", ctypes.string_at(at + 3, 4))[0]
-    n = struct.unpack("<I", ctypes.string_at(base + 0x157e785, 4))[0]
-    raw = ctypes.string_at(table, n * 0x14)
-    return n, {struct.unpack_from("<H", raw, k * 0x14)[0]: raw[k * 0x14 + 2:(k + 1) * 0x14] for k in range(n)}
+P, U = ctypes.POINTER(ctypes.c_ubyte), ctypes.c_uint32
+
+
+def tables(mode):
+    put(0x149a470, bytes.fromhex("48b8") + struct.pack("<Q", base + 0x100) + bytes.fromhex("c3"))
+    put(0x149f4f0, bytes.fromhex("b8") + struct.pack("<I", mode) + bytes.fromhex("c3"))
+    c, g, w = P(), P(), P()
+    nc, ng, nw = U(), U(), U()
+    assert mod.fl26_cupmode_event_tables(ctypes.byref(c), ctypes.byref(nc), ctypes.byref(g), ctypes.byref(ng),
+                                         ctypes.byref(w), ctypes.byref(nw))
+    def rows(p, n):
+        raw = ctypes.string_at(p, n * 0x14)
+        return {struct.unpack_from("<H", raw, k * 0x14)[0]: raw[k * 0x14 + 2:(k + 1) * 0x14] for k in range(n)}
+    return (nc.value, rows(c, nc.value)), (ng.value, rows(g, ng.value)), ctypes.addressof(w.contents), \
+        ctypes.addressof(c.contents), ctypes.addressof(g.contents)
 
 
 for reg, like in ((2287, 9), (2288, 10)):
@@ -121,10 +130,27 @@ for reg, like in ((2287, 9), (2288, 10)):
     assert mine[0x38:0x40] == b"\xff" * 8 and mine[0x44:0x4c] == b"\xff" * 8, reg
     assert mine[2:0x38] == tmpl[2:0x38] and mine[0x4c:] == tmpl[0x4c:], reg
 print("fichas OK: sin nombre ni textos de la plantilla, el resto igual")
-n, ev = events()
+(n, ev), (n0, ev0), now, cup_at, game_at = tables(7)
 assert n == 251 + 10, n
 for reg, like in [(2287, 9), (2288, 10)] + [(2287 + 1024 * k, 1033) for k in range(1, 9)]:
     assert ev[reg] == ev[like], (reg, ev.get(reg))
 assert struct.unpack_from("<I", ev[2287], 14)[0] == 2
 print("calendario OK: 10 filas nuevas con el evento", struct.unpack_from("<I", ev[2287], 14)[0])
+assert ctypes.string_at(base + 0x157e77d, 1) == b"\xe9", "the event read is not switched"
+assert n0 == 251 and 2287 not in ev0 and all(ev0[r] == ev[r] for r in ev0 if r < 176), "the game's table changed"
+assert now == cup_at, "Cup mode must read the extended table"
+assert tables(2)[2] == game_at, "another mode must read the game's own table"
+print("eventos OK: tabla ampliada en el Modo Copa, la del juego (251 filas) en cualquier otro modo")
+
+# run the switch itself: a wrapper keeps rdi/rbp (the stub sets them) and calls the site with the
+# stack as the game has it there; the code after the pair is replaced by "store ebp, return rdi"
+cell = base + 0x200
+put(0x157e789, bytes.fromhex("48b9") + struct.pack("<Q", cell) + bytes.fromhex("892948 89f8c3".replace(" ", "")))
+put(0x300, bytes.fromhex("5755e8") + struct.pack("<i", 0x157e77d - (0x300 + 7)) + bytes.fromhex("5d5fc3"))
+run = ctypes.CFUNCTYPE(ctypes.c_uint64)(base + 0x300)
+for mode, want, rows in ((7, cup_at, n), (2, game_at, n0)):
+    tables(mode)
+    got = run()
+    assert got == want and struct.unpack("<I", ctypes.string_at(cell, 4))[0] == rows, (mode, hex(got), hex(want))
+print("salto OK: el stub de 0x14157e77d deja la tabla y las filas de cada modo")
 print("OK")
