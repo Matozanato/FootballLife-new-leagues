@@ -60,8 +60,8 @@ What this does
      way, 21.11.2026); with fl26caps
      the array holds up to 2400 clubs, so every club past the 750th (Liga MX, Honduras, Jamaica,
      the new leagues) is in no ranking at all. With a filter set, right after the copy loop
-     (0x140b10ac2) a stub walks the team array the same way, skips the first <world count>
-     clubs that pass, and adds the rest of the confederation with the game's own points
+     (0x140b10ac2) a stub walks the team array the same way, skips the clubs that are already in
+     the world ranking (09.12.: fl26rankbest keeps the best, not the first), and adds the rest of the confederation with the game's own points
      (0x1413225d0: the best 11 players). Then every entry's +4 becomes 0x10000 - points, so the
      sort orders the list by points, which is the world ranking's own order (0x1413222e0).
      The team array, its count, the world count and the empty id are read from the patched
@@ -195,15 +195,16 @@ local BTN_RETEXT = { [86] = { 0x2ac, 0x1a } }   -- the game's 86 in the copy: "U
 local PAGE_SIZE = 0x3000   -- 0x2000 until step 9 (the League Mode tree copy at +0x2000)
 local EXTRA = 0x1000
 local EXTRA_HEX = table.concat({
-  "833df9efffff000f84770100005356575541544155415641574883ec404d89fc488b05d90100004d8d2c04488b05d601",
-  "0000458b3404488b05d3010000418b2c04488b05d00100008b3031ff4531ff4439f70f83ed00000089f84869c0900600",
-  "00498d5405008b0239f00f84ce000000f782200400000000001c0f85be000000833d99010000000f841e0000000fb782",
-  "1b04000066c1c00825ff01000083f87b0f8498000000e9100000008a821c040000247f3c7b0f848300000041ffc74139",
-  "ef0f86770000000fb782180400003d000200000f8365000000488d0d20f0ffff0fb604013b0516efffff0f854e000000",
-  "488954243031c948b8d025324101000000ffd0488b5424308b0a894c2420c7442424000000006689442428668944242a",
-  "488d8b98000000488d54242048b8c015b14001000000ffd0ff05caeeffffffc7e90affffff488b8398000000488b8ba0",
-  "0000004839c80f83180000000fb7500af7da81c2000001008950044883c010e9dfffffff4883c440415f415e415d415c",
-  "5d5f5e5b488b93a0000000ff2500000000c90ab14001000000",
+  "833df9efffff000f849e0100005356575541544155415641574883ec404d89fc488b05d90100004d8d2c04488b05d601",
+  "0000458b3404488b05d3010000418b2c04488b05d00100008b3031ff4531ff4439f70f831401000089f84869c0900600",
+  "00498d5405008b0239f00f84f5000000f782200400000000001c0f85e5000000833d99010000000f841e0000000fb782",
+  "1b04000066c1c00825ff01000083f87b0f84bf000000e9100000008a821c040000247f3c7b0f84aa0000008b02488b0d",
+  "4c0100004d8d840c20d1ffff31c939e90f83180000004989c949c1e104433b04080f847e000000ffc1e9e0ffffff0fb7",
+  "82180400003d000200000f8365000000488d0df9efffff0fb604013b05efeeffff0f854e000000488954243031c948b8",
+  "d025324101000000ffd0488b5424308b0a894c2420c7442424000000006689442428668944242a488d8b98000000488d",
+  "54242048b8c015b14001000000ffd0ff05a3eeffffffc7e9e3feffff488b8398000000488b8ba00000004839c80f8318",
+  "0000000fb7500af7da81c2000001008950044883c010e9dfffffff4883c440415f415e415d415c5d5f5e5b488b93a000",
+  "0000ff2500000000c90ab14001000000",
 })
 local ADDED = 0x008   -- dword: clubs the stub added, last time a filtered list was filled
 -- page+1200 team array offset, +1208 team count offset, +1210 world count offset, +1218 &empty id

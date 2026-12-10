@@ -60,7 +60,7 @@ g[b"memory"] = lua.table_from({b"read": read, b"write": write})
 lua.execute(b'ffi = require("ffi")')
 ctx = lua.table_from({b"sider_dir": (sider.rstrip("/\\") + "\\").encode()})
 mods = {}
-for name in ("fl26contrank", "fl26natrank"):
+for name in ("fl26rankbest", "fl26contrank", "fl26natrank"):
     src = (HERE.parent / "sider/experimental" / (name + ".lua")).read_bytes()
     mods[name] = lua.execute(src)
     mods[name][b"init"](ctx)
@@ -145,4 +145,14 @@ assert confed == {"EU": 2, "SA": 4, "NA": 6, "AS": 3, "AF": 5, "OC": 7}, confed
 countries = ctypes.string_at(page + 0x100, 512)
 assert {c: countries.count(c) for c in range(2, 8)} == {2: 55, 3: 46, 4: 10, 5: 54, 6: 35, 7: 11}
 print("pantallas OK:", confed, "| paises por confederacion:", {c: countries.count(c) for c in range(2, 8)})
+for site, back, fill, skip in ((0x141324dfa, 0x141324e03, 0x141324e0f, 0x141324e66),
+                               (0x141324f1e, 0x141324f27, 0x141324f33, 0x141324f8a)):
+    mnemonic, stub_at = target(site)
+    assert mnemonic == "jmp"
+    code = ctypes.string_at(stub_at, 0x80)
+    for addr in (back, fill, skip, 0x1413225d0):
+        assert struct.pack("<Q", addr) in code, hex(addr)
+extra = ctypes.string_at(target(0x140b10ac2)[1], 0x200)
+assert bytes.fromhex("4d8d840c20d1ffff") in extra
+print("rankings mejores OK y lista extra por pertenencia")
 print("OK")
