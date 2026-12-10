@@ -430,18 +430,31 @@ static void on_start(unsigned char* session)
   for (int i = 0; i < g_ncups; i++) {
     const cup_t* c = &g_cups[i];
     unsigned groups = c->groups, n = (unsigned)g_nheld[i];
-    if (groups == 0 && n == 2) {
-      /* single-match cup (Super Cup and sisters): the season builder resolves its entries
-         as other cups' winners, which do not exist in a fresh Cup-mode season, and loops.
-         Deal the two picked clubs into the regulation's slots, as the group draw does. */
+    if (groups == 0) {
+      /* Knockout cup: on_assign kept the picked clubs, but the assign step cleared the
+         master row, so the season copy reaches the builder with no slots and it loops
+         resolving entries (FA Cup: 44 picked, no schedule emitted). Deal the held clubs
+         back into the regulation's slots, forcing the user's club in, as the group draw
+         does. Covers single matches (2 clubs) and two-legged ties alike: the regulation's
+         own legs field makes ida/vuelta from the same two slots. */
       unsigned char* r = find_reg(session, c->master);
       if (!r) r = find_reg(session, c->ko);
-      if (r && !slots_of(r)) {
-        for (unsigned k = 0; k < 2; k++)
+      if (r && !slots_of(r) && n >= 2) {
+        uint32_t user = user_team() & 0xffffc000u;
+        if (user != empty) {
+          unsigned k = 0;
+          while (k < n && g_held[i][k] != user) k++;
+          if (k == n) {
+            if (n < TEAM_MAX) g_held[i][n++] = user;
+            else g_held[i][n - 1] = user;
+          }
+        }
+        if (n > TEAM_MAX) n = TEAM_MAX;
+        for (unsigned k = 0; k < n; k++)
           *(uint32_t*)(r + TEAMS_OFF + 4 * k) = g_held[i][k] | k;
         uint16_t* sl = (uint16_t*)(r + SLOTS_OFF);
-        *sl = (uint16_t)((*sl & ~0x7fu) | 2u);
-        logf_("draw: cup %u single match filled with the %u picked clubs", c->master, n);
+        *sl = (uint16_t)((*sl & ~0x7fu) | n);
+        logf_("draw: cup %u knockout filled with the %u picked clubs", c->master, n);
       }
       continue;
     }

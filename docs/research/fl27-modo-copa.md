@@ -363,3 +363,15 @@ con grupos < 128). `tools/fl27_cupmode_apply_all.py` generó desde el inventario
   (colortype 3) y los emblemas sueltos de livecpk que renderizan son RGBA (colortype 6).
   `tools/fl27_fix_crest_png_rgba.py` convierte in situ los paletizados de los clubes
   restaurados (1485 ficheros + Cádiz): 1488 convertidos. Respaldo: `cupmode-supercup-*`.
+
+## Eliminatorias: rellenar los slots en on_start (10/12)
+
+La FA Cup (reg 23) seguía colgada tras el sorteo pese a la ficha nativa: `on_assign` lee los
+44 elegidos de la fila maestra y el assign los borra; al copiarse la temporada, la regulación
+llega sin slots y el builder gira resolviendo entradas (sin líneas `schedule` para la reg 23).
+Es el mismo patrón que los grupos de la Sudamericana. `on_start` ahora, para toda copa con
+`grupos=0` y la regulación sin slots, mete los clubes elegidos en `TEAMS_OFF` (forzando el
+club del usuario si falta, como en grupos) y marca el conteo en `SLOTS_OFF`. Vale para
+eliminatorias de muchos clubes (FA Cup), de un partido (Supercopa de Europa, 2) y de ida y
+vuelta (Superliga BetPlay cid 124, reg 131: las piernas las pone la regulación, no el relleno).
+Log esperado: `draw: cup <G> knockout filled with the <n> picked clubs`.
