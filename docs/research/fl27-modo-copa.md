@@ -144,3 +144,20 @@ que cargó es `installed: 1 cup(s)` en `modules/fl26cupmode.log`.
 La Liga Profesional (30 clubes) y la MLS no cabían en los 28 puestos de su hueco tras ampliar a
 2600 huecos. `mkslots.py --native-min 40` y `fl26confgroups` lista primero en cada país las ligas
 del juego. Respaldo: `D:\FL27-backups\ligas-nativas-20261209-213125`.
+
+## Segunda prueba en juego (09/12, 21:51): bucle sin fin. Módulo apagado
+
+El módulo cargó (`installed: 1 cup(s), phase table 2606 entries`) y al empezar la Copa
+Sudamericana el juego no salió del avance del calendario. `fl26watch.log`: el hilo principal rota
+sin fin entre `0x134b630` (recorre las regulaciones), `0x1304810`, `0x1314350` y `0x132efb9`.
+Causa **no determinada**. Hipótesis sin probar: la copa tiene 16 inscritos para 8 grupos de 4
+(la Libertadores nativa tiene 17, así que no basta para afirmarlo). Falta el control: empezar la
+Libertadores en Modo Copa. `fl26cupmode.lua` queda comentado en `sider.ini`
+(respaldo `D:\FL27-backups\cupmode-off-20261209-215550`).
+
+## Escudos tapados por banderas (09/12)
+
+Una tanda del 27/11 escribió la bandera del país sobre el escudo de clubes que el juego ya tiene
+en `dt15_x64.cpk`. `tools/fl27_restore_native_crests.py` restauró 495 clubes moviendo 1485
+archivos a `D:\FL27-backups\escudos-nativos-20261209-220056`. Quedan 36 clubes con imagen
+repetida de otras fechas, sin tocar.
