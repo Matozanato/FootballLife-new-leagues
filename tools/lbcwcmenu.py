@@ -31,6 +31,16 @@ FLOW = "common/script/flow/"
 EVENTS = [("leaguerankeu", "Common/CmnLeagueRankingEU"), ("leagueranksa", "Common/CmnLeagueRankingSA"),
           ("leaguerankna", "Common/CmnLeagueRankingNA"), ("leaguerankas", "Common/CmnLeagueRankingAS"),
           ("leaguerankaf", "Common/CmnLeagueRankingAF"), ("leaguerankoc", "Common/CmnLeagueRankingOC")]
+# fl26natrank's National Ranking by confederation: button name -> unit, copies of the game's screen
+NAT_KEYS = ["EU", "SA", "NA", "AS", "AF", "OC"]
+NAT_CONF = ["UEFA", "CONMEBOL", "CONCACAF", "AFC", "CAF", "OFC"]
+EVENTS += [("natrank" + k.lower(), "Common/CmnNationalRanking" + k) for k in NAT_KEYS]
+NAT_SRC = "Common/CmnNationalRanking.json"
+NAT_SUBMENU = {"bra": "Ranking de seleções", "por": "Ranking de seleções",
+               "spa": "Ranking de selecciones", "mex": "Ranking de selecciones"}
+NAT_SUBMENU_DEFAULT = "National rankings"
+NAT_TITLE = {"bra": "Seleções ", "por": "Seleções ", "spa": "Selecciones ", "mex": "Selecciones "}
+NAT_TITLE_DEFAULT = "National teams "
 MENUS = ["ML/MLMainManu.json", "League/LeagueMainMenu.json", "BL/BLMainMenu.json"]
 UNIT_SRC = "Common/CmnLeagueRankingEU.json"
 UNITS = ["Common/CmnLeagueRankingNA.json", "Common/CmnLeagueRankingAS.json", "Common/CmnLeagueRankingAF.json",
@@ -51,6 +61,8 @@ def texts(lang):
     t.update({0x2b1 + k: "Ranking " + c for k, c in enumerate(CONF)})
     t[0x2b6] = SUBMENU.get(lang, SUBMENU_DEFAULT)
     t[0x2b7], t[0x2b8] = "OFC", "Ranking OFC"          # fl26contrank's OFC button and screen title
+    t[0x2b9] = NAT_SUBMENU.get(lang, NAT_SUBMENU_DEFAULT)
+    t.update({0x2ba + k: NAT_TITLE.get(lang, NAT_TITLE_DEFAULT) + c for k, c in enumerate(NAT_CONF)})
     return t
 
 
@@ -266,6 +278,13 @@ def write(root, game, sider, log=print):
     else:
         for rel in UNITS:
             put(FLOW + rel, raw)
+            made += 1
+    raw, where = src.read(FLOW + NAT_SRC)
+    if raw is None:
+        log("  WARNING: ranking menus: the game has no %s -- no national screens by confederation" % NAT_SRC)
+    else:
+        for key in NAT_KEYS:
+            put(FLOW + "Common/CmnNationalRanking%s.json" % key, raw)
             made += 1
     langs = 0
     for lang in LANGS:
