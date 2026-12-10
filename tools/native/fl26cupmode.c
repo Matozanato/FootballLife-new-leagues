@@ -307,6 +307,39 @@ static uint32_t user_team(void)
   return *(uint32_t*)(user + USER_TEAM);
 }
 
+/* The clubs Cup mode picked, the user's included: 0x14126be60 reads them with 0x140adf660 from
+ * `lea rcx, [r15 + disp]` at 0x14126bf97 (r15 = [owner + 0x48], the disp as fl26caps left it):
+ * from +0x120, 32 rows of 0xc4 bytes, {u16 regulation, ..., u32 club[48] at +4}. */
+#define OWNER_RVA    0x3705e10u
+#define SETUP_LEA    0x126bf97u
+#define SETUP_ROWS   0x120u
+#define SETUP_ROW    0xc4u
+
+static unsigned char* setup_row(unsigned id)
+{
+  const unsigned char* ins = (const unsigned char*)(g_base + SETUP_LEA);
+  if (ins[0] != 0x49 || ins[1] != 0x8d || ins[2] != 0x8f) return NULL;
+  uintptr_t owner = *(uintptr_t*)(g_base + OWNER_RVA);
+  if (!owner) return NULL;
+  unsigned char* block = *(unsigned char**)(owner + 0x48);
+  if (!block) return NULL;
+  unsigned char* s = block + *(const int32_t*)(ins + 3);
+  uint32_t empty = *(uint32_t*)(g_base + EMPTY_RVA) & 0xffffc000u;
+  char line[512];
+  size_t q = 0;
+  unsigned char* hit = NULL;
+  for (int e = 0; e < 32; e++) {
+    unsigned char* r = s + SETUP_ROWS + e * SETUP_ROW;
+    int n = 0;
+    for (int k = 0; k < TEAM_MAX; k++) n += (*(uint32_t*)(r + 4 + 4 * k) & 0xffffc000u) != empty;
+    if (*(uint16_t*)r && *(uint16_t*)r != 0xffff && q < sizeof line - 24)
+      q += (size_t)snprintf(line + q, sizeof line - q, " %u:%d", *(uint16_t*)r, n);
+    if (*(uint16_t*)r == id) hit = r;
+  }
+  logf_("draw: picked-club rows (regulation:clubs):%s", q ? line : " none");
+  return hit;
+}
+
 static void on_assign(unsigned char* session)
 {
   uint32_t empty = *(uint32_t*)(g_base + EMPTY_RVA) & 0xffffc000u;
@@ -320,6 +353,37 @@ static void on_assign(unsigned char* session)
       if (t != empty) g_held[i][g_nheld[i]++] = t;
     }
     logf_("draw: cup %u holds %d entries", g_cups[i].master, g_nheld[i]);
+    unsigned char* row = setup_row(g_cups[i].master);
+    if (!row) { logf_("draw: cup %u has no row in the picked clubs", g_cups[i].master); continue; }
+    uint32_t picked[TEAM_MAX];
+    int np = 0;
+    char line[512];
+    size_t q = 0;
+    for (int k = 0; k < TEAM_MAX; k++) {
+      uint32_t t = *(uint32_t*)(row + 4 + 4 * k) & 0xffffc000u;
+      if (t == empty) continue;
+      picked[np++] = t;
+      if (q < sizeof line - 16) q += (size_t)snprintf(line + q, sizeof line - q, " %u", t >> 14);
+    }
+    logf_("draw: cup %u picked %d club(s):%s", g_cups[i].master, np, np ? line : " none");
+    if (np >= g_nheld[i]) {
+      memcpy(g_held[i], picked, np * sizeof picked[0]);
+      g_nheld[i] = np;
+      continue;
+    }
+    for (int k = 0; k < np; k++) {
+      int have = 0;
+      for (int j = 0; j < g_nheld[i]; j++) have |= g_held[i][j] == picked[k];
+      if (have) continue;
+      int last = g_nheld[i] - 1;
+      for (int j = last; j >= 0; j--) {
+        int also = 0;
+        for (int p = 0; p < np; p++) also |= picked[p] == g_held[i][j];
+        if (!also) { last = j; break; }
+      }
+      logf_("draw: cup %u: club %u picked, in place of %u", g_cups[i].master, picked[k] >> 14, g_held[i][last] >> 14);
+      g_held[i][last] = picked[k];
+    }
   }
 }
 
