@@ -153,3 +153,11 @@ anota dónde están los hilos más ocupados).
 Arreglo: módulo de capacidades regenerado con `--caps teams=24000,coaches=24000,regulations=5200`
 (el resto de opciones como arriba). Tras 200 s sin bucle. **Regla: coaches >= teams.**
 Respaldo del módulo anterior: `D:\FL27-backups\ampliacion-20261209\fl26caps-coaches18000.lua`.
+
+### Entrenadores 32.000 y fuera fl26wrap (09/12, 21:00)
+
+El freeze de `ef0` que documentó Open Code (atasco entre los equipos 17.883 y 18.383) es este mismo:
+el tope de 18.000 entrenadores. `fl26wrap` (que cortaba ef0 por encima de 16.384) queda fuera de
+`sider.ini`: ya no hace falta y se saltaba el trabajo de esos equipos. Tope de entrenadores subido a
+32.000 (teams=24000, coaches=32000, regulations=5200). Arranque de 230 s: sin bucle y sin errores.
+Respaldo: `D:\FL27-backups\coaches32000-205600`.
