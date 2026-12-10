@@ -330,8 +330,9 @@ static fn2_t t_insert, t_pick, t_jump, t_row;
  * (0x141518610), then the sorted insert. 0x140c933e0 calls it for every slot of the world, which is
  * the wait before the list shows. In Cup mode the cup confirmed (0x140c6bdd0 stores its id at
  * 0x140c6be76, `mov [rbx+disp], eax`, the disp as fl26caps left it) says which confederation it
- * belongs to (modules/fl26cupconf.txt, `<cid> <group>`: 0 UEFA, 1 CONMEBOL ...); then a slot of
- * another group is not built at all. */
+ * belongs to (modules/fl26cupconf.txt, `<cid> <group> [<slot>,<slot>,...]`: 0 UEFA, 1 CONMEBOL ...;
+ * the slots, when given, are the only leagues shown, e.g. the first divisions); then any other slot
+ * is not built at all. */
 #define TSC_ROW      0x140c93780
 #define ROW_LEN      6                    /* push rbp; push rsi; push rdi; push r12 */
 #define CUP_STORE    0x140c6be76          /* mov [rbx+disp32], eax: the confirmed cup's id */
@@ -340,6 +341,10 @@ static fn2_t t_insert, t_pick, t_jump, t_row;
 #define MAXCUPCONF   64
 static uint32_t g_cupconf_cid[MAXCUPCONF];
 static int8_t g_cupconf_g[MAXCUPCONF];
+#define MAXCUPSLOTS  64
+static uint16_t g_cupconf_slots[MAXCUPCONF][MAXCUPSLOTS];
+static int g_cupconf_nslots[MAXCUPCONF];
+static int g_cup_now = -1;
 static int g_ncupconf;
 static uint32_t g_row_kept, g_row_skipped;
 
@@ -1432,7 +1437,7 @@ static int cup_group_now(void)
   if (!data) return -1;
   uint32_t cid = *(const uint32_t*)(data + *(const int32_t*)(st + 2));
   for (int i = 0; i < g_ncupconf; i++)
-    if (g_cupconf_cid[i] == cid) return g_cupconf_g[i];
+    if (g_cupconf_cid[i] == cid) { g_cup_now = i; return g_cupconf_g[i]; }
   return -1;
 }
 
@@ -1442,7 +1447,13 @@ static uint64_t ts_row(void* t, uint64_t slot, uint64_t out)
 {
   int g = cup_group_now();
   uint32_t s = (uint32_t)slot;
-  if (g >= 0 && (s >= MAXSLOT || g_slot[s] != g)) {
+  int drop = g >= 0 && (s >= MAXSLOT || g_slot[s] != g);
+  if (g >= 0 && !drop && g_cupconf_nslots[g_cup_now]) {
+    drop = 1;
+    for (int i = 0; i < g_cupconf_nslots[g_cup_now]; i++)
+      if (g_cupconf_slots[g_cup_now][i] == s) drop = 0;
+  }
+  if (drop) {
     if (!(g_row_skipped++ & 0x3ff)) trace("cup mode: league slot %u left out (group %d only)", s, g);
     return 0;
   }
@@ -1462,13 +1473,19 @@ static void read_cupconf(void)
   strcpy(p + k, "fl26cupconf.txt");
   FILE* f = fopen(p, "r");
   if (!f) return;
-  char line[128];
+  char line[512];
   unsigned cid;
-  int g;
+  int g, used;
   while (g_ncupconf < MAXCUPCONF && fgets(line, sizeof line, f))
-    if (sscanf(line, " %u %d", &cid, &g) == 2 && g >= 0 && g < NG) {
-      g_cupconf_cid[g_ncupconf] = cid;
-      g_cupconf_g[g_ncupconf++] = (int8_t)g;
+    if (sscanf(line, " %u %d%n", &cid, &g, &used) == 2 && g >= 0 && g < NG) {
+      int i = g_ncupconf++, n = 0;
+      g_cupconf_cid[i] = cid;
+      g_cupconf_g[i] = (int8_t)g;
+      for (char* q = strtok(line + used, ", \t\r\n"); q && n < MAXCUPSLOTS; q = strtok(NULL, ", \t\r\n")) {
+        long v = strtol(q, NULL, 10);
+        if (v >= 0 && v < MAXSLOT) g_cupconf_slots[i][n++] = (uint16_t)v;
+      }
+      g_cupconf_nslots[i] = n;
     }
   fclose(f);
 }
