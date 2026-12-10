@@ -577,8 +577,8 @@ static const char* nm_text(const int* nmem)
 /* the visible rows from the master rows, one level at a time:
  *   no group open   the game's rows before the first grouped one, one row per confederation,
  *                   the game's other rows after them;
- *   a group open    "- UEFA" (the way back), then its countries -- a country of one league is
- *                   that league's row -- and its leagues of no country, in the game's order;
+ *   a group open    "- UEFA" (the way back), then its countries (one league too) and its
+ *                   leagues of no country, in the game's order;
  *   a country open  "- Albania", then its leagues */
 
 static void ts_layout(tstate* s)
@@ -627,22 +627,6 @@ static void ts_layout(tstate* s)
       if (c < 0) { push(vis, r); s->kind[k++] = K_GAME; continue; }
       if (done[c]) continue;
       done[c] = 1;
-#ifndef FL26_CONFGROUPS_NO_FLATTEN
-      if (s->ccnt[c] == 1) {
-        /* a country with one league is that league's row, not an extra level */
-        uint32_t one = s->cslot[c];
-        int flat = 0;
-        for (uint64_t j = first; j < n; j++) {
-          char* q = s->master.b + j * ROW;
-          if (*(uint32_t*)q != one) continue;
-          if (grp_slot(one) == s->open && ctry_slot(one) == c && fold_slot(one) == 0) {
-            push(vis, q); s->kind[k++] = K_GAME; flat = 1;
-          }
-          break;
-        }
-        if (flat) continue;
-      }
-#endif
       push(vis, our_row(g_cemb[c] ? HEAD_SLOT : s->cslot[c], "+ %s (%d)", cname_of(c), s->ccnt[c]));
       s->kind[k++] = (int16_t)(K_CTRY + c);
     }
