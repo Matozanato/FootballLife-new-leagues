@@ -17665,6 +17665,8 @@ void plist_handler(void* self, void* out, uint16_t** regs)
    (lphase 1, and the finals on their pages) -- the best 40 kept */
 #define RANK_CALL_RVA 0xb1768b
 #define RANK_RVA 0x157c5d0
+static int g_rank_merged;   /* kb11 rig 10/12/2026: #178's rank_handler holds RANK_CALL_RVA; the Leagues Cup's player
+                               ranking page goes over it and hands every other ranking on to it */
 #define RANK_ROWS 40
 #define RANK_ACC 640
 typedef unsigned char* (*rank_fn)(uint64_t reg, uint64_t key, uint64_t assists);
@@ -26972,7 +26974,9 @@ static int lc_player_stats_refresh(void)
 static const lc_player_ranking* lc_player_stats_page(uint16_t reg, uint16_t stage, uint8_t assists)
 {
   typedef const lc_player_ranking* (*rank_fn)(uint16_t,uint16_t,uint8_t);
-  const lc_player_ranking* native=((rank_fn)(uintptr_t)(g_base+0x157c5d0))(reg,stage,assists);
+  const lc_player_ranking* native=g_rank_merged
+    ? (const lc_player_ranking*)rank_handler(reg,stage,assists)     /* #178's merge, which calls the game's */
+    : ((rank_fn)(uintptr_t)(g_base+0x157c5d0))(reg,stage,assists);
   if (g_lc_player_stats_open && lc_owns(&g_lc,reg) && g_ci_comp!=CI_NO_COMP &&
       g_ci_comp==ci_live_comp(g_lc.master[0])) {
     static const lc_player_ranking empty={.capacity=LB_ROWS};
@@ -26997,7 +27001,7 @@ static void lc_player_stats_install(void)
   /* Native UI controller: regulation, stage and ranking type, then append
      exactly table.count rows and send the vector size to the list widget. */
   const uint32_t site=0xb1768b;
-  if (rk_call_to(g_base,site,0x157c5d0)) {
+  if (rk_call_to(g_base,site,0x157c5d0) || g_rank_merged) {
     unsigned char* stub=near_alloc(g_base);
     if (stub) {
       FlushInstructionCache(GetCurrentProcess(),stub,ci_jmp(stub,0,(uintptr_t)lc_player_stats_page));
@@ -27797,6 +27801,7 @@ __declspec(dllexport) int fl26_swiss_install(uint64_t exe_base, const uint16_t* 
     int p2 = call_retarget(exe_base, PLIST_CALL2_RVA, PLIST_RVA, (void*)plist_handler);
     logf("fl26swiss: participants -- zones %s (%d %d)", p1 || p2 ? "NOT all redirected" : "redirected", p1, p2); }
   { int rr = call_retarget(exe_base, RANK_CALL_RVA, RANK_RVA, (void*)rank_handler);
+    g_rank_merged = !rr;
     logf("fl26swiss: ranking -- goals/assists of zones and phases %s (%d)", rr ? "NOT merged" : "merged", rr); }
   if (!hook((unsigned char*)(uintptr_t)(exe_base + PHNAME_RVA), SIG_PHNAME, 17, (void*)phname_handler, &g_tramp_phname))
     logf("fl26swiss: play-off names live (@%llx)", (unsigned long long)(exe_base + PHNAME_RVA));
@@ -27877,6 +27882,9 @@ __declspec(dllexport) int fl26_swiss_install(uint64_t exe_base, const uint16_t* 
     int hz = hook((unsigned char*)(uintptr_t)(exe_base + TBUILD_RVA), SIG_TBUILD, 21, (void*)tbuild_handler, &g_tramp_tbuild);
     logf("fl26swiss: izone -- interzonal results in the zones' tables %s", hz ? "NOT installed" : "live");
   }
+  /* kb11 rig 10/12/2026: UEFA10 (the 36-club tables, the Leagues Cup's scrolling groups) copies the league table's
+     vtable as the game has it, so it goes before #178's ltab_install changes that vtable (after it: "UEFA10 disabled") */
+  u10_install();
   { int zr = ltab_install(exe_base);              /* lab 20/11/2026 */
     logf("fl26swiss: zones -- league table screen L1/R1 %s (%d)", zr ? "NOT installed" : "installed", zr); }
   {
@@ -27947,7 +27955,6 @@ __declspec(dllexport) int fl26_swiss_install(uint64_t exe_base, const uint16_t* 
       logf("fl26swiss: Competition Info item per qualifying round NOT installed (signature)%s",
            g_tramp_cimenu ? " -- menu hooked, choice not: extra items open the native item's page" : "");
   }
-  u10_install();
   lppage_install(exe_base);
   lc_info_install();
   /* #178 gstage: after beta 4's League Phase page (0xaf63db) and Leagues Cup groups (0xaf6213), which redirect the same two
