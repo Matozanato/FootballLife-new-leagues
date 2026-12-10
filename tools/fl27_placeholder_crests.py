@@ -1,6 +1,7 @@
 """Put the game's own crest back where a numbered placeholder covers it.
 
     python tools/fl27_placeholder_crests.py <game dir> [--base <Team.bin>] [--backup <dir>] [--apply]
+                                            [--twin <tid>=<tid> ...]
 
 A crest pass of 2026-12-01 wrote mkcrests placeholders (a ring with the club's number or
 abbreviation) as loose e_<tid>_r[_l|_ll].png files in livecpk for clubs that already have a
@@ -13,6 +14,11 @@ folder. Only the game's own ids (below 65536) whose name in the world's Team.bin
 in the base Team.bin: dt15 also holds crests for ids the world gave to other clubs (68103 is
 Al-Duhail SC in dt15 and Gladiator 1924 in the world), and those keep their placeholder.
 Without --apply it only reports.
+
+--twin <dst>=<src> (repeatable) is for a club the world holds twice, once with a crest and once
+with a placeholder and no crest in the cpk: the three sizes of src's crest go over dst's
+placeholder (68226 C. Leonesa takes 81752 Cultural Leonesa's). Only over a placeholder, and only
+from a crest that is not one.
 """
 
 import re
@@ -85,6 +91,20 @@ def plan(entries, flags, world, base):
     return out
 
 
+def twin_plan(pairs, flags):
+    """[(dst file, src file)] for --twin: each size where dst's file is a placeholder and src's
+    file is a crest of its own"""
+    from PIL import Image
+    out = []
+    for dst, src in pairs:
+        for suf, _px in mkcrests.FLAG_SIZES:
+            d, s = flags / ("e_%06d%s.png" % (dst, suf)), flags / ("e_%06d%s.png" % (src, suf))
+            if d.exists() and s.exists() and is_placeholder(Image.open(d), dst) \
+                    and not is_placeholder(Image.open(s), src):
+                out.append((d.name, s.name))
+    return out
+
+
 def main():
     a = sys.argv[1:]
     if not a or a[0].startswith("--"):
@@ -99,15 +119,27 @@ def main():
     world = team_names(game / TEAM_BIN)
     base = team_names(opt("--base", BASE_TEAM_BIN))
     todo = plan(cpkread.names(str(cpk)), flags, world, base)
+    pairs = [tuple(int(x) for x in a[i + 1].split("=")) for i, v in enumerate(a) if v == "--twin"]
+    twins = twin_plan(pairs, flags)
+    for dst, src in pairs:
+        print("  twin %6d %s <- %6d %s" % (dst, world.get(dst, "?"), src, world.get(src, "?")))
+    print("twin crests over a placeholder: %d file(s)" % len(twins))
     clubs = sorted({t for _f, t in todo})
     print("placeholders over a dt15 crest: %d file(s), %d club(s)" % (len(todo), len(clubs)))
     for t in clubs:
         print("  %6d %s" % (t, world[t]))
-    if not apply_ or not todo:
+    if not apply_ or not (todo or twins):
         print("(sin aplicar)" if not apply_ else "nothing to do")
         return 0
     backup = Path(opt("--backup", r"D:\FL27-backups\escudos-provisionales-%s" % time.strftime("%Y%m%d-%H%M%S")))
     backup.mkdir(parents=True, exist_ok=True)
+    for dst, src in twins:
+        shutil.copy2(flags / dst, backup / dst)
+        shutil.copyfile(flags / src, flags / dst)
+    if twins:
+        print("written %d twin crest file(s)" % len(twins))
+    if not todo:
+        return 0
     staging = backup / "dt15"
     n = cpkread.extract(str(cpk), str(staging), [fn[:-4] for fn, _t in todo])
     got = {p.name: p for p in staging.rglob("e_*.png")}

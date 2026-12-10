@@ -45,4 +45,12 @@ with tempfile.TemporaryDirectory() as tmp:
     assert not P.is_placeholder(mkcrests.crest(4145, "ALA", 512), 4146)
     assert not P.is_placeholder(real_crest(512), 108)
     print("is_placeholder OK in the three sizes' master")
+    for suf, px in mkcrests.FLAG_SIZES:
+        mkcrests.crest(68226, "CLB", px).save(flags / ("e_068226%s.png" % suf))
+        real_crest(px).save(flags / ("e_081752%s.png" % suf))
+    mkcrests.crest(81753, "X", 256).save(flags / "e_081753_r_l.png")
+    tw = P.twin_plan([(68226, 81752), (172, 81753), (265, 81752)], flags)
+    assert tw == [("e_068226_r.png", "e_081752_r.png"), ("e_068226_r_l.png", "e_081752_r_l.png"),
+                  ("e_068226_r_ll.png", "e_081752_r_ll.png")], tw
+    print("twin OK: a crest over its twin's placeholder; never from a placeholder, never over a crest")
 print("OK")
