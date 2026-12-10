@@ -31,7 +31,7 @@ PRIMARY = "#1F5FAE"      # the main button of a page
 BLUE_BG, BLUE_BORDER = "#122033", "#244A75"
 # My world (variant A of the mockups, 15.10.): its blue buttons, the live world's card, the dashed card
 BLUE = "#1F7CD7"
-LIVE_BG = "#1E6B48"       # mato 09.12.2026: the whole card of the world in the game green (#13221B read as black)
+LIVE_BG = "#13221B"       # mato 10.12.2026: back to beta 3 (dark card, green border); the all-green card of beta 4 was too loud
 DASH = "#2C3542"
 GO_FG = "#0B1A12"        # text on a green button
 # tables (jibibi, 15.10.: "there isn't enough contrast in each table"): rows that alternate clearly,
@@ -261,9 +261,7 @@ QLabel#cardnote { font-family: %(SANS_STACK)s; font-size: 9pt; color: %(SUBTLE)s
 
 /* My world: the worlds as cards, the tabs under them, + Add... */
 QFrame#worldcard { background: %(PANEL)s; border: 1px solid %(BORDER)s; }
-QFrame#worldlive { background: %(LIVE_BG)s; border: 3px solid %(GOOD)s; }
-QFrame#worldlive QLabel#worldeyebrow[state="live"] { color: #FFFFFF; }
-QFrame#worldlive QLabel#cardnote { color: #D6EFE2; }
+QFrame#worldlive { background: %(LIVE_BG)s; border: 2px solid %(GOOD)s; }
 QLabel#worldname { font-family: %(HEAD_STACK)s; font-weight: 600; font-size: 12pt; }
 QLabel#worldeyebrow { font-family: %(HEAD_STACK)s; font-weight: 600; font-size: 7pt; color: %(SUBTLE)s; }
 QLabel#worldeyebrow[state="live"] { color: %(GOOD)s; }
