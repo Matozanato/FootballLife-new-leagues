@@ -153,4 +153,16 @@ for mode, want, rows in ((7, cup_at, n), (2, game_at, n0)):
     got = run()
     assert got == want and struct.unpack("<I", ctypes.string_at(cell, 4))[0] == rows, (mode, hex(got), hex(want))
 print("salto OK: el stub de 0x14157e77d deja la tabla y las filas de cada modo")
+# a knockout's clubs: the full handle (id << 14 | place in the team table) from the session's list
+recs = ctypes.create_string_buffer(3 * 0x690)
+for k, tid in enumerate((77932, 79025, 2717)):
+    struct.pack_into("<I", recs, k * 0x690, tid << 14 | k)
+session = ctypes.create_string_buffer(0x80)
+struct.pack_into("<QQ", session, 0, ctypes.addressof(recs), ctypes.addressof(recs) + 3 * 0x690)
+mod.fl26_cupmode_team_handle.restype = ctypes.c_uint32
+mod.fl26_cupmode_team_handle.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+for k, tid in enumerate((77932, 79025, 2717)):
+    assert mod.fl26_cupmode_team_handle(session, tid << 14) == tid << 14 | k, tid
+assert mod.fl26_cupmode_team_handle(session, 5 << 14) == 0xffffffff
+print("eliminatoria OK: cada club con su sitio en la tabla de equipos (79025 -> 1, 2717 -> 2)")
 print("OK")

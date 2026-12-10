@@ -446,6 +446,41 @@ static void list_groups(const cup_t* c, unsigned char** reg)
   }
 }
 
+#define TEAM_REC     0x690u
+#define TEAM_USER    0x41du
+
+/* the session's team list: [session + 0, session + 8), one record of 0x690 bytes per club, its
+   full handle at +0 and the user's mark at +0x41d (0xff for the CPU) */
+static uint32_t team_handle(unsigned char* session, uint32_t id)
+{
+  unsigned char* b = *(unsigned char**)(session + 0);
+  unsigned char* e = *(unsigned char**)(session + 8);
+  for (unsigned char* r = b; r && r < e; r += TEAM_REC)
+    if ((*(uint32_t*)r & 0xffffc000u) == id) return *(uint32_t*)r;
+  return 0xffffffffu;
+}
+
+__declspec(dllexport) uint32_t fl26_cupmode_team_handle(unsigned char* session, uint32_t id)
+{
+  return team_handle(session, id);
+}
+
+static void log_teams(unsigned char* session, unsigned cup, int placed, int n)
+{
+  unsigned char* b = *(unsigned char**)(session + 0);
+  unsigned char* e = *(unsigned char**)(session + 8);
+  char line[384];
+  size_t q = 0;
+  int count = 0;
+  line[0] = 0;
+  for (unsigned char* r = b; r && r < e; r += TEAM_REC, count++)
+    if (count < 12 && q < sizeof line - 24)
+      q += (size_t)snprintf(line + q, sizeof line - q, " %u@%u:%u", *(uint32_t*)r >> 14, *(uint32_t*)r & 0x3fff,
+                            r[TEAM_USER]);
+  logf_("draw: cup %u knockout: %d of %d club(s) placed from the session's %d team record(s) (mode %u):%s",
+        cup, placed, n, count, *(uint32_t*)(session + 0x78), line);
+}
+
 static void on_start(unsigned char* session)
 {
   if (!cup_mode()) return;
@@ -463,18 +498,25 @@ static void on_start(unsigned char* session)
       unsigned char* r = find_reg(session, c->master);
       if (!r) r = find_reg(session, c->ko);
       if (r && !slots_of(r) && n >= 2) {
-        /* Write the picked table's full handles, not the masked held[] ones: the bracket
-           builder flags the user's tie by comparing the whole handle with the user team,
-           so masked slots (id<<14 | position) simulate the user's matches away. */
+        /* A club is id << 14 | its place in the season's team table, and the game finds its
+           record by that place alone (0x1414bca80: table[handle & 0x3fff], then checks the
+           id): the picked row keeps the id only (place 0), so every club but the first
+           missed its record, the user's included, and its matches were simulated. The table
+           is the session's team list copied in order at the start (0x141269090), so the full
+           handle is the one on the club's record in that list. */
         uint32_t full[TEAM_MAX];
-        int nf = 0;
+        int nf = 0, placed = 0;
         unsigned char* row = setup_row(c->master, 0);
         if (!row) row = setup_row(c->ko, 0);
         if (row)
           for (unsigned k = 0; k < TEAM_MAX; k++) {
             uint32_t v = *(uint32_t*)(row + 4 + 4 * k);
-            if ((v & 0xffffc000u) != empty) full[nf++] = v;
+            if ((v & 0xffffc000u) == empty) continue;
+            uint32_t h = team_handle(session, v & 0xffffc000u);
+            placed += h != 0xffffffffu;
+            full[nf++] = h != 0xffffffffu ? h : v;
           }
+        log_teams(session, c->master, placed, nf);
         uint32_t user = user_team();
         if (user != 0xffffffffu) {
           uint32_t um = user & 0xffffc000u;
