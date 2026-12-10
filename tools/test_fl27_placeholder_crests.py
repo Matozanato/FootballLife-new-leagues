@@ -60,6 +60,52 @@ with tempfile.TemporaryDirectory() as tmp:
             assert P.is_shield(im) and P.is_generated(im, 99999), (kit, px)
     assert not P.is_shield(real_crest(512)) and not P.is_shield(mkcrests.crest(108, "108", 256))
     print("is_shield OK: shieldcrest's shields in the three sizes, not a crest nor a ring")
+    def flag(px, frame=(222, 222, 222), cols=((0, 102, 51), (255, 255, 255), (206, 43, 55))):
+        im = Image.new("RGBA", (px, px), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        u = px / 128.0
+        x0, y0, x1, y1 = round(u), round(20 * u), round(127 * u) - 1, round(108 * u) - 1
+        d.rectangle([x0, y0, x1, y1], fill=frame + (255,))
+        b = round(4 * u)
+        w3 = (x1 - x0 - 2 * b) / 3.0
+        for k, c in enumerate(cols):
+            d.rectangle([x0 + b + k * w3, y0 + b, x0 + b + (k + 1) * w3, y1 - b], fill=c + (255,))
+        return im
+    for px in (128, 256, 512):
+        assert P.is_flag(flag(px)) and P.is_generated(flag(px), 120), px
+    assert not P.is_flag(flag(128, frame=(10, 10, 10)))
+    wide = Image.new("RGBA", (128, 128), (0, 0, 0, 0))
+    ImageDraw.Draw(wide).rounded_rectangle([1, 20, 126, 107], radius=14, fill=(255, 255, 255, 255), outline=(222, 222, 222, 255), width=4)
+    assert not P.is_flag(wide), "rounded corners: a wide crest like AZ's"
+    assert not P.is_flag(real_crest(256)) and not P.is_flag(mkcrests.crest(108, "108", 128))
+    print("is_flag OK: a framed flag in the three sizes; not a dark frame, rounded corners, a crest or a ring")
+    for tid in (120, 1, 193):
+        for suf, px in mkcrests.FLAG_SIZES:
+            flag(px).save(flags / ("e_%06d%s.png" % (tid, suf)))
+    world.update({1: "Ireland", 193: "Sporting CP"})
+    base.update({1: "Ireland", 193: "Sporting CP"})
+    ve = ["common/render/symbol/flag/e_%06d%s%s.png" % (t, v, z) for t in (120, 1, 193) for v in P.VARIANTS
+          for z in ("", "_l", "_ll")] + ["common/render/symbol/flag/e_000193_r.png", "common/render/symbol/flag/e_000001_r.png"]
+    vp = P.variant_plan(ve, flags, world, base, {1})
+    assert vp == {120: [("e_000120_r.png", "e_000120_r_w.png", "e_000120_r_b.png"),
+                        ("e_000120_r_l.png", "e_000120_r_w_l.png", "e_000120_r_b_l.png"),
+                        ("e_000120_r_ll.png", "e_000120_r_w_ll.png", "e_000120_r_b_ll.png")],
+                  193: [("e_000193_r_l.png", "e_000193_r_w_l.png", "e_000193_r_b_l.png"),
+                        ("e_000193_r_ll.png", "e_000193_r_w_ll.png", "e_000193_r_b_ll.png")]}, vp
+    assert [fn for fn, _t in P.plan(ve, flags, world, base, {1})] == ["e_000193_r.png"]
+    print("variant_plan OK: a club's flag over its light/dark crests, size by size; never a national team's flag")
+
+    def badge(fill, line=None, px=256):
+        im = Image.new("RGBA", (px, px), (0, 0, 0, 0))
+        ImageDraw.Draw(im).ellipse([px * 0.15, px * 0.1, px * 0.85, px * 0.9], fill=fill + (255,),
+                                   outline=(line or fill) + (255,), width=int(px * 0.06))
+        return im
+    outline_j, black_j = badge((255, 255, 255), (0, 0, 0)), badge((10, 10, 10))
+    pale, red = badge((232, 232, 232)), badge((210, 30, 40))
+    assert P.pick_variant(outline_j, black_j) == "light" and P.pick_variant(pale, red) == "dark"
+    assert P.pick_variant(None, red) == "dark" and P.pick_variant(pale, None) == "light"
+    print("pick_variant OK: the version that reads on white and on black (white with a black line over all "
+          "black; red over pale grey), or the only one there is")
     for suf, px in mkcrests.FLAG_SIZES:
         mkcrests.crest(68226, "CLB", px).save(flags / ("e_068226%s.png" % suf))
         real_crest(px).save(flags / ("e_081752%s.png" % suf))
@@ -68,4 +114,20 @@ with tempfile.TemporaryDirectory() as tmp:
     assert tw == [("e_068226_r.png", "e_081752_r.png"), ("e_068226_r_l.png", "e_081752_r_l.png"),
                   ("e_068226_r_ll.png", "e_081752_r_ll.png")], tw
     print("twin OK: a crest over its twin's placeholder; never from a placeholder, never over a crest")
+    for suf, px in mkcrests.FLAG_SIZES:
+        real_crest(px).save(flags / ("e_000109%s.png" % suf))
+        flag(px).save(flags / ("e_083535%s.png" % suf))
+        real_crest(px).rotate(90).save(flags / ("e_083538%s.png" % suf))
+        flag(px).save(flags / ("e_083563%s.png" % suf))
+        flag(px).save(flags / ("e_072321%s.png" % suf))
+    (flags / "e_083535_r_ll.png").write_bytes((flags / "e_000109_r_ll.png").read_bytes())
+    cw = {109: "Real Madrid CF", 120: "Juventus FC", 83535: "1956 Real Madrid", 83538: "2002 Real Madrid",
+          83563: "1985 Juventus", 72321: "1922 Akşehir Spor Kulübü", 1956: "1956 Real Madrid"}
+    todo, unmatched = P.classic_plan(cw, flags)
+    assert sorted(todo) == [("e_083535_r.png", "e_000109_r.png"), ("e_083535_r_l.png", "e_000109_r_l.png"),
+                            ("e_083538_r.png", "e_000109_r.png"), ("e_083538_r_l.png", "e_000109_r_l.png"),
+                            ("e_083538_r_ll.png", "e_000109_r_ll.png")], todo
+    assert unmatched == [(72321, "1922 Akşehir Spor Kulübü")], unmatched
+    print("classic_plan OK: a classic team takes today's club's crest over a flag or another club's crest, "
+          "not where it already has it, not from a placeholder (Juventus's flag), not a game id")
 print("OK")

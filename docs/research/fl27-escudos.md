@@ -2,7 +2,7 @@
 
 Estado al 10/12/2026 (juego `D:\SP Football Life 2027 - copia (2)`, raíz `livecpk\_FL26Fusion`).
 
-## Tres tipos de provisional
+## Cuatro tipos de provisional
 
 Un archivo suelto `common/render/symbol/flag/e_<id>_r[_l|_ll].png` gana siempre al escudo del cpk, así que
 un provisional tapa el escudo real aunque este exista en `Data/dt15_x64.cpk`.
@@ -12,8 +12,9 @@ un provisional tapa el escudo real aunque este exista en `Data/dt15_x64.cpk`.
 | Anillo con el número o la abreviatura | `tools/mkcrests.py` | `is_placeholder(img, id)`: los colores que `mkcrests.colours(id)` da a ese id |
 | Anillo con los colores de otro id | `mkcrests.py`, cuando el club tenía otro id | `is_any_placeholder(img)`: anillo con saturación 0.62 y brillo 0.55, relleno con 0.42 y 0.93, mismo tono |
 | Escudo con banda y tres letras | `tools/shieldcrest.py` | `is_shield(img)`: la banda sobresale del escudo (47–66 % de alto) con transparencia encima y debajo |
+| Bandera del país | pase de Fusion | `is_flag(img)`: caja 3:2 fija (1–99 % de ancho, 16–84 % de alto) con marco gris claro (222,222,222) de w/32; no cuenta en selecciones |
 
-`is_generated(img, id)` agrupa los tres. Los puntos de muestra evitan la etiqueta: con 128 px, una
+`is_generated(img, id)` agrupa los cuatro. Los puntos de muestra evitan la etiqueta: con 128 px, una
 etiqueta de 5 cifras tapa el punto lateral del anillo.
 
 ## Receta (en este orden; cada paso hace copia de los provisionales en `D:\FL27-backups`)
@@ -26,7 +27,11 @@ etiqueta de 5 cifras tapa el punto lateral del anillo.
    escudo puede dárselo a su gemelo.
 3. `python tools/fl27_pack_crests.py <juego> --variants --apply`: las variantes clara/oscura (`_r_w`,
    `_r_b`) que siguen provisionales con el principal ya real.
-4. `--twin <destino>=<origen>` (en `fl27_placeholder_crests.py`) para los gemelos que el nombre no une
+4. `python tools/fl27_placeholder_crests.py <juego> --from-variants --apply`: un club nativo cuyo dt15 trae
+   solo las versiones clara/oscura recibe como principal la que se lee mejor en fondo claro y oscuro.
+5. `python tools/fl27_placeholder_crests.py <juego> --classics --apply`: los equipos clásicos («1956 Real
+   Madrid») llevan el escudo de su club actual (tabla `CLASSICS`).
+6. `--twin <destino>=<origen>` (en `fl27_placeholder_crests.py`) para los gemelos que el nombre no une
    (70137 «Liga de Quito» ← 1907 «LDU Quito»).
 
 ## Resultado del 10/12

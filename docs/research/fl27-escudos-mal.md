@@ -4,6 +4,20 @@ Lista sacada del juego (`livecpk\_FL26Fusion`, 18 784 clubes): escudos que son u
 comparten imagen con un club de otro nombre. Guayaquil City (73482) y su sub-19 (81330) ya están
 arreglados con el escudo de `Downloads\Logos`.
 
+## Estado (10/12, tarde)
+
+| Grupo | Qué se hizo | Herramienta |
+|---|---|---|
+| 1. Bandera en lugar del escudo | 31 clubes nativos: escudo del dt15, versión clara u oscura (la que se lee mejor en los dos fondos), en los tres tamaños del principal. 3 copias (CF Monterrey 66810, Club Racing 71927, São Paulo 83010) toman el de su gemelo. Sin fuente: Cádiz CF (4308) y The Old Boys (4971). | `fl27_placeholder_crests.py --from-variants`, `fl27_pack_crests.py` |
+| 2. Clásicos «año + club» | Los 112 llevan el escudo de su club actual (tabla `CLASSICS`). | `fl27_placeholder_crests.py --classics` |
+| 3. Círculos de tres letras | Sin fuente local; siguen así. | — |
+| 4. Al-Saqer (76882) | No estaba mal: su escudo real es un halcón dorado de trazo fino. | — |
+
+Esos clubes nativos traen en el dt15 solo las versiones clara y oscura (`_r_w`, `_r_b`), que es lo que el
+juego lee para ellos (ver `mkcrests.GAME_VARIANTS`), así que en el juego la bandera seguramente no se
+veía; ahora el principal también es el escudo. Las selecciones quedan fuera: su bandera es su escudo.
+Copias en `D:\FL27-backups\escudos-banderas-20261210-162309`.
+
 ## 1. Clubes con la bandera de su país en lugar del escudo (36)
 
 - 120 Juventus FC
