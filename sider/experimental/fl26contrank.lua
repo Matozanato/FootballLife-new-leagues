@@ -396,9 +396,8 @@ local function read_confed(ctx)
   local path = ctx.sider_dir:gsub("[/" .. sep .. "]+$", "") .. sep .. "modules" .. sep .. "fl26world.txt"
   local f = io.open(path, "r")
   if not f then return nil, "no fl26world.txt" end
-  local map, n, cwc = {}, 0, false
+  local map, n = {}, 0
   for line in f:lines() do
-    if line:match("^%s*cwc32%s") then cwc = true end
     local cf = line:match("^%s*confed%s+([%d:,]+)")
     if cf then
       for c, k in cf:gmatch("(%d+):(%d+)") do
@@ -408,8 +407,6 @@ local function read_confed(ctx)
     end
   end
   f:close()
-  -- the rankings belong to the Club World Cup of 32: only in a world built with it
-  if not cwc then return nil, "the world file has no cwc32 line (Club World Cup of 32 off)" end
   if n == 0 then return nil, "fl26world.txt has no confed line" end
   return map, n
 end

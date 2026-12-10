@@ -38,9 +38,9 @@ UNITS = ["Common/CmnLeagueRankingNA.json", "Common/CmnLeagueRankingAS.json", "Co
 
 CAT = 0x1a
 CONF = ["UEFA", "CONMEBOL", "CONCACAF", "AFC", "CAF"]
-SUBMENU = {"bra": "Ranking Copa de Clubes", "por": "Ranking Copa de Clubes",
-           "spa": "Ranking Copa de Clubes", "mex": "Ranking Copa de Clubes"}
-SUBMENU_DEFAULT = "Ranking CWC"
+SUBMENU = {"bra": "Ranking de clubes", "por": "Ranking de clubes",
+           "spa": "Ranking de clubes", "mex": "Ranking de clubes"}
+SUBMENU_DEFAULT = "Club rankings"
 LANGS = ["ara", "bra", "chi", "eng", "fra", "ger", "gre", "ita", "jpn", "kor", "mex", "nld", "por",
          "rus", "spa", "swe", "tur", "zha"]
 MARK = "fl26world.txt"
