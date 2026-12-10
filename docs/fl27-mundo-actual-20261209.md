@@ -96,3 +96,19 @@ ninguna opción OPT_* (sider.log solo tenía 4 líneas de fl26compcache). Se ins
 del código actual (99 KB). Antes pasaron test_compcache_lf, _league y _rml contra este
 FL_2027.exe con 0 diferencias. Respaldo: D:\FL27-backups\compcache-carga-20261209-223409.
 Al arrancar, sider.log debe listar las líneas OPT_DB_NOSLEEP … OPT_OVR_CACHE.
+
+### Segunda vuelta (22:51)
+
+Con las opciones OPT_* la carga seguía en ~40 s: `0x1414cb030` (llamada por cada elemento de la
+lista del bucle 0x1414f7530) copia la tabla de fases y la recorre contra las regulaciones, y cada id
+de fase que no es una regulación (las réplicas de grupo) recorría las 2.600 regulaciones. Commit
+55d33a9b:
+- el recorrido de 0x1414cb660 arma en la fila 0 un mapa de bits de los ids presentes y responde así
+  las demás filas de esa llamada (exacto: el array no cambia dentro de una llamada). Una búsqueda
+  binaria con un orden comprobado antes fallaba, porque el juego cambia ids en su sitio; la prueba
+  lo detectó;
+- OPT_REGION_SLOT_CACHE: guarda el resultado de 0x1414cb030 por clave mientras no cambia la firma de
+  las tablas, y lo compara con el juego cada 64 respuestas. Acepta el salto que pone fl26slots250
+  en 0x1414cb0f0.
+
+Medido con fl26watch: el hilo de carga pasa de ~40 s a ~5 s (22:51:46 → 22:51:50).
