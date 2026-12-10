@@ -49,6 +49,8 @@ def put(rva, b):
 
 
 put(0x14fdbc0, read(0x14fdbc0, 0x700))
+put(0x157e760, read(0x157e760, 0x100))
+put(0x26d2490, read(0x26d2490, 251 * 0x14))
 put(0x34fdf00, (tmp / "t.bin").read_bytes())
 groups = bytearray(read(0x297d800, 28 * 0x18))
 for k in range(28):
@@ -61,9 +63,11 @@ put(0x297d800, bytes(groups))
 lookup = ctypes.CFUNCTYPE(ctypes.c_uint8, ctypes.c_uint16, ctypes.c_void_p)(base + 0x14fdbc0)
 
 
-def find(reg):
+def find(reg, raw=False):
     out = ctypes.create_string_buffer(0x200)
     ok = lookup(reg, out)
+    if raw:
+        return out.raw[:0x108] if ok & 1 else None
     return (struct.unpack_from("<H", out.raw)[0], out.raw[0x28]) if ok & 1 else None
 
 
@@ -103,4 +107,24 @@ assert all(before[r] is None for r in ours)
 assert after[2287] == (2287, 1) and after[2288] == (2288, 1)
 assert after[3311] and after[10479], "los grupos de la copa nueva no resuelven"
 assert find(2281) is None, "la plantilla con otra forma tenia que rechazarse"
+
+def events():
+    at = base + 0x157e77d
+    table = at + 7 + struct.unpack("<i", ctypes.string_at(at + 3, 4))[0]
+    n = struct.unpack("<I", ctypes.string_at(base + 0x157e785, 4))[0]
+    raw = ctypes.string_at(table, n * 0x14)
+    return n, {struct.unpack_from("<H", raw, k * 0x14)[0]: raw[k * 0x14 + 2:(k + 1) * 0x14] for k in range(n)}
+
+
+for reg, like in ((2287, 9), (2288, 10)):
+    mine, tmpl = find(reg, True), find(like, True)
+    assert mine[0x38:0x40] == b"\xff" * 8 and mine[0x44:0x4c] == b"\xff" * 8, reg
+    assert mine[2:0x38] == tmpl[2:0x38] and mine[0x4c:] == tmpl[0x4c:], reg
+print("fichas OK: sin nombre ni textos de la plantilla, el resto igual")
+n, ev = events()
+assert n == 251 + 10, n
+for reg, like in [(2287, 9), (2288, 10)] + [(2287 + 1024 * k, 1033) for k in range(1, 9)]:
+    assert ev[reg] == ev[like], (reg, ev.get(reg))
+assert struct.unpack_from("<I", ev[2287], 14)[0] == 2
+print("calendario OK: 10 filas nuevas con el evento", struct.unpack_from("<I", ev[2287], 14)[0])
 print("OK")

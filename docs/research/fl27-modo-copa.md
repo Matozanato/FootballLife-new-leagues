@@ -161,3 +161,28 @@ Una tanda del 27/11 escribió la bandera del país sobre el escudo de clubes que
 en `dt15_x64.cpk`. `tools/fl27_restore_native_crests.py` restauró 495 clubes moviendo 1485
 archivos a `D:\FL27-backups\escudos-nativos-20261209-220056`. Quedan 36 clubes con imagen
 repetida de otras fechas, sin tocar.
+
+## Tercera prueba: por qué la copa nueva no avanzaba (2026-12-09)
+
+El bucle no era infinito: el calendario (0x141314fc0) pasaba los días sin nada que jugar. Cada día
+reúne los ids que empiezan hoy con dos tablas fijas del exe, leídas por 0x14157e760 y 0x14157e850:
+
+- 0x1426d2490: 251 filas de 0x14 bytes `{u16 reg, ..., u32 evento en +0x10}`. Dice qué evento de
+  calendario arranca cada regulación (Libertadores 9, sus grupos 1033..8201 y su ko 10: evento 2).
+- 0x14298ca30: 15 eventos `{id, día, año, día, año}`.
+
+En Modo Copa el constructor de temporada (0x1413156e0) solo construye los ids de esa lista. La
+Sudamericana (2287/2288 y grupos 3311..10479) no tenía fila, así que nunca se sorteaba ni se
+jugaba: el registro de fl26join lo mostraba (`builder N: include list has 0 ids`).
+
+fl26cupmode ahora también copia la tabla de eventos a su bloque, añade una fila por cada id de la
+copa (fase de grupos, cada grupo y eliminatoria) con el evento de la plantilla, y reescribe el
+`lea rdi` de 0x14157e77d y el contador `mov ebp, 0xfb` de 0x14157e784.
+
+Información de la competición: las fichas clonadas traían la etiqueta de nombre (+0x38/+0x3c) y
+los textos de League Info (+0x44/+0x48) de la Libertadores. Se ponen a 0xffffffff, como hace
+fl26comptab con las suyas; el hueco 26 no tiene nombre fijo (0x140ea0b3c), así que la pantalla
+toma el nombre de la propia regulación.
+
+`tools/test_cupmode.py` comprueba las 10 filas nuevas del calendario y las fichas sin etiquetas,
+con y sin fl26comptab. Falta probarlo en el juego.
