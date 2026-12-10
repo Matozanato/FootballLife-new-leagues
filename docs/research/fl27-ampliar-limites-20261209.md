@@ -141,3 +141,15 @@ Volver atrás: tablas y fl26world.txt de `D:\FL27-backups\ligas-newlife-20261209
 - Intentos (todos verificados con `FL 2027 start.exe`, nunca con arranque directo): saltar el trio (la carga sondea el trabajo por registro y no termina), aliasar el puntero de registro (los limites salen de la struct del trio), clampar el conteo `[rbp-0x18]`, saltar al `done` (`0x150287b`) o al epilogo (`0x15029ff`) desde cabecera/compare inferior/compare interno del bucle, e incrementar el contador `esi` en cabecera o abajo. El modulo instalado `fl26wrap` (gancho en el caller del trio + cueva en `0x1502482` que salta al epilogo si el indice >= 16384) no llega a actuar: la cueva se muestrea apenas y lee el flag a 0. Sospechas: flag global limpiado por llamadas concurrentes al trio, o back-edges que evitan los compares parcheados. REA fallo al analizar el exe (timeouts) y Ghidra apunta a `FL26-slices.exe`; analisis con capstone local + muestreo externo de RIP/pilas (`D:/FL27-backups/sample_threads2.py`).
 - Siguiente paso previsto: parchear los despachos por fila de `ef0` al modelo modulo 16384 con sondeo (patron fl26teamrows) para acotar begin/end, o flag thread-local en la cueva. Si aun asi persiste, mover los rellenos de 16381-16383 reempaquetando referencias. Bisecar las +320 ligas (respaldo pre-320 `D:\FL27-backups\ligas-newlife-20261209-170144`, estado actual preservado en `diag-preserve-20261209-180818`) para aislar el registro exacto.
 - Al parar (a peticion del usuario): sin procesos, mundo actual intacto, `fl26wrap` instalado pero ineficaz, `fl26scanlog` fuera del ini. Sin verificar en juego: menus, copas y carrera.
+
+## Congelamiento con 20.172 equipos: el tope de entrenadores (09/12, 20:50)
+
+Al cargar Team.bin el juego crea un entrenador por equipo (0x1414f63ae incrementa el contador de
+entrenadores). Con `coaches=18000`, a partir del equipo 18.000 no hay sitio: el arranque se quedaba en el
+bucle de alineaciones (0x141502460, llamado por el recorrido de todos los equipos en 0x141504d10)
+con el equipo de la fila 18000. Lo localizó `tools/native/fl26watch.c` (testigo de diagnóstico que
+anota dónde están los hilos más ocupados).
+
+Arreglo: módulo de capacidades regenerado con `--caps teams=24000,coaches=24000,regulations=5200`
+(el resto de opciones como arriba). Tras 200 s sin bucle. **Regla: coaches >= teams.**
+Respaldo del módulo anterior: `D:\FL27-backups\ampliacion-20261209\fl26caps-coaches18000.lua`.
