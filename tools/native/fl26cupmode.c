@@ -23,6 +23,7 @@
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define PHASE_MIN  165
@@ -343,8 +344,11 @@ static unsigned char* setup_row(unsigned id, int say)
   return hit;
 }
 
+static int cup_mode(void);
+
 static void on_assign(unsigned char* session)
 {
+  if (!cup_mode()) return;
   uint32_t empty = *(uint32_t*)(g_base + EMPTY_RVA) & 0xffffc000u;
   for (int i = 0; i < g_ncups; i++) {
     unsigned char* m = find_reg(session, g_cups[i].master);
@@ -401,6 +405,7 @@ static void on_assign(unsigned char* session)
 
 static void on_start(unsigned char* session)
 {
+  if (!cup_mode()) return;
   uint32_t empty = *(uint32_t*)(g_base + EMPTY_RVA) & 0xffffc000u;
   for (int i = 0; i < g_ncups; i++) {
     const cup_t* c = &g_cups[i];
@@ -535,6 +540,125 @@ static int put_type(unsigned char* stub)
   return 0;
 }
 
+/* The draw's pots and Cup mode's Select Team take their clubs from the slots 0x14150c930(u16
+ * regulation, vector<u32>* slots) lists: the cup's own slot, a slot of "other clubs" by region
+ * (73 for South America, 69, 30, 70: in the FL27 world slot 73 is the Uzbekistan Pro League and
+ * 69 the Egyptian Second Division) and the region's leagues of every tier (0x1414cac20), so the
+ * Libertadores and the Sudamericana drew Uzbek clubs and Argentina's regionals. For a cup whose
+ * competition id has a slot list in fl26cupconf.txt (`<cid> <group> <slot>,...`, the list
+ * Select Team shows), the list is those slots and nothing else -- in Cup mode only: the
+ * Libertadores of a Master League keeps the game's pots. */
+#define POTSRC_RVA   0x150c930u
+#define POTSRC_LEN   10
+#define REGBYID_FN   0x14bb000u
+#define PUSH_U32_FN  0x47be40u
+#define MODE_FN      0x149a470u        /* () -> the mode */
+#define MODE_ID_FN   0x149f4f0u        /* (mode) -> 7 in Cup mode */
+#define MAX_CONF     16
+#define MAX_CSLOTS   64
+typedef unsigned char* (*regbyid_t)(void*, uint64_t);
+typedef void* (*push_u32_t)(void*, const uint32_t*);
+typedef struct { uint32_t cid; int n; uint32_t slot[MAX_CSLOTS]; int said; } conf_t;
+static conf_t g_conf[MAX_CONF];
+static int g_nconf;
+
+static void read_cupconf(void)
+{
+  char path[MAX_PATH + 32], line[1024];
+  snprintf(path, sizeof path, "%sfl26cupconf.txt", g_dir);
+  FILE* f = fopen(path, "r");
+  if (!f) return;
+  while (g_nconf < MAX_CONF && fgets(line, sizeof line, f)) {
+    unsigned cid, grp;
+    int used = 0;
+    if (line[0] == '#' || sscanf(line, " %u %u %n", &cid, &grp, &used) < 2 || !used) continue;
+    conf_t* c = &g_conf[g_nconf];
+    memset(c, 0, sizeof *c);
+    c->cid = cid;
+    for (char* q = line + used; *q && c->n < MAX_CSLOTS;) {
+      char* end;
+      unsigned long v = strtoul(q, &end, 10);
+      if (end == q) { q++; continue; }
+      if (v && v < 0x10000) c->slot[c->n++] = (uint32_t)v;
+      q = end;
+    }
+    if (c->n) g_nconf++;
+  }
+  fclose(f);
+}
+
+typedef void* (*mode_t_)(void);
+typedef int (*modeid_t)(void*);
+
+static int cup_mode(void)
+{
+  void* m = ((mode_t_)(g_base + MODE_FN))();
+  return m && ((modeid_t)(g_base + MODE_ID_FN))(m) == 7;
+}
+
+static int pots_src(uint64_t reg, void* vec)
+{
+  if (!cup_mode()) return 0;
+  uintptr_t owner = *(uintptr_t*)(g_base + OWNER_RVA);
+  unsigned char* block = owner ? *(unsigned char**)(owner + 0x48) : NULL;
+  if (!block || !vec) return 0;
+  unsigned id = (unsigned)(reg & 0xffff);
+  unsigned char* r = ((regbyid_t)(g_base + REGBYID_FN))(block, id);
+  if (!r || *(uint16_t*)r != id) return 0;
+  uint32_t cid = *(uint32_t*)(r + 0x80);
+  for (int i = 0; i < g_nconf; i++) {
+    conf_t* c = &g_conf[i];
+    if (c->cid != cid) continue;
+    for (int k = 0; k < c->n; k++) ((push_u32_t)(g_base + PUSH_U32_FN))(vec, &c->slot[k]);
+    if (c->said < 4) {
+      c->said++;
+      char line[400];
+      size_t q = 0;
+      line[0] = 0;
+      for (int k = 0; k < c->n && q < sizeof line - 8; k++) q += (size_t)snprintf(line + q, sizeof line - q, " %u", c->slot[k]);
+      logf_("pots: regulation %u (cid %u) takes its clubs from the filter's %d slot(s) only:%s", id, cid, c->n, line);
+    }
+    return 1;
+  }
+  return 0;
+}
+
+static int put_potsrc(unsigned char* stub)
+{
+  static const unsigned char head[POTSRC_LEN] = { 0x48, 0x89, 0x5c, 0x24, 0x20, 0x66, 0x89, 0x4c, 0x24, 0x08 };
+  unsigned char* site = (unsigned char*)(g_base + POTSRC_RVA);
+  if (memcmp(site, head, POTSRC_LEN) != 0) return 1;
+  static const unsigned char save[] = { 0x51, 0x52, 0x41, 0x50, 0x41, 0x51, 0x50, 0x41, 0x52, 0x41, 0x53,
+                                        0x48, 0x83, 0xec, 0x20 };
+  static const unsigned char restore[] = { 0x48, 0x83, 0xc4, 0x20, 0x85, 0xc0, 0x41, 0x5b, 0x41, 0x5a, 0x58,
+                                           0x41, 0x59, 0x41, 0x58, 0x5a, 0x59 };
+  size_t n = 0;
+  memcpy(stub + n, save, sizeof save); n += sizeof save;
+  stub[n++] = 0xff; stub[n++] = 0x15;
+  size_t call_disp = n; n += 4;
+  memcpy(stub + n, restore, sizeof restore); n += sizeof restore;
+  stub[n++] = 0x74; stub[n++] = 0x01;                 /* jz: not ours, the game's own */
+  stub[n++] = 0xc3;                                   /* ours: the list is filled */
+  memcpy(stub + n, site, POTSRC_LEN); n += POTSRC_LEN;
+  stub[n++] = 0xff; stub[n++] = 0x25; memset(stub + n, 0, 4); n += 4;
+  uint64_t back = (uint64_t)(site + POTSRC_LEN);
+  memcpy(stub + n, &back, 8); n += 8;
+  int32_t disp = (int32_t)((stub + n) - (stub + call_disp + 4));
+  memcpy(stub + call_disp, &disp, 4);
+  uint64_t fn = (uint64_t)(uintptr_t)pots_src;
+  memcpy(stub + n, &fn, 8); n += 8;
+  FlushInstructionCache(GetCurrentProcess(), stub, n);
+  DWORD old;
+  if (!VirtualProtect(site, POTSRC_LEN, PAGE_EXECUTE_READWRITE, &old)) return 2;
+  int32_t rel = (int32_t)(stub - (site + 5));
+  site[0] = 0xe9;
+  memcpy(site + 1, &rel, 4);
+  for (int i = 5; i < POTSRC_LEN; i++) site[i] = 0x90;
+  VirtualProtect(site, POTSRC_LEN, old, &old);
+  FlushInstructionCache(GetCurrentProcess(), site, POTSRC_LEN);
+  return 0;
+}
+
 typedef struct { uint32_t rva; const char* head; int len; void* fn; const char* name; } hook_t;
 
 static const hook_t HOOKS[] = {
@@ -592,6 +716,10 @@ static void install_draw(uintptr_t base)
   if (!typed) logf_("draw: no cup line names its cid; the draw screen stays the game's");
   else if (put_type(page + 0x200)) logf_("draw: the type check at %#x is not as expected; no draw screen", TYPE_RVA);
   else logf_("draw: %d cup(s) open the draw screen", typed);
+  read_cupconf();
+  if (!g_nconf) logf_("pots: no cup of fl26cupconf.txt has a slot list; the pots stay the game's");
+  else if (put_potsrc(page + 0x300)) logf_("pots: the slot list at %#x is not as expected; the pots stay the game's", POTSRC_RVA);
+  else logf_("pots: %d cup(s) draw from their filter's slots only", g_nconf);
 }
 
 __declspec(dllexport) int fl26_cupmode_install(const char* dir)
