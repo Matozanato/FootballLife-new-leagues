@@ -423,3 +423,35 @@ mismo arreglo que los eventos de la Sudamericana. Pendiente de confirmación en 
   parcheados. Aun así el vídeo pasa de Seleccionar equipo al hub. Causa no determinada. La
   Conference (cid 174) sí sortea porque está clonada como eliminatoria (`cup 671 3084 46 46 0 174`).
   Siguiente dato: empezar la Champions con `fl26cupdiag` y mirar si sale una línea `draw:`.
+
+## Copas de más de 48 clubes en el Modo Copa (10/12, 16:40)
+
+Meta del usuario: «64 y 92 y 128». Medido en `FL_2027.exe`:
+
+- **Elegidos, 48 como mucho**: `0x140adf660` (lector de la fila de elegidos, struct en
+  `block + 0x1787a48`) hace `cmp k, 0x30; jae vacío`; las filas son 32 de `0xc4` (49 dwords,
+  `imul fila, 0x31`, club en `+0x124 + 4k`). Ninguna copa nativa pasa de 48: los casos de
+  `0x1412f0a60` dan 48 (Mundial, cid 27), 38 (Libertadores), 36, 32, 24, 16 y 14; el resto toma
+  `[reg sesión + 0x30a] & 0x7f` (cueva `0x1426da590`).
+- **Regulación de la sesión**: `0x314` bytes, handles en `+0x170 .. +0x308` = **102 clubes**;
+  conteo en `+0x30a & 0x7f` (127). 92 cabe en una regulación; 128 no (dos fases o los clubes
+  repartidos en dos regulaciones).
+- **Constructor nativo de eliminatorias** (`0x1413f49f0`): un registro de ronda tiene 16 cruces
+  (`cmp …, 0x10` sobre `+0x204`). Una ronda de más de 32 clubes no cabe en un `kind`.
+- La **kcup** de nissindiaz (`fl26swiss.c`) ya reparte una ronda en varios `kind` (`KC_KIND`, 4 × 16
+  cruces) y crea cada partido con el creador del juego `0x1413f54b0`: es el motor para 64/92/128.
+  En el Modo Copa está apagada (`kc_cup_mode()`), y lee sus clubes de las clasificaciones de liga
+  (`stc_league`), que en el Modo Copa no existen.
+
+Diseño (pendiente de código):
+
+1. `tools/fl27_cupmode_big.py` escribe `modules/fl26cupbig.txt`: `big <copa> <liga> <ids…>`, los
+   clubes de cada liga de la línea `kcup` según `CompetitionEntry`, la de arriba primero
+   (Carabao: 20 + 24 + 21 + 24 = 89; a la League One, reg 365, le faltan 3 en la base).
+2. `fl26cupmode`, en `on_start` del Modo Copa: mete en la regulación de la copa el club del usuario
+   y los de `fl26cupbig.txt` (hasta 102, sitio k), para que START cree un registro de equipo por
+   club; después de copiada la lista de equipos (`0x141269090`), deja la regulación sin plazas para
+   que el constructor nativo no haga nada; exporta los clubes de cada liga con su handle.
+3. `fl26swiss`, kcup en modo 7: lee los clubes de esa exportación en vez de `stc_league`, con días
+   del Modo Copa desde el 62 (huecos de 7 días como mucho) y la fila de evento 2.
+4. La pantalla de elegidos sigue con 48 como mucho (o la copa va directa al hub).
