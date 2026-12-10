@@ -161,3 +161,23 @@ el tope de 18.000 entrenadores. `fl26wrap` (que cortaba ef0 por encima de 16.384
 `sider.ini`: ya no hace falta y se saltaba el trabajo de esos equipos. Tope de entrenadores subido a
 32.000 (teams=24000, coaches=32000, regulations=5200). Arranque de 230 s: sin bucle y sin errores.
 Respaldo: `D:\FL27-backups\coaches32000-205600`.
+
+## Segunda ampliación (10/12, 16:13)
+
+| Recurso | Antes | Ahora |
+|---|---|---|
+| Huecos de liga (slots) | 2600 | 3200 (capacidad por hueco 22; `--need` respeta las ligas más grandes) |
+| Equipos | 24.000 | 32.000 (`fl26teamrows` ya sondea fila + 0x4000·k) |
+| Entrenadores | 32.000 | 40.000 (regla: entrenadores >= equipos) |
+| Identificadores de competición | 4096 | 65.535 |
+
+El tope de 4096 cids era la clave con la que el censo ordena las regulaciones (0x1414ed110):
+`cid<<20 | tipo<<16 | id` en 32 bits, así que solo cabían 12 bits de cid. `fl26entrysort.dll`
+sustituye también esa ordenación (dos llamadas, ambas en el censo) por una con clave de 64 bits
+leída de la fila (cid bajo +8, alto +0x910). `fl26cup.c`: la lista de copas y su `seen[]` ya no
+cortan en 4096.
+
+Instalado: caps `teams=32000,coaches=40000,regulations=5200`, `mkslots.py 3200 --big 2600
+--min-per 16 --need <fl26world.txt>`, `NSLOTS = 3200` en fl26comptab.lua y fl26editlist.lua.
+Arranque de 6 min: carga completa (4,9 GB), sin bucle, 0 errores. Sin probar aún una liga con
+cid >= 4096 en el juego. Respaldo: `D:\FL27-backups\limites-3200-32000-20261210-161343`.

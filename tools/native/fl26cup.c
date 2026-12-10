@@ -102,9 +102,10 @@ static int append_cups(cup_vector* v)
 {
   size_t size, capacity;
   if (!vector_size(v, &size, &capacity)) return -1;
-  unsigned char seen[MAX_CUPS] = {0};
+  static unsigned char seen[0x10000];
+  memset(seen, 0, sizeof seen);
   for (size_t i = 0; i < size; i++)
-    if (v->begin[i].cid < MAX_CUPS) seen[v->begin[i].cid] = 1;
+    seen[(uint16_t)v->begin[i].cid] = 1;
   size_t missing = 0;
   for (size_t i = 0; i < g_count; i++)
     if (!seen[g_cids[i]]) missing++;
@@ -209,7 +210,7 @@ static int load_catalog(void)
       if (skip) {
         if (g_count < MAX_CUPS) log_line("catalog: cid %lu hidden for this menu", cid);
       }
-      else if (cid > 0 && cid < 4096 && reg <= 65534 && count < MAX_CUPS) {
+      else if (cid > 0 && cid < 0x10000 && reg <= 65534 && count < MAX_CUPS) {
         g_cids[count] = (uint16_t)cid;
         g_regs[count] = (uint16_t)reg;
         count++;
@@ -257,7 +258,8 @@ __declspec(dllexport) int fl26_cup_configure(const uint16_t* ids, const uint16_t
   if (!ids || !regs || count < 0 || count > MAX_CUPS) return -1;
   for (int i = 0; i < count; i++)
     if (!ids[i] || ids[i] >= MAX_CUPS) return -2;
-  unsigned char seen[MAX_CUPS] = {0};
+  static unsigned char seen[0x10000];
+  memset(seen, 0, sizeof seen);
   g_count = 0;
   for (int i = 0; i < count; i++)
     if (!seen[ids[i]]) {

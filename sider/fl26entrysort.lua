@@ -23,7 +23,7 @@ function m.init(ctx)
   end
   local code = ffi.cast("fl26_entrysort_install_t", proc)(0x140000000ULL)
   if code == 0 then
-    log("fl26entrysort: ok -- competition entries sorted by the whole id")
+    log("fl26entrysort: ok -- competition entries and regulations sorted by the whole id")
   else
     log("fl26entrysort: NOT installed (check " .. code .. ")")
   end
