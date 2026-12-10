@@ -375,3 +375,10 @@ club del usuario si falta, como en grupos) y marca el conteo en `SLOTS_OFF`. Val
 eliminatorias de muchos clubes (FA Cup), de un partido (Supercopa de Europa, 2) y de ida y
 vuelta (Superliga BetPlay cid 124, reg 131: las piernas las pone la regulación, no el relleno).
 Log esperado: `draw: cup <G> knockout filled with the <n> picked clubs`.
+
+Con los handles enmascarados (`id<<14|posición`) el cuadro se generaba pero se simulaba
+entero —eliminado en 2ª ronda / subcampeón sin jugar—: el builder marca el partido del
+usuario comparando el handle completo, y el enmascarado no coincide. El relleno escribe
+ahora los handles completos de la tabla de elegidos (con el del usuario forzado si falta);
+log: `knockout filled ... (full handles)`. Vale igual para la Supercopa (2) y para la
+Superliga BetPlay (cid 124) ida y vuelta: las piernas las pone la regulación.

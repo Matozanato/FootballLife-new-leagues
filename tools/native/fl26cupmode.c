@@ -440,21 +440,41 @@ static void on_start(unsigned char* session)
       unsigned char* r = find_reg(session, c->master);
       if (!r) r = find_reg(session, c->ko);
       if (r && !slots_of(r) && n >= 2) {
-        uint32_t user = user_team() & 0xffffc000u;
-        if (user != empty) {
+        /* Write the picked table's full handles, not the masked held[] ones: the bracket
+           builder flags the user's tie by comparing the whole handle with the user team,
+           so masked slots (id<<14 | position) simulate the user's matches away. */
+        uint32_t full[TEAM_MAX];
+        int nf = 0;
+        unsigned char* row = setup_row(c->master, 0);
+        if (!row) row = setup_row(c->ko, 0);
+        if (row)
+          for (unsigned k = 0; k < TEAM_MAX; k++) {
+            uint32_t v = *(uint32_t*)(row + 4 + 4 * k);
+            if ((v & 0xffffc000u) != empty) full[nf++] = v;
+          }
+        uint32_t user = user_team();
+        if (user != 0xffffffffu) {
+          uint32_t um = user & 0xffffc000u;
           unsigned k = 0;
-          while (k < n && g_held[i][k] != user) k++;
-          if (k == n) {
-            if (n < TEAM_MAX) g_held[i][n++] = user;
-            else g_held[i][n - 1] = user;
+          while (k < (unsigned)nf && (full[k] & 0xffffc000u) != um) k++;
+          if (k == (unsigned)nf) {
+            if (nf < TEAM_MAX) full[nf++] = user;
+            else full[nf - 1] = user;
           }
         }
-        if (n > TEAM_MAX) n = TEAM_MAX;
-        for (unsigned k = 0; k < n; k++)
-          *(uint32_t*)(r + TEAMS_OFF + 4 * k) = g_held[i][k] | k;
         uint16_t* sl = (uint16_t*)(r + SLOTS_OFF);
-        *sl = (uint16_t)((*sl & ~0x7fu) | n);
-        logf_("draw: cup %u knockout filled with the %u picked clubs", c->master, n);
+        if (nf >= 2) {
+          for (unsigned k = 0; k < (unsigned)nf; k++)
+            *(uint32_t*)(r + TEAMS_OFF + 4 * k) = full[k];
+          *sl = (uint16_t)((*sl & ~0x7fu) | (unsigned)nf);
+          logf_("draw: cup %u knockout filled with the %u picked clubs (full handles)", c->master, nf);
+        } else {   /* no picked row: fall back to the masked held clubs */
+          if (n > TEAM_MAX) n = TEAM_MAX;
+          for (unsigned k = 0; k < n; k++)
+            *(uint32_t*)(r + TEAMS_OFF + 4 * k) = g_held[i][k] | k;
+          *sl = (uint16_t)((*sl & ~0x7fu) | n);
+          logf_("draw: cup %u knockout filled with the %u picked clubs", c->master, n);
+        }
       }
       continue;
     }
