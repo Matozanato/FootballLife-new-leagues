@@ -403,6 +403,19 @@ static void on_assign(unsigned char* session)
   }
 }
 
+/* the groups as the game drew them, for tools/fl27_cupmode_check.py */
+static void list_groups(const cup_t* c, unsigned char** reg)
+{
+  for (unsigned g = 0; g < c->groups; g++) {
+    char line[256];
+    size_t q = 0;
+    line[0] = 0;
+    for (unsigned k = 0; k < slots_of(reg[g]) && k < TEAM_MAX && q < sizeof line - 12; k++)
+      q += (size_t)snprintf(line + q, sizeof line - q, " %u", *(uint32_t*)(reg[g] + TEAMS_OFF + 4 * k) >> 14);
+    logf_("draw: cup %u group %u (drawn by the game):%s", c->master, g + 1, line);
+  }
+}
+
 static void on_start(unsigned char* session)
 {
   if (!cup_mode()) return;
@@ -411,11 +424,13 @@ static void on_start(unsigned char* session)
     const cup_t* c = &g_cups[i];
     unsigned groups = c->groups, n = (unsigned)g_nheld[i];
     unsigned char* reg[MAX_GROUPS];
-    int ready = 1;
+    int ready = 1, filled = 1;
     for (unsigned g = 0; g < groups; g++) {
       reg[g] = find_reg(session, c->master + 1024 * (g + 1));
       if (!reg[g] || slots_of(reg[g])) ready = 0;
+      if (!reg[g] || !slots_of(reg[g])) filled = 0;
     }
+    if (filled) list_groups(c, reg);
     if (!ready) continue;
     int drawn = 1;
     for (unsigned g = 0; g < groups; g++) drawn &= g_ngrp[i][g] > 0 && g_ngrp[i][g] == g_ngrp[i][0];
