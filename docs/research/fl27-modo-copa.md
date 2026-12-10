@@ -322,3 +322,29 @@ Síntomas y su causa:
 
 Pruebas sin juego: `tools/test_cupmode.py <FL_2027.exe> <fl26cupmode.dll>` (exe real),
 `tools/test_fl27_cup_dates.py`, `tools/test_fl27_cupmode_check.py`.
+
+## Aplicación a todas las copas viables (10/12)
+
+`fl26cupmode` ahora admite copas de solo eliminatoria (`grupos=0`, plantilla 46/46, sin fila
+padre) y hasta 1200 líneas `cup` (el tope real es el contador de grupos de 8 bits: 28 + copas
+con grupos < 128). `tools/fl27_cupmode_apply_all.py` generó desde el inventario:
+
+- **966 líneas `cup`** en `fl26cupmode.txt` (Sudamericana + 15 de grupos + 950 de eliminatoria)
+  y **957** en `fl26cupconf.txt` (las de selecciones no llevan slots de liga).
+- Plantillas por el conteo real del exe (tabla padre en `0x297d800`): Libertadores 9/10 (8
+  grupos, clubes), EURO 41/42 (6, selecciones), Mundial 34/35 (12, selecciones), Asiática 44/45
+  y Copa América 104/43 (4, selecciones), Champions 3/4 (1, fase liga: Leagues Cup). Ojo:
+  Europa 5/6 y Champions 3/4 tienen count=1 (fase liga única), no 12/8 grupos.
+- **75 omitidas**: 25 con `ko=0` (clasificaciones sin eliminatoria), 42 con 2 grupos y otras con
+  1/3/5/9 grupos sin plantilla de ese conteo, 5 de clubes con 4 grupos (OFC CL, Central
+  American, CFU Shield, Copa do Nordeste, Copa Verde), el duplicado `master 671` (FIFA Arab Cup
+  Third Place cede ante UEFA Conference) y la única copa `league` (European Playoffs, cid 128,
+  varias regulaciones). Para esas hace falta una plantilla nativa con su conteo o extender el
+  clonado de filas de grupo del módulo.
+- Fechas: `fl27_cup_dates.py` corregido (una `ccup` solo cubre si su `ko` coincide con el de la
+  copa) y un pase de corrección dejó 0 faltas en `fl27_cupmode_check.py` (470 líneas `dates`
+  fijadas/añadidas en ambos `fl26world.txt`).
+- Verificado en juego (starter): `installed: 966 cup(s), phase table 3675 entries, group table
+  44, calendar events 1409`, 0 omitidas por el módulo, sin crashes. Queda por probar a mano en
+  el Modo Copa una copa de grupos nueva (p. ej. CAF Champions League) y una de eliminatoria
+  (p. ej. FA Cup). Respaldo: `D:\FL27-backups\cupmode-all-20261210-091641`.

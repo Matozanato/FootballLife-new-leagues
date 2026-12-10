@@ -35,7 +35,7 @@
 #define GROUPS_RVA 0x297d800u
 #define GROUP_N    28
 #define GROUP_SZ   0x18
-#define MAX_CUPS   90          /* the group count is a signed 8-bit immediate: 28 + 90 < 128 */
+#define MAX_CUPS   1200        /* group cups are bounded by the signed 8-bit group count (28 + group cups < 128); knockout-only cups (groups = 0) add no parent row */
 #define MAX_GROUPS 16
 #define EVENT_SZ   0x14
 #define EVROW_MAX  4096
@@ -71,8 +71,8 @@ static int read_cups(cup_t* out)
     c.cid = 0;
     if (sscanf(line, " cup %u %u %u %u %u %u", &c.master, &c.ko, &c.like_master, &c.like_ko, &c.groups, &c.cid) < 5)
       continue;
-    if (!c.master || !c.ko || c.groups < 1 || c.groups > MAX_GROUPS || c.ko > 0xfffe ||
-        c.master + 1024u * c.groups > 0xfffe) {
+    if (!c.master || !c.ko || c.groups > MAX_GROUPS || c.ko > 0xfffe || c.master > 0xfffe ||
+        (c.groups && c.master + 1024u * c.groups > 0xfffe)) {
       logf_("cup rejected: %u %u", c.master, c.ko);
       continue;
     }
@@ -205,7 +205,7 @@ __declspec(dllexport) int fl26_cupmode_install_at(uintptr_t base, const char* di
       continue;
     }
     const unsigned char* em = find_event(events, en0, c->like_master);
-    const unsigned char* eg = find_event(events, en0, tfirst);
+    const unsigned char* eg = c->groups ? find_event(events, en0, tfirst) : em;
     const unsigned char* ek = find_event(events, en0, c->like_ko);
     if (!em || !eg || !ek) {
       logf_("cup %u skipped: template %u/%u has no calendar event", c->master, c->like_master, c->like_ko);
@@ -232,10 +232,12 @@ __declspec(dllexport) int fl26_cupmode_install_at(uintptr_t base, const char* di
       memcpy(row, like, EVENT_SZ);
       *(uint16_t*)row = (uint16_t)id;
     }
-    ng[gn].parent = c->master;
-    ng[gn].ids = ids;
-    ng[gn].count = c->groups;
-    gn++;
+    if (c->groups && gn < 127) {
+      ng[gn].parent = c->master;
+      ng[gn].ids = ids;
+      ng[gn].count = c->groups;
+      gn++;
+    }
     ids += c->groups;
     added++;
     logf_("cup %u/%u added, cloned from %u/%u (%u groups)", c->master, c->ko, c->like_master, c->like_ko, c->groups);

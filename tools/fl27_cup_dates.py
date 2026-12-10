@@ -28,11 +28,11 @@ NATIVE_GROUPS = 7
 
 
 def wanted(cup_lines, world_lines=()):
-    ccup = set()
+    ccup = {}
     for l in world_lines:
         m = re.match(r"ccup\s+(\d+)\s+ko=(\d+)", l)
         if m:
-            ccup.update((int(m.group(1)), int(m.group(2))))
+            ccup[int(m.group(1))] = int(m.group(2))
     out = {}
     for l in cup_lines:
         m = re.match(r"\s*cup\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)", l)
@@ -41,9 +41,8 @@ def wanted(cup_lines, world_lines=()):
         master, ko, like_m, like_ko, n = map(int, m.groups())
         if not (2 <= like_m <= 175 and 2 <= like_ko <= 175):
             continue
-        if master not in ccup:
+        if ccup.get(master) != ko:
             out[master] = like_m
-        if ko not in ccup:
             out[ko] = like_ko
         for k in range(1, n + 1):
             out[master + 1024 * k] = like_m
@@ -65,7 +64,9 @@ def add_dates(lines, want, ours=()):
             have.add(int(l.split()[1]))
             last = len(out)
         out.append(l)
-    added = ["dates %d like=%d" % (r, k) for r, k in sorted(want.items()) if r not in have]
+    added = [
+        "dates %d like=%d" % (r, k) for r, k in sorted(want.items()) if r not in have
+    ]
     at = last + 1 if last is not None else len(out)
     out[at:at] = added
     return out, added, removed
@@ -85,7 +86,9 @@ def cup_regs(cup_lines):
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--modules", required=True)
-    ap.add_argument("--world", help="fl26world.txt to change (default: the modules folder's)")
+    ap.add_argument(
+        "--world", help="fl26world.txt to change (default: the modules folder's)"
+    )
     ap.add_argument("--apply", action="store_true")
     a = ap.parse_args()
     mod = Path(a.modules)
@@ -103,7 +106,9 @@ def main():
     if a.apply and (added or removed):
         bak = wf.with_name(wf.name + ".bak-" + time.strftime("%Y%m%d-%H%M%S"))
         shutil.copy2(wf, bak)
-        wf.write_bytes((nl.join(out) + (nl if raw.endswith(nl.encode()) else "")).encode("utf8"))
+        wf.write_bytes(
+            (nl.join(out) + (nl if raw.endswith(nl.encode()) else "")).encode("utf8")
+        )
         print("written (backup %s)" % bak.name)
     return 0
 
