@@ -41,7 +41,7 @@ def wanted(cup_lines, world_lines=()):
         master, ko, like_m, like_ko, n = map(int, m.groups())
         if not (2 <= like_m <= 175 and 2 <= like_ko <= 175):
             continue
-        if ccup.get(master) != ko:
+        if ccup.get(master) != ko and not (n == 0 and master <= 177 and ko <= 177):
             out[master] = like_m
             out[ko] = like_ko
         for k in range(1, n + 1):

@@ -213,8 +213,13 @@ __declspec(dllexport) int fl26_cupmode_install_at(uintptr_t base, const char* di
     }
     const unsigned ours[2] = { c->master, c->ko };
     const unsigned char* like[2] = { tm, tk };
+    const int native_ko = c->groups == 0 && c->master <= 177 && c->ko <= 177;
     for (int p = 0; p < 2; p++) {          /* a row the table already has for that id is replaced */
       unsigned char* row = (unsigned char*)find_phase(np, pn, ours[p]);
+      if (native_ko) {   /* shipped knockout cup: its own row (rounds, team count) is right, only the Cup-mode flag is missing */
+        if (row) row[PLAY_OFF] = 1;
+        continue;
+      }
       if (!row) row = np + pn++ * PHASE_SZ;
       memcpy(row, like[p], PHASE_SZ);
       *(uint16_t*)row = (uint16_t)ours[p];
@@ -224,7 +229,7 @@ __declspec(dllexport) int fl26_cupmode_install_at(uintptr_t base, const char* di
       memset(row + INFO_OFF, 0xff, 8);
     }
     for (unsigned k = 0; k < c->groups; k++) ids[k] = c->master + 1024 * (k + 1);
-    for (unsigned k = 0; k < c->groups + 2; k++) {
+    for (unsigned k = 0; !native_ko && k < c->groups + 2; k++) {
       unsigned id = k == 0 ? c->master : k == c->groups + 1 ? c->ko : ids[k - 1];
       const unsigned char* like = k == 0 ? em : k == c->groups + 1 ? ek : eg;
       unsigned char* row = (unsigned char*)find_event(ne, en, id);
