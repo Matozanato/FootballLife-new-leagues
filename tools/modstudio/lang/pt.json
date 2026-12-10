@@ -3514,7 +3514,11 @@
   "The game starts as it was before Mod Studio.": "O jogo começa como era antes do Mod Studio.",
   "The game's own leagues, no world active": "As ligas do próprio jogo, nenhum mundo ativo",
   "There is nothing to put back: no mod was switched off with Play the original game or Deactivate.": "Não há nada para repor: nenhum mod foi desligado com Jogar o jogo original ou Desativar.",
-  "This is the world in the game now. Deactivate it and the game starts as it was before Mod Studio, with its own leagues: the world and Mod Studio's modules are switched off, nothing is deleted, and Activate brings it back as it was.": "Este é o mundo no jogo agora. Desativa-o e o jogo começa como era antes do Mod Studio, com as suas próprias ligas: o mundo e os módulos do Mod Studio desligam-se, nada é apagado, e Ativar trá-lo de volta como estava."
+  "This is the world in the game now. Deactivate it and the game starts as it was before Mod Studio, with its own leagues: the world and Mod Studio's modules are switched off, nothing is deleted, and Activate brings it back as it was.": "Este é o mundo no jogo agora. Desativa-o e o jogo começa como era antes do Mod Studio, com as suas próprias ligas: o mundo e os módulos do Mod Studio desligam-se, nada é apagado, e Ativar trá-lo de volta como estava.",
+  "Deleted from the game; Mod Studio keeps its leagues. Open puts them on the tabs, then Build and install puts the world back in the game.": "Apagado do jogo; o Mod Studio guarda os seus campeonatos. Abrir põe-nos nos separadores e depois Construir e instalar volta a pôr o mundo no jogo.",
+  "Off this list. Its leagues stay in their file: Open a world... opens them again.": "Fora desta lista. Os campeonatos ficam no seu arquivo: Abrir um mundo... abre-os de novo.",
+  "Opening %s ...": "Abrindo %s ...",
+  "Take %s off the list? Its leagues stay in %s: Open a world... opens them again.": "Tirar %s da lista? Os campeonatos ficam em %s: Abrir um mundo... abre-os de novo."
  },
  "log": [
   [

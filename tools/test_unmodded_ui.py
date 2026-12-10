@@ -12,12 +12,18 @@ test_world_manage's fake game with Mod Studio's modules in its sider.ini. No gam
   - Play the original game with nothing ticked: UserMod off too, the header ORIGINAL GAME; with
     UserMod ticked it stays; Back to my mods: byte for byte as before;
   - Profiles' old safe_mode() leads to the same.
+  - rig kb8 (10.12.2026): after Delete the Build page and the header say "not built yet" at once (G2);
+    the deleted world keeps its card after Activate of another, with Open (its recipe opens) and a
+    Delete that only takes it off the list (G2); the header's note and state are whole at 1920, 1360
+    and 1100 wide, one line each at 1920 (G3; real fonts, C:/Windows/Fonts).
 """
 import os, shutil, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+if os.path.isdir("C:/Windows/Fonts"):                 # the header's widths as on a real screen (rig kb8 G3)
+    os.environ.setdefault("QT_QPA_FONTDIR", "C:/Windows/Fonts")
 os.environ.pop("FL26_DIR", None)
 T = tempfile.mkdtemp(prefix="unmodded-ui-")
 os.environ["APPDATA"] = os.path.join(T, "appdata")
@@ -227,6 +233,15 @@ def run():
        and any(e.enabled for e in ini.find("cpk.root", ".\\livecpk\\UserMod")))
     ok("Delete: the careers of _FL26Live went aside, kept",
        os.path.isfile(os.path.join(kr, "save__FL26Live", "ML00000000")))
+    # rig kb8 G2 (10.12.2026): the Build page and the header kept "built already" until a restart
+    settle(qa, 1.0)
+    bst = w.pages["Build"].state.text()
+    ok("Delete: the Build page's state says not built yet at once: %r" % bst,
+       "not built yet" in bst and ": built" not in bst
+       and sec.world_state.text() == bst.split("   ·   ")[0].split(". ")[0] + ("." if ". " in bst.split("   ·   ")[0] else ""))
+    ok("Delete: Mod Studio remembers the deleted world and its recipe: %s" % MW.gone_worlds(w),
+       [x["world"] for x in MW.gone_worlds(w)] == ["_FL26Live"]
+       and os.path.isfile(MW.gone_worlds(w)[0]["path"]))
     st = UM.load_state(sd)
     ok("Delete: the note forgets the world (nothing of it to put back): %s" % (st and st.get("worlds")),
        st is not None and st.get("worlds") == [] and not [r for r in st["off"] if "_FL26Live" in r[1]])
@@ -267,6 +282,55 @@ def run():
     ok("the card of the world in the game is green all over: %s" % QColor(pic.pixel(pic.width() // 2, 6)).name(),
        c.objectName() == "worldlive" and c.go.text().endswith("Deactivate")
        and QColor(pic.pixel(pic.width() // 2, 6)).name().lower() == QColor(theme.LIVE_BG).name().lower())
+
+    # ---- rig kb8 G2 (10.12.2026): the deleted world's card went with this Activate, and with it the way
+    # back the Delete box promises. It stays, with Open
+    cards = {x.world: x for x in sec.cards}
+    k = cards.get("_FL26Live")
+    ok("after Activate of another world the deleted one still has its card, Open on, Delete on, Rename off: %s"
+       % ([(x, cards[x].eyebrow.text(), cards[x].go.text()) for x in cards],),
+       k is not None and k.r["kept"] and not k.r["built"] and k.go.isEnabled() and k.go.text().endswith("Open")
+       and k.delete.isEnabled() and not k.rename.isEnabled() and k.eyebrow.text() == "NOT BUILT YET")
+    k.go.click()
+    t0 = time.time()
+    while w._busy and time.time() - t0 < 30:
+        qa.processEvents()
+        time.sleep(0.02)
+    settle(qa)
+    cards = {x.world: x for x in sec.cards}
+    ok("Open: _FL26Live is the open world, its card the open one, the Build tab shows it: %s / %r"
+       % (w.project.recipe.get("world"), w.pages["Build"].state.text()),
+       w.project.recipe.get("world") == "_FL26Live" and cards["_FL26Live"].r["open"]
+       and not cards["_FL26Live"].r["kept"] and "_FL26Live" in w.pages["Build"].state.text()
+       and "not built yet" in w.pages["Build"].state.text() and w.stack.currentWidget() is sec)
+    # another world open again: the card is a kept one once more; its Delete takes it off the list only
+    w.project.open(os.path.join(ms, "recipes", "_FL26Old.json"), copy=True)
+    sec.refresh()
+    settle(qa)
+    k = {x.world: x for x in sec.cards}["_FL26Live"]
+    MW.ask = lambda parent, title, text: asked.append((title, text)) or True
+    k.delete.click()
+    settle(qa)
+    ok("Delete on the kept card: asked, off the list, its recipe file stays: %s" % asked[-1][1],
+       "off the list" in asked[-1][1] and "_FL26Live" not in {x.world for x in sec.cards}
+       and MW.gone_worlds(w) == [] and os.path.isfile(os.path.join(ms, "recipes", "_FL26Live.json")))
+
+    # ---- rig kb8 G3 (10.12.2026, es; en too): the header's note and state lost their ends in a window
+    # narrower than the screen; they take more lines now, whole
+    sec._open_zipped = True
+    sec.update_note()
+    w.pages["Build"].state.setText("GigaPack 1.0 came from a zip and is built already: no Build needed. To play it")
+    sec.update_bar()
+    for width in (1920, 1360, 1100):
+        w.resize(width, 860)
+        settle(qa, 0.3)
+        whole = [(x.text(), x.width(), x.height(), x.heightForWidth(x.width()))
+                 for x in (sec.note, sec.world_state)]
+        ok("header at %d: the note and the state whole (%s)" % (width, whole),
+           all(x.wordWrap() and x.heightForWidth(x.width()) <= x.height() for x in (sec.note, sec.world_state)))
+        if width == 1920:
+            ok("... at 1920 on one line each (as high as with no limit: %s)" % [(x.heightForWidth(x.width()), x.heightForWidth(5000)) for x in (sec.note, sec.world_state)],
+               all(x.heightForWidth(x.width()) == x.heightForWidth(5000) for x in (sec.note, sec.world_state)))
     w.close()
 
 

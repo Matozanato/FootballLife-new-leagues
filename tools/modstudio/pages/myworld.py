@@ -15,7 +15,7 @@ rename_world, delete_world; League packages: add_pack; Import your world: look; 
 import bigjson
 import fnmatch, json, os, time, zipfile
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtGui import QCursor, QGuiApplication
 from PySide6.QtWidgets import (QCheckBox, QDialog, QFileDialog, QFrame, QHBoxLayout, QLabel, QMenu,
                                QPushButton, QScrollArea, QStackedWidget, QToolButton, QVBoxLayout, QWidget)
@@ -40,6 +40,67 @@ def new_countries():
     return B.REGION_LAST - B.REGION_FIRST + 1
 
 
+# ---- worlds deleted with their leagues kept ----------------------------------------------------
+# rig kb8 G2 (10.12.2026): after Delete the world's card said NOT BUILT YET while its recipe was the
+# open one, and went with the next Activate of another world -- and with it the way back the Delete
+# box promises ("Your leagues stay in Mod Studio ... so you can build it again"). Delete remembers it
+# here, per game folder: {world, title, path of its recipe}; its card stays, with Open on it.
+GONE = "deleted_worlds"
+
+
+def _game_key(game):
+    return os.path.normcase(os.path.abspath(game.folder or ""))
+
+
+def gone_worlds(app, disk=None):
+    """the deleted worlds of the game chosen now whose recipe is still on disk, and which are not
+    built again (on disk once more: an ordinary card)"""
+    g = app.game
+    if not g.ok():
+        return []
+    keep = (app.settings.get(GONE) or {}).get(_game_key(g)) or []
+    on = {w.lower() for w in (WL.worlds(g) if disk is None else disk)}
+    return [x for x in keep if isinstance(x, dict) and x.get("world") and x["world"].lower() not in on
+            and os.path.isfile(str(x.get("path") or ""))]
+
+
+def _keep_gone(app, rows):
+    allg = dict(app.settings.get(GONE) or {})
+    if rows:
+        allg[_game_key(app.game)] = rows
+    else:
+        allg.pop(_game_key(app.game), None)
+    app.settings[GONE] = allg
+    try:
+        app.save_settings()
+    except Exception:
+        pass
+
+
+def remember_gone(app, world, title, path):
+    """Delete took the world off the disk; its recipe at path stays (nothing when there is none)"""
+    if not path or not os.path.isfile(path):
+        return
+    rows = [x for x in gone_worlds(app) if x["world"].lower() != world.lower()]
+    rows.append({"world": world, "title": title, "path": os.path.abspath(path)})
+    _keep_gone(app, rows)
+
+
+def forget_gone(app, world):
+    _keep_gone(app, [x for x in gone_worlds(app) if x["world"].lower() != world.lower()])
+
+
+def recipe_path(app, world):
+    """the file the world's leagues are in: the open recipe's own file (saved first) when it is the open
+    world, else the copy the last Build kept"""
+    P = app.project
+    if str(P.recipe.get("world") or "").strip().lower() == world.lower():
+        P.autosave()
+        if P.path:
+            return P.path
+    return os.path.join(P.copies_dir(), world + ".json")
+
+
 # ---- what the cards and the header say -------------------------------------------------------
 def world_rows(app):
     """the cards, in order: the world in the game first, then the others on disk newest first, then the open
@@ -59,6 +120,10 @@ def world_rows(app):
     names = sorted(disk, key=lambda w: (w not in live, age(w), w.lower()))
     if open_w and open_w.lower() not in {w.lower() for w in disk}:
         names.append(open_w)
+    gone = {x["world"]: x for x in gone_worlds(app, disk)} if ok else {}
+    for w in gone:
+        if w.lower() not in {n.lower() for n in names}:
+            names.append(w)
     rows = []
     for w in names:
         built = w in disk
@@ -67,6 +132,8 @@ def world_rows(app):
         # 21.11.2026: the pack's name ("GigaPack 1.0") also once it is made editable or built here,
         # not only while it is the zip's ready world (worlds.pack_name); the folder name stays
         pack = WL.pack_name(g, w, P.recipe) if ok else ""
+        if w in gone and w != open_w:
+            pack = gone[w].get("title") or pack
         try:
             when = time.strftime("%d.%m. %H:%M", time.localtime(os.path.getmtime(d))) if built else ""
         except OSError:
@@ -74,7 +141,9 @@ def world_rows(app):
         r = {"world": w, "title": pack or w, "live": w in live, "many": len(live) > 1, "built": built,
              "zipped": zipped,
              "open": w == open_w, "when": when,
-             "exportable": built and os.path.isfile(os.path.join(d, I.WORLD_FILE))}
+             "exportable": built and os.path.isfile(os.path.join(d, I.WORLD_FILE)),
+             # a deleted world's recipe, for Open on its card (not when it is the open world)
+             "kept": gone[w]["path"] if w in gone and w != open_w else ""}
         if r["open"]:                    # Home's numbers of the open world
             # a group of clubs in no league is no league: apart.plan_numbers counts it apart too (B141:
             # the card said 81 while the world was open, 80 once it was not)
@@ -303,6 +372,22 @@ class SubTabs(QStackedWidget):
             b.setChecked(h is self.currentWidget())
 
 
+class LineLabel(QLabel):
+    """a label of the header: one line when the window has room for it, else as many as it needs
+    (word wrap) -- never cut off (rig kb8 G3, 10.12.2026)"""
+    def __init__(self, *a):
+        super().__init__(*a)
+        self.setWordWrap(True)
+
+    def sizeHint(self):
+        s = super().sizeHint()
+        m = self.contentsMargins()
+        fm = self.fontMetrics()
+        one = (max(fm.horizontalAdvance(self.text()), fm.boundingRect(self.text()).width())
+               + m.left() + m.right() + 2 * self.margin() + 8)
+        return QSize(max(s.width(), one), s.height())
+
+
 class WheelRow(QScrollArea):
     """the row of world cards: the mouse wheel moves it left and right (it has no up and down)"""
     def wheelEvent(self, e):
@@ -400,6 +485,14 @@ class WorldCard(QFrame):
             self.go.setToolTip(_("Switch this world on in sider.ini (the one in the game now goes out; it stays "
                                  "on disk). Start a new Master League with it."))
             self.go.clicked.connect(lambda: sec.put_in_game(self.world))
+        elif r.get("kept"):
+            # deleted, its leagues kept (rig kb8 G2): Open brings them to the tabs, Build and install
+            # puts the world back in the game
+            self.go.setText("▶  " + _("Open"))
+            self.go.setCursor(Qt.PointingHandCursor)
+            self.go.setToolTip(_("Deleted from the game; Mod Studio keeps its leagues. Open puts them on the "
+                                 "tabs, then Build and install puts the world back in the game."))
+            self.go.clicked.connect(lambda: sec.open_kept(self.world))
         else:
             self.go.setEnabled(False)
             self.go.setToolTip(_("Not built yet: Build and install first"))
@@ -421,12 +514,18 @@ class WorldCard(QFrame):
             # mato 09.12.2026: the world in the game is deleted too, the game left as before Mod Studio
             self.delete.setToolTip(_("Out of the game and off the disk: the game starts as it was before Mod "
                                      "Studio. A copy in Restore points only if you tick it"))
+        elif r.get("kept"):
+            self.delete.setToolTip(_("Off this list. Its leagues stay in their file: Open a world... opens them "
+                                     "again."))
         elif not r["built"]:
             self.delete.setEnabled(False)
             self.delete.setToolTip(_("Nothing of it is on disk yet"))
         else:
             self.delete.setToolTip(_("Out of the game and off the disk; a copy in Restore points only if you tick it"))
-        if not r["built"]:
+        if r.get("kept"):
+            self.rename.setEnabled(False)
+            self.rename.setToolTip(_("Not built yet: Build and install first"))
+        elif not r["built"]:
             self.rename.setToolTip(_("The name of a world not built yet: World name and file"))
         for b in (self.export, self.rename, self.delete):
             bot.addWidget(b)
@@ -788,13 +887,15 @@ class MyWorld(QWidget):
         self.c_regions.setObjectName("counter")
         self.c_regions.setToolTip(_("Countries the world in the game adds to the game's own; there is room for %d.")
                                   % new_countries())
-        self.note = QLabel()
+        self.note = LineLabel()
         self.note.setObjectName("mlnote")
         self.note.setToolTip(_("A career saved before keeps the world it started with: after Build and install "
                                "or Activate, start a new Master League."))
         # one Build and install button only, on the Build tab (mato 16.10.: three of them on one screen
         # and testers pressed the wrong one); here the open world's state in a few words
-        self.world_state = QLabel()
+        # rig kb8 G3 (10.12.2026, es; en too): in a window narrower than the screen (1360, the first
+        # start's) these two lost their ends -- "... aún no llegan", "no hace falta B": a second line now
+        self.world_state = LineLabel()
         self.world_state.setObjectName("cardnote")
         # B85 (mato 17.10.): a ready world from a zip is changed in place, under its own name
         self.b_edit = QPushButton(_("Make it editable..."))
@@ -1258,12 +1359,14 @@ class MyWorld(QWidget):
         """the live card's Deactivate (unmodded_ui; beta 3: Take out)"""
         from .. import unmodded_ui
         if unmodded_ui.take_out(self, self.app, w):
+            self.build_state()
             self.refresh()
 
     def put_back(self, w):
         """Activate on a card Deactivated: the lines Deactivate put off, on again, byte for byte"""
         from .. import unmodded_ui
         if unmodded_ui.back(self, self.app):
+            self.build_state()
             self.refresh()
             if WL.live(self.app.game) == [w]:
                 self.app.status(_("%s is in the game again.") % shown_world(self.app, w))
@@ -1283,9 +1386,73 @@ class MyWorld(QWidget):
     def delete(self, w):
         # mato 09.12.2026: the world in the game too (roots.delete_world takes Mod Studio's modules off
         # with it); the Content folders page says how it went
+        if any(c.world == w and c.r.get("kept") for c in self.cards):
+            title = shown_world(self.app, w)
+            row = next((x for x in gone_worlds(self.app) if x["world"] == w), None)
+            title = (row or {}).get("title") or title
+            if ask(self, "Delete world", _("Take %s off the list? Its leagues stay in %s: Open a world... "
+                                           "opens them again.") % (title, (row or {}).get("path", ""))):
+                forget_gone(self.app, w)
+            self.refresh()
+            return
+        title, path = shown_world(self.app, w), recipe_path(self.app, w)
         if self.app.page("Roots").delete_world(w):
-            self.app.status(_("%s is deleted.") % shown_world(self.app, w))
+            remember_gone(self.app, w, title, path)
+            self.app.status(_("%s is deleted.") % title)
+        self.build_state()
         self.refresh()
+
+    def build_state(self, tries=120):
+        """the Build page's words from what is on disk now: its state line is the header's too
+        (update_bar). Rig kb8 G2 (10.12.2026): after Delete both still said "came from a zip and is
+        built already" until Mod Studio started again. While a job runs (its buttons are held; after
+        Delete the Content folders page still reads the folders) it waits for it, up to half a minute:
+        a Build that runs longer says its state itself at the end"""
+        if getattr(self.app, "_busy", 0):
+            if tries:
+                QTimer.singleShot(250, lambda: self.build_state(tries - 1))
+            return
+        try:
+            self.app.page("Build").refresh()
+        except Exception:
+            pass
+        self.update_bar()
+
+    def open_kept(self, w):
+        """Open on a deleted world's card: its recipe becomes the open one (read off the window's
+        thread: a GigaPack's is over 100 MB), then the Build tab"""
+        row = next((x for x in gone_worlds(self.app) if x["world"] == w), None)
+        if row is None:
+            self.refresh()
+            return
+        P = self.app.project
+        P.autosave()                                  # the world open now keeps its changes
+        path = row["path"]
+        for c in self.cards:
+            c.setEnabled(False)
+        self.app.busy(True, _("Opening %s ...") % row["title"])
+
+        def done(rec):
+            self.app.busy(False)
+            try:
+                P.adopt(rec, path, copy=os.path.normcase(os.path.dirname(os.path.abspath(path)))
+                        == os.path.normcase(os.path.abspath(P.copies_dir())))
+            except (B.BuildError, ValueError) as e:
+                failed(str(e))
+                return
+            self.app.settings["last_recipe"] = path
+            self.app.bus.content_changed.emit()
+            self.build_state()
+            self.refresh()
+            self.app.open_page("Build")
+
+        def failed(text):
+            self.app.busy(False)
+            self.refresh()
+            error(self, "Open a world...", text)
+
+        run_job(lambda _progress: bigjson.load(open(path, encoding="utf-8")), done=done,
+                failed=lambda tb: failed(str(tb).strip().splitlines()[-1] if str(tb).strip() else ""))
 
     def add(self):
         AddDialog(self, self.card_title()).exec()

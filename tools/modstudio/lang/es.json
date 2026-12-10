@@ -3530,7 +3530,11 @@
   "The game starts as it was before Mod Studio.": "El juego arranca como era antes de Mod Studio.",
   "The game's own leagues, no world active": "Las ligas propias del juego, ningún mundo activo",
   "There is nothing to put back: no mod was switched off with Play the original game or Deactivate.": "No hay nada que devolver: ningún mod se apagó con Jugar al juego original o Desactivar.",
-  "This is the world in the game now. Deactivate it and the game starts as it was before Mod Studio, with its own leagues: the world and Mod Studio's modules are switched off, nothing is deleted, and Activate brings it back as it was.": "Este es el mundo en el juego ahora. Desactívalo y el juego arranca como era antes de Mod Studio, con sus propias ligas: el mundo y los módulos de Mod Studio se apagan, no se borra nada, y Activar lo devuelve como estaba."
+  "This is the world in the game now. Deactivate it and the game starts as it was before Mod Studio, with its own leagues: the world and Mod Studio's modules are switched off, nothing is deleted, and Activate brings it back as it was.": "Este es el mundo en el juego ahora. Desactívalo y el juego arranca como era antes de Mod Studio, con sus propias ligas: el mundo y los módulos de Mod Studio se apagan, no se borra nada, y Activar lo devuelve como estaba.",
+  "Deleted from the game; Mod Studio keeps its leagues. Open puts them on the tabs, then Build and install puts the world back in the game.": "Borrado del juego; Mod Studio guarda sus ligas. Abrir las pone en las pestañas y luego Construir e instalar vuelve a poner el mundo en el juego.",
+  "Off this list. Its leagues stay in their file: Open a world... opens them again.": "Fuera de esta lista. Sus ligas se quedan en su archivo: Abrir un mundo... las abre de nuevo.",
+  "Opening %s ...": "Abriendo %s ...",
+  "Take %s off the list? Its leagues stay in %s: Open a world... opens them again.": "¿Quitar %s de la lista? Sus ligas se quedan en %s: Abrir un mundo... las abre de nuevo."
  },
  "log": [
   [

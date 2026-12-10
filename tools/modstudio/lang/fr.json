@@ -3493,7 +3493,11 @@
   "The game starts as it was before Mod Studio.": "Le jeu démarre comme avant Mod Studio.",
   "The game's own leagues, no world active": "Les ligues du jeu, aucun monde actif",
   "There is nothing to put back: no mod was switched off with Play the original game or Deactivate.": "Il n'y a rien à remettre : aucun mod n'a été désactivé avec Jouer au jeu original ou Désactiver.",
-  "This is the world in the game now. Deactivate it and the game starts as it was before Mod Studio, with its own leagues: the world and Mod Studio's modules are switched off, nothing is deleted, and Activate brings it back as it was.": "C'est le monde dans le jeu maintenant. Désactivez-le et le jeu démarre comme avant Mod Studio, avec ses propres ligues : le monde et les modules de Mod Studio sont désactivés, rien n'est supprimé, et Activer le ramène comme il était."
+  "This is the world in the game now. Deactivate it and the game starts as it was before Mod Studio, with its own leagues: the world and Mod Studio's modules are switched off, nothing is deleted, and Activate brings it back as it was.": "C'est le monde dans le jeu maintenant. Désactivez-le et le jeu démarre comme avant Mod Studio, avec ses propres ligues : le monde et les modules de Mod Studio sont désactivés, rien n'est supprimé, et Activer le ramène comme il était.",
+  "Deleted from the game; Mod Studio keeps its leagues. Open puts them on the tabs, then Build and install puts the world back in the game.": "Supprimé du jeu ; Mod Studio garde ses ligues. Ouvrir les met dans les onglets, puis Construire et installer remet le monde dans le jeu.",
+  "Off this list. Its leagues stay in their file: Open a world... opens them again.": "Retiré de cette liste. Ses ligues restent dans leur fichier : Ouvrir un monde... les rouvre.",
+  "Opening %s ...": "Ouverture de %s ...",
+  "Take %s off the list? Its leagues stay in %s: Open a world... opens them again.": "Retirer %s de la liste ? Ses ligues restent dans %s : Ouvrir un monde... les rouvre."
  },
  "log": [
   [

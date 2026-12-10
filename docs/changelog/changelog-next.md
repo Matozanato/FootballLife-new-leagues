@@ -16,6 +16,10 @@ affected: it keeps the same set. (Thanks magronegro_)
 
 ## Fixed
 
+- **My world's header is never cut off.** In a window narrower than the screen (the first start's
+  size), the yellow note ("a world from a zip: changes made here do not reach the game yet") and the
+  world's state beside it lost their ends, in every language. They take a second line now.
+
 - **Build and install works on a game without Mod Studio's modules.** On a fresh game (or one with the
   modules of an older Mod Studio), Build and install of a world built before on the high league ids
   stopped at once: "... on regulation ids 920..1022, which the caps set in this game does not date --
@@ -308,7 +312,11 @@ affected: it keeps the same set. (Thanks magronegro_)
   of the world in the game is now green all over, and one button does both ways: **Activate** on a
   world that is not in the game, **Deactivate** on the one that is (the old *Take out*). After
   Deactivate, Activate of another world switched that world on but left Mod Studio's modules off;
-  now it switches them all on again. (Thanks Vicentico12)
+  now it switches them all on again. A deleted world whose leagues Mod Studio keeps stays on
+  My world as *Not built yet*, with **Open**: it puts its leagues back on the tabs, and Build and
+  install puts the world back in the game. Delete on that card only takes it off the list. Right
+  after a Delete, the Build tab and the header say the new state at once (before, they said "built
+  already" until Mod Studio started again). (Thanks Vicentico12)
 
 - **Play the original game, or take only your world out, in one click.** Players asked how to
   play without the world or without the modules, and the old *safe mode* left Mod Studio's modules

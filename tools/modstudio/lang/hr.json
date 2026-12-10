@@ -3493,7 +3493,11 @@
   "The game starts as it was before Mod Studio.": "Igra se pali kakva je bila prije Mod Studija.",
   "The game's own leagues, no world active": "Igrine vlastite lige, nijedan svijet aktivan",
   "There is nothing to put back: no mod was switched off with Play the original game or Deactivate.": "Nema se što vratiti: nijedan mod nije isključen s Igraj originalnu igru ili Deaktiviraj.",
-  "This is the world in the game now. Deactivate it and the game starts as it was before Mod Studio, with its own leagues: the world and Mod Studio's modules are switched off, nothing is deleted, and Activate brings it back as it was.": "Ovo je svijet koji je sada u igri. Deaktiviraj ga i igra se pali kakva je bila prije Mod Studija, sa svojim ligama: svijet i moduli Mod Studija se isključe, ništa se ne briše, a Aktiviraj ga vraća kakav je bio."
+  "This is the world in the game now. Deactivate it and the game starts as it was before Mod Studio, with its own leagues: the world and Mod Studio's modules are switched off, nothing is deleted, and Activate brings it back as it was.": "Ovo je svijet koji je sada u igri. Deaktiviraj ga i igra se pali kakva je bila prije Mod Studija, sa svojim ligama: svijet i moduli Mod Studija se isključe, ništa se ne briše, a Aktiviraj ga vraća kakav je bio.",
+  "Deleted from the game; Mod Studio keeps its leagues. Open puts them on the tabs, then Build and install puts the world back in the game.": "Obrisan iz igre; Mod Studio čuva njegove lige. Otvori ih stavi na tabove, a Izgradi i instaliraj vraća svijet u igru.",
+  "Off this list. Its leagues stay in their file: Open a world... opens them again.": "Makni s ovog popisa. Lige ostaju u svojoj datoteci: Otvori svijet... ih opet otvara.",
+  "Opening %s ...": "Otvaram %s ...",
+  "Take %s off the list? Its leagues stay in %s: Open a world... opens them again.": "Maknuti %s s popisa? Lige ostaju u %s: Otvori svijet... ih opet otvara."
  },
  "log": [
   [
