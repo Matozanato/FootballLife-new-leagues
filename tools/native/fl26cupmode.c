@@ -1748,14 +1748,19 @@ static int put_boxes(void)
   c[n++] = 0x41; c[n++] = 0x50; c[n++] = 0x41; c[n++] = 0x51;      /* push r8, r9 */
   c[n++] = 0x41; c[n++] = 0x52; c[n++] = 0x41; c[n++] = 0x53;      /* push r10, r11 */
   c[n++] = 0x48; c[n++] = 0x8b; c[n++] = 0xcb;                    /* mov rcx, rbx */
-  int32_t rel = (int32_t)((uintptr_t)(void*)league_hide_from - (uintptr_t)(c + n + 5));
-  c[n++] = 0xe8; memcpy(c + n, &rel, 4); n += 4;                  /* call league_hide_from */
+  /* call [rip+slot]: the helper sits farther than a rel32 from the cave, as in put_hook */
+  size_t call_at = n;
+  c[n++] = 0xff; c[n++] = 0x15; size_t call_disp = n; memset(c + n, 0, 4); n += 4;
   c[n++] = 0x41; c[n++] = 0x8b; c[n++] = 0xc6;                    /* mov r14d, eax */
   c[n++] = 0x41; c[n++] = 0x5b; c[n++] = 0x41; c[n++] = 0x5a;      /* pop r11, r10 */
   c[n++] = 0x41; c[n++] = 0x59; c[n++] = 0x41; c[n++] = 0x58;      /* pop r9, r8 */
   c[n++] = 0x5a; c[n++] = 0x59;                                   /* pop rdx, rcx */
-  rel = (int32_t)((uintptr_t)(site + 7) - (uintptr_t)(c + n + 5));
+  int32_t rel = (int32_t)((uintptr_t)(site + 7) - (uintptr_t)(c + n + 5));
   c[n++] = 0xe9; memcpy(c + n, &rel, 4); n += 4;                  /* jmp back past the mov */
+  int32_t slot_disp = (int32_t)(n - (call_at + 6));
+  memcpy(c + call_disp, &slot_disp, 4);
+  uint64_t fn = (uint64_t)(uintptr_t)(void*)league_hide_from;
+  memcpy(c + n, &fn, 8); n += 8;                                  /* the pointer slot the call loads */
   FlushInstructionCache(GetCurrentProcess(), cave, n);
   DWORD old;
   if (!VirtualProtect(site, 7, PAGE_EXECUTE_READWRITE, &old)) return 3;
