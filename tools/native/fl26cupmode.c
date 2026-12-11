@@ -251,10 +251,12 @@ __declspec(dllexport) int fl26_cupmode_install_at(uintptr_t base, const char* di
       *(uint16_t*)row = (uint16_t)id;
     }
     if (c->groups && gn < 127) {
-      ng[gn].parent = c->master;
-      ng[gn].ids = ids;
-      ng[gn].count = c->groups;
-      gn++;
+      /* a shipped master (Asian Cup 44) already has a groups row: repoint it at the new
+         group count instead of appending a second row the lookup would never reach */
+      int grow = -1;
+      for (int g = 0; g < GROUP_N; g++) if (ng[g].parent == c->master) { grow = g; break; }
+      if (grow >= 0) { ng[grow].ids = ids; ng[grow].count = c->groups; }
+      else { ng[gn].parent = c->master; ng[gn].ids = ids; ng[gn].count = c->groups; gn++; }
     }
     ids += c->groups;
     added++;
@@ -312,6 +314,7 @@ __declspec(dllexport) int fl26_cupmode_install_at(uintptr_t base, const char* di
 static cup_t g_cups[MAX_CUPS];
 static int g_ncups;
 static uintptr_t g_base;
+#include "fl26layout.h"
 static uint32_t g_held[MAX_CUPS][TEAM_MAX];
 static int g_nheld[MAX_CUPS];
 static uint32_t g_grp[MAX_CUPS][MAX_GROUPS][TEAM_MAX];
@@ -370,6 +373,7 @@ static unsigned char* setup_row(unsigned id, int say)
 
 static int cup_mode(void);
 
+static uint32_t cup_user(void);
 static void on_assign(unsigned char* session)
 {
   if (!cup_mode()) return;
@@ -396,12 +400,14 @@ static void on_assign(unsigned char* session)
     unsigned char* row = setup_row(g_cups[i].master, 1);
     if (!row) { logf_("draw: cup %u has no row in the picked clubs", g_cups[i].master); continue; }
     uint32_t picked[TEAM_MAX];
+    int picked_at[TEAM_MAX];
     int np = 0;
     char line[512];
     size_t q = 0;
     for (int k = 0; k < TEAM_MAX; k++) {
       uint32_t t = *(uint32_t*)(row + 4 + 4 * k) & 0xffffc000u;
       if (t == empty) continue;
+      picked_at[np] = k;
       picked[np++] = t;
       if (q < sizeof line - 16) q += (size_t)snprintf(line + q, sizeof line - q, " %u", t >> 14);
     }
@@ -411,13 +417,14 @@ static void on_assign(unsigned char* session)
          team record by comparing the whole handle with the user team, so write the user's
          full handle into its row entry before the game's assign runs. */
       uint32_t uf = user_team();
+      if (uf == 0xffffffffu) uf = cup_user();  /* national cups: no global yet, the setup list has it */
       if (uf != 0xffffffffu) {
         uint32_t um = uf & 0xffffc000u;
         int at = -1;
         for (int k = 0; k < np; k++) if ((picked[k] & 0xffffc000u) == um) { at = k; break; }
         if (at < 0 && np > 0) { at = np - 1; picked[at] = um; }
         if (at >= 0) {
-          *(uint32_t*)(row + 4 + 4 * at) = uf;
+          *(uint32_t*)(row + 4 + 4 * picked_at[at]) = uf;  /* the row may have gaps before it */
           logf_("draw: cup %u user=0x%x full in picked row at %d", g_cups[i].master, uf, at);
         }
       } else {
@@ -697,6 +704,8 @@ typedef unsigned char* (*team_rec_t)(void*, uint64_t);
  * is marked yet. g_start_user: the club as START saw it. */
 static uint32_t g_start_user = 0xffffffffu;
 static int g_marked_done;
+static int g_euro_scanned;
+static void probe_euro_groups(void);
 
 /* At START's end a knockout cup's clubs may have no season record yet (Super Cup: the session
  * list is empty and the table lookup misses), so mark_user above marks nothing. The day loop
@@ -707,9 +716,92 @@ static int g_marked_done;
 #define MARK_CAP   0x14bb753u
 #define STOP_RVA   0x1306b50u
 
+#define MATCH_LOOKUP 0x14bc990u
+typedef unsigned char* (*match_lookup_t)(void*, uint64_t);
+
+static int euro_match_reg(unsigned r)
+{
+  return r == 41 || r == 42 || (r >= 1065 && r <= 6185 && (r - 41) % 1024 == 0);
+}
+
+static unsigned char* reg_by_id(unsigned char* block, unsigned id);
+
+/* diagnostic (11/12): the Euro's matches as the day loop sees them, once per season */
+static void scan_euro_matches(void)
+{
+  uintptr_t owner = *(uintptr_t*)(g_base + OWNER_RVA);
+  unsigned char* block = owner ? *(unsigned char**)(owner + 0x48) : NULL;
+  if (!block) return;
+  unsigned char* cal = block + lay_calendar();
+  uint32_t size = lay_day_size(), cnt = lay_day_count();
+  int ids = lay_day_ids(), n = 0, total = 0, firstd = -1, user = 0;
+  int per[8] = { 0 }, firstg[8];
+  for (int k = 0; k < 8; k++) firstg[k] = -1;
+  char first[160] = "none", ft[16] = "";
+  for (int d = 0; d < 365; d++) {
+    unsigned char* day = cal + (size_t)d * size;
+    unsigned nm = *(uint16_t*)(day + cnt);
+    for (unsigned i = 0; i < nm && (int)i < ids; i++) {
+      uint32_t id = lay_day_id(day, (int)i);
+      if (id == 0xffff || id == 0xffffffffu) continue;
+      unsigned char* m = ((match_lookup_t)(g_base + MATCH_LOOKUP))(block, id);
+      if (!m) continue;
+      total++;
+      unsigned r = *(uint16_t*)(m + 4);
+      if (!euro_match_reg(r)) continue;
+      uint32_t dt = *(uint32_t*)(m + 8), h = *(uint32_t*)(m + 0x14), w = *(uint32_t*)(m + 0x18);
+      unsigned char* rh = ((team_rec_t)(g_base + TEAM_REC_FN))(block, h);
+      unsigned char* rw = ((team_rec_t)(g_base + TEAM_REC_FN))(block, w);
+      int bh = rh && (*(uint32_t*)rh & 0xffffc000u) == (h & 0xffffc000u) ? rh[TEAM_USER] : -1;
+      int bw = rw && (*(uint32_t*)rw & 0xffffc000u) == (w & 0xffffc000u) ? rw[TEAM_USER] : -1;
+      if ((bh >= 0 && bh != 0xff) || (bw >= 0 && bw != 0xff)) user++;
+      if ((h >> 14) == (g_start_user >> 14) || (w >> 14) == (g_start_user >> 14)) {
+        static int said;
+        if (said++ < 6) logf_("euro scan: user club match reg %u day %d: %u (%d) v %u (%d)", r, d, h >> 14, bh, w >> 14, bw);
+      }
+      {
+        int gi = (r == 41) ? 0 : (r == 42) ? 1 : (r >= 1065 && (r - 41) % 1024 == 0) ? 2 + (int)((r - 1065) / 1024) : -1;
+        if (gi >= 0 && gi < 8) { per[gi]++; if (firstg[gi] < 0) firstg[gi] = d; }
+      }
+      if (firstd < 0) {
+        firstd = d;
+        snprintf(ft, sizeof ft, "%04u-%02u-%02u", dt & 0xffff, (dt >> 16) & 0xff, dt >> 24);
+        snprintf(first, sizeof first, "reg %u: %u (%d) v %u (%d)", r, h >> 14, bh, w >> 14, bw);
+      }
+      n++;
+    }
+  }
+  logf_("euro scan: %d Euro match(es) of %d in calendar, first day %d (%s) %s, %d with a user's club", n, total, firstd, ft, first, user);
+  logf_("euro scan: capacity %d ids a day, first Euro day holds %d", ids, (firstd >= 0) ? *(unsigned short*)(cal + (size_t)firstd * size + cnt) : -1);
+  {
+    static const unsigned short gr[6] = { 1065, 2089, 3113, 4137, 5161, 6185 };
+    for (int k = 0; k < 6; k++) {
+      unsigned char* r = reg_by_id(block, gr[k]);
+      int ok = r && *(uint16_t*)r == gr[k];
+      char miss[128];
+      size_t mq = 0;
+      miss[0] = 0;
+      if (ok) for (int s2 = 0; s2 < (int)slots_of(r); s2++) {
+        uint32_t h = *(uint32_t*)(r + TEAMS_OFF + 4 * s2);
+        unsigned char* t = ((team_rec_t)(g_base + TEAM_REC_FN))(block, h);
+        if (!t || (*(uint32_t*)t & 0xffffc000u) != (h & 0xffffc000u))
+          mq += (size_t)snprintf(miss + mq, sizeof miss - mq, " %u@%u", h >> 14, h & 0x3fff);
+      }
+      logf_("euro scan: session reg %u %s slots=%u sin ficha:%s", gr[k], ok ? "ok" : "no",
+            ok ? slots_of(r) : 0, mq ? miss : " ninguno");
+    }
+  }
+  logf_("euro scan: groups master=%d(day %d) ko=%d g1=%d(%d) g2=%d(%d) g3=%d(%d) g4=%d(%d) g5=%d(%d) g6=%d(%d)",
+        per[0], firstg[0], per[1], per[2], firstg[2], per[3], firstg[3], per[4], firstg[4], per[5], firstg[5], per[6], firstg[6], per[7], firstg[7]);
+}
+
 static void on_stop_mark(void* obj)
 {
   (void)obj;
+  if (!g_euro_scanned && g_start_user != 0xffffffffu && cup_mode()) {
+    static int stops;   /* the calendar is laid after the build: scan a few days in */
+    if (++stops >= 40) { g_euro_scanned = 1; stops = 0; scan_euro_matches(); }
+  }
   if (g_marked_done || g_start_user == 0xffffffffu || !cup_mode()) return;
   const unsigned char* a = (const unsigned char*)(g_base + MARK_LEA);
   const unsigned char* b = (const unsigned char*)(g_base + MARK_COUNT);
@@ -757,10 +849,13 @@ static void mark_user(unsigned char* session)
   if (t && (*(uint32_t*)t & 0xffffc000u) != (user & 0xffffc000u)) t = NULL;
   logf_("user: club %u; %d season record(s), %d marked; its record: session %d, table %d",
         user >> 14, n, marked, mine ? mine[TEAM_USER] : -1, t ? t[TEAM_USER] : -1);
-  if (marked && (!mine || mine[TEAM_USER] == 0xff)) { g_marked_done = 1; return; }
-  if (mine && !marked) mine[TEAM_USER] = 0;
+  /* a record marked that is not the user's (the game's own first record, seen on the
+     Euro) must not stop the mark: clear it and mark the user's own record instead */
+  for (unsigned char* r = b; r && r < e; r += TEAM_REC)
+    if (r != mine && r[TEAM_USER] != 0xff) r[TEAM_USER] = 0xff;
+  if (mine && mine[TEAM_USER] == 0xff) mine[TEAM_USER] = 0;
   if (t && t[TEAM_USER] == 0xff) t[TEAM_USER] = mine ? mine[TEAM_USER] : 0;
-  g_marked_done = t != NULL;
+  g_marked_done = (mine && mine[TEAM_USER] != 0xff) || (t && t[TEAM_USER] != 0xff);
   unsigned char* global = *(unsigned char**)(g_base + USER_RVA);
   if (global && *(uint32_t*)(global + USER_TEAM) == 0xffffffffu)
     *(uint32_t*)(global + USER_TEAM) = t ? *(uint32_t*)t : mine ? *(uint32_t*)mine : user;
@@ -892,6 +987,7 @@ static void on_start(unsigned char* session)
   g_big_user = 0;
   g_start_user = cup_user();
   g_marked_done = 0;
+  g_euro_scanned = 0;
   for (int i = 0; i < g_ncups; i++) {
     const cup_t* c = &g_cups[i];
     unsigned groups = c->groups, n = (unsigned)g_nheld[i];
@@ -945,6 +1041,14 @@ static void on_start(unsigned char* session)
     if (!ready) continue;
     int drawn = 1;
     for (unsigned g = 0; g < groups; g++) drawn &= g_ngrp[i][g] > 0 && g_ngrp[i][g] == g_ngrp[i][0];
+    uint32_t cu = cup_user() & 0xffffc000u;
+    if (drawn) {   /* the game's draw may leave the user out (national cups): redeal then */
+      int has_user = !cu || cu == 0xffffc000u;
+      for (unsigned g = 0; g < groups && !has_user; g++)
+        for (int s2 = 0; s2 < g_ngrp[i][g]; s2++)
+          has_user |= (g_grp[i][g][s2] & 0xffffc000u) == cu;
+      drawn = has_user;
+    }
     if (drawn) {
       unsigned gper = (unsigned)g_ngrp[i][0];
       for (unsigned g = 0; g < groups; g++) {
@@ -968,6 +1072,7 @@ static void on_start(unsigned char* session)
     uint32_t t[TEAM_MAX];
     memcpy(t, g_held[i], n * sizeof t[0]);
     uint32_t user = user_team() & 0xffffc000u;
+    if (user == empty || !user) { uint32_t cu = cup_user(); if (cu != 0xffffffffu) user = cu & 0xffffc000u; }
     if (user != empty) {
       unsigned k = 0;
       while (k < n && t[k] != user) k++;
@@ -1122,7 +1227,7 @@ static void read_cupconf(void)
       char* end;
       unsigned long v = strtoul(q, &end, 10);
       if (end == q) { q++; continue; }
-      if (v && v < 0x10000) c->slot[c->n++] = (uint16_t)v;
+      if (v < 0x10000) c->slot[c->n++] = (uint16_t)v;  /* slot 0 (Europa) counts too */
       q = end;
     }
     if (c->n) g_nconf++;
@@ -1156,9 +1261,12 @@ static const unsigned char* g_ev_game;
 static const unsigned char* g_ev_cup;
 static uint32_t g_ev_ngame, g_ev_ncup;
 
-static void pick_events(void)
+static void pick_events(uint64_t reg)
 {
-  int cup = cup_mode();
+  /* Cup mode reads the extended copy; in any other mode a regulation above the game's
+     own 175 (ours: the AFCON/ASEAN group masters and groups) reads it too, so the Master
+     League builds those cups natively while shipped cups keep the game's table */
+  int cup = cup_mode() || reg > 175;
   g_ev_tab = cup ? g_ev_cup : g_ev_game;
   g_ev_n = cup ? g_ev_ncup : g_ev_ngame;
 }
@@ -1170,7 +1278,7 @@ __declspec(dllexport) int fl26_cupmode_event_tables(const unsigned char** cup, u
 {
   if (!g_ev_cup) return 0;
   *cup = g_ev_cup; *ncup = g_ev_ncup; *game = g_ev_game; *ngame = g_ev_ngame;
-  pick_events();
+  pick_events(0);
   *now = g_ev_tab; *nnow = g_ev_n;
   return 1;
 }
@@ -1196,6 +1304,7 @@ static int put_evswitch(uintptr_t base, const unsigned char* game, int ngame, co
                                            0x41, 0x59, 0x41, 0x58, 0x5a, 0x59 };
   size_t n = 0;
   memcpy(stub + n, save, sizeof save); n += sizeof save;
+  stub[n++] = 0x48; stub[n++] = 0x89; stub[n++] = 0xd1;              /* mov rcx, rdx (the regulation) */
   stub[n++] = 0xff; stub[n++] = 0x15;
   size_t call_disp = n; n += 4;
   memcpy(stub + n, restore, sizeof restore); n += sizeof restore;
@@ -1576,11 +1685,21 @@ static void keep_league_draw(void* screen, int result)
  * does for the Champions League.
  *   140b2ef5f  e8 9c 33 a1 00   call 0x141542300   (vector<u16>* out, int* cid, int phase) */
 #define PAGE_CALL  0xb2ef5fu
+#define PAGE2_CALL 0xb2f128u
 #define PHASE_FN   0x1542300u
 typedef void (*phase_t)(void*, const int*, int);
 
+/* the second page call (0x140b2f128, phase 2): the AFCON's group page, built with the
+   Euro's cid so it lists six groups instead of the native knockout's pages */
+static void page_groups(void* out, const int* cid, int phase)
+{
+  if (cup_mode() && *cid == 36) { int c33 = 33; ((phase_t)(g_base + PHASE_FN))(out, &c33, phase); return; }
+  ((phase_t)(g_base + PHASE_FN))(out, cid, phase);
+}
+
 static void first_page(void* out, const int* cid, int phase)
 {
+  if (cup_mode() && *cid == 36) { int c33 = 33; ((phase_t)(g_base + PHASE_FN))(out, &c33, phase); return; }
   if (cup_mode() && (*cid == 3 || *cid == 174)) {
     logf_("draw: competition %d draws its league phase only", *cid);
     return;
@@ -1817,6 +1936,22 @@ static int league_hide_from(unsigned char* screen)
   int e0 = *(int*)(screen + 0xe0);
   int cup = cup_mode();
   int ret = (cup && (cid == 2 || cid == 3 || cid == 174)) ? 9 : e0;
+  /* A national cup's Select Team fixes the mode's user team; the screen's own draw
+     (0x140b302b0) runs on entry only while that field still holds the empty sentinel
+     (0xffffffff), as it does for every club cup in Cup mode, and the Euro never drew.
+     The draw takes the user's team from the setup list (setup + 0x8c), so restore the
+     sentinel for the national group cups (World Cup 27, Euro 33, Copa América 34,
+     Asian Cup 35); START's mark reads the setup list when the field is unset. */
+  if (cup && (cid == 27 || cid == 33 || cid == 34 || cid == 35)) {
+    uint32_t ut = user_team();
+    static int nsaid;
+    if (nsaid++ < 6) logf_("draw: competition %d user team %#x, setup user %#x", cid, ut, cup_user());
+    if (ut != 0xffffffffu) {
+      unsigned char* global = *(unsigned char**)(g_base + USER_RVA);
+      if (global) *(uint32_t*)(global + USER_TEAM) = 0xffffffffu;
+      logf_("draw: competition %d unsettled so its draw runs on entry (its team was %#x)", cid, ut);
+    }
+  }
   static int said;
   if (said++ < 20) {
     void* root = ((root_t)(g_base + ROOT_FN))(screen);
@@ -1864,6 +1999,69 @@ static int put_boxes(void)
   return 0;
 }
 
+/* The day placement (0x141350b40) takes each match's round and leg to a day from the date entries
+   {day, round, leg} its competition's date function returned. The Euro's third group is regulation
+   3113, which the Finalissima's ko also uses, and its date entries are that cup's (rounds 46/47):
+   no match of the group found a day, none reached the calendar, and the user's day loop never
+   stopped. Hooked right after the match's word is read (0x141350cad): in Cup mode a group of the
+   Euro whose entries are not {_, 0, 2} {_, 1, 2} gets the first group's days. */
+#define PLACE_RVA 0x1350cadu
+static void on_place(const unsigned char* comp, const unsigned char* match, unsigned char* vec, uint64_t cnt)
+{
+  (void)match;
+  static unsigned saved[9];
+  static int have;
+  if (!cup_mode() || !comp || !vec || cnt < 3) return;
+  unsigned reg = *(const unsigned short*)comp;
+  if (reg < 1065 || reg > 6185 || (reg - 41) % 1024 != 0) return;
+  unsigned* v = (unsigned*)vec;
+  if (v[1] == 0 && v[2] == 2 && v[4] == 1 && v[5] == 2) { memcpy(saved, v, sizeof saved); have = 1; return; }
+  if (!have) return;
+  memcpy(v, saved, sizeof saved);
+  static int said;
+  if (said++ < 3) logf_("dates: Euro group reg %u had another competition's dates; the first group's days used", reg);
+}
+
+static int put_place(unsigned char* stub)
+{
+  static const unsigned char head[7] = { 0x44, 0x8b, 0x5b, 0x04, 0x41, 0x8b, 0xd3 };  /* mov r11d,[rbx+4]; mov edx,r11d */
+  unsigned char* site = (unsigned char*)(g_base + PLACE_RVA);
+  if (memcmp(site, head, sizeof head) != 0) return 1;
+  size_t n = 0;
+  stub[n++] = 0x50; stub[n++] = 0x51; stub[n++] = 0x52;                    /* push rax, rcx, rdx */
+  stub[n++] = 0x41; stub[n++] = 0x50; stub[n++] = 0x41; stub[n++] = 0x51;  /* push r8, r9 */
+  stub[n++] = 0x41; stub[n++] = 0x52; stub[n++] = 0x41; stub[n++] = 0x53;  /* push r10, r11 */
+  stub[n++] = 0x4c; stub[n++] = 0x89; stub[n++] = 0xe9;                    /* mov rcx, r13 (the competition) */
+  stub[n++] = 0x48; stub[n++] = 0x89; stub[n++] = 0xda;                    /* mov rdx, rbx (the match) */
+  stub[n++] = 0x4d; stub[n++] = 0x89; stub[n++] = 0xc8;                    /* mov r8, r9 (the entries) */
+  stub[n++] = 0x4d; stub[n++] = 0x89; stub[n++] = 0xd1;                    /* mov r9, r10 (their count) */
+  stub[n++] = 0x48; stub[n++] = 0x83; stub[n++] = 0xec; stub[n++] = 0x28;  /* sub rsp, 0x28: 7 pushes, the site is aligned */
+  stub[n++] = 0xff; stub[n++] = 0x15;
+  size_t call_disp = n; n += 4;
+  stub[n++] = 0x48; stub[n++] = 0x83; stub[n++] = 0xc4; stub[n++] = 0x28;  /* add rsp, 0x28 */
+  stub[n++] = 0x41; stub[n++] = 0x5b; stub[n++] = 0x41; stub[n++] = 0x5a;
+  stub[n++] = 0x41; stub[n++] = 0x59; stub[n++] = 0x41; stub[n++] = 0x58;
+  stub[n++] = 0x5a; stub[n++] = 0x59; stub[n++] = 0x58;
+  memcpy(stub + n, head, sizeof head); n += sizeof head;
+  stub[n++] = 0xff; stub[n++] = 0x25; memset(stub + n, 0, 4); n += 4;
+  uint64_t back = (uint64_t)(uintptr_t)(site + sizeof head);
+  memcpy(stub + n, &back, 8); n += 8;
+  int32_t disp = (int32_t)((stub + n) - (stub + call_disp + 4));
+  memcpy(stub + call_disp, &disp, 4);
+  uint64_t fn = (uint64_t)(uintptr_t)on_place;
+  memcpy(stub + n, &fn, 8); n += 8;
+  FlushInstructionCache(GetCurrentProcess(), stub, n);
+  int64_t rel = (int64_t)(intptr_t)stub - (int64_t)(intptr_t)(site + 5);
+  if (rel > 0x7fffffffLL || rel < -0x80000000LL) return 2;
+  DWORD old;
+  if (!VirtualProtect(site, sizeof head, PAGE_EXECUTE_READWRITE, &old)) return 3;
+  int32_t r32 = (int32_t)rel;
+  site[0] = 0xe9; memcpy(site + 1, &r32, 4); site[5] = 0x90; site[6] = 0x90;
+  VirtualProtect(site, sizeof head, old, &old);
+  FlushInstructionCache(GetCurrentProcess(), site, sizeof head);
+  return 0;
+}
+
 static int put_stopmark(void)
 {
   static const hook_t h = { STOP_RVA, "\x48\x83\xec\x28\x48\x8b\x41\x18", 8, (void*)on_stop_mark, "stopmark" };
@@ -1872,6 +2070,110 @@ static int put_stopmark(void)
     stub = VirtualAlloc((void*)(g_base + off), 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
   if (!stub) return 2;
   return put_hook(stub, &h);
+}
+
+/* The group-stage date function (0x141582350, shared by the Euro/World Cup/America/Asia
+   cases) appends records whose day is an absolute timestamp of the shipped tournament
+   (the Euro's are 2024): in a Cup mode season they fall before the hub and the build
+   plays them all, so the day loop never stops. In Cup mode only, relaid on the day of
+   the year: the builder lays them in the current cycle as in any other foreign cup. */
+#define GDATE_RVA 0x1582350u
+static void gdates_fix(uint64_t reg, unsigned char* vec)
+{
+  (void)reg;
+  if (!vec || !cup_mode()) return;
+  unsigned char* b = *(unsigned char**)vec;
+  unsigned char* e = *(unsigned char**)(vec + 8);
+  if (!b || e <= b) return;
+  size_t n = (size_t)(e - b) / 12;
+  int moved = 0;
+  for (size_t i = 0; i < n; i++) {
+    uint32_t* d = (uint32_t*)(b + i * 12);
+    if (*d > 100000u) { *d = (*d / 86400u) % 365u; moved++; }
+  }
+  if (moved) {
+    static int said;
+    if (said++ < 8) logf_("dates: %d group-stage record(s) relaid on days of year in Cup mode", moved);
+  }
+}
+
+/* Entry trampoline for the group-stage date function (0x141582350), which the builder
+   calls directly per group: run its copied head, plant our fixup as the return address
+   and jump into its body with the frame untouched; on the way back the fixup relaid the
+   records and the original return address goes back in. (Calling the entry from a wrapper
+   recursed until the stack overflowed, seen 11/12.) */
+static int put_gdates(unsigned char* stub)
+{
+  static const unsigned char want[5] = { 0x48, 0x89, 0x5c, 0x24, 0x20 };  /* mov [rsp+0x20], rbx */
+  unsigned char* site = (unsigned char*)(g_base + GDATE_RVA);
+  if (memcmp(site, want, 5)) return 1;
+  uint64_t cont = (uint64_t)(uintptr_t)(site + 5);
+  /* reg/vec in r12/r13 and the caller's r14 in r15: all preserved by the function, and
+     its own r14 save slot keeps the original return address we plant it in */
+  size_t n = 0;
+  memcpy(stub + n, want, 5); n += 5;                                       /* the head, as the game has it */
+  stub[n++] = 0x49; stub[n++] = 0x89; stub[n++] = 0xf5;                    /* mov rbp, r14 (the function preserves rbp; r15 it uses as scratch) */
+  stub[n++] = 0x49; stub[n++] = 0x89; stub[n++] = 0xcc;                    /* mov r12, rcx */
+  stub[n++] = 0x49; stub[n++] = 0x89; stub[n++] = 0xd5;                    /* mov r13, rdx */
+  stub[n++] = 0x4c; stub[n++] = 0x8b; stub[n++] = 0x34; stub[n++] = 0x24;  /* mov r14, [rsp] (return address) */
+  uint64_t fixup = (uint64_t)(uintptr_t)(stub + 37);
+  stub[n++] = 0x48; stub[n++] = 0xb8; memcpy(stub + n, &fixup, 8); n += 8; /* mov rax, fixup */
+  stub[n++] = 0x48; stub[n++] = 0x89; stub[n++] = 0x04; stub[n++] = 0x24;  /* mov [rsp], rax */
+  stub[n++] = 0xe9;
+  int64_t jrel = (int64_t)cont - (int64_t)(uintptr_t)(stub + n + 4);
+  if (jrel > 0x7fffffffLL || jrel < -0x80000000LL) return 2;
+  int32_t j32 = (int32_t)jrel;
+  memcpy(stub + n, &j32, 4); n += 4;                                       /* jmp orig+5 */
+  uint64_t fix = (uint64_t)(uintptr_t)gdates_fix;
+  stub[n++] = 0x4c; stub[n++] = 0x89; stub[n++] = 0xe1;                    /* mov rcx, r12 */
+  stub[n++] = 0x4c; stub[n++] = 0x89; stub[n++] = 0xea;                    /* mov rdx, r13 */
+  stub[n++] = 0x48; stub[n++] = 0xb8; memcpy(stub + n, &fix, 8); n += 8;
+  stub[n++] = 0xff; stub[n++] = 0xd0;                                      /* call rax */
+  stub[n++] = 0x4c; stub[n++] = 0x89; stub[n++] = 0xf0;                    /* mov rax, r14 (original return) */
+  stub[n++] = 0x49; stub[n++] = 0x89; stub[n++] = 0xef;                    /* mov r14, rbp */
+  stub[n++] = 0x48; stub[n++] = 0x89; stub[n++] = 0x44; stub[n++] = 0x24; stub[n++] = 0xf8;  /* mov [rsp-8], rax */
+  stub[n++] = 0xc3;
+  FlushInstructionCache(GetCurrentProcess(), stub, n);
+  int64_t rel = (int64_t)(intptr_t)stub - (int64_t)(intptr_t)(site + 5);
+  if (rel > 0x7fffffffLL || rel < -0x80000000LL) return 2;
+  DWORD old;
+  if (!VirtualProtect(site, 5, PAGE_EXECUTE_READWRITE, &old)) return 3;
+  int32_t r32 = (int32_t)rel;
+  site[0] = 0xe9;
+  memcpy(site + 1, &r32, 4);
+  VirtualProtect(site, 5, old, &old);
+  FlushInstructionCache(GetCurrentProcess(), site, 5);
+  return 0;
+}
+
+static unsigned char* reg_by_id(unsigned char* block, unsigned id)
+{
+  return block ? ((regbyid_t)(g_base + REGBYID_FN))(block, id) : NULL;
+}
+
+/* probe (11/12): the event rows of the Euro's six groups, to see why one never reaches
+   the calendar */
+static void probe_euro_groups(void)
+{
+  logf_("probe: day size %u bytes, ids %d a day, day count %u", lay_day_size(), lay_day_ids(), lay_day_count());
+  const unsigned char* events = g_ev_cup;
+  uint32_t nev = g_ev_ncup;
+  static const unsigned short g[6] = { 1065, 2089, 3113, 4137, 5161, 6185 };
+  uintptr_t owner = *(uintptr_t*)(g_base + OWNER_RVA);
+  unsigned char* block = owner ? *(unsigned char**)(owner + 0x48) : NULL;
+  for (int k = 0; k < 6; k++) {
+    const unsigned char* row = NULL;
+    for (uint32_t i = 0; i < nev; i++)
+      if (*(const uint16_t*)(events + (size_t)i * 0x14) == g[k]) { row = events + (size_t)i * 0x14; break; }
+    char ev[80];
+    size_t q = 0;
+    ev[0] = 0;
+    if (row) for (int b = 0; b < 0x14 && q < sizeof ev - 4; b++) q += (size_t)snprintf(ev + q, sizeof ev - q, "%02x", row[b]);
+    else snprintf(ev, sizeof ev, "sin fila");
+    unsigned char* r = block ? ((regbyid_t)(g_base + REGBYID_FN))(block, g[k]) : NULL;
+    logf_("probe: group %u event=%s reg=%s slots=%u", g[k], ev,
+          r && *(uint16_t*)r == g[k] ? "ok" : "no", r && *(uint16_t*)r == g[k] ? slots_of(r) : 0);
+  }
 }
 
 static void install_draw(uintptr_t base)
@@ -1890,6 +2192,16 @@ static void install_draw(uintptr_t base)
   if (put_call(RESET_SLOTS_CALL, reset_call, (void*)reset_draw_slots))
     logf_("draw: the slot reset at %#x is not as expected; native registration unchanged", RESET_SLOTS_CALL);
   else logf_("draw: two-club knockout finals use native team registration in Cup mode");
+  logf_("dates: the group-stage date hook is off (it crashed on 11/12); the Euro keeps the game's days");
+  {
+    unsigned char* pstub = NULL;
+    for (uintptr_t off = 0x20000000; !pstub && off < 0x78000000; off += 0x00400000)
+      pstub = VirtualAlloc((void*)(g_base + off), 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    int pe = pstub ? put_place(pstub) : 9;
+    logf_("dates: %s", pe ? "the day placement at 0x1350cad is not as expected; the Euro's third group keeps its dates"
+                          : "the Euro's groups all take the first group's days when their own entries are another cup's");
+  }
+  probe_euro_groups();
   read_cupbig();
   int e = put_tlist(page + 0x100, TLIST_CALL), e2 = put_tlist(page + 0x100, TLIST_CALL2);
   if (e || e2) logf_("big: the team list calls at %#x/%#x are not as expected (%d/%d); no cup of more than 48 clubs, no user mark",
@@ -1910,6 +2222,10 @@ static void install_draw(uintptr_t base)
   int kept = put_call(SKIP_CALL, skip, (void*)keep_league_draw);
   if (kept) logf_("draw: the screen's end at %#x is not as expected (%d); the league phase draw stays skipped", SKIP_CALL, kept);
   else logf_("draw: Champions and Europa League show their draw in Cup mode");
+  static const unsigned char page_call2[5] = { 0xe8, 0xd3, 0x31, 0xa1, 0x00 };
+  int paged2 = put_call(PAGE2_CALL, page_call2, (void*)page_groups);
+  if (paged2) logf_("draw: the groups page at %#x is not as expected (%d); the AFCON keeps its native pages", PAGE2_CALL, paged2);
+  else logf_("draw: the AFCON (cid 36) builds its pages as the Euro's in Cup mode");
   int paged = put_call(PAGE_CALL, page_call, (void*)first_page);
   if (paged) logf_("draw: the page list at %#x is not as expected (%d); Europa and Conference keep their ties", PAGE_CALL, paged);
   else logf_("draw: Europa and Conference League draw their league phase only in Cup mode");

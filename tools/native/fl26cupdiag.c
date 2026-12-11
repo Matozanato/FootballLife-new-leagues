@@ -421,32 +421,60 @@ static void on_append(uint64_t id)
   if (g_append_seen[gi]++ < 4) logf_("append: reg %u id %u (group slot %d)", r, (unsigned)(id & 0xffff), gi);
 }
 
-static int put_append_hook(unsigned char* stub)
+/* day append entry (0x1350290): rcx this, edx day, r8w match id; logs the lookup that decides whether the
+   append goes on, for the matches the append site below never sees */
+static void on_append_entry(void* self, uint64_t day, uint64_t id, const uint64_t* retslot)
 {
-  static const unsigned char head[5] = { 0x48, 0x89, 0x6c, 0x24, 0x70 };  /* mov [rsp+0x70], rbp */
-  unsigned char* site = (unsigned char*)(g_base + 0x135030d);
-  if (memcmp(site, head, 5) != 0) return 1;
+  (void)self;
+  { static int rs; if (rs++ < 12) logf_("append entry: id %u day %u from %#llx", (unsigned)(id & 0xffff), (unsigned)day, (unsigned long long)(retslot[0] - g_base)); }
+  static int said;
+  unsigned char* block = block_of();
+  if (!block) return;
+  unsigned char* m = ((match_fn)(g_base + MATCH_FN))(block, id & 0xffff);
+  unsigned r = m ? *(unsigned short*)(m + 4) : 0;
+  int gi = (r == 41) ? 0 : (r == 42) ? 1 : (r >= 1065 && r <= 6185 && (r - 41) % 1024 == 0) ? 2 + (int)((r - 1065) / 1024) : -1;
+  if (!m || gi == 4) { if (said++ < 40) logf_("append entry: day %u id %u lookup %s reg %u", (unsigned)day, (unsigned)(id & 0xffff), m ? "ok" : "NULL", r); }
+}
+
+/* day placement (0x1350b40) right after it reads a match's round: r13 the competition record, rbx the match,
+   r9 the date entries (12 bytes: day, round, leg), r10 their count. Logs why a group gets no day. */
+static void on_place(const unsigned char* comp, const unsigned char* match, const unsigned char* vec, uint64_t cnt)
+{
+  unsigned reg = *(const unsigned short*)comp;
+  unsigned w = *(const unsigned*)(match + 4);
+  static int said[8];
+  int gi = (reg == 41) ? 0 : (reg >= 1065 && reg <= 6185 && (reg - 41) % 1024 == 0) ? 1 + (int)((reg - 1065) / 1024) : 7;
+  if (said[gi]++ >= 3) return;
+  char b[200]; size_t q = 0;
+  for (unsigned k = 0; k < cnt && k < 4; k++) q += (size_t)snprintf(b + q, sizeof b - q, " [%u,%u,%u]", ((const unsigned*)vec)[3 * k], ((const unsigned*)vec)[3 * k + 1], ((const unsigned*)vec)[3 * k + 2]);
+  logf_("place: reg %u match word %#x (round %u leg %u) vec %llu entries:%s", reg, w, (w >> 16) & 0xfff, (w >> 28) & 3, (unsigned long long)cnt, q ? b : " none");
+}
+
+static int put_append_hook(unsigned char* stub, uintptr_t rva, const unsigned char* head, size_t headlen, void* fnp, int adj, const unsigned char* argmov, size_t argn)
+{
+  unsigned char* site = (unsigned char*)(g_base + rva);
+  if (memcmp(site, head, headlen) != 0) return 1;
   size_t n = 0;
   stub[n++] = 0x50;                                            /* push rax */
   stub[n++] = 0x51; stub[n++] = 0x52;                          /* push rcx, rdx */
   stub[n++] = 0x41; stub[n++] = 0x50; stub[n++] = 0x41; stub[n++] = 0x51;  /* push r8, r9 */
   stub[n++] = 0x41; stub[n++] = 0x52; stub[n++] = 0x41; stub[n++] = 0x53;  /* push r10, r11 */
-  stub[n++] = 0x4c; stub[n++] = 0x89; stub[n++] = 0xe1;        /* mov rcx, r12 */
-  stub[n++] = 0x48; stub[n++] = 0x83; stub[n++] = 0xec; stub[n++] = 0x28;  /* sub rsp, 0x28: 7 pushes leave rsp 8 off 16 */
+  memcpy(stub + n, argmov, argn); n += argn;                   /* the arguments, set after the saves and before the sub */
+  stub[n++] = 0x48; stub[n++] = 0x83; stub[n++] = 0xec; stub[n++] = (unsigned char)adj;  /* sub rsp, adj: 7 pushes + the site's alignment */
   stub[n++] = 0xff; stub[n++] = 0x15;
   size_t call_disp = n; n += 4;
-  stub[n++] = 0x48; stub[n++] = 0x83; stub[n++] = 0xc4; stub[n++] = 0x28;  /* add rsp, 0x28 */
+  stub[n++] = 0x48; stub[n++] = 0x83; stub[n++] = 0xc4; stub[n++] = (unsigned char)adj;  /* add rsp, adj */
   stub[n++] = 0x41; stub[n++] = 0x5b; stub[n++] = 0x41; stub[n++] = 0x5a;  /* pop r11, r10 */
   stub[n++] = 0x41; stub[n++] = 0x59; stub[n++] = 0x41; stub[n++] = 0x58;  /* pop r9, r8 */
   stub[n++] = 0x5a; stub[n++] = 0x59;                          /* pop rdx, rcx */
   stub[n++] = 0x58;                                            /* pop rax */
-  memcpy(stub + n, head, 5); n += 5;
+  memcpy(stub + n, head, headlen); n += headlen;
   stub[n++] = 0xff; stub[n++] = 0x25; memset(stub + n, 0, 4); n += 4;
-  uint64_t back = (uint64_t)(uintptr_t)(site + 5);
+  uint64_t back = (uint64_t)(uintptr_t)(site + headlen);
   memcpy(stub + n, &back, 8); n += 8;
   int32_t disp = (int32_t)((stub + n) - (stub + call_disp + 4));
   memcpy(stub + call_disp, &disp, 4);
-  uint64_t fn = (uint64_t)(uintptr_t)on_append;
+  uint64_t fn = (uint64_t)(uintptr_t)fnp;
   memcpy(stub + n, &fn, 8); n += 8;
   FlushInstructionCache(GetCurrentProcess(), stub, n);
   DWORD old;
@@ -537,7 +565,19 @@ __declspec(dllexport) int fl26_cupdiag_install_at(uintptr_t base, const char* di
   for (size_t i = 0; i < sizeof HOOKS / sizeof HOOKS[0]; i++)
     bad += put_hook(page + i * 0x80, &HOOKS[i]) != 0;
   {
-    int pa = put_append_hook(page + 0x800);
+    static const unsigned char h_site[5] = { 0x48, 0x89, 0x6c, 0x24, 0x70 };  /* mov [rsp+0x70], rbp */
+    static const unsigned char h_entry[5] = { 0x48, 0x89, 0x4c, 0x24, 0x08 };  /* mov [rsp+8], rcx */
+    static const unsigned char a_site[3] = { 0x4c, 0x89, 0xe1 };                       /* mov rcx, r12 */
+    static const unsigned char a_entry[5] = { 0x4c, 0x8d, 0x4c, 0x24, 56 };            /* lea r9, [rsp+56] */
+    static const unsigned char h_place[7] = { 0x44, 0x8b, 0x5b, 0x04, 0x41, 0x8b, 0xd3 };  /* mov r11d,[rbx+4]; mov edx,r11d (41 8b d3) */
+    static const unsigned char a_place[13] = { 0x4c, 0x89, 0xe9, 0x48, 0x89, 0xda, 0x4d, 0x89, 0xc8, 0x4d, 0x89, 0xd1, 0x90 };
+    int pa = put_append_hook(page + 0x800, 0x135030d, h_site, 5, (void*)on_append, 0x28, a_site, sizeof a_site);
+    int pe = put_append_hook(page + 0x900, 0x1350290, h_entry, 5, (void*)on_append_entry, 0x20, a_entry, sizeof a_entry);
+    int pp = put_append_hook(page + 0xa00, 0x1350cad, h_place, 7, (void*)on_place, 0x28, a_place, sizeof a_place);
+    logf_("place: %s", pp ? "0x1350cad is not as expected; not hooked" : "hooked 0x1350cad");
+    if (pp) bad++;
+    logf_("append entry: %s", pe ? "0x1350290 is not as expected; not hooked" : "hooked 0x1350290");
+    if (pe) bad++;
     logf_("append: %s", pa ? "the day append at 0x135030d is not as expected; not hooked" : "hooked 0x135030d (day append)");
     if (pa) bad++;
   }
