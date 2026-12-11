@@ -24,9 +24,11 @@ liga, copa y continental), y su id sustituye a la de la copia en las líneas del
   `clubs=` pasan a 24. El play-off (puestos 3–6) no cambia. La Carabao pasa de 89 a 92 clubes.
 - Ensayo: 56 entradas pasan al nativo, 36 ids cambian en el mundo, 3 clubes añadidos. Una segunda pasada no
   escribe nada.
-- **Sin aplicar todavía**: la sesión de ligas está reescribiendo el mundo de la copia (2) para aislar la caída de
-  las Sub-17/Sub-20. Después hay que repasar `fl27_carabao_kcup.py`, `fl27_cup_names.py` y la instalación de las
-  copas grandes.
+- **Aplicado el 10/12 a las 22:12** sobre el mundo estable de la sesión de ligas (977298bd). Copia de seguridad en
+  `D:\FL27-backups\nativos-20261210-221220`. Comprobado: una segunda pasada no escribe nada, League One tiene 24
+  clubes en los puestos 1–24, ninguna copia juega y no queda ninguna id de copia en el mundo, todas las ligas
+  tienen `clubs=` igual a sus entradas y ningún club está en dos ligas. Después la sesión de copas vuelve a pasar
+  `fl27_carabao_kcup.py` y `fl27_cup_names.py` e instala las copas grandes.
 
 Queda fuera:
 
