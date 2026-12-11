@@ -10511,19 +10511,19 @@ static int kc_cup_mode(void)
    row's 48 -- into the regulation's slots at START, so each gets its team record, and leaves the native
    builder nothing; the staged cup then makes the rounds from them, as in the Master League. Its two
    exports are read from fl26cupmode.dll; without them (an older module) the cup is fl26cupmode's own */
-typedef int (*kc_bigreg_fn)(void);                                      /* the big cup in play, or 0 */
-typedef int (*kc_bigclubs_fn)(uint16_t league, uint32_t* out, int cap);   /* its clubs of a league (0: of none) */
-static kc_bigreg_fn g_kc_bigreg;
+typedef int (*kc_bigon_fn)(uint16_t cup);                                        /* its clubs this season, 0: none */
+typedef int (*kc_bigclubs_fn)(uint16_t cup, uint16_t league, uint32_t* out, int cap);  /* of a league (0: of none) */
+static kc_bigon_fn g_kc_bigon;
 static kc_bigclubs_fn g_kc_bigclubs;
 static int kc_big(void)
 {
   if (!g_kc.on || !kc_cup_mode()) return 0;
   static int none;                    /* the module is there without the exports: not asked again */
-  if (!g_kc_bigreg) {
+  if (!g_kc_bigon) {
     static int said;
     if (none) return 0;
     HMODULE h = GetModuleHandleA("fl26cupmode.dll");
-    kc_bigreg_fn on = h ? (kc_bigreg_fn)(void*)GetProcAddress(h, "fl26_cupmode_big_reg") : 0;
+    kc_bigon_fn on = h ? (kc_bigon_fn)(void*)GetProcAddress(h, "fl26_cupmode_big_on") : 0;
     kc_bigclubs_fn cl = h ? (kc_bigclubs_fn)(void*)GetProcAddress(h, "fl26_cupmode_big_clubs") : 0;
     if (!on || !cl) {
       none = h != 0;
@@ -10532,9 +10532,15 @@ static int kc_big(void)
       return 0;
     }
     g_kc_bigclubs = cl;
-    g_kc_bigreg = on;
+    g_kc_bigon = on;
   }
-  return g_kc_bigreg() == (int)g_kc.reg;
+  return g_kc_bigon(g_kc.reg) > 0;
+}
+/* for fl26cupmode, at a Cup mode START: this DLL's kcup plays reg in Cup mode, so the cup may hold more
+   clubs than its picked row (its slots filled from fl26cupbig.txt, the native builder left nothing) */
+__declspec(dllexport) int fl26_swiss_kcup_cupmode(unsigned reg)
+{
+  return g_kc.on && reg && (uint16_t)reg == g_kc.reg;
 }
 /* the kcup is live: its line taken, in the Master League or in Cup mode with a big cup */
 static int kc_on(void) { return g_kc.on && (!kc_cup_mode() || kc_big()); }
@@ -10549,7 +10555,7 @@ static unsigned kc_sf2(void) { return kc_cup_mode() ? KC7_SF2 : g_kc.sf2; }
 static unsigned kc_league(uint16_t reg, uint32_t* out, unsigned cap)
 {
   if (kc_cup_mode() && g_kc_bigclubs) {
-    int n = g_kc_bigclubs(reg, out, (int)cap);
+    int n = g_kc_bigclubs(g_kc.reg, reg, out, (int)cap);
     return n > 0 ? (unsigned)n : 0u;
   }
   return stc_league(reg, out, cap);
