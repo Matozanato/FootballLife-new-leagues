@@ -651,10 +651,47 @@ static int big_fill(unsigned char* session, const cup_t* c, int i, uint32_t empt
 }
 
 typedef unsigned char* (*team_rec_t)(void*, uint64_t);
-/* after START's 0x141269090: the big cup's clubs have their season records; its regulation keeps no slot */
+/* A season keeps a record per club; the byte at +0x41d is 0xff for every club but the user's. The
+ * calendar stops on the match of the marked club, so with none marked the cup cannot be played nor
+ * simulated (Super Cup, FA Cup). The game marks it from its user's-club global, which is still unset
+ * while a Cup mode season of ours is built. Marked here, after the records exist, only when no record
+ * is marked yet. g_start_user: the club as START saw it. */
+static uint32_t g_start_user = 0xffffffffu;
+
+static void mark_user(unsigned char* session)
+{
+  uint32_t user = g_start_user;
+  if (user == 0xffffffffu) { logf_("user: no club known at START; none marked"); return; }
+  unsigned char* b = *(unsigned char**)(session + 0);
+  unsigned char* e = *(unsigned char**)(session + 8);
+  unsigned char* mine = NULL;
+  int n = 0, marked = 0;
+  for (unsigned char* r = b; r && r < e; r += TEAM_REC, n++) {
+    marked += r[TEAM_USER] != 0xff;
+    if ((*(uint32_t*)r & 0xffffc000u) == (user & 0xffffc000u)) mine = r;
+  }
+  uintptr_t owner = *(uintptr_t*)(g_base + OWNER_RVA);
+  unsigned char* block = owner ? *(unsigned char**)(owner + 0x48) : NULL;
+  unsigned char* t = block ? ((team_rec_t)(g_base + TEAM_REC_FN))(block, user) : NULL;
+  if (t && (*(uint32_t*)t & 0xffffc000u) != (user & 0xffffc000u)) t = NULL;
+  logf_("user: club %u; %d season record(s), %d marked; its record: session %d, table %d",
+        user >> 14, n, marked, mine ? mine[TEAM_USER] : -1, t ? t[TEAM_USER] : -1);
+  if (marked) return;
+  if (mine) mine[TEAM_USER] = 0;
+  if (t && t[TEAM_USER] == 0xff) t[TEAM_USER] = 0;
+  unsigned char* global = *(unsigned char**)(g_base + USER_RVA);
+  if (global && *(uint32_t*)(global + USER_TEAM) == 0xffffffffu)
+    *(uint32_t*)(global + USER_TEAM) = t ? *(uint32_t*)t : mine ? *(uint32_t*)mine : user;
+  logf_("user: club %u marked as the user's", user >> 14);
+}
+
+/* after START's 0x141269090: the clubs have their season records, so the user's is marked; a big
+   cup's regulation then keeps no slot */
 static void on_teams(unsigned char* session)
 {
-  if (!g_big_live || !cup_mode()) return;
+  if (!cup_mode()) return;
+  mark_user(session);
+  if (!g_big_live) return;
   unsigned char* r = find_reg(session, g_big_live);
   uintptr_t owner = *(uintptr_t*)(g_base + OWNER_RVA);
   unsigned char* block = owner ? *(unsigned char**)(owner + 0x48) : NULL;
@@ -770,6 +807,7 @@ static void on_start(unsigned char* session)
   g_big_live = 0;
   g_big_n = 0;
   g_big_user = 0;
+  g_start_user = cup_user();
   for (int i = 0; i < g_ncups; i++) {
     const cup_t* c = &g_cups[i];
     unsigned groups = c->groups, n = (unsigned)g_nheld[i];
@@ -1694,12 +1732,10 @@ static void install_draw(uintptr_t base)
     if (put_hook(page + i * 0x80, &HOOKS[i])) { bad++; logf_("draw: %s at %#x is not as expected", HOOKS[i].name, HOOKS[i].rva); }
   if (!bad) logf_("draw: installed for %d cup(s)", g_ncups);
   read_cupbig();
-  if (g_nbig) {
-    int e = put_tlist(page + 0x100, TLIST_CALL), e2 = put_tlist(page + 0x100, TLIST_CALL2);
-    if (e || e2) logf_("big: the team list calls at %#x/%#x are not as expected (%d/%d); no cup of more than 48 clubs",
-                       TLIST_CALL2, TLIST_CALL, e2, e);
-    else logf_("big: %d cup(s) of fl26cupbig.txt can hold up to %d clubs, when fl26swiss's kcup takes them", g_nbig, BIG_MAX);
-  }
+  int e = put_tlist(page + 0x100, TLIST_CALL), e2 = put_tlist(page + 0x100, TLIST_CALL2);
+  if (e || e2) logf_("big: the team list calls at %#x/%#x are not as expected (%d/%d); no cup of more than 48 clubs, no user mark",
+                     TLIST_CALL2, TLIST_CALL, e2, e);
+  else if (g_nbig) logf_("big: %d cup(s) of fl26cupbig.txt can hold up to %d clubs, when fl26swiss's kcup takes them", g_nbig, BIG_MAX);
   install_dates(base, page + 0x400, 0xc00);
   int typed = 0;
   for (int i = 0; i < g_ncups; i++) typed += g_cups[i].cid && like_screen(&g_cups[i]);

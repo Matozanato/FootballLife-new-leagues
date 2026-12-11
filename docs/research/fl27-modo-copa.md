@@ -501,3 +501,12 @@ un grupo; `fl26cupmode` solo corta la vista en 9 cajas "Fase Liga 1-4" … "33-3
   de cambiar un club el cursor va a la caja `fila/4` (`0x140e411f0`).
 
 El titular grande sigue diciendo "Fase de grupos". Sin probar en juego.
+
+## Supercopa y FA Cup: marcar al club del usuario (11/12)
+
+Cada club de la temporada tiene un registro (`0x690`); el byte `+0x41d` es `0xff` en todos menos en el
+del usuario, y el calendario se detiene en su partido. En las copas del módulo la marca no se ponía
+(el global del club del usuario aún está sin fijar al construir la temporada). `fl26cupmode` la pone
+tras `0x141269090`, solo en el Modo Copa y solo si ningún registro está marcado (idea del stash
+`opencode 10:45`). Log: `user: club N; …`. Respaldo `D:\FL27-backups\usuario-copa-20261211-090712`.
+Sin probar en juego.
