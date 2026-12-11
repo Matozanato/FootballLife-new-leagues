@@ -492,6 +492,239 @@ __declspec(dllexport) int fl26_cupmode_ko_fill(uint32_t* out, const uint32_t* ro
   return ko_fill(out, row, n, empty, user);
 }
 
+/* ---- Cup mode cups of more than 48 clubs (64, 92 ...): fl26cupbig.txt ----
+ * Cup mode picks at most 48 clubs (0x140adf660: k < 0x30) and the game's knockout builder makes 16 ties
+ * a round record (0x1413f49f0), so a bigger cup is played by fl26swiss's staged cup (kcup), which says it
+ * takes one with fl26_swiss_kcup_cupmode(reg). Its clubs come from fl26cupbig.txt
+ * (tools/fl27_cupmode_big.py), league by league, `big <cup reg> <league reg> <team id> ...`, the top
+ * division first. At the start of the season the cup's regulation gets the user's club, the picked ones
+ * and then the list's, up to 102 (the regulation's room, +0x170 .. +0x308), each id << 14 | its place:
+ * START makes a team record for each. Once START has copied them to the season's team table (its call of
+ * 0x141269090 at 0x14126f976), the regulation keeps its record but no slot, so the game's builder makes
+ * nothing and the kcup makes every round, reading the clubs from fl26_cupmode_big_clubs. */
+#define BIG_MAX     102
+#define BIG_LG      8
+#define BIG_CUPS    8
+#define TLIST_CALL  0x126f976u
+#define TLIST_FN    0x1269090u
+#define TEAM_REC_FN 0x14bca80u
+#define USERS_OFF   0x8cu
+typedef struct { unsigned reg; int nlg; uint16_t lg[BIG_LG]; int n[BIG_LG]; uint32_t id[BIG_LG][BIG_MAX]; } big_t;
+static big_t g_big[BIG_CUPS];
+static int g_nbig;
+static unsigned g_big_live;              /* the big cup this Cup mode season holds, else 0 */
+static uint32_t g_big_h[BIG_MAX];        /* its clubs: full handles */
+static uint16_t g_big_lg[BIG_MAX];       /* the league line of each (0: a club of no line) */
+static int g_big_n;
+
+static void read_cupbig(void)
+{
+  char path[MAX_PATH + 32];
+  static char line[8192];
+  snprintf(path, sizeof path, "%sfl26cupbig.txt", g_dir);
+  g_nbig = 0;
+  FILE* f = fopen(path, "r");
+  if (!f) return;
+  while (fgets(line, sizeof line, f)) {
+    unsigned cup, lg;
+    int used = 0;
+    if (sscanf(line, " big %u %u %n", &cup, &lg, &used) < 2 || !used || !cup || !lg || cup > 0xfffe || lg > 0xfffe) continue;
+    big_t* b = NULL;
+    for (int i = 0; i < g_nbig; i++) if (g_big[i].reg == cup) b = &g_big[i];
+    if (!b) {
+      if (g_nbig == BIG_CUPS) continue;
+      b = &g_big[g_nbig++];
+      memset(b, 0, sizeof *b);
+      b->reg = cup;
+    }
+    if (b->nlg == BIG_LG) continue;
+    int l = b->nlg++;
+    b->lg[l] = (uint16_t)lg;
+    for (char* q = line + used; *q && b->n[l] < BIG_MAX;) {
+      char* end;
+      unsigned long v = strtoul(q, &end, 10);
+      if (end == q) { q++; continue; }
+      if (v && v < 0x40000) b->id[l][b->n[l]++] = (uint32_t)v;
+      q = end;
+    }
+  }
+  fclose(f);
+}
+
+static big_t* big_of(unsigned reg)
+{
+  for (int i = 0; i < g_nbig; i++) if (g_big[i].reg == reg) return &g_big[i];
+  return NULL;
+}
+
+static int club_at(const uint32_t* t, int n, uint32_t c)
+{
+  for (int k = 0; k < n; k++) if ((t[k] & 0xffffc000u) == (c & 0xffffc000u)) return k;
+  return -1;
+}
+
+/* the big cup's clubs: the user's first, then the picked ones, then the list's league by league, up to
+   cap; out[k] = id << 14 | k, lg[k] the league line naming the club (0: none) */
+static int big_list(uint32_t* out, uint16_t* lg, int cap, const big_t* b, const uint32_t* picked, int np,
+                    uint32_t empty, uint32_t user)
+{
+  int n = 0;
+  empty &= 0xffffc000u;
+  if (user != 0xffffffffu && (user & 0xffffc000u) != empty && cap > 0) { out[n] = user & 0xffffc000u; lg[n++] = 0; }
+  for (int k = 0; k < np && n < cap; k++) {
+    uint32_t t = picked[k] & 0xffffc000u;
+    if (t && t != empty && club_at(out, n, t) < 0) { out[n] = t; lg[n++] = 0; }
+  }
+  for (int l = 0; l < b->nlg; l++)
+    for (int j = 0; j < b->n[l]; j++) {
+      uint32_t t = b->id[l][j] << 14;
+      int at = club_at(out, n, t);
+      if (at >= 0) { if (!lg[at]) lg[at] = b->lg[l]; }
+      else if (n < cap) { out[n] = t; lg[n++] = b->lg[l]; }
+    }
+  for (int k = 0; k < n; k++) out[k] |= (uint32_t)k;
+  return n;
+}
+
+typedef int (*kcup_cm_t)(unsigned);
+/* fl26swiss's kcup plays reg in Cup mode */
+static int kcup_takes(unsigned reg)
+{
+  HMODULE m = GetModuleHandleA("fl26swiss.dll");
+  kcup_cm_t f = m ? (kcup_cm_t)(void*)GetProcAddress(m, "fl26_swiss_kcup_cupmode") : NULL;
+  return f && f(reg);
+}
+
+/* the user's club: user_team(), else the first of the cup's user list (setup + 0x8c, which the Compe
+   flow 0x1412ef540 reads; user_team() has none yet at the start of a Cup mode season) */
+static uint32_t cup_user(void)
+{
+  uint32_t empty = *(uint32_t*)(g_base + EMPTY_RVA) & 0xffffc000u;
+  uint32_t u = user_team();
+  if (u != 0xffffffffu && (u & 0xffffc000u) != empty && (u & 0xffffc000u)) return u;
+  const unsigned char* ins = (const unsigned char*)(g_base + SETUP_LEA);
+  if (ins[0] != 0x49 || ins[1] != 0x8d || ins[2] != 0x8f) return 0xffffffffu;
+  uintptr_t owner = *(uintptr_t*)(g_base + OWNER_RVA);
+  unsigned char* block = owner ? *(unsigned char**)(owner + 0x48) : NULL;
+  if (!block) return 0xffffffffu;
+  uint32_t v = *(uint32_t*)(block + *(const int32_t*)(ins + 3) + USERS_OFF);
+  return (v & 0xffffc000u) == empty || !(v & 0xffffc000u) ? 0xffffffffu : v;
+}
+
+/* START, a big cup of a Cup mode season: its regulation gets its clubs (1 when it did) */
+static int big_fill(unsigned char* session, const cup_t* c, int i, uint32_t empty)
+{
+  big_t* b = big_of(c->master);
+  if (!b || !kcup_takes(c->master)) return 0;
+  unsigned char* r = find_reg(session, c->master);
+  if (!r) return 0;
+  uint32_t picked[TEAM_MAX];
+  int np = 0;
+  unsigned char* row = setup_row(c->master, 0);
+  if (row) for (int k = 0; k < TEAM_MAX; k++) picked[np++] = *(uint32_t*)(row + 4 + 4 * k);
+  else for (int k = 0; k < g_nheld[i] && k < TEAM_MAX; k++) picked[np++] = g_held[i][k];
+  uint32_t user = cup_user();
+  int n = big_list(g_big_h, g_big_lg, BIG_MAX, b, picked, np, empty, user);
+  if (n < 2) return 0;
+  for (int k = 0; k < n; k++) *(uint32_t*)(r + TEAMS_OFF + 4 * k) = g_big_h[k];
+  uint16_t* sl = (uint16_t*)(r + SLOTS_OFF);
+  *sl = (uint16_t)((*sl & ~0x7fu) | (unsigned)n);
+  g_big_live = c->master;
+  g_big_n = n;
+  char line[400];
+  size_t q = 0;
+  line[0] = 0;
+  for (int l = 0; l <= b->nlg; l++) {
+    unsigned want = l < b->nlg ? b->lg[l] : 0;
+    int m = 0;
+    for (int k = 0; k < n; k++) m += g_big_lg[k] == want;
+    if (m && q < sizeof line - 24) q += (size_t)snprintf(line + q, sizeof line - q, " %u:%d", want, m);
+  }
+  logf_("big: cup %u holds %d club(s) for the kcup (user 0x%x first; league:clubs%s), %d picked", c->master, n, user,
+        line, np);
+  return 1;
+}
+
+typedef unsigned char* (*team_rec_t)(void*, uint64_t);
+/* after START's 0x141269090: the big cup's clubs have their season records; its regulation keeps no slot */
+static void on_teams(unsigned char* session)
+{
+  if (!g_big_live || !cup_mode()) return;
+  unsigned char* r = find_reg(session, g_big_live);
+  uintptr_t owner = *(uintptr_t*)(g_base + OWNER_RVA);
+  unsigned char* block = owner ? *(unsigned char**)(owner + 0x48) : NULL;
+  int ok = 0;
+  char bad[200];
+  size_t q = 0;
+  bad[0] = 0;
+  for (int k = 0; k < g_big_n; k++) {
+    unsigned char* t = block ? ((team_rec_t)(g_base + TEAM_REC_FN))(block, g_big_h[k]) : NULL;
+    if (t && (*(uint32_t*)t & 0xffffc000u) == (g_big_h[k] & 0xffffc000u)) { g_big_h[k] = *(uint32_t*)t; ok++; }
+    else if (q < sizeof bad - 16) q += (size_t)snprintf(bad + q, sizeof bad - q, " %u@%u", g_big_h[k] >> 14, g_big_h[k] & 0x3fff);
+  }
+  if (r) {
+    uint16_t* sl = (uint16_t*)(r + SLOTS_OFF);
+    *sl = (uint16_t)(*sl & ~0x7fu);
+  }
+  logf_("big: cup %u: %d of %d club(s) found in the season's team table%s%s; its regulation %s",
+        g_big_live, ok, g_big_n, q ? ", not:" : "", bad, r ? "keeps no slot (the kcup makes its rounds)" : "is not in the session");
+}
+
+/* rcx = the session at 0x14126f976: the stub calls 0x141269090 and then on_teams */
+static int put_tlist(unsigned char* stub)
+{
+  unsigned char* site = (unsigned char*)(g_base + TLIST_CALL);
+  if (site[0] != 0xe8) return 1;
+  uintptr_t to = (uintptr_t)(site + 5) + (uintptr_t)(intptr_t)*(const int32_t*)(site + 1);
+  if (to != g_base + TLIST_FN) return 2;
+  uint64_t fn = (uint64_t)to, mine = (uint64_t)(uintptr_t)on_teams;
+  size_t n = 0;
+  static const unsigned char a[] = { 0x51, 0x48, 0x83, 0xec, 0x30, 0x48, 0xb8 };
+  static const unsigned char b[] = { 0xff, 0xd0, 0x48, 0x89, 0x44, 0x24, 0x28, 0x48, 0x8b, 0x4c, 0x24, 0x30, 0x48, 0xb8 };
+  static const unsigned char c[] = { 0xff, 0xd0, 0x48, 0x8b, 0x44, 0x24, 0x28, 0x48, 0x83, 0xc4, 0x30, 0x59, 0xc3 };
+  memcpy(stub + n, a, sizeof a); n += sizeof a;
+  memcpy(stub + n, &fn, 8); n += 8;
+  memcpy(stub + n, b, sizeof b); n += sizeof b;
+  memcpy(stub + n, &mine, 8); n += 8;
+  memcpy(stub + n, c, sizeof c); n += sizeof c;
+  FlushInstructionCache(GetCurrentProcess(), stub, n);
+  int64_t rel = (int64_t)(intptr_t)stub - (int64_t)(intptr_t)(site + 5);
+  if (rel > 0x7fffffffLL || rel < -0x80000000LL) return 3;
+  DWORD old;
+  if (!VirtualProtect(site, 5, PAGE_EXECUTE_READWRITE, &old)) return 4;
+  int32_t r32 = (int32_t)rel;
+  memcpy(site + 1, &r32, 4);
+  VirtualProtect(site, 5, old, &old);
+  FlushInstructionCache(GetCurrentProcess(), site, 5);
+  return 0;
+}
+
+/* for fl26swiss's kcup: the clubs this Cup mode session put in cup_reg's slots, 0 when none */
+__declspec(dllexport) int fl26_cupmode_big_on(uint16_t cup_reg)
+{
+  return cup_reg && cup_reg == g_big_live && cup_mode() ? g_big_n : 0;
+}
+
+/* the full handles of league_reg's clubs (0: the clubs of no league line, the user's among them when
+   its league has no line) in cup_reg, in list order */
+__declspec(dllexport) int fl26_cupmode_big_clubs(uint16_t cup_reg, uint16_t league_reg, uint32_t* out, int cap)
+{
+  if (!out || cap <= 0 || !fl26_cupmode_big_on(cup_reg)) return 0;
+  int n = 0;
+  for (int k = 0; k < g_big_n && n < cap; k++) if (g_big_lg[k] == league_reg) out[n++] = g_big_h[k];
+  return n;
+}
+
+/* the test: read fl26cupbig.txt from dir and make cup reg's list as big_fill does */
+__declspec(dllexport) int fl26_cupmode_big_list_at(const char* dir, unsigned reg, uint32_t* out, uint16_t* lg, int cap,
+                                                   const uint32_t* picked, int np, uint32_t empty, uint32_t user)
+{
+  snprintf(g_dir, sizeof g_dir, "%s", dir);
+  read_cupbig();
+  big_t* b = big_of(reg);
+  return b ? big_list(out, lg, cap, b, picked, np, empty, user) : -1;
+}
+
 static void log_teams(unsigned char* session, unsigned cup)
 {
   unsigned char* b = *(unsigned char**)(session + 0);
@@ -512,9 +745,12 @@ static void on_start(unsigned char* session)
 {
   if (!cup_mode()) return;
   uint32_t empty = *(uint32_t*)(g_base + EMPTY_RVA) & 0xffffc000u;
+  g_big_live = 0;
+  g_big_n = 0;
   for (int i = 0; i < g_ncups; i++) {
     const cup_t* c = &g_cups[i];
     unsigned groups = c->groups, n = (unsigned)g_nheld[i];
+    if (groups == 0 && big_fill(session, c, i, empty)) continue;
     if (groups == 0) {
       /* Knockout cup: on_assign kept the picked clubs, but the assign step cleared the
          master row, so the season copy reaches the builder with no slots and it loops
@@ -529,7 +765,7 @@ static void on_start(unsigned char* session)
         unsigned char* row = setup_row(c->master, 0);
         if (!row) row = setup_row(c->ko, 0);
         if (row) memcpy(vals, row + 4, sizeof vals);
-        uint32_t user = user_team();
+        uint32_t user = cup_user();
         int nf = row ? ko_fill(full, vals, TEAM_MAX, empty, user) : 0;
         const char* from = "picked row";
         if (nf < 2) {   /* no picked row: the held clubs */
@@ -1185,6 +1421,12 @@ static void install_draw(uintptr_t base)
   for (size_t i = 0; i < sizeof HOOKS / sizeof HOOKS[0]; i++)
     if (put_hook(page + i * 0x80, &HOOKS[i])) { bad++; logf_("draw: %s at %#x is not as expected", HOOKS[i].name, HOOKS[i].rva); }
   if (!bad) logf_("draw: installed for %d cup(s)", g_ncups);
+  read_cupbig();
+  if (g_nbig) {
+    int e = put_tlist(page + 0x100);
+    if (e) logf_("big: the team list call at %#x is not as expected (%d); no cup of more than 48 clubs", TLIST_CALL, e);
+    else logf_("big: %d cup(s) of fl26cupbig.txt can hold up to %d clubs, when fl26swiss's kcup takes them", g_nbig, BIG_MAX);
+  }
   install_dates(base, page + 0x400, 0xc00);
   int typed = 0;
   for (int i = 0; i < g_ncups; i++) typed += g_cups[i].cid && like_screen(&g_cups[i]);

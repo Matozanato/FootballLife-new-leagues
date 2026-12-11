@@ -181,6 +181,8 @@ put(0x157f810, read(0x157f810, 0xa00))
 put(0x15801ec, read(0x15801ec, 0x200))
 (tmp / "fl26cupmode.txt").write_text("cup 2287 2288 9 10 8\ncup 7 7 46 46 0\ncup 23 23 46 46 0 15\ncup 31 31 46 46 0\n"
                                      "cup 272 272 23 23 0 4074\n", encoding="ascii")
+put(0x126f976, read(0x126f976, 5))
+(tmp / "fl26cupbig.txt").write_text("# test\nbig 272 17 10 11 12\nbig 272 79 20 11 21\n", encoding="ascii")
 mod.fl26_cupmode_draw_at.argtypes = [ctypes.c_uint64, ctypes.c_char_p]
 mod.fl26_cupmode_draw_at(base, (str(tmp) + "\\").encode())
 log = (tmp / "fl26cupmode.log").read_text()
@@ -189,6 +191,39 @@ assert "dates: 1 knockout cup(s) of ours dated as the shipped cup they copy" in 
 mod.fl26_cupmode_type_cid.restype = ctypes.c_uint
 assert (mod.fl26_cupmode_type_cid(4074), mod.fl26_cupmode_type_cid(15), mod.fl26_cupmode_type_cid(999)) == (36, 36, 999)
 print("sorteo OK: la Carabao (cid 4074) abre la pantalla de la FA Cup (cid 36)")
+
+# a cup of more than 48 clubs: START's call of 0x141269090 goes through a stub, and the cup's list is the
+# user's club, the picked ones and the fl26cupbig.txt clubs, each once, in place k, with its league line
+assert "big: 1 cup(s) of fl26cupbig.txt can hold up to 102 clubs" in log, log[-800:]
+assert ctypes.string_at(base + 0x126f976, 1) == b"\xe8"
+stub = base + 0x126f97b + struct.unpack("<i", ctypes.string_at(base + 0x126f977, 4))[0]
+assert stub != base + 0x1269090
+assert ctypes.string_at(stub, 7) == bytes.fromhex("514883ec3048b8")
+assert struct.unpack("<Q", ctypes.string_at(stub + 7, 8))[0] == base + 0x1269090
+print("lista de equipos OK: la llamada de 0x14126f976 pasa por un stub que llama a 0x141269090 y luego al modulo")
+mod.fl26_cupmode_big_list_at.restype = ctypes.c_int
+mod.fl26_cupmode_big_list_at.argtypes = [ctypes.c_char_p, ctypes.c_uint, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int,
+                                         ctypes.c_void_p, ctypes.c_int, ctypes.c_uint32, ctypes.c_uint32]
+bo, bl = (ctypes.c_uint32 * 102)(), (ctypes.c_uint16 * 102)()
+pk = (ctypes.c_uint32 * 48)(*([E] * 48))
+pk[0], pk[1] = 12 << 14, 900 << 14
+d = (str(tmp) + "\\").encode()
+n = mod.fl26_cupmode_big_list_at(d, 272, bo, bl, 102, pk, 48, E, 21 << 14 | 7)
+assert n == 6, n
+assert list(bo[:n]) == [21 << 14 | 0, 12 << 14 | 1, 900 << 14 | 2, 10 << 14 | 3, 11 << 14 | 4, 20 << 14 | 5], [hex(v) for v in bo[:n]]
+assert list(bl[:n]) == [79, 17, 0, 17, 17, 79], list(bl[:n])
+assert mod.fl26_cupmode_big_list_at(d, 272, bo, bl, 4, pk, 48, E, 0xffffffff) == 4
+assert [v >> 14 for v in bo[:4]] == [12, 900, 10, 11]
+assert mod.fl26_cupmode_big_list_at(d, 31, bo, bl, 102, pk, 48, E, 0xffffffff) == -1
+big = "".join("big 272 %d %s\n" % (lg, " ".join(str(100 * lg + j) for j in range(30))) for lg in (17, 79, 365, 366))
+(tmp / "fl26cupbig.txt").write_text(big, encoding="ascii")
+assert mod.fl26_cupmode_big_list_at(d, 272, bo, bl, 102, pk, 48, E, 0xffffffff) == 102
+assert len({v >> 14 for v in bo[:102]}) == 102 and [v & 0x3fff for v in bo[:102]] == list(range(102))
+print("copa grande OK: el usuario primero, los elegidos, los de cada liga una vez, sitio k, tope de 102")
+mod.fl26_cupmode_big_on.restype = ctypes.c_int
+mod.fl26_cupmode_big_on.argtypes = [ctypes.c_uint16]
+assert mod.fl26_cupmode_big_on(272) == 0
+print("kcup OK: fuera de una temporada del Modo Copa con copa grande, fl26_cupmode_big_on da 0")
 
 
 def case_of(reg):
