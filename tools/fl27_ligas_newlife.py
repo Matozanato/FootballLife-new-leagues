@@ -93,7 +93,7 @@ LEAGUES = [
 ]
 MIN_CLUBS, MAX_CLUBS = 8, 28
 SQUAD_MIN, SQUAD_MAX = 20, 30
-SLOT_FIRST, SLOT_END = 2225, 2600
+SLOT_FIRST, SLOT_END = 2225, 3200
 CID_FIRST, CID_END = 256, 4090
 RID_FIRST = 2423
 T_COACH, T_ID, T_STAFF, T_ES, T_EN, T_ABBR = 0x00, 0x08, 0x0C, 0x9E, 0x170, 0x372
@@ -233,6 +233,10 @@ def main():
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--generic", action="store_true",
                     help="instead of LEAGUES, every requested league still missing, with invented clubs")
+    ap.add_argument("--youth", type=int, choices=(17, 20),
+                    help="instead of LEAGUES, a youth league for every country that lacks one: the youth "
+                         "sides of its top clubs, with the parent's crest and invented young players")
+    ap.add_argument("--slice", default="", help="first:last of the jobs to apply, to bisect a problem")
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     root = Path(a.root)
@@ -285,7 +289,9 @@ def main():
         if kind == "league":
             used_slots |= {int(s) for s in re.findall(r"\bslot=(\d+)", line)}
     free_slots = (s for s in range(SLOT_FIRST, SLOT_END) if s not in used_slots)
-    free_cids = (c for c in range(CID_FIRST, CID_END) if c not in comp_at and not reg_at.get(c) and not entries.get(c))
+    named = {int(v) for l in lines for v in re.findall(r"\b(?:cid|scup|lcup|cup|lcuplow)=(\d+)", l)}
+    free_cids = (c for c in range(CID_FIRST, CID_END)
+                 if c not in comp_at and not reg_at.get(c) and not entries.get(c) and c not in named)
     free_rids = (r for r in range(RID_FIRST, 65535) if r not in used_rids)
 
     next_tid = max(team_at) + 1
@@ -299,6 +305,29 @@ def main():
     if a.generic:
         import fl27_ligas_genericas as G
         jobs = G.build(root, lines, clubs, squads, level)
+    if a.youth:
+        import fl27_ligas_genericas as G
+
+        def parents(cid):
+            out = []
+            for t in entries[cid]:
+                if t in team_at and len(club_squad[t]) >= 11:
+                    o = team_at[t]
+                    out.append((t, pesdb.cstr(bytes(team[o + T_EN:o + T_EN + NAME_LEN]))))
+            return out
+
+        def crest_of(t):
+            f = flags / ("e_%06d_r_ll.png" % t)
+            return ("file", f) if f.exists() else None
+
+        clubs, squads, crests = {}, collections.defaultdict(list), {}
+        pool_clubs, pool_squads, _c = read_newlife(a.newlife)
+        nations = {E.getf(player[o:o + E.P_REC], "Nationality") for o in range(0, len(player), E.P_REC)}
+        jobs = G.build_youth(lines, pool_clubs, pool_squads, level, a.youth, parents, crest_of,
+                             clubs, squads, crests, nations)
+    if a.slice:
+        lo, hi = (int(x) if x else None for x in a.slice.split(":"))
+        jobs = jobs[lo:hi]
     by_league = collections.defaultdict(list)
     for i, c in clubs.items():
         by_league[c["league"]].append(i)
@@ -339,7 +368,8 @@ def main():
         donor_names = {donor_rec[f:f + NAME_LEN].split(b"\0")[0] for f in (T_EN, T_ES)} - {b""}
         name_fields = sorted({m.start() for n in donor_names
                               for m in re.finditer(re.escape(n + b"\0"), donor_rec)
-                              if m.start() == 0 or donor_rec[m.start() - 1] == 0} | {T_ES, T_EN})
+                              if (m.start() == 0 or donor_rec[m.start() - 1] == 0)
+                              and m.start() + NAME_LEN <= T_ABBR} | {T_ES, T_EN})
         donor_assign = sorted(club_squad[donor], key=lambda o: (u32(assign, o + E.A_PACK) & E.ORDER_MASK))
         donor_players = [u32(assign, o + E.A_PID) for o in donor_assign]
         gk_proto = next((p for p in donor_players
@@ -367,7 +397,7 @@ def main():
             short = next((s for s in [letters[:3]] + [letters[:2] + c for c in letters[3:]]
                           if s not in abbrs), letters[:3])
             abbrs.add(short)
-            rec[T_ABBR:T_ABBR + 3] = short.encode("ascii")
+            rec[T_ABBR:T_ABBR + 4] = short.encode("ascii") + b"\0"
             team_at[tid] = len(team)
             team += rec
             tids.append(tid)
@@ -436,7 +466,7 @@ def main():
     nreg = len(regs) // M.REG
     nteam = len(team) // E.T_REC
     print(dict(totals), "| regulaciones %d, equipos %d, jugadores totales %d" % (nreg, nteam, len(player) // E.P_REC))
-    if nreg > 5200 or nteam > 24000:
+    if nreg > 5200 or nteam > 32000:
         raise SystemExit("pasa de los topes instalados")
     if not a.apply:
         print("ensayo: no se ha escrito nada")
@@ -460,7 +490,9 @@ def main():
     zips = {}
     for tid, src, short in crest_jobs:
         blob = None
-        if src:
+        if src and src[0] == "file":
+            blob = Path(src[1]).read_bytes()
+        elif src:
             if src[0] not in zips:
                 zips[src[0]] = zipfile.ZipFile(src[0])
             blob = zips[src[0]].read(src[1])

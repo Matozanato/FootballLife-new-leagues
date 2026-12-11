@@ -123,3 +123,79 @@ def build(world, lines, clubs, squads, level):
                 squads[i].append(p)
         jobs.append((cid, r["tier"], title, key))
     return jobs
+
+
+YOUTH_17 = re.compile(r"(?i)sub.?1[6-8]|\bu-?1[6-8]\b|juvenil|youth|primavera|junior")
+YOUTH_20 = re.compile(r"(?i)sub.?(19|20|21|23)|\bu-?(19|20|21|23)\b|reserv|primavera|juvenil|youth")
+UEFA = "2"
+
+
+def build_youth(lines, pool_clubs, pool_squads, level, age, parents, crest_of, clubs, squads, crests, nations):
+    """one job per country with club leagues and no youth league of that age (Sub-20: outside UEFA).
+    Its clubs are the youth sides of the country's top clubs: "<club> Sub-17", the parent's crest,
+    22 invented players of the age from the weaker half of NewLife's players of that country"""
+    countries = {}
+    cn = next(l for l in lines if l.startswith("confnames "))
+    for c, v in re.findall(r"(\d+):([^|]+)", cn.split(" ", 1)[1]):
+        countries.setdefault(int(c), v.split("/")[0])
+    pools = collections.defaultdict(list)
+    everyone = []
+    for i, c in pool_clubs.items():
+        rows = pool_squads.get(i, [])
+        pools[int(c["country"] or 0)] += rows
+        everyone += rows
+    leagues = collections.defaultdict(list)
+    for l in lines:
+        if not l.startswith("league "):
+            continue
+        d = dict(re.findall(r"(\w+)=(\S+)", l.split(" name=", 1)[0]))
+        if int(d.get("clubs", 0)) > 1:
+            leagues[(int(d["country"]), d["conf"])].append((int(d.get("tier", 0)), int(d["cid"]), l.split(" name=", 1)[1]))
+    youth = YOUTH_17 if age == 17 else YOUTH_20
+    jobs, fake = [], 910000000 + age * 1000000
+    done = set()
+    for (country, conf), ls in sorted(leagues.items()):
+        if country in done or any(youth.search(n) for _t, _c, n in ls):
+            continue
+        if age == 20 and conf == UEFA:
+            continue
+        done.add(country)
+        name = countries.get(country)
+        if not name:
+            continue
+        seniors = sorted((t if t > 0 else 99, c) for t, c, n in ls if not YOUTH_20.search(n) and not YOUTH_17.search(n))
+        picked = []
+        for _t, cid in seniors:
+            for tid, club in parents(cid):
+                if tid not in [p[0] for p in picked] and club:
+                    picked.append((tid, club))
+            if len(picked) >= CLUBS_PER_LEAGUE:
+                break
+        picked = picked[:CLUBS_PER_LEAGUE]
+        if len(picked) < 8:
+            continue
+        pool = pools[country] if len(pools[country]) >= 60 else everyone[country * 97 % 5000::37]
+        weak = sorted(pool, key=level)[:max(60, len(pool) // 2)]
+        keepers = [p for p in weak if p.get("Registered Position") == "GK"] or \
+                  [p for p in everyone if p.get("Registered Position") == "GK"][:200]
+        others = [p for p in weak if p.get("Registered Position") != "GK"]
+        firsts = [p["name"].split()[0] for p in pool if " " in p["name"]]
+        lasts = [p["name"].split()[-1] for p in pool if " " in p["name"]]
+        title = "Liga sub-%d de %s" % (age, name)
+        key = "youth%d:%d" % (age, country)
+        for tid, club in picked:
+            fake += 1
+            i = str(fake)
+            clubs[i] = {"newlife_id": i, "name": "%s Sub-%d" % (club[:62], age), "country": str(country), "league": key}
+            crests[i] = crest_of(tid)
+            for k in range(SQUAD):
+                h = fake * 131 + k * 7919
+                src = keepers if k < 3 else others
+                p = dict(src[h % len(src)])
+                p["name"] = "%s %s" % (firsts[h % len(firsts)], lasts[(h // 7 + k) % len(lasts)])
+                p["Age"] = str(age - 2 + h % 3)
+                if country in nations:
+                    p["Nationality"] = str(country)
+                squads[i].append(p)
+        jobs.append((country, 1, title, key))
+    return jobs
