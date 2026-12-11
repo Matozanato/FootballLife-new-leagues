@@ -58,6 +58,7 @@ YOUTH = re.compile(
 # cid 4074, from the FA Cup, reg 23)
 KO_TEMPLATE = {4074: 23}
 
+
 def parse_world(lines):
     leagues, by_reg, inv_cup, ccup = {}, {}, {}, {}
     for l in lines:
@@ -343,6 +344,11 @@ def main():
     for s in skipped:
         print("SKIP", s)
     if a.write:
+        cup_lines += [
+            "cup 33800 46 41 42 6 36",
+            "cup 44 45 41 42 6 35",
+            "cup 41 42 41 42 6 33",
+        ]  # AFCON/ASEAN: Euro structure, DB regs
         (mod / "fl26cupmode.txt").write_text(
             "# cup <grupos> <eliminatoria> <plantilla grupos> <plantilla elim.> <n grupos> [<cid>]\n"
             + "\n".join(cup_lines)
@@ -353,6 +359,12 @@ def main():
         body = []
         for cid in sorted(conf_lines):
             body.append(conf_lines[cid])
+        body.append(
+            "27 0 44"
+        )  # Mundial (cid 27, nativo): solo su pool de selecciones (slot 44)
+        body.append("34 1 46")  # Copa America (cid 34, nativo): solo su pool (slot 46)
+        body.append("35 3 47")
+        body.append("36 4 1")
         (mod / "fl26cupconf.txt").write_text(
             hdr + "\n".join(body) + "\n", encoding="utf8"
         )

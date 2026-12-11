@@ -531,3 +531,45 @@ y ese bucle del exe: antes pasaba cero clubes a la función de alta; después, l
 orden elegido. La función de alta se sustituye en esa prueba; no demuestra entrada al partido.
 La BetPlay nativa (`cid 124`, reg 131) tiene tipo **de archivo** 1 y cero plazas en la fila
 maestra de la base instalada; no se puede extrapolar la prueba de Europa a sus dos partidos.
+
+## Estado tras las pruebas en juego (11/12, 14:10)
+
+Confirmado en juego: **Supercopa**, **Eurocopa**, **AFCON**, **Copa América**, **Mundial**, **AFC Asian Cup** y **ASEAN**. Resumen de lo aplicado y de lo aprendido, para no repetir el camino.
+
+### Sorteo y elección de selecciones
+
+- El filtro de Select Team por copa (`fl26confgroups`, `fl26cupconf.txt`) usa **solo la lista de slots de la línea** cuando la hay: la lista manda, no el grupo. Así el Mundial (slot 44), la Copa América (46), la AFCON (1 = África), la Asian Cup (47 = su pool de 16) y las ASEAN no mezclan equipos de liga.
+- En ese filtro solo se leían slots con valor mayor que 0: el **slot 0 (Europa)** se perdía y con él la lista del Mundial. Corregido en `fl26cupmode` (`v < 0x10000`).
+- El Mundial y la Copa América conservan el **árbol completo** de Select Team (`return -1` en `cup_group_now`): sus slots son pools de sorteo, no filas de liga, y con el filtro puesto no dejaban confirmar equipo.
+
+### Eurocopa (cid 33), la nativa
+
+- Se metió en el Modo Copa como una copa más (`cup 41 42 41 42 6 33`) para que el reparto y la marca del usuario pasen por el módulo; el sorteo de la pantalla sigue siendo el del juego.
+- La marca se corregía a medias: había un registro marcado que **no era el del usuario** y la guarda daba el trabajo por hecho. Ahora se limpia el ajeno y se marca el propio.
+- El grupo que no llegaba al calendario era el tercero (**reg 3113**) y no dependía de la selección elegida. Se resolvió en el mundo con `dates 3113 like=1065`: ese grupo toma las fechas del primero. El dato decisivo salió de la sonda del append al día (`0x135030d`).
+- **No tocar la función de fechas de grupos (`0x141582350`) por hook**: dos intentos de trampolín dieron crash (`0xc00000fd` por recursión y `0xc0000005` por usar r15, que la función no preserva). El hook quedó desactivado y así se queda.
+
+### AFCON (cid 36) y AFC Asian Cup (cid 35)
+
+- AFCON: 24 selecciones senior (las 16 + Angola, Benín, Botsuana, Burundi, RCA, Chad, Comoras y Yibuti), 6 grupos de 4, avance de 2.º + 4 mejores terceros, como la Euro. Regulaciones nuevas 33800 y 34824/35848/36872/37896/38920/39944; `cup 33800 46 41 42 6 36`.
+- La pantalla pedía las páginas con la **cid real**: para 36 se desvía la segunda llamada (`0x140b2f128`) a la Euro. Sin eso salían 3 grupos llenos y 3 vacíos.
+- Asian Cup: el formato viejo (16) pasó a 24 senior con 6 grupos; regulaciones de grupo nuevas 5164 y 6188 clonadas de 4140. `cup 44 45 41 42 6 35` y `conf 35 3 47`.
+
+### ASEAN
+
+- **ASEAN Hyundai Cup (3066)**: restaurada a su formato de siempre (2 grupos de 5, eliminatorias a doble partido).
+- **FIFA ASEAN Cup (3067)**: 8 selecciones senior en 2 grupos de 4 (Indonesia, Malasia, Singapur, Bangladés, Tailandia, Vietnam, Filipinas, Pakistán), final de los primeros.
+- **FIFA ASEAN Challenge Cup (3068)**: 6 senior en 2 grupos de 3 (Hong Kong, Laos, Brunéi, Camboya, Myanmar y Timor-Leste en lugar del club Assalam).
+- `fl26swiss` exigía grupos de 4 (o 5): ahora el tamaño sale de los equipos, y admite los de 3. La tabla de eventos ampliada también se lee en la LM para regulaciones mayores de 175 (AFCON/ASEAN), sin tocar las copas nativas.
+
+### Oceanía (revertido)
+
+- Se probó una fila sintética de Oceanía en el slot 5 y hubo que revertirla: **el slot 5 del juego es Classic Teams** y se perdieron los clásicos. Queda como estaba: selecciones de Oceanía en su menú existente, Kiribati, Tuvalu y Palau en No-FIFA, y los pools de copas visibles de nuevo.
+
+### Copas de dos clubes (Supercopa)
+
+- `0x141266ab0` ponía a cero las plazas de la regulación; sin plazas el juego no crea fichas y la final se simulaba. Se conservan las 2 plazas en la limpieza del Modo Copa para eliminatorias de 2 clubes: el juego registra ambos y deja sus handles. Ya jugable.
+
+### Respaldos de datos de la sesión
+
+`supercopa-alta-finalistas`, `euro-sorteo`, `euro-mark-fix`, `afcon-asean`, `afcon-paginas`, `asian-format`, `asean-cup-fix`, `asean-fifa-format`, `swiss-groups3`, `euro-g3-dates`, `reversa-oceania`, `gdates-fix*`, todos en `D:\FL27-backups`.

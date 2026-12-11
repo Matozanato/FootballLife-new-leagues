@@ -5692,7 +5692,8 @@ static int ccup_register_rows(const uint16_t* v, int n, const car_config* car, i
       continue;
     }
     unsigned per_group=((car && c->reg==car->group && c->ko==car->ko) ||
-                        (g_ca_group && c->reg==g_ca_group && c->ko==g_ca_ko)) ? 5u : 4u;
+                        (g_ca_group && c->reg==g_ca_group && c->ko==g_ca_ko)) ? 5u
+                       : (c->groups && c->n % c->groups == 0 ? c->n / c->groups : 4u);  /* groups of 3: ASEAN Challenge */
     if (c->groups > CCUP_MAX_GROUPS || c->n != per_group * c->groups) {
       logf("fl26swiss: cup %u -- %u group(s) and %u entries do not make groups of %u; left out",
            (unsigned)c->reg, (unsigned)c->groups, (unsigned)c->n, per_group);

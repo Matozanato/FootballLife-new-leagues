@@ -392,7 +392,7 @@ static int ts_pending(char* t)
 }
 static char g_srow[ROW];
 static char g_sname[96];
-#define NATIONAL_SLOTS 5
+#define NATIONAL_SLOTS 5  /* slots 5 and 6 are Classic Teams in the game: never reuse them */
 #define MAX_NATIONALS 256
 static uint32_t g_national[NATIONAL_SLOTS][MAX_NATIONALS];
 static unsigned g_nnational[NATIONAL_SLOTS];
@@ -1440,7 +1440,13 @@ static int cup_group_now(void)
   if (!data) return -1;
   uint32_t cid = *(const uint32_t*)(data + *(const int32_t*)(st + 2));
   for (int i = 0; i < g_ncupconf; i++)
-    if (g_cupconf_cid[i] == cid) { g_cup_now = i; return g_cupconf_g[i]; }
+    if (g_cupconf_cid[i] == cid) {
+      g_cup_now = i;
+      /* World Cup / Copa America: their conf slots are draw pools (44/46), not pick
+         rows; the full tree stays so a senior team can be picked as in the Euro */
+      if (cid == 27 || cid == 34) return -1;
+      return g_cupconf_g[i];
+    }
   return -1;
 }
 
@@ -1450,11 +1456,15 @@ static uint64_t ts_row(void* t, uint64_t slot, uint64_t out)
 {
   int g = cup_group_now();
   uint32_t s = (uint32_t)slot;
-  int drop = g >= 0 && (s >= MAXSLOT || g_slot[s] != g);
-  if (g >= 0 && !drop && g_cupconf_nslots[g_cup_now]) {
-    drop = 1;
-    for (int i = 0; i < g_cupconf_nslots[g_cup_now]; i++)
-      if (g_cupconf_slots[g_cup_now][i] == s) drop = 0;
+  /* with a slot list the list decides alone: it already carries only the cup's
+     confederation (club cups) -- and the World Cup's six national slots have no group */
+  int drop = 0;
+  if (g >= 0) {
+    if (g_cupconf_nslots[g_cup_now]) {
+      drop = 1;
+      for (int i = 0; i < g_cupconf_nslots[g_cup_now]; i++)
+        if (g_cupconf_slots[g_cup_now][i] == s) drop = 0;
+    } else drop = s >= MAXSLOT || g_slot[s] != g;
   }
   if (drop) {
     if (!(g_row_skipped++ & 0x3ff)) trace("cup mode: league slot %u left out (group %d only)", s, g);

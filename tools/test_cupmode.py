@@ -225,14 +225,18 @@ put(
 )
 put(
     0x300,
-    bytes.fromhex("5755e8")
-    + struct.pack("<i", 0x157E77D - (0x300 + 7))
+    bytes.fromhex("57554889cae8")
+    + struct.pack("<i", 0x157E77D - (0x300 + 10))
     + bytes.fromhex("5d5fc3"),
 )
-run = ctypes.CFUNCTYPE(ctypes.c_uint64)(base + 0x300)
-for mode, want, rows in ((7, cup_at, n), (2, game_at, n0)):
+run = ctypes.CFUNCTYPE(ctypes.c_uint64, ctypes.c_uint64)(base + 0x300)
+for mode, want, rows, reg in (
+    (7, cup_at, n, 46),
+    (2, game_at, n0, 46),
+    (2, cup_at, n, 33800),
+):
     tables(mode)
-    got = run()
+    got = run(reg)
     assert got == want and struct.unpack("<I", ctypes.string_at(cell, 4))[0] == rows, (
         mode,
         hex(got),
