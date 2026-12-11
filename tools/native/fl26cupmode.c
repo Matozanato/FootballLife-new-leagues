@@ -382,6 +382,40 @@ static unsigned char* setup_row(unsigned id, int say)
 
 static int cup_mode(void);
 
+/* The national cups' fields (fl26cupnations.txt, one "nations <cup reg> <id> ..." line a
+   cup): the draw screen writes its picks under the regulation of the cup it shows, and a cup
+   of ours has no row there, so the groups reached the season empty. With this list the groups
+   are dealt at ASSIGN, before the season copies them, and the native loop creates their team
+   records. */
+static unsigned g_nat[MAX_CUPS][TEAM_MAX];
+static int g_nnat[MAX_CUPS];
+
+static void read_nations(void)
+{
+  char path[MAX_PATH + 32], line[4096];
+  snprintf(path, sizeof path, "%sfl26cupnations.txt", g_dir);
+  FILE* f = fopen(path, "r");
+  if (!f) return;
+  while (fgets(line, sizeof line, f)) {
+    unsigned cup;
+    int used = 0;
+    if (sscanf(line, " nations %u %n", &cup, &used) < 1 || !used) continue;
+    int i = -1;
+    for (int k = 0; k < g_ncups; k++) if (g_cups[k].master == cup) i = k;
+    if (i < 0) continue;
+    g_nnat[i] = 0;
+    for (char* q = line + used; *q && g_nnat[i] < TEAM_MAX;) {
+      char* end;
+      unsigned long v = strtoul(q, &end, 10);
+      if (end == q) { q++; continue; }
+      if (v && v < 0x40000) g_nat[i][g_nnat[i]++] = (uint32_t)v << 14;
+      q = end;
+    }
+    logf_("nations: cup %u holds %d national team(s) from the file", cup, g_nnat[i]);
+  }
+  fclose(f);
+}
+
 static uint32_t cup_user(void);
 
 /* Seed a group cup's groups in the session at ASSIGN, before the game copies the
@@ -390,7 +424,13 @@ static uint32_t cup_user(void);
 static void groups_seed(unsigned char* session, int i)
 {
   const cup_t* c = &g_cups[i];
-  if (!c->groups || g_nheld[i] < (int)(4 * c->groups)) return;
+  if (!c->groups) return;
+  int have = g_nheld[i];
+  if (have < (int)(4 * c->groups) && g_nnat[i] >= (int)(4 * c->groups)) {
+    memcpy(g_held[i], g_nat[i], (size_t)g_nnat[i] * sizeof g_held[i][0]);
+    have = g_nnat[i];
+  }
+  if (have < (int)(4 * c->groups)) return;
   uint32_t user = cup_user() & 0xffffc000u;
   for (unsigned k = 0; k < c->groups; k++) {
     unsigned char* r = find_reg(session, c->master + 1024 * (k + 1));
@@ -1117,6 +1157,22 @@ static void on_start(unsigned char* session)
   g_start_user = cup_user();
   g_marked_done = 0;
   g_euro_scanned = 0;
+  /* The group-stage date function (0x141582350) reads bits 29-31 of +0x308: 2 lays the six
+     days of the shipped Euro table (184..191, day of the year), 1 goes through another
+     routine that leaves a Cup mode clone with no days. Written here, at START's entry,
+     before the season build asks for the dates of the groups. */
+  for (int i = 0; i < g_ncups; i++) {
+    const cup_t* c = &g_cups[i];
+    if (!c->groups || (c->cid != 35 && c->cid != 36)) continue;
+    for (unsigned g = 0; g < c->groups; g++) {
+      unsigned char* r = find_reg(session, c->master + 1024u * (g + 1));
+      if (!r) continue;
+      uint32_t* b = (uint32_t*)(r + 0x308);
+      *b = (*b & ~(7u << 29)) | (2u << 29);
+    }
+    static int said;
+    if (!said) { said = 1; logf_("dates: cup %u groups set to the shipped group days (bits 29-31 = 2)", c->master); }
+  }
   for (int i = 0; i < g_ncups; i++) {
     const cup_t* c = &g_cups[i];
     unsigned groups = c->groups, n = (unsigned)g_nheld[i];
@@ -2407,6 +2463,7 @@ static void install_draw(uintptr_t base)
   }
   probe_euro_groups();
   read_cupbig();
+  read_nations();
   int e = put_tlist(page + 0x100, TLIST_CALL), e2 = put_tlist(page + 0x100, TLIST_CALL2);
   if (e || e2) logf_("big: the team list calls at %#x/%#x are not as expected (%d/%d); no cup of more than 48 clubs, no user mark",
                      TLIST_CALL2, TLIST_CALL, e2, e);
