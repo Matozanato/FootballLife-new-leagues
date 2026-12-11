@@ -2176,6 +2176,51 @@ static void probe_euro_groups(void)
   }
 }
 
+/* The group screen sizes its grid from the competition's team count: [block+0x1787ab0]
+   >> 2 boxes (a box holds four). The Euro's 24 teams give six; the AFCON (cid 36) and the
+   AFC Asian Cup (cid 35) now hold 24 too but the game still counts their old fields, so the
+   panel showed three and four boxes with the rest of the groups off screen. This reads the
+   same byte and forces six boxes for those two, in Cup mode only. */
+#define BOX_SITE 0xca5256u
+static int put_group_boxes(void)
+{
+  unsigned char* site = (unsigned char*)(g_base + BOX_SITE);
+  static const unsigned char want[6] = { 0x89, 0x83, 0xe0, 0x00, 0x00, 0x00 };  /* mov [rbx+0xe0], eax */
+  if (memcmp(site, want, 6) != 0) {
+    logf_("boxes: bytes at %#x are %02x %02x %02x %02x %02x %02x", BOX_SITE,
+          site[0], site[1], site[2], site[3], site[4], site[5]);
+    return 1;
+  }
+  unsigned char* cave = NULL;
+  for (uintptr_t off = 0x20000000; !cave && off < 0x78000000; off += 0x00400000)
+    cave = VirtualAlloc((void*)(g_base + off), 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+  if (!cave) return 2;
+  size_t n = 0;
+  cave[n++] = 0x81; cave[n++] = 0xbb; cave[n++] = 0xc4; cave[n++] = 0x00; cave[n++] = 0x00; cave[n++] = 0x00;
+  cave[n++] = 0x23; cave[n++] = 0x00; cave[n++] = 0x00; cave[n++] = 0x00;  /* cmp [rbx+0xc4], 35 */
+  cave[n++] = 0x74; cave[n++] = 0x0e;
+  cave[n++] = 0x81; cave[n++] = 0xbb; cave[n++] = 0xc4; cave[n++] = 0x00; cave[n++] = 0x00; cave[n++] = 0x00;
+  cave[n++] = 0x24; cave[n++] = 0x00; cave[n++] = 0x00; cave[n++] = 0x00;  /* cmp [rbx+0xc4], 36 */
+  cave[n++] = 0x75; cave[n++] = 0x07;
+  cave[n++] = 0xb8; cave[n++] = 0x06; cave[n++] = 0x00; cave[n++] = 0x00; cave[n++] = 0x00;  /* mov eax, 6 */
+  memcpy(cave + n, want, 6); n += 6;                                  /* mov [rbx+0xe0], eax */
+  cave[n++] = 0xe9;                                                   /* jmp 0xca525c */
+  int64_t back = (int64_t)(intptr_t)(site + 6) - (int64_t)(intptr_t)(cave + n + 4);
+  if (back > 0x7fffffffLL || back < -0x80000000LL) return 3;
+  int32_t b32 = (int32_t)back;
+  memcpy(cave + n, &b32, 4); n += 4;
+  FlushInstructionCache(GetCurrentProcess(), cave, n);
+  DWORD old;
+  if (!VirtualProtect(site, 6, PAGE_EXECUTE_READWRITE, &old)) return 4;
+  int32_t rel = (int32_t)((intptr_t)cave - (intptr_t)(site + 5));
+  site[0] = 0xe9;
+  memcpy(site + 1, &rel, 4);
+  site[5] = 0x90;
+  VirtualProtect(site, 6, old, &old);
+  FlushInstructionCache(GetCurrentProcess(), site, 6);
+  return 0;
+}
+
 static void install_draw(uintptr_t base)
 {
   g_base = base;
@@ -2232,6 +2277,9 @@ static void install_draw(uintptr_t base)
   int viewed = put_league_view();
   if (viewed) logf_("draw: the screen is not as expected (%d); the league phase shows one box", viewed);
   else logf_("draw: the league phase shows all its clubs in Cup mode");
+  int gboxes = put_group_boxes();
+  if (gboxes) logf_("boxes: the grid count at %#x is not as expected (%d); the AFCON shows the game's boxes", BOX_SITE, gboxes);
+  else logf_("boxes: the AFCON and the AFC Asian Cup show their six groups");
   int boxed = put_boxes();
   if (boxed) logf_("draw: the box hide loop at %#x is not as expected (%d); the league phase boxes stay hidden", HIDELOOP_RVA, boxed);
   else logf_("draw: the league phase hides its boxes only from box 9 in Cup mode");
