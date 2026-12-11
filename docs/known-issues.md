@@ -13,6 +13,9 @@ Viewer can be matched against them: the offset is the address minus `0x140000000
 - Exhibition: the AFC Champions League list misses some countries (Qatar, UAE and others).
 - European split leagues (Serbia, Austria, Cyprus, Wales...) play no league match from July to
   mid-September.
+- A career that starts on 1 January (an MLS club, for example): the J2 League and the Saudi First
+  Division exchange no clubs with the leagues above and below them at the season end. The same in
+  0.4.1. A career that starts in July is not affected.
 - Competition Info > Regulations of our leagues says "There are no promotions or relegations";
   promotion and relegation still happen.
 - An AFC Champions League group can have two clubs of one country.
