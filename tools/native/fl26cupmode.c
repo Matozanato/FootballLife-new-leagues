@@ -1719,6 +1719,53 @@ static int put_league_view(void)
   return 0;
 }
 
+/* The group screen's ctor hides every box from +0xe0 on (0x140ca55d1: r14d = [rbx+0xe0], then
+ * SHOW (box,0,2) for boxes r14d..count-1). For a league phase +0xe0 is 1 (one group of 36), so
+ * the boxes the redraw cuts into nine views are already hidden before they are drawn. Start
+ * that loop at box 9 for the league-phase competitions (cid 2/3/174) in Cup mode; +0xe0 itself
+ * still says one group everywhere else. The cave preserves the volatile registers (six pushes:
+ * the stack alignment a call needs is unchanged) and asks league_hide_from for the start. */
+#define HIDELOOP_RVA 0xca55d1u
+static int league_hide_from(unsigned char* screen)
+{
+  int cid = *(int*)(screen + 0xc4);
+  if (cup_mode() && (cid == 2 || cid == 3 || cid == 174)) return 9;
+  return *(int*)(screen + 0xe0);
+}
+
+static int put_boxes(void)
+{
+  static const unsigned char want[7] = { 0x44, 0x8b, 0xb3, 0xe0, 0x00, 0x00, 0x00 }; /* mov r14d, [rbx+0xe0] */
+  unsigned char* site = (unsigned char*)(g_base + HIDELOOP_RVA);
+  if (memcmp(site, want, sizeof want) != 0) return 1;
+  unsigned char* cave = NULL;
+  for (uintptr_t off = 0x20000000; !cave && off < 0x78000000; off += 0x00400000)
+    cave = VirtualAlloc((void*)(g_base + off), 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+  if (!cave) return 2;
+  unsigned char* c = cave;
+  size_t n = 0;
+  c[n++] = 0x51; c[n++] = 0x52;                                    /* push rcx, rdx */
+  c[n++] = 0x41; c[n++] = 0x50; c[n++] = 0x41; c[n++] = 0x51;      /* push r8, r9 */
+  c[n++] = 0x41; c[n++] = 0x52; c[n++] = 0x41; c[n++] = 0x53;      /* push r10, r11 */
+  c[n++] = 0x48; c[n++] = 0x8b; c[n++] = 0xcb;                    /* mov rcx, rbx */
+  int32_t rel = (int32_t)((uintptr_t)(void*)league_hide_from - (uintptr_t)(c + n + 5));
+  c[n++] = 0xe8; memcpy(c + n, &rel, 4); n += 4;                  /* call league_hide_from */
+  c[n++] = 0x41; c[n++] = 0x8b; c[n++] = 0xc6;                    /* mov r14d, eax */
+  c[n++] = 0x41; c[n++] = 0x5b; c[n++] = 0x41; c[n++] = 0x5a;      /* pop r11, r10 */
+  c[n++] = 0x41; c[n++] = 0x59; c[n++] = 0x41; c[n++] = 0x58;      /* pop r9, r8 */
+  c[n++] = 0x5a; c[n++] = 0x59;                                   /* pop rdx, rcx */
+  rel = (int32_t)((uintptr_t)(site + 7) - (uintptr_t)(c + n + 5));
+  c[n++] = 0xe9; memcpy(c + n, &rel, 4); n += 4;                  /* jmp back past the mov */
+  FlushInstructionCache(GetCurrentProcess(), cave, n);
+  DWORD old;
+  if (!VirtualProtect(site, 7, PAGE_EXECUTE_READWRITE, &old)) return 3;
+  rel = (int32_t)((uintptr_t)cave - (uintptr_t)(site + 5));
+  site[0] = 0xe9; memcpy(site + 1, &rel, 4); site[5] = 0x90; site[6] = 0x90;
+  VirtualProtect(site, 7, old, &old);
+  FlushInstructionCache(GetCurrentProcess(), site, 7);
+  return 0;
+}
+
 static void install_draw(uintptr_t base)
 {
   g_base = base;
@@ -1757,6 +1804,9 @@ static void install_draw(uintptr_t base)
   int viewed = put_league_view();
   if (viewed) logf_("draw: the screen is not as expected (%d); the league phase shows one box", viewed);
   else logf_("draw: the league phase shows all its clubs in Cup mode");
+  int boxed = put_boxes();
+  if (boxed) logf_("draw: the box hide loop at %#x is not as expected (%d); the league phase boxes stay hidden", HIDELOOP_RVA, boxed);
+  else logf_("draw: the league phase hides its boxes only from box 9 in Cup mode");
 }
 
 __declspec(dllexport) int fl26_cupmode_install(const char* dir)

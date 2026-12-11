@@ -6,6 +6,8 @@
  *   assign 0x14126be60  copies the drawn teams (block+0x1787a48, 32 entries of 0xc4:
  *                       u16 reg at +0x120, 48 team dwords at +0x124) into each regulation
  *   start  0x14126f000  copies each regulation, with its teams at +0x170, to the season block
+ *   kofill 0x140b334f0  the knockout screen fills its bracket: +0x94 (teams copied at the ctor)
+ *   gdraw  0x140b31330  the group screen redraws: cid/+0xe0/+0xe4 and each box widget's flags
  * Each site is checked byte by byte before it is hooked; nothing in the game is written
  * except the jump at each entry.
  */
@@ -16,6 +18,7 @@
 #include <string.h>
 
 #define OWNER_RVA 0x3705e10u
+#define EMPTY_RVA 0x351ae44u
 #define SETUP_OFF 0x1787a48u
 #define REC_SZ    0x314u
 
@@ -120,6 +123,82 @@ static void on_assign(unsigned char* session)
 static void on_start(unsigned char* session)
 {
   log_regs("start", session);
+}
+
+/* The knockout screen (ctor 0x140b32a20) copies its team count into +0x94 from the session
+ * regulation's slots (0x140b32c6e) and fills the bracket (0x140b334f0) bounded by it. By then
+ * the picked clubs are only in the setup table (+0x120 rows), so +0x94 may still be 0. */
+static int setup_count(unsigned id)
+{
+  unsigned char* block = block_now();
+  if (!block) return -1;
+  uint32_t empty = *(uint32_t*)(g_base + EMPTY_RVA) & 0xffffc000u;
+  /* the setup table's offset is the disp of the lea at 0x14126bf97, as fl26caps may move it;
+     the fixed SETUP_OFF read garbage once the moved table no longer sits there. */
+  const unsigned char* ins = (const unsigned char*)(g_base + 0x126bf97u);
+  unsigned char* s = (ins[0] == 0x49 && ins[1] == 0x8d && ins[2] == 0x8f)
+                         ? block + *(const int32_t*)(ins + 3) : block + SETUP_OFF;
+  for (int e = 0; e < 32; e++) {
+    unsigned char* r = s + 0x120 + e * 0xc4;
+    if (*(uint16_t*)r != id) continue;
+    int n = 0;
+    for (int k = 0; k < 48; k++) n += ((*(uint32_t*)(r + 4 + 4 * k) & 0xffffc000u) != empty);
+    return n;
+  }
+  return -1;
+}
+
+static void on_kofill(unsigned char* self)
+{
+  if (!self || !readable(self + 0xe4, 0x20)) return;
+  static int called;
+  if (called++ >= 400) return;
+  unsigned reg = *(uint16_t*)(self + 0xe0);
+  uint64_t b = *(uint64_t*)(self + 0xc0), e = *(uint64_t*)(self + 0xc8);
+  long nvec = (b && e >= b) ? (long)((e - b) / 4) : -1;
+  logf_("kofill: reg=%u n90=%u n94=%u f98=%u vec=%ld setup=%d", reg,
+        *(uint32_t*)(self + 0x90), *(uint32_t*)(self + 0x94), *(uint32_t*)(self + 0x98) & 0xff,
+        nvec, setup_count(reg));
+}
+
+typedef void* (*root_t)(void*);
+typedef void* (*child_t)(void*, const char*);
+
+static void* child_of(void* widget, const char* name)
+{
+  if (!widget || !readable((unsigned char*)widget + 0x98, 8)) return NULL;
+  unsigned char* list = (unsigned char*)widget + 0x98;
+  void** vt = *(void***)list;
+  if (!vt || !readable((unsigned char*)vt + 8, 8)) return NULL;
+  return ((child_t)vt[1])(list, name);
+}
+
+/* The group screen's ctor (0x140ca51d0) hides every box from +0xe0 on (0x140ca55d1, calling
+ * SHOW (box,0,2) = 0x140e4c240, which clears bit 1 at +0xc). At redraw time the league phase
+ * (+0xe0=1) should show its 36 clubs in 9 boxes of 4: log each box widget's flags. */
+static void on_gdraw(unsigned char* self)
+{
+  if (!self || !readable(self + 0xc4, 0x28)) return;
+  int cid = *(int*)(self + 0xc4);
+  int idx = cid == 2 ? 0 : cid == 3 ? 1 : cid == 174 ? 2 : -1;
+  if (idx < 0) return;
+  static int said[3];
+  if (said[idx]++ >= 8) return;
+  unsigned e0 = *(uint32_t*)(self + 0xe0), e4 = *(uint32_t*)(self + 0xe4);
+  void* root = ((root_t)(g_base + 0xe3dc90))(self);
+  char line[640];
+  size_t q = 0;
+  int shown = 0;
+  for (int k = 0; k < 12; k++) {
+    char name[16];
+    snprintf(name, sizeof name, "p_team_%d", k);
+    void* box = root ? child_of(root, name) : NULL;
+    unsigned fc = box ? *(uint32_t*)((unsigned char*)box + 0xc) : 0xffffffffu;
+    unsigned f10 = box ? *(uint32_t*)((unsigned char*)box + 0x10) : 0xffffffffu;
+    if (box && (fc & 2)) shown++;
+    if (q < sizeof line - 44) q += (size_t)snprintf(line + q, sizeof line - q, " b%d=%p/%x/%x", k, box, fc, f10);
+  }
+  logf_("gdraw: cid=%d e0=%u e4=%u shown=%d/12%s", cid, e0, e4, shown, line);
 }
 
 static int ours(unsigned reg)
@@ -288,6 +367,8 @@ static const hook_t HOOKS[] = {
   { 0x13f29e0, "\x40\x53\x56\x57\x48\x83\xec\x20", 8, (void*)on_count, "matchdays" },
   { 0x13f4430, "\x66\x89\x54\x24\x10",         5, (void*)on_emit,   "emit" },
   { STOP_RVA,  "\x48\x83\xec\x28\x48\x8b\x41\x18", 8, (void*)on_stop, "stop" },
+  { 0xb334f0,  "\x48\x89\x5c\x24\x20",         5, (void*)on_kofill, "kofill" },
+  { 0xb31330,  "\x40\x57\x41\x56\x48\x83\xec\x38", 8, (void*)on_gdraw, "gdraw" },
 };
 
 static unsigned char* alloc_near(uintptr_t base, size_t size)
