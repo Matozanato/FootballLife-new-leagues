@@ -10731,6 +10731,25 @@ static int kc_make_kind(int r, uint8_t kind, uint32_t* cl, unsigned n)
   }
   return made;
 }
+/* the user's club for the regulation's list: the Master League keeps it in the block (USER_CLUB_OFF);
+   in Cup mode that is not the user's (2026-12-11: the user's 0x4c6f4000 played round 1 and the list was
+   48 other clubs), so the session's user (0x1436f9dc0 -> +0x1d5cc, as fl26cupmode reads it) and the
+   game's own lookup are asked first. The first of them that plays in the round is the user's club */
+#define KC_USER_RVA  0x36f9dc0
+#define KC_USER_TEAM 0x1d5cc
+static uint32_t kc_user(void* blk, const uint32_t* all, unsigned na)
+{
+  uint32_t c[3]; unsigned n = 0;
+  if (kc_cup_mode()) {
+    unsigned char* u = *(unsigned char**)(g_base + KC_USER_RVA);
+    if (u) c[n++] = *(uint32_t*)(u + KC_USER_TEAM);
+    if (blk) c[n++] = user_club(blk);
+  }
+  if (blk) c[n++] = *(uint32_t*)((unsigned char*)blk + USER_CLUB_OFF);
+  for (unsigned i = 0; i < n; i++)
+    if (c[i] >> 14 && c[i] != 0xffffffffu && has_club(all, na, c[i])) return c[i];
+  return n ? c[n - 1] : 0;
+}
 /* round r's ties: a regional round north first, each side in kinds of 16 ties */
 static void kc_new_edition(void);
 static void kc_make(int r, uint32_t* north, unsigned nn, uint32_t* south, unsigned ns)
@@ -10752,9 +10771,9 @@ static void kc_make(int r, uint32_t* north, unsigned nn, uint32_t* south, unsign
   {
     unsigned char* o_ = (unsigned char*)((owner_fn)(uintptr_t)(g_base + OWNER_RVA))();
     unsigned char* blk_ = o_ ? *(unsigned char**)(o_ + 0x48) : 0;
-    uint32_t user = blk_ ? *(uint32_t*)(blk_ + USER_CLUB_OFF) : 0;
     static uint32_t lst[48]; unsigned nl_ = 0;
     uint32_t all[STC_MAXCL]; unsigned na = kc_clubs(r, all, 0);
+    uint32_t user = kc_user(blk_, all, na);
     for (unsigned i = 0; i < na; i++) if (same_club(all[i], user)) { lst[nl_++] = all[i]; break; }
     for (unsigned i = 0; i < na && nl_ < 48; i++) if (!has_club(lst, nl_, all[i])) lst[nl_++] = all[i];
     u32vec va = { lst, lst + nl_, lst + nl_ };
@@ -10763,6 +10782,9 @@ static void kc_make(int r, uint32_t* north, unsigned nn, uint32_t* south, unsign
     unsigned char* rec = get_rec(g_kc.reg);
     logf("fl26swiss: kcup -- reg %u's list: %u club(s) of the round's %u%s", (unsigned)g_kc.reg, rec ? rec_count(rec) : 0u, na,
          nl_ && same_club(lst[0], user) ? ", the user's first" : " (the user's club is not in this round)");
+    if (kc_cup_mode() && !(nl_ && same_club(lst[0], user)))
+      logf("fl26swiss: kcup -- Cup mode: user's club %08x (block %08x)", (unsigned)user,
+           blk_ ? (unsigned)*(uint32_t*)(blk_ + USER_CLUB_OFF) : 0u);
   }
   logf("fl26swiss: kcup -- day %d: %s made, %u ties, %d match(es), %d kind(s) of reg %u; %d match record(s) under it",
        today(), KC_NAME[r], (nn + ns) / 2, made, c, (unsigned)g_kc.reg, ccup_matches(g_kc.reg));
