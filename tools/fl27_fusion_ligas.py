@@ -159,7 +159,7 @@ def main():
         if kind in ("confgroups", "confsub", "confctryemb"):
             for j, part in enumerate(parts):
                 key, eq, items = part.partition("=")
-                if eq and key == "slots":
+                if eq and key in ("slots", "countries", "slotemb"):
                     parts[j] = key + "=" + ",".join(x for x in items.split(",") if x and x.split(":")[0] not in drop_slots)
             l = " ".join(parts)
         for d, k in drop_of.items():

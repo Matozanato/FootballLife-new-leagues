@@ -8,7 +8,7 @@
 Tercera and Cuarta <community> (levels 7 to 10). NewLife's real regional clubs go to their level
 (nl:<id>), invented clubs from the community's towns fill each league up to CLUBS. --fix renames the
 Federación and Preferente leagues, hangs every Preferente under its Tercera Federación group and every
-level under the one above, sets tiers 6-10, and lets only the Preferente and the Primera promote: levels
+level under the one above, gives the regulations the league's name, sets tiers 6-10, and lets only the Preferente and the Primera promote: levels
 8, 9 and 10 have no promotion for now (anexo de categorías regionales de fútbol de España).
 """
 
@@ -23,6 +23,14 @@ import sys
 import time
 import zipfile
 from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+
+import mkleague as M
+import pesdb
+
+M.CID_WIDE = True
 
 CLUBS = 12
 LEVELS = ("Primera", "Segunda", "Tercera", "Cuarta")
@@ -174,12 +182,35 @@ def fix(root, apply):
             l = new
         out.append(l)
     print("%d ligas cambiadas" % changed)
+    regf = Path(root) / "common/etc/pesdb/CompetitionRegulation.bin"
+    packed = regf.read_bytes()
+    regs = bytearray(pesdb.wesys_unpack(packed))
+    title_of = {}
+    for l in out:
+        m = re.match(r"league \d+ cid=(\d+) .*? country=236 .*? name=(.*)$", l)
+        if m:
+            title_of[int(m[1])] = m[2].strip()
+    renamed = 0
+    for o in range(0, len(regs), M.REG):
+        t = title_of.get(M.reg_cid(regs, o))
+        if t is None:
+            continue
+        names = {pesdb.cstr(bytes(regs[o + 0x14 + k * 115:o + 0x14 + (k + 1) * 115])) for k in range(20)} - {""}
+        if names != {t}:
+            M.put_names(regs, o, t)
+            renamed += 1
+    print("regulaciones renombradas como su liga: %d" % renamed)
     if not apply:
         print("ensayo: no se ha escrito nada")
         return
     bak = Path("D:/FL27-backups/espana-regional-" + time.strftime("%Y%m%d-%H%M%S"))
     bak.mkdir(parents=True)
     shutil.copy2(wf, bak / "fl26world.txt")
+    shutil.copy2(regf, bak / "CompetitionRegulation.bin")
+    new = pesdb.wesys_pack(bytes(regs), packed[:3])
+    if pesdb.wesys_unpack(new) != bytes(regs):
+        raise SystemExit("CompetitionRegulation no sobrevive el empaquetado")
+    regf.write_bytes(new)
     text = (eol.join(out) + eol).encode("utf-8-sig" if bom else "utf-8")
     wf.write_bytes(text)
     if module_wf.exists():

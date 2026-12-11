@@ -86,6 +86,7 @@ def main():
             M.put_names(g, o, TITLE % groups[c][1])
 
     head = u19.split(" name=", 1)[0]
+    uslot = re.search(r"\bslot=(\d+)", head)[1]
     links = " ".join(re.findall(r"\b(?:cup|scup|cupall|cuplow|cupn)=\S+", head))
     first = min(groups, key=lambda c: groups[c][1])
     new_lines = []
@@ -93,6 +94,13 @@ def main():
         kind = l.split(" ", 1)[0]
         if kind in F.OWN_LINES and l.split(" ")[1:2] == [str(U19)]:
             continue
+        if kind in ("confgroups", "confsub", "confctryemb"):
+            parts = l.split(" ")
+            for j, part in enumerate(parts):
+                key, eq, items = part.partition("=")
+                if eq and key in ("slots", "countries", "slotemb"):
+                    parts[j] = key + "=" + ",".join(x for x in items.split(",") if x and x.split(":")[0] != uslot)
+            l = " ".join(parts)
         if l.startswith("league "):
             c = int(re.search(r"\bcid=(\d+)", l)[1])
             if c in groups:
