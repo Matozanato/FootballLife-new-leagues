@@ -455,3 +455,13 @@ Diseño (pendiente de código):
 3. `fl26swiss`, kcup en modo 7: lee los clubes de esa exportación en vez de `stc_league`, con días
    del Modo Copa desde el 62 (huecos de 7 días como mucho) y la fila de evento 2.
 4. La pantalla de elegidos sigue con 48 como mucho (o la copa va directa al hub).
+
+## Por qué la Champions y la Europa League no enseñaban el sorteo (11/12)
+
+El final del `init` de la pantalla de grupos (`0x140b30610`) salta a una cueva del exe
+(`0x1426da7a0`) que, si el cid es 2 o 3, cierra la pantalla al momento (`call 0x140e411e0(self, 1)`
+en `0x1426da7b8`). El sorteo se hacía (1 grupo de 36) pero la tabla no llegaba a verse. La
+Conference (174) no entra en esa condición. `fl26cupmode` desvía esa llamada: en el Modo Copa no
+cierra; en los demás modos, igual que antes. Log: `Champions and Europa League show their draw in
+Cup mode`. Sin probar en juego: cómo dibuja la pantalla un grupo de 36 y si deja editarlo. La tabla
+de 36 en Información (arreglo del 10/12) ya se confirmó en juego.

@@ -1415,6 +1415,42 @@ static int put_hook(unsigned char* stub, const hook_t* h)
   return 0;
 }
 
+/* FL_2027.exe ends the Groupings screen's init in a cave (0x1426da7a0) that closes the screen at
+ * once for competitions 2 and 3: the Champions and Europa League were drawn and the table of 36 was
+ * never shown nor editable. In Cup mode that close is dropped; any other mode keeps it.
+ *   1426da7b8  e8 23 6a 76 fe   call 0x140e411e0   (screen, 1) */
+#define SKIP_CALL  0x26da7b8u
+#define CLOSE_FN   0xe411e0u
+typedef void (*close_t)(void*, int);
+
+static void keep_league_draw(void* screen, int result)
+{
+  if (cup_mode()) { logf_("draw: the league phase draw stays on screen"); return; }
+  ((close_t)(g_base + CLOSE_FN))(screen, result);
+}
+
+static int put_keep_draw(void)
+{
+  static const unsigned char want[5] = { 0xe8, 0x23, 0x6a, 0x76, 0xfe };
+  unsigned char* site = (unsigned char*)(g_base + SKIP_CALL);
+  if (memcmp(site, want, sizeof want) != 0) return 1;
+  unsigned char* stub = NULL;
+  for (uintptr_t off = 0x20000000; !stub && off < 0x78000000; off += 0x00400000)
+    stub = VirtualAlloc((void*)(g_base + off), 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+  if (!stub) return 2;
+  stub[0] = 0xff; stub[1] = 0x25; memset(stub + 2, 0, 4);
+  uint64_t fn = (uint64_t)(uintptr_t)keep_league_draw;
+  memcpy(stub + 6, &fn, 8);
+  FlushInstructionCache(GetCurrentProcess(), stub, 14);
+  DWORD old;
+  if (!VirtualProtect(site, sizeof want, PAGE_EXECUTE_READWRITE, &old)) return 3;
+  int32_t rel = (int32_t)(stub - (site + 5));
+  memcpy(site + 1, &rel, 4);
+  VirtualProtect(site, sizeof want, old, &old);
+  FlushInstructionCache(GetCurrentProcess(), site, sizeof want);
+  return 0;
+}
+
 static void install_draw(uintptr_t base)
 {
   g_base = base;
@@ -1443,6 +1479,9 @@ static void install_draw(uintptr_t base)
   if (!g_nconf) logf_("pots: no cup of fl26cupconf.txt has a slot list; the pots stay the game's");
   else if (put_potsrc(page + 0x300)) logf_("pots: the slot list at %#x is not as expected; the pots stay the game's", POTSRC_RVA);
   else logf_("pots: %d cup(s) draw from their filter's slots only", g_nconf);
+  int kept = put_keep_draw();
+  if (kept) logf_("draw: the screen's end at %#x is not as expected (%d); the league phase draw stays skipped", SKIP_CALL, kept);
+  else logf_("draw: Champions and Europa League show their draw in Cup mode");
 }
 
 __declspec(dllexport) int fl26_cupmode_install(const char* dir)
