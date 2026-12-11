@@ -269,7 +269,8 @@ put(0x157F810, read(0x157F810, 0xA00))
 put(0x15801EC, read(0x15801EC, 0x200))
 (tmp / "fl26cupmode.txt").write_text(
     "cup 2287 2288 9 10 8\ncup 7 7 46 46 0\ncup 23 23 46 46 0 15\ncup 31 31 46 46 0\n"
-    "cup 272 272 23 23 0 4074\ncup 33800 46 41 42 6 36\ncup 44 45 41 42 6 35\n",
+    "cup 272 272 23 23 0 4074\ncup 33800 46 41 42 6 36\ncup 44 45 41 42 6 35\n"
+    "cup 33790 748 9 10 8 3161\ncup 33791 33791 7 7 0 1184\ncup 1 1 46 46 0 1\n",
     encoding="ascii",
 )
 put(0x126F976, read(0x126F976, 5))
@@ -362,7 +363,9 @@ assert assign_final()[:2] == (0xC000, [])
     "# test\nbig 272 17 10 11 12\nbig 272 79 20 11 21\n", encoding="ascii"
 )
 (tmp / "fl26cupnations.txt").write_text(
-    "".join(f"nations {reg} " + " ".join(map(str, range(1000, 1024))) + "\n" for reg in (33800, 44)),
+    "".join(f"nations {reg} " + " ".join(map(str, range(1000, 1024))) + "\n" for reg in (33800, 44))
+    + "nations 33790 " + " ".join(map(str, range(1000, 1032))) + "\n"
+    + "nations 1 1349 73255 77109 1248 1265 114\nnations 33791 2285 2657\n",
     encoding="ascii",
 )
 (tmp / "fl26world.txt").write_text(
@@ -383,7 +386,7 @@ place_dates = ctypes.CFUNCTYPE(None, ctypes.c_ushort, ctypes.c_void_p)(base + 0x
 
 
 def group_dates(reg):
-    entries = (U * 9)()
+    entries = (U * 18)()
     addr = ctypes.addressof(entries)
     vec = (ctypes.c_uint64 * 3)(addr, addr, addr + ctypes.sizeof(entries))
     place_dates(reg, vec)
@@ -394,12 +397,19 @@ tables(7)
 for master in (33800, 44):
     for group in range(1, 7):
         assert group_dates(master + 1024 * group) == [184, 0, 2, 187, 1, 2, 190, 2, 2]
+assert group_dates(33791) == [62, 53, 0, 69, 53, 1]
+for g in range(1, 9):
+    assert group_dates(33790 + g * 1024) == [184, 0, 2, 187, 1, 2, 190, 2, 2]
+assert group_dates(748)[-9:] == [198, 51, 2, 202, 52, 2, 206, 53, 2]
 for reg in (41, 44, 45, 46, 1065, 3113, 33800, 35948, 40968):
     assert not group_dates(reg)
 tables(9)
 assert not group_dates(34824) and not group_dates(1068)
 put(0x157F810, read(0x157F810, 1))
 print("Fechas AFCON/AFC: 12 grupos, tres jornadas a una vuelta; otras copas y LM intactas")
+assert assign_final(33791, picks=(), user=2285 << 14)[:2] == (0xC002, [2285 << 14, 2657 << 14])
+six = [i << 14 for i in (1349, 73255, 77109, 1248, 1265, 114)]
+assert assign_final(1, 6, picks=six[::-1], user=six[4])[:2] == (0xC006, six)
 assert assign_final() == (
     0xC002,
     [rival, elbasani],
@@ -431,35 +441,37 @@ assert assign_final(mode=9)[:2] == (0xC000, [])
 
 
 def assign_groups(master, position, broken=False):
+    count = 32 if master == 33790 else 24
+    rows = count // 4 + 1
     tables(7)
     session = ctypes.create_string_buffer(0x200)
-    records = ctypes.create_string_buffer(7 * 0x314)
+    records = ctypes.create_string_buffer(rows * 0x314)
     start = ctypes.addressof(records)
     struct.pack_into("<QQ", session, 0x48, start, start + len(records))
     struct.pack_into("<I", session, 0x78, 7)
     ctypes.memset(ctypes.addressof(world) + setup_offset, 0xFF, 0x1A00)
-    teams = [i << 14 for i in range(1000, 1024)]
+    teams = [i << 14 for i in range(1000, 1000 + count)]
     user = (1040 << 14) | 8
     draw = teams[::-1]
-    if not broken:
+    if not broken and count == 24:
         draw[(position + 1) % 24] = 1039 << 14
     draw[position] = user
     struct.pack_into("<I", world, setup_offset + 0x8C, user)
-    struct.pack_into("<24I", records, 0x170, *teams)
-    for g in range(7):
+    struct.pack_into(f"<{count}I", records, 0x170, *teams)
+    for g in range(rows):
         off = g * 0x314
         struct.pack_into("<H", records, off, master + 1024 * g)
         struct.pack_into("<H", records, off + 0x76, master if g else 0xFFFF)
-        struct.pack_into("<H", records, off + 0x30A, 4 if g else 24)
+        struct.pack_into("<H", records, off + 0x30A, 4 if g else count)
         if g:
             row = setup_offset + 0x120 + (g - 1) * 0xC4
             picks = draw[g * 4 - 4 : g * 4]
             if broken and g == 1:
                 picks = [0, user, user, 68075 << 14]
-            struct.pack_into("<H2x4I", world, row, 41 + 1024 * g, *picks)
+            struct.pack_into("<H2x4I", world, row, (9 if count == 32 else 41) + 1024 * g, *picks)
     submitted.clear()
     ctypes.CFUNCTYPE(None, ctypes.c_void_p)(base + 0x126BE60)(ctypes.addressof(session))
-    assert len(submitted) == len(set(t >> 14 for t in submitted)) == 24, submitted
+    assert len(submitted) == len(set(t >> 14 for t in submitted)) == count, submitted
     assert submitted.count(user) == 1 and set(submitted) <= set(teams + [user, 1039 << 14])
     if not broken:
         assert submitted == draw
@@ -467,6 +479,9 @@ def assign_groups(master, position, broken=False):
         off = (1 + j // 4) * 0x314 + 0x170 + 4 * (j % 4)
         assert struct.unpack_from("<I", records, off)[0] == (team & ~0x3FFF | (12 + j))
 
+
+for position in range(32):
+    assign_groups(33790, position)
 
 for master in (33800, 44):
     for position in range(24):
@@ -477,7 +492,7 @@ print(
     "alta nativa OK: antes 0, ahora los dos finalistas, con los handles devueltos por el registro"
 )
 assert "dates: 3 case(s) of the date switch, 3 function(s)" in log, log[-600:]
-assert "dates: 1 knockout cup(s) of ours dated as the shipped cup they copy" in log, (
+assert "dates: 2 knockout cup(s) of ours dated as the shipped cup they copy" in log, (
     log[-600:]
 )
 mod.fl26_cupmode_type_cid.restype = ctypes.c_uint

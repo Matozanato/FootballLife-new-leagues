@@ -111,6 +111,45 @@ static void row(unsigned char* t, int k, int club, int pts, int gf, int ga, int 
 int main(void)
 {
   {
+    unsigned char rows[8][0x3c4] = {{0}};
+    const unsigned char* tables[8];
+    uint32_t out[16];
+    g_nccup = 1;
+    g_ccup[0].reg = 33790;
+    g_ccup[0].ko = 748;
+    g_ccup[0].groups = 8;
+    for (int g = 0; g < 8; g++) {
+      int ko;
+      expect(ccup_of(33790 + 1024 * (g + 1), &ko) == 0 && !ko, "Mundial group dispatch");
+      tables[g] = rows[g];
+      rows[g][0x3c0] = 4;
+      for (int j = 0; j < 4; j++) row(rows[g], j, 4*g + j + 1, 7 - 2*j, 3, 3, 3);
+    }
+    expect(world_round16(tables, out) == 16, "Mundial 32 to 16");
+    for (int i = 0; i < 8; i++) {
+      int g = (i % 4) * 2 + i / 4;
+      expect(out[2*i] == CLUB(4*g+1) && out[2*i+1] == CLUB(4*(g^1)+2), "winner vs other runner-up");
+    }
+    rows[7][75] = 2;
+    expect(!world_round16(tables, out), "Mundial waits for last match");
+    g_nccup = 0;
+    memset(&g_ccup[0], 0, sizeof g_ccup[0]);
+    uint32_t clubs[6] = {CLUB(1), CLUB(2), CLUB(3), CLUB(4), CLUB(5), CLUB(6)};
+    for (int mask = 0; mask < 32; mask++) {
+      uint32_t winners[5] = {0}, pair[2];
+      int ok = !ic_pair(4, clubs, winners, pair);
+      for (int i = 0; i < 5; i++) {
+        ok &= ic_pair(i, clubs, winners, pair);
+        if (i == 1) ok &= pair[0] == clubs[2] && pair[1] == winners[0];
+        if (i == 2) ok &= pair[0] == clubs[3] && pair[1] == clubs[4];
+        if (i == 3) ok &= pair[0] == winners[1] && pair[1] == winners[2];
+        if (i == 4) ok &= pair[0] == winners[3] && pair[1] == clubs[5];
+        winners[i] = pair[(mask >> i) & 1];
+      }
+      expect(ok, "Intercontinental six champions, five ties, UEFA straight to final");
+    }
+  }
+  {
     unsigned char rows[6][80];
     const unsigned char* tables[6];
     uint32_t out[16] = {0};

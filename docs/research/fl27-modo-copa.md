@@ -640,3 +640,12 @@ Falta confirmar en juego 24 fichas, una marcada, seis partidos por grupo y el pa
 
 Prueba AFCON 16:55 con 81a3804e: 24 fichas, una marcada (1040), grupos con las mismas selecciones que las filas propias. Cero partidos de grupos. El emisor registró 6 jornadas y 2 vueltas tras forzar los bits de +0x308; se retira ese ajuste.
 En 0x141350b40, la llamada 0x141350c80 solicita fechas y 0x141350cab omite el partido si el vector llega vacío. En Modo Copa, solo para los doce grupos de 33800/44 se añaden con el push del juego los registros (184,0,2), (187,1,2), (190,2,2). La comparación de ronda y vuelta precede al append de 0x141350cf7. Test offline con vector preasignado y push del EXE OK. Falta comprobar que el juego alcance esa llamada para cada partido.
+
+### 2026-12-11 · Mundial de Clubes FIFA, Intercontinental y Superliga BetPlay
+
+Generar en un directorio aparte con `python tools/fl27_fifa_cups.py <juego> <salida>` sobre el mundo anterior al cambio. Las tres tablas y los cinco TXT se instalan junto con fl26cupmode.dll y fl26swiss.dll.
+
+- Mundial: cid 3161, maestra 33790 y ocho réplicas a pasos de 1024. Octavos en 748; la regulación 3161 es Cuarta Asturias. Modo Copa usa los 32 del Mundial 2025. LM mantiene las plazas de ligas y activa el llenado cada cuatro años desde 2029.
+- Intercontinental: cid y regulación 1, seis altas. Orden AFC/OFC/CAF/CONMEBOL/CONCACAF/UEFA. Tras registrar las fichas se cede el calendario a fl26_swiss_intercontinental. Días 62, 69 (dos cruces), 76 y 83. En LM las cinco etapas siguen encadenadas por campeones: 2361, 2418, 2419, 2420, 2421.
+- Superliga: 1184/33791, plantilla 7 y modo de piernas 2. La 131 se conserva para los datos originales. LM toma ganadores de 160 y 161, con Junior y Santa Fe como respaldo.
+- Offline: test_cupmode.py valida las altas de seis y dos clubes, 32 posiciones del usuario y vectores de fechas. test_season_sum.py valida cruces de octavos y los 32 caminos de resultados de la Intercontinental. Pendiente verificar calendario, localías y progresión en el juego.

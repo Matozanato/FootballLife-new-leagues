@@ -5599,6 +5599,8 @@ static int ccup_of(uint16_t id, int* ko)
     const ccup_t* c = &g_ccup[k];
     *ko = id == c->ko;
     if (id == c->reg || id == c->ko) return k;
+    if (c->reg == 33790 && c->ko == 748 && id > c->reg && (id - c->reg) % 1024 == 0 &&
+        id <= ccup_rep(c, c->groups - 1)) return k;
     if (c->groups && id > 1024 && (id & 0x3ff) == c->reg && id <= ccup_rep(c, c->groups - 1)) return k;
   }
   return -1;
@@ -9309,6 +9311,10 @@ static void ccup_fill_days(void)
   for (int k = 0; k < g_nccup; k++) {
     ccup_t* c = &g_ccup[k];
     if (!c->fill) continue;
+    if (c->reg == 33790 && c->ko == 748) {
+      int y = cwc_play_year();
+      if (y < 2029 || (y - 2029) % 4) continue;
+    }
     int f = season_ord(c->fill), s = season_ord(d);
     int first = (c->cal && c->groups) ? g_ccup_gday0[k] : (c->gnd ? c->gdays[0] : (c->nd ? c->days[0] : 0));
     int last = (first && season_ord(first) > f) ? season_ord(first) - 1 : f + 7;   /* up to the eve of its first day */
@@ -9525,6 +9531,7 @@ static int ccup_progress_owner(uint16_t id, int* ko)
 }
 
 static int ccup_round16(const unsigned char* const tables[6], uint32_t* out);
+static int world_round16(const unsigned char* const tables[8], uint32_t* out);
 static int ccup_progress(int k, uint16_t r, void* started)
 {
   const ccup_t* c = &g_ccup[k];
@@ -9545,7 +9552,7 @@ static int ccup_progress(int k, uint16_t r, void* started)
       if (m > 0) played += m;
       if (u > 0) unplayed += u;
     }
-    if (played >= 12 * (int)c->groups && unplayed == 0) {
+    if (played >= (c->reg == 33790 ? 6 : 12) * (int)c->groups && unplayed == 0) {
       g_ccup_done[k] = all;
       logf("fl26swiss: cup %u -- all %d group match(es) are played on day %d although the progression named %02x; "
            "the groups are taken as over", (unsigned)c->reg, played, today(), seen);
@@ -9596,7 +9603,11 @@ static int ccup_progress(int k, uint16_t r, void* started)
     return 1;
   }
   int nk = 2 * c->groups;
-  if (c->thirds) {
+  if (c->reg == 33790 && c->ko == 748 && c->groups == 8) {
+    const unsigned char* tables[8];
+    for (int g = 0; g < 8; g++) tables[g] = ccup_group_table(c, g);
+    if (!world_round16(tables, buf)) return 0;
+  } else if (c->thirds) {
     if (c->groups != 6 || c->thirds != 4) return 0;
     const unsigned char* tables[6];
     for (int g = 0; g < 6; g++) {
@@ -9754,6 +9765,16 @@ static uint64_t ccup_dates(int k, int ko, uint16_t id, uint64_t reg, void* vec)
   vec_t* v = (vec_t*)vec;
   size_t have = (v->b && v->e >= v->b) ? (size_t)(v->e - v->b) / sizeof(date_t) : 0;
   date_t* r = (date_t*)v->b;
+  if (cc->reg == 33790 && cc->ko == 748) {
+    static const date_t group[] = {{153,0,2},{157,1,2},{161,2,2}};
+    static const date_t finals[] = {{165,46,2},{165,47,2},{169,51,2},{173,52,2},{177,53,2}};
+    size_t bytes = ko ? sizeof finals : sizeof group;
+    if (v->b && v->c >= v->b && (size_t)(v->c - v->b) >= bytes) {
+      memcpy(r, ko ? finals : group, bytes);
+      v->e = v->b + bytes;
+    }
+    return rv;
+  }
   if (ca) {
     static const date_t knockout[]={{251,46,0},{258,46,1},{293,52,0},
                                      {300,52,1},{335,53,0},{339,53,1}};
@@ -10732,6 +10753,58 @@ static void kc_register(void)
        today(), ccup_matches(g_kc.reg));
 }
 /* the matches of the n/2 ties of cl (home first) under kind, one match each (two legs for the semi-finals) */
+static int ic_pair(int stage, const uint32_t* clubs, const uint32_t* winners, uint32_t* pair)
+{
+  static const int path[5][2] = {{0,1},{2,6},{3,4},{7,8},{9,5}};
+  for (int i = 0; i < 2; i++) {
+    int ref = path[stage][i];
+    pair[i] = ref < 6 ? clubs[ref] : winners[ref - 6];
+    if (!(pair[i] >> 14) || (pair[i] >> 14) == 0x3ffff) return 0;
+  }
+  return !same_club(pair[0], pair[1]);
+}
+
+__declspec(dllexport) void fl26_swiss_intercontinental(const uint32_t* clubs)
+{
+  static const uint8_t kinds[] = {0x2e,0x33,0x33,0x34,0x35};
+  static const unsigned days[] = {62,69,69,76,83};
+  static unsigned char context[256];
+  static int busy;
+  if (busy || !g_base || !clubs || !kc_cup_mode() || !get_rec(1)) return;
+  int day = today();
+  if (day < 0 || day > 83) return;
+  for (int i = 0; i < 6; i++)
+    if (!(clubs[i] >> 14) || (clubs[i] >> 14) == 0x3ffff || has_club(clubs, i, clubs[i])) return;
+  busy = 1;
+  uint32_t winners[5] = {0}, field[4] = {0};
+  for (int i = 0; i < 5; i++) {
+    unsigned tie = i == 2, kind = kinds[i];
+    uint32_t* pair = field + 2 * tie;
+    if (!ic_pair(i, clubs, winners, pair)) break;
+    unsigned char* rnd = ko_round(1, kind);
+    int n = ko_slots(rnd);
+    if (n > (kind == 0x33 ? 2 : 1)) break;
+    if (n == (int)tie && day <= (int)days[i]) {
+      u32vec v = {field, pair + 2, pair + 2};
+      ((kc_create_fn)(uintptr_t)(g_base + CREATE_RVA))(0, &v, 1, kind, 2, tie);
+      rnd = ko_round(1, kind);
+      if (ko_slots(rnd) != n + 1) break;
+      uint32_t* slot = ko_slot(rnd, tie);
+      unsigned char* match = ko_match((uint16_t)slot[2], 1);
+      if (!match || (match[7] & 0x40)) break;
+      *(uint32_t*)(match + 0x14) = slot[0] = pair[0];
+      *(uint32_t*)(match + 0x18) = slot[1] = pair[1];
+      ((kc_sched_fn)(uintptr_t)(g_base + KC_SCHED_RVA))(context, days[i], kc_mid(match));
+      logf("fl26swiss: Intercontinental %d day %u: %u v %u", i + 1, days[i], pair[0] >> 14, pair[1] >> 14);
+    }
+    if (ko_slots(rnd) <= (int)tie) break;
+    uint32_t* slot = ko_slot(rnd, tie);
+    if (!same_club(slot[0], pair[0]) || !same_club(slot[1], pair[1])) break;
+    ko_winner(slot, &winners[i], 1);
+  }
+  busy = 0;
+}
+
 static int kc_make_kind(int r, uint8_t kind, uint32_t* cl, unsigned n)
 {
   kc_create_fn mk = (kc_create_fn)(uintptr_t)(g_base + CREATE_RVA);
@@ -18483,6 +18556,26 @@ static void ssum_order(ssum_tab_t* s)
       t = s->gf[x]; s->gf[x] = s->gf[y]; s->gf[y] = t;
     }
 }
+static int world_round16(const unsigned char* const tables[8], uint32_t* out)
+{
+  uint32_t seen[32];
+  for (int g = 0; g < 8; g++) {
+    const unsigned char* t = tables[g];
+    ssum_tab_t group = {0};
+    if (!t || *(const uint32_t*)(t + 0x3c0) != 4 || ssum_rows(t, 4, &group) != 3 || group.n != 4) return 0;
+    for (int j = 0; j < 4; j++) {
+      uint32_t club = *(const uint32_t*)(t + 20*j);
+      if (!(club >> 14) || (club >> 14) == 0x3ffff || t[20*j + 15] != 3 || has_club(seen, 4*g + j, club)) return 0;
+      seen[4*g + j] = club;
+    }
+    ssum_order(&group);
+    int tie = g / 2 + 4 * (g % 2);
+    out[2 * tie] = group.club[0];
+    out[2 * (tie ^ 4) + 1] = group.club[1];
+  }
+  return 16;
+}
+
 static int ccup_round16(const unsigned char* const tables[6], uint32_t* out)
 {
   static const char* const opponents[64] = {
