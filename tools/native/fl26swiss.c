@@ -17766,7 +17766,10 @@ static int zn_hidden_comp(uint32_t comp)
 #define LTAB_EMPTY_RVA  0x1794410
 #define LTAB_TITLE_PTR  0x36f9a98       /* the header object: its text (a std::string) at +0x20, redraw flag +0x41 */
 #define LTAB_SASSIGN    0x402370        /* std::string::assign(str, ptr, len) */
-typedef void (*ltab_fn)(void* self);
+/* rig 11/12/2026 (Standings froze on every league of a world without zones, kb11/kb12): the slot's function 0x140aeda10 answers a
+   bool -- al = 1 when the table is set up (0x140aedf17), 0 when it has none (0x140aedba7); UEFA10's u10_initialize passes it on too.
+   The handler was void: with no zones in the world it handed back g_nzn = 0, "not set up", and the screen waited for ever */
+typedef uint64_t (*ltab_fn)(void* self);
 typedef void* (*ltab_sassign_fn)(void* str, const char* p, size_t n);
 /* the pager's place on the league table vs the group screen was measured in the lab (21/11/2026) with a probe that
    dumped both widgets; it is out of this build */
@@ -17888,7 +17891,7 @@ static void ltab_title_redraw(void)
   *(uint32_t*)(uintptr_t)(g_base + LTAB_HDR_LAST) = 0xffffffffu;
   ((void (*)(uint64_t, uint64_t, uint64_t, uint64_t))(uintptr_t)(g_base + LTAB_HDR_DRAW))(0, 0, 0, 0);
 }
-void ltab_setup_handler(void* self)
+uint64_t ltab_setup_handler(void* self)
 {
   {   /* lab 24/11/2026 (Peru): the Liga 2 table of 2027 hung the game at 100% CPU -- log who asks, and how fast */
     static int said_s = 0; static ULONGLONG t0 = 0; static int burst = 0, said_b = 0;
@@ -17919,7 +17922,7 @@ void ltab_setup_handler(void* self)
     *(uint64_t*)((char*)self + 0x98) = *(uint64_t*)((char*)self + 0x90);
     *(uint64_t*)((char*)self + 0xb8) = *(uint64_t*)((char*)self + 0xb0);
   }
-  ((ltab_fn)(uintptr_t)(g_base + LTAB_SETUP_RVA))(self);
+  uint64_t ok = ((ltab_fn)(uintptr_t)(g_base + LTAB_SETUP_RVA))(self);
   ltab_title(self);
   if (g_lhv_on && *(uint16_t*)((char*)self + 0xa8) == g_lhv_reg && g_km_half >= 0) {   /* lab 21/11/2026: "Liga - Apertura" */
     unsigned char* hdr = *(unsigned char**)(uintptr_t)(g_base + LTAB_TITLE_PTR);
@@ -17947,6 +17950,7 @@ void ltab_setup_handler(void* self)
     if (!bs || !bs[6]) ((btn_fn)(uintptr_t)(g_base + LTAB_BUTTON_RVA))(self, 6, 2);
     if (!bs || !bs[7]) ((btn_fn)(uintptr_t)(g_base + LTAB_BUTTON_RVA))(self, 7, 2);
   }
+  return ok;
 }
 static void ltab_page(void* self, int dir)
 {
