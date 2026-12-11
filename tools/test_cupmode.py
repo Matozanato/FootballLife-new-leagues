@@ -223,7 +223,11 @@ print("copa grande OK: el usuario primero, los elegidos, los de cada liga una ve
 mod.fl26_cupmode_big_on.restype = ctypes.c_int
 mod.fl26_cupmode_big_on.argtypes = [ctypes.c_uint16]
 assert mod.fl26_cupmode_big_on(272) == 0
-print("kcup OK: fuera de una temporada del Modo Copa con copa grande, fl26_cupmode_big_on da 0")
+mod.fl26_cupmode_big_reg.restype = ctypes.c_int
+mod.fl26_cupmode_big_clubs.restype = ctypes.c_int
+mod.fl26_cupmode_big_clubs.argtypes = [ctypes.c_uint16, ctypes.c_void_p, ctypes.c_int]
+assert mod.fl26_cupmode_big_reg() == 0 and mod.fl26_cupmode_big_clubs(17, bo, 102) == 0
+print("kcup OK: fuera de una temporada del Modo Copa con copa grande, big_on, big_reg y big_clubs dan 0")
 
 
 def case_of(reg):

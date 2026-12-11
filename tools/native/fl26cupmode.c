@@ -705,11 +705,17 @@ __declspec(dllexport) int fl26_cupmode_big_on(uint16_t cup_reg)
   return cup_reg && cup_reg == g_big_live && cup_mode() ? g_big_n : 0;
 }
 
-/* the full handles of league_reg's clubs (0: the clubs of no league line, the user's among them when
-   its league has no line) in cup_reg, in list order */
-__declspec(dllexport) int fl26_cupmode_big_clubs(uint16_t cup_reg, uint16_t league_reg, uint32_t* out, int cap)
+/* for fl26swiss's kcup (its 1d2a41c1 calls): the big cup this Cup mode season holds, else 0 */
+__declspec(dllexport) int fl26_cupmode_big_reg(void)
 {
-  if (!out || cap <= 0 || !fl26_cupmode_big_on(cup_reg)) return 0;
+  return g_big_live && cup_mode() ? (int)g_big_live : 0;
+}
+
+/* the full handles of league_reg's clubs (0: the clubs of no league line, the user's among them when its
+   league has no line) in the big cup this Cup mode season holds, in list order */
+__declspec(dllexport) int fl26_cupmode_big_clubs(uint16_t league_reg, uint32_t* out, int cap)
+{
+  if (!out || cap <= 0 || !fl26_cupmode_big_reg()) return 0;
   int n = 0;
   for (int k = 0; k < g_big_n && n < cap; k++) if (g_big_lg[k] == league_reg) out[n++] = g_big_h[k];
   return n;
