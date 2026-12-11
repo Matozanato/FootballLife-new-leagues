@@ -488,3 +488,16 @@ Europa League la fase 0 son los 8 cruces de la regulación 188 (1212 a 8380): er
 se veía, recibían 36 clubes cada uno y la temporada nunca llegaba a un partido. La Conference tiene
 lo mismo con la 189. En el Modo Copa `fl26cupmode` deja vacía esa primera página para los cid 3 y
 174. Respaldo `D:\FL27-backups\uel-pagina-20261211-084822`. Sin probar en juego.
+
+## Los 36 en la pantalla del sorteo (11/12)
+
+Una caja de la pantalla tiene 4 filas y la fase de liga es un grupo de 36. Los datos siguen siendo
+un grupo; `fl26cupmode` solo corta la vista en 9 cajas "Fase Liga 1-4" … "33-36":
+
+- disposición: `0x140ca521f` hace que Champions (2) y Conference (174) usen la de la Europa (12 cajas);
+- plazas: el método `+0x268` de la pantalla daba 4 a la Conference; ahora 36;
+- dibujo (`0x140b31330`, 5 llamadas): los vectores `+0x90` y `+0xa8` apuntan a 9 vistas mientras dibuja;
+- cursor: grupo (`0x140b2f920`) y fila (`0x140e3d120`) se leen como club `caja*4 + fila`, y al volver
+  de cambiar un club el cursor va a la caja `fila/4` (`0x140e411f0`).
+
+El titular grande sigue diciendo "Fase de grupos". Sin probar en juego.

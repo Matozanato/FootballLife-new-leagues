@@ -1487,6 +1487,200 @@ static int put_call(uint32_t rva, const unsigned char* want, void* target)
   return 0;
 }
 
+/* The league phase on the draw screen. It is one group of 36 and a box of the screen has four
+ * rows, so the screen showed four clubs. The data stays one group; only the view is cut into nine
+ * boxes of four:
+ *   - the layout of the Champions and Conference League is the Europa League's (12 boxes);
+ *   - while the screen draws (0x140b31330), its two vectors (+0x90 groups, +0xa8 pages) point at
+ *     nine views of the one group, and the boxes are titled with their places;
+ *   - the cursor's (box, row) is read as club box*4 + row of the one group, and the cursor goes
+ *     back to box row/4 after a club was changed. */
+#define BOX_ROWS    4
+#define BOXES_MAX   12
+#define DRAW_FN     0xb31330u
+#define FOCUSGRP_FN 0xb2f920u
+#define FOCUSROW_FN 0xe3d120u
+#define FOCUSBOX_FN 0xe3d130u
+#define SETFOCUS_FN 0xe411f0u
+#define ROOT_FN     0xe3dc90u
+#define SETTEXT_FN  0xe48bf0u
+#define LAYOUT_SITE 0xca521fu     /* 8b 83 c4 00 00 00   mov eax, [rbx+0xc4]: the layout's switch */
+#define COUNT_SLOT  0x2722888u    /* the screen's "clubs in a group" method: 36 for 2 and 3, else 4 */
+#define COUNT_FN    0x26da5c0u
+
+typedef struct { uint16_t id; uint16_t pad[3]; uint32_t* b; uint32_t* e; uint32_t* cap; } view_t;
+typedef struct { uint16_t* b; uint16_t* e; uint16_t* cap; } page_t;
+typedef struct { void* b; void* e; void* cap; } span_t;
+typedef void  (*screen_t)(void*);
+typedef int   (*screeni_t)(void*);
+typedef unsigned (*screenu_t)(void*);
+typedef void  (*focus_t)(void*, int, int, char, float, float);
+typedef void* (*root_t)(void*);
+typedef void* (*child_t)(void*, const char*);
+typedef void  (*text_t)(void*, const void*, int, int);
+
+static int league_cid(const unsigned char* screen)
+{
+  int c = *(const int*)(screen + 0xc4);
+  return (c == 2 || c == 3 || c == 174) && cup_mode();
+}
+
+/* the one big group the screen shows, NULL on any other screen */
+static view_t* league_group(unsigned char* screen)
+{
+  if (!league_cid(screen)) return NULL;
+  span_t* groups = (span_t*)(screen + 0x90);
+  span_t* pages = (span_t*)(screen + 0xa8);
+  uint32_t cur = *(uint32_t*)(screen + 0xe8);
+  view_t* g = (view_t*)groups->b;
+  size_t ng = (size_t)((view_t*)groups->e - g);
+  if (!g || !ng || !pages->b || cur >= (size_t)((page_t*)pages->e - (page_t*)pages->b)) return NULL;
+  page_t* page = (page_t*)pages->b + cur;
+  if (page->e - page->b != 1) return NULL;
+  view_t* found = g;
+  for (size_t i = 0; i < ng; i++) if (g[i].id == page->b[0]) { found = &g[i]; break; }
+  size_t n = (size_t)(found->e - found->b);
+  return n > BOX_ROWS && n <= BOX_ROWS * BOXES_MAX ? found : NULL;
+}
+
+static void* child_of(void* widget, const char* name)
+{
+  void* list = (unsigned char*)widget + 0x98;
+  return ((child_t)(*(void***)list)[1])(list, name);
+}
+
+static void title_boxes(unsigned char* screen, int boxes, int clubs)
+{
+  void* root = ((root_t)(g_base + ROOT_FN))(screen);
+  for (int k = 0; root && k < boxes; k++) {
+    char name[16];
+    snprintf(name, sizeof name, "p_team_%d", k);
+    void* box = child_of(root, name);
+    void* title = box ? child_of(box, "groupName") : NULL;
+    if (!title) continue;
+    struct { char buf[16]; uint64_t size, cap; } text = { { 0 }, 0, 15 };
+    int last = (k + 1) * BOX_ROWS;
+    snprintf(text.buf, sizeof text.buf, "Fase Liga %d-%d", k * BOX_ROWS + 1, last < clubs ? last : clubs);
+    text.size = strlen(text.buf);
+    ((text_t)(g_base + SETTEXT_FN))(title, &text, 0, 0);
+  }
+}
+
+static void league_redraw(unsigned char* screen)
+{
+  view_t* g = league_group(screen);
+  if (!g) { ((screen_t)(g_base + DRAW_FN))(screen); return; }
+  static view_t views[BOXES_MAX];
+  static uint16_t ids[BOXES_MAX];
+  static page_t page;
+  int clubs = (int)(g->e - g->b);
+  int boxes = (clubs + BOX_ROWS - 1) / BOX_ROWS;
+  span_t* groups = (span_t*)(screen + 0x90);
+  span_t* pages = (span_t*)(screen + 0xa8);
+  uint32_t cur = *(uint32_t*)(screen + 0xe8);
+  /* the first id stays the real one: the title method reads the competition from it */
+  uint16_t real = ((page_t*)pages->b)[cur].b[0];
+  for (int k = 0; k < boxes; k++) {
+    ids[k] = k ? (uint16_t)(0xff00 + k) : real;
+    views[k].id = ids[k];
+    views[k].b = g->b + k * BOX_ROWS;
+    views[k].e = views[k].cap = k + 1 < boxes ? views[k].b + BOX_ROWS : g->e;
+  }
+  page.b = ids; page.e = page.cap = ids + boxes;
+  span_t keep_groups = *groups, keep_pages = *pages;
+  groups->b = views; groups->e = groups->cap = views + boxes;
+  pages->b = &page; pages->e = pages->cap = &page + 1;
+  *(uint32_t*)(screen + 0xe8) = 0;
+  ((screen_t)(g_base + DRAW_FN))(screen);
+  title_boxes(screen, boxes, clubs);
+  *groups = keep_groups; *pages = keep_pages;
+  *(uint32_t*)(screen + 0xe8) = cur;
+  static int said;
+  if (!said++) logf_("draw: the league phase of %d clubs shown in %d boxes", clubs, boxes);
+}
+
+static unsigned league_focus_group(unsigned char* screen)
+{
+  if (!league_group(screen)) return ((screenu_t)(g_base + FOCUSGRP_FN))(screen);
+  return ((page_t*)((span_t*)(screen + 0xa8))->b)[*(uint32_t*)(screen + 0xe8)].b[0];
+}
+
+static int league_focus_row(unsigned char* screen)
+{
+  int row = ((screeni_t)(g_base + FOCUSROW_FN))(screen);
+  view_t* g = league_group(screen);
+  int box = g ? ((screeni_t)(g_base + FOCUSBOX_FN))(screen) : -1;
+  if (row < 0 || box < 0) return row;
+  int club = box * BOX_ROWS + row, clubs = (int)(g->e - g->b);
+  return club < clubs ? club : clubs - 1;
+}
+
+static void league_set_focus(unsigned char* screen, int box, int row, char now, float a, float b)
+{
+  if (row >= 0 && league_group(screen)) { box = row / BOX_ROWS; row %= BOX_ROWS; }
+  ((focus_t)(g_base + SETFOCUS_FN))(screen, box, row, now, a, b);
+}
+
+static int league_layout(unsigned char* screen)
+{
+  int c = *(int*)(screen + 0xc4);
+  return (c == 2 || c == 174) && cup_mode() ? 3 : c;
+}
+
+static unsigned league_count(unsigned char* screen)
+{
+  if (*(int*)(screen + 0xc4) == 174 && cup_mode()) return 36;
+  return ((screenu_t)(g_base + COUNT_FN))(screen);
+}
+
+/* all sites or none: a screen half patched would read clubs that are not there */
+static int put_league_view(void)
+{
+  static const struct { uint32_t site, fn; void* ours; } CALLS[] = {
+    { 0xb30485, DRAW_FN, (void*)league_redraw }, { 0xb307b0, DRAW_FN, (void*)league_redraw },
+    { 0xb30937, DRAW_FN, (void*)league_redraw }, { 0xb3097a, DRAW_FN, (void*)league_redraw },
+    { 0xb30a04, DRAW_FN, (void*)league_redraw },
+    { 0xb308d7, FOCUSGRP_FN, (void*)league_focus_group }, { 0xb30a57, FOCUSGRP_FN, (void*)league_focus_group },
+    { 0xb30ab0, FOCUSGRP_FN, (void*)league_focus_group }, { 0xb30b1a, FOCUSGRP_FN, (void*)league_focus_group },
+    { 0xb308e4, FOCUSROW_FN, (void*)league_focus_row }, { 0xb30a64, FOCUSROW_FN, (void*)league_focus_row },
+    { 0xb30aa2, FOCUSROW_FN, (void*)league_focus_row }, { 0xb30b2d, FOCUSROW_FN, (void*)league_focus_row },
+    { 0xb303d5, SETFOCUS_FN, (void*)league_set_focus }, { 0xb305ae, SETFOCUS_FN, (void*)league_set_focus },
+  };
+  static const unsigned char layout_want[6] = { 0x8b, 0x83, 0xc4, 0x00, 0x00, 0x00 };
+  const size_t ncalls = sizeof CALLS / sizeof CALLS[0];
+  unsigned char want[sizeof CALLS / sizeof CALLS[0]][5];
+  for (size_t i = 0; i < ncalls; i++) {
+    int32_t rel = (int32_t)(CALLS[i].fn - (CALLS[i].site + 5));
+    want[i][0] = 0xe8;
+    memcpy(want[i] + 1, &rel, 4);
+    if (memcmp((void*)(g_base + CALLS[i].site), want[i], 5) != 0) return 1;
+  }
+  unsigned char* layout = (unsigned char*)(g_base + LAYOUT_SITE);
+  uint64_t* slot = (uint64_t*)(g_base + COUNT_SLOT);
+  if (memcmp(layout, layout_want, sizeof layout_want) != 0 || *slot != g_base + COUNT_FN) return 2;
+  unsigned char* stub = NULL;
+  for (uintptr_t off = 0x20000000; !stub && off < 0x78000000; off += 0x00400000)
+    stub = VirtualAlloc((void*)(g_base + off), 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+  if (!stub) return 3;
+  stub[0] = 0x48; stub[1] = 0x89; stub[2] = 0xd9;                  /* mov rcx, rbx */
+  stub[3] = 0xff; stub[4] = 0x25; memset(stub + 5, 0, 4);          /* jmp league_layout */
+  uint64_t fn = (uint64_t)(uintptr_t)league_layout;
+  memcpy(stub + 9, &fn, 8);
+  FlushInstructionCache(GetCurrentProcess(), stub, 17);
+  DWORD old;
+  if (!VirtualProtect(layout, sizeof layout_want, PAGE_EXECUTE_READWRITE, &old)) return 4;
+  int32_t rel = (int32_t)(stub - (layout + 5));
+  layout[0] = 0xe8; memcpy(layout + 1, &rel, 4); layout[5] = 0x90;
+  VirtualProtect(layout, sizeof layout_want, old, &old);
+  FlushInstructionCache(GetCurrentProcess(), layout, sizeof layout_want);
+  if (!VirtualProtect(slot, 8, PAGE_READWRITE, &old)) return 5;
+  *slot = (uint64_t)(uintptr_t)league_count;
+  VirtualProtect(slot, 8, old, &old);
+  for (size_t i = 0; i < ncalls; i++)
+    if (put_call(CALLS[i].site, want[i], CALLS[i].ours)) return 6;
+  return 0;
+}
+
 static void install_draw(uintptr_t base)
 {
   g_base = base;
@@ -1524,6 +1718,9 @@ static void install_draw(uintptr_t base)
   int paged = put_call(PAGE_CALL, page_call, (void*)first_page);
   if (paged) logf_("draw: the page list at %#x is not as expected (%d); Europa and Conference keep their ties", PAGE_CALL, paged);
   else logf_("draw: Europa and Conference League draw their league phase only in Cup mode");
+  int viewed = put_league_view();
+  if (viewed) logf_("draw: the screen is not as expected (%d); the league phase shows one box", viewed);
+  else logf_("draw: the league phase shows all its clubs in Cup mode");
 }
 
 __declspec(dllexport) int fl26_cupmode_install(const char* dir)
