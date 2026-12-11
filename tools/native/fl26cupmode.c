@@ -436,19 +436,27 @@ static void on_assign(unsigned char* session)
       }
     }
     unsigned char* row = setup_row(g_cups[i].master, 1);
-    if (!row) { logf_("draw: cup %u has no row in the picked clubs", g_cups[i].master); continue; }
+    if (!row) {
+      /* the draw screen writes the picks under the regulation of the cup it shows (the
+         Euro's group stage for the AFCON): one row per group, four clubs each */
+      row = setup_row(g_cups[i].like_master, 1);
+      if (row) logf_("draw: cup %u takes its picked clubs from reg %u's row", g_cups[i].master, g_cups[i].like_master);
+    }
     uint32_t picked[TEAM_MAX];
     int picked_at[TEAM_MAX];
     int np = 0;
     char line[512];
     size_t q = 0;
-    for (int k = 0; k < TEAM_MAX; k++) {
-      uint32_t t = *(uint32_t*)(row + 4 + 4 * k) & 0xffffc000u;
-      if (t == empty) continue;
-      picked_at[np] = k;
-      picked[np++] = t;
-      if (q < sizeof line - 16) q += (size_t)snprintf(line + q, sizeof line - q, " %u", t >> 14);
+    if (row) {
+      for (int k = 0; k < TEAM_MAX; k++) {
+        uint32_t t = *(uint32_t*)(row + 4 + 4 * k) & 0xffffc000u;
+        if (t == empty || !t) continue;
+        picked_at[np] = k;
+        picked[np++] = t;
+        if (q < sizeof line - 16) q += (size_t)snprintf(line + q, sizeof line - q, " %u", t >> 14);
+      }
     }
+    if (!np) { logf_("draw: cup %u has no row in the picked clubs", g_cups[i].master); continue; }
     logf_("draw: cup %u picked %d club(s):%s", g_cups[i].master, np, np ? line : " none");
     {
       /* The picked row stores masked handles (id<<14); the assign step flags the user's
@@ -461,7 +469,7 @@ static void on_assign(unsigned char* session)
         int at = -1;
         for (int k = 0; k < np; k++) if ((picked[k] & 0xffffc000u) == um) { at = k; break; }
         if (at < 0 && np > 0) { at = np - 1; picked[at] = um; }
-        if (at >= 0) {
+        if (at >= 0 && row) {   /* the picks came from the template's group rows: no row to write */
           *(uint32_t*)(row + 4 + 4 * picked_at[at]) = uf;  /* the row may have gaps before it */
           logf_("draw: cup %u user=0x%x full in picked row at %d", g_cups[i].master, uf, at);
         }
