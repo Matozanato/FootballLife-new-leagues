@@ -465,3 +465,10 @@ Conference (174) no entra en esa condición. `fl26cupmode` desvía esa llamada: 
 cierra; en los demás modos, igual que antes. Log: `Champions and Europa League show their draw in
 Cup mode`. Sin probar en juego: cómo dibuja la pantalla un grupo de 36 y si deja editarlo. La tabla
 de 36 en Información (arreglo del 10/12) ya se confirmó en juego.
+
+## Europa League en bucle: solo 34 inscritos (11/12)
+
+El sorteo de la fase de liga necesita 36 clubes; `CompetitionEntry.bin` tenía 36 para la Champions
+(cid 2) y la Conference (174) pero 34 para la Europa League (cid 3), y el sorteo de la regulación 5
+no terminaba nunca. `tools/fl27_uel_36.py` añade los que faltan (SS Lazio 122 y Rangers 132).
+Respaldo `D:\FL27-backups\uel-36-20261211-082832`. Sin probar en juego.
