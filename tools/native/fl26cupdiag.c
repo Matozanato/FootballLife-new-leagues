@@ -208,6 +208,9 @@ static int ours(unsigned reg)
   if (reg >= 41 && reg <= 6185 && (reg - 41) % 1024 == 0) return 1;  /* Euro: 41, its groups, 42 is not of the form */
   if (reg == 3 || reg == 1027 || reg == 4 || reg == 5 || reg == 1029 || reg == 6 ||
       reg == 186 || reg == 1210 || reg == 187) return 1;  /* UCL / UEL / UECL */
+  if (reg == 33800 || reg == 46 || reg == 44 || reg == 45) return 1;
+  if (reg >= 34824 && reg <= 39944 && (reg - 34824) % 1024 == 0) return 1;   /* AFCON groups */
+  if (reg >= 1068 && reg <= 6188 && (reg > 5000 ? (reg - 5164) % 1024 == 0 : (reg - 1068) % 1024 == 0)) return 1;  /* Asian Cup groups */
   if (reg >= 2287 && reg <= 2287 + 16 * 1024 && (reg - 2287) % 1024 == 0) return 1;
   return reg >= 9 && reg <= 9 + 16 * 1024 && (reg - 9) % 1024 == 0;
 }

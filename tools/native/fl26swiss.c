@@ -17078,7 +17078,8 @@ static uint64_t split_dates(uint16_t id, uint64_t reg, void* vec, int part, cons
  * date, and was never played (CUPT world, 2026-09-28: regulations 197 and 198, 20 records, all
  * undated). It is a copy of a shipped cup with the same bracket, so it takes that cup's dates:
  * the world file's `dates <ours> like=<shipped>` lines (fl26_swiss_datelike). */
-#define MAX_DATELIKE 512    /* 32 until the limits branch: 46 with 80 leagues (14 cups went undated) */
+#define MAX_DATELIKE 2048   /* 32, then 512: the world now has 585 `dates ... like=` lines and the last
+                               ones (AFCON, AFC Asian Cup, the Euro's third group) never applied */
 static uint16_t g_dlike[MAX_DATELIKE][2]; static int g_ndlike = 0;
 
 /* Optional day shift for `dates <ours> like=<shipped> shift=<days>`.

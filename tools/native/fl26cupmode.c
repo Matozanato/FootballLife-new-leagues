@@ -795,12 +795,57 @@ static void scan_euro_matches(void)
         per[0], firstg[0], per[1], per[2], firstg[2], per[3], firstg[3], per[4], firstg[4], per[5], firstg[5], per[6], firstg[6], per[7], firstg[7]);
 }
 
+/* diagnostic (11/12): the national cups of the module (AFCON, AFC Asian Cup) as the day loop
+   sees them: matches per group, first day, and the ones of the user's club */
+static void scan_national_cups(void)
+{
+  static const struct { const char* name; unsigned master, ko, g[6]; } C[2] = {
+    { "AFCON", 33800, 46, { 34824, 35848, 36872, 37896, 38920, 39944 } },
+    { "ASIA",  44,    45, { 1068, 2092, 3116, 4140, 5164, 6188 } },
+  };
+  uintptr_t owner = *(uintptr_t*)(g_base + OWNER_RVA);
+  unsigned char* block = owner ? *(unsigned char**)(owner + 0x48) : NULL;
+  if (!block) return;
+  for (int c = 0; c < 2; c++) {
+    unsigned per[6] = { 0 }, first[6], um = 0;
+    for (int k = 0; k < 6; k++) first[k] = 0;
+    unsigned char* cal = block + lay_calendar();
+    uint32_t size = lay_day_size(), cnt = lay_day_count();
+    int ids = lay_day_ids();
+    for (int d = 0; d < 365; d++) {
+      unsigned char* day = cal + (size_t)d * size;
+      unsigned nm = *(unsigned short*)(day + cnt);
+      for (unsigned i = 0; i < nm && (int)i < ids; i++) {
+        uint32_t id = lay_day_id(day, (int)i);
+        if (id == 0xffff || id == 0xffffffffu) continue;
+        unsigned char* m = ((match_lookup_t)(g_base + MATCH_LOOKUP))(block, id);
+        if (!m) continue;
+        unsigned r = *(unsigned short*)(m + 4);
+        int gi = -1;
+        if (r == C[c].master || r == C[c].ko) gi = -1;
+        else for (int k = 0; k < 6; k++) if (r == C[c].g[k]) gi = k;
+        if (r != C[c].master && r != C[c].ko && gi < 0) continue;
+        uint32_t h = *(uint32_t*)(m + 0x14), w = *(uint32_t*)(m + 0x18);
+        if ((h >> 14) == (g_start_user >> 14) || (w >> 14) == (g_start_user >> 14)) um++;
+        if (gi >= 0) { per[gi]++; if (!first[gi]) first[gi] = d + 1; }
+      }
+    }
+    logf_("cups scan %s: g1=%u(%u) g2=%u(%u) g3=%u(%u) g4=%u(%u) g5=%u(%u) g6=%u(%u), user's club %u",
+          C[c].name, per[0], first[0], per[1], first[1], per[2], first[2], per[3], first[3], per[4], first[4], per[5], first[5], um);
+    for (int k = 0; k < 6; k++) {
+      unsigned char* r = reg_by_id(block, C[c].g[k]);
+      int ok = r && *(uint16_t*)r == C[c].g[k];
+      logf_("cups scan %s: group reg %u %s slots=%u", C[c].name, C[c].g[k], ok ? "ok" : "no", ok ? slots_of(r) : 0);
+    }
+  }
+}
+
 static void on_stop_mark(void* obj)
 {
   (void)obj;
   if (!g_euro_scanned && g_start_user != 0xffffffffu && cup_mode()) {
     static int stops;   /* the calendar is laid after the build: scan a few days in */
-    if (++stops >= 40) { g_euro_scanned = 1; stops = 0; scan_euro_matches(); }
+    if (++stops >= 40) { g_euro_scanned = 1; stops = 0; scan_euro_matches(); scan_national_cups(); }
   }
   if (g_marked_done || g_start_user == 0xffffffffu || !cup_mode()) return;
   const unsigned char* a = (const unsigned char*)(g_base + MARK_LEA);
@@ -2221,6 +2266,35 @@ static int put_group_boxes(void)
   return 0;
 }
 
+/* The size table of 0x1412f0a60 sets the competition's team count byte, and with it the
+   boxes of the group panel: the Euro 24 (six), the AFC Asian Cup 16 (four) and the AFCON
+   14 (three and a half). Both now hold 24 senior teams, so their immediates are raised to
+   24; the Copa America stays at 16, as its field is. */
+#define SIZE_ASIA  0x12f0c5fu
+#define SIZE_AFR   0x12f0c7bu
+static int put_field_sizes(void)
+{
+  unsigned char* a = (unsigned char*)(g_base + SIZE_ASIA);
+  unsigned char* b = (unsigned char*)(g_base + SIZE_AFR);
+  /* c6 83 <disp32> imm8: the displacement is a block offset the caps set may rewrite,
+     the opcode and the value are what this patch is about */
+  if (a[0] != 0xc6 || a[1] != 0x83 || b[0] != 0xc6 || b[1] != 0x83) {
+    logf_("sizes: bytes at %#x: %02x %02x .. %02x; at %#x: %02x %02x .. %02x", SIZE_ASIA, a[0], a[1], a[6], SIZE_AFR, b[0], b[1], b[6]);
+    return 1;
+  }
+  if (a[6] != 0x10 || b[6] != 0x0e) return 2;
+  DWORD old;
+  if (!VirtualProtect(a, 7, PAGE_EXECUTE_READWRITE, &old)) return 3;
+  a[6] = 0x18;
+  VirtualProtect(a, 7, old, &old);
+  if (!VirtualProtect(b, 7, PAGE_EXECUTE_READWRITE, &old)) return 4;
+  b[6] = 0x18;
+  VirtualProtect(b, 7, old, &old);
+  FlushInstructionCache(GetCurrentProcess(), a, 7);
+  FlushInstructionCache(GetCurrentProcess(), b, 7);
+  return 0;
+}
+
 static void install_draw(uintptr_t base)
 {
   g_base = base;
@@ -2277,6 +2351,9 @@ static void install_draw(uintptr_t base)
   int viewed = put_league_view();
   if (viewed) logf_("draw: the screen is not as expected (%d); the league phase shows one box", viewed);
   else logf_("draw: the league phase shows all its clubs in Cup mode");
+  int fsz = put_field_sizes();
+  if (fsz) logf_("sizes: the team-count table at %#x/%#x is not as expected (%d); the AFCON and Asia keep the game's sizes", SIZE_ASIA, SIZE_AFR, fsz);
+  else logf_("sizes: the AFCON and the AFC Asian Cup hold 24 teams (six groups)");
   int gboxes = put_group_boxes();
   if (gboxes) logf_("boxes: the grid count at %#x is not as expected (%d); the AFCON shows the game's boxes", BOX_SITE, gboxes);
   else logf_("boxes: the AFCON and the AFC Asian Cup show their six groups");

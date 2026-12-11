@@ -363,8 +363,7 @@ def main():
             "27 0 44"
         )  # Mundial (cid 27, nativo): solo su pool de selecciones (slot 44)
         body.append("34 1 46")  # Copa America (cid 34, nativo): solo su pool (slot 46)
-        body.append("35 3 47")
-        body.append("36 4 1")
+        # AFCON and AFC Asian Cup draw from their own 24 entries, as the Euro: no filter line
         (mod / "fl26cupconf.txt").write_text(
             hdr + "\n".join(body) + "\n", encoding="utf8"
         )
