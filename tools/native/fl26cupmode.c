@@ -529,6 +529,8 @@ static void prepare_national_rows(unsigned char* session, int i)
   }
 }
 
+static void prepare_fa_row(unsigned char* row, const uint32_t* entries, int n);
+
 static void on_assign(unsigned char* session)
 {
   if (!cup_mode()) return;
@@ -557,6 +559,11 @@ static void on_assign(unsigned char* session)
       }
     }
     unsigned char* row = setup_row(g_cups[i].master, 1);
+    if (g_cups[i].master == 23 && g_cups[i].cid == 15 && !g_cups[i].groups && n == 44) {
+      prepare_fa_row(row, g_held[i], g_nheld[i]);
+      logf_("draw: FA Cup kind %u, parent %u, %u slots", *(uint32_t*)(m + 0x84), *(uint16_t*)(m + 0x76), n);
+      continue;
+    }
     if (!row) {
       /* the draw screen writes the picks under the regulation of the cup it shows (the
          Euro's group stage for the AFCON): one row per group, four clubs each */
@@ -790,11 +797,84 @@ static uint32_t cup_user(void)
 #define SET_SLOTS_FN     0x14ca080u
 typedef void (*set_slots_t)(unsigned char*, unsigned);
 
+static int fa_field(uint32_t* field, const uint32_t* entries, int n, uint32_t empty)
+{
+  int count = 0;
+  for (int k = 0; k < n; k++) {
+    uint32_t h = entries[k];
+    if (!(h >> 14) || (h >> 14) == (empty >> 14)) continue;
+    if (count == 44 || club_at(field, count, h) >= 0) return 0;
+    field[count++] = h;
+  }
+  return count;
+}
+
+static void prepare_fa_row(unsigned char* row, const uint32_t* entries, int n)
+{
+  if (!row) return;
+  uint32_t empty = *(uint32_t*)(g_base + EMPTY_RVA);
+  uint32_t* picks = (uint32_t*)(row + 4);
+  uint32_t field[44];
+  int draw = fa_field(field, picks, TEAM_MAX, empty) != 44;
+  if (draw && fa_field(field, entries, n, empty) != 44) return;
+  uint32_t user = cup_user();
+  if (user != 0xffffffffu) {
+    int at = club_at(field, 44, user);
+    field[at < 0 ? 43 : at] = user;
+  }
+  if (draw) {
+    uint32_t seed = GetTickCount() | 1u;
+    for (int k = 43; k > 0; k--) {
+      seed = seed * 1103515245u + 12345u;
+      int j = (seed >> 16) % (k + 1);
+      uint32_t tmp = field[k]; field[k] = field[j]; field[j] = tmp;
+    }
+  }
+  memcpy(picks, field, sizeof field);
+  for (int k = 44; k < TEAM_MAX; k++) picks[k] = empty;
+  logf_("draw: FA Cup 44 clubs %s, user %u at %d", draw ? "shuffled" : "kept", user >> 14, club_at(field, 44, user));
+}
+
+static uint32_t* bracket_pick(unsigned char* setup, uint32_t* out, const uint16_t* reg, const unsigned* pos)
+{
+  if (*reg == 23 && !*pos && cup_mode()) {
+    big_t* england = big_of(272);
+    uint32_t entries[TEAM_MAX];
+    int n = 0;
+    if (england) for (int l = 0; l < england->nlg; l++) {
+      if (england->lg[l] != 17 && england->lg[l] != 79) continue;
+      for (int j = 0; j < england->n[l] && n < TEAM_MAX; j++) entries[n++] = england->id[l][j] << 14;
+    }
+    if (n == 44 && setup + SETUP_ROWS == setup_rows()) {
+      unsigned char* row = setup_row(23, 0);
+      if (!row) for (int k = 0; k < 32; k++) {
+        unsigned char* r = setup + SETUP_ROWS + k * SETUP_ROW;
+        if (*(uint16_t*)r != 0xffff && *(uint16_t*)r) continue;
+        *(uint16_t*)r = 23;
+        for (int j = 0; j < TEAM_MAX; j++) *(uint32_t*)(r + 4 + 4 * j) = *(uint32_t*)(g_base + EMPTY_RVA);
+        row = r;
+        break;
+      }
+      prepare_fa_row(row, entries, n);
+    }
+  }
+  typedef uint32_t* (*pick_fn)(unsigned char*, uint32_t*, const uint16_t*, const unsigned*);
+  return ((pick_fn)(g_base + 0xadf660u))(setup, out, reg, pos);
+}
+
 /* This call in ASSIGN zeroes a parentless regulation's count after clearing its handles.
    A knockout (record kind 3) is eligible for the native picked-club loop at 0x14126bf56:
    leave it two slots and that loop creates both team records, players and real handles. */
 static void reset_draw_slots(unsigned char* reg, unsigned count)
 {
+  if (!count && *(uint16_t*)reg == 23 && slots_of(reg) == 44 && *(uint32_t*)(reg + 0x84) == 3 && cup_mode()) {
+    unsigned char* row = setup_row(23, 0);
+    uint32_t field[44];
+    if (row && fa_field(field, (uint32_t*)(row + 4), TEAM_MAX, *(uint32_t*)(g_base + EMPTY_RVA)) == 44) {
+      count = 44;
+      logf_("draw: FA Cup keeps 44 slots for native registration");
+    }
+  }
   if (!count && slots_of(reg) == 2 && *(uint32_t*)(reg + 0x84) == 3 && cup_mode()) {
     unsigned id = *(uint16_t*)reg;
     for (int i = 0; i < g_ncups; i++) {
@@ -1218,7 +1298,7 @@ static void on_start(unsigned char* session)
          own legs field makes ida/vuelta from the same two slots. */
       unsigned char* r = find_reg(session, c->master);
       if (!r) r = find_reg(session, c->ko);
-      if (r && n == 2 && slots_of(r) == 2) log_teams(session, c->master);
+      if (r && ((n == 2 && slots_of(r) == 2) || c->master == 23)) log_teams(session, c->master);
       if (r && !slots_of(r) && n >= 2) {
         uint32_t full[TEAM_MAX], vals[TEAM_MAX];
         unsigned char* row = setup_row(c->master, 0);
@@ -2508,6 +2588,10 @@ static void install_draw(uintptr_t base)
       put_call(PLACE_DATES_CALL, date_call, (void*)place_group_dates))
     logf_("dates: unexpected placement code; national group dates unchanged");
   else logf_("dates: AFCON/AFC single-leg group dates installed at placement");
+  static const unsigned char bracket_call[] = { 0xe8, 0x03, 0xc1, 0xfa, 0xff };
+  if (put_call(0xb33558u, bracket_call, (void*)bracket_pick))
+    logf_("draw: FA Cup bracket call not found");
+  else logf_("draw: FA Cup bracket ready");
   static const unsigned char reset_call[] = { 0xe8, 0x0d, 0x35, 0x26, 0x00 };
   if (put_call(RESET_SLOTS_CALL, reset_call, (void*)reset_draw_slots))
     logf_("draw: the slot reset at %#x is not as expected; native registration unchanged", RESET_SLOTS_CALL);

@@ -279,6 +279,7 @@ put(0x126F770, read(0x126F770, 5))
 # Stand in for the team database: record which handles the game submits, and give each a
 # different season handle. The native loop itself must write those handles into the draw.
 for rva, length in (
+    (0xB33558, 5),
     (0x1350C80, 5),
     (0x1586640, 0xBE),
     (0x126BE60, 0x21E),
@@ -368,6 +369,11 @@ assert assign_final()[:2] == (0xC000, [])
     "".join(f"nationals slot={slot} teams=" + ",".join(map(str, range(1000, 1041))) + "\n" for slot in (1, 4)),
     encoding="ascii",
 )
+big_fixture = (tmp / "fl26cupbig.txt").read_text()
+(tmp / "fl26cupbig.txt").write_text(
+    "big 272 17 " + " ".join(map(str, range(1, 21))) + "\nbig 272 79 " + " ".join(map(str, range(21, 45))) + "\n",
+    encoding="ascii",
+)
 mod.fl26_cupmode_draw_at.argtypes = [ctypes.c_uint64, ctypes.c_char_p]
 mod.fl26_cupmode_draw_at(base, (str(tmp) + "\\").encode())
 log = (tmp / "fl26cupmode.log").read_text()
@@ -404,6 +410,22 @@ assert assign_final(user=replacement)[1] == [rival, replacement]
 assert assign_final(picks=(0xFFFFFFFF, rival, elbasani))[1] == [rival, elbasani]
 assert assign_final(picks=(rival, elbasani, replacement))[:2] == (0xC000, [])
 assert assign_final(reg=23, slots=44)[:2] == (0xC000, [])
+tables(7)
+ctypes.memset(ctypes.addressof(world) + setup_offset, 0xFF, 0x1A00)
+struct.pack_into("<I", world, setup_offset + 0x8C, replacement)
+pick_rel = ctypes.c_int32.from_address(base + 0xB33559).value
+bracket_pick = ctypes.CFUNCTYPE(*([ctypes.c_void_p] * 5))(base + 0xB3355D + pick_rel)
+shown = []
+for pos in range(44):
+    result = U()
+    bracket_pick(ctypes.addressof(world) + setup_offset, ctypes.byref(result),
+                 ctypes.byref(ctypes.c_ushort(23)), ctypes.byref(U(pos)))
+    shown.append(result.value)
+assert len(set(shown)) == 44 and shown.count(replacement) == 1
+assert assign_final(reg=23, slots=44, picks=shown, user=replacement)[:2] == (0xC02C, shown)
+assert assign_final(reg=23, slots=44, picks=shown, user=replacement, mode=9)[:2] == (0xC000, [])
+(tmp / "fl26cupbig.txt").write_text(big_fixture, encoding="ascii")
+print("FA Cup: los 44 clubes del cuadro llegan en orden al alta nativa")
 assert assign_final(reg=999)[:2] == (0xC000, [])
 assert assign_final(mode=9)[:2] == (0xC000, [])
 
