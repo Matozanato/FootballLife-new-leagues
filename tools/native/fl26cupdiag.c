@@ -203,13 +203,14 @@ static void on_gdraw(unsigned char* self)
 
 static int ours(unsigned reg)
 {
+  if (reg == 7 || reg == 23) return 1;
   if (reg == 2288 || reg == 10) return 1;
   if (reg >= 2287 && reg <= 2287 + 16 * 1024 && (reg - 2287) % 1024 == 0) return 1;
   return reg >= 9 && reg <= 9 + 16 * 1024 && (reg - 9) % 1024 == 0;
 }
 
 static unsigned g_nsched, g_ncount, g_nemit;
-static int g_scan, g_nscan;
+static int g_scan = 1, g_nscan;
 
 typedef uint32_t* (*date_fn)(uint32_t*);
 
@@ -307,14 +308,15 @@ static void marks_line(unsigned char* block, char* line, size_t cap)
   if (!m) snprintf(line + q, cap - q, " none");
 }
 
-static void scan_days(void)
+static int scan_days(void)
 {
   unsigned char* block = block_of();
-  if (!block) return;
+  if (!block) return 0;
   unsigned char* cal = block + lay_calendar();
   uint32_t size = lay_day_size(), cnt = lay_day_count();
   int ids = lay_day_ids(), ns = 0, nl = 0, ds = 0, user_s = 0, user_l = 0;
-  char first[160] = "none", firstl[48] = "none";
+  int nt7 = 0, nt23 = 0;
+  char first[160] = "none", firstl[48] = "none", first7[256] = "none", first23[256] = "none";
   for (int d = 0; d < 365; d++) {
     unsigned char* day = cal + (size_t)d * size;
     unsigned n = *(uint16_t*)(day + cnt);
@@ -338,6 +340,14 @@ static void scan_days(void)
         user_l += (bh >= 0 && bh != 0xff) || (bw >= 0 && bw != 0xff);
         if (!nl) snprintf(firstl, sizeof firstl, "%04u-%02u-%02u", dt & 0xffff, (dt >> 16) & 0xff, dt >> 24);
         nl++;
+      } else if (r == 7 || r == 23) {
+        int bh = user_byte(block, h), bw = user_byte(block, w);
+        char* fs = r == 7 ? first7 : first23;
+        int* np = r == 7 ? &nt7 : &nt23;
+        if (!*np) snprintf(fs, 256, "%04u-%02u-%02u home=%u(%d) away=%u(%d) flags=%08x played=%u",
+                           dt & 0xffff, (dt >> 16) & 0xff, dt >> 24, h >> 14, bh, w >> 14, bw,
+                           *(uint32_t*)(m + 4), (*(uint32_t*)(m + 4) >> 30) & 1);
+        *np += 1;
       }
     }
     ds += had;
@@ -345,15 +355,17 @@ static void scan_days(void)
   char now[16], marks[256];
   today(now, sizeof now);
   marks_line(block, marks, sizeof marks);
+  logf_("target: reg7=%d %s | reg23=%d %s", nt7, first7, nt23, first23);
   logf_("days on %s: Sudamericana %d match(es) on %d day(s), %d with a user's club, first %s; "
         "Libertadores %d (first %s), %d with a user's club; %s", now, ns, ds, user_s, first, nl, firstl, user_l, marks);
+  return nt7 + nt23;
 }
 
 static void on_stop(void* obj)
 {
   (void)obj;
   g_nstop++;
-  if (g_scan && g_nscan < 40) { g_scan = 0; g_nscan++; scan_days(); }
+  if (g_scan && g_nscan < 400) { g_scan = 0; g_nscan++; if (!scan_days()) g_scan = 1; }
 }
 
 typedef struct { uint32_t rva; const char* head; int len; void* fn; const char* name; } hook_t;
