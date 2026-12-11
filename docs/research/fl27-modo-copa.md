@@ -573,3 +573,55 @@ Confirmado en juego: **Supercopa**, **Eurocopa**, **AFCON**, **Copa América**, 
 ### Respaldos de datos de la sesión
 
 `supercopa-alta-finalistas`, `euro-sorteo`, `euro-mark-fix`, `afcon-asean`, `afcon-paginas`, `asian-format`, `asean-cup-fix`, `asean-fifa-format`, `swiss-groups3`, `euro-g3-dates`, `reversa-oceania`, `gdates-fix*`, todos en `D:\FL27-backups`.
+## Copa Africana y Copa de Asia de 24: hasta dónde se llegó y qué falta (11/12, 15:50)
+
+Objetivo: las dos copas de selecciones con el formato de la Eurocopa (24 equipos, 6 grupos de 4,
+pasan los dos primeros de cada grupo y los cuatro mejores terceros a octavos), en Modo Copa y en
+la LM. Hoy quedan en su formato nativo de 16; esto es lo medido y lo que falta.
+
+### Lo que sí quedó hecho
+
+- **Mejores terceros en el motor** (`fl26swiss`): campo `thirds` en `ccup_t`, export
+  `fl26_swiss_ccup_thirds`, opción `thirds=<n>` en la línea `ccup` y el paso de grupos a
+  eliminatoria ampliado en `ccup_progress` (2 por grupo + los N mejores terceros, ordenados por
+  puntos y diferencia de goles de la fila de 20 bytes, con la fila cruda en el log para verificar
+  el desplazamiento). Activo y verificado en el registro.
+- **Tamaños por competición**: en `0x1412f0a60`, la Copa de Asia pasa de 16 a 24 y la AFCON de 14
+  a 24 (Euro 24, Copa América 16 sin tocar), parcheando el inmediato de cada caso.
+- **Paneles de seis cajas**: `0xca5256` fuerza 6 cajas y 24 plazas para cid 35/36.
+- **Topes del motor**: `dates … like=` de 512 a 2048 (el mundo tiene 585 y las nuestras caían
+  fuera) y copas continentales de 256 a 512 (el mundo tiene 290 y las nuestras se descartaban).
+- **Evento propio**: la AFCON y la Copa de Asia toman el evento 12 de su eliminatoria nativa, no
+  el 13 que heredaban del clon de la Euro.
+- Registro correcto: `cup 33800 (knockout 46) … 6 groups, 24 entries` y `2 cup(s) with best
+  thirds, 2 matched`.
+
+### El muro, medido
+
+Con los grupos clonados (34824…39944 y 5164/6188):
+
+| prueba | resultado |
+|---|---|
+| construcción | sí: `schedule` y `emit … matchdays=3 clubs=4` |
+| volcado al día (`append` en `0x135030d`) | **nunca** para esos grupos; sí para la eliminatoria 46, repetida |
+| fechas heredadas (`dates X like=1065`) | descartado |
+| días explícitos (`dates X 205,208,211`) | descartado |
+| evento propio (12) | descartado |
+| `+0x308` bits 29-31 de 1 a 2 | descartado (y un fallo mío: escribirlo sin comprobar el registro provocó un crash en `fl26cupmode.dll+0x67c8`, corregido) |
+
+Con los grupos **nativos** (usando los de la Euro y los del Mundial): la eliminatoria sí entra al
+calendario (ids 8-15), pero la ficha del equipo del usuario no existe: `user: club 1040; 0 season
+record(s)`. La lista de elegidos se lee de la fila de la regulación de la copa (33800/44), y al
+apuntar la copa a una regulación ajena esa fila llega vacía; sin ficha el calendario no se detiene.
+
+### Qué falta tocar para que sea real
+
+1. **Fechar regulaciones clonadas.** El constructor de calendario no reparte días para
+   regulaciones que no están en sus tablas. Puntos a instrumentar, en orden: `0x1413f4430` (el
+   emisor por regulación, ya enganchado en `fl26cupdiag`) para ver qué devuelve; la tabla de
+   rondas (`0x447ed20`, tope `lay_fixcap` 8000) para ver si la ronda existe; y el recorrido que
+   asigna días (caller de `0x135030d`), para ver por qué no llega a los grupos.
+2. **Ficha del equipo.** Asegurar que la lista de elegidos de la copa (fila de la regulación
+   propia) llega a START con sus clubes, para que el juego cree las fichas y marque la del usuario.
+3. Solo con (1) se puede volver a la regulación propia (33800/44) y mantener el sorteo de seis
+   grupos; (2) es lo que hace que el día se detenga.
