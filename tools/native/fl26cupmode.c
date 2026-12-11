@@ -1942,10 +1942,10 @@ static int league_hide_from(unsigned char* screen)
      The draw takes the user's team from the setup list (setup + 0x8c), so restore the
      sentinel for the national group cups (World Cup 27, Euro 33, Copa América 34,
      Asian Cup 35); START's mark reads the setup list when the field is unset. */
-  if (cup && (cid == 27 || cid == 33 || cid == 34 || cid == 35)) {
+  if (cup && (cid == 2 || cid == 3 || cid == 174 || cid == 27 || cid == 33 || cid == 34 || cid == 35)) {
     uint32_t ut = user_team();
     static int nsaid;
-    if (nsaid++ < 6) logf_("draw: competition %d user team %#x, setup user %#x", cid, ut, cup_user());
+    if (nsaid++ < 12) logf_("draw: competition %d user team %#x, setup user %#x", cid, ut, cup_user());
     if (ut != 0xffffffffu) {
       unsigned char* global = *(unsigned char**)(g_base + USER_RVA);
       if (global) *(uint32_t*)(global + USER_TEAM) = 0xffffffffu;
