@@ -496,7 +496,11 @@ static void on_assign(unsigned char* session)
         if (q < sizeof line - 16) q += (size_t)snprintf(line + q, sizeof line - q, " %u", t >> 14);
       }
     }
-    if (!np) { logf_("draw: cup %u has no row in the picked clubs", g_cups[i].master); continue; }
+    if (!np) {
+      logf_("draw: cup %u has no row in the picked clubs", g_cups[i].master);
+      groups_seed(session, i);   /* its national teams from fl26cupnations.txt, if it has them */
+      continue;
+    }
     logf_("draw: cup %u picked %d club(s):%s", g_cups[i].master, np, np ? line : " none");
     {
       /* The picked row stores masked handles (id<<14); the assign step flags the user's
