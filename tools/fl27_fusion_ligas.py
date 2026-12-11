@@ -63,9 +63,9 @@ def twins(drop, keep, name):
             a, b = words(name(d)), words(name(k))
             score = len(a & b) / max(1, min(len(a), len(b)))
             if score >= 0.5:
-                scored.append((-score, d, k))
+                scored.append((-score, -len(a & b) / len(a | b), d, k))
     out, used = {}, set()
-    for _s, d, k in sorted(scored):
+    for _s, _j, d, k in sorted(scored):
         if d not in out and k not in used:
             out[d] = k
             used.add(k)
