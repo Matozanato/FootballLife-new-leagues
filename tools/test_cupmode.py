@@ -269,7 +269,7 @@ put(0x157F810, read(0x157F810, 0xA00))
 put(0x15801EC, read(0x15801EC, 0x200))
 (tmp / "fl26cupmode.txt").write_text(
     "cup 2287 2288 9 10 8\ncup 7 7 46 46 0\ncup 23 23 46 46 0 15\ncup 31 31 46 46 0\n"
-    "cup 272 272 23 23 0 4074\n",
+    "cup 272 272 23 23 0 4074\ncup 33800 46 41 42 6 36\ncup 44 45 41 42 6 35\n",
     encoding="ascii",
 )
 put(0x126F976, read(0x126F976, 5))
@@ -358,6 +358,14 @@ assert assign_final()[:2] == (0xC000, [])
 (tmp / "fl26cupbig.txt").write_text(
     "# test\nbig 272 17 10 11 12\nbig 272 79 20 11 21\n", encoding="ascii"
 )
+(tmp / "fl26cupnations.txt").write_text(
+    "".join(f"nations {reg} " + " ".join(map(str, range(1000, 1024))) + "\n" for reg in (33800, 44)),
+    encoding="ascii",
+)
+(tmp / "fl26world.txt").write_text(
+    "".join(f"nationals slot={slot} teams=" + ",".join(map(str, range(1000, 1041))) + "\n" for slot in (1, 4)),
+    encoding="ascii",
+)
 mod.fl26_cupmode_draw_at.argtypes = [ctypes.c_uint64, ctypes.c_char_p]
 mod.fl26_cupmode_draw_at(base, (str(tmp) + "\\").encode())
 log = (tmp / "fl26cupmode.log").read_text()
@@ -373,6 +381,51 @@ assert assign_final(picks=(rival, elbasani, replacement))[:2] == (0xC000, [])
 assert assign_final(reg=23, slots=44)[:2] == (0xC000, [])
 assert assign_final(reg=999)[:2] == (0xC000, [])
 assert assign_final(mode=9)[:2] == (0xC000, [])
+
+
+def assign_groups(master, position, broken=False):
+    tables(7)
+    session = ctypes.create_string_buffer(0x200)
+    records = ctypes.create_string_buffer(7 * 0x314)
+    start = ctypes.addressof(records)
+    struct.pack_into("<QQ", session, 0x48, start, start + len(records))
+    struct.pack_into("<I", session, 0x78, 7)
+    ctypes.memset(ctypes.addressof(world) + setup_offset, 0xFF, 0x1A00)
+    teams = [i << 14 for i in range(1000, 1024)]
+    user = (1040 << 14) | 8
+    draw = teams[::-1]
+    if not broken:
+        draw[(position + 1) % 24] = 1039 << 14
+    draw[position] = user
+    struct.pack_into("<I", world, setup_offset + 0x8C, user)
+    struct.pack_into("<24I", records, 0x170, *teams)
+    for g in range(7):
+        off = g * 0x314
+        struct.pack_into("<H", records, off, master + 1024 * g)
+        struct.pack_into("<H", records, off + 0x76, master if g else 0xFFFF)
+        struct.pack_into("<H", records, off + 0x30A, 4 if g else 24)
+        if g:
+            row = setup_offset + 0x120 + (g - 1) * 0xC4
+            picks = draw[g * 4 - 4 : g * 4]
+            if broken and g == 1:
+                picks = [0, user, user, 68075 << 14]
+            struct.pack_into("<H2x4I", world, row, 41 + 1024 * g, *picks)
+    submitted.clear()
+    ctypes.CFUNCTYPE(None, ctypes.c_void_p)(base + 0x126BE60)(ctypes.addressof(session))
+    assert len(submitted) == len(set(t >> 14 for t in submitted)) == 24, submitted
+    assert submitted.count(user) == 1 and set(submitted) <= set(teams + [user, 1039 << 14])
+    if not broken:
+        assert submitted == draw
+    for j, team in enumerate(submitted):
+        off = (1 + j // 4) * 0x314 + 0x170 + 4 * (j % 4)
+        assert struct.unpack_from("<I", records, off)[0] == (team & ~0x3FFF | (12 + j))
+
+
+for master in (33800, 44):
+    for position in range(24):
+        assign_groups(master, position)
+    assign_groups(master, 1, True)
+print("AFCON/AFC: 24 altas distintas en los seis grupos; 50 sorteos OK")
 print(
     "alta nativa OK: antes 0, ahora los dos finalistas, con los handles devueltos por el registro"
 )

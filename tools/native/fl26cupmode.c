@@ -355,7 +355,7 @@ static uint32_t user_team(void)
 #define SETUP_ROWS   0x120u
 #define SETUP_ROW    0xc4u
 
-static unsigned char* setup_row(unsigned id, int say)
+static unsigned char* setup_rows(void)
 {
   const unsigned char* ins = (const unsigned char*)(g_base + SETUP_LEA);
   if (ins[0] != 0x49 || ins[1] != 0x8d || ins[2] != 0x8f) return NULL;
@@ -363,13 +363,19 @@ static unsigned char* setup_row(unsigned id, int say)
   if (!owner) return NULL;
   unsigned char* block = *(unsigned char**)(owner + 0x48);
   if (!block) return NULL;
-  unsigned char* s = block + *(const int32_t*)(ins + 3);
+  return block + *(const int32_t*)(ins + 3) + SETUP_ROWS;
+}
+
+static unsigned char* setup_row(unsigned id, int say)
+{
+  unsigned char* s = setup_rows();
+  if (!s) return NULL;
   uint32_t empty = *(uint32_t*)(g_base + EMPTY_RVA) & 0xffffc000u;
   char line[512];
   size_t q = 0;
   unsigned char* hit = NULL;
   for (int e = 0; e < 32; e++) {
-    unsigned char* r = s + SETUP_ROWS + e * SETUP_ROW;
+    unsigned char* r = s + e * SETUP_ROW;
     int n = 0;
     for (int k = 0; k < TEAM_MAX; k++) n += (*(uint32_t*)(r + 4 + 4 * k) & 0xffffc000u) != empty;
     if (*(uint16_t*)r && *(uint16_t*)r != 0xffff && q < sizeof line - 24)
@@ -389,10 +395,33 @@ static int cup_mode(void);
    records. */
 static unsigned g_nat[MAX_CUPS][TEAM_MAX];
 static int g_nnat[MAX_CUPS];
+static uint32_t g_senior[2][64];
+static int g_nsenior[2];
 
 static void read_nations(void)
 {
   char path[MAX_PATH + 32], line[4096];
+  memset(g_nnat, 0, sizeof g_nnat);
+  memset(g_nsenior, 0, sizeof g_nsenior);
+  snprintf(path, sizeof path, "%sfl26world.txt", g_dir);
+  FILE* world = fopen(path, "r");
+  if (world) {
+    while (fgets(line, sizeof line, world)) {
+      int slot, used = 0;
+      if (sscanf(line, " nationals slot=%d teams=%n", &slot, &used) != 1 || !used || (slot != 1 && slot != 4)) continue;
+      int s = slot == 1;
+      char* p = line + used;
+      while (g_nsenior[s] < 64) {
+        char* end;
+        unsigned long id = strtoul(p, &end, 10);
+        if (end == p || !id || id >= 0x3ffff) break;
+        g_senior[s][g_nsenior[s]++] = (uint32_t)id << 14;
+        if (*end != ',') break;
+        p = end + 1;
+      }
+    }
+    fclose(world);
+  }
   snprintf(path, sizeof path, "%sfl26cupnations.txt", g_dir);
   FILE* f = fopen(path, "r");
   if (!f) return;
@@ -418,40 +447,88 @@ static void read_nations(void)
 
 static uint32_t cup_user(void);
 
-/* Seed a group cup's groups in the session at ASSIGN, before the game copies the
-   regulations into the season: the native loop only creates team records for the
-   regulations that carry clubs, and a group of a cup of ours reached it empty. */
-static void groups_seed(unsigned char* session, int i)
+static int club_at(const uint32_t* t, int n, uint32_t c);
+
+static void prepare_national_rows(unsigned char* session, int i)
 {
   const cup_t* c = &g_cups[i];
-  if (!c->groups) return;
-  int have = g_nheld[i];
-  if (have < (int)(4 * c->groups) && g_nnat[i] >= (int)(4 * c->groups)) {
-    memcpy(g_held[i], g_nat[i], (size_t)g_nnat[i] * sizeof g_held[i][0]);
-    have = g_nnat[i];
+  unsigned char* rows = setup_rows();
+  unsigned char *reg[6], *dst[6];
+  uint32_t field[24], draw[24] = {0};
+  uint32_t empty = *(uint32_t*)(g_base + EMPTY_RVA);
+  uint32_t user = cup_user();
+  int free_row = 0;
+  if (!rows || c->groups != 6) return;
+  const uint32_t* pool = g_nnat[i] == 24 ? g_nat[i] : g_held[i];
+  if (g_nnat[i] != 24 && g_nheld[i] != 24) return;
+  for (int j = 0; j < 24; j++) {
+    field[j] = pool[j] & 0xffffc000u;
+    if (!field[j] || field[j] == (empty & 0xffffc000u) || club_at(field, j, field[j]) >= 0) return;
   }
-  if (have < (int)(4 * c->groups)) return;
-  uint32_t user = cup_user() & 0xffffc000u;
-  for (unsigned k = 0; k < c->groups; k++) {
-    unsigned char* r = find_reg(session, c->master + 1024 * (k + 1));
-    if (!r) continue;
-    uint32_t four[4];
-    for (int s = 0; s < 4; s++) four[s] = g_held[i][k * 4 + s] & 0xffffc000u;
-    if (user && user != 0xffffc000u) {
-      int has = 0;
-      for (int s = 0; s < 4; s++) has |= four[s] == user;
-      if (!has) four[3] = user;
+  int s = c->cid - 35;
+  int eligible = g_nsenior[s];
+  if (eligible >= 24) {
+    if (user != 0xffffffffu && club_at(g_senior[s], eligible, user) < 0) {
+      logf_("draw: cup %u user %u outside senior pool", c->master, user >> 14);
+      return;
     }
-    for (int s = 0; s < 4; s++)
-      *(uint32_t*)(r + TEAMS_OFF + 4 * s) = four[s] | (uint32_t)(k * 4 + s);
-    *(uint16_t*)(r + SLOTS_OFF) = (uint16_t)((*(uint16_t*)(r + SLOTS_OFF) & ~0x7fu) | 4u);
-    logf_("draw: cup %u group %u seeded %u %u %u %u", c->master, k + 1,
+    for (int j = 0, next = 0; j < 24; j++) {
+      if (club_at(g_senior[s], eligible, field[j]) >= 0) continue;
+      while (next < eligible && club_at(field, 24, g_senior[s][next]) >= 0) next++;
+      if (next == eligible) return;
+      field[j] = g_senior[s][next++];
+    }
+  }
+  for (int g = 0; g < 6; g++) {
+    unsigned id = c->master + 1024u * (g + 1);
+    reg[g] = find_reg(session, id);
+    if (!reg[g]) return;
+    dst[g] = setup_row(id, 0);
+    unsigned char* src = dst[g] ? dst[g] : setup_row(c->like_master + 1024u * (g + 1), 0);
+    if (!dst[g]) {
+      while (free_row < 32) {
+        unsigned char* r = rows + SETUP_ROW * free_row++;
+        uint16_t key = *(uint16_t*)r;
+        if (!key || key == 0xffff) { dst[g] = r; break; }
+      }
+      if (!dst[g]) return;
+    }
+    for (int k = 0, n = 0; src && k < TEAM_MAX && n < 4; k++) {
+      uint32_t h = *(uint32_t*)(src + 4 + 4 * k);
+      if (!(h >> 14) || (h >> 14) == (empty >> 14)) continue;
+      int j = g * 4 + n++;
+      int valid = eligible >= 24 ? club_at(g_senior[s], eligible, h) >= 0 : club_at(field, 24, h) >= 0;
+      if ((valid || (h >> 14) == (user >> 14)) && club_at(draw, j, h) < 0)
+        draw[j] = h;
+    }
+  }
+  if (user != 0xffffffffu && club_at(draw, 24, user) < 0) {
+    int j = club_at(field, 24, user);
+    if (j < 0 || draw[j]) {
+      j = 23;
+      while (j && draw[j]) j--;
+    }
+    draw[j] = user;
+  }
+  for (int j = 0, next = 0; j < 24; j++) {
+    if (!draw[j]) {
+      while (next < 24 && club_at(draw, 24, field[next]) >= 0) next++;
+      if (next == 24) return;
+      draw[j] = field[next++];
+    }
+    if ((draw[j] >> 14) == (user >> 14)) draw[j] = user;
+  }
+  for (int g = 0; g < 6; g++) {
+    uint32_t* four = draw + 4 * g;
+    *(uint16_t*)dst[g] = *(uint16_t*)reg[g];
+    for (int k = 0; k < TEAM_MAX; k++) *(uint32_t*)(dst[g] + 4 + 4 * k) = k < 4 ? four[k] : empty;
+    uint16_t* slots = (uint16_t*)(reg[g] + SLOTS_OFF);
+    *slots = (*slots & ~0x7fu) | 4u;
+    logf_("draw: native row %u parent=%u: %u %u %u %u", *(uint16_t*)reg[g], *(uint16_t*)(reg[g] + 0x76),
           four[0] >> 14, four[1] >> 14, four[2] >> 14, four[3] >> 14);
   }
 }
 
-static uint32_t cup_user(void);
-static void groups_seed(unsigned char* session, int i);
 static void on_assign(unsigned char* session)
 {
   if (!cup_mode()) return;
@@ -466,6 +543,10 @@ static void on_assign(unsigned char* session)
       if (t != empty) g_held[i][g_nheld[i]++] = t;
     }
     logf_("draw: cup %u holds %d entries", g_cups[i].master, g_nheld[i]);
+    if (g_cups[i].cid == 35 || g_cups[i].cid == 36) {
+      prepare_national_rows(session, i);
+      continue;
+    }
     for (unsigned g = 0; g < g_cups[i].groups; g++) {
       g_ngrp[i][g] = 0;
       unsigned char* gr = setup_row(g_cups[i].master + 1024 * (g + 1), 0);
@@ -498,7 +579,6 @@ static void on_assign(unsigned char* session)
     }
     if (!np) {
       logf_("draw: cup %u has no row in the picked clubs", g_cups[i].master);
-      groups_seed(session, i);   /* its national teams from fl26cupnations.txt, if it has them */
       continue;
     }
     logf_("draw: cup %u picked %d club(s):%s", g_cups[i].master, np, np ? line : " none");
@@ -524,7 +604,6 @@ static void on_assign(unsigned char* session)
     if (np >= g_nheld[i]) {
       memcpy(g_held[i], picked, np * sizeof picked[0]);
       g_nheld[i] = np;
-      groups_seed(session, i);
       continue;
     }
     for (int k = 0; k < np; k++) {
@@ -540,7 +619,6 @@ static void on_assign(unsigned char* session)
       logf_("draw: cup %u: club %u picked, in place of %u", g_cups[i].master, picked[k] >> 14, g_held[i][last] >> 14);
       g_held[i][last] = picked[k];
     }
-    groups_seed(session, i);
   }
 }
 
@@ -715,42 +793,8 @@ typedef void (*set_slots_t)(unsigned char*, unsigned);
 /* This call in ASSIGN zeroes a parentless regulation's count after clearing its handles.
    A knockout (record kind 3) is eligible for the native picked-club loop at 0x14126bf56:
    leave it two slots and that loop creates both team records, players and real handles. */
-/* A group cup's group, at the same cleanup (the call is kept for the parentless ones): the native picked-club loop only creates team
-   records for the regulations that carry clubs when it runs. The groups reach it empty (the
-   assign step cleared the picked row), so the AFCON's and the AFC Asian Cup's groups left the
-   season without records -- and without the user's, so no day ever stopped. Deal the kept
-   clubs into the group here, four a group, the user's forced in. */
-static int group_slots(unsigned char* reg)
-{
-  unsigned id = *(uint16_t*)reg;
-  uint32_t empty = *(uint32_t*)(g_base + EMPTY_RVA) & 0xffffc000u;
-  for (int i = 0; i < g_ncups; i++) {
-    const cup_t* c = &g_cups[i];
-    if (!c->groups) continue;
-    for (unsigned k = 0; k < c->groups; k++) {
-      if (id != (unsigned)c->master + 1024u * (k + 1)) continue;
-      if (g_nheld[i] < (int)(4 * c->groups)) return 0;
-      uint32_t four[4];
-      for (int s = 0; s < 4; s++) four[s] = g_held[i][k * 4 + s] & 0xffffc000u;
-      uint32_t user = cup_user() & 0xffffc000u;
-      if (user && user != 0xffffc000u) {
-        int has = 0;
-        for (int s = 0; s < 4; s++) has |= four[s] == user;
-        if (!has) four[3] = user;
-      }
-      for (int s = 0; s < 4; s++)
-        *(uint32_t*)(reg + TEAMS_OFF + 4 * s) = four[s] | (uint32_t)(k * 4 + s);
-      logf_("draw: cup %u group %u given %u %u %u %u for native registration",
-            c->master, k + 1, four[0] >> 14, four[1] >> 14, four[2] >> 14, four[3] >> 14);
-      return 1;
-    }
-  }
-  return 0;
-}
-
 static void reset_draw_slots(unsigned char* reg, unsigned count)
 {
-  if (!count && cup_mode() && group_slots(reg)) { ((set_slots_t)(g_base + SET_SLOTS_FN))(reg, 4); return; }
   if (!count && slots_of(reg) == 2 && *(uint32_t*)(reg + 0x84) == 3 && cup_mode()) {
     unsigned id = *(uint16_t*)reg;
     for (int i = 0; i < g_ncups; i++) {

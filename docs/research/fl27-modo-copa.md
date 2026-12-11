@@ -625,3 +625,13 @@ apuntar la copa a una regulación ajena esa fila llega vacía; sin ficha el cale
    propia) llega a START con sus clubes, para que el juego cree las fichas y marque la del usuario.
 3. Solo con (1) se puede volver a la regulación propia (33800/44) y mantener el sorteo de seis
    grupos; (2) es lo que hace que el día se detenga.
+### 2026-12-11 · Alta de las selecciones después del sorteo
+
+El intento de kcup con cero grupos se rechazó: `cup 33800 skipped: template 41/42 is not a playable cup with 0 groups`.
+Restaurada la línea `cup 33800 46 41 42 6 36` y retirada la kcup 33800 del mundo instalado (queda la 272).
+ASSIGN limpia las plazas en 0x141266b31. En 0x14126bf9e consulta 0x140adf660 por id de grupo y posición;
+si solo están las filas 1065…6185, devuelve vacío y no llama a 0x141266490. Escribir antes en +0x170 no sobrevive.
+Ahora se preparan las seis filas propias de 33800/44 en la tabla de elegidos. Se conservan las posiciones
+válidas del sorteo y se completan huecos con selecciones senior distintas. El registro devuelve los handles.
+Prueba offline: test_cupmode.py ejecuta la limpieza y el bucle del EXE con alta simulada en 50 casos.
+Falta confirmar en juego 24 fichas, una marcada, seis partidos por grupo y el paso a octavos.
