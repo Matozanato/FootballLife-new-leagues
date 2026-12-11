@@ -657,6 +657,47 @@ typedef unsigned char* (*team_rec_t)(void*, uint64_t);
  * while a Cup mode season of ours is built. Marked here, after the records exist, only when no record
  * is marked yet. g_start_user: the club as START saw it. */
 static uint32_t g_start_user = 0xffffffffu;
+static int g_marked_done;
+
+/* At START's end a knockout cup's clubs may have no season record yet (Super Cup: the session
+ * list is empty and the table lookup misses), so mark_user above marks nothing. The day loop
+ * asks 0x141306b50 whether to stop on the user's match: ask there instead, once the season
+ * table (the disp and count fl26caps leaves at 0x1414bcade/0x1414bcb24) holds the record. */
+#define MARK_LEA   0x14bcadeu
+#define MARK_COUNT 0x14bcb24u
+#define MARK_CAP   0x14bb753u
+#define STOP_RVA   0x1306b50u
+
+static void on_stop_mark(void* obj)
+{
+  (void)obj;
+  if (g_marked_done || g_start_user == 0xffffffffu || !cup_mode()) return;
+  const unsigned char* a = (const unsigned char*)(g_base + MARK_LEA);
+  const unsigned char* b = (const unsigned char*)(g_base + MARK_COUNT);
+  const unsigned char* c = (const unsigned char*)(g_base + MARK_CAP);
+  if (a[0] != 0x49 || b[0] != 0x41 || c[0] != 0x81) {
+    static int said;
+    if (!said++) logf_("user: the season table code is not as expected; no deferred mark");
+    g_marked_done = 1;
+    return;
+  }
+  uintptr_t owner = *(uintptr_t*)(g_base + OWNER_RVA);
+  unsigned char* block = owner ? *(unsigned char**)(owner + 0x48) : NULL;
+  if (!block) return;
+  unsigned char* t = block + *(const int32_t*)(a + 3);
+  uint32_t n = *(uint32_t*)(block + *(const int32_t*)(b + 3));
+  uint32_t cap = *(const uint32_t*)(c + 2);
+  if (n > cap) n = cap;
+  for (uint32_t k = 0; k < n; k++) {
+    unsigned char* e = t + (size_t)k * TEAM_REC;
+    if ((*(uint32_t*)e & 0xffffc000u) == (g_start_user & 0xffffc000u)) {
+      if (e[TEAM_USER] == 0xff) e[TEAM_USER] = 0;
+      g_marked_done = 1;
+      logf_("user: club %u marked in the season table at record %u (deferred)", g_start_user >> 14, k);
+      return;
+    }
+  }
+}
 
 static void mark_user(unsigned char* session)
 {
@@ -676,9 +717,9 @@ static void mark_user(unsigned char* session)
   if (t && (*(uint32_t*)t & 0xffffc000u) != (user & 0xffffc000u)) t = NULL;
   logf_("user: club %u; %d season record(s), %d marked; its record: session %d, table %d",
         user >> 14, n, marked, mine ? mine[TEAM_USER] : -1, t ? t[TEAM_USER] : -1);
-  if (marked) return;
-  if (mine) mine[TEAM_USER] = 0;
-  if (t && t[TEAM_USER] == 0xff) t[TEAM_USER] = 0;
+  if (marked) { g_marked_done = 1; return; }
+  if (mine) { mine[TEAM_USER] = 0; g_marked_done = 1; }
+  if (t && t[TEAM_USER] == 0xff) { t[TEAM_USER] = 0; g_marked_done = 1; }
   unsigned char* global = *(unsigned char**)(g_base + USER_RVA);
   if (global && *(uint32_t*)(global + USER_TEAM) == 0xffffffffu)
     *(uint32_t*)(global + USER_TEAM) = t ? *(uint32_t*)t : mine ? *(uint32_t*)mine : user;
@@ -808,6 +849,7 @@ static void on_start(unsigned char* session)
   g_big_n = 0;
   g_big_user = 0;
   g_start_user = cup_user();
+  g_marked_done = 0;
   for (int i = 0; i < g_ncups; i++) {
     const cup_t* c = &g_cups[i];
     unsigned groups = c->groups, n = (unsigned)g_nheld[i];
@@ -1779,6 +1821,16 @@ static int put_boxes(void)
   return 0;
 }
 
+static int put_stopmark(void)
+{
+  static const hook_t h = { STOP_RVA, "\x48\x83\xec\x28\x48\x8b\x41\x18", 8, (void*)on_stop_mark, "stopmark" };
+  unsigned char* stub = NULL;
+  for (uintptr_t off = 0x20000000; !stub && off < 0x78000000; off += 0x00400000)
+    stub = VirtualAlloc((void*)(g_base + off), 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+  if (!stub) return 2;
+  return put_hook(stub, &h);
+}
+
 static void install_draw(uintptr_t base)
 {
   g_base = base;
@@ -1820,6 +1872,9 @@ static void install_draw(uintptr_t base)
   int boxed = put_boxes();
   if (boxed) logf_("draw: the box hide loop at %#x is not as expected (%d); the league phase boxes stay hidden", HIDELOOP_RVA, boxed);
   else logf_("draw: the league phase hides its boxes only from box 9 in Cup mode");
+  int stopped = put_stopmark();
+  if (stopped) logf_("user: the day-loop check at %#x is not as expected (%d); the user's club is marked at START only", STOP_RVA, stopped);
+  else logf_("user: the user's club is also marked when its season record appears");
 }
 
 __declspec(dllexport) int fl26_cupmode_install(const char* dir)

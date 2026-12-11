@@ -378,7 +378,7 @@ static const hook_t HOOKS[] = {
   { 0x13f36c0, "\x48\x89\x5c\x24\x08",         5, (void*)on_sched,  "schedule" },
   { 0x13f29e0, "\x40\x53\x56\x57\x48\x83\xec\x20", 8, (void*)on_count, "matchdays" },
   { 0x13f4430, "\x66\x89\x54\x24\x10",         5, (void*)on_emit,   "emit" },
-  { STOP_RVA,  "\x48\x83\xec\x28\x48\x8b\x41\x18", 8, (void*)on_stop, "stop" },
+  /* stop is hooked by fl26cupmode (the deferred user mark); two hooks cannot share the site */
   { 0xb334f0,  "\x48\x89\x5c\x24\x20",         5, (void*)on_kofill, "kofill" },
   { 0xb31330,  "\x40\x57\x41\x56\x48\x83\xec\x38", 8, (void*)on_gdraw, "gdraw" },
 };
