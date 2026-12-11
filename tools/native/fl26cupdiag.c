@@ -420,8 +420,20 @@ static void on_append(uint64_t id)
   if (!m) return;
   unsigned r = *(unsigned short*)(m + 4);
   int gi = (r == 41) ? 0 : (r == 42) ? 1 : (r >= 1065 && r <= 6185 && (r - 41) % 1024 == 0) ? 2 + (int)((r - 1065) / 1024) : -1;
-  if (gi < 0) return;
-  if (g_append_seen[gi]++ < 4) logf_("append: reg %u id %u (group slot %d)", r, (unsigned)(id & 0xffff), gi);
+  if (gi >= 0) {
+    if (g_append_seen[gi]++ < 4) logf_("append: reg %u id %u (group slot %d)", r, (unsigned)(id & 0xffff), gi);
+    return;
+  }
+  if (r == 33800 || r == 46 || (r >= 34824 && r <= 39944 && (r - 34824) % 1024 == 0)) {
+    static int naf;
+    if (naf++ < 12) logf_("append: AFCON reg %u id %u", r, (unsigned)(id & 0xffff));
+    return;
+  }
+  if (r == 44 || r == 45 || r == 1068 || r == 2092 || r == 3116 || r == 4140 || r == 5164 || r == 6188) {
+    static int nas;
+    if (nas++ < 12) logf_("append: ASIA reg %u id %u", r, (unsigned)(id & 0xffff));
+    return;
+  }
 }
 
 /* day append entry (0x1350290): rcx this, edx day, r8w match id; logs the lookup that decides whether the
