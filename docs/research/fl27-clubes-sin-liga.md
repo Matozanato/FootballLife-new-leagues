@@ -8,6 +8,38 @@ Comprobado también: ningún club juega en una liga de otro país, ninguno está
 solo tienen clásicos y el `clubs=` de cada liga coincide con sus entradas. Al-Saqer (76882) es saudí (23 de 30
 jugadores saudíes) y está en la Saudi First Division con el resto de saudíes: está en su sitio.
 
+## Qué se hace con ellos: `tools/fl27_native_swap.py` (10/12, noche)
+
+Las copias que juegan la liga de un nativo llevan casi todas una plantilla de relleno: el 100 % de los nombres
+sale de las listas de `fillernames.py` ("Sebastien Bernard", "Liam Singh"...). Los nativos tienen la real. Por eso
+el nativo se queda con su plantilla y recibe todas las entradas de la copia (misma fila, competición y puesto:
+liga, copa y continental), y su id sustituye a la de la copia en las líneas del mundo que no son `league`
+(`fans`, `sline` de sorteos reales, `jline`). La copia se queda sin competición.
+
+- **28 parejas** (`PAIRS`): los 21 nativos de la sección 1 y 7 cuya copia tiene otro nombre: 199←81722 FK Žalgiris,
+  1216←81744 Fotbal Club FCSB, 1261←66486 Club Olimpia (liga 343), 1733←81711 HJK, 2283←77688 Bolívar,
+  4326←81697 Qarabağ FK, 9030←81669 Wydad Athletic Club.
+- **EFL League One** (cid 265) tenía 21 clubes: entran 82891 Leicester City, 82892 Oxford United y 82893 Sheffield
+  Wednesday (30 jugadores reales, escudo real, equipaciones del paquete) en los puestos 22–24, la regulación y
+  `clubs=` pasan a 24. El play-off (puestos 3–6) no cambia. La Carabao pasa de 89 a 92 clubes.
+- Ensayo: 56 entradas pasan al nativo, 36 ids cambian en el mundo, 3 clubes añadidos. Una segunda pasada no
+  escribe nada.
+- **Sin aplicar todavía**: la sesión de ligas está reescribiendo el mundo de la copia (2) para aislar la caída de
+  las Sub-17/Sub-20. Después hay que repasar `fl27_carabao_kcup.py`, `fl27_cup_names.py` y la instalación de las
+  copas grandes.
+
+Queda fuera:
+
+- **The Old Boys** (4971) no tiene ningún jugador: en una liga colgaría el juego.
+- **Žalgiris**: el escudo del nativo y el de la copia son provisionales.
+- **Paraguay tiene dos primeras divisiones**: la cid 343 (11 clubes reales, enlazada con la copa) y la 449
+  (12 clubes de relleno, sin descensos). La continental 1807 lleva el Olimpia (69466) y el Guaraní (73503) de la 449.
+- **Parejas no nativas con el mismo problema** (club sin liga con plantilla real, copia de relleno jugando):
+  82900 Inter de Concepción, 82909/83301 ABC, 82920/83415 Vizela, 83315 El Paso Locomotive, 83316 Las Vegas
+  Lights, 83362 Paraguarí, 83363 Resistencia, 83377 Cusco, 83379 Cajamarca, 83381 Comerciantes, 83383 Ayacucho,
+  83384 Deportivo Santos, 83385 Pirata, 83421 Chimbarongo, 83422 Rancagua, 83423 Quintero Unido, 83424 Futuro.
+  En la sección 2 hay más por confirmar uno a uno (Nacional de Manaus no es Manaus FC, por ejemplo).
+
 ## 1. Una copia juega su liga (102)
 
 | Club sin liga | Copia que juega | Liga |
