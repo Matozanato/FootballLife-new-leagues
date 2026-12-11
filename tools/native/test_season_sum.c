@@ -110,6 +110,51 @@ static void row(unsigned char* t, int k, int club, int pts, int gf, int ga, int 
 
 int main(void)
 {
+  {
+    unsigned char rows[6][80];
+    const unsigned char* tables[6];
+    uint32_t out[16] = {0};
+    int cases = 0;
+    for (int a = 0; a < 6; a++) for (int b = a + 1; b < 6; b++) {
+      for (int g = 0; g < 6; g++) {
+        tables[g] = rows[g];
+        for (int k = 0; k < 4; k++) row(rows[g], k, 4 * g + k + 1, 7 - k * 2, 3, 3, 3);
+        if (g == a || g == b) row(rows[g], 2, 4 * g + 3, 2, 4, 4, 3);
+      }
+      int valid = ccup_round16(tables, out) == 16;
+      unsigned seen = 0;
+      for (int j = 0; valid && j < 16; j++) {
+        int idx = (out[j] >> 14) - 1;
+        if (idx < 0 || idx >= 24 || (seen & (1u << idx))) { valid = 0; break; }
+        seen |= 1u << idx;
+        if (idx % 4 == 3 || (idx % 4 == 2 && (idx / 4 == a || idx / 4 == b))) valid = 0;
+        int opp = (out[j ^ 1] >> 14) - 1;
+        if (opp / 4 == idx / 4 || (idx % 4 == 2 && opp % 4 != 0)) valid = 0;
+      }
+      cases += valid;
+    }
+    expect(cases == 15, "all 15 third-place combinations: unique teams, winners vs thirds, no rematches");
+    row(rows[0], 2, 3, 3, 1, 3, 3);
+    row(rows[1], 2, 7, 3, 1, 1, 3);
+    row(rows[4], 2, 19, 3, 2, 2, 3);
+    row(rows[5], 2, 23, 3, 2, 2, 3);
+    int ok = ccup_round16(tables, out) == 16;
+    for (int k = 0; k < 16; k++) if (out[k] == CLUB(3) || out[k] == CLUB(7)) ok = 0;
+    expect(ok, "thirds break equal points by goal difference then goals scored");
+    rows[5][15] = 2;
+    expect(!ccup_round16(tables, out), "incomplete group cannot advance");
+    g_nccup = 2;
+    for (int i = 0; i < 2; i++) {
+      g_ccup[i].reg = i ? 44 : 33800;
+      g_ccup[i].groups = 6;
+      g_ccup[i].thirds = 4;
+      for (int g = 0; g < 6; g++) {
+        int ko;
+        expect(ccup_progress_owner(ccup_rep(&g_ccup[i], g), &ko) == i && !ko, "group id resolves to its own cup");
+      }
+    }
+    g_nccup = 0;
+  }
   char tmp[MAX_PATH];
   GetTempPathA(sizeof tmp, tmp);
   snprintf(g_path_test, sizeof g_path_test, "%sfl26swiss-ssum-test-%lu.bin", tmp, GetCurrentProcessId());

@@ -9509,6 +9509,22 @@ static unsigned char* ccup_group_table(const ccup_t* c, int g)
                (unsigned)c->reg, 'A' + g, (unsigned)rows, yr, (unsigned)n);
   return t2;
 }
+static int ccup_progress_owner(uint16_t id, int* ko)
+{
+  int k = ccup_of(id, ko);
+  if (k >= 0) return k;
+  for (int i = 0; i < g_nccup; i++) {
+    const ccup_t* c = &g_ccup[i];
+    if (!c->thirds) continue;
+    for (int g = 0; g < c->groups; g++) if (ccup_rep(c, g) == id) {
+      *ko = 0;
+      return i;
+    }
+  }
+  return -1;
+}
+
+static int ccup_round16(const unsigned char* const tables[6], uint32_t* out);
 static int ccup_progress(int k, uint16_t r, void* started)
 {
   const ccup_t* c = &g_ccup[k];
@@ -9516,7 +9532,7 @@ static int ccup_progress(int k, uint16_t r, void* started)
   if (g_car_enabled && c->ko==g_car.ko) { car_tick(); return 0; }
   unsigned all = (1u << c->groups) - 1;
   if (r == c->reg) g_ccup_done[k] = all;
-  else g_ccup_done[k] |= 1u << (((r >> 10) - 1) & 31);
+  else g_ccup_done[k] |= 1u << ((r - c->reg) / 1024 - 1);
   logf("fl26swiss: cup %u -- progression for reg %u on day %d (groups reported %02x)", (unsigned)c->reg,
        (unsigned)r, today(), g_ccup_done[k]);
   if (c->gnd && g_ccup_done[k] != all) {
@@ -9580,7 +9596,21 @@ static int ccup_progress(int k, uint16_t r, void* started)
     return 1;
   }
   int nk = 2 * c->groups;
-  for (int i = 0; i < nk; i++) {
+  if (c->thirds) {
+    if (c->groups != 6 || c->thirds != 4) return 0;
+    const unsigned char* tables[6];
+    for (int g = 0; g < 6; g++) {
+      tables[g] = ccup_group_table(c, g);
+      if (!tables[g] || *(const uint32_t*)(tables[g] + 0x3c0) != 4) return 0;
+    }
+    nk = ccup_round16(tables, buf);
+    if (!nk) {
+      logf("fl26swiss: cup %u -- six complete group tables required for round of 16", (unsigned)c->reg);
+      return 0;
+    }
+    logf("fl26swiss: cup %u -- thirds facing B1 F1 E1 C1: %u %u %u %u", (unsigned)c->reg,
+         buf[1] >> 14, buf[5] >> 14, buf[9] >> 14, buf[13] >> 14);
+  } else for (int i = 0; i < nk; i++) {
     /* first half: group 2j's winner v group 2j+1's runner-up; second half the other way round */
     int half = i >= c->groups, j = (i % c->groups) / 2, away = i & 1;
     int g = 2 * j + (half ? !away : away), place = away;
@@ -9593,56 +9623,10 @@ static int ccup_progress(int k, uint16_t r, void* started)
     }
     buf[i] = *(uint32_t*)(t + place * 20);
   }
-  /* The best third-placed clubs, as the Euro takes them: the third row of each group, ranked by
-     points (u16 at +0x10 of the 20-byte row) and then by goal difference (s16 at +0x12). They go
-     in at the tail of the list, two a tie, after the six the top two of each group make. */
-  if (c->thirds) {
-    int nt = 0, taken = 0;
-    struct { uint32_t club; int pts, gd; } th[CCUP_MAX_GROUPS];
-    for (int g = 0; g < c->groups; g++) {
-      unsigned char* t = ccup_group_table(c, g);
-      uint32_t rows = t ? *(uint32_t*)(t + 0x3c0) : 0;
-      if (rows < 3) continue;
-      const unsigned char* r = (const unsigned char*)(t + 2 * 20);
-      th[nt].club = *(const uint32_t*)r;
-      th[nt].pts = *(const uint16_t*)(r + 0x10);
-      th[nt].gd = *(const int16_t*)(r + 0x12);
-      static int shown;
-      if (shown++ < 12) {
-        char hexb[64];
-        size_t q = 0;
-        for (int b = 0; b < 20 && q < sizeof hexb - 3; b++) q += (size_t)snprintf(hexb + q, sizeof hexb - q, "%02x", r[b]);
-        logf("fl26swiss: cup %u -- group %c third: %08x pts %d gd %d row %s", (unsigned)c->reg, 'A' + g,
-             th[nt].club, th[nt].pts, th[nt].gd, hexb);
-      }
-      nt++;
-    }
-    for (int a = 1; a < nt; a++) {                 /* by points, then goal difference */
-      for (int b = a; b > 0 && (th[b].pts > th[b - 1].pts ||
-           (th[b].pts == th[b - 1].pts && th[b].gd > th[b - 1].gd)); b--) {
-        uint32_t cl = th[b].club; int p = th[b].pts, d = th[b].gd;
-        th[b].club = th[b - 1].club; th[b].pts = th[b - 1].pts; th[b].gd = th[b - 1].gd;
-        th[b - 1].club = cl; th[b - 1].pts = p; th[b - 1].gd = d;
-      }
-    }
-    for (int i = 0; i < nt && taken < c->thirds; i++) {
-      int dup = 0;
-      for (int j = 0; j < nk + taken; j++) dup |= buf[j] == th[i].club;
-      if (dup) continue;
-      buf[nk + taken++] = th[i].club;
-    }
-    if (taken != c->thirds) {
-      logf("fl26swiss: cup %u -- %d of the %u best thirds found; knockout not filled", (unsigned)c->reg, taken,
-           (unsigned)c->thirds);
-      return 0;
-    }
-    nk += taken;
-    logf("fl26swiss: cup %u -- %d clubs: the two first of each group and %d best third(s)", (unsigned)c->reg, nk, taken);
-  }
   u32vec v = { buf, buf + nk, buf + nk };
   ((setcl_fn)(uintptr_t)(g_base + SETCL_RVA))(c->ko, &v, 1);
   run_flush();
-  logf("fl26swiss: cup %u -- knockout reg %u now %u clubs (A1 %08x v B2 %08x ...)", (unsigned)c->reg,
+  logf("fl26swiss: cup %u -- knockout reg %u now %u clubs (first tie %08x v %08x ...)", (unsigned)c->reg,
        (unsigned)c->ko, rec_count(ko), buf[0], buf[1]);
   g_ccup_done[k] = 0;
   if ((int)rec_count(ko) != nk) return 0;
@@ -10041,7 +10025,7 @@ static char prog_handler_inner(void* ctx, uint64_t id, void* started)
     return ok;
   }
   {
-    int ko, k = ccup_of(r, &ko);
+    int ko, k = ccup_progress_owner(r, &ko);
     if (k >= 0 && ccup_world(&g_ccup[k])) {
       char ok = ((prog_fn)(uintptr_t)g_tramp_prog)(ctx, id, started);
       if (!ko && ccup_progress(k, r, started)) ok = 1;
@@ -18498,6 +18482,56 @@ static void ssum_order(ssum_tab_t* s)
       t = s->gd[x]; s->gd[x] = s->gd[y]; s->gd[y] = t;
       t = s->gf[x]; s->gf[x] = s->gf[y]; s->gf[y] = t;
     }
+}
+static int ccup_round16(const unsigned char* const tables[6], uint32_t* out)
+{
+  static const char* const opponents[64] = {
+    [15] = "ADBC",
+    [23] = "AEBC",
+    [39] = "AFBC",
+    [27] = "DEAB",
+    [43] = "DFAB",
+    [51] = "EFBA",
+    [29] = "EDCA",
+    [45] = "FDCA",
+    [53] = "EFCA",
+    [57] = "EFDA",
+    [30] = "EDBC",
+    [46] = "FDCB",
+    [54] = "FECB",
+    [58] = "FEDB",
+    [60] = "FEDC"
+  };
+  ssum_tab_t thirds = {0};
+  uint32_t teams[24];
+  for (int g = 0; g < 6; g++) {
+    ssum_tab_t group = {0};
+    if (ssum_rows(tables[g], 4, &group) != 3 || group.n != 4) return 0;
+    for (int k = 0; k < 4; k++) {
+      uint32_t club = group.club[k];
+      if (!(club >> 14) || (club >> 14) == 0x3ffff) return 0;
+      for (int j = 0; j < g * 4 + k; j++) if ((teams[j] >> 14) == (club >> 14)) return 0;
+      teams[g * 4 + k] = club;
+    }
+    thirds.club[g] = g;
+    thirds.pts[g] = group.pts[2];
+    thirds.gd[g] = group.gd[2];
+    thirds.gf[g] = group.gf[2];
+    thirds.n++;
+  }
+  ssum_order(&thirds);
+  unsigned mask = 0;
+  for (int k = 0; k < 4; k++) mask |= 1u << thirds.club[k];
+  const char* opp = opponents[mask];
+  if (!opp) return 0;
+  const int slots[16] = {
+    4, (opp[0] - 'A') * 4 + 2, 0, 9,
+    20, (opp[3] - 'A') * 4 + 2, 13, 17,
+    16, (opp[2] - 'A') * 4 + 2, 12, 21,
+    8, (opp[1] - 'A') * 4 + 2, 1, 5
+  };
+  for (int k = 0; k < 16; k++) out[k] = teams[slots[k]];
+  return 16;
 }
 /* Looked at once a day from the day loop and before every teardown (teardown_pre): when the
  * season's last half has every match played (season_played) and a complete table, the tables of
