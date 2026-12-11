@@ -7,39 +7,17 @@ crests, logos and scoreboards. One zip, installed by FL Mod Studio, no Build nee
 
 | File | Link | md5 |
 |---|---|---|
-| FL Mod Studio 0.4.0 | [GitHub release](https://github.com/Matozanato/FootballLife-new-leagues/releases/tag/modstudio-0.4.0) (mirror: [MediaFire](https://www.mediafire.com/file/x5w6la5xgfc1qfi/FL26ModStudio-0.4.0.zip/file)) | `187c61d56bf0e9e3f57810cd5fedeb3e` |
+| FL Mod Studio 0.4.1 | [GitHub release](https://github.com/Matozanato/FootballLife-new-leagues/releases/tag/modstudio-0.4.1) (`FL26ModStudio-0.4.1.zip`) | `d65f0bf516d9086fe703e92e0ca387a0` |
 | GigaPack 1.0 (about 6.3 GB) | [MediaFire](https://www.mediafire.com/file/f6vthj3k0i0gers/GigaPack-1.0.zip/file) | `bbe4637e1bf1e7e49400869fcdb812d1` |
 
 The only official downloads are these and the GigaPack post on our [Discord](https://discord.gg/StQqtk3G3M).
 
-## Install, step by step
+## Install, play and change it
 
-In this order, don't skip one.
-
-**Before you start:** Football Life 2027 with **update 1.1**, on Windows. Close the game and its launcher.
-
-1. **Mod Studio.** Right-click `FL26ModStudio-0.4.0.zip` → **Extract All...** → a folder of its own
-   (for example `Documents\FL26 Mod Studio`). Don't run it from inside the zip, don't move
-   `FL26ModStudio.exe` out of its folder. Double-click `FL26ModStudio.exe`. If Windows says
-   "Windows protected your PC": **More info** → **Run anyway**.
-2. **Your game folder.** In Mod Studio: **5. Settings** → **Browse...** → the folder with
-   `FL_2027.exe` (not `SiderAddons`) → **Use this folder**. You should see `Found: FL_2027.exe`.
-   The first time it unpacks the game's tables: a minute or two, wait.
-3. **GigaPack.** Don't unzip it. **1. Home** → **Import a world zip** → pick `GigaPack-1.0.zip` →
-   **Install the world**. Had a GigaPack beta in? It asks to replace it: **Yes** (your saves are not
-   touched). Wait for **Ready to play**. No Build needed. If it says **Almost ready**, it lists what
-   to fix. Mod Studio can walk you through this too: **Help** → **Install a Modpack, step by step**.
-4. **Play.** Green **Start the game** in Mod Studio (or FL27's launcher, not `FL_2027.exe`
-   directly) → **Master League** → **New game**. At **Select Team** the new leagues are under their
-   countries.
-
-**Back to the plain game:** **Game** → **Put Sider back as before Mod Studio...** Nothing is deleted.
-Your careers stay with the world they were made in.
-
-**Updating from a GigaPack beta?** Same steps with the new Mod Studio and the new zip, then a new
-Master League.
-
-More detail: [Install a ready pack](../guides/en/install-a-pack.md).
+Everything, step by step, with the most common mistakes, is in one guide:
+**[GigaPack: install it, play it, change it](../guides/en/gigapack.md)**
+([hrvatski](../guides/hr/gigapack.md) · [español](../guides/es/gigapack.md) ·
+[português](../guides/pt/gigapack.md) · [français](../guides/fr/gigapack.md)).
 
 ## What GigaPack can't do (yet)
 

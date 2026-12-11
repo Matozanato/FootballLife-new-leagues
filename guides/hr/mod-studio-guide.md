@@ -2,7 +2,7 @@
 
 > [English](../en/mod-studio-guide.md) · **hrvatski** · [español](../es/mod-studio-guide.md) · [português](../pt/mod-studio-guide.md) · [français](../fr/mod-studio-guide.md)
 
-> **Počinješ s 0.4.0 ili si upravo ažurirao?** [Brzi početak za 0.4.0 (FL26 i FL27)](quick-start-0.4.0.md) · starije: [brzi početak za 0.3.0](quick-start-0.3.0.md).
+> **Počinješ s 0.4.1 ili si upravo ažurirao?** [Brzi početak za 0.4.1 (FL26 i FL27)](quick-start-0.4.1.md). GigaPack: [instaliraj ga, igraj ga, mijenjaj ga](gigapack.md).
 >
 > **Prvi put u Mod Studiju?** Dva vodiča korak po korak, svaki klik redom: [Instaliraj gotov paket](install-a-pack.md)
 > (netko ti je dao svijet, modpack ili `.fl26pack`) · [Napravi svoje lige i pakete](make-your-own-leagues.md)

@@ -6,9 +6,9 @@
 
 | Imaš | Što kliknuti |
 |---|---|
-| `.zip` svijeta (Modpack, Europack, svijet od prijatelja) | **2. Moj svijet** → **+ Dodaj...** → **Odaberi datoteku...** → **Instaliraj svijet**. Nema Builda: svijet je u igri kad piše **Spremno za igru**. Onda pokreni NOVU Master Ligu. [Način A](#način-a-gotov-svijet-jedan-zip) |
+| `.zip` svijeta ([GigaPack](gigapack.md), Modpack, svijet od prijatelja) | **2. Moj svijet** → **+ Dodaj...** → **Odaberi datoteku...** → **Instaliraj svijet**. Nema Builda: svijet je u igri kad piše **Spremno za igru**. Onda pokreni NOVU Master Ligu. [Način A](#način-a-gotov-svijet-jedan-zip) |
 | `.fl26pack` paket liga | **2. Moj svijet** → **+ Dodaj...** → **Odaberi datoteku...** → **Dodaj** → kartica **Gradnja** → **Izgradi i instaliraj**. Onda pokreni NOVU Master Ligu. [Način C](#način-c-paket-liga-fl26pack) |
-| `GigaPack-1.0.zip` (GigaPack, gotov svijet samo za Football Life 2027) | To je zip svijeta: isto kao prvi redak, ili **1. Početna** → **Uvezi zip svijeta** → **Instaliraj svijet**. Ne raspakiravaj ga. Preuzimanja, md5 i svi koraci: [GigaPack](../../docs/gigapack.md) (na engleskom) |
+| `GigaPack-1.0.zip` (GigaPack, gotov svijet samo za Football Life 2027) | To je zip svijeta: isto kao prvi redak, ili **1. Početna** → **Uvezi zip svijeta** → **Instaliraj svijet**. Ne raspakiravaj ga. Preuzimanja, md5, svi koraci i najčešće greške: [vodič za GigaPack](gigapack.md) |
 | ništa, želim sam izabrati lige | [Napravi svoje lige i pakete](make-your-own-leagues.md) |
 
 Prvi put u Mod Studiju? Prvo jednom odradi korake 1 do 3 ispod.
@@ -44,7 +44,7 @@ Pogledaj traku dolje: nema prozora Football Lifea, nema launchera.
 ## Korak 2. Skini Mod Studio
 
 1. Otvori [zadnje izdanje](https://github.com/Matozanato/FootballLife-new-leagues/releases/latest).
-2. Pod **Assets** klikni `FL26ModStudio-<version>.zip` (npr. `FL26ModStudio-0.4.0.zip`).
+2. Pod **Assets** klikni `FL26ModStudio-<version>.zip` (npr. `FL26ModStudio-0.4.1.zip`).
    Isti zip vrijedi za Football Life 2026 i Football Life 2027.
 3. Desni klik na skinuti zip → **Extract All...** → izaberi mapu, npr.
    `Documents\FL26 Mod Studio` → **Extract**.

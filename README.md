@@ -1,27 +1,11 @@
 # FootballLife — new leagues
 
 **New leagues, new clubs and whole new countries in the Master League of Football Life 2026 and
-Football Life 2027**, plus one program, **FL Mod Studio**, to manage everything else you add to the game. No patched
-executable, no repacked CPKs: it all goes in through Sider modules and data files, and comes out
-again.
-
-**What do you have?** A world zip and a league package go in differently:
-
-| You have | What to click in Mod Studio |
-|---|---|
-| a `.zip` world (Modpack, Europack, a friend's world) | **2. My world** → **+ Add...** → **Choose a file...** → **Install the world**. There is no Build: it is in the game when it says **Ready to play**. Then start a NEW Master League. [Step by step](guides/en/install-a-pack.md#way-a-a-ready-world-one-zip) |
-| a `.fl26pack` league package | **2. My world** → **+ Add...** → **Choose a file...** → **Add** → tab **Build** → **Build and install**. Then start a NEW Master League. [Step by step](guides/en/install-a-pack.md#way-c-a-league-package-fl26pack) |
-| nothing, I want to pick leagues myself | [Make your own leagues and packs](guides/en/make-your-own-leagues.md) |
-
-No Mod Studio yet? Start with [Download & start](#download--start).
-
-> [!TIP]
-> **🔥 GigaPack by MatoZanato 1.0 is out (FL27, free):** 317 leagues and 5,239 clubs with their kits,
-> crests, logos and scoreboards, in one zip that Mod Studio installs. No Build needed.
-> **[Download and install GigaPack](docs/gigapack.md)** · [clubs with real kits](docs/gigapack-real-kits-1.0.md)
+Football Life 2027**, plus one program, **FL Mod Studio**, to manage everything else you add to the
+game. No patched executable, no repacked CPKs: it all goes in through Sider modules and data files,
+and comes out again.
 
 [![Join the Discord](https://img.shields.io/badge/Discord-join%20the%20community-5865f2?logo=discord&logoColor=white)](https://discord.gg/StQqtk3G3M) [![YouTube](https://img.shields.io/badge/YouTube-@matozanato-ff0000?logo=youtube&logoColor=white)](https://www.youtube.com/@matozanato)
-
 [![Latest release](https://img.shields.io/github/v/release/Matozanato/FootballLife-new-leagues?display_name=release&label=release&color=2ea44f&logo=github&logoColor=white)](https://github.com/Matozanato/FootballLife-new-leagues/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/Matozanato/FootballLife-new-leagues/total?label=downloads&color=2ea44f&logo=github&logoColor=white)](https://github.com/Matozanato/FootballLife-new-leagues/releases)
 [![License: FL Mod Studio License](https://img.shields.io/badge/license-FL%20Mod%20Studio%20License-blue)](LICENSE)
@@ -29,10 +13,16 @@ No Mod Studio yet? Start with [Download & start](#download--start).
 ![Languages](https://img.shields.io/badge/languages-EN%20%C2%B7%20HR%20%C2%B7%20ES%20%C2%B7%20PT%20%C2%B7%20FR-6f42c1)
 ![Game: Football Life 2026 and 2027](https://img.shields.io/badge/game-Football%20Life%202026%20%C2%B7%202027-c0392b)
 
-**Contents:** [Download & start](#download--start) · [GigaPack](docs/gigapack.md) · [What's new](#whats-new) ·
-[What it does](#what-it-does) · [Guides](#guides) · [Ready packs and real clubs](#ready-packs-and-real-clubs) ·
-[Help and bug reports](#help-and-bug-reports) · [Supporters](#supporters) · [Credits](#credits) ·
-[For modders and developers](#for-modders-and-developers) · [License](#license)
+> [!TIP]
+> **🔥 GigaPack by MatoZanato 1.0 is out (FL27, free):** 317 leagues and 5,239 clubs with their kits,
+> crests, logos and scoreboards, in one zip that Mod Studio installs. No Build needed.
+> **[GigaPack guide: install it, play it, change it](guides/en/gigapack.md)** · [hrvatski](guides/hr/gigapack.md) ·
+> [español](guides/es/gigapack.md) · [português](guides/pt/gigapack.md) · [français](guides/fr/gigapack.md)
+> <br>More: [clubs with real kits](docs/gigapack-real-kits-1.0.md) · [limits, known issues and credits](docs/gigapack.md)
+
+**Contents:** [Download & start](#download--start) · [What's new](#whats-new) · [What it does](#what-it-does) ·
+[Guides](#guides) · [Help and bug reports](#help-and-bug-reports) · [Supporters](#supporters) ·
+[Credits](#credits) · [For modders and developers](#for-modders-and-developers) · [License](#license)
 
 ## Download & start
 
@@ -48,12 +38,18 @@ with both.
    **More info** → **Run anyway**.
 4. **5. Settings** → **Browse...** → pick the folder that holds `FL_2026.exe` (FL26) or `FL_2027.exe`
    (FL27) → **Use this folder**.
-5. Follow a guide: **[install a ready pack](guides/en/install-a-pack.md)** (you were given a world,
-   a Modpack or a `.fl26pack`) or **[make your own leagues and packs](guides/en/make-your-own-leagues.md)**.
+5. Then it depends on what you have:
 
-Mod Studio tells you when a new version is out and installs it (**Help → Check for updates**); your
-settings and recipes stay. The first start shows a quick tour of the window; **Help → Quick tour**
-shows it again.
+| You have | What to click in Mod Studio |
+|---|---|
+| a `.zip` world ([GigaPack](guides/en/gigapack.md), Modpack, a friend's world) | **2. My world** → **+ Add...** → **Choose a file...** → **Install the world**. There is no Build: it is in the game when it says **Ready to play**. Then start a NEW Master League. [Step by step](guides/en/install-a-pack.md#way-a-a-ready-world-one-zip) |
+| a `.fl26pack` league package | **2. My world** → **+ Add...** → **Choose a file...** → **Add** → tab **Build** → **Build and install**. Then start a NEW Master League. [Step by step](guides/en/install-a-pack.md#way-c-a-league-package-fl26pack) |
+| the **NewLife Database** (real clubs and players) | A separate download on the **#newlife** channel of our [Discord](https://discord.gg/StQqtk3G3M), one part per continent. Put the parts in one folder, do not unzip them, and follow [Make your own leagues and packs](guides/en/make-your-own-leagues.md). |
+| nothing, I want to pick leagues myself | [Make your own leagues and packs](guides/en/make-your-own-leagues.md) |
+
+Mod Studio shows the same steps itself: **Help → Install a Modpack, step by step**. The first start
+shows a quick tour of the window (**Help → Quick tour** shows it again). It tells you when a new
+version is out and installs it (**Help → Check for updates**); your settings and recipes stay.
 
 > [!NOTE]
 > This is a **beta**: something can break. Read [what works and what does not](docs/known-issues.md)
@@ -103,40 +99,18 @@ the bottom of this page.
 
 ## Guides
 
-**Just updated to 0.4.0, or want GigaPack?** [Quick start for 0.4.0](guides/en/quick-start-0.4.0.md)
-([hrvatski](guides/hr/quick-start-0.4.0.md) · [español](guides/es/quick-start-0.4.0.md) ·
-[português](guides/pt/quick-start-0.4.0.md) · [français](guides/fr/quick-start-0.4.0.md)): before you update,
-the update, GigaPack, and where the new things are. Older: [quick start for 0.3.0](guides/en/quick-start-0.3.0.md)
-(update from 0.2.5.1, FL26 or FL27, NewLife 1.6b4).
+Step by step, every click in order, in five languages:
 
-Step by step, every click in order:
-
-| Language | Install a ready pack | Make your own leagues and packs | Every page of Mod Studio |
-|---|---|---|---|
-| English | [Install a ready pack](guides/en/install-a-pack.md) | [Make your own leagues and packs](guides/en/make-your-own-leagues.md) | [Mod Studio guide](guides/en/mod-studio-guide.md) |
-| Hrvatski | [Instaliraj gotov paket](guides/hr/install-a-pack.md) | [Napravi svoje lige i pakete](guides/hr/make-your-own-leagues.md) | [Upute za Mod Studio](guides/hr/mod-studio-guide.md) |
-| Español | [Instalar un paquete listo](guides/es/install-a-pack.md) | [Crear tus propias ligas y paquetes](guides/es/make-your-own-leagues.md) | [Guía de Mod Studio](guides/es/mod-studio-guide.md) |
-| Português (Brasil) | [Instalar um pacote pronto](guides/pt/install-a-pack.md) | [Criar suas próprias ligas e pacotes](guides/pt/make-your-own-leagues.md) | [Guia do Mod Studio](guides/pt/mod-studio-guide.md) |
-| Français | [Installer un pack prêt](guides/fr/install-a-pack.md) | [Créer vos propres ligues et packs](guides/fr/make-your-own-leagues.md) | [Guide de Mod Studio](guides/fr/mod-studio-guide.md) |
+| Guide | Read it in |
+|---|---|
+| **GigaPack** (FL27): install it, play it, change it, the most common mistakes | [English](guides/en/gigapack.md) · [hrvatski](guides/hr/gigapack.md) · [español](guides/es/gigapack.md) · [português](guides/pt/gigapack.md) · [français](guides/fr/gigapack.md) |
+| **Install a ready pack**: a world zip, a Modpack or a `.fl26pack` | [English](guides/en/install-a-pack.md) · [hrvatski](guides/hr/install-a-pack.md) · [español](guides/es/install-a-pack.md) · [português](guides/pt/install-a-pack.md) · [français](guides/fr/install-a-pack.md) |
+| **Make your own leagues and packs** | [English](guides/en/make-your-own-leagues.md) · [hrvatski](guides/hr/make-your-own-leagues.md) · [español](guides/es/make-your-own-leagues.md) · [português](guides/pt/make-your-own-leagues.md) · [français](guides/fr/make-your-own-leagues.md) |
+| **Mod Studio guide**: every page and option | [English](guides/en/mod-studio-guide.md) · [hrvatski](guides/hr/mod-studio-guide.md) · [español](guides/es/mod-studio-guide.md) · [português](guides/pt/mod-studio-guide.md) · [français](guides/fr/mod-studio-guide.md) |
+| **Quick start for 0.4.1**: before you update, the update, where the new things are | [English](guides/en/quick-start-0.4.1.md) · [hrvatski](guides/hr/quick-start-0.4.1.md) · [español](guides/es/quick-start-0.4.1.md) · [português](guides/pt/quick-start-0.4.1.md) · [français](guides/fr/quick-start-0.4.1.md) |
 
 In English: [questions (FAQ)](docs/faq.md) · [known issues](docs/known-issues.md) ·
 [changelog](docs/changelog/README.md) · [all the documentation](docs/README.md)
-
-## Ready packs and real clubs
-
-- **GigaPack by MatoZanato 1.0** (FL27): our biggest ready world, 317 leagues and 5,239 clubs.
-  Download, install steps, limits and credits: **[GigaPack](docs/gigapack.md)**.
-- **A ready world or Modpack** (one `.zip`): **2. My world** → **+ Add...** → **Choose a file...** →
-  the zip → **Install the world**. Nothing to build. Mod Studio walks you through it in
-  **Help → Install a Modpack, step by step**; the whole route is in
-  [Install a ready pack](guides/en/install-a-pack.md).
-- **A league package** (`.fl26pack`): a modder makes a league once (clubs, names, crests, logos,
-  squads, faces) and anybody adds it to their own game: **2. My world** → **+ Add...** → the
-  `.fl26pack` → **Add**, then **Build and install** on the **Build** tab. Same guide.
-- **The NewLife Database** (real clubs and players): a separate download on the **#newlife**
-  channel of our [Discord](https://discord.gg/StQqtk3G3M), one part per continent. Put the parts
-  in one folder, do not unzip them, and follow
-  [Make your own leagues and packs](guides/en/make-your-own-leagues.md).
 
 ## Help and bug reports
 

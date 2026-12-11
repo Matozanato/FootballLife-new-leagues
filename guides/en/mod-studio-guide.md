@@ -22,7 +22,7 @@ The competition list has the standard **Name**, **Logo**, **Dark Mode Logo** and
 
 > **English** · [hrvatski](../hr/mod-studio-guide.md) · [español](../es/mod-studio-guide.md) · [português](../pt/mod-studio-guide.md) · [français](../fr/mod-studio-guide.md)
 
-> **New in 0.4.0 or just updated?** [Quick start for 0.4.0 (FL26 and FL27)](quick-start-0.4.0.md) · older: [quick start for 0.3.0](quick-start-0.3.0.md).
+> **New in 0.4.1 or just updated?** [Quick start for 0.4.1 (FL26 and FL27)](quick-start-0.4.1.md). GigaPack: [install it, play it, change it](gigapack.md).
 >
 > **New to Mod Studio?** Two step-by-step guides, every click in order: [Install a ready pack](install-a-pack.md)
 > (someone gave you a world, a modpack or a `.fl26pack`) · [Make your own leagues and packs](make-your-own-leagues.md)
@@ -431,6 +431,11 @@ work on the tabs of **2. My world**.
 
 ### Add, edit, and remove leagues
 
+> **Next version, not in 0.4.1.** The league editor below (sections on the left, **Remove leagues**) comes with the next
+> version of Mod Studio. In 0.4.1, **Add league** and **Edit league...** open one form with all the
+> fields, and to remove several leagues at once you open **More → World name and file...**, pick
+> them with Ctrl+click, Shift+click or Ctrl+A, then **Remove** or the Delete key.
+
 **Remove** on a selected custom league removes that league and its clubs.
 Use **Remove leagues** beside **Add league** to remove several at once.
 Search by country or league name, select individual leagues or a whole continent,
@@ -502,6 +507,11 @@ order changed since: Build again to see where it goes. A drag on the **Leagues**
 **Cups of the game's countries** (My world → Cups → Game Countries): a league cup -- the Carabao Cup, say -- for leagues of the game. Tick **League cup** next to a league: it and the league below it, up to 44 clubs, one match a round from late August to the final in mid-March, drawn at random, the league's own clubs with the byes into the second round (the same cup as a new league's), on days the game's league and cup calendar leaves free. **Super cup**, the champion against the cup winner, only where the game has none (Brazil, Chile, Scotland, Greece, the USA). It is a one-match super cup of two clubs. It is played in late July; in a February-to-December country (the Supercopa de Chile, the Supercopa Rei) it is played at the end of January, between the champion and the cup winner of the season just ended. When there is no cup winner yet (a new career's first summer), or the champion won the cup as well, the league's runner-up plays. Empty name: the league's name and *League Cup* / *Super Cup*. **Logo** next to each name: a picture for that cup; none, an emblem with the cup's initials. Changes here need **Install the modules** (or Build and install), a new Build and a new career.
 
 ### Continental qualification
+
+> **Next version, not in 0.4.1.** **Edit league... → Continental qualification**, **Confederation logos** and
+> **In-game league navigation** below come with the next version. In 0.4.1 a top division's
+> European places are on **Edit league... → Europe** (the **Top flight** button fills the usual
+> three), and the qualification of each confederation on **Cups → Continental**.
 
 Open **Cups > Continental > Qualification** to edit league positions and
 eligible domestic cup-winner places for original and custom leagues.
@@ -1196,7 +1206,7 @@ window without them) and **Open the program's settings folder**.
 | The goalkeeper is the captain of every new club | The world was built before 0.2.4: Build it again and start a new career. |
 | The crest on the shorts of a drawn kit stands sideways | The kit was drawn before 0.2.4. Delete the `kitmaker.txt` files in `SiderAddons\content\kit-server\<your world>` and press **Build and install** again: the kits are drawn again with the crest the right way. |
 | Club names are the game's | An Edit file overrides them (section 8). |
-| *your leagues send nobody to Europe* | Leagues → pick the top division → **Edit league...** → **Continental qualification** (use **Preset** for supported standard places), then Build again. |
+| *your leagues send nobody to Europe* | Leagues → pick the top division → **Edit league...** → **Continental qualification** (use **Preset** for supported standard places), then Build again. In 0.4.1: **Edit league...** → Europe (the **Top flight** button fills the usual three). |
 | *the Conference League is on, but its tables are missing* | Build the world again: it was built before the option, or with it off. |
 | The Build steps are greyed out | A ready world from a zip is in the game. **Activate** your own world first, or **Make it editable...** (section 8.2). |
 | A face does not show | The folder must hold `#Win\face.fpk`; Build again after choosing it. |

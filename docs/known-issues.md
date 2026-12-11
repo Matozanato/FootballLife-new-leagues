@@ -25,8 +25,25 @@ Viewer can be matched against them: the offset is the address minus `0x140000000
 - Players editor: the Choose/Clear buttons can sit below the screen at 1920x1080; scroll down.
 - GigaPack 1.0 (the world, not Mod Studio): 26 Belarusian kits have no numbers; the AFC Champions
   League has no J1, Saudi or Chinese clubs.
+- Hrvatski, Cups > International: after *Add Club World Cup* the Intercontinental Cup shows its
+  English name until Discard.
 - Not tried in the game by us: the CONMEBOL countries' rules (they need a league package that asks
   for them) and the Central American and Caribbean Cups.
+
+## Open in Mod Studio 0.4.1 (2026-11-28)
+
+What the 0.4.1 release lists as known. Everything under 0.4.0 below still applies too. Fixed in
+0.5.0: renaming a club that a group's zone border names, and the ML Players crash in a new Master
+League.
+
+- **Removing a league whose play-off partner stays** (for example one of two groups): the Build
+  page shows "1 problem". Go there and remove or edit that league too, then Build.
+- **Restore points: putting back a very big world leaves the window still for about 3-4 minutes.**
+  Wait, it finishes.
+- **Remove the mod on a world you made editable:** the counter stays at 0 for about 3 minutes
+  first.
+- **Cups page with a very big world:** opening it can take up to about a second.
+- **Windows Defender scanning the game folder makes Build slower.**
 
 ## Open in Mod Studio 0.4.0 (2026-11-21)
 

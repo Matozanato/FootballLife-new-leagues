@@ -6,9 +6,9 @@
 
 | Você tem | O que clicar |
 |---|---|
-| um mundo em `.zip` (Modpack, Europack, o mundo de um amigo) | **2. Meu mundo** → **+ Adicionar...** → **Escolher um arquivo...** → **Instalar o mundo**. Não tem Build: ele está no jogo quando aparece **Pronto para jogar**. Depois comece uma Master League NOVA. [Caminho A](#caminho-a-um-mundo-pronto-um-zip) |
+| um mundo em `.zip` ([GigaPack](gigapack.md), Modpack, o mundo de um amigo) | **2. Meu mundo** → **+ Adicionar...** → **Escolher um arquivo...** → **Instalar o mundo**. Não tem Build: ele está no jogo quando aparece **Pronto para jogar**. Depois comece uma Master League NOVA. [Caminho A](#caminho-a-um-mundo-pronto-um-zip) |
 | um pacote de liga `.fl26pack` | **2. Meu mundo** → **+ Adicionar...** → **Escolher um arquivo...** → **Adicionar** → aba **Construção** → **Construir e instalar**. Depois comece uma Master League NOVA. [Caminho C](#caminho-c-um-pacote-de-liga-fl26pack) |
-| `GigaPack-1.0.zip` (GigaPack, um mundo pronto só para o Football Life 2027) | É um zip de mundo: o mesmo que a primeira linha, ou **1. Início** → **Importar um zip de mundo** → **Instalar o mundo**. Não descompacte. Downloads, md5 e todos os passos: [GigaPack](../../docs/gigapack.md) (em inglês) |
+| `GigaPack-1.0.zip` (GigaPack, um mundo pronto só para o Football Life 2027) | É um zip de mundo: o mesmo que a primeira linha, ou **1. Início** → **Importar um zip de mundo** → **Instalar o mundo**. Não descompacte. Downloads, md5, todos os passos e os erros mais comuns: [guia do GigaPack](gigapack.md) |
 | nada, quero escolher as ligas eu mesmo | [Criar suas próprias ligas e pacotes](make-your-own-leagues.md) |
 
 Primeira vez no Mod Studio? Faça antes os passos 1 a 3 abaixo, uma vez só.
@@ -45,7 +45,7 @@ quando o jogo inicia. Olhe a barra de tarefas: nenhuma janela do Football Life, 
 ## Passo 2. Baixe o Mod Studio
 
 1. Abra a [versão mais recente](https://github.com/Matozanato/FootballLife-new-leagues/releases/latest).
-2. Em **Assets**, clique em `FL26ModStudio-<version>.zip` (por exemplo `FL26ModStudio-0.4.0.zip`).
+2. Em **Assets**, clique em `FL26ModStudio-<version>.zip` (por exemplo `FL26ModStudio-0.4.1.zip`).
    É o mesmo download para Football Life 2026 e Football Life 2027.
 3. Clique com o botão direito no zip baixado → **Extrair Tudo...** → escolha uma pasta, por
    exemplo `Documents\FL26 Mod Studio` → **Extrair**.

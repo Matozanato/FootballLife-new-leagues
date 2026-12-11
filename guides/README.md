@@ -1,8 +1,11 @@
 # FL Mod Studio guides
 
-**Just updated to 0.4.0, or want GigaPack?** [Quick start for 0.4.0](en/quick-start-0.4.0.md)
-([hrvatski](hr/quick-start-0.4.0.md) · [español](es/quick-start-0.4.0.md) · [português](pt/quick-start-0.4.0.md) ·
-[français](fr/quick-start-0.4.0.md)). Older: [quick start for 0.3.0](en/quick-start-0.3.0.md).
+**Want GigaPack?** [GigaPack: install it, play it, change it](en/gigapack.md)
+([hrvatski](hr/gigapack.md) · [español](es/gigapack.md) · [português](pt/gigapack.md) · [français](fr/gigapack.md)).
+
+**Just updated to 0.4.1?** [Quick start for 0.4.1](en/quick-start-0.4.1.md)
+([hrvatski](hr/quick-start-0.4.1.md) · [español](es/quick-start-0.4.1.md) · [português](pt/quick-start-0.4.1.md) ·
+[français](fr/quick-start-0.4.1.md)).
 
 **Which guide?** Someone gave you a world, a modpack or a `.fl26pack` file: **Install a ready
 pack**. You want to pick real leagues from the NewLife Database or make your own, and share
