@@ -94,7 +94,7 @@ LEAGUES = [
 MIN_CLUBS, MAX_CLUBS = 8, 28
 SQUAD_MIN, SQUAD_MAX = 20, 30
 SLOT_FIRST, SLOT_END = 2225, 3200
-CID_FIRST, CID_END = 256, 4090
+CID_FIRST, CID_END = 256, 6000
 RID_FIRST = 2423
 T_COACH, T_ID, T_STAFF, T_ES, T_EN, T_ABBR = 0x00, 0x08, 0x0C, 0x9E, 0x170, 0x372
 NAME_LEN = 70
@@ -369,9 +369,9 @@ def main():
 
         nations = {E.getf(player[o:o + E.P_REC], "Nationality") for o in range(0, len(player), E.P_REC)}
         clubs, squads, crests = {}, collections.defaultdict(list), {}
-        pool_clubs, pool_squads, _c = read_newlife(a.newlife)
+        pool_clubs, pool_squads, pool_crests = read_newlife(a.newlife)
         jobs = G.build_custom(spec, lines, pool_clubs, pool_squads, level, parent_of, members_of, crest_of,
-                              clubs, squads, crests, nations)
+                              clubs, squads, crests, nations, pool_crests)
     if a.slice:
         lo, hi = (int(x) if x else None for x in a.slice.split(":"))
         jobs = jobs[lo:hi]

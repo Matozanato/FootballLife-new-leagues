@@ -1,0 +1,1801 @@
+{
+ "country": 236,
+ "leagues": [
+  {
+   "title": "Primera Galicia",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "CD Carballo",
+    "CD Betanzos",
+    "CD Noia",
+    "CD Cambados",
+    "CD Lalín",
+    "CD Verín",
+    "CD O Barco",
+    "CD Xinzo",
+    "CD Sarria",
+    "CD Chantada",
+    "CD Ordes",
+    "CD Burela"
+   ]
+  },
+  {
+   "title": "Segunda Galicia",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "UD Cambados",
+    "UD Lalín",
+    "UD Verín",
+    "UD O Barco",
+    "UD Xinzo",
+    "UD Sarria",
+    "UD Chantada",
+    "UD Ordes",
+    "UD Burela",
+    "UD Padrón",
+    "UD Monforte",
+    "UD Viveiro"
+   ]
+  },
+  {
+   "title": "Tercera Galicia",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "Atlético O Barco",
+    "Atlético Xinzo",
+    "Atlético Sarria",
+    "Atlético Chantada",
+    "Atlético Ordes",
+    "Atlético Burela",
+    "Atlético Padrón",
+    "Atlético Monforte",
+    "Atlético Viveiro",
+    "Atlético Ribadeo",
+    "Atlético Carballo",
+    "Atlético Betanzos"
+   ]
+  },
+  {
+   "title": "Cuarta Galicia",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "CF Chantada",
+    "CF Ordes",
+    "CF Burela",
+    "CF Padrón",
+    "CF Monforte",
+    "CF Viveiro",
+    "CF Ribadeo",
+    "CF Carballo",
+    "CF Betanzos",
+    "CF Noia",
+    "CF Cambados",
+    "CF Lalín"
+   ]
+  },
+  {
+   "title": "Primera Asturias",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "CD Tineo",
+    "CD Pravia",
+    "CD Grado",
+    "CD Luarca",
+    "CD Villaviciosa",
+    "CD Pola de Siero",
+    "CD Mieres",
+    "CD Laviana",
+    "CD Cangas del Narcea",
+    "CD Salas",
+    "CD Noreña",
+    "CD Candás"
+   ]
+  },
+  {
+   "title": "Segunda Asturias",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "UD Luarca",
+    "UD Villaviciosa",
+    "UD Pola de Siero",
+    "UD Mieres",
+    "UD Laviana",
+    "UD Cangas del Narcea",
+    "UD Salas",
+    "UD Noreña",
+    "UD Candás",
+    "UD Ribadesella",
+    "UD Llanes",
+    "UD Cangas de Onís"
+   ]
+  },
+  {
+   "title": "Tercera Asturias",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "Atlético Mieres",
+    "Atlético Laviana",
+    "Atlético Cangas del Narcea",
+    "Atlético Salas",
+    "Atlético Noreña",
+    "Atlético Candás",
+    "Atlético Ribadesella",
+    "Atlético Llanes",
+    "Atlético Cangas de Onís",
+    "Atlético Navia",
+    "Atlético Tineo",
+    "Atlético Pravia"
+   ]
+  },
+  {
+   "title": "Cuarta Asturias",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "CF Salas",
+    "CF Noreña",
+    "CF Candás",
+    "CF Ribadesella",
+    "CF Llanes",
+    "CF Cangas de Onís",
+    "CF Navia",
+    "CF Tineo",
+    "CF Pravia",
+    "CF Grado",
+    "CF Luarca",
+    "CF Villaviciosa"
+   ]
+  },
+  {
+   "title": "Preferente Cantabria",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "nl:103147",
+    "nl:103801",
+    "nl:105313",
+    "nl:107763",
+    "nl:107860",
+    "nl:108817",
+    "SD Reinosa",
+    "SD Castro Urdiales",
+    "SD Laredo",
+    "SD Santoña",
+    "SD Colindres",
+    "SD Ampuero"
+   ]
+  },
+  {
+   "title": "Primera Cantabria",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "CD Santoña",
+    "CD Colindres",
+    "CD Ampuero",
+    "CD Cabezón de la Sal",
+    "CD Suances",
+    "CD Comillas",
+    "CD Ramales",
+    "CD Potes",
+    "CD Sarón",
+    "CD Renedo",
+    "CD Solares",
+    "CD Noja"
+   ]
+  },
+  {
+   "title": "Segunda Cantabria",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "UD Cabezón de la Sal",
+    "UD Suances",
+    "UD Comillas",
+    "UD Ramales",
+    "UD Potes",
+    "UD Sarón",
+    "UD Renedo",
+    "UD Solares",
+    "UD Noja",
+    "UD Liérganes",
+    "UD Reinosa",
+    "UD Castro Urdiales"
+   ]
+  },
+  {
+   "title": "Tercera Cantabria",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "Atlético Ramales",
+    "Atlético Potes",
+    "Atlético Sarón",
+    "Atlético Renedo",
+    "Atlético Solares",
+    "Atlético Noja",
+    "Atlético Liérganes",
+    "Atlético Reinosa",
+    "Atlético Castro Urdiales",
+    "Atlético Laredo",
+    "Atlético Santoña",
+    "Atlético Colindres"
+   ]
+  },
+  {
+   "title": "Cuarta Cantabria",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "CF Renedo",
+    "CF Solares",
+    "CF Noja",
+    "CF Liérganes",
+    "CF Reinosa",
+    "CF Castro Urdiales",
+    "CF Laredo",
+    "CF Santoña",
+    "CF Colindres",
+    "CF Ampuero",
+    "CF Cabezón de la Sal",
+    "CF Suances"
+   ]
+  },
+  {
+   "title": "Primera País Vasco",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "nl:103400",
+    "nl:107861",
+    "CD Amorebieta",
+    "CD Tolosa",
+    "CD Zarautz",
+    "CD Azpeitia",
+    "CD Hernani",
+    "CD Llodio",
+    "CD Amurrio",
+    "CD Ondarroa",
+    "CD Lekeitio",
+    "CD Mungia"
+   ]
+  },
+  {
+   "title": "Segunda País Vasco",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "UD Azpeitia",
+    "UD Hernani",
+    "UD Llodio",
+    "UD Amurrio",
+    "UD Ondarroa",
+    "UD Lekeitio",
+    "UD Mungia",
+    "UD Balmaseda",
+    "UD Oñati",
+    "UD Beasain",
+    "UD Durango",
+    "UD Bermeo"
+   ]
+  },
+  {
+   "title": "Tercera País Vasco",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "Atlético Amurrio",
+    "Atlético Ondarroa",
+    "Atlético Lekeitio",
+    "Atlético Mungia",
+    "Atlético Balmaseda",
+    "Atlético Oñati",
+    "Atlético Beasain",
+    "Atlético Durango",
+    "Atlético Bermeo",
+    "Atlético Gernika",
+    "Atlético Amorebieta",
+    "Atlético Tolosa"
+   ]
+  },
+  {
+   "title": "Cuarta País Vasco",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "CF Mungia",
+    "CF Balmaseda",
+    "CF Oñati",
+    "CF Beasain",
+    "CF Durango",
+    "CF Bermeo",
+    "CF Gernika",
+    "CF Amorebieta",
+    "CF Tolosa",
+    "CF Zarautz",
+    "CF Azpeitia",
+    "CF Hernani"
+   ]
+  },
+  {
+   "title": "Primera Cataluña",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "nl:103805",
+    "nl:105334",
+    "nl:105409",
+    "nl:105411",
+    "nl:107551",
+    "nl:107581",
+    "nl:107610",
+    "nl:107700",
+    "nl:107704",
+    "nl:108198",
+    "CD Banyoles",
+    "CD Olot"
+   ]
+  },
+  {
+   "title": "Segunda Cataluña",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "UD Berga",
+    "UD Ripoll",
+    "UD Valls",
+    "UD Amposta",
+    "UD Tortosa",
+    "UD Solsona",
+    "UD Balaguer",
+    "UD Calella",
+    "UD Blanes",
+    "UD Palafrugell",
+    "UD Vic",
+    "UD Manlleu"
+   ]
+  },
+  {
+   "title": "Tercera Cataluña",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "Atlético Amposta",
+    "Atlético Tortosa",
+    "Atlético Solsona",
+    "Atlético Balaguer",
+    "Atlético Calella",
+    "Atlético Blanes",
+    "Atlético Palafrugell",
+    "Atlético Vic",
+    "Atlético Manlleu",
+    "Atlético Igualada",
+    "Atlético Banyoles",
+    "Atlético Olot"
+   ]
+  },
+  {
+   "title": "Cuarta Cataluña",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "CF Balaguer",
+    "CF Calella",
+    "CF Blanes",
+    "CF Palafrugell",
+    "CF Vic",
+    "CF Manlleu",
+    "CF Igualada",
+    "CF Banyoles",
+    "CF Olot",
+    "CF Tàrrega",
+    "CF Berga",
+    "CF Ripoll"
+   ]
+  },
+  {
+   "title": "Primera Comunidad Valenciana",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "nl:103385",
+    "nl:107635",
+    "nl:107646",
+    "nl:107791",
+    "nl:107804",
+    "nl:107817",
+    "nl:108716",
+    "CD Gandia",
+    "CD Dénia",
+    "CD Vinaròs",
+    "CD Benicarló",
+    "CD Requena"
+   ]
+  },
+  {
+   "title": "Segunda Comunidad Valenciana",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "nl:101936",
+    "nl:102291",
+    "nl:102912",
+    "nl:105392",
+    "nl:107655",
+    "nl:107723",
+    "nl:107738",
+    "nl:107867",
+    "nl:108207",
+    "nl:108806",
+    "nl:108828",
+    "nl:109020"
+   ]
+  },
+  {
+   "title": "Tercera Comunidad Valenciana",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "Atlético Villena",
+    "Atlético Elda",
+    "Atlético Novelda",
+    "Atlético Crevillent",
+    "Atlético Sueca",
+    "Atlético Alzira",
+    "Atlético Burriana",
+    "Atlético Alcoy",
+    "Atlético Ontinyent",
+    "Atlético Xàtiva",
+    "Atlético Gandia",
+    "Atlético Dénia"
+   ]
+  },
+  {
+   "title": "Cuarta Comunidad Valenciana",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "CF Crevillent",
+    "CF Sueca",
+    "CF Alzira",
+    "CF Burriana",
+    "CF Alcoy",
+    "CF Ontinyent",
+    "CF Xàtiva",
+    "CF Gandia",
+    "CF Dénia",
+    "CF Vinaròs",
+    "CF Benicarló",
+    "CF Requena"
+   ]
+  },
+  {
+   "title": "Primera Madrid",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "CD Collado Villalba",
+    "CD Torrelodones",
+    "CD Navalcarnero",
+    "CD Valdemoro",
+    "CD Pinto",
+    "CD Galapagar",
+    "CD Colmenar Viejo",
+    "CD Tres Cantos",
+    "CD San Martín de la Vega",
+    "CD Chinchón",
+    "CD Villaviciosa de Odón",
+    "CD Moralzarzal"
+   ]
+  },
+  {
+   "title": "Segunda Madrid",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "UD Valdemoro",
+    "UD Pinto",
+    "UD Galapagar",
+    "UD Colmenar Viejo",
+    "UD Tres Cantos",
+    "UD San Martín de la Vega",
+    "UD Chinchón",
+    "UD Villaviciosa de Odón",
+    "UD Moralzarzal",
+    "UD Guadarrama",
+    "UD Aranjuez",
+    "UD Alcalá"
+   ]
+  },
+  {
+   "title": "Tercera Madrid",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "Atlético Colmenar Viejo",
+    "Atlético Tres Cantos",
+    "Atlético San Martín de la Vega",
+    "Atlético Chinchón",
+    "Atlético Villaviciosa de Odón",
+    "Atlético Moralzarzal",
+    "Atlético Guadarrama",
+    "Atlético Aranjuez",
+    "Atlético Alcalá",
+    "Atlético Arganda",
+    "Atlético Collado Villalba",
+    "Atlético Torrelodones"
+   ]
+  },
+  {
+   "title": "Cuarta Madrid",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "CF Chinchón",
+    "CF Villaviciosa de Odón",
+    "CF Moralzarzal",
+    "CF Guadarrama",
+    "CF Aranjuez",
+    "CF Alcalá",
+    "CF Arganda",
+    "CF Collado Villalba",
+    "CF Torrelodones",
+    "CF Navalcarnero",
+    "CF Valdemoro",
+    "CF Pinto"
+   ]
+  },
+  {
+   "title": "Preferente Castilla y León",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "nl:102297",
+    "nl:103395",
+    "nl:107552",
+    "nl:107589",
+    "nl:107591",
+    "nl:107696",
+    "nl:107697",
+    "nl:107777",
+    "nl:107851",
+    "nl:108793",
+    "nl:108831",
+    "nl:108832"
+   ]
+  },
+  {
+   "title": "Primera Castilla y León",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "CD Toro",
+    "CD Medina del Campo",
+    "CD Aranda de Duero",
+    "CD Briviesca",
+    "CD Béjar",
+    "CD Ciudad Rodrigo",
+    "CD Arévalo",
+    "CD Cuéllar",
+    "CD El Espinar",
+    "CD Villablino",
+    "CD Bembibre",
+    "CD Almazán"
+   ]
+  },
+  {
+   "title": "Segunda Castilla y León",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "UD Briviesca",
+    "UD Béjar",
+    "UD Ciudad Rodrigo",
+    "UD Arévalo",
+    "UD Cuéllar",
+    "UD El Espinar",
+    "UD Villablino",
+    "UD Bembibre",
+    "UD Almazán",
+    "UD Tordesillas",
+    "UD Astorga",
+    "UD La Bañeza"
+   ]
+  },
+  {
+   "title": "Tercera Castilla y León",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "Atlético Arévalo",
+    "Atlético Cuéllar",
+    "Atlético El Espinar",
+    "Atlético Villablino",
+    "Atlético Bembibre",
+    "Atlético Almazán",
+    "Atlético Tordesillas",
+    "Atlético Astorga",
+    "Atlético La Bañeza",
+    "Atlético Benavente",
+    "Atlético Toro",
+    "Atlético Medina del Campo"
+   ]
+  },
+  {
+   "title": "Cuarta Castilla y León",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "CF Villablino",
+    "CF Bembibre",
+    "CF Almazán",
+    "CF Tordesillas",
+    "CF Astorga",
+    "CF La Bañeza",
+    "CF Benavente",
+    "CF Toro",
+    "CF Medina del Campo",
+    "CF Aranda de Duero",
+    "CF Briviesca",
+    "CF Béjar"
+   ]
+  },
+  {
+   "title": "Primera Andalucía oriental",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "nl:103085",
+    "nl:107583",
+    "nl:107584",
+    "nl:107585",
+    "nl:107587",
+    "nl:107676",
+    "nl:107719",
+    "nl:107756",
+    "nl:108208",
+    "nl:108237",
+    "nl:108850",
+    "nl:108854"
+   ]
+  },
+  {
+   "title": "Segunda Andalucía oriental",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "UD Vélez-Málaga",
+    "UD Úbeda",
+    "UD Baeza",
+    "UD Andújar",
+    "UD Alcalá la Real",
+    "UD Huércal-Overa",
+    "UD Vera",
+    "UD Roquetas",
+    "UD Adra",
+    "UD Coín",
+    "UD Motril",
+    "UD Baza"
+   ]
+  },
+  {
+   "title": "Tercera Andalucía oriental",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "Atlético Andújar",
+    "Atlético Alcalá la Real",
+    "Atlético Huércal-Overa",
+    "Atlético Vera",
+    "Atlético Roquetas",
+    "Atlético Adra",
+    "Atlético Coín",
+    "Atlético Motril",
+    "Atlético Baza",
+    "Atlético Almuñécar",
+    "Atlético Órgiva",
+    "Atlético Ronda"
+   ]
+  },
+  {
+   "title": "Cuarta Andalucía oriental",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "CF Vera",
+    "CF Roquetas",
+    "CF Adra",
+    "CF Coín",
+    "CF Motril",
+    "CF Baza",
+    "CF Almuñécar",
+    "CF Órgiva",
+    "CF Ronda",
+    "CF Nerja",
+    "CF Vélez-Málaga",
+    "CF Úbeda"
+   ]
+  },
+  {
+   "title": "Primera Andalucía occidental",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "nl:105406",
+    "nl:105415",
+    "nl:107580",
+    "nl:107705",
+    "nl:107711",
+    "nl:107712",
+    "nl:107779",
+    "nl:108836",
+    "nl:108843",
+    "nl:108844",
+    "nl:108845",
+    "nl:108846"
+   ]
+  },
+  {
+   "title": "Segunda Andalucía occidental",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "UD Lucena",
+    "UD Priego",
+    "UD Puente Genil",
+    "UD Cabra",
+    "UD Ayamonte",
+    "UD Lepe",
+    "UD Moguer",
+    "UD Sanlúcar",
+    "UD Barbate",
+    "UD Chiclana",
+    "UD Écija",
+    "UD Carmona"
+   ]
+  },
+  {
+   "title": "Tercera Andalucía occidental",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "Atlético Cabra",
+    "Atlético Ayamonte",
+    "Atlético Lepe",
+    "Atlético Moguer",
+    "Atlético Sanlúcar",
+    "Atlético Barbate",
+    "Atlético Chiclana",
+    "Atlético Écija",
+    "Atlético Carmona",
+    "Atlético Osuna",
+    "Atlético Utrera",
+    "Atlético Marchena"
+   ]
+  },
+  {
+   "title": "Cuarta Andalucía occidental",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "CF Moguer",
+    "CF Sanlúcar",
+    "CF Barbate",
+    "CF Chiclana",
+    "CF Écija",
+    "CF Carmona",
+    "CF Osuna",
+    "CF Utrera",
+    "CF Marchena",
+    "CF Morón",
+    "CF Lucena",
+    "CF Priego"
+   ]
+  },
+  {
+   "title": "Preferente Baleares",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "nl:100123",
+    "nl:100124",
+    "nl:102760",
+    "nl:103661",
+    "nl:107555",
+    "nl:107732",
+    "nl:107755",
+    "nl:107780",
+    "nl:107781",
+    "nl:107793",
+    "SD Manacor",
+    "SD Inca"
+   ]
+  },
+  {
+   "title": "Primera Baleares",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "CD Sóller",
+    "CD Pollença",
+    "CD Alcúdia",
+    "CD Llucmajor",
+    "CD Sa Pobla",
+    "CD Santanyí",
+    "CD Campos",
+    "CD Ciutadella",
+    "CD Maó",
+    "CD Sant Antoni",
+    "CD Santa Eulària",
+    "CD Andratx"
+   ]
+  },
+  {
+   "title": "Segunda Baleares",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "UD Llucmajor",
+    "UD Sa Pobla",
+    "UD Santanyí",
+    "UD Campos",
+    "UD Ciutadella",
+    "UD Maó",
+    "UD Sant Antoni",
+    "UD Santa Eulària",
+    "UD Andratx",
+    "UD Calvià",
+    "UD Manacor",
+    "UD Inca"
+   ]
+  },
+  {
+   "title": "Tercera Baleares",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "Atlético Campos",
+    "Atlético Ciutadella",
+    "Atlético Maó",
+    "Atlético Sant Antoni",
+    "Atlético Santa Eulària",
+    "Atlético Andratx",
+    "Atlético Calvià",
+    "Atlético Manacor",
+    "Atlético Inca",
+    "Atlético Felanitx",
+    "Atlético Sóller",
+    "Atlético Pollença"
+   ]
+  },
+  {
+   "title": "Cuarta Baleares",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "CF Sant Antoni",
+    "CF Santa Eulària",
+    "CF Andratx",
+    "CF Calvià",
+    "CF Manacor",
+    "CF Inca",
+    "CF Felanitx",
+    "CF Sóller",
+    "CF Pollença",
+    "CF Alcúdia",
+    "CF Llucmajor",
+    "CF Sa Pobla"
+   ]
+  },
+  {
+   "title": "Primera Canarias",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "CD Agüimes",
+    "CD Ingenio",
+    "CD Teror",
+    "CD Arrecife",
+    "CD Puerto del Rosario",
+    "CD La Orotava",
+    "CD Los Realejos",
+    "CD Icod",
+    "CD Güímar",
+    "CD Adeje",
+    "CD Los Llanos",
+    "CD Valverde"
+   ]
+  },
+  {
+   "title": "Segunda Canarias",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "UD Arrecife",
+    "UD Puerto del Rosario",
+    "UD La Orotava",
+    "UD Los Realejos",
+    "UD Icod",
+    "UD Güímar",
+    "UD Adeje",
+    "UD Los Llanos",
+    "UD Valverde",
+    "UD San Sebastián",
+    "UD Arucas",
+    "UD Gáldar"
+   ]
+  },
+  {
+   "title": "Tercera Canarias",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "Atlético Los Realejos",
+    "Atlético Icod",
+    "Atlético Güímar",
+    "Atlético Adeje",
+    "Atlético Los Llanos",
+    "Atlético Valverde",
+    "Atlético San Sebastián",
+    "Atlético Arucas",
+    "Atlético Gáldar",
+    "Atlético Telde",
+    "Atlético Agüimes",
+    "Atlético Ingenio"
+   ]
+  },
+  {
+   "title": "Cuarta Canarias",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "CF Adeje",
+    "CF Los Llanos",
+    "CF Valverde",
+    "CF San Sebastián",
+    "CF Arucas",
+    "CF Gáldar",
+    "CF Telde",
+    "CF Agüimes",
+    "CF Ingenio",
+    "CF Teror",
+    "CF Arrecife",
+    "CF Puerto del Rosario"
+   ]
+  },
+  {
+   "title": "Primera Murcia",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "CD Yecla",
+    "CD Caravaca",
+    "CD Mula",
+    "CD Totana",
+    "CD Alhama",
+    "CD Mazarrón",
+    "CD Águilas",
+    "CD Molina de Segura",
+    "CD Archena",
+    "CD Bullas",
+    "CD Calasparra",
+    "CD Torre Pacheco"
+   ]
+  },
+  {
+   "title": "Segunda Murcia",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "UD Totana",
+    "UD Alhama",
+    "UD Mazarrón",
+    "UD Águilas",
+    "UD Molina de Segura",
+    "UD Archena",
+    "UD Bullas",
+    "UD Calasparra",
+    "UD Torre Pacheco",
+    "UD San Javier",
+    "UD Lorca",
+    "UD Cieza"
+   ]
+  },
+  {
+   "title": "Tercera Murcia",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "Atlético Águilas",
+    "Atlético Molina de Segura",
+    "Atlético Archena",
+    "Atlético Bullas",
+    "Atlético Calasparra",
+    "Atlético Torre Pacheco",
+    "Atlético San Javier",
+    "Atlético Lorca",
+    "Atlético Cieza",
+    "Atlético Jumilla",
+    "Atlético Yecla",
+    "Atlético Caravaca"
+   ]
+  },
+  {
+   "title": "Cuarta Murcia",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "CF Bullas",
+    "CF Calasparra",
+    "CF Torre Pacheco",
+    "CF San Javier",
+    "CF Lorca",
+    "CF Cieza",
+    "CF Jumilla",
+    "CF Yecla",
+    "CF Caravaca",
+    "CF Mula",
+    "CF Totana",
+    "CF Alhama"
+   ]
+  },
+  {
+   "title": "Preferente Extremadura",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "nl:107678",
+    "nl:107741",
+    "nl:107766",
+    "nl:107798",
+    "nl:107812",
+    "nl:107823",
+    "nl:108217",
+    "nl:108218",
+    "nl:108876",
+    "SD Plasencia",
+    "SD Coria",
+    "SD Navalmoral"
+   ]
+  },
+  {
+   "title": "Primera Extremadura",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "CD Trujillo",
+    "CD Don Benito",
+    "CD Villanueva de la Serena",
+    "CD Zafra",
+    "CD Almendralejo",
+    "CD Jerez de los Caballeros",
+    "CD Olivenza",
+    "CD Llerena",
+    "CD Montijo",
+    "CD Miajadas",
+    "CD Moraleja",
+    "CD Fregenal"
+   ]
+  },
+  {
+   "title": "Segunda Extremadura",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "UD Zafra",
+    "UD Almendralejo",
+    "UD Jerez de los Caballeros",
+    "UD Olivenza",
+    "UD Llerena",
+    "UD Montijo",
+    "UD Miajadas",
+    "UD Moraleja",
+    "UD Fregenal",
+    "UD Azuaga",
+    "UD Plasencia",
+    "UD Coria"
+   ]
+  },
+  {
+   "title": "Tercera Extremadura",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "Atlético Olivenza",
+    "Atlético Llerena",
+    "Atlético Montijo",
+    "Atlético Miajadas",
+    "Atlético Moraleja",
+    "Atlético Fregenal",
+    "Atlético Azuaga",
+    "Atlético Plasencia",
+    "Atlético Coria",
+    "Atlético Navalmoral",
+    "Atlético Trujillo",
+    "Atlético Don Benito"
+   ]
+  },
+  {
+   "title": "Cuarta Extremadura",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "CF Miajadas",
+    "CF Moraleja",
+    "CF Fregenal",
+    "CF Azuaga",
+    "CF Plasencia",
+    "CF Coria",
+    "CF Navalmoral",
+    "CF Trujillo",
+    "CF Don Benito",
+    "CF Villanueva de la Serena",
+    "CF Zafra",
+    "CF Almendralejo"
+   ]
+  },
+  {
+   "title": "Primera Navarra",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "nl:107856",
+    "CD Olite",
+    "CD Sangüesa",
+    "CD Alsasua",
+    "CD Lodosa",
+    "CD Corella",
+    "CD Cintruénigo",
+    "CD Peralta",
+    "CD Burlada",
+    "CD Villava",
+    "CD Huarte",
+    "CD Lesaka"
+   ]
+  },
+  {
+   "title": "Segunda Navarra",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "UD Lodosa",
+    "UD Corella",
+    "UD Cintruénigo",
+    "UD Peralta",
+    "UD Burlada",
+    "UD Villava",
+    "UD Huarte",
+    "UD Lesaka",
+    "UD Elizondo",
+    "UD Viana",
+    "UD Tudela",
+    "UD Estella"
+   ]
+  },
+  {
+   "title": "Tercera Navarra",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "Atlético Peralta",
+    "Atlético Burlada",
+    "Atlético Villava",
+    "Atlético Huarte",
+    "Atlético Lesaka",
+    "Atlético Elizondo",
+    "Atlético Viana",
+    "Atlético Tudela",
+    "Atlético Estella",
+    "Atlético Tafalla",
+    "Atlético Olite",
+    "Atlético Sangüesa"
+   ]
+  },
+  {
+   "title": "Cuarta Navarra",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "CF Huarte",
+    "CF Lesaka",
+    "CF Elizondo",
+    "CF Viana",
+    "CF Tudela",
+    "CF Estella",
+    "CF Tafalla",
+    "CF Olite",
+    "CF Sangüesa",
+    "CF Alsasua",
+    "CF Lodosa",
+    "CF Corella"
+   ]
+  },
+  {
+   "title": "Preferente La Rioja",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "SD Calahorra",
+    "SD Haro",
+    "SD Arnedo",
+    "SD Alfaro",
+    "SD Nájera",
+    "SD Santo Domingo",
+    "SD Ezcaray",
+    "SD Cervera",
+    "SD Autol",
+    "SD Rincón de Soto",
+    "SD Pradejón",
+    "SD Lardero"
+   ]
+  },
+  {
+   "title": "Primera La Rioja",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "CD Alfaro",
+    "CD Nájera",
+    "CD Santo Domingo",
+    "CD Ezcaray",
+    "CD Cervera",
+    "CD Autol",
+    "CD Rincón de Soto",
+    "CD Pradejón",
+    "CD Lardero",
+    "CD Villamediana",
+    "CD Albelda",
+    "CD Navarrete"
+   ]
+  },
+  {
+   "title": "Segunda La Rioja",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "UD Ezcaray",
+    "UD Cervera",
+    "UD Autol",
+    "UD Rincón de Soto",
+    "UD Pradejón",
+    "UD Lardero",
+    "UD Villamediana",
+    "UD Albelda",
+    "UD Navarrete",
+    "UD Fuenmayor",
+    "UD Calahorra",
+    "UD Haro"
+   ]
+  },
+  {
+   "title": "Tercera La Rioja",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "Atlético Rincón de Soto",
+    "Atlético Pradejón",
+    "Atlético Lardero",
+    "Atlético Villamediana",
+    "Atlético Albelda",
+    "Atlético Navarrete",
+    "Atlético Fuenmayor",
+    "Atlético Calahorra",
+    "Atlético Haro",
+    "Atlético Arnedo",
+    "Atlético Alfaro",
+    "Atlético Nájera"
+   ]
+  },
+  {
+   "title": "Cuarta La Rioja",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "CF Villamediana",
+    "CF Albelda",
+    "CF Navarrete",
+    "CF Fuenmayor",
+    "CF Calahorra",
+    "CF Haro",
+    "CF Arnedo",
+    "CF Alfaro",
+    "CF Nájera",
+    "CF Santo Domingo",
+    "CF Ezcaray",
+    "CF Cervera"
+   ]
+  },
+  {
+   "title": "Preferente Aragón",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "nl:103386",
+    "nl:107664",
+    "nl:107688",
+    "nl:107703",
+    "nl:107721",
+    "nl:107774",
+    "nl:107785",
+    "nl:108222",
+    "nl:108223",
+    "nl:108244",
+    "nl:108245",
+    "nl:108887",
+    "nl:108891",
+    "nl:108894"
+   ]
+  },
+  {
+   "title": "Primera Aragón",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "CD Jaca",
+    "CD Sabiñánigo",
+    "CD Binéfar",
+    "CD Calatayud",
+    "CD Ejea",
+    "CD Tarazona",
+    "CD Caspe",
+    "CD Alcañiz",
+    "CD Andorra",
+    "CD Utebo",
+    "CD Zuera",
+    "CD Borja"
+   ]
+  },
+  {
+   "title": "Segunda Aragón",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "UD Calatayud",
+    "UD Ejea",
+    "UD Tarazona",
+    "UD Caspe",
+    "UD Alcañiz",
+    "UD Andorra",
+    "UD Utebo",
+    "UD Zuera",
+    "UD Borja",
+    "UD Calamocha",
+    "UD Barbastro",
+    "UD Monzón"
+   ]
+  },
+  {
+   "title": "Tercera Aragón",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "Atlético Caspe",
+    "Atlético Alcañiz",
+    "Atlético Andorra",
+    "Atlético Utebo",
+    "Atlético Zuera",
+    "Atlético Borja",
+    "Atlético Calamocha",
+    "Atlético Barbastro",
+    "Atlético Monzón",
+    "Atlético Fraga",
+    "Atlético Jaca",
+    "Atlético Sabiñánigo"
+   ]
+  },
+  {
+   "title": "Cuarta Aragón",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "CF Utebo",
+    "CF Zuera",
+    "CF Borja",
+    "CF Calamocha",
+    "CF Barbastro",
+    "CF Monzón",
+    "CF Fraga",
+    "CF Jaca",
+    "CF Sabiñánigo",
+    "CF Binéfar",
+    "CF Calatayud",
+    "CF Ejea"
+   ]
+  },
+  {
+   "title": "Primera Castilla-La Mancha",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "CD Tomelloso",
+    "CD Alcázar de San Juan",
+    "CD Villarrobledo",
+    "CD Hellín",
+    "CD Almansa",
+    "CD La Roda",
+    "CD Quintanar",
+    "CD Illescas",
+    "CD Torrijos",
+    "CD Sonseca",
+    "CD Tarancón",
+    "CD Sigüenza"
+   ]
+  },
+  {
+   "title": "Segunda Castilla-La Mancha",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "UD Hellín",
+    "UD Almansa",
+    "UD La Roda",
+    "UD Quintanar",
+    "UD Illescas",
+    "UD Torrijos",
+    "UD Sonseca",
+    "UD Tarancón",
+    "UD Sigüenza",
+    "UD Azuqueca",
+    "UD Puertollano",
+    "UD Valdepeñas"
+   ]
+  },
+  {
+   "title": "Tercera Castilla-La Mancha",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "Atlético Quintanar",
+    "Atlético Illescas",
+    "Atlético Torrijos",
+    "Atlético Sonseca",
+    "Atlético Tarancón",
+    "Atlético Sigüenza",
+    "Atlético Azuqueca",
+    "Atlético Puertollano",
+    "Atlético Valdepeñas",
+    "Atlético Manzanares",
+    "Atlético Tomelloso",
+    "Atlético Alcázar de San Juan"
+   ]
+  },
+  {
+   "title": "Cuarta Castilla-La Mancha",
+   "tier": 5,
+   "age": [
+    18,
+    34
+   ],
+   "invented": true,
+   "clubs": [
+    "CF Sonseca",
+    "CF Tarancón",
+    "CF Sigüenza",
+    "CF Azuqueca",
+    "CF Puertollano",
+    "CF Valdepeñas",
+    "CF Manzanares",
+    "CF Tomelloso",
+    "CF Alcázar de San Juan",
+    "CF Villarrobledo",
+    "CF Hellín",
+    "CF Almansa"
+   ]
+  }
+ ]
+}

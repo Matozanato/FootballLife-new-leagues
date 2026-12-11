@@ -202,7 +202,7 @@ def build_youth(lines, pool_clubs, pool_squads, level, age, parents, crest_of, c
 
 
 def build_custom(spec, lines, pool_clubs, pool_squads, level, parent_of, members_of, crest_of,
-                 clubs, squads, crests, nations):
+                 clubs, squads, crests, nations, pool_crests=None):
     """leagues described in a JSON spec: {"country": id, "leagues": [{"title", "tier", "age": [lo, hi],
     "suffix", "clubs": [names] or "from_cid": cid}]}. A club takes the crest of the club of the world its
     name matches (parent_of), its name plus the suffix, and invented players of that age"""
@@ -220,10 +220,18 @@ def build_custom(spec, lines, pool_clubs, pool_squads, level, parent_of, members
         if "from_cid" in lg:
             entries = members_of(int(lg["from_cid"]))
         else:
-            entries = [(parent_of(name), name) for name in lg["clubs"]]
+            entries = [(None if name.startswith("nl:") or lg.get("invented") else parent_of(name), name)
+                       for name in lg["clubs"]]
         lo, hi = lg["age"]
         key = "custom:%d:%d" % (country, n)
         for tid, club in entries:
+            if club.startswith("nl:"):
+                i = club[3:]
+                if i in pool_clubs and pool_squads.get(i):
+                    clubs[i] = dict(pool_clubs[i], league=key)
+                    squads[i] = list(pool_squads[i])
+                    crests[i] = (pool_crests or {}).get(i)
+                continue
             fake += 1
             i = str(fake)
             clubs[i] = {"newlife_id": i, "name": "%s%s" % (club[:60], lg.get("suffix", "")),
@@ -238,5 +246,5 @@ def build_custom(spec, lines, pool_clubs, pool_squads, level, parent_of, members
                 if country in nations:
                     p["Nationality"] = str(country)
                 squads[i].append(p)
-        jobs.append((country, int(lg["tier"]), lg["title"], key))
+        jobs.append((int(lg.get("country", country)), int(lg["tier"]), lg["title"], key))
     return jobs

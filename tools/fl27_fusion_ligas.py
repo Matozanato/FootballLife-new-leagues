@@ -76,7 +76,11 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--root", required=True)
     ap.add_argument("--apply", action="store_true")
+    ap.add_argument("--pairs", help="keep:drop,... instead of MERGES (regulation ids of league lines)")
     a = ap.parse_args()
+    merges = MERGES
+    if a.pairs:
+        merges = {int(k): (int(d), None) for k, d in (p.split(":") for p in a.pairs.split(","))}
     sys.stdout.reconfigure(encoding="utf-8")
     root = Path(a.root)
     db = root / "common/etc/pesdb"
@@ -108,7 +112,7 @@ def main():
         members[r["comp"]].append(r["team"])
 
     drop_cids, drop_slots, swaps, todo = set(), set(), {}, []
-    for keep, (drop, rename) in MERGES.items():
+    for keep, (drop, rename) in merges.items():
         if drop not in league or keep not in league:
             print("ya hecha o sin liga: %d <- %d" % (keep, drop))
             continue
