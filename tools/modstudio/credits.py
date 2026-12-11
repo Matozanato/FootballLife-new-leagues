@@ -8,14 +8,17 @@ AUTHOR = ("Matozanato", "GitHub", "Mod Studio, the League Builder and the module
 
 # the ones the README gives a section of their own
 FEATURED = [
-    ("vmardonesdev", "GitHub, Vicentico12 on Discord (moderator)",
+    ("vmardonesdev", "GitHub, Vicentico12 (antonimus_) on Discord (moderator)",
      "the tester this project owes the most: full seasons and rollovers, a regression suite, a "
      "testing plan, twenty-one of the first thirty-seven issues, and on the Discord the European "
      "places of the game's leagues, the calendar events lost after 0.2.0 and the July leagues "
      "that never reach the hub; and code: the national cup and super cup of February-December "
      "leagues (#139, 0.2.2); and the night 0.2.2 came out, the traceback of the Build "
      "that stopped outside the default game folder, with the fix confirmed within minutes (0.2.3); "
-     "the modern CONMEBOL cups with nissindiaz (#146, 0.2.5)"),
+     "the modern CONMEBOL cups with nissindiaz (#146, 0.2.5); in 0.5.0 the new League Editor, Clubs page and "
+     "Players workspace (#175), league editing, qualification and navigation (#174), the CONCACAF club "
+     "competitions (#172), the promotion play-off colours (#166) and a faster special-title sort (#170), "
+     "and the 0.5.0 betas' main tester: the CONCACAF Champions Cup, the Leagues Cup and the Club World Cup"),
     ("Alikhaled_727", "Evo-Web, Mohamed_248 on GitHub",
      "the leagues outside Europe: Saudi Arabia, Egypt, Morocco, Asia and Africa, the CAF cups, "
      "the AFC Champions League Two and the league cup pre-round"),
@@ -25,14 +28,23 @@ FEATURED = [
     ("jibibi", "Evo-Web, Discord moderator",
      "tests on a heavily modded game (a full French patch, the kit server, Sider in any folder), "
      "faces by nationality, the Players page on small screens, NewLife sorting, and the first "
-     "answer to everyone's questions on the Discord"),
+     "answer to everyone's questions on the Discord; in the 0.5.0 betas a duplicate NewLife club id "
+     "that stopped Build"),
     ("Amir (AmirPjanic)", "GitHub, Discord",
      "Mod Studio tested release by release: the ID columns, names with č ć š ž đ, leagues of 26 "
      "and the national team editor"),
     ("vmican", "Discord, victormican on GitHub",
      "South America from top to bottom: Kick Off, Select Team order, Colombia's calendar, the "
      "limit of leagues, 0.1.9 tested to its limits, and the 0.2.4 beta: clubs over 40 stopping Build, "
-     "a game club added twice, Install on a full C:, New club here"),
+     "a game club added twice, Install on a full C:, New club here; in 0.5.0 Export's check of what "
+     "the receiver's game would cut short, Build drawing its pictures in parallel, a guard for a cup "
+     "registered twice, and competition formats for the betas"),
+    ("BobZ96", "Megapack Brasil, Discord",
+     "LoadingFix: he found where the loading screen and Forward Time spend their time and shared his "
+     "fixes; the loading speed-ups of 0.5.0 (fl26compcache) are based on them"),
+    ("Dolokhov", "Discord moderator",
+     "regional groups and county pyramids, youth leagues and their ages, 32 pre-rounds, the 0.5.0 "
+     "betas tested and the beta chat's questions answered"),
     ("jyanj083-dotcom", "GitHub",
      "Peru and the Libertadores tested to the end: qualifying places, Apertura/Clausura, NewLife "
      "and the competition places, the Copa Peru and a long 0.2.1 bug list"),
@@ -107,7 +119,13 @@ EVERYONE = [
     ("nissindiaz", "GitHub",
      "code for the calendar patch set: the event icons back (#135) and another calendar day size "
      "with patchset.py --calendar-ids (#136), 0.2.2; the modern South American cups with "
-     "vmardonesdev (#146, 0.2.5) and Master League removing clubs it took for duplicates"),
+     "vmardonesdev (#146, 0.2.5) and Master League removing clubs it took for duplicates; in 0.5.0 "
+     "Argentina's whole pyramid and its cups (#171), the CONMEBOL countries' rules (#178) and the "
+     "real 2026 calendar (#147)"),
+    ("Felix Daza (fddr153)", "GitHub", "the Liga FUTVE of Venezuela (#155)"),
+    ("Lucas Freitas (LucasFreitaslpf1)", "GitHub", "the Club World Cup of 32 (#168)"),
+    ("the Real Master League (RML) team", "Discord",
+     "measured where Forward Time goes in a big Mod Studio world: two fixes in fl26compcache"),
     ("Julio (juliorivera10)", "Discord", "a Spanish foot column that made every imported player right-footed"),
     ("Uncle Lanscilo (lanscilo)", "Discord",
      "help for other players in #support: adding leagues, reading Build logs; Sparta lost after a swap"),
@@ -151,6 +169,30 @@ EVERYONE = [
      "another league's scoreboard in the modpack"),
     ("papijonn", "Discord",
      "the port to vanilla PES 2021"),
+    # 0.5.0: the betas and the reports behind its fixes
+    ("evannoteven", "Discord", "USL and CONCACAF tests in the 0.5.0 betas"),
+    ("Ibiss K.B.", "Discord", "limit and load-time tests with the most leagues, and the OFC"),
+    ("space25", "Discord", "youth leagues tested in the 0.5.0 betas"),
+    ("djinn6988", "Discord", "a wrong team name in the 0.5.0 betas"),
+    ("themarber16_46", "Discord", "Make it editable stopping on an old backup, and the whole error in errors.log"),
+    ("itak2035", "Discord", "FL 2026 League mode saves that loaded wrong"),
+    ("arnluna", "Discord", "a damaged .cpk that stopped the Build"),
+    ("luiggilml", "Discord", "a crash in a Libertadores round of 16, and a super cup on transfer deadline day"),
+    ("sacul96, lxd8474, gael_arg_10, karov1ch", "Discord", "the crash of a Master League day on an empty club list"),
+    ("drusinho, dingodrum, cavenaghi99, Micarodvzla22", "Discord",
+     "Master League careers stuck in season 2 on a cup registered twice"),
+    ("rin_10, andfor88", "Discord", "an Edit save made without the world's clubs"),
+    ("tkkenny", "Discord", "a club lent another club's third kit"),
+    ("sovamarlboro", "Discord", "Edit data put aside when a world does not keep its own careers"),
+    ("poku", "Discord", "Random Selection Match leagues by confederation"),
+    ("bjama82", "Discord", "every kit of an editable GigaPack drawn again after one kit was added"),
+    ("magronegro_", "Discord", "FL 2027 careers of 0.3.0 that no longer load"),
+    ("RLP", "Discord", "a split league's table in Competition Info"),
+    ("awesome_49817", "Discord", "the wrong leagues on the Promotion / Relegation screen"),
+    ("david83", "Discord", "a new player's look lost after Edit"),
+    ("teeje4920", "Discord", "a continental winner sent to the wrong Club World Cup place"),
+    ("xbengax21", "Discord", "a confusing choice in Import kits"),
+    ("rosev0121_80828", "Discord", "a club renamed in a group that stopped the Build"),
 ]
 
 # the people who supported the project on Ko-fi (ko-fi.com/mata28), first first; the README's
