@@ -199,3 +199,44 @@ def build_youth(lines, pool_clubs, pool_squads, level, age, parents, crest_of, c
                 squads[i].append(p)
         jobs.append((country, 1, title, key))
     return jobs
+
+
+def build_custom(spec, lines, pool_clubs, pool_squads, level, parent_of, members_of, crest_of,
+                 clubs, squads, crests, nations):
+    """leagues described in a JSON spec: {"country": id, "leagues": [{"title", "tier", "age": [lo, hi],
+    "suffix", "clubs": [names] or "from_cid": cid}]}. A club takes the crest of the club of the world its
+    name matches (parent_of), its name plus the suffix, and invented players of that age"""
+    country = int(spec["country"])
+    pool = [r for i, c in pool_clubs.items() if int(c["country"] or 0) == country for r in pool_squads.get(i, [])]
+    if len(pool) < 60:
+        pool = [r for rows in pool_squads.values() for r in rows][country * 97 % 5000::37]
+    weak = sorted(pool, key=level)[:max(60, len(pool) // 2)]
+    keepers = [p for p in weak if p.get("Registered Position") == "GK"] or weak
+    others = [p for p in weak if p.get("Registered Position") != "GK"] or weak
+    firsts = [p["name"].split()[0] for p in pool if " " in p["name"]]
+    lasts = [p["name"].split()[-1] for p in pool if " " in p["name"]]
+    jobs, fake = [], 950000000
+    for n, lg in enumerate(spec["leagues"]):
+        if "from_cid" in lg:
+            entries = members_of(int(lg["from_cid"]))
+        else:
+            entries = [(parent_of(name), name) for name in lg["clubs"]]
+        lo, hi = lg["age"]
+        key = "custom:%d:%d" % (country, n)
+        for tid, club in entries:
+            fake += 1
+            i = str(fake)
+            clubs[i] = {"newlife_id": i, "name": "%s%s" % (club[:60], lg.get("suffix", "")),
+                        "country": str(country), "league": key}
+            crests[i] = crest_of(tid) if tid else None
+            for k in range(SQUAD):
+                h = fake * 131 + k * 7919
+                src = keepers if k < 3 else others
+                p = dict(src[h % len(src)])
+                p["name"] = "%s %s" % (firsts[h % len(firsts)], lasts[(h // 7 + k) % len(lasts)])
+                p["Age"] = str(lo + h % (hi - lo + 1))
+                if country in nations:
+                    p["Nationality"] = str(country)
+                squads[i].append(p)
+        jobs.append((country, int(lg["tier"]), lg["title"], key))
+    return jobs

@@ -236,6 +236,7 @@ def main():
     ap.add_argument("--youth", type=int, choices=(17, 20),
                     help="instead of LEAGUES, a youth league for every country that lacks one: the youth "
                          "sides of its top clubs, with the parent's crest and invented young players")
+    ap.add_argument("--custom", help="a JSON spec of leagues with named clubs (fl27_ligas_genericas.build_custom)")
     ap.add_argument("--slice", default="", help="first:last of the jobs to apply, to bisect a problem")
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
@@ -325,6 +326,52 @@ def main():
         nations = {E.getf(player[o:o + E.P_REC], "Nationality") for o in range(0, len(player), E.P_REC)}
         jobs = G.build_youth(lines, pool_clubs, pool_squads, level, a.youth, parents, crest_of,
                              clubs, squads, crests, nations)
+    if a.custom:
+        import json
+        import fl27_ligas_genericas as G
+        global MIN_CLUBS
+        MIN_CLUBS = 4
+        spec = json.loads(Path(a.custom).read_text(encoding="utf-8"))
+        ctry = int(spec["country"])
+        local = {t for l, d in world if int(d.get("country", -1)) == ctry for t in entries[int(d["cid"])]}
+        for l, d in world:
+            if int(d.get("country", -1)) == ctry:
+                local |= set(entries[int(d["cid"])])
+        for lg in spec["leagues"]:
+            if "from_cid" in lg:
+                local |= set(entries[int(lg["from_cid"])])
+        import fl27_fusion_ligas as F
+
+        def tname(t):
+            o = team_at[t]
+            return pesdb.cstr(bytes(team[o + T_EN:o + T_EN + NAME_LEN]))
+
+        names_local = {t: tname(t) for t in local if t in team_at}
+
+        def parent_of(name):
+            best, score = None, 0.0
+            a_ = F.words(name)
+            for t, n in names_local.items():
+                if re.search(r"\b(U\d\d|Sub-\d\d)\b", n):
+                    continue
+                b_ = F.words(n)
+                sc = len(a_ & b_) / max(1, max(len(a_), len(b_)))
+                if sc > score:
+                    best, score = t, sc
+            return best if score >= 0.5 else None
+
+        def members_of(cid):
+            return [(t, tname(t)) for t in entries[cid] if t in team_at]
+
+        def crest_of(t):
+            f = flags / ("e_%06d_r_ll.png" % t)
+            return ("file", f) if f.exists() else None
+
+        nations = {E.getf(player[o:o + E.P_REC], "Nationality") for o in range(0, len(player), E.P_REC)}
+        clubs, squads, crests = {}, collections.defaultdict(list), {}
+        pool_clubs, pool_squads, _c = read_newlife(a.newlife)
+        jobs = G.build_custom(spec, lines, pool_clubs, pool_squads, level, parent_of, members_of, crest_of,
+                              clubs, squads, crests, nations)
     if a.slice:
         lo, hi = (int(x) if x else None for x in a.slice.split(":"))
         jobs = jobs[lo:hi]
