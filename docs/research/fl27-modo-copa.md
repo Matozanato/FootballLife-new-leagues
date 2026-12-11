@@ -479,3 +479,12 @@ Su línea era `cup 671 3084 46 46 0 174` (la 671 es el tercer puesto de la Copa 
 cid): abría un cuadro de eliminatoria. Ahora `cup 186 187 3 4 1 174`, forma Champions (un grupo de
 36, regulación 1210). Sin líneas `dates`: `fl26swiss` ya fecha 186/1210/187 en cualquier modo.
 Respaldo `D:\FL27-backups\uecl-liga-20261211-084014`. Sin probar en juego.
+
+## Europa League sin partido: dos páginas en el sorteo (11/12)
+
+`0x140b2eee0` arma las páginas de la pantalla de grupos. Para las competiciones que no son 2, 5 ni
+48 mete primero la lista de la fase 0 (llamada en `0x140b2ef5f`) y detrás la de la fase 2. En la
+Europa League la fase 0 son los 8 cruces de la regulación 188 (1212 a 8380): eran el "Grupo A" que
+se veía, recibían 36 clubes cada uno y la temporada nunca llegaba a un partido. La Conference tiene
+lo mismo con la 189. En el Modo Copa `fl26cupmode` deja vacía esa primera página para los cid 3 y
+174. Respaldo `D:\FL27-backups\uel-pagina-20261211-084822`. Sin probar en juego.

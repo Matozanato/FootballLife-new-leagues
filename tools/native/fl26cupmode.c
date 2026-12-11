@@ -1446,25 +1446,44 @@ static void keep_league_draw(void* screen, int result)
   ((close_t)(g_base + CLOSE_FN))(screen, result);
 }
 
-static int put_keep_draw(void)
+/* The screen builds two pages of groups for any competition but 2, 5 and 48: first its play-off
+ * ties (the call below), then its group stage. For the Europa League the page shown as "Group A"
+ * was the eight ties of regulation 188, and the season then never reached a match; the Conference
+ * has the same with 189. In Cup mode that first page is left empty for both, as the game itself
+ * does for the Champions League.
+ *   140b2ef5f  e8 9c 33 a1 00   call 0x141542300   (vector<u16>* out, int* cid, int phase) */
+#define PAGE_CALL  0xb2ef5fu
+#define PHASE_FN   0x1542300u
+typedef void (*phase_t)(void*, const int*, int);
+
+static void first_page(void* out, const int* cid, int phase)
 {
-  static const unsigned char want[5] = { 0xe8, 0x23, 0x6a, 0x76, 0xfe };
-  unsigned char* site = (unsigned char*)(g_base + SKIP_CALL);
-  if (memcmp(site, want, sizeof want) != 0) return 1;
+  if (cup_mode() && (*cid == 3 || *cid == 174)) {
+    logf_("draw: competition %d draws its league phase only", *cid);
+    return;
+  }
+  ((phase_t)(g_base + PHASE_FN))(out, cid, phase);
+}
+
+/* turns the 5-byte call at rva into a call of ours */
+static int put_call(uint32_t rva, const unsigned char* want, void* target)
+{
+  unsigned char* site = (unsigned char*)(g_base + rva);
+  if (memcmp(site, want, 5) != 0) return 1;
   unsigned char* stub = NULL;
   for (uintptr_t off = 0x20000000; !stub && off < 0x78000000; off += 0x00400000)
     stub = VirtualAlloc((void*)(g_base + off), 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
   if (!stub) return 2;
   stub[0] = 0xff; stub[1] = 0x25; memset(stub + 2, 0, 4);
-  uint64_t fn = (uint64_t)(uintptr_t)keep_league_draw;
+  uint64_t fn = (uint64_t)(uintptr_t)target;
   memcpy(stub + 6, &fn, 8);
   FlushInstructionCache(GetCurrentProcess(), stub, 14);
   DWORD old;
-  if (!VirtualProtect(site, sizeof want, PAGE_EXECUTE_READWRITE, &old)) return 3;
+  if (!VirtualProtect(site, 5, PAGE_EXECUTE_READWRITE, &old)) return 3;
   int32_t rel = (int32_t)(stub - (site + 5));
   memcpy(site + 1, &rel, 4);
-  VirtualProtect(site, sizeof want, old, &old);
-  FlushInstructionCache(GetCurrentProcess(), site, sizeof want);
+  VirtualProtect(site, 5, old, &old);
+  FlushInstructionCache(GetCurrentProcess(), site, 5);
   return 0;
 }
 
@@ -1497,9 +1516,14 @@ static void install_draw(uintptr_t base)
   if (!g_nconf) logf_("pots: no cup of fl26cupconf.txt has a slot list; the pots stay the game's");
   else if (put_potsrc(page + 0x300)) logf_("pots: the slot list at %#x is not as expected; the pots stay the game's", POTSRC_RVA);
   else logf_("pots: %d cup(s) draw from their filter's slots only", g_nconf);
-  int kept = put_keep_draw();
+  static const unsigned char skip[5] = { 0xe8, 0x23, 0x6a, 0x76, 0xfe };
+  static const unsigned char page_call[5] = { 0xe8, 0x9c, 0x33, 0xa1, 0x00 };
+  int kept = put_call(SKIP_CALL, skip, (void*)keep_league_draw);
   if (kept) logf_("draw: the screen's end at %#x is not as expected (%d); the league phase draw stays skipped", SKIP_CALL, kept);
   else logf_("draw: Champions and Europa League show their draw in Cup mode");
+  int paged = put_call(PAGE_CALL, page_call, (void*)first_page);
+  if (paged) logf_("draw: the page list at %#x is not as expected (%d); Europa and Conference keep their ties", PAGE_CALL, paged);
+  else logf_("draw: Europa and Conference League draw their league phase only in Cup mode");
 }
 
 __declspec(dllexport) int fl26_cupmode_install(const char* dir)
