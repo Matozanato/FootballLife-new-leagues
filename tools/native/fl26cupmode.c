@@ -500,12 +500,14 @@ __declspec(dllexport) int fl26_cupmode_ko_fill(uint32_t* out, const uint32_t* ro
  * division first. At the start of the season the cup's regulation gets the user's club, the picked ones
  * and then the list's, up to 102 (the regulation's room, +0x170 .. +0x308), each id << 14 | its place:
  * START makes a team record for each. Once START has copied them to the season's team table (its call of
- * 0x141269090 at 0x14126f976), the regulation keeps its record but no slot, so the game's builder makes
+ * 0x141269090: at 0x14126f770 on one path, the one Cup mode takes, and at 0x14126f976 on the other, both
+ * with rcx = the session), the regulation keeps its record but no slot, so the game's builder makes
  * nothing and the kcup makes every round, reading the clubs from fl26_cupmode_big_clubs. */
 #define BIG_MAX     102
 #define BIG_LG      8
 #define BIG_CUPS    8
 #define TLIST_CALL  0x126f976u
+#define TLIST_CALL2 0x126f770u
 #define TLIST_FN    0x1269090u
 #define TEAM_REC_FN 0x14bca80u
 #define USERS_OFF   0x8cu
@@ -516,6 +518,7 @@ static unsigned g_big_live;              /* the big cup this Cup mode season hol
 static uint32_t g_big_h[BIG_MAX];        /* its clubs: full handles */
 static uint16_t g_big_lg[BIG_MAX];       /* the league line of each (0: a club of no line) */
 static int g_big_n;
+static uint32_t g_big_user;                /* the user's club, first in the list, else 0 */
 
 static void read_cupbig(void)
 {
@@ -631,6 +634,8 @@ static int big_fill(unsigned char* session, const cup_t* c, int i, uint32_t empt
   *sl = (uint16_t)((*sl & ~0x7fu) | (unsigned)n);
   g_big_live = c->master;
   g_big_n = n;
+  g_big_user = n && user != 0xffffffffu && (user & 0xffffc000u) != empty && (g_big_h[0] & 0xffffc000u) == (user & 0xffffc000u)
+             ? g_big_h[0] : 0;
   char line[400];
   size_t q = 0;
   line[0] = 0;
@@ -659,7 +664,11 @@ static void on_teams(unsigned char* session)
   bad[0] = 0;
   for (int k = 0; k < g_big_n; k++) {
     unsigned char* t = block ? ((team_rec_t)(g_base + TEAM_REC_FN))(block, g_big_h[k]) : NULL;
-    if (t && (*(uint32_t*)t & 0xffffc000u) == (g_big_h[k] & 0xffffc000u)) { g_big_h[k] = *(uint32_t*)t; ok++; }
+    if (t && (*(uint32_t*)t & 0xffffc000u) == (g_big_h[k] & 0xffffc000u)) {
+      if (k == 0 && g_big_user) g_big_user = *(uint32_t*)t;
+      g_big_h[k] = *(uint32_t*)t;
+      ok++;
+    }
     else if (q < sizeof bad - 16) q += (size_t)snprintf(bad + q, sizeof bad - q, " %u@%u", g_big_h[k] >> 14, g_big_h[k] & 0x3fff);
   }
   if (r) {
@@ -670,10 +679,10 @@ static void on_teams(unsigned char* session)
         g_big_live, ok, g_big_n, q ? ", not:" : "", bad, r ? "keeps no slot (the kcup makes its rounds)" : "is not in the session");
 }
 
-/* rcx = the session at 0x14126f976: the stub calls 0x141269090 and then on_teams */
-static int put_tlist(unsigned char* stub)
+/* rcx = the session at START's calls of 0x141269090: the stub (one for both) calls it and then on_teams */
+static int put_tlist(unsigned char* stub, unsigned rva)
 {
-  unsigned char* site = (unsigned char*)(g_base + TLIST_CALL);
+  unsigned char* site = (unsigned char*)(g_base + rva);
   if (site[0] != 0xe8) return 1;
   uintptr_t to = (uintptr_t)(site + 5) + (uintptr_t)(intptr_t)*(const int32_t*)(site + 1);
   if (to != g_base + TLIST_FN) return 2;
@@ -709,6 +718,13 @@ __declspec(dllexport) int fl26_cupmode_big_on(uint16_t cup_reg)
 __declspec(dllexport) int fl26_cupmode_big_reg(void)
 {
   return g_big_live && cup_mode() ? (int)g_big_live : 0;
+}
+
+/* for fl26swiss's kcup: the user's club in cup_reg this Cup mode season (its full handle), 0 when none --
+   in Cup mode the club is not where the Master League keeps it */
+__declspec(dllexport) uint32_t fl26_cupmode_big_user(uint16_t cup_reg)
+{
+  return fl26_cupmode_big_on(cup_reg) ? g_big_user : 0;
 }
 
 /* the full handles of league_reg's clubs (0: the clubs of no league line, the user's among them when its
@@ -753,6 +769,7 @@ static void on_start(unsigned char* session)
   uint32_t empty = *(uint32_t*)(g_base + EMPTY_RVA) & 0xffffc000u;
   g_big_live = 0;
   g_big_n = 0;
+  g_big_user = 0;
   for (int i = 0; i < g_ncups; i++) {
     const cup_t* c = &g_cups[i];
     unsigned groups = c->groups, n = (unsigned)g_nheld[i];
@@ -1465,8 +1482,9 @@ static void install_draw(uintptr_t base)
   if (!bad) logf_("draw: installed for %d cup(s)", g_ncups);
   read_cupbig();
   if (g_nbig) {
-    int e = put_tlist(page + 0x100);
-    if (e) logf_("big: the team list call at %#x is not as expected (%d); no cup of more than 48 clubs", TLIST_CALL, e);
+    int e = put_tlist(page + 0x100, TLIST_CALL), e2 = put_tlist(page + 0x100, TLIST_CALL2);
+    if (e || e2) logf_("big: the team list calls at %#x/%#x are not as expected (%d/%d); no cup of more than 48 clubs",
+                       TLIST_CALL2, TLIST_CALL, e2, e);
     else logf_("big: %d cup(s) of fl26cupbig.txt can hold up to %d clubs, when fl26swiss's kcup takes them", g_nbig, BIG_MAX);
   }
   install_dates(base, page + 0x400, 0xc00);

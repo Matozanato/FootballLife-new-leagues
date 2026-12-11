@@ -182,6 +182,7 @@ put(0x15801ec, read(0x15801ec, 0x200))
 (tmp / "fl26cupmode.txt").write_text("cup 2287 2288 9 10 8\ncup 7 7 46 46 0\ncup 23 23 46 46 0 15\ncup 31 31 46 46 0\n"
                                      "cup 272 272 23 23 0 4074\n", encoding="ascii")
 put(0x126f976, read(0x126f976, 5))
+put(0x126f770, read(0x126f770, 5))
 (tmp / "fl26cupbig.txt").write_text("# test\nbig 272 17 10 11 12\nbig 272 79 20 11 21\n", encoding="ascii")
 mod.fl26_cupmode_draw_at.argtypes = [ctypes.c_uint64, ctypes.c_char_p]
 mod.fl26_cupmode_draw_at(base, (str(tmp) + "\\").encode())
@@ -195,12 +196,15 @@ print("sorteo OK: la Carabao (cid 4074) abre la pantalla de la FA Cup (cid 36)")
 # a cup of more than 48 clubs: START's call of 0x141269090 goes through a stub, and the cup's list is the
 # user's club, the picked ones and the fl26cupbig.txt clubs, each once, in place k, with its league line
 assert "big: 1 cup(s) of fl26cupbig.txt can hold up to 102 clubs" in log, log[-800:]
-assert ctypes.string_at(base + 0x126f976, 1) == b"\xe8"
-stub = base + 0x126f97b + struct.unpack("<i", ctypes.string_at(base + 0x126f977, 4))[0]
-assert stub != base + 0x1269090
+stubs = []
+for site in (0x126f770, 0x126f976):
+    assert ctypes.string_at(base + site, 1) == b"\xe8"
+    stubs.append(base + site + 5 + struct.unpack("<i", ctypes.string_at(base + site + 1, 4))[0])
+stub = stubs[0]
+assert stubs[0] == stubs[1] and stub != base + 0x1269090, [hex(v) for v in stubs]
 assert ctypes.string_at(stub, 7) == bytes.fromhex("514883ec3048b8")
 assert struct.unpack("<Q", ctypes.string_at(stub + 7, 8))[0] == base + 0x1269090
-print("lista de equipos OK: la llamada de 0x14126f976 pasa por un stub que llama a 0x141269090 y luego al modulo")
+print("lista de equipos OK: las llamadas de 0x14126f770 (Modo Copa) y 0x14126f976 pasan por un stub que llama a 0x141269090 y luego al modulo")
 mod.fl26_cupmode_big_list_at.restype = ctypes.c_int
 mod.fl26_cupmode_big_list_at.argtypes = [ctypes.c_char_p, ctypes.c_uint, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int,
                                          ctypes.c_void_p, ctypes.c_int, ctypes.c_uint32, ctypes.c_uint32]
@@ -227,7 +231,10 @@ mod.fl26_cupmode_big_reg.restype = ctypes.c_int
 mod.fl26_cupmode_big_clubs.restype = ctypes.c_int
 mod.fl26_cupmode_big_clubs.argtypes = [ctypes.c_uint16, ctypes.c_uint16, ctypes.c_void_p, ctypes.c_int]
 assert mod.fl26_cupmode_big_reg() == 0 and mod.fl26_cupmode_big_clubs(272, 17, bo, 102) == 0
-print("kcup OK: fuera de una temporada del Modo Copa con copa grande, big_on, big_reg y big_clubs dan 0")
+mod.fl26_cupmode_big_user.restype = ctypes.c_uint32
+mod.fl26_cupmode_big_user.argtypes = [ctypes.c_uint16]
+assert mod.fl26_cupmode_big_user(272) == 0
+print("kcup OK: fuera de una temporada del Modo Copa con copa grande, big_on, big_reg, big_clubs y big_user dan 0")
 
 
 def case_of(reg):
