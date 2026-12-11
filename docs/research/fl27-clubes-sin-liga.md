@@ -36,11 +36,19 @@ Queda fuera:
 - **Žalgiris**: el escudo del nativo y el de la copia son provisionales.
 - **Paraguay tiene dos primeras divisiones**: la cid 343 (11 clubes reales, enlazada con la copa) y la 449
   (12 clubes de relleno, sin descensos). La continental 1807 lleva el Olimpia (69466) y el Guaraní (73503) de la 449.
-- **Parejas no nativas con el mismo problema** (club sin liga con plantilla real, copia de relleno jugando):
-  82900 Inter de Concepción, 82909/83301 ABC, 82920/83415 Vizela, 83315 El Paso Locomotive, 83316 Las Vegas
-  Lights, 83362 Paraguarí, 83363 Resistencia, 83377 Cusco, 83379 Cajamarca, 83381 Comerciantes, 83383 Ayacucho,
-  83384 Deportivo Santos, 83385 Pirata, 83421 Chimbarongo, 83422 Rancagua, 83423 Quintero Unido, 83424 Futuro.
-  En la sección 2 hay más por confirmar uno a uno (Nacional de Manaus no es Manaus FC, por ejemplo).
+- **Parejas no nativas** (club sin liga con plantilla real, copia de relleno jugando), revisadas el 11/12:
+  - **Aplicadas** (`OTHERS`, 11/12 07:44, respaldo `D:\FL27-backups\nativos-20261211-074435`): 82900 Inter de
+    Concepción, 82909 ABC (la de 29 jugadores; la 83301 de 40 mezcla relleno), 83415 Vizela (la plantilla actual;
+    la 82920 es antigua), 83315 El Paso Locomotive, 83316 Las Vegas Lights, 83421 Chimbarongo, 83422 Rancagua,
+    83423 Quintero Unido, 83424 Futuro. 10 entradas, 16 ids (`fans`, `ghome`, un `sline` de sorteo).
+  - **Paraguay, fuera**: 83362 Paraguarí y 83363 Resistencia serían terceras copias. 66505 Paraguarí Atlético
+    Club y 66497 Resistencia Sport Club ya juegan con plantilla real la Intermedia de verdad (cid 344); las copias
+    de relleno están en las ligas duplicadas (694 y 848).
+  - **Perú, fuera**: el país tiene dos sistemas de liga paralelos (502/503/504 y 346/347) con una copia de relleno
+    de cada club en cada uno (Cusco 73552 y 66606, Cajamarca 66589 y 73554...). Los reales 83377 Cusco,
+    83379 Cajamarca, 83381 Comerciantes, 83383 Ayacucho, 83384 Deportivo Santos y 83385 Pirata se quedan para
+    cuando la sesión de ligas rehaga Perú.
+  - En la sección 2 hay más por confirmar uno a uno (Nacional de Manaus no es Manaus FC, por ejemplo).
 
 ## 1. Una copia juega su liga (102)
 
