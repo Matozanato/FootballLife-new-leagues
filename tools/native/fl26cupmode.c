@@ -383,6 +383,35 @@ static unsigned char* setup_row(unsigned id, int say)
 static int cup_mode(void);
 
 static uint32_t cup_user(void);
+
+/* Seed a group cup's groups in the session at ASSIGN, before the game copies the
+   regulations into the season: the native loop only creates team records for the
+   regulations that carry clubs, and a group of a cup of ours reached it empty. */
+static void groups_seed(unsigned char* session, int i)
+{
+  const cup_t* c = &g_cups[i];
+  if (!c->groups || g_nheld[i] < (int)(4 * c->groups)) return;
+  uint32_t user = cup_user() & 0xffffc000u;
+  for (unsigned k = 0; k < c->groups; k++) {
+    unsigned char* r = find_reg(session, c->master + 1024 * (k + 1));
+    if (!r) continue;
+    uint32_t four[4];
+    for (int s = 0; s < 4; s++) four[s] = g_held[i][k * 4 + s] & 0xffffc000u;
+    if (user && user != 0xffffc000u) {
+      int has = 0;
+      for (int s = 0; s < 4; s++) has |= four[s] == user;
+      if (!has) four[3] = user;
+    }
+    for (int s = 0; s < 4; s++)
+      *(uint32_t*)(r + TEAMS_OFF + 4 * s) = four[s] | (uint32_t)(k * 4 + s);
+    *(uint16_t*)(r + SLOTS_OFF) = (uint16_t)((*(uint16_t*)(r + SLOTS_OFF) & ~0x7fu) | 4u);
+    logf_("draw: cup %u group %u seeded %u %u %u %u", c->master, k + 1,
+          four[0] >> 14, four[1] >> 14, four[2] >> 14, four[3] >> 14);
+  }
+}
+
+static uint32_t cup_user(void);
+static void groups_seed(unsigned char* session, int i);
 static void on_assign(unsigned char* session)
 {
   if (!cup_mode()) return;
@@ -443,6 +472,7 @@ static void on_assign(unsigned char* session)
     if (np >= g_nheld[i]) {
       memcpy(g_held[i], picked, np * sizeof picked[0]);
       g_nheld[i] = np;
+      groups_seed(session, i);
       continue;
     }
     for (int k = 0; k < np; k++) {
@@ -458,6 +488,7 @@ static void on_assign(unsigned char* session)
       logf_("draw: cup %u: club %u picked, in place of %u", g_cups[i].master, picked[k] >> 14, g_held[i][last] >> 14);
       g_held[i][last] = picked[k];
     }
+    groups_seed(session, i);
   }
 }
 
@@ -632,8 +663,42 @@ typedef void (*set_slots_t)(unsigned char*, unsigned);
 /* This call in ASSIGN zeroes a parentless regulation's count after clearing its handles.
    A knockout (record kind 3) is eligible for the native picked-club loop at 0x14126bf56:
    leave it two slots and that loop creates both team records, players and real handles. */
+/* A group cup's group, at the same cleanup (the call is kept for the parentless ones): the native picked-club loop only creates team
+   records for the regulations that carry clubs when it runs. The groups reach it empty (the
+   assign step cleared the picked row), so the AFCON's and the AFC Asian Cup's groups left the
+   season without records -- and without the user's, so no day ever stopped. Deal the kept
+   clubs into the group here, four a group, the user's forced in. */
+static int group_slots(unsigned char* reg)
+{
+  unsigned id = *(uint16_t*)reg;
+  uint32_t empty = *(uint32_t*)(g_base + EMPTY_RVA) & 0xffffc000u;
+  for (int i = 0; i < g_ncups; i++) {
+    const cup_t* c = &g_cups[i];
+    if (!c->groups) continue;
+    for (unsigned k = 0; k < c->groups; k++) {
+      if (id != (unsigned)c->master + 1024u * (k + 1)) continue;
+      if (g_nheld[i] < (int)(4 * c->groups)) return 0;
+      uint32_t four[4];
+      for (int s = 0; s < 4; s++) four[s] = g_held[i][k * 4 + s] & 0xffffc000u;
+      uint32_t user = cup_user() & 0xffffc000u;
+      if (user && user != 0xffffc000u) {
+        int has = 0;
+        for (int s = 0; s < 4; s++) has |= four[s] == user;
+        if (!has) four[3] = user;
+      }
+      for (int s = 0; s < 4; s++)
+        *(uint32_t*)(reg + TEAMS_OFF + 4 * s) = four[s] | (uint32_t)(k * 4 + s);
+      logf_("draw: cup %u group %u given %u %u %u %u for native registration",
+            c->master, k + 1, four[0] >> 14, four[1] >> 14, four[2] >> 14, four[3] >> 14);
+      return 1;
+    }
+  }
+  return 0;
+}
+
 static void reset_draw_slots(unsigned char* reg, unsigned count)
 {
+  if (!count && cup_mode() && group_slots(reg)) { ((set_slots_t)(g_base + SET_SLOTS_FN))(reg, 4); return; }
   if (!count && slots_of(reg) == 2 && *(uint32_t*)(reg + 0x84) == 3 && cup_mode()) {
     unsigned id = *(uint16_t*)reg;
     for (int i = 0; i < g_ncups; i++) {
@@ -844,7 +909,9 @@ static void scan_national_cups(void)
     for (int k = 0; k < 6; k++) {
       unsigned char* r = reg_by_id(block, C[c].g[k]);
       int ok = r && *(uint16_t*)r == C[c].g[k];
-      logf_("cups scan %s: group reg %u %s slots=%u", C[c].name, C[c].g[k], ok ? "ok" : "no", ok ? slots_of(r) : 0);
+      uint32_t b308 = ok ? *(uint32_t*)(r + 0x308) : 0, b300 = ok ? *(uint32_t*)(r + 0x300) : 0;
+      logf_("cups scan %s: group reg %u %s slots=%u 308=%08x (29..31=%u) 300=%08x", C[c].name, C[c].g[k],
+            ok ? "ok" : "no", ok ? slots_of(r) : 0, b308, (b308 >> 29) & 7, b300);
     }
   }
 }
@@ -2291,13 +2358,14 @@ static int put_field_sizes(void)
     logf_("sizes: bytes at %#x: %02x %02x .. %02x; at %#x: %02x %02x .. %02x", SIZE_ASIA, a[0], a[1], a[6], SIZE_AFR, b[0], b[1], b[6]);
     return 1;
   }
-  if (a[6] != 0x10 || b[6] != 0x0e) return 2;
+  if (a[6] != 0x18 && a[6] != 0x10) return 2;
+  if (b[6] != 0x18 && b[6] != 0x0e) return 2;
   DWORD old;
   if (!VirtualProtect(a, 7, PAGE_EXECUTE_READWRITE, &old)) return 3;
-  a[6] = 0x18;
+  a[6] = 0x18;   /* the AFC Asian Cup's six groups of four */
   VirtualProtect(a, 7, old, &old);
   if (!VirtualProtect(b, 7, PAGE_EXECUTE_READWRITE, &old)) return 4;
-  b[6] = 0x18;
+  b[6] = 0x18;   /* the AFCON's six groups of four */
   VirtualProtect(b, 7, old, &old);
   FlushInstructionCache(GetCurrentProcess(), a, 7);
   FlushInstructionCache(GetCurrentProcess(), b, 7);
@@ -2361,11 +2429,10 @@ static void install_draw(uintptr_t base)
   if (viewed) logf_("draw: the screen is not as expected (%d); the league phase shows one box", viewed);
   else logf_("draw: the league phase shows all its clubs in Cup mode");
   int fsz = put_field_sizes();
-  if (fsz) logf_("sizes: the team-count table at %#x/%#x is not as expected (%d); the AFCON and Asia keep the game's sizes", SIZE_ASIA, SIZE_AFR, fsz);
-  else logf_("sizes: the AFCON and the AFC Asian Cup hold 24 teams (six groups)");
-  int gboxes = put_group_boxes();
-  if (gboxes) logf_("boxes: the grid count at %#x is not as expected (%d); the AFCON shows the game's boxes", BOX_SITE, gboxes);
-  else logf_("boxes: the AFCON and the AFC Asian Cup show their six groups");
+  if (fsz) logf_("sizes: the team-count table at %#x/%#x is not as expected (%d)", SIZE_ASIA, SIZE_AFR, fsz);
+  else logf_("sizes: the AFC Asian Cup and the AFCON keep their native field (16)");
+  /* the grid count is the game's again: with the native 16-team field the AFC Asian Cup has
+     four groups, and forcing six left two empty boxes on the draw screen */
   int boxed = put_boxes();
   if (boxed) logf_("draw: the box hide loop at %#x is not as expected (%d); the league phase boxes stay hidden", HIDELOOP_RVA, boxed);
   else logf_("draw: the league phase hides its boxes only from box 9 in Cup mode");
