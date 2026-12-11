@@ -10507,8 +10507,53 @@ static int kc_cup_mode(void)
   void* m = ((void* (*)(void))(uintptr_t)(g_base + KC_MODE_RVA))();
   return m && ((int (*)(void*))(uintptr_t)(g_base + KC_MODE_ID_RVA))(m) == 7;
 }
-/* the kcup is live: its line taken, and not in Cup mode (its screens, names and pages are the Master League's) */
-static int kc_on(void) { return g_kc.on && !kc_cup_mode(); }
+/* Cup mode with a big cup (64, 92, 128 clubs): fl26cupmode puts the cup's clubs -- more than the picked
+   row's 48 -- into the regulation's slots at START, so each gets its team record, and leaves the native
+   builder nothing; the staged cup then makes the rounds from them, as in the Master League. Its two
+   exports are read from fl26cupmode.dll; without them (an older module) the cup is fl26cupmode's own */
+typedef int (*kc_bigreg_fn)(void);                                      /* the big cup in play, or 0 */
+typedef int (*kc_bigclubs_fn)(uint16_t league, uint32_t* out, int cap);   /* its clubs of a league (0: of none) */
+static kc_bigreg_fn g_kc_bigreg;
+static kc_bigclubs_fn g_kc_bigclubs;
+static int kc_big(void)
+{
+  if (!g_kc.on || !kc_cup_mode()) return 0;
+  static int none;                    /* the module is there without the exports: not asked again */
+  if (!g_kc_bigreg) {
+    static int said;
+    if (none) return 0;
+    HMODULE h = GetModuleHandleA("fl26cupmode.dll");
+    kc_bigreg_fn on = h ? (kc_bigreg_fn)(void*)GetProcAddress(h, "fl26_cupmode_big_reg") : 0;
+    kc_bigclubs_fn cl = h ? (kc_bigclubs_fn)(void*)GetProcAddress(h, "fl26_cupmode_big_clubs") : 0;
+    if (!on || !cl) {
+      none = h != 0;
+      if (h && !said++) logf("fl26swiss: kcup -- fl26cupmode.dll has no big cup exports; reg %u is its own cup in Cup mode",
+                             (unsigned)g_kc.reg);
+      return 0;
+    }
+    g_kc_bigclubs = cl;
+    g_kc_bigreg = on;
+  }
+  return g_kc_bigreg() == (int)g_kc.reg;
+}
+/* the kcup is live: its line taken, in the Master League or in Cup mode with a big cup */
+static int kc_on(void) { return g_kc.on && (!kc_cup_mode() || kc_big()); }
+/* Cup mode's days: from day 62 (4 March, the hub's first match day) a round a week, the semi-finals'
+   second leg a week after the first; each round made from the hub on, once the round before it is decided */
+static const uint16_t KC7_DAY[KC_ROUNDS] = { 62, 69, 76, 83, 90, 97, 104, 118 };
+#define KC7_SF2 111
+static unsigned kc_day(int r) { return kc_cup_mode() ? KC7_DAY[r] : g_kc.day[r]; }
+static unsigned kc_fill(int r) { return kc_cup_mode() ? 0 : g_kc.fill[r]; }
+static unsigned kc_sf2(void) { return kc_cup_mode() ? KC7_SF2 : g_kc.sf2; }
+/* a league's clubs for the cup: the clubs fl26cupmode gave it in Cup mode, the league's own otherwise */
+static unsigned kc_league(uint16_t reg, uint32_t* out, unsigned cap)
+{
+  if (kc_cup_mode() && g_kc_bigclubs) {
+    int n = g_kc_bigclubs(reg, out, (int)cap);
+    return n > 0 ? (unsigned)n : 0u;
+  }
+  return stc_league(reg, out, cap);
+}
 /* the round record of (R, kind), or 0 */
 static unsigned char* kc_rnd(uint8_t kind) { return ko_round(g_kc.reg, kind); }
 /* the season (August-May: the year it starts) of day d of calendar year y */
@@ -10587,7 +10632,7 @@ static unsigned kc_clubs(int r, uint32_t* out, unsigned n)     /* add the clubs 
 }
 static int kc_window(int r)
 {
-  int s = season_ord(today()), f = season_ord(g_kc.fill[r]), last = season_ord(g_kc.day[r]) - 1;
+  int s = season_ord(today()), f = season_ord((int)kc_fill(r)), last = season_ord((int)kc_day(r)) - 1;
   return s >= f && s <= last;
 }
 /* R in this season: registered once (no club: the native builder makes nothing) */
@@ -10596,6 +10641,10 @@ static void kc_register(void)
   int year = lpre_year();
   if (g_kc.year_reg == year) return;
   g_kc.year_reg = year;
+  if (kc_cup_mode()) {               /* Cup mode: START made the regulation, with the clubs fl26cupmode gave it */
+    logf("fl26swiss: kcup -- Cup mode: reg %u is in the session already, not registered", (unsigned)g_kc.reg);
+    return;
+  }
   if (!get_rec(g_kc.reg)) { logf("fl26swiss: kcup -- reg %u is not in this world", (unsigned)g_kc.reg); return; }
   if (ccup_matches(g_kc.reg) > 0) {               /* a save loaded: the season's matches are there already */
     logf("fl26swiss: kcup -- reg %u has %d match record(s) this season; not registered again", (unsigned)g_kc.reg,
@@ -10653,8 +10702,8 @@ static int kc_make_kind(int r, uint8_t kind, uint32_t* cl, unsigned n)
        writes its date (+8) and kick-off and files it in the user's day schedule -- what 0x141350b40 does
        for every match of a regulation at register_all, from the regulation's date records */
     static unsigned char kc_ctx[256];
-    if (m1) ((kc_sched_fn)(uintptr_t)(g_base + KC_SCHED_RVA))(kc_ctx, g_kc.day[r], kc_mid(m1));
-    if (m2) ((kc_sched_fn)(uintptr_t)(g_base + KC_SCHED_RVA))(kc_ctx, g_kc.sf2, kc_mid(m2));
+    if (m1) ((kc_sched_fn)(uintptr_t)(g_base + KC_SCHED_RVA))(kc_ctx, kc_day(r), kc_mid(m1));
+    if (m2) ((kc_sched_fn)(uintptr_t)(g_base + KC_SCHED_RVA))(kc_ctx, kc_sf2(), kc_mid(m2));
   }
   for (int s = 0; s < k; s++) {
     uint32_t* sl = ko_slot(rnd, s);
@@ -10718,6 +10767,7 @@ static void kc_europe(void)
 {
   if (g_kc.year_euro == lpre_year() && g_kc.neuro) return;
   g_kc.year_euro = lpre_year();
+  if (kc_cup_mode()) { g_kc.neuro = 0; return; }     /* Cup mode: no European competition, every club plays from its round */
   uint16_t keep = g_stc.top; g_stc.top = g_kc.top;      /* stc_europe reads g_stc */
   int ky = g_stc.year_euro; g_stc.year_euro = -1;
   stc_europe();
@@ -10728,15 +10778,19 @@ static unsigned kc_lower(uint32_t* out)
 {
   unsigned n = 0;
   for (int i = 0; i < g_kc.nlow; i++) {
-    uint32_t t[FINAL_MAX]; unsigned m = stc_league(g_kc.low[i], t, FINAL_MAX);
+    uint32_t t[FINAL_MAX]; unsigned m = kc_league(g_kc.low[i], t, FINAL_MAX);
     for (unsigned j = 0; j < m && n < STC_MAXCL; j++) out[n++] = t[j];
+  }
+  if (kc_cup_mode() && g_kc_bigclubs) {           /* Cup mode: the picked clubs of no league of the line play from round 1 */
+    uint32_t t[FINAL_MAX]; unsigned m = kc_league(0, t, FINAL_MAX);
+    for (unsigned j = 0; j < m && n < STC_MAXCL; j++) if (!has_club(out, n, t[j])) out[n++] = t[j];
   }
   return n;
 }
 
 static void kcup_tick(void)
 {
-  if (!g_kc.on || today() < 1 || kc_cup_mode()) return;
+  if (!g_kc.on || today() < (kc_cup_mode() ? 0 : 1) || (kc_cup_mode() && !kc_big())) return;
   int year = lpre_year();
   for (int r = 0; r < KC_ROUNDS; r++) {
     if (g_kc.year_made[r] == year || !kc_window(r)) continue;
@@ -10744,7 +10798,7 @@ static void kcup_tick(void)
     uint32_t low[STC_MAXCL], top[FINAL_MAX], w[STC_MAXCL], cl[STC_MAXCL];
     unsigned nlow = 0, ntop = 0, nw = 0, n = 0;
     kc_europe();
-    nlow = kc_lower(low); ntop = stc_league(g_kc.top, top, FINAL_MAX);
+    nlow = kc_lower(low); ntop = kc_league(g_kc.top, top, FINAL_MAX);
     int w1 = 2 * (int)g_kc.size - (int)ntop - (int)g_kc.neuro, diff = (int)nlow - 2 * w1;
     if (r == 0) {
       g_kc.year_made[r] = year;
@@ -10820,7 +10874,7 @@ static void kcup_tick(void)
 /* date_handler: reg R's dates, one record per kind and leg */
 static int kc_dates(uint64_t reg, void* vec, uint64_t* rv)
 {
-  if (!g_kc.on || (uint16_t)reg != g_kc.reg || kc_cup_mode()) return 0;
+  if (!g_kc.on || (uint16_t)reg != g_kc.reg || (kc_cup_mode() && !kc_big())) return 0;
   *rv = ((date_fn)(uintptr_t)g_tramp_date)((reg & ~(uint64_t)0xffff) | 17, vec);   /* 38 records to write over */
   vec_t* v = (vec_t*)vec;
   size_t have = (v->b && v->e >= v->b) ? (size_t)(v->e - v->b) / sizeof(date_t) : 0;
@@ -10829,13 +10883,16 @@ static int kc_dates(uint64_t reg, void* vec, uint64_t* rv)
   for (int r = 0; r < KC_ROUNDS; r++)
     for (int c = 0; c < KC_CHUNKS && KC_KIND[r][c]; c++) {
       if (r == 6) {
-        if (k < have) { d[k].day = g_kc.day[r]; d[k].round = KC_KIND[r][c]; d[k].kind = 0; k++; }
-        if (k < have) { d[k].day = g_kc.sf2; d[k].round = KC_KIND[r][c]; d[k].kind = 1; k++; }
-      } else if (k < have) { d[k].day = g_kc.day[r]; d[k].round = KC_KIND[r][c]; d[k].kind = 2; k++; }
+        if (k < have) { d[k].day = kc_day(r); d[k].round = KC_KIND[r][c]; d[k].kind = 0; k++; }
+        if (k < have) { d[k].day = kc_sf2(); d[k].round = KC_KIND[r][c]; d[k].kind = 1; k++; }
+      } else if (k < have) { d[k].day = kc_day(r); d[k].round = KC_KIND[r][c]; d[k].kind = 2; k++; }
     }
   v->e = v->b + k * sizeof(date_t);
   static int said;
-  if (!said++) logf("fl26swiss: kcup -- reg %u dated: %u record(s) (of %u borrowed)", (unsigned)g_kc.reg, (unsigned)k, (unsigned)have);
+  static int said7;
+  if (kc_cup_mode() ? !said7++ : !said++)
+    logf("fl26swiss: kcup -- reg %u dated%s: %u record(s) (of %u borrowed)", (unsigned)g_kc.reg,
+         kc_cup_mode() ? " for Cup mode, from day 62" : "", (unsigned)k, (unsigned)have);
   return 1;
 }
 
