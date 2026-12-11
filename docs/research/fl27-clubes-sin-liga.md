@@ -44,10 +44,12 @@ Queda fuera:
   - **Paraguay, fuera**: 83362 Paraguarí y 83363 Resistencia serían terceras copias. 66505 Paraguarí Atlético
     Club y 66497 Resistencia Sport Club ya juegan con plantilla real la Intermedia de verdad (cid 344); las copias
     de relleno están en las ligas duplicadas (694 y 848).
-  - **Perú, fuera**: el país tiene dos sistemas de liga paralelos (502/503/504 y 346/347) con una copia de relleno
-    de cada club en cada uno (Cusco 73552 y 66606, Cajamarca 66589 y 73554...). Los reales 83377 Cusco,
-    83379 Cajamarca, 83381 Comerciantes, 83383 Ayacucho, 83384 Deportivo Santos y 83385 Pirata se quedan para
-    cuando la sesión de ligas rehaga Perú.
+  - **Perú** (11/12 08:18, respaldo `D:\FL27-backups\nativos-20261211-081842`): la fusión de la Liga 1 en la
+    cid 502 (fl27_fusion_ligas.py) se quedó con las copias de relleno de esa liga y dejó sin competición al
+    Alianza Lima nativo, que la 346 ya tenía. Ahora 2287 toma el sitio de 69666 (Liga 1, 767, 1807), y
+    83377 Cusco y 83379 Cajamarca (Liga 1), 83383 Ayacucho, 83384 Deportivo Santos y 83385 Pirata (Liga 2, 347)
+    el de sus copias de relleno: 13 entradas, 16 ids. Fuera: 83381 Comerciantes FC (sus equipaciones son de
+    Liga 2, pero no está claro que sea el AD Comerciantes 66608 que la juega).
   - En la sección 2 hay más por confirmar uno a uno (Nacional de Manaus no es Manaus FC, por ejemplo).
 
 ## 1. Una copia juega su liga (102)
