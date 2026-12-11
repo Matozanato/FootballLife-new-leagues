@@ -2,8 +2,10 @@
 
 What each release of FL Mod Studio brought. The full notes of the latest releases:
 
-- [UI/UX Polish for 0.5.0](changelog-ui-ux-polish-0.5.0.md) (upcoming): improvements to Leagues,
-  Players, and the Continental and International workspaces.
+- [0.5.0](changelog-0.5.0.md) (December 2026): CONCACAF club competitions with the Leagues Cup,
+  orange arrows for promotion play-offs, the CONMEBOL countries, youth leagues and regions, a new
+  League Editor, Clubs page and Players workspace, and the fixes of what was reported since 0.4.1.
+  Its UI/UX polish in detail: [UI/UX Polish for 0.5.0](changelog-ui-ux-polish-0.5.0.md).
 - [0.4.1](changelog-0.4.1.md) (November 2026): the fixes of what was reported since 0.4.0 -- FL27 League
   and Cup mode saves load, split leagues keep their tables and scoreboards, Libertadores stand-ins,
   Team of the Month, Build fixes for edited GigaPack worlds.

@@ -41,7 +41,7 @@ with both.
 
 1. Open the **[latest release](https://github.com/Matozanato/FootballLife-new-leagues/releases/latest)**
    and download `FL26ModStudio-<version>.zip` under **Assets** (for example
-   `FL26ModStudio-0.4.1.zip`; the file names say FL26 for both games).
+   `FL26ModStudio-0.5.0.zip`; the file names say FL26 for both games).
 2. Unzip it (right-click → **Extract All...**) into a folder of its own. Keep the `_internal` and
    `pack` folders next to the exe.
 3. Run `FL26ModStudio.exe`. No Python needed. If Windows says "Windows protected your PC", click
@@ -62,6 +62,11 @@ shows it again.
 
 ## What's new
 
+- **0.5.0** (December 2026): CONCACAF club competitions with the **Leagues Cup** (FL27), orange arrows
+  for promotion play-off places (FL27), the CONMEBOL countries, youth leagues and regions, a new
+  League Editor, Clubs page and Players workspace, faster Export, Install and Build of big worlds, and the fixes of
+  what you reported since 0.4.1. [Before you update](docs/changelog/changelog-0.5.0.md#before-you-update-fl-2027-careers-from-mod-studio-030-or-older) ·
+  [What changed](docs/changelog/changelog-0.5.0.md)
 - **0.4.1** (November 2026): fixes of what you reported since 0.4.0. FL27 League mode and Cup
   mode saves load again (saves made with 0.4.0 do not: start them again), split leagues keep
   their table and scoreboard in a career, Team of the Month fills all 11 places, and Build fixes
