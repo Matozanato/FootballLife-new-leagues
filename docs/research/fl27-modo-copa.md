@@ -472,3 +472,10 @@ El sorteo de la fase de liga necesita 36 clubes; `CompetitionEntry.bin` tenía 3
 (cid 2) y la Conference (174) pero 34 para la Europa League (cid 3), y el sorteo de la regulación 5
 no terminaba nunca. `tools/fl27_uel_36.py` añade los que faltan (SS Lazio 122 y Rangers 132).
 Respaldo `D:\FL27-backups\uel-36-20261211-082832`. Sin probar en juego.
+
+## Conference League como fase de liga en el Modo Copa (11/12)
+
+Su línea era `cup 671 3084 46 46 0 174` (la 671 es el tercer puesto de la Copa Árabe, que comparte
+cid): abría un cuadro de eliminatoria. Ahora `cup 186 187 3 4 1 174`, forma Champions (un grupo de
+36, regulación 1210). Sin líneas `dates`: `fl26swiss` ya fecha 186/1210/187 en cualquier modo.
+Respaldo `D:\FL27-backups\uecl-liga-20261211-084014`. Sin probar en juego.

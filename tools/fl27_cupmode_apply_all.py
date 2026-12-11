@@ -256,6 +256,9 @@ def main():
         name = row["name"]
         if row["status"] == "playable":
             continue
+        if cid == 174:
+            cup_lines.append("cup 186 187 3 4 1 174")
+            continue
         if row["shape"].startswith("ccup"):
             m = re.match(r"ccup (\d+) ko=(\d+) groups=(\d+)", row["shape"])
             master, ko, n = map(int, m.groups())
