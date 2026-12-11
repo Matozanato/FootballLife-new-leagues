@@ -649,3 +649,12 @@ Generar en un directorio aparte con `python tools/fl27_fifa_cups.py <juego> <sal
 - Intercontinental: cid y regulación 1, seis altas. Orden AFC/OFC/CAF/CONMEBOL/CONCACAF/UEFA. Tras registrar las fichas se cede el calendario a fl26_swiss_intercontinental. Días 62, 69 (dos cruces), 76 y 83. En LM las cinco etapas siguen encadenadas por campeones: 2361, 2418, 2419, 2420, 2421.
 - Superliga: 1184/33791, plantilla 7 y modo de piernas 2. La 131 se conserva para los datos originales. LM toma ganadores de 160 y 161, con Junior y Santa Fe como respaldo.
 - Offline: test_cupmode.py valida las altas de seis y dos clubes, 32 posiciones del usuario y vectores de fechas. test_season_sum.py valida cruces de octavos y los 32 caminos de resultados de la Intercontinental. Pendiente verificar calendario, localías y progresión en el juego.
+
+### 2026-12-11 · Copa do Brasil de 128: por qué hacen falta dos regulaciones
+
+Medido en la base instalada y en `FL_2027.exe`:
+
+- **Serie A 29, Serie B 163, Serie C 1346**: 20 clubes cada una por `CompetitionEntry`; **series D 1551..1566**: 6 cada una. Total 156 clubes distintos, sin solaparse entre divisiones.
+- **Una regulación de sesión** (0x314 bytes) lleva 102 handles en +0x170..+0x308 y el conteo en +0x30a & 0x7f. El lector de elegidos 0x140adf660 corta en 48. Por eso 92 cabe (Carabao) y 128 no.
+- **Diseño para 128**: dos regulaciones de 64 clubes (copa + espejo +1024) inscritas a la vez en START; kcup lee ambas, sortea 64 cruces de primera ronda y los ganadores pasan a una sola regulación desde la segunda. Evita el límite de 102 y sigue cabiendo en el constructor de 16 cruces por kind (cuatro chunks por ronda).
+- **Pendiente de código**: emparejar las dos regulaciones en `big_fill`/START, y que `kc_make` acepte 64 cruces en la ronda 1 (ya probado el reparto por chunks).
