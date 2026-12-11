@@ -510,3 +510,24 @@ del usuario, y el calendario se detiene en su partido. En las copas del módulo 
 tras `0x141269090`, solo en el Modo Copa y solo si ningún registro está marcado (idea del stash
 `opencode 10:45`). Log: `user: club N; …`. Respaldo `D:\FL27-backups\usuario-copa-20261211-090712`.
 Sin probar en juego.
+
+### Supercopa de Europa: dónde se perdían las dos fichas (11/12)
+
+En el intento de las 10:05 (`reg 7`) salieron AF Elbasani (77932) y el club 78729. `sider.log`
+registró `count set 2 -> 0 by 141266b73`; `fl26cupmode.log`, cero fichas en START y también
+después de la copia. La final de la prueba anterior estaba pendiente el mismo día del hub
+(4 de marzo), con los dos clubes sin ficha. El mensaje antiguo «marked as the user's» se
+imprimía aunque no se hubiera marcado nada.
+
+`0x141266ab0` limpia los handles y pone a cero el número de plazas de la regulación sin padre.
+El bucle siguiente (`0x14126bf56`) sí admite una eliminatoria de tipo 3, pero con cero plazas
+no llama a `0x141266490`, que registra el club y devuelve su handle de temporada. Reponer los
+nombres en START llegaba tarde: `0x141269090` solo **copia** las fichas que ya existen.
+
+`fl26cupmode` conserva las dos plazas en la llamada de limpieza del Modo Copa cuando la
+regulación de eliminatoria tiene dos finalistas identificados. El bucle del juego los registra
+y pone en los slots los handles devueltos. La prueba `tools/test_cupmode.py` ejecuta la limpieza
+y ese bucle del exe: antes pasaba cero clubes a la función de alta; después, los dos en el
+orden elegido. La función de alta se sustituye en esa prueba; no demuestra entrada al partido.
+La BetPlay nativa (`cid 124`, reg 131) tiene tipo **de archivo** 1 y cero plazas en la fila
+maestra de la base instalada; no se puede extrapolar la prueba de Europa a sus dos partidos.

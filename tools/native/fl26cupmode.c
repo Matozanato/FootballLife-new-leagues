@@ -461,9 +461,7 @@ static void list_groups(const cup_t* c, unsigned char** reg)
 #define TEAM_REC     0x690u
 #define TEAM_USER    0x41du
 
-/* the session's team list: [session + 0, session + 8), one record of 0x690 bytes per club, its
-   full handle at +0 and the user's mark at +0x41d (0xff for the CPU). At the entry of START it is
-   still empty: START builds it afterwards from the regulations' slots, so it is only logged here */
+/* ASSIGN builds the session's list of 0x690-byte team records; START copies it to the season. */
 /* A knockout's slots from the picked row: a club is id << 14 | its place in the season's team
    table, and the game finds its record by that place alone (0x1414bca80: table[handle & 0x3fff],
    then checks the id). The picked row keeps the id only (place 0): every club in place 0 pointed
@@ -478,10 +476,7 @@ static int ko_fill(uint32_t* out, const uint32_t* row, int n, uint32_t empty, ui
     uint32_t um = user & 0xffffc000u;
     int k = 0;
     while (k < nf && out[k] != um) k++;
-    if (k == nf) {
-      if (nf < TEAM_MAX) out[nf++] = um;
-      else out[nf - 1] = um;
-    }
+    if (nf && k == nf) out[nf - 1] = um;
   }
   for (int k = 0; k < nf; k++) out[k] |= (uint32_t)k;
   return nf;
@@ -614,6 +609,50 @@ static uint32_t cup_user(void)
   return (v & 0xffffc000u) == empty || !(v & 0xffffc000u) ? 0xffffffffu : v;
 }
 
+#define RESET_SLOTS_CALL 0x1266b6eu
+#define SET_SLOTS_FN     0x14ca080u
+typedef void (*set_slots_t)(unsigned char*, unsigned);
+
+/* This call in ASSIGN zeroes a parentless regulation's count after clearing its handles.
+   A knockout (record kind 3) is eligible for the native picked-club loop at 0x14126bf56:
+   leave it two slots and that loop creates both team records, players and real handles. */
+static void reset_draw_slots(unsigned char* reg, unsigned count)
+{
+  if (!count && slots_of(reg) == 2 && *(uint32_t*)(reg + 0x84) == 3 && cup_mode()) {
+    unsigned id = *(uint16_t*)reg;
+    for (int i = 0; i < g_ncups; i++) {
+      const cup_t* c = &g_cups[i];
+      if (c->master != id || c->ko != id || c->groups) continue;
+      unsigned char* row = setup_row(id, 0);
+      if (!row) break;
+      uint32_t* picked = (uint32_t*)(row + 4);
+      uint32_t empty = *(uint32_t*)(g_base + EMPTY_RVA);
+      uint32_t pair[2];
+      int n = 0;
+      for (int k = 0; k < TEAM_MAX; k++) {
+        uint32_t team = picked[k] & 0xffffc000u;
+        if (!team || team == (empty & 0xffffc000u) || club_at(pair, n, team) >= 0) continue;
+        if (n == 2) { n++; break; }
+        pair[n++] = picked[k];
+      }
+      for (int k = 0; n < 2 && k < g_nheld[i]; k++) {
+        uint32_t team = g_held[i][k];
+        if (team && club_at(pair, n, team) < 0) pair[n++] = team;
+      }
+      if (n != 2) break;
+      uint32_t user = cup_user();
+      if (user != 0xffffffffu && club_at(pair, n, user) < 0) pair[1] = user;
+      memcpy(picked, pair, sizeof pair);
+      for (int k = 2; k < TEAM_MAX; k++) picked[k] = empty;
+      count = 2;
+      logf_("draw: cup %u keeps its two finalists for native team registration: %u %u",
+            id, pair[0] >> 14, pair[1] >> 14);
+      break;
+    }
+  }
+  ((set_slots_t)(g_base + SET_SLOTS_FN))(reg, count);
+}
+
 /* START, a big cup of a Cup mode season: its regulation gets its clubs (1 when it did) */
 static int big_fill(unsigned char* session, const cup_t* c, int i, uint32_t empty)
 {
@@ -713,17 +752,20 @@ static void mark_user(unsigned char* session)
   }
   uintptr_t owner = *(uintptr_t*)(g_base + OWNER_RVA);
   unsigned char* block = owner ? *(unsigned char**)(owner + 0x48) : NULL;
-  unsigned char* t = block ? ((team_rec_t)(g_base + TEAM_REC_FN))(block, user) : NULL;
+  uint32_t handle = mine ? *(uint32_t*)mine : user;
+  unsigned char* t = block ? ((team_rec_t)(g_base + TEAM_REC_FN))(block, handle) : NULL;
   if (t && (*(uint32_t*)t & 0xffffc000u) != (user & 0xffffc000u)) t = NULL;
   logf_("user: club %u; %d season record(s), %d marked; its record: session %d, table %d",
         user >> 14, n, marked, mine ? mine[TEAM_USER] : -1, t ? t[TEAM_USER] : -1);
-  if (marked) { g_marked_done = 1; return; }
-  if (mine) { mine[TEAM_USER] = 0; g_marked_done = 1; }
-  if (t && t[TEAM_USER] == 0xff) { t[TEAM_USER] = 0; g_marked_done = 1; }
+  if (marked && (!mine || mine[TEAM_USER] == 0xff)) { g_marked_done = 1; return; }
+  if (mine && !marked) mine[TEAM_USER] = 0;
+  if (t && t[TEAM_USER] == 0xff) t[TEAM_USER] = mine ? mine[TEAM_USER] : 0;
+  g_marked_done = t != NULL;
   unsigned char* global = *(unsigned char**)(g_base + USER_RVA);
   if (global && *(uint32_t*)(global + USER_TEAM) == 0xffffffffu)
     *(uint32_t*)(global + USER_TEAM) = t ? *(uint32_t*)t : mine ? *(uint32_t*)mine : user;
-  logf_("user: club %u marked as the user's", user >> 14);
+  if (t) logf_("user: club %u at season handle %#x has user index %u", user >> 14, *(uint32_t*)t, t[TEAM_USER]);
+  else logf_("user: club %u has no season table record yet", user >> 14);
 }
 
 /* after START's 0x141269090: the clubs have their season records, so the user's is marked; a big
@@ -863,6 +905,7 @@ static void on_start(unsigned char* session)
          own legs field makes ida/vuelta from the same two slots. */
       unsigned char* r = find_reg(session, c->master);
       if (!r) r = find_reg(session, c->ko);
+      if (r && n == 2 && slots_of(r) == 2) log_teams(session, c->master);
       if (r && !slots_of(r) && n >= 2) {
         uint32_t full[TEAM_MAX], vals[TEAM_MAX];
         unsigned char* row = setup_row(c->master, 0);
@@ -1843,6 +1886,10 @@ static void install_draw(uintptr_t base)
   for (size_t i = 0; i < sizeof HOOKS / sizeof HOOKS[0]; i++)
     if (put_hook(page + i * 0x80, &HOOKS[i])) { bad++; logf_("draw: %s at %#x is not as expected", HOOKS[i].name, HOOKS[i].rva); }
   if (!bad) logf_("draw: installed for %d cup(s)", g_ncups);
+  static const unsigned char reset_call[] = { 0xe8, 0x0d, 0x35, 0x26, 0x00 };
+  if (put_call(RESET_SLOTS_CALL, reset_call, (void*)reset_draw_slots))
+    logf_("draw: the slot reset at %#x is not as expected; native registration unchanged", RESET_SLOTS_CALL);
+  else logf_("draw: two-club knockout finals use native team registration in Cup mode");
   read_cupbig();
   int e = put_tlist(page + 0x100, TLIST_CALL), e2 = put_tlist(page + 0x100, TLIST_CALL2);
   if (e || e2) logf_("big: the team list calls at %#x/%#x are not as expected (%d/%d); no cup of more than 48 clubs, no user mark",
