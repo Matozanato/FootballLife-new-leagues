@@ -28,6 +28,23 @@ def check_plan_pairs():
         raise AssertionError(pairs)
 
 
+def check_others():
+    rows = [dict(team=66475, rowid=1, comp=1067, slot=9)]
+    todo, done = S.plan_pairs({82900: 66475}, rows, {82900: 18}, set(), native=False)
+    assert todo == {82900: 66475} and done == []
+    filler = ["Liam Singh", "Callum Kerr", "Hamish Jackson", "Nicolas Leroux"]
+    real = ["Luis Malagón", "Érick Sánchez", "Kamil Piątkowski", "Brunão"]
+    assert S.filler_share(filler) >= S.FILLER and S.filler_share(real) < S.FILLER
+    assert S.filler_share([]) == 0.0
+    S.check_filler(todo, {82900: real, 66475: filler})
+    for names in ({82900: filler, 66475: filler}, {82900: real, 66475: real}):
+        try:
+            S.check_filler(todo, names)
+        except SystemExit:
+            continue
+        raise AssertionError(names)
+
+
 def check_swap_entries():
     raw = entries_of([(900, 10, 80, 3), (55, 11, 80, 4), (900, 12, 1849, 1)])
     out, moved = S.swap_entries(bytearray(raw), {1: 900})
@@ -87,10 +104,13 @@ def check_tables():
     assert len(set(S.PAIRS.values())) == len(S.PAIRS)
     assert not set(S.PAIRS) & set(S.PAIRS.values())
     assert all(n < S.NATIVE_END <= c for n, c in S.PAIRS.items())
+    both = list(S.PAIRS.items()) + list(S.OTHERS.items())
+    assert len({t for pair in both for t in pair}) == 2 * len(both)
 
 
 if __name__ == "__main__":
     check_plan_pairs()
+    check_others()
     check_swap_entries()
     check_adds()
     check_regs()

@@ -6,7 +6,9 @@ The fused FL27 world has game clubs (ids below 0x10000, real squads, kits and fa
 no competition, while a copy of the same club built later plays their league, most of them with
 a squad of filler names. Every pair in PAIRS hands all the copy's CompetitionEntry rows to the
 native (same row id, competition and order) and its team id in the world's lines (fans, draws,
-joins); the native keeps its own squad and the copy is left playing nothing. ADD puts orphan
+joins); the native keeps its own squad and the copy is left playing nothing. OTHERS does the
+same for clubs built twice outside the game's own: the one in no competition has a real squad
+and the one playing has filler names only (checked against fillernames' pools). ADD puts orphan
 clubs with a real squad into a league that has fewer clubs than it should and updates the
 league's regulation and its clubs= count. A pair already swapped, or a club already added, is
 skipped, so a second run writes nothing. Backs up before writing.
@@ -22,6 +24,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
+import fillernames
 import mkleague as M
 import pesdb
 import playeredit as E
@@ -32,8 +35,15 @@ PAIRS = {
     2283: 77688, 2287: 66584, 2502: 65772, 2525: 81702, 2659: 70136, 4326: 81697, 4347: 81723,
     4965: 81759, 5242: 81734, 5288: 81739, 5325: 81755, 5458: 70134, 9030: 81669, 9033: 81670,
 }
+OTHERS = {
+    82900: 66475, 82909: 80562, 83315: 66889, 83316: 66890, 83415: 68149,
+    83421: 66449, 83422: 66455, 83423: 66448, 83424: 66453,
+}
 ADD = {265: (82891, 82892, 82893)}
 MIN_SQUAD = 16
+FILLER = 0.95
+FIRSTS = {fillernames.key(n).split()[0] for pool in fillernames.FIRSTS.values() for n in pool}
+LASTS = {fillernames.key(n).split()[-1] for pool in fillernames.LASTS.values() for n in pool}
 T_ID, T_NATIONAL = 0x08, 0x53
 NATIVE_END = 0x10000
 ORDER_LIMIT = 64
@@ -43,30 +53,47 @@ def u32(b, o):
     return int.from_bytes(b[o:o + 4], "little")
 
 
-def plan_pairs(pairs, entries, squads, nationals):
-    """(todo, done): the pairs to swap, and the natives whose swap is already in the entries.
+def filler_share(names):
+    """the share of names a filler could have: first word and last word from fillernames' pools"""
+    keys = [fillernames.key(n).split() for n in names]
+    hits = [k for k in keys if len(k) >= 2 and k[0] in FIRSTS and k[-1] in LASTS]
+    return len(hits) / len(keys) if keys else 0.0
+
+
+def plan_pairs(pairs, entries, squads, nationals, native=True):
+    """(todo, done): the pairs to swap, and the clubs whose swap is already in the entries.
     entries is [{team, rowid, comp, slot}], squads {tid: players}; raises on a pair that
-    cannot be swapped safely"""
+    cannot be swapped safely (with native, on a club that is not the game's own)"""
     playing = {}
     for e in entries:
         playing.setdefault(e["team"], []).append(e)
     todo, done = {}, []
-    for native, copy in sorted(pairs.items()):
-        if native >= NATIVE_END:
-            raise SystemExit("%d no es un club nativo" % native)
-        if native in nationals:
-            raise SystemExit("%d es una selección" % native)
-        if squads.get(native, 0) < MIN_SQUAD:
-            raise SystemExit("%d tiene %d jugadores: no puede jugar una liga" % (native, squads.get(native, 0)))
-        if native in playing and copy not in playing:
-            done.append(native)
+    for club, copy in sorted(pairs.items()):
+        if native and club >= NATIVE_END:
+            raise SystemExit("%d no es un club nativo" % club)
+        if club in nationals:
+            raise SystemExit("%d es una selección" % club)
+        if squads.get(club, 0) < MIN_SQUAD:
+            raise SystemExit("%d tiene %d jugadores: no puede jugar una liga" % (club, squads.get(club, 0)))
+        if club in playing and copy not in playing:
+            done.append(club)
             continue
-        if native in playing:
-            raise SystemExit("%d ya juega competiciones y la copia %d también" % (native, copy))
+        if club in playing:
+            raise SystemExit("%d ya juega competiciones y la copia %d también" % (club, copy))
         if copy not in playing:
             raise SystemExit("la copia %d no juega nada" % copy)
-        todo[native] = copy
+        todo[club] = copy
     return todo, done
+
+
+def check_filler(todo, names):
+    """raises unless every club of todo has a real squad and its copy only filler names;
+    names is {tid: [player names]}"""
+    for club, copy in todo.items():
+        mine, theirs = filler_share(names.get(club, [])), filler_share(names.get(copy, []))
+        if mine >= FILLER or theirs < FILLER:
+            raise SystemExit("%d (relleno %.2f) no tiene más plantilla real que su copia %d (relleno %.2f)"
+                             % (club, mine, copy, theirs))
 
 
 def swap_entries(raw, todo):
@@ -163,16 +190,17 @@ def main():
     wf = root / "fl26world.txt"
     module_wf = root.parent.parent / "modules/fl26world.txt"
 
-    names = ("Team", "PlayerAssignment", "CompetitionRegulation", "CompetitionEntry")
+    names = ("Team", "Player", "PlayerAssignment", "CompetitionRegulation", "CompetitionEntry")
     packed = {n: (db / (n + ".bin")).read_bytes() for n in names}
     raw = {n: bytearray(pesdb.wesys_unpack(packed[n])) for n in names}
     team, assign = raw["Team"], raw["PlayerAssignment"]
     nationals = {u32(team, o + T_ID) for o in range(0, len(team), E.T_REC) if team[o + T_NATIONAL] & 0x80}
     tname = {u32(team, o + T_ID): pesdb.cstr(bytes(team[o + 0x170:o + 0x170 + 70])) for o in range(0, len(team), E.T_REC)}
-    squads = {}
+    squads, members = {}, {}
     for o in range(0, len(assign), E.A_REC):
         t = u32(assign, o + E.A_TID)
         squads[t] = squads.get(t, 0) + 1
+        members.setdefault(t, []).append(u32(assign, o + E.A_PID))
 
     data = wf.read_bytes()
     if module_wf.exists() and module_wf.read_bytes() != data:
@@ -183,6 +211,20 @@ def main():
 
     entries = pesdb.entry_rows(bytes(raw["CompetitionEntry"]))
     todo, done = plan_pairs(PAIRS, entries, squads, nationals)
+    others, others_done = plan_pairs(OTHERS, entries, squads, nationals, native=False)
+    wanted = {t for pair in others.items() for t in pair}
+    pids = {p for t in wanted for p in members.get(t, [])}
+    player = raw["Player"]
+    pname = {}
+    for o in range(0, len(player), E.P_REC):
+        pid = u32(player, o + E.P_ID)
+        if pid in pids:
+            pname[pid] = E.cstr(player[o + E.P_NAME:o + E.P_NAME + E.P_NAME_LEN]).strip()
+    check_filler(others, {t: [pname.get(p, "") for p in members.get(t, [])] for t in wanted})
+    if set(todo) & set(others) or set(todo.values()) & set(others.values()):
+        raise SystemExit("PAIRS y OTHERS comparten clubes")
+    todo.update(others)
+    done += others_done
     adds = plan_adds(ADD, entries, squads)
     for native, copy in todo.items():
         comps = sorted({(e["comp"], e["slot"]) for e in entries if e["team"] == copy})
