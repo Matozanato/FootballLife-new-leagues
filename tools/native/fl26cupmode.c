@@ -192,7 +192,7 @@ __declspec(dllexport) int fl26_cupmode_install_at(uintptr_t base, const char* di
   memcpy(ng, groups, (size_t)GROUP_N * GROUP_SZ);
   unsigned char* ne = block + psz + gsz + isz;
   memcpy(ne, events, (size_t)en0 * EVENT_SZ);
-  int pn = pn0, gn = GROUP_N, en = en0, added = 0;
+  int pn = pn0, gn = GROUP_N, en = en0, added = 0, said_ev = 0;
 
   for (int i = 0; i < ncups; i++) {
     const cup_t* c = &cups[i];
@@ -249,6 +249,15 @@ __declspec(dllexport) int fl26_cupmode_install_at(uintptr_t base, const char* di
       if (!row) row = ne + en++ * EVENT_SZ;
       memcpy(row, like, EVENT_SZ);
       *(uint16_t*)row = (uint16_t)id;
+      /* the AFCON and the AFC Asian Cup kept the Euro's event (13) from their clone; theirs
+         is the one of their own native knockout (12), the one the calendar expects */
+      if (c->cid == 35 || c->cid == 36) {
+        const unsigned char* own = find_event(events, en0, c->ko);
+        if (own) {
+          *(uint32_t*)(row + 0x10) = *(const uint32_t*)(own + 0x10);
+          if (!said_ev) { said_ev = 1; logf_("events: the AFCON and the AFC Asian Cup take their own event %u", *(const uint32_t*)(own + 0x10)); }
+        }
+      }
     }
     if (c->groups && gn < 127) {
       /* a shipped master (Asian Cup 44) already has a groups row: repoint it at the new
