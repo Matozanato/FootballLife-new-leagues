@@ -10733,14 +10733,22 @@ static int kc_make_kind(int r, uint8_t kind, uint32_t* cl, unsigned n)
 }
 /* the user's club for the regulation's list: the Master League keeps it in the block (USER_CLUB_OFF);
    in Cup mode that is not the user's (2026-12-11: the user's 0x4c6f4000 played round 1 and the list was
-   48 other clubs), so the session's user (0x1436f9dc0 -> +0x1d5cc, as fl26cupmode reads it) and the
-   game's own lookup are asked first. The first of them that plays in the round is the user's club */
+   48 other clubs), so fl26cupmode's fl26_cupmode_big_user, the session's user (0x1436f9dc0 -> +0x1d5cc)
+   and the game's own lookup are asked first. The first of them that plays in the round is the user's club */
 #define KC_USER_RVA  0x36f9dc0
 #define KC_USER_TEAM 0x1d5cc
+typedef uint32_t (*kc_biguser_fn)(uint16_t cup);
 static uint32_t kc_user(void* blk, const uint32_t* all, unsigned na)
 {
-  uint32_t c[3]; unsigned n = 0;
+  uint32_t c[4]; unsigned n = 0;
   if (kc_cup_mode()) {
+    /* fl26cupmode's own (2b64be75): the user's handle in the season's team table, after START's copy */
+    static kc_biguser_fn bu; static int looked;
+    if (!bu && !looked) {
+      HMODULE h = GetModuleHandleA("fl26cupmode.dll");
+      if (h) { looked = 1; bu = (kc_biguser_fn)(void*)GetProcAddress(h, "fl26_cupmode_big_user"); }
+    }
+    if (bu) c[n++] = bu(g_kc.reg);
     unsigned char* u = *(unsigned char**)(g_base + KC_USER_RVA);
     if (u) c[n++] = *(uint32_t*)(u + KC_USER_TEAM);
     if (blk) c[n++] = user_club(blk);
