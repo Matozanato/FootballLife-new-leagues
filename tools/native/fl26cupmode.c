@@ -1729,8 +1729,16 @@ static int put_league_view(void)
 static int league_hide_from(unsigned char* screen)
 {
   int cid = *(int*)(screen + 0xc4);
-  if (cup_mode() && (cid == 2 || cid == 3 || cid == 174)) return 9;
-  return *(int*)(screen + 0xe0);
+  int e0 = *(int*)(screen + 0xe0);
+  int cup = cup_mode();
+  int ret = (cup && (cid == 2 || cid == 3 || cid == 174)) ? 9 : e0;
+  static int said;
+  if (said++ < 20) {
+    void* root = ((root_t)(g_base + ROOT_FN))(screen);
+    int cnt = root ? (int)((screenu_t)(g_base + 0xe5a7b0))(root) : -1;
+    logf_("boxes: cid=%d e0=%d cup=%d cnt=%d ret=%d", cid, e0, cup, cnt, ret);
+  }
+  return ret;
 }
 
 static int put_boxes(void)
@@ -1751,7 +1759,7 @@ static int put_boxes(void)
   /* call [rip+slot]: the helper sits farther than a rel32 from the cave, as in put_hook */
   size_t call_at = n;
   c[n++] = 0xff; c[n++] = 0x15; size_t call_disp = n; memset(c + n, 0, 4); n += 4;
-  c[n++] = 0x41; c[n++] = 0x8b; c[n++] = 0xc6;                    /* mov r14d, eax */
+  c[n++] = 0x44; c[n++] = 0x8b; c[n++] = 0xf0;                    /* mov r14d, eax */
   c[n++] = 0x41; c[n++] = 0x5b; c[n++] = 0x41; c[n++] = 0x5a;      /* pop r11, r10 */
   c[n++] = 0x41; c[n++] = 0x59; c[n++] = 0x41; c[n++] = 0x58;      /* pop r9, r8 */
   c[n++] = 0x5a; c[n++] = 0x59;                                   /* pop rdx, rcx */
