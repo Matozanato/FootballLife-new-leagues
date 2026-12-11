@@ -279,6 +279,8 @@ put(0x126F770, read(0x126F770, 5))
 # Stand in for the team database: record which handles the game submits, and give each a
 # different season handle. The native loop itself must write those handles into the draw.
 for rva, length in (
+    (0x1350C80, 5),
+    (0x1586640, 0xBE),
     (0x126BE60, 0x21E),
     (0x126C5F6, 0x44),
     (0x1266AB0, 0x34C),
@@ -369,6 +371,29 @@ assert assign_final()[:2] == (0xC000, [])
 mod.fl26_cupmode_draw_at.argtypes = [ctypes.c_uint64, ctypes.c_char_p]
 mod.fl26_cupmode_draw_at(base, (str(tmp) + "\\").encode())
 log = (tmp / "fl26cupmode.log").read_text()
+put(0x157F810, b"\xc3")
+rel = ctypes.c_int32.from_address(base + 0x1350C81).value
+place_dates = ctypes.CFUNCTYPE(None, ctypes.c_ushort, ctypes.c_void_p)(base + 0x1350C85 + rel)
+
+
+def group_dates(reg):
+    entries = (U * 9)()
+    addr = ctypes.addressof(entries)
+    vec = (ctypes.c_uint64 * 3)(addr, addr, addr + ctypes.sizeof(entries))
+    place_dates(reg, vec)
+    return list(entries)[: (vec[1] - addr) // 4]
+
+
+tables(7)
+for master in (33800, 44):
+    for group in range(1, 7):
+        assert group_dates(master + 1024 * group) == [184, 0, 2, 187, 1, 2, 190, 2, 2]
+for reg in (41, 44, 45, 46, 1065, 3113, 33800, 35948, 40968):
+    assert not group_dates(reg)
+tables(9)
+assert not group_dates(34824) and not group_dates(1068)
+put(0x157F810, read(0x157F810, 1))
+print("Fechas AFCON/AFC: 12 grupos, tres jornadas a una vuelta; otras copas y LM intactas")
 assert assign_final() == (
     0xC002,
     [rival, elbasani],

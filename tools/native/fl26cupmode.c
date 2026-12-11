@@ -1205,22 +1205,6 @@ static void on_start(unsigned char* session)
   g_start_user = cup_user();
   g_marked_done = 0;
   g_euro_scanned = 0;
-  /* The group-stage date function (0x141582350) reads bits 29-31 of +0x308: 2 lays the six
-     days of the shipped Euro table (184..191, day of the year), 1 goes through another
-     routine that leaves a Cup mode clone with no days. Written here, at START's entry,
-     before the season build asks for the dates of the groups. */
-  for (int i = 0; i < g_ncups; i++) {
-    const cup_t* c = &g_cups[i];
-    if (!c->groups || (c->cid != 35 && c->cid != 36)) continue;
-    for (unsigned g = 0; g < c->groups; g++) {
-      unsigned char* r = find_reg(session, c->master + 1024u * (g + 1));
-      if (!r) continue;
-      uint32_t* b = (uint32_t*)(r + 0x308);
-      *b = (*b & ~(7u << 29)) | (2u << 29);
-    }
-    static int said;
-    if (!said) { said = 1; logf_("dates: cup %u groups set to the shipped group days (bits 29-31 = 2)", c->master); }
-  }
   for (int i = 0; i < g_ncups; i++) {
     const cup_t* c = &g_cups[i];
     unsigned groups = c->groups, n = (unsigned)g_nheld[i];
@@ -2239,6 +2223,29 @@ static int put_boxes(void)
    stopped. Hooked right after the match's word is read (0x141350cad): in Cup mode a group of the
    Euro whose entries are not {_, 0, 2} {_, 1, 2} gets the first group's days. */
 #define PLACE_RVA 0x1350cadu
+#define PLACE_DATES_CALL 0x1350c80u
+#define FIXTURE_DATES_FN 0x157f810u
+#define PUSH_DATE_FN 0x1586640u
+
+static void place_group_dates(uint16_t reg, void* vec)
+{
+  unsigned master = reg >= 34824 ? 33800 : 44;
+  unsigned offset = reg - master;
+  if (offset < 1024 || offset > 6144 || offset % 1024 || !cup_mode()) {
+    ((void (*)(uint16_t, void*))(g_base + FIXTURE_DATES_FN))(reg, vec);
+    return;
+  }
+  static const uint32_t dates[3][3] = { {184, 0, 2}, {187, 1, 2}, {190, 2, 2} };
+  for (int j = 0; j < 3; j++)
+    ((void (*)(void*, const uint32_t*))(g_base + PUSH_DATE_FN))(vec, dates[j]);
+  static unsigned seen;
+  unsigned bit = 1u << ((master == 44 ? 0 : 6) + offset / 1024 - 1);
+  if (!(seen & bit)) {
+    seen |= bit;
+    logf_("dates: group %u at placement, rounds 0..2 on 184/187/190", reg);
+  }
+}
+
 static void on_place(const unsigned char* comp, const unsigned char* match, unsigned char* vec, uint64_t cnt)
 {
   (void)match;
@@ -2496,6 +2503,11 @@ static void install_draw(uintptr_t base)
   for (size_t i = 0; i < sizeof HOOKS / sizeof HOOKS[0]; i++)
     if (put_hook(page + i * 0x80, &HOOKS[i])) { bad++; logf_("draw: %s at %#x is not as expected", HOOKS[i].name, HOOKS[i].rva); }
   if (!bad) logf_("draw: installed for %d cup(s)", g_ncups);
+  static const unsigned char date_call[] = { 0xe8, 0x8b, 0xeb, 0x22, 0x00 };
+  if (memcmp((void*)(base + PUSH_DATE_FN), "\x48\x89\x5c\x24\x08\x57\x48\x83\xec\x20\x48\x8b\xd9\x48\x8b\xfa", 16) ||
+      put_call(PLACE_DATES_CALL, date_call, (void*)place_group_dates))
+    logf_("dates: unexpected placement code; national group dates unchanged");
+  else logf_("dates: AFCON/AFC single-leg group dates installed at placement");
   static const unsigned char reset_call[] = { 0xe8, 0x0d, 0x35, 0x26, 0x00 };
   if (put_call(RESET_SLOTS_CALL, reset_call, (void*)reset_draw_slots))
     logf_("draw: the slot reset at %#x is not as expected; native registration unchanged", RESET_SLOTS_CALL);

@@ -635,3 +635,8 @@ Ahora se preparan las seis filas propias de 33800/44 en la tabla de elegidos. Se
 válidas del sorteo y se completan huecos con selecciones senior distintas. El registro devuelve los handles.
 Prueba offline: test_cupmode.py ejecuta la limpieza y el bucle del EXE con alta simulada en 50 casos.
 Falta confirmar en juego 24 fichas, una marcada, seis partidos por grupo y el paso a octavos.
+
+### 2026-12-11 · Fechas de grupo en Modo Copa
+
+Prueba AFCON 16:55 con 81a3804e: 24 fichas, una marcada (1040), grupos con las mismas selecciones que las filas propias. Cero partidos de grupos. El emisor registró 6 jornadas y 2 vueltas tras forzar los bits de +0x308; se retira ese ajuste.
+En 0x141350b40, la llamada 0x141350c80 solicita fechas y 0x141350cab omite el partido si el vector llega vacío. En Modo Copa, solo para los doce grupos de 33800/44 se añaden con el push del juego los registros (184,0,2), (187,1,2), (190,2,2). La comparación de ronda y vuelta precede al append de 0x141350cf7. Test offline con vector preasignado y push del EXE OK. Falta comprobar que el juego alcance esa llamada para cada partido.
