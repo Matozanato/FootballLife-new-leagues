@@ -4,6 +4,30 @@ Honest list, as of 2026-09-28. Addresses are given so that a fault offset in you
 Viewer can be matched against them: the offset is the address minus `0x140000000`
 (so `0x1414c674d` shows up as exception offset `0x14c674d`).
 
+## Open in Mod Studio 0.5.0 (December 2026)
+
+- With the GigaPack, the Mod Studio window can stop answering for about a second a few times during
+  Build.
+- Brasileirão: after your match, the round's other results are not shown.
+- Colombia: Liga BetPlay and Primera B exchange no clubs.
+- Exhibition: the AFC Champions League list misses some countries (Qatar, UAE and others).
+- European split leagues (Serbia, Austria, Cyprus, Wales...) play no league match from July to
+  mid-September.
+- A career that starts on 1 January (an MLS club, for example): the J2 League and the Saudi First
+  Division exchange no clubs with the leagues above and below them at the season end. The same in
+  0.4.1. A career that starts in July is not affected.
+- Competition Info > Regulations of our leagues says "There are no promotions or relegations";
+  promotion and relegation still happen.
+- An AFC Champions League group can have two clubs of one country.
+- My world: the card's subtitle shows "_FL26Megapack" instead of the world's name.
+- If you answer **No** to the old-career question on Install the world, the imported zip is gone
+  from the list: import it again.
+- Players editor: the Choose/Clear buttons can sit below the screen at 1920x1080; scroll down.
+- GigaPack 1.0 (the world, not Mod Studio): 26 Belarusian kits have no numbers; the AFC Champions
+  League has no J1, Saudi or Chinese clubs.
+- Not tried in the game by us: the CONMEBOL countries' rules (they need a league package that asks
+  for them) and the Central American and Caribbean Cups.
+
 ## Open in Mod Studio 0.4.0 (2026-11-21)
 
 - **FL27: a League mode save made with 0.4.0 or earlier does not load in 0.4.1.** The
