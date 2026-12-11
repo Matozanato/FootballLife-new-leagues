@@ -205,6 +205,9 @@ static int ours(unsigned reg)
 {
   if (reg == 7 || reg == 23) return 1;
   if (reg == 2288 || reg == 10) return 1;
+  if (reg >= 41 && reg <= 6185 && (reg - 41) % 1024 == 0) return 1;  /* Euro: 41, its groups, 42 is not of the form */
+  if (reg == 3 || reg == 1027 || reg == 4 || reg == 5 || reg == 1029 || reg == 6 ||
+      reg == 186 || reg == 1210 || reg == 187) return 1;  /* UCL / UEL / UECL */
   if (reg >= 2287 && reg <= 2287 + 16 * 1024 && (reg - 2287) % 1024 == 0) return 1;
   return reg >= 9 && reg <= 9 + 16 * 1024 && (reg - 9) % 1024 == 0;
 }
@@ -240,6 +243,7 @@ static void on_count(unsigned char* ctx, uint64_t reg)
   if (ours(r)) logf_("matchdays: reg %u ctx=%p", r, (void*)ctx);
 }
 
+static void scan_euro(void);
 static void on_emit(unsigned char* ctx, uint64_t reg)
 {
   unsigned r = (unsigned)(reg & 0xffff);
@@ -247,8 +251,11 @@ static void on_emit(unsigned char* ctx, uint64_t reg)
   if (ours(r) && readable(ctx, 0x48))
     logf_("emit: reg %u matchdays=%u legs=%u clubs=%u odd=%u", r, *(uint32_t*)(ctx + 0x38),
           *(uint32_t*)(ctx + 0x3c), *(uint32_t*)(ctx + 0x40), *(uint32_t*)(ctx + 0x44));
+  if (r == 6185) { static int nscan; if (nscan++ < 6) scan_euro(); }
+  if (0 && readable(ctx, 0x48))
+    logf_("emit: reg %u matchdays=%u legs=%u clubs=%u odd=%u", r, *(uint32_t*)(ctx + 0x38),
+          *(uint32_t*)(ctx + 0x3c), *(uint32_t*)(ctx + 0x40), *(uint32_t*)(ctx + 0x44));
 }
-
 /* The day loop (0x141307150) stops when 0x141306b50 says so: a day whose list (the calendar's 365
  * day records, block + lay_calendar()) holds a match (0x1414bc990) of a club whose team record
  * (+0x41d) carries a user's number. After each build of a group schedule the calendar is read
@@ -361,6 +368,97 @@ static int scan_days(void)
   return nt7 + nt23;
 }
 
+static unsigned g_append_seen[16];
+static unsigned g_append_total;
+
+/* Euro calendar scan after the last group emits: matches by day, first with a user's club */
+static void scan_euro(void)
+{
+  unsigned char* block = block_of();
+  if (!block) return;
+  unsigned char* cal = block + lay_calendar();
+  uint32_t size = lay_day_size(), cnt = lay_day_count();
+  int ids = lay_day_ids(), n = 0, firstd = -1, user = 0;
+  char first[160] = "none", ft[16] = "";
+  for (int d = 0; d < 365; d++) {
+    unsigned char* day = cal + (size_t)d * size;
+    unsigned nm = *(uint16_t*)(day + cnt);
+    for (unsigned i = 0; i < nm && (int)i < ids; i++) {
+      uint32_t id = lay_day_id(day, (int)i);
+      if (id == 0xffff || id == 0xffffffffu) continue;
+      unsigned char* m = ((match_fn)(g_base + MATCH_FN))(block, id);
+      if (!m) continue;
+      unsigned r = *(uint16_t*)(m + 4);
+      if (!(r == 41 || r == 42 || (r >= 1065 && r <= 6185 && (r - 41) % 1024 == 0))) continue;
+      uint32_t dt = *(uint32_t*)(m + 8), h = *(uint32_t*)(m + 0x14), w = *(uint32_t*)(m + 0x18);
+      int bh = user_byte(block, h), bw = user_byte(block, w);
+      if ((bh >= 0 && bh != 0xff) || (bw >= 0 && bw != 0xff)) user++;
+      if (firstd < 0) {
+        firstd = d;
+        snprintf(ft, sizeof ft, "%04u-%02u-%02u", dt & 0xffff, (dt >> 16) & 0xff, dt >> 24);
+        snprintf(first, sizeof first, "reg %u: %u (%d) v %u (%d)", r, h >> 14, bh, w >> 14, bw);
+      }
+      n++;
+    }
+  }
+  logf_("euro scan: %d match(es), first day %d (%s) %s, %d with a user's club", n, firstd, ft, first, user);
+  logf_("append probe: %u appends, per group slot 1..6: %u %u %u %u %u %u", g_append_total,
+        g_append_seen[2], g_append_seen[3], g_append_seen[4], g_append_seen[5], g_append_seen[6], g_append_seen[7]);
+}
+
+/* probe (11/12): every match the scheduler appends to a day, by regulation: the Euro's
+   third group never shows up there, so this tells whether it is even attempted */
+static void on_append(uint64_t id)
+{
+  g_append_total++;
+  unsigned char* block = block_of();
+  if (!block) return;
+  unsigned char* m = ((match_fn)(g_base + MATCH_FN))(block, id & 0xffff);
+  if (!m) return;
+  unsigned r = *(unsigned short*)(m + 4);
+  int gi = (r == 41) ? 0 : (r == 42) ? 1 : (r >= 1065 && r <= 6185 && (r - 41) % 1024 == 0) ? 2 + (int)((r - 1065) / 1024) : -1;
+  if (gi < 0) return;
+  if (g_append_seen[gi]++ < 4) logf_("append: reg %u id %u (group slot %d)", r, (unsigned)(id & 0xffff), gi);
+}
+
+static int put_append_hook(unsigned char* stub)
+{
+  static const unsigned char head[5] = { 0x48, 0x89, 0x6c, 0x24, 0x70 };  /* mov [rsp+0x70], rbp */
+  unsigned char* site = (unsigned char*)(g_base + 0x135030d);
+  if (memcmp(site, head, 5) != 0) return 1;
+  size_t n = 0;
+  stub[n++] = 0x50;                                            /* push rax */
+  stub[n++] = 0x51; stub[n++] = 0x52;                          /* push rcx, rdx */
+  stub[n++] = 0x41; stub[n++] = 0x50; stub[n++] = 0x41; stub[n++] = 0x51;  /* push r8, r9 */
+  stub[n++] = 0x41; stub[n++] = 0x52; stub[n++] = 0x41; stub[n++] = 0x53;  /* push r10, r11 */
+  stub[n++] = 0x4c; stub[n++] = 0x89; stub[n++] = 0xe1;        /* mov rcx, r12 */
+  stub[n++] = 0x48; stub[n++] = 0x83; stub[n++] = 0xec; stub[n++] = 0x28;  /* sub rsp, 0x28: 7 pushes leave rsp 8 off 16 */
+  stub[n++] = 0xff; stub[n++] = 0x15;
+  size_t call_disp = n; n += 4;
+  stub[n++] = 0x48; stub[n++] = 0x83; stub[n++] = 0xc4; stub[n++] = 0x28;  /* add rsp, 0x28 */
+  stub[n++] = 0x41; stub[n++] = 0x5b; stub[n++] = 0x41; stub[n++] = 0x5a;  /* pop r11, r10 */
+  stub[n++] = 0x41; stub[n++] = 0x59; stub[n++] = 0x41; stub[n++] = 0x58;  /* pop r9, r8 */
+  stub[n++] = 0x5a; stub[n++] = 0x59;                          /* pop rdx, rcx */
+  stub[n++] = 0x58;                                            /* pop rax */
+  memcpy(stub + n, head, 5); n += 5;
+  stub[n++] = 0xff; stub[n++] = 0x25; memset(stub + n, 0, 4); n += 4;
+  uint64_t back = (uint64_t)(uintptr_t)(site + 5);
+  memcpy(stub + n, &back, 8); n += 8;
+  int32_t disp = (int32_t)((stub + n) - (stub + call_disp + 4));
+  memcpy(stub + call_disp, &disp, 4);
+  uint64_t fn = (uint64_t)(uintptr_t)on_append;
+  memcpy(stub + n, &fn, 8); n += 8;
+  FlushInstructionCache(GetCurrentProcess(), stub, n);
+  DWORD old;
+  if (!VirtualProtect(site, 5, PAGE_EXECUTE_READWRITE, &old)) return 2;
+  int32_t rel = (int32_t)(stub - (site + 5));
+  site[0] = 0xe9;
+  memcpy(site + 1, &rel, 4);
+  VirtualProtect(site, 5, old, &old);
+  FlushInstructionCache(GetCurrentProcess(), site, 5);
+  return 0;
+}
+
 static void on_stop(void* obj)
 {
   (void)obj;
@@ -438,6 +536,11 @@ __declspec(dllexport) int fl26_cupdiag_install_at(uintptr_t base, const char* di
   int bad = 0;
   for (size_t i = 0; i < sizeof HOOKS / sizeof HOOKS[0]; i++)
     bad += put_hook(page + i * 0x80, &HOOKS[i]) != 0;
+  {
+    int pa = put_append_hook(page + 0x800);
+    logf_("append: %s", pa ? "the day append at 0x135030d is not as expected; not hooked" : "hooked 0x135030d (day append)");
+    if (pa) bad++;
+  }
   logf_("installed: %d of %d probes", (int)(sizeof HOOKS / sizeof HOOKS[0]) - bad,
         (int)(sizeof HOOKS / sizeof HOOKS[0]));
   return bad;
