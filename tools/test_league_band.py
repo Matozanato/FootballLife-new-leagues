@@ -193,7 +193,9 @@ def offline():
        "ID_COUNTRY[id] == ID_COUNTRY[mine[sl]]" in lua and "asked for twice" in lua)
     join = open(os.path.join(HERE, "native", "fl26join.c"), encoding="utf-8").read()
     ok("4. fl26join: per-id memory for every base id, no 256 guard left",
-       "#define ID_SLOTS  1024" in join and "[256]" not in join and "< 256" not in join
+       "#define ID_SLOTS  1024" in join and "< 256" not in join
+         # PR #171's invitations rank into a local list of 256 (lst[256]); no per-id memory of 256 is left
+         and not [l for l in join.splitlines() if "[256]" in l and "uint32_t lst[256];" not in l]
        and re.search(r"#define MAX_IDS\s+1024", join) and re.search(r"#define MAX_LIST\s+8192", join))
     chain = open(os.path.join(HERE, "native", "fl26chain.c"), encoding="utf-8").read()
     chlua = open(os.path.join(ROOT, "sider", "experimental", "fl26chain.lua"), encoding="utf-8").read()
