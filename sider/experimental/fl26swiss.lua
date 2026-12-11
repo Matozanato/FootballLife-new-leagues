@@ -305,6 +305,7 @@ local function read_world(ctx)
       -- knockout (fl26_swiss_ccup_kolike). Passed below, after the options.
       if #gdays > 0 then c.gdays = gdays end
       c.adv = tonumber(body:match("%sadv=(%d+)") or "")
+      c.thirds = tonumber(body:match("%sthirds=(%d+)") or "")
       c.kolike = tonumber(body:match("%skolike=(%d+)") or "")
       -- src=<ko1>,<ko2>: a final of two cups (0.2.5): its field is the two champions, or none when
       -- they are the same club (the title is theirs and the match is not played)
@@ -1038,10 +1039,11 @@ function m.init(ctx)
           -- the league play-off (0.2.5): its own group days, its advancers and the shipped cup
           -- whose calendar dates its knockout. The three setters name their cup by the knockout id,
           -- so they are called after fl26_swiss_ccup, like the options above.
-          local gd, gadv, gkl = {}, {}, {}
+          local gd, gadv, gkl, gthird = {}, {}, {}, {}
           for _, c in ipairs(ccups) do
             if c.gdays then gd[#gd + 1] = c end
             if c.adv then gadv[#gadv + 1] = c end
+            if c.thirds then gthird[#gthird + 1] = c end
             if c.kolike then gkl[#gkl + 1] = c end
           end
           if #gd > 0 then
@@ -1069,6 +1071,17 @@ function m.init(ctx)
               for i, c in ipairs(gadv) do abuf[2 * i - 2], abuf[2 * i - 1] = c[2], c.adv end
               local m = tonumber(ffi.cast("fl26_swiss_access_t", pa)(abuf, #gadv))
               log(string.format("fl26swiss: world file -- %d cup(s) with one advancer a group, %d matched", #gadv, m))
+            end
+          end
+          if #gthird > 0 then
+            local pt = ffi.C.GetProcAddress(h, "fl26_swiss_ccup_thirds")
+            if pt == nil then
+              log("fl26swiss: this fl26swiss.dll has no best thirds (fl26_swiss_ccup_thirds); those cups send two a group")
+            else
+              local tbuf = ffi.new("uint16_t[?]", 2 * #gthird)
+              for i, c in ipairs(gthird) do tbuf[2 * i - 2], tbuf[2 * i - 1] = c[2], c.thirds end
+              local m = tonumber(ffi.cast("fl26_swiss_access_t", pt)(tbuf, #gthird))
+              log(string.format("fl26swiss: world file -- %d cup(s) with best thirds, %d matched", #gthird, m))
             end
           end
           if #gkl > 0 then

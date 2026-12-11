@@ -4499,7 +4499,7 @@ static uint32_t cwc_club(uint16_t reg, int rank, const char** how)
 #define CWC_AFRICA 9030u
 /* the team lookup reads a handle's lower 14 bits as the club's row in the team array, so a bare id finds row 0: canon_club gives it Wydad's own row */
 #define CWC_GAME_N 4u      /* the game's own cup: four clubs, whatever reg 1 still holds from last time */
-#define MAX_CCUP_FWD 256  /* MAX_CCUP, defined with the continental cups below */
+#define MAX_CCUP_FWD 512  /* MAX_CCUP, defined with the continental cups below */
 static int ccup_champions(uint32_t* out, int max, uint16_t* cup);
 static int caf_country(int f) { return (f >= 44 && f <= 95) || f == 98 || f == 312; }
 static uint8_t g_confed[512];   /* flag id -> confederation (2..7), from the world file */
@@ -5414,7 +5414,8 @@ static uint64_t cwc_dates(uint16_t id, uint64_t reg, void* vec)
  * middle of a season: `gdays=` deals the entries into the groups in their order and dates them,
  * `adv=1` sends only the group winners to the final and `kolike=` gives its calendar. See the
  * comment at ccup_t and fl26_swiss_ccup_gdays / _adv / _kolike. */
-#define MAX_CCUP 256     /* 8 until 0.2.0, 16 until the limits branch: a league cup per country next to
+#define MAX_CCUP 512     /* 256 until 11/12: the world reached 315 ccup lines and the last ones
+                            (the AFCON, the AFC Asian Cup) were dropped without a word; 8 until 0.2.0, 16 before: a league cup per country next to
                             the continental, playoff and pre-season cups (leaguebuilder MAX_CCUP) */
 _Static_assert(MAX_CCUP == MAX_CCUP_FWD, "the Club World Cup sizes its list of champions by MAX_CCUP_FWD");
 #define CCUP_MAX_GROUPS 8
@@ -5448,6 +5449,7 @@ typedef struct { uint16_t reg, ko, groups, n; uint16_t ereg[CCUP_MAX_ENTRY]; uin
                  uint8_t cal;        /* South American February-December calendar (fl26_swiss_ccup_cal) */
                  uint16_t first[CCUP_MAX_ENTRY]; /* optional first-season winner fallbacks (Recopa) */
                  uint8_t adv, gnd;   /* the league play-off: advancers a group, own group days given */
+                 uint16_t thirds;    /* best third-placed clubs that also go through, 0 none */
                  uint16_t gdays[CCUP_MAX_DAYS]; /* gnd: the group matchdays */
                  uint16_t kolike;    /* the shipped cup whose calendar dates the knockout, 0 = none */
                  uint16_t src[2];    /* 0.2.5: a final of two cups -- their knockout regs, 0 = none */
@@ -5832,6 +5834,25 @@ __declspec(dllexport) int fl26_swiss_ccup_adv(const uint16_t* v, int n)
     }
     c->adv = 1;
     logf("fl26swiss: cup %u -- only the winner of each group advances (the knockout is the final)", (unsigned)ko);
+    got++;
+  }
+  return got;
+}
+
+__declspec(dllexport) int fl26_swiss_ccup_thirds(const uint16_t* v, int n)
+{
+  int got = 0;
+  for (int i = 0; v && i < n; i++) {
+    uint16_t ko = v[2 * i], nb = v[2 * i + 1];
+    ccup_t* c = 0;
+    for (int k = 0; k < g_nccup; k++) if (g_ccup[k].ko == ko) c = &g_ccup[k];
+    if (!c || !c->groups || !nb || nb > CCUP_MAX_GROUPS) {
+      logf("fl26swiss: cup %u -- %u best third(s) for a cup that is not a group cup; left out", (unsigned)ko, (unsigned)nb);
+      continue;
+    }
+    c->thirds = nb;
+    logf("fl26swiss: cup %u -- the two first of each group and its %u best third(s) go through (knockout of %u)",
+         (unsigned)ko, (unsigned)nb, (unsigned)(2 * c->groups + nb));
     got++;
   }
   return got;
@@ -8795,17 +8816,18 @@ static int ccup_fill_one(int k, void* started)
   uint16_t unplayed_phase = 0;
   g_ccup_nf[k] = 0;
   if (!cn) return 0;
-  if (c->adv && c->groups) {                 /* the knockout must be the field the advancers make */
+  if ((c->adv || c->thirds) && c->groups) {  /* the knockout must be the field the advancers make */
     unsigned char* kor = get_rec(c->ko);
     unsigned kc = kor ? (*(uint32_t*)(kor + 0x30c) & 0x7f) : 0;
-    if (kc && kc != (unsigned)(c->adv * c->groups)) {
-      logf("fl26swiss: cup %u -- its knockout row holds %u club(s), not the %u of its %u group winner(s); not filled",
-           (unsigned)c->reg, kc, (unsigned)(c->adv * c->groups), (unsigned)c->adv);
+    unsigned want = (unsigned)((c->adv ? c->adv : 2) * c->groups) + c->thirds;
+    if (kc && kc != want) {
+      logf("fl26swiss: cup %u -- its knockout row holds %u club(s), not the %u of its %u group(s); not filled",
+           (unsigned)c->reg, kc, want, (unsigned)c->groups);
       return 0;
     }
     if (!kc)
       logf("fl26swiss: cup %u -- its knockout row does not show its field (%u expected); filled anyway",
-           (unsigned)c->reg, (unsigned)(c->adv * c->groups));
+           (unsigned)c->reg, want);
   }
   if (!c->national) cont_build();                 /* this season's Libertadores / AFC places, for ccup_club */
   int suda = modern_suda_ccup() == k;
@@ -9523,7 +9545,7 @@ static int ccup_progress(int k, uint16_t r, void* started)
     }
   unsigned char* ko = get_rec(c->ko);
   if (!ko || rec_count(ko)) return 0;
-  static uint32_t buf[2 * CCUP_MAX_GROUPS];
+  static uint32_t buf[2 * CCUP_MAX_GROUPS + CCUP_MAX_GROUPS];
   if (c->adv) {
     /* a league play-off: only the winner of each group goes through, the better placed club of
        the regular phase first -- at home in the match record */
@@ -9570,6 +9592,52 @@ static int ccup_progress(int k, uint16_t r, void* started)
       return 0;
     }
     buf[i] = *(uint32_t*)(t + place * 20);
+  }
+  /* The best third-placed clubs, as the Euro takes them: the third row of each group, ranked by
+     points (u16 at +0x10 of the 20-byte row) and then by goal difference (s16 at +0x12). They go
+     in at the tail of the list, two a tie, after the six the top two of each group make. */
+  if (c->thirds) {
+    int nt = 0, taken = 0;
+    struct { uint32_t club; int pts, gd; } th[CCUP_MAX_GROUPS];
+    for (int g = 0; g < c->groups; g++) {
+      unsigned char* t = ccup_group_table(c, g);
+      uint32_t rows = t ? *(uint32_t*)(t + 0x3c0) : 0;
+      if (rows < 3) continue;
+      const unsigned char* r = (const unsigned char*)(t + 2 * 20);
+      th[nt].club = *(const uint32_t*)r;
+      th[nt].pts = *(const uint16_t*)(r + 0x10);
+      th[nt].gd = *(const int16_t*)(r + 0x12);
+      static int shown;
+      if (shown++ < 12) {
+        char hexb[64];
+        size_t q = 0;
+        for (int b = 0; b < 20 && q < sizeof hexb - 3; b++) q += (size_t)snprintf(hexb + q, sizeof hexb - q, "%02x", r[b]);
+        logf("fl26swiss: cup %u -- group %c third: %08x pts %d gd %d row %s", (unsigned)c->reg, 'A' + g,
+             th[nt].club, th[nt].pts, th[nt].gd, hexb);
+      }
+      nt++;
+    }
+    for (int a = 1; a < nt; a++) {                 /* by points, then goal difference */
+      for (int b = a; b > 0 && (th[b].pts > th[b - 1].pts ||
+           (th[b].pts == th[b - 1].pts && th[b].gd > th[b - 1].gd)); b--) {
+        uint32_t cl = th[b].club; int p = th[b].pts, d = th[b].gd;
+        th[b].club = th[b - 1].club; th[b].pts = th[b - 1].pts; th[b].gd = th[b - 1].gd;
+        th[b - 1].club = cl; th[b - 1].pts = p; th[b - 1].gd = d;
+      }
+    }
+    for (int i = 0; i < nt && taken < c->thirds; i++) {
+      int dup = 0;
+      for (int j = 0; j < nk + taken; j++) dup |= buf[j] == th[i].club;
+      if (dup) continue;
+      buf[nk + taken++] = th[i].club;
+    }
+    if (taken != c->thirds) {
+      logf("fl26swiss: cup %u -- %d of the %u best thirds found; knockout not filled", (unsigned)c->reg, taken,
+           (unsigned)c->thirds);
+      return 0;
+    }
+    nk += taken;
+    logf("fl26swiss: cup %u -- %d clubs: the two first of each group and %d best third(s)", (unsigned)c->reg, nk, taken);
   }
   u32vec v = { buf, buf + nk, buf + nk };
   ((setcl_fn)(uintptr_t)(g_base + SETCL_RVA))(c->ko, &v, 1);
