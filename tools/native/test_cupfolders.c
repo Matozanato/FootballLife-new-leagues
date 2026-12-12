@@ -17,11 +17,14 @@ static void walk(cup_vector* v)
       leaves++;
       continue;
     }
+    unsigned before = leaves, expected = folder_count[key];
     path_index[level++] = key;
     walk(v);
+    CHECK(leaves - before == expected);
     level--;
     build_view(v);
     CHECK(visible == n && view[i] == key);
+    CHECK(folder_count[key] == expected);
   }
 }
 

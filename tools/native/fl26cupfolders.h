@@ -5,6 +5,7 @@ typedef struct {
 } folder_entry;
 
 static folder_entry entries[MAX_CUPS];
+static unsigned folder_count[MAX_CUPS];
 static int total, level, visible, path_index[3], view[MAX_CUPS], folders_ready;
 static void* folder_menu;
 
@@ -69,7 +70,11 @@ static void build_view(cup_vector* v)
     if (level < 3) {
       int k = 0;
       while (k < visible && strcmp(entries[i].key[level], entries[view[k]].key[level])) k++;
-      if (k < visible) continue;
+      if (k < visible) {
+        folder_count[view[k]]++;
+        continue;
+      }
+      folder_count[i] = 1;
     }
     view[visible++] = i;
   }
@@ -80,10 +85,13 @@ static void build_view(cup_vector* v)
 
 static void* folder_label(void* out, const char* text, void* menu, unsigned i)
 {
+  char label[128];
   if (folder_menu && menu == folder_menu && i < (unsigned)visible) {
     const folder_entry* e = &entries[view[i]];
-    if (level < 3) text = e->key[level];
-    else if (e->name[0] && !strchr(e->name, '?')) text = e->name;
+    if (level < 3) {
+      snprintf(label, sizeof label, "+ %s (%u)", e->key[level], folder_count[view[i]]);
+      text = label;
+    } else if (e->name[0] && !strchr(e->name, '?')) text = e->name;
   }
   return ((void* (*)(void*, const char*, size_t))(g_base + 0x402370))(out, text, strlen(text));
 }
