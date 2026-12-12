@@ -64,3 +64,33 @@ alcance de esta tanda.
 debe decir 343 cadenas y los conjuntos nuevos; llenar un día de Paulista o
 Nordeste en LM; el cierre de temporada de un estatal y del conjunto 40
 inglés.
+### 2026-12-12 (actualización) — Niveles 8 a 11 creados, sin intercambios
+
+A petición expresa («solo que estén», como las divisiones bajas de España) se
+han creado las 85 ligas que faltaban, sin ascensos ni descensos:
+
+- Nivel 8 (Step 4): 8 ligas de 22. Nivel 9 (Step 5): 16 de 20. Nivel 10
+  (Step 6): 15 de 20. Nivel 11: las 46 ligas del listado del sistema de
+  ligas, de 5 equipos. Total: 85 ligas y 1026 equipos.
+- Sin `above`, sin `promote`/`demote` y sin grupo: la cadena de fl26chain
+  no crea pares para ellas y el juego no mueve a nadie entre ellas ni
+  hacia el nivel 7. Son ligas jugables tal cual, en Select Team (país 204)
+  y en Liga Master.
+- Los equipos **no son los clubes reales** de cada división: sus fichas no
+  existen en Team.bin (0 coincidencias con las asignaciones oficiales), así
+  que los campos se llenan con equipos registrados sin liga (1.044
+  disponibles; quedan 18 libres). Si una de estas ligas se juega, los
+  clubes son esos equipos de otros packs ya presentes en la base.
+- Ids: competiciones 4167 en adelante (el parche cidwide ya soportaba 71
+  por encima de 4095; por debajo de 4096 solo quedaban 9 libres),
+  regulaciones desde 36000 saltando las que usan las filas de grupos de
+  las copas, slots nuevos tras el máximo del mundo. Totales: 4118 filas de
+  competición y 4692 de regulación (tope 5200).
+- Herramienta: `tools/fl27_england_lower.py <juego> <stage> [base]`.
+- Desplegado con respaldo `D:\FL27-backups\england-lower-20261212-123535`
+  (también incluye la cadena a 512 y las copas de Brasil de la tanda
+  anterior, aún sin desplegar). Arranque verificado: 2991 ligas, 343 pares
+  de cadena, 58 conjuntos de grupos, copas 701/702 registradas, sin errores.
+- Límite preexistente sin tocar: `MAX_PROTECT` sigue en 1024 (el guardarraíl
+  de listas vacías cubre las primeras 1024 ligas del archivo; las nuevas
+  van al final, igual que otras muchas que ya funcionaban así).
