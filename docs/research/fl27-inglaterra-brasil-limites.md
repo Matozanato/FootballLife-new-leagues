@@ -94,3 +94,28 @@ han creado las 85 ligas que faltaban, sin ascensos ni descensos:
 - Límite preexistente sin tocar: `MAX_PROTECT` sigue en 1024 (el guardarraíl
   de listas vacías cubre las primeras 1024 ligas del archivo; las nuevas
   van al final, igual que otras muchas que ya funcionaban así).
+### 2026-12-12 (actualización) — Copas inglesas creadas (despliegue pendiente)
+
+Creadas con `tools/fl27_england_cups.py` sobre el mundo ya desplegado, en
+`stage-cups/` (mundo, pesdb y los tres txt de Modo Copa), sin desplegar
+porque FL27 sigue abierto:
+
+- **EFL Trophy** (master 36085 / ko 36086): los 24 de League One y los 24
+  de League Two.
+- **FA Trophy** (36087/36088): los seis primeros de cada liga del nivel 8.
+- **FA Vase** (36089/36090): los tres primeros de cada liga del nivel 9.
+- **FA National League System Cup** (36091/36092): los 46 campeones del
+  nivel 11 y dos segundos.
+
+Las cuatro son copas de grupos de 8×6 con qual=2 (16 a la eliminatoria
+directa), el formato que el motor ccup juega y que fl26cupmode clona en
+Modo Copa desde la plantilla de 8 grupos de clubes (líneas `cup ... 9 10 8`
+como la Sudamericana, 2287), con su línea de confederación y su carpeta en
+Select Team. Son versiones reducidas de los torneos reales (48 equipos en
+vez de 64/320/600), que es lo que el campo máximo de una ccup admite; el
+llamado de grupos lo ponen las posiciones de las ligas de este mundo,
+incluidas las de relleno de los niveles 8-11.
+
+Al cerrar FL27 se despliegan los tres pesdb, los dos mundos y los txt de
+Modo Copa (respaldo nuevo), y se verifica el arranque: las cuatro copas
+registradas en el log y la EFL Trophy ofrecida en Modo Copa.
