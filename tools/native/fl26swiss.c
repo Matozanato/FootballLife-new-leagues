@@ -10914,7 +10914,12 @@ typedef struct {
   int year_made[KC_ROUNDS], year_reg, year_euro, year_champ;
   uint32_t euro[24]; unsigned neuro; uint32_t champ;
 } kcup_t;
-static kcup_t g_kc;
+static kcup_t g_kc_lm,g_kc_cup;
+static kcup_t* kc_current(void)
+{
+  return g_kc_cup.on && g_base && kc_cup_mode() ? &g_kc_cup : &g_kc_lm;
+}
+#define g_kc (*kc_current())
 
 __declspec(dllexport) int fl26_swiss_kcup(const uint16_t* v, int n)
 {
@@ -10976,7 +10981,7 @@ static int kc_big(void)
    clubs than its picked row (its slots filled from fl26cupbig.txt, the native builder left nothing) */
 __declspec(dllexport) int fl26_swiss_kcup_cupmode(unsigned reg)
 {
-  return g_kc.on && reg && (uint16_t)reg == g_kc.reg;
+  return reg==31 || (g_kc_lm.on && reg && reg==g_kc_lm.reg);
 }
 /* the kcup is live: its line taken, in the Master League or in Cup mode with a big cup */
 static int kc_on(void) { return g_kc.on && (!kc_cup_mode() || kc_big()); }
@@ -11421,23 +11426,11 @@ static unsigned kc_lower(uint32_t* out)
    sixteen ties, so a round of 128 is the widest shape: n clubs enter round 1, the 2n-128 lowest play
    it and the 128-n byes wait for round 2, which is then the 64-club round; the winners go on. The
    field is the cup's own list (fl26cupbig.txt) and the user's club always plays round 1. */
-static unsigned kc_all_clubs(uint32_t* out, unsigned cap)
-{
-  uint32_t t[FINAL_MAX];
-  unsigned n = kc_league(g_kc.top, out, cap);
-  for (int i = 0; i < g_kc.nlow && n < cap; i++) {
-    unsigned m = kc_league(g_kc.low[i], t, FINAL_MAX);
-    for (unsigned j = 0; j < m && n < cap; j++) if (!has_club(out, n, t[j])) out[n++] = t[j];
-  }
-  unsigned m = kc_league(0, t, FINAL_MAX);
-  for (unsigned j = 0; j < m && n < cap; j++) if (!has_club(out, n, t[j])) out[n++] = t[j];
-  return n;
-}
 static void kcup_cup_rounds(int year)
 {
   uint32_t all[STC_MAXCL];
-  unsigned n = kc_all_clubs(all, STC_MAXCL);
-  if (n < 65 || n > 128) {
+  unsigned n = kc_league(0xffff,all,STC_MAXCL);
+  if (n != (g_kc.reg==31 ? 128u : 92u)) {
     static int said;
     if (!said++) logf("fl26swiss: kcup -- Cup mode: %u club(s) in the cup; the round of 128 takes 65..128", n);
     return;
@@ -11460,7 +11453,8 @@ static void kcup_cup_rounds(int year)
       logf("fl26swiss: kcup -- Cup mode day %d: round 1, %u of %u club(s) play, %u bye(s)", today(), cnt, n,
            n - cnt);
     } else {
-      if (!kc_winners(r - 1, w, &nw)) continue;
+      unsigned expected=r==2 ? n-64 : 128u>>(r-1);
+      if (!kc_winners(r - 1, w, &nw) || nw!=expected) continue;
       for (unsigned i = 0; i < nw; i++) cl[cnt++] = w[i];
       if (r == 2) {
         unsigned np = kc_clubs(1, part, 0);
@@ -11470,7 +11464,7 @@ static void kcup_cup_rounds(int year)
       } else
         logf("fl26swiss: kcup -- Cup mode day %d: %s, %u club(s)", today(), KC_NAME[r], cnt);
     }
-    if (cnt % 2 || !cnt) {
+    if (cnt != (r==1 ? 2*n-128 : 128u>>(r-1))) {
       logf("fl26swiss: kcup -- Cup mode: %s has %u clubs; not made", KC_NAME[r], cnt);
       g_kc.year_made[r] = year;
       continue;
@@ -11481,9 +11475,12 @@ static void kcup_cup_rounds(int year)
 }
 __declspec(dllexport) void fl26_swiss_kcup_start(unsigned reg)
 {
-  if (!g_kc.on || reg!=g_kc.reg) return;
-  for (int i=0;i<KC_ROUNDS;i++) g_kc.year_made[i]=-1;
-  g_kc.year_reg=g_kc.year_champ=g_kc.year_euro=-1;
+  if (!fl26_swiss_kcup_cupmode(reg)) return;
+  g_kc_cup=g_kc_lm;
+  g_kc_cup.reg=(uint16_t)reg;
+  g_kc_cup.on=1;
+  for (int i=0;i<KC_ROUNDS;i++) g_kc_cup.year_made[i]=-1;
+  g_kc_cup.year_reg=g_kc_cup.year_champ=g_kc_cup.year_euro=-1;
 }
 static void kcup_tick(void)
 {
@@ -14091,10 +14088,28 @@ static uint16_t g_km_phase = 0;         /* the phase league of the item just cho
 static uint16_t g_km_phase_host = 0;    /* ... in the menu of that league */
 static int g_km_half = -1;              /* the half of the item just chosen (lhview) */
 static uint32_t g_km_comp = 0xffffffffu;
+static int br_cp_reg(int cp);
+static int br_cp_entries(int cp, uint16_t* reg, uint8_t* kind, uint8_t* round, int max);
+static uint16_t tcpg_reg(int tag)
+{
+  if (tag>=TC_MAX) return (uint16_t)br_cp_reg(tag-TC_MAX);
+  return tag>=0 && tag<g_ntc ? g_tc[tag].reg : 0xffff;
+}
 static int tcpg_build(void* out)
 {
   struct { uint16_t *b, *e, *c; }* v = out;
   g_tcpg.on = 0; g_tcpg.n = 0; g_tcpg.next = 0; g_tcpg.start = 0;
+  if (g_tpg>=TC_MAX) {
+    g_tcpg.reg=tcpg_reg(g_tpg);
+    g_tcpg.n=br_cp_entries(g_tpg-TC_MAX,g_tcpg.regs,g_tcpg.kind,g_tcpg.round,TCPG_MAX);
+    for (int i=0;i<g_tcpg.n;i++) {
+      g_tcpg.slots[i]=(uint8_t)ko_slots(ko_round(g_tcpg.regs[i],g_tcpg.kind[i]));
+      if (v->e==v->c) ((tcpg_grow_fn)(uintptr_t)(g_base+TCPG_GROW_RVA))(v,1);
+      *v->e++=g_tcpg.regs[i];
+    }
+    g_tcpg.on=g_tcpg.n>0;
+    return g_tcpg.n;
+  }
   if (g_tpg < 0 || g_tpg >= g_ntc) return 0;
   const tcup_t* c = &g_tc[g_tpg];
   int y = rc_cal_year();
@@ -17538,7 +17553,7 @@ static void libq_tlist_handler(uint64_t phase, void* out)
     return;
 
   g_tcpg.on = 0;   /* lab 21/11/2026: a knockout item's pages */
-  if (!g_libq_tlist_only && g_tpg >= 0 && g_tpg < g_ntc && (uint16_t)phase == g_tc[g_tpg].reg && out && tcpg_build(out) > 0)
+  if (!g_libq_tlist_only && g_tpg >= 0 && (uint16_t)phase == tcpg_reg(g_tpg) && out && tcpg_build(out) > 0)
     return;
   if (g_libq_tlist_only) {
     g_libq_tlist_hit = 1;
@@ -18644,7 +18659,7 @@ static int lpo_rank(const lpo_t* o, int tag, int k)
   if (tag <= -3000) key = 0xBE00u + (unsigned)(-3000 - tag);
   else if (tag <= -1000) { int i = -1000 - tag; if (i >= g_nkp) return 1000 + k;
     key = g_kp[i].type == 4 ? 0xBF00u + g_kp[i].reg : 0x8000u | g_kp[i].reg; }
-  else if (tag >= 0) key = g_tc[tag].reg;
+  else if (tag >= 0) key = tcpg_reg(tag);
   else return 1000 + k;
   for (int j = 0; j < o->n; j++) if (o->key[j] == key) return j;
   return 1000 + k;
@@ -21827,7 +21842,7 @@ static void ci_kn_add(ci_vec_t* v, uint32_t comp)
     }
   }
   for (int i = 0; i < g_nkp; i++)
-    if (g_kp[i].type != 5 && !kp_is_page(g_kp[i]) && ci_live_comp(g_kp[i].host) == comp && (g_kp[i].type == 4 ? 1 : g_kp[i].type == 2 ? find_rec(g_kp[i].reg) != 0 : tc_of(g_kp[i].reg) != 0)) add++;
+    if (g_kp[i].type != 5 && !kp_is_page(g_kp[i]) && ci_live_comp(g_kp[i].host) == comp && (g_kp[i].type == 4 ? 1 : g_kp[i].type == 2 ? find_rec(g_kp[i].reg) != 0 : (tc_of(g_kp[i].reg) != 0 || br_cp_of(g_kp[i].reg)>=0))) add++;
   int ngs = 0;   /* lab 27/11/2026: a cup's group stages (gstage) -- the game's "standings" item, one a stage */
   for (int s = gs_of_comp(comp, 0); s >= 0; s = gs_of_comp(comp, s + 1)) ngs++;
   add += ngs;
@@ -21899,15 +21914,20 @@ static void ci_kn_add(ci_vec_t* v, uint32_t comp)
       n = m; pos++; pushed++;
       continue;
     }
-    tcup_t* tc = tc_of(g_kp[i].reg);
-    if (!tc) continue;
+    uint16_t page_reg=g_kp[i].reg;
+    tcup_t* tc=tc_of(page_reg);
+    int br=br_cp_of(page_reg);
+    if (!tc && br<0) continue;
     ci_item_t it; memset(&it, 0, sizeof it);
     it.type = 0;
-    it.text = lpn_text(tc->reg) ? lpn_text(tc->reg) : 0x3a20010u;      /* its lpname, else the game's "Play-offs" */
+    it.text = lpn_text(page_reg) ? lpn_text(page_reg) : 0x3a20010u;      /* its lpname, else the game's "Play-offs" */
     int y = rc_cal_year();
     /* grey until its first round is made; 30/11/2026: last year's edition only while it is still being played (a final in the new
        year) -- a finished one kept the item on with last year's bracket from day 1 (the user's point 1) */
-    {   /* 01/12/2026: last year's edition stays on only if its calendar runs into this year (its last day before its fill day) and that
+    if (br>=0) {
+      uint16_t rr; uint8_t kind, round;
+      it.en=br_cp_entries(br,&rr,&kind,&round,1)>0;
+    } else {   /* 01/12/2026: last year's edition stays on only if its calendar runs into this year (its last day before its fill day) and that
            day is not past -- a round never needed (the Divisional C's "Definicao do 2o acesso", 2027) left the item on in 2028 */
       int ld = tc->nr > 0 ? (tc->day[tc->nr - 1][1] ? tc->day[tc->nr - 1][1] : tc->day[tc->nr - 1][0]) : 0, td = today();
       int prev = tc_fresh(tc, 0, y - 1) && !tc_fresh(tc, tc->nr - 1, y - 1) && ld < tc->fill && td >= 0 && td <= ld;
@@ -21921,7 +21941,7 @@ static void ci_kn_add(ci_vec_t* v, uint32_t comp)
     memmove(v->b + pos + 1, v->b + pos, (size_t)(m - 1 - pos) * sizeof(ci_item_t));
     v->b[pos] = last;
     memmove(g_km_tc + pos + 1, g_km_tc + pos, (size_t)(31 - pos) * sizeof g_km_tc[0]);
-    g_km_tc[pos] = (int)(tc - g_tc);
+    g_km_tc[pos] = br>=0 ? TC_MAX+br : (int)(tc - g_tc);
     n = m; pos++; pushed++;
   }
   {   /* 02/12/2026: the host's own order (lporder) over the items put in [pos0, pos) */
@@ -22080,9 +22100,9 @@ static void tcpg_choice(unsigned char* flow, const char* e)
 /* phkind: the page builder asks for the chosen item's competition's grouped phase -> the tcup's regulation */
 static int tcpg_phase(uint32_t comp, uint16_t* out)
 {
-  if (g_km_pick < 0 || g_km_pick >= g_ntc || comp != g_km_comp) return 0;
+  if (g_km_pick < 0 || tcpg_reg(g_km_pick)==0xffff || comp != g_km_comp) return 0;
   g_tpg = g_km_pick;
-  *out = g_tc[g_tpg].reg;
+  *out = tcpg_reg(g_tpg);
   return 1;
 }
 /* the match / page title 0x14152a590(out string, &info{reg, ?, kind}, ...): a tcup round's own name */
@@ -22117,6 +22137,13 @@ uint64_t kct_handler(void* out, void* info, uint64_t a3, uint64_t a4, uint64_t a
     }
   }
   if (!info || !out) return r;
+  if (kc_on() && *(uint16_t*)info==g_kc.reg) return r;
+  int key=br_round_key(*(uint16_t*)info,*(uint16_t*)((unsigned char*)info+4));
+  if (key>=0) {
+    const char* name=zn_name((uint16_t)key);
+    if (name) ((ltab_sassign_fn)(uintptr_t)(g_base+LTAB_SASSIGN))(out,name,strlen(name));
+    return r;
+  }
   const tcup_t* tc = tc_of(*(uint16_t*)info);
   uint32_t kind = *(const uint16_t*)((const unsigned char*)info + 4);
   for (int rr = 0; tc && rr < tc->nr; rr++)
@@ -23062,6 +23089,7 @@ uint64_t date_handler(uint64_t reg, void* vec)
 {
   uint16_t id = (uint16_t)reg;
   if (vec) career_mark("its dates");
+  if (vec && g_nbsh && !kc_cup_mode()) br_shape(id,"its dates");
   if (vec) { uint64_t rv; if (classic_dates(reg,vec,&rv)) return rv; }
   if (vec) nt_sample(reg, vec);                    /* B254: before anything of this day is dated */
   if (vec && libr_reg(id) && modern_conmebol()) return libr_dates(id, reg, vec);

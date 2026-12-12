@@ -147,7 +147,10 @@ def copas(by, pre, cak_rid=None):
 
 def apply(pl, root, base, log=print):
     """the rules on a world just built: its tables (root/common/etc/pesdb) and its world file (root/fl26world.txt)"""
-    by = {L["name"]: L for L in pl["leagues"]}
+    country = next((lg.get("country") for lg in pl["leagues"] if lg["name"] == P), None)
+    by = {lg["name"]: lg for lg in pl["leagues"] if lg.get("country") == country}
+    if BM + " Paraguay" in by:
+        by[BM] = by[BM + " Paraguay"]
     for n in (P, IM, BM, C, BN2) + tuple(BN):
         if n not in by:
             raise B.BuildError("paraguai: the recipe has no %r" % n)

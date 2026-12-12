@@ -921,3 +921,34 @@ de las selecciones y de las ligas del mundo. Granada Sub-20: slot 2860,
 CONCACAF, país 117. Prueba de filas al principio y al final y selección duplicada.
 Respaldo select-internal-20261212-104158. Pendiente comprobación visual tras
 reiniciar FL27, así como avance de las copas y cierre de temporada en LM.
+
+### 2026-12-12 — Activación de las tres ramas de Nissin en Fusion
+
+- Modo Copa: 272 usa los 92 clubes; 31 suma 20 de A, 106 estatales y dos
+  plazas de B sin duplicados. Se reservan 64 posiciones nativas para Brasil
+  y se registran los otros 64 en la misma sesión. En LM siguen la previa
+  735 y la fase final 31. El cuadro grande solo se activa en el modo 7.
+- La prueba test_cupmode.py con --swiss ejecutó ASSIGN y START del EXE con
+  registros de equipo simulados, incluidas las llamadas de on_teams. El
+  selector nativo de rondas pasó 220 recorridos con resultados simulados
+  (test_fl27_big_rounds.py), 91 y 127 cruces. No es una prueba de partida.
+- LM: fl27_conmebol_regional.py recibe la ruta del juego, el fl26world.txt
+  reconstruido de Nissin y una carpeta de salida. Lee las cinco secciones,
+  coteja clubes, ligas y países y separa las 30 ligas de BetPlay gestionadas
+  por fl26chain. Paraguay usa 1351 para su B y 960 para C; Argentina 966 y
+  970/971. Las copas 501/505 y los promedios ya no reciben la B argentina.
+- Sobre esa salida, fl27_brasil_series.py <juego> <carpeta> prepara ambas
+  variantes de fl26world.txt y las tres tablas de competición. Es una
+  migración de la instantánea Fusion anterior, no se reaplica al resultado.
+  C 1346: 24 (20 anteriores + cuatro de estatales), grupo B 1352 con
+  siete reservas, quadrangulares 1361/1362, final 1363. D 1551–1566,
+  eliminatorias 1365. En 2028 se piden 14 + 14. Los grupos existentes de D
+  determinan los domicilios; las altas sin domicilio se equilibran por cupo.
+- Respaldo D:\FL27-backups\nissin-world-20261212-111305 (nueve archivos).
+  SHA-256 verificados. Arranque con FL 2027 start.exe: 296 ligas, 42 altas
+  tardías, sdko, cquad, cqleague y dos reglas de tamaño aceptadas. Sider
+  informó que el fallback de página League Phase no se instaló (call 4).
+  Pendiente observar el calendario y jugar partidos en Copa y el cierre
+  2027/28 en LM. Para revertir, cerrar el juego y restaurar modules en
+  SiderAddons/modules, fusion en livecpk/_FL26Fusion y pesdb en su
+  common/etc/pesdb.

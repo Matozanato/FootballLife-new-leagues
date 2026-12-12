@@ -1509,7 +1509,7 @@ typedef struct { uint16_t reg, slot; uint8_t tier, size, up, down; uint8_t flags
 #define RDN_MAX 32
 static uint16_t g_rdn_reg[RDN_MAX], g_rdn_year[RDN_MAX]; static uint8_t g_rdn_down[RDN_MAX]; static int g_nrdn = 0;
 #define RPOOL_MAX 64
-static uint32_t g_rpool[RPOOL_MAX]; static int g_nrpool = 0;
+static uint32_t g_rpool[RPOOL_MAX]; static int g_nrpool = 0, g_pool_country = 0, g_pool_tier = 0;
 static rgrp_t g_rg[RG_MAX]; static int g_nrg = 0;
 static int g_rg_region[RG_MAX]; static int g_rg_region_ok = 0;
 /* lab 21/11/2026: the game empties the table of a league of its own (the LPF, RGF_EXT) before our New Year pass (the
@@ -2045,7 +2045,12 @@ __declspec(dllexport) int fl26_join_rdown(const uint32_t* v, int n)
 /* v: team ids of the reserve list, in order */
 __declspec(dllexport) int fl26_join_rpool(const uint32_t* v, int n)
 {
-  g_nrpool = 0;
+  g_nrpool = g_pool_country = g_pool_tier = 0;
+  if (v && n>3 && v[0]==0) {
+    if (!v[1] || v[1]>65535 || !v[2] || v[2]>255) return 0;
+    g_pool_country=(int)v[1]; g_pool_tier=(int)v[2];
+    v+=3; n-=3;
+  }
   for (int i = 0; v && i < n && g_nrpool < RPOOL_MAX; i++) g_rpool[g_nrpool++] = v[i] << 14;
   logf("regional pyramid: a reserve list of %d club(s)", g_nrpool);
   return g_nrpool;
@@ -2154,7 +2159,20 @@ static int rg_region(int g)
   if (g_rg_region[g] == -2) { unsigned char* rc = (unsigned char*)find_record(g_rg[g].reg); if (!rc) return -1; g_rg_region[g] = rec_region(rc); }   /* not cached when the record is missing */
   return g_rg_region[g];
 }
-static int rg_same_pyramid(int a, int b) { int ra = rg_region(a), rb = rg_region(b); return ra < 0 || rb < 0 || ra == rb; }
+__declspec(dllexport) int fl26_join_rcountry(const uint32_t* v, int n)
+{
+  int countries[RG_MAX]={0};
+  if (!v || n!=2*g_nrg) return 0;
+  for (int i=0;i<n;i+=2) {
+    int g=rg_of((uint16_t)v[i]);
+    if (g<0 || countries[g] || !v[i+1] || v[i+1]>65535) return 0;
+    countries[g]=(int)v[i+1];
+  }
+  memcpy(g_rg_region,countries,sizeof countries);
+  g_rg_region_ok=1;
+  return g_nrg;
+}
+static int rg_same_pyramid(int a, int b) { int ra = rg_region(a), rb = rg_region(b); return ra >= 0 && ra == rb; }
 /* the league of tier t for a club arriving there: its own (it stays), its home district (t 5) or its area's group */
 static int rg_place(const rcl_t* c, int n, int i, int t)
 {
@@ -2245,6 +2263,7 @@ static void regional_exchange(const uint16_t* closed, int nclosed, unsigned char
     if (g_rg[i].flags & RGF_EXT) continue;                   /* a league of the game's: not on our list */
     for (int j = 0; j < nclosed; j++) in |= closed[j] == g_rg[i].reg;
     for (int j = 0; j < g_rg_nall && g_rg_all; j++) in |= g_rg_all[j] == g_rg[i].reg;
+    if (!in && (g_rg[i].flags & RGF_EMPTY) && rg_all_pool(g_rg[i].reg)) continue;
     if (!in) {                                               /* every league of the pyramid at once */
       /* 30/11/2026: said -- the 2027->2028 turn of a reloaded career moved nobody and the log had no line why */
       static int said = 0;
@@ -2572,6 +2591,7 @@ static void regional_exchange(const uint16_t* closed, int nclosed, unsigned char
           }
         if (pick < 0) {                                     /* lab 18/11/2026: nothing below -- the reserve list */
           int any = 0;
+          if (g_pool_country && (R!=g_pool_country || t!=g_pool_tier)) break;
           for (int q = 0; q < g_nrpool && n < RCL_MAX; q++) {
             if (rcl_find(c, n, g_rpool[q]) >= 0) continue;
             uint32_t ph = canon_h(g_rpool[q]);
@@ -2681,13 +2701,19 @@ static void regional_exchange(const uint16_t* closed, int nclosed, unsigned char
     int nl = 0; for (int g = 0; g < g_nrg; g++) nl += frz[g];
     logf("new year: regional -- %d league(s) frozen with their country: %d move(s) undone, %d club(s) kept out of them", nl, back, out);
   }
+  for (int i=0;i<n;i++) {
+    if (!c[i].fresh && c[i].to>=0 && !rg_same_pyramid(c[i].g,c[i].to)) {
+      logf("regional pyramid: rejected transfer outside the country for %08x",c[i].club);
+      return;
+    }
+  }
   /* write: every league's new list; a mover's slot byte */
   clubrec_fn club = (clubrec_fn)(uintptr_t)(g_base + CLUBREC_RVA);
   int moved = 0;
   uint16_t slotof[RG_MAX];                                      /* lab 18/11/2026: slot 255 = a staying club's (the Serie B) */
   for (int g = 0; g < g_nrg; g++) {
     slotof[g] = g_rg[g].slot;
-    if (g_rg[g].slot == 255) {
+    if (g_rg[g].slot == 255 || g_rg[g].slot >= (1u << lay_slot_bits())) {
       slotof[g] = 0x7b;
       for (int i = 0; i < n; i++) if (c[i].g == g && c[i].to == g && !c[i].fresh) { unsigned char* rc = club(blk, c[i].club); if (rc) { slotof[g] = (uint16_t)lay_slot(rc); break; } }
     }
@@ -2800,7 +2826,7 @@ static int rlate_of(uint16_t cid) { for (int k = 0; k < g_nrlate; k++) if (g_rla
    mover leaves its placeholders out and fills it; with any other list it plays. Read off the list each time, so a
    save loaded later knows it too (no flag kept in memory). */
 #define RSL_MAX 16
-#define RSL_CL 16
+#define RSL_CL CAL_MAXCLUBS
 static uint16_t g_rsl[RSL_MAX]; static uint32_t g_rsl_cl[RSL_MAX][RSL_CL]; static int g_rsl_n[RSL_MAX], g_nrsl = 0;
 /* lab 22/11/2026: zones kept even (`jline fl26_join_rzones <nsets> (<count> <regs>...)...`): every New Year the clubs of a
    set (a region of the Regional, the Interior's four zones) are split again in even parts, a zone at most one club bigger
@@ -2921,6 +2947,7 @@ static void cal_exchange(const uint16_t* closed, int nclosed)
   clubrec_fn club = (clubrec_fn)(uintptr_t)(g_base + CLUBREC_RVA);
   for (int i = 0; i < g_ncpair; i++) {
     cpair_t* p = &g_cpair[i];
+    if (rg_of(p->up)>=0 && rg_of(p->low)>=0) continue;
     int has_up = 0, has_low = 0;
     for (int j = 0; j < nclosed; j++) { has_up |= closed[j] == p->up; has_low |= closed[j] == p->low; }
     if (!has_up || !has_low || g_cpair_done[i]) continue;

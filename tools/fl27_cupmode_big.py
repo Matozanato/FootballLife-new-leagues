@@ -80,13 +80,41 @@ def big_lines(cups, cids, clubs):
     return lines, said
 
 
+def brazil_lines(world, cids, clubs):
+    prefix = "sline fl26_swiss_tcup 735 "
+    line = next((row for row in world.splitlines() if row.startswith(prefix)), None)
+    if not line or not re.search(r"^sline fl26_swiss_tcup 31 ", world, re.M):
+        return []
+    values = list(map(int, line[len(prefix):].split()))
+    start = 4 + 3 * values[2]
+    ties = values[start:start + 3 * values[start - 1]]
+    qualifiers = []
+    for i, seat in enumerate(ties):
+        if i % 3 and seat >> 28 == 1:
+            league, place = (seat >> 8) & 0xffff, seat & 255
+            field = clubs[cids[league]]
+            if not 1 <= place <= len(field):
+                raise ValueError("invalid state league place: %d:%d" % (league, place))
+            qualifiers.append(field[place - 1])
+    direct = clubs[cids[29]]
+    field = direct + qualifiers
+    if len(direct) != 20 or len(qualifiers) != 106 or len(set(field)) != 126:
+        raise ValueError("Copa do Brasil requires 20 direct and 106 distinct state places")
+    extra = [team for team in clubs[cids[163]] if team not in field][:2]
+    if len(set(extra)) != 2:
+        raise ValueError("missing Serie B wild cards")
+    return ["big 31 %d %s" % (league, " ".join(map(str, teams))) for league, teams in
+            [(29, direct), (735, qualifiers[:53]), (735, qualifiers[53:]), (163, extra)]]
+
+
 def main():
     a = sys.argv[1:]
     if not a or a[0].startswith("--"):
         print(__doc__)
         return 1
     game = Path(a[0])
-    cups = kcup_lines((game / WORLD).read_bytes().decode("utf-8"))
+    world = (game / WORLD).read_text(encoding="utf-8")
+    cups = kcup_lines(world)
     if not cups:
         import fl27_carabao_kcup
         cups = kcup_lines(fl27_carabao_kcup.LINE)
@@ -94,6 +122,10 @@ def main():
     cids = reg_cids(pesdb.wesys_unpack((game / PESDB / "CompetitionRegulation.bin").read_bytes()))
     clubs = comp_clubs(pesdb.wesys_unpack((game / PESDB / "CompetitionEntry.bin").read_bytes()))
     lines, said = big_lines(cups, cids, clubs)
+    brazil = brazil_lines(world, cids, clubs)
+    if brazil:
+        lines.extend(brazil)
+        print("Copa do Brasil: 128 (20 + 106 + 2)")
     for cup, n, per in said:
         print("cup reg %d: %d club(s) (%s)%s" % (cup, n, ", ".join("league %d: %d" % p for p in per),
                                                   "; over %d, the rest go to a second regulation" % REG_MAX if n > REG_MAX else ""))

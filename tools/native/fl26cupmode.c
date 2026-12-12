@@ -872,8 +872,11 @@ static big_t g_big[BIG_CUPS];
 static int g_nbig;
 static int g_ic_ready;
 static unsigned g_big_live;              /* the big cup this Cup mode season holds, else 0 */
-static uint32_t g_big_h[BIG_MAX];        /* its clubs: full handles */
-static uint16_t g_big_lg[BIG_MAX];       /* the league line of each (0: a club of no line) */
+#define BIG_FIELD 128
+static int g_register_extra, g_extra_ok;
+static unsigned big_slots(void) { return g_big_pending==31 ? 64 : 92; }
+static uint32_t g_big_h[BIG_FIELD];        /* its clubs: full handles */
+static uint16_t g_big_lg[BIG_FIELD];       /* the league line of each (0: a club of no line) */
 static int g_big_n;
 static uint32_t g_big_user;                /* the user's club, first in the list, else 0 */
 
@@ -1052,6 +1055,29 @@ static uint32_t* assign_pick(unsigned char* setup, uint32_t* out, const uint16_t
   return ((pick_fn)(g_base + 0xadf660u))(setup, out, reg, pos);
 }
 static int put_call(uint32_t rva, const unsigned char* want, void* target);
+typedef void* (*register_club_fn)(void*,uint32_t*,uint32_t*,unsigned char*,void*);
+static void* register_club(void* session,uint32_t* result,uint32_t* team,unsigned char* flags,void* empty)
+{
+  register_club_fn add=(register_club_fn)(g_base+0x1266490u);
+  void* ret=add(session,result,team,flags,empty);
+  if (g_big_pending!=31 || g_big_n!=BIG_FIELD || g_extra_ok || *team!=g_big_h[63] || !cup_mode()) return ret;
+  uintptr_t owner=*(uintptr_t*)(g_base+OWNER_RVA);
+  void* block=owner ? *(void**)(owner+0x48) : NULL;
+  for (int k=64;k<BIG_FIELD;k++) {
+    unsigned char zero=0;
+    uint32_t club=g_big_h[k], handle=0;
+    add(session,&handle,&club,&zero,empty);
+    if ((handle>>14)!=(g_big_h[k]>>14)) return ret;
+    g_big_h[k]=handle;
+    if (block) {
+      unsigned char* rec=((unsigned char* (*)(void*,uint64_t))(g_base+TEAM_REC_FN))(block,handle);
+      if (rec && (*(uint32_t*)rec>>14)==(handle>>14)) rec[0x41d]=0xff;
+    }
+  }
+  g_extra_ok=1;
+  return ret;
+}
+
 static int put_assign_pick(void* target)
 {
   unsigned char* site = (unsigned char*)(g_base + 0x126bf9eu);
@@ -1070,9 +1096,9 @@ static int put_assign_pick(void* target)
 static void reset_draw_slots(unsigned char* reg, unsigned count)
 {
   unsigned id=*(uint16_t*)reg;
-  if (!count && id && id==g_big_pending && g_big_n>=65 && g_big_n<=BIG_MAX && cup_mode()) {
+  if (!count && id && id==g_big_pending && g_big_n>=65 && g_big_n<=BIG_FIELD && cup_mode()) {
     *(uint32_t*)(reg+0x84)=3;
-    count=(unsigned)g_big_n;
+    count=big_slots();
   }
   unsigned co=(id>=530 && id<=539)?finalist_count(id):co_count(id);
   if (!count && co && cup_mode() && prepare_finalists(*(uint16_t*)reg,co)) {
@@ -1137,13 +1163,15 @@ static int big_fill(unsigned char* session, const cup_t* c, int i, uint32_t empt
   if (row) for (int k = 0; k < TEAM_MAX; k++) picked[np++] = *(uint32_t*)(row + 4 + 4 * k);
   else for (int k = 0; k < g_nheld[i] && k < TEAM_MAX; k++) picked[np++] = g_held[i][k];
   uint32_t user = cup_user();
-  int limit=c->master==272 ? 92 : BIG_MAX;
+  int limit=c->master==31 ? BIG_FIELD : 92;
+  if (c->master==31 && !g_register_extra) return 0;
   int n = big_list(g_big_h, g_big_lg, limit, b, picked, np, empty, user);
-  if (c->master==272 && n!=92) return 0;
-  if (n < 2) return 0;
-  for (int k = 0; k < n; k++) *(uint32_t*)(r + TEAMS_OFF + 4 * k) = g_big_h[k];
+  if (n!=limit) return 0;
+  unsigned slots=c->master==31 ? 64 : (unsigned)n;
+  g_extra_ok=0;
+  for (unsigned k = 0; k < slots; k++) *(uint32_t*)(r + TEAMS_OFF + 4 * k) = g_big_h[k];
   uint16_t* sl = (uint16_t*)(r + SLOTS_OFF);
-  *sl = (uint16_t)((*sl & ~0x7fu) | (unsigned)n);
+  *sl = (uint16_t)((*sl & ~0x7fu) | slots);
   g_big_live = 0;
   g_big_n = n;
   g_big_user = n && user != 0xffffffffu && (user & 0xffffc000u) != empty && (g_big_h[0] & 0xffffc000u) == (user & 0xffffc000u)
@@ -1528,7 +1556,7 @@ __declspec(dllexport) int fl26_cupmode_big_clubs(uint16_t cup_reg, uint16_t leag
 {
   if (!out || cap <= 0 || !fl26_cupmode_big_on(cup_reg)) return 0;
   int n = 0;
-  for (int k = 0; k < g_big_n && n < cap; k++) if (g_big_lg[k] == league_reg) out[n++] = g_big_h[k];
+  for (int k = 0; k < g_big_n && n < cap; k++) if (league_reg==0xffff || g_big_lg[k] == league_reg) out[n++] = g_big_h[k];
   return n;
 }
 
@@ -1608,15 +1636,16 @@ static void on_start(unsigned char* session)
     }
     if (groups == 0 && big_has(c->master) && kcup_takes(c->master)) {
       unsigned char* r=find_reg(session,c->master);
-      if (r && g_big_pending==c->master && slots_of(r)==(unsigned)g_big_n) {
+      if (g_big_pending!=c->master) continue;
+      if (r && slots_of(r)==big_slots() && (c->master!=31 || g_extra_ok)) {
         uint32_t* registered=(uint32_t*)(r+TEAMS_OFF);
         int k=0;
-        for (;k<g_big_n;k++) {
-          int j=club_at(registered,g_big_n,g_big_h[k]);
+        for (;k<(int)big_slots();k++) {
+          int j=club_at(registered,(int)big_slots(),g_big_h[k]);
           if (j<0) break;
           g_big_h[k]=registered[j];
         }
-        if (k==g_big_n) {
+        if (k==(int)big_slots()) {
           g_big_live=c->master;
           HMODULE sw=GetModuleHandleA("fl26swiss.dll");
           typedef void (*reset_fn)(unsigned);
@@ -3015,6 +3044,8 @@ static void install_draw(uintptr_t base)
   if (put_call(0xb33558u, bracket_call, (void*)bracket_pick))
     logf_("draw: FA Cup bracket call not found");
   else logf_("draw: FA Cup bracket ready");
+  static const unsigned char add_club[]={0xe8,0xad,0xa4,0xff,0xff};
+  g_register_extra=!put_call(0x126bfdeu,add_club,(void*)register_club);
   if (put_assign_pick((void*)assign_pick))
     logf_("big: the ASSIGN picker call at %#x is not as expected; more than 48 clubs stay out", 0x126bf9eu);
   else logf_("big: ASSIGN registers the whole cup (the picker call is served from the list)");
