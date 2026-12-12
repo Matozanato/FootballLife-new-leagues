@@ -658,3 +658,44 @@ Medido en la base instalada y en `FL_2027.exe`:
 - **Una regulación de sesión** (0x314 bytes) lleva 102 handles en +0x170..+0x308 y el conteo en +0x30a & 0x7f. El lector de elegidos 0x140adf660 corta en 48. Por eso 92 cabe (Carabao) y 128 no.
 - **Diseño para 128**: dos regulaciones de 64 clubes (copa + espejo +1024) inscritas a la vez en START; kcup lee ambas, sortea 64 cruces de primera ronda y los ganadores pasan a una sola regulación desde la segunda. Evita el límite de 102 y sigue cabiendo en el constructor de 16 cruces por kind (cuatro chunks por ronda).
 - **Pendiente de código**: emparejar las dos regulaciones en `big_fill`/START, y que `kc_make` acepte 64 cruces en la ronda 1 (ya probado el reparto por chunks).
+
+### 2026-12-11 · Sorteo en lista y dibujo árbol según la ronda
+
+El árbol «Tabla del torneo» (CompeKnockout) dibuja 8 cruces por columna: aguanta una ronda de 16 equipos (8 cruces) y las siguientes. El listado paginado de la Fase inicial dibuja 8 cruces por página, sin tope práctico por debajo de las 8 páginas del widget.
+
+Combinación para una copa grande (Carabao de 92, o 128):
+
+| Fase | Cruces | Vista |
+|---|---:|---|
+| Ronda 1 | 28 (92) / 64 (128) | Lista paginada |
+| Ronda 2 | 32 | Lista paginada |
+| Ronda 3 | 16 | Lista paginada |
+| Octavos | 8 | Árbol |
+| Cuartos | 4 | Árbol |
+| Semifinal | 2 | Árbol |
+| Final | 1 | Árbol |
+
+El corte natural son 16 equipos. Es el patrón que ya usa el juego: la Libertadores tiene la fase de grupos en la regulación 9 y la eliminatoria en la 10, y el árbol dibuja la 10.
+
+Para aplicarlo: una regulación de eliminatoria propia (16 clubes) a la que el motor mueve los 16 ganadores al cerrar la ronda 3; las rondas 1–3 se quedan en la regulación grande y se ven en la lista. Hay que dar a `kc_make` una regulación destino y añadir la ficha de fase de la eliminatoria (forma de la 10).
+
+### 2026-12-11 · Carpetas de 4 niveles en el menú de copas (investigación)
+
+**Patrón que ya existe (Select Team y Competition Info): `fl26confgroups`.** Dos niveles: confederación → país → liga. Los usa con filas pseudo («+ UEFA (164)», «- UEFA»), slot 123 sin liga, regiones pseudo `0x0C0F0000+g`, y decide/cancel de la pantalla (`+0x188` / `+0x190`) para entrar y volver. Grupos: 0 UEFA, 1 CONMEBOL, 2 CONCACAF, 3 AFC, 4 CAF, 5 OFC, 6 Oceanía, 7 No-FIFA, 8 CONIFA, 9 Regionales e históricas, 10 Selecciones Sub, 11 Clubes No-FIFA, 12 Classics, 13 WUFA.
+
+**Menú de copas (CupSelect, `fl26cup`).** La lista es un vector propio (+0x90) que el módulo ya rellena, amplía y entrega al init nativo. La función decide está localizada en `0xc6bdd0` (hay sonda apagada), así que una fila de carpeta se puede interceptar antes de confirmar la copa.
+
+**Propuesta de 4 niveles:**
+
+1. Raíz: **Nacional**, **Selecciones**, **Clubes**.
+2. Nacional → **país**. Selecciones y Clubes → **confederación** (6) + **No-FIFA** (CONIFA, WUFA).
+3. Dentro de cada uno: **Mayores, Sub 23, Sub 20, Sub 17, Sub 15**.
+4. Las copas de esa categoría.
+
+**Lo que falta por resolver:**
+
+- Cómo rotula CupSelect sus filas: la sonda solo registró cid y regulación. Sin saber de dónde toma el texto, una fila de carpeta no se puede nombrar.
+- Retroceso (Back) dentro del menú: el árbol de Select Team usa cancel; en CupSelect hay que localizar el suyo.
+- Clasificación de las 1050 copas: hace falta una tabla reproducible (herramienta que escriba `fl26cupfolders.txt`, como `fl26cupconf.txt`) con raíz, país/confederación y edad. La edad se puede deducir del nombre (U17/U19/U20/U23/Sub-…, Juvenil, Primavera, Academy) y la condición de selección de las competiciones que ya llevan `nations` o cid de selecciones.
+
+**Viabilidad:** alta por el lado del motor (el módulo ya reconstruye la lista y conoce decide); el riesgo está en el rótulo de las filas y en el retroceso. Cuatro niveles caben si el menú conserva la lista en memoria por nivel.
