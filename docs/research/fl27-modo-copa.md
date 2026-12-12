@@ -685,17 +685,30 @@ Para aplicarlo: una regulación de eliminatoria propia (16 clubes) a la que el m
 
 **Menú de copas (CupSelect, `fl26cup`).** La lista es un vector propio (+0x90) que el módulo ya rellena, amplía y entrega al init nativo. La función decide está localizada en `0xc6bdd0` (hay sonda apagada), así que una fila de carpeta se puede interceptar antes de confirmar la copa.
 
-**Propuesta de 4 niveles:**
+**Propuesta de 4 niveles (definitiva):**
 
 1. Raíz: **Nacional**, **Selecciones**, **Clubes**.
-2. Nacional → **país**. Selecciones y Clubes → **confederación** (6) + **No-FIFA** (CONIFA, WUFA).
-3. Dentro de cada uno: **Mayores, Sub 23, Sub 20, Sub 17, Sub 15**.
+2. Segundo nivel:
+   - Nacional → **país**.
+   - Selecciones → **Global**, las **6 confederaciones** (UEFA, CONMEBOL, CONCACAF, AFC, CAF, OFC) y **No-FIFA** (CONIFA, WUFA).
+   - Clubes → **Global**, las **6 confederaciones** y **No-FIFA**.
+3. Tercer nivel, edades: **Mayores, Sub 23, Sub 20, Sub 17, Sub 15**. Las **Sub-19 se cuentan como Sub 20** (también U19, Juvenil de 19, Primavera de 19).
 4. Las copas de esa categoría.
+
+Ejemplo:
+
+```
+Selecciones → Global          → Mayores → Mundial de selecciones
+Selecciones → CONMEBOL        → Sub 20  → Sudamericano Sub-20 (y los Sub-19)
+Clubes      → UEFA            → Sub 17  → UEFA Youth League
+Nacional    → Colombia        → Mayores → Copa BetPlay
+Clubes      → No-FIFA         → Mayores → CONIFA / WUFA
+```
 
 **Lo que falta por resolver:**
 
 - Cómo rotula CupSelect sus filas: la sonda solo registró cid y regulación. Sin saber de dónde toma el texto, una fila de carpeta no se puede nombrar.
 - Retroceso (Back) dentro del menú: el árbol de Select Team usa cancel; en CupSelect hay que localizar el suyo.
-- Clasificación de las 1050 copas: hace falta una tabla reproducible (herramienta que escriba `fl26cupfolders.txt`, como `fl26cupconf.txt`) con raíz, país/confederación y edad. La edad se puede deducir del nombre (U17/U19/U20/U23/Sub-…, Juvenil, Primavera, Academy) y la condición de selección de las competiciones que ya llevan `nations` o cid de selecciones.
+- Clasificación de las 1050 copas: hace falta una tabla reproducible (herramienta que escriba `fl26cupfolders.txt`, como `fl26cupconf.txt`) con raíz, país/confederación y edad. La edad se deduce del nombre: U15/Sub-15, U17/Sub-17, U20/Sub-20/U19/Sub-19, U23/Sub-23; sin marca, Mayores; Global para las mundiales y el Mundial de Clubes. La condición de selección se toma de las competiciones que ya llevan `nations` o cid de selecciones.
 
 **Viabilidad:** alta por el lado del motor (el módulo ya reconstruye la lista y conoce decide); el riesgo está en el rótulo de las filas y en el retroceso. Cuatro niveles caben si el menú conserva la lista en memoria por nivel.
