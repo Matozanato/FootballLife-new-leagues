@@ -133,3 +133,36 @@ y `gstage 13` (76 y 77) son el item de posiciones en el popup del torneo.
   competiciones hay que elegir ids libres.
 - No se ha tocado la Copa ni los cuadrangulares instalados: el mundo sigue igual y la
   correccion del descenso B<->C Especial (2/2) ya esta aplicada.
+## 8. Portado (12/12/2026): nucleo tcup en beta-0.5.0
+
+Estado: **aplicado a la copia (2)**, pendiente de prueba en juego.
+
+- `tools/native/fl27tcup.h` (nuevo, ~1050 lineas) con el nucleo de la version autonoma
+  del 23/11: parser `fl26_swiss_tcup`, `_tcupy`, `_tcup_result`, `_lhalf`,
+  `tc_source` (TAB, WIN, LOSE, RANK, lhalf, fijo, modos 1-6), `tc_make`,
+  `tcup_tick`, `tc_dates`, `lh_table`, y el parser `tgroup` con su tabla
+  (`tg_rows`, `tg_place`, `tg_member`).
+- Fuentes nuevas respecto al 23/11: `0xD0000000 | id << 8 | place` (puesto del grupo:
+  las finales 534/536) y `0xE0000000 | id << 8 | seat` (miembro del grupo: los grupos de
+  la Copa, 539). `LH_MAX` sube de 4 a 16: Colombia usa los ids 7 y 8.
+- Frescura: `ic_fresh`/`tc_fresh` propias (una ronda es de esta temporada cuando su
+  primer partido lo es), `tc_cal_year` lee el ano del bloque. Sin las `rc_*` del laboratorio.
+- Enganches en `fl26swiss.c`: prototipos + `tc_dates` en el `date_handler` (junto a
+  `kc_dates`) y `tcup_tick()` en el bucle de dia (junto a `kcup_tick`).
+- `sider/experimental/fl26swiss.lua`: despachador `world_slines` ("sline <export>
+  <nums>" -> `GetProcAddress` + llamada), asi que las 262 lineas del mundo ya se cargan.
+- **No portado** (siguiente paso): capas de pantalla `tcpg` (paginas de eliminatoria),
+  `gstage` (item de posiciones y pantalla de grupos), `keep2/par/cat/uy/mphase/izone/
+  lbonus/lacc/lcarry`. Sin `gstage`, los grupos de la Copa (539) no tienen pantalla; sin
+  `tcpg`, la previa del cuadro usa la del juego.
+- Fuente `0x80000000` modo 8 (la final anual 537): el nucleo resuelve los modos 1-6; el
+  modo 8 queda sin resolver y esa copa no se llena (se ve en el log).
+- Pruebas: `tools/test_tcup_colombia.py` (38 comprobaciones: las 8 copas, 8 tablas de
+  grupo y las 2 mitades aceptadas; lineas malas rechazadas; forma de cada copa 8-8-4-2-1,
+  dos grupos de 4 a 6 jornadas, finales a ida y vuelta). `test_season_sum.py` en verde,
+  con los 10 controles de la fecha de clasicos.
+- Respaldo: `D:/FL27-backups/tcup-port-20261211-230130` y
+  `.../tcup-port2-20261211-230405`.
+- En juego, buscar en `sider.log`: "sline fl26_swiss_tcup (N values) -> K" y en el log de
+  Swiss "tcup -- day ...: reg 533 round 1 of 6 made". Si una copa no se llena, la linea
+  dice que fuente falta.
