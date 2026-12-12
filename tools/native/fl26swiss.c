@@ -353,7 +353,7 @@ static void acle_tick(void);
  * line for a regulation nothing changes. Activation needs an even field covered exactly
  * once by the pairs, a one-leg regulation, and date records for the extra round. */
 #define CLASSIC_MAX_REGS 64
-#define CLASSIC_MAX_PAIRS 32
+#define CLASSIC_MAX_PAIRS 10
 typedef struct {
   uint16_t reg;
   uint16_t npairs;
@@ -365,7 +365,11 @@ static int g_nclassic;
 
 __declspec(dllexport) int fl26_swiss_classic(uint32_t reg, const uint32_t* pairs, int npairs)
 {
-  if (!reg || reg > 0xffff || !pairs || npairs < 1 || npairs > CLASSIC_MAX_PAIRS) return -1;
+  if ((reg != 168 && reg != 169) || !pairs || npairs != CLASSIC_MAX_PAIRS) return -1;
+  for (int i = 0; i < 2 * npairs; i++) {
+    if (!pairs[i] || pairs[i] >= 0x3ffff) return -1;
+    for (int j = 0; j < i; j++) if (pairs[j] == pairs[i]) return -1;
+  }
   classic_t* c = 0;
   for (int i = 0; i < g_nclassic; i++) if (g_classic[i].reg == reg) { c = &g_classic[i]; break; }
   if (!c) {
@@ -418,7 +422,7 @@ static void classic_rr_pairs(int n, int* out)
   for (int r = 0; r < n - 1; r++) {
     for (int i = 0; i < n / 2; i++) {
       int a = list[i], b = list[n - 1 - i];
-      if ((r + i) & 1) { int t = a; a = b; b = t; }
+      if (i ? (i & 1) : (r & 1)) { int t = a; a = b; b = t; }
       *p++ = a;
       *p++ = b;
     }
@@ -428,7 +432,7 @@ static void classic_rr_pairs(int n, int* out)
   }
 }
 
-static int classic_apply(void* ctx, uint16_t id)
+static int classic_grid(void* ctx, uint16_t id, grid_fn allocate)
 {
   const classic_t* c = classic_of(id);
   if (!c) return 0;
@@ -442,8 +446,12 @@ static int classic_apply(void* ctx, uint16_t id)
          (unsigned)id, (unsigned)n, (unsigned)c->npairs, (unsigned)*legs);
     return 0;
   }
-  ((grid_fn)(uintptr_t)(g_base + GRID_RVA))(ctx);
-  int rr[48 * 47];
+  *legs = 2;
+  allocate(ctx);
+  for (int leg = 0; leg < 2; leg++)
+    for (int a = 0; a < n; a++) for (int b = 0; b < n; b++)
+      if (!cell_at(ctx, leg, a, b)) { *legs = 1; return 0; }
+  int rr[20 * 19];
   classic_rr_pairs(n, rr);
   for (int r = 0; r < n - 1; r++) {
     for (int i = 0; i < n / 2; i++) {
@@ -456,8 +464,8 @@ static int classic_apply(void* ctx, uint16_t id)
     }
   }
   for (int i = 0; i < c->npairs; i++) {
-    cell_t* hc = cell_at(ctx, 0, (uint32_t)idx[2 * i], (uint32_t)idx[2 * i + 1]);
-    cell_t* ac = cell_at(ctx, 0, (uint32_t)idx[2 * i + 1], (uint32_t)idx[2 * i]);
+    cell_t* hc = cell_at(ctx, 1, (uint32_t)idx[2 * i], (uint32_t)idx[2 * i + 1]);
+    cell_t* ac = cell_at(ctx, 1, (uint32_t)idx[2 * i + 1], (uint32_t)idx[2 * i]);
     if (!hc || !ac) return 0;
     hc->md = (uint32_t)(n - 1); hc->side = 0;
     ac->md = (uint32_t)(n - 1); ac->side = 1;
@@ -492,7 +500,7 @@ char gen_handler(void* ctx, uint64_t reg, uint64_t flag)
       return 1;
     }
   }
-  if (ctx && classic_apply(ctx, (uint16_t)reg)) return 1;
+  if (ctx && classic_grid(ctx, (uint16_t)reg, (grid_fn)(uintptr_t)(g_base + GRID_RVA))) return 1;
   g_stat[0]++;
   uint16_t id = (uint16_t)reg;
   if (ctx && ((g_car_enabled && (id==g_car.group+1024 || id==g_car.group+2048)) ||
@@ -17915,10 +17923,27 @@ static void career_mark(const char* where)
     logf("fl26swiss: a new career, built on day %d (%s)", t, where);
   }
 }
+static int classic_dates(uint64_t reg, vec_t* v, uint64_t* rv)
+{
+  const classic_t* c = classic_of((uint16_t)reg);
+  if (!c) return 0;
+  *rv = ((date_fn)(uintptr_t)g_tramp_date)((reg & ~0xffffULL) | 17, v);
+  if (!v->b || v->e < v->b || v->e - v->b < 20 * sizeof(date_t)) return 0;
+  date_t* d = (date_t*)v->b;
+  static const unsigned days[2][20] = {
+    {18,25,32,39,43,46,53,60,67,71,74,81,88,95,99,102,109,116,120,123},
+    {200,207,214,221,225,228,235,242,246,249,256,263,267,270,277,284,288,291,295,298}
+  };
+  for (int i=0; i<20; i++) { d[i].day=days[c->reg-168][i]; d[i].round=i; }
+  v->e = (unsigned char*)(d+20);
+  return 1;
+}
+
 uint64_t date_handler(uint64_t reg, void* vec)
 {
   uint16_t id = (uint16_t)reg;
   if (vec) career_mark("its dates");
+  if (vec) { uint64_t rv; if (classic_dates(reg,vec,&rv)) return rv; }
   if (vec) nt_sample(reg, vec);                    /* B254: before anything of this day is dated */
   if (vec && g_ndlike) {
     for (int i = 0; i < g_ndlike; i++) if (g_dlike[i][0] == id) return datelike_dates(id, reg, vec);

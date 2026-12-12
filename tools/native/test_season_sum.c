@@ -108,6 +108,29 @@ static void row(unsigned char* t, int k, int club, int pts, int gf, int ga, int 
   r[0x0f] = (unsigned char)mp;
 }
 
+static uint64_t classic_template(uint64_t id, void* out)
+{
+  static date_t dates[38];
+  *(vec_t*)out=(vec_t){(void*)dates,(void*)(dates+38),(void*)(dates+38)};
+  return id;
+}
+
+static void classic_allocate(void* ctx)
+{
+  static cell_t cells[2][20][20];
+  static vec_t legs[2], rows[2][20];
+  memset(cells, 0xff, sizeof cells);
+  int n = *(uint32_t*)((unsigned char*)ctx + OFF_LEGS);
+  *(vec_t*)((unsigned char*)ctx + OFF_GRID) = (vec_t){(void*)legs, (void*)(legs+n), (void*)(legs+n)};
+  for (int l=0; l<n; l++) {
+    legs[l] = (vec_t){(void*)rows[l], (void*)(rows[l]+20), (void*)(rows[l]+20)};
+    for (int i=0;i<20;i++) {
+      cell_t* a = cells[l][i];
+      rows[l][i] = (vec_t){(void*)a,(void*)(a+20),(void*)(a+20)};
+    }
+  }
+}
+
 int main(void)
 {
   {
@@ -215,6 +238,34 @@ int main(void)
       seen[a][b] = seen[b][a] = 1;
     }
     expect(okr, "clasico: round robin meets every pair exactly once");
+    unsigned char ctx[128] = {0};
+    *(vec_t*)(ctx+OFF_CLUBS) = (vec_t){(void*)clubs,(void*)(clubs+20),(void*)(clubs+20)};
+    *(uint32_t*)(ctx+OFF_LEGS) = 1;
+    expect(!classic_grid(ctx,169,classic_allocate) && *(uint32_t*)(ctx+OFF_LEGS)==1, "clasico: disabled grid untouched");
+    pairs[1] = pairs[2];
+    expect(fl26_swiss_classic(168,pairs,10)<0, "clasico: invalid update rejected");
+    for (int i=0;i<20;i++) clubs[i]=CLUB(1019-i);
+    int valid=classic_grid(ctx,168,classic_allocate) && *(uint32_t*)(ctx+OFF_MATCHDAYS)==20;
+    int regular=0, extra=0, played[20][20]={{0}};
+    for (int l=0;l<2;l++) for(int i=0;i<20;i++) for(int j=0;j<20;j++) {
+      cell_t* h=cell_at(ctx,l,i,j);
+      if (!h || h->side!=0) continue;
+      cell_t* a=cell_at(ctx,l,j,i);
+      valid &= a && a->side==1 && a->md==h->md && i!=j;
+      if (h->md>=20) { valid=0; continue; }
+      played[h->md][i]++; played[h->md][j]++;
+      if (l) { extra++; valid &= h->md==19 && i%2==1 && j==i-1; }
+      else { regular++; valid &= h->md<19; }
+    }
+    for(int d=0;d<20;d++) for(int i=0;i<20;i++) valid &= played[d][i]==1;
+    expect(valid && regular==190 && extra==10,"clasico: 190 intact + 10 fixed, every club once per day");
+    vec_t v={0}; uint64_t rv=0;
+    g_tramp_date=(void*)classic_template;
+    valid=classic_dates(168,&v,&rv) && rv==17 && v.e-v.b==20*sizeof(date_t);
+    date_t* dd=(date_t*)v.b;
+    for(int i=0;i<20 && valid;i++) valid &= dd[i].round==i && (!i || dd[i].day>dd[i-1].day);
+    expect(valid && !classic_dates(169,&v,&rv),"clasico: 20 dated rounds only for enabled half");
+    g_tramp_date=0;
     expect(classic_of(169) == 0, "clasico: a regulation with no line stays off");
     expect(classic_of(168) != 0, "clasico: the line taken is the one that plays");
     expect(!classic_match(clubs, 19, cc, idx), "clasico: an odd field is refused");
