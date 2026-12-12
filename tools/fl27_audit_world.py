@@ -4,7 +4,9 @@ from pathlib import Path
 sys.path.insert(0, "tools")
 from fl27_cupmode_big import PESDB, WORLD, comp_clubs, pesdb, reg_cids
 
-game = Path(r"D:/SP Football Life 2027 - copia (2)")
+if len(sys.argv) != 2:
+    sys.exit("Uso: python tools/fl27_audit_world.py <directorio FL27>")
+game = Path(sys.argv[1])
 ls = (game / WORLD).read_text(encoding="utf-8").splitlines()
 regs_raw = pesdb.wesys_unpack((game / PESDB / "CompetitionRegulation.bin").read_bytes())
 reg_ids = reg_cids(regs_raw)
@@ -28,45 +30,38 @@ for r, d in L.items():
 print("leagues in world: %d | regulations in pesdb: %d" % (len(L), len(reg_ids)))
 print("above targets missing from BOTH: %s" % broken)
 
-print("\n=== INGLATERRA: niveles reales (pesdb + mundo) ===")
+print("\n=== INGLATERRA: divisiones absolutas (pesdb + mundo) ===")
 eng_world = {
-    t: [r for r, d in L.items() if d.get("country") == 204 and d.get("tier") == t]
+    t: [r for r, d in L.items() if d.get("country") == 204 and d.get("region") == 2
+        and d.get("tier") == t]
     for t in range(1, 12)
 }
-for t in range(1, 12):
-    print("  tier %2d: %2d" % (t, len(eng_world[t])))
-linked = {
-    r: L[r].get("above") for r in L if L[r].get("country") == 204 and L[r].get("above")
-}
-print("  ligas inglesas con above: %d" % len(linked))
-print(
-    "  tier 7 -> 8: %s" % [r for r in eng_world[7] if L[r].get("above") in eng_world[8]]
-    or "NINGUNO (cadena cortada)"
-)
-print(
-    "  tier 8 -> 9: %s"
-    % ([r for r in eng_world[8] if L[r].get("above") in eng_world[9]] or "NINGUNO")
-)
-print(
-    "  tier 9 -> 10: %s"
-    % ([r for r in eng_world[9] if L[r].get("above") in eng_world[10]] or "NINGUNO")
-)
-print(
-    "  tier 10 -> 11: %s"
-    % ([r for r in eng_world[10] if L[r].get("above") in eng_world[11]] or "NINGUNO")
-)
-sets = [
-    l
-    for l in ls
-    if l.startswith("gset ") and any(str(x) in l for x in eng_world[6] + eng_world[7])
-]
-print("  gsets con tiers 6-7: %s" % sets)
-
+for tier, rid in ((1, 17), (2, 79)):
+    if rid not in L and clubs.get(reg_ids.get(rid)):
+        eng_world[tier].append(rid)
+for t, regs in eng_world.items():
+    print("  tier %2d: %2d" % (t, len(regs)))
+for t in range(8, 12):
+    upper = set(eng_world[t - 1])
+    lower = set(eng_world[t])
+    linked = sum(L[r].get("above") in upper for r in lower)
+    print("  tier %d -> %d: above %d/%d" % (t, t - 1, linked, len(lower)))
+    for line in ls:
+        match = re.match(r"gset (\d+) up=(\S+) low=(\S+)", line)
+        if not match:
+            continue
+        up, low = [{int(field.split(":")[0]) for field in part.split(",")}
+                   for part in match.groups()[1:]]
+        if up & upper and low & lower:
+            print("    gset %s: arriba %d/%d, abajo %d/%d" % (
+                match[1], len(up & upper), len(upper), len(low & lower), len(lower)))
 print("\n=== COPA DE INGLATERRA ===")
 cups = [l for l in ls if re.match(r"ccup \d+ ", l)]
 names = {re.search(r"name=(.*)$", l).group(1): l for l in cups}
+for rid, label in ((23, "FA Cup"), (86, "Community Shield"), (272, "Carabao Cup")):
+    print("  %-40s %s" % (label, "reg %d" % rid if rid in reg_ids else "FALTA"))
 for want in (
-    "FA Cup",
+
     "EFL Trophy",
     "FA Trophy",
     "FA Vase",
@@ -74,16 +69,16 @@ for want in (
     "National League Promotion Play-off",
     "National League North Prom. Play-off",
     "National League South Prom. Play-off",
-    "FA Community Shield",
+
 ):
     hit = [n for n in names if n.startswith(want)]
     print("  %-40s %s" % (want, "OK " + hit[0] if hit else "FALTA"))
 
 print("\n=== COPA DE BRASIL ===")
 for l in cups:
-    if re.search(r" entry=675:", l):
+    if " national=1 " not in l and re.search(r" entry=675:", l):
         print(
-            "  campo imposible (entry=675):",
+            "  revisar origen (entry=675):",
             re.search(r"ccup (\d+)", l).group(1),
             re.search(r"name=(.*)$", l).group(1),
         )
