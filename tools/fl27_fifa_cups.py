@@ -21,7 +21,7 @@ GROUPS = [
     (109, 1489, 77557, 1586),
 ]
 FIELDS = {
-    1: (1349, 73255, 77109, 1248, 1265, 114),
+    1: (77109, 73255, 1349, 1248, 1265, 114),   # CAF, OFC, AFC, CONMEBOL, CONCACAF, UEFA
     3161: tuple(team for group in GROUPS for team in group),
     BETPLAY: (2285, 2657),
     2361: (1349, 73255),

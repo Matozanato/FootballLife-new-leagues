@@ -807,3 +807,31 @@ Escala recomendada: listado hasta 16 cruces (32 clubes) y árbol desde 8 cruces 
 2. Resultados: 0x140af8ac8 lee la ronda; 0x140af8af0 compara con 16 y usa slots de 32 bytes. 0x140af8e4c corta cada **8 filas**, no demuestra un máximo de 8 páginas. kcpg_break separa rondas. kc_menu manda sus dos entradas a playoff: todavía no hay transición automática a árbol.
 3. Páginas por ronda, a ocho cruces: 64 → 32/16 (4+2); 92 → 28/32/16 (4+4+2), 36 exentos; 128 → 64/32/16 (8+4+2). Separar por ronda y reutilizar los controles. Desde 16 clubes, alimentar el árbol con 8/4/2/1 cruces. kcup_cup_rounds hoy rechaza menos de 65: para 64 empezar en r=2 sin exigir ganadores de r=1. Para 128 faltan las dos altas de 64 (102 por registro). En la FA Cup de 44, 12 cruces y 20 exentos sería una reducción a 32, no una medición del formato instalado; mantener su ruta funcional.
 4. Prueba pendiente: primera y última página, volver sin resorteo, ningún duplicado, usuario y exentos correctos y paso a octavos. No se ha activado una interfaz experimental de cruces.
+
+### 2026-12-11 - Intercontinental: el usuario entra por su confederacion
+
+La siembra de una sola copa (reg 1) queda en el orden real de 2025:
+77109 Pyramids (CAF), 73255 Auckland City (OFC), 1349 Al Ahli (AFC),
+1248 Flamengo (CONMEBOL), 1265 Cruz Azul (CONCACAF), 114 PSG (UEFA).
+fl26swiss.ic_pair ya jugaba ese camino: apertura CAF-OFC, el ganador contra
+AFC, Derby de las Americas CONMEBOL-CONCACAF, Challenger y final ante UEFA.
+
+Antes, un club del usuario fuera de los seis ocupaba siempre la plaza 0.
+Ahora prepare_finalists pide fl26_swiss_club_confed (canon_club +
+team_country +0x418 + mapa confed del mundo, cargado por fl26swiss.lua) y
+coloca al usuario en su plaza: CAF 0 y OFC 1 (abren), AFC 2 (segunda fase),
+CONMEBOL 3 y CONCACAF 4 (Derby), UEFA 5 (final directa). Los cruces previos
+sin el usuario los sigue creando y resolviendo el tick de fl26swiss
+(fl26_swiss_intercontinental) con los ganadores reales de cada partido.
+Si la confederacion no se puede leer, se conserva la plaza sembrada si el
+usuario ya era uno de los seis; si es externo, vuelve la plaza 0 anterior.
+En on_start/on_teams g_big_user se fija para cualquier plaza, no solo la 0.
+
+Instalado en la copia (2): fl26cupmode.dll, fl26swiss.dll y la linea
+nations 1 reordenada en fl26cupnations.txt (tambien FIELDS[1] del generador).
+Respaldo: D:/FL27-backups/ic-confed-20261211-223902.
+Pruebas: test_cupmode.py (las seis plazas con un club externo y el caso sin
+confederacion) y test_season_sum.py (cinco cruces, 32 caminos) en verde.
+Pendiente en juego, con un club de cada zona: buscar en fl26cupmode.log
+"Intercontinental: user ... takes place" y comprobar que los cruces previos
+se juegan hasta la entrada del usuario. Reiniciar FL27 para cargar las DLL.

@@ -4755,6 +4755,17 @@ static int cwc_rank_pos(uint32_t c, int nrk)
   return nrk;
 }
 static int cwc_confed_of(void* blk, uint32_t c) { return confed_of(team_country(blk, c)); }
+/* fl26cupmode asks which seeded Intercontinental place the user's club takes: the club's own
+ * confederation (2 UEFA, 3 AFC, 4 CONMEBOL, 5 CAF, 6 CONCACAF, 7 OFC), 0 when it cannot be read. */
+__declspec(dllexport) int fl26_swiss_club_confed(uint32_t club)
+{
+  if (!g_base || !(club >> 14) || (club >> 14) == 0x3ffff) return 0;
+  unsigned char* o = (unsigned char*)((owner_fn)(uintptr_t)(g_base + OWNER_RVA))();
+  void* blk = o ? *(void**)(o + 0x48) : 0;
+  if (!blk) return 0;
+  int f = team_country(blk, canon_club(club));
+  return f >= 0 ? confed_of(f) : 0;
+}
 /* the game's world Club Ranking (block + lay_ranking(): 750 entries of 16 bytes {u32 club, u32
    world position, u16 points, u16 points}, the count right after them at +0x2ee0), sorted by
    position into g_wrk; how many */

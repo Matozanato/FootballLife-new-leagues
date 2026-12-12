@@ -368,7 +368,7 @@ assert assign_final()[:2] == (0xC000, [])
     "".join(f"nations {reg} " + " ".join(map(str, range(1000, 1024))) + "\n" for reg in (33800, 44))
     + "acle 1040 4\nnations 15 " + " ".join(map(str, range(1000, 1032))) + "\n"
     + "nations 33790 " + " ".join(map(str, range(1000, 1032))) + "\n"
-    + "nations 1 1349 73255 77109 1248 1265 114\nnations 33791 2285 2657\n",
+    + "nations 1 77109 73255 1349 1248 1265 114\nnations 33791 2285 2657\n",
     encoding="ascii",
 )
 (tmp / "fl26world.txt").write_text(
@@ -419,8 +419,25 @@ assert knockout(None, 23) == 23 and knockout(None, 1) == 1
 put(0x157F810, read(0x157F810, 1))
 print("Fechas AFCON/AFC: 12 grupos, tres jornadas a una vuelta; otras copas y LM intactas")
 assert assign_final(33791, picks=(), user=2285 << 14)[:2] == (0xC002, [2285 << 14, 2657 << 14])
-six = [i << 14 for i in (1349, 73255, 77109, 1248, 1265, 114)]
+six = [i << 14 for i in (77109, 73255, 1349, 1248, 1265, 114)]
 assert assign_final(1, 6, picks=six[::-1], user=six[4])[:2] == (0xC006, six)
+mod.fl26_cupmode_ic_place.restype = ctypes.c_int
+mod.fl26_cupmode_ic_place.argtypes = [
+    ctypes.POINTER(ctypes.c_uint32),
+    ctypes.c_int,
+    ctypes.c_uint32,
+    ctypes.c_int,
+]
+outside = 77999 << 14
+for conf, slot in ((5, 0), (7, 1), (3, 2), (4, 3), (6, 4), (2, 5)):
+    field = (ctypes.c_uint32 * 6)(*six)
+    got = mod.fl26_cupmode_ic_place(field, 6, outside, conf)
+    want = six.copy()
+    want[slot] = outside
+    assert got == slot and list(field) == want, (conf, got, list(field), want)
+field = (ctypes.c_uint32 * 6)(*six)
+assert mod.fl26_cupmode_ic_place(field, 6, six[5], 0) == 5 and list(field) == six
+print("Intercontinental OK: CAF/OFC abren, AFC entra en la segunda fase, el Derby va a CONMEBOL/CONCACAF y UEFA a la final")
 assert assign_final() == (
     0xC002,
     [rival, elbasani],

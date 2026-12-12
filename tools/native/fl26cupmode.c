@@ -555,6 +555,63 @@ static void prepare_group_rows(unsigned char* session, int i)
   }
 }
 
+/* The Intercontinental's six seeded places, in the order fl26swiss's ic_pair plays them:
+ * 0 CAF vs 1 OFC, 2 AFC against that winner, 3 CONMEBOL vs 4 CONCACAF in the Derby of the
+ * Americas, then the Challenger Cup, and 5 UEFA straight into the final. The user's club
+ * takes its own confederation's place; with no confederation read it keeps a seeded place
+ * it already holds, else the old first place. */
+static int ic_slot_for_confed(int conf)
+{
+  switch (conf) {
+    case 5: return 0;   /* CAF: the opening tie */
+    case 7: return 1;   /* OFC: the opening tie */
+    case 3: return 2;   /* AFC: against the opening winner */
+    case 4: return 3;   /* CONMEBOL: the Derby of the Americas */
+    case 6: return 4;   /* CONCACAF: the Derby of the Americas */
+    case 2: return 5;   /* UEFA: straight into the final */
+    default: return 0;
+  }
+}
+
+static const char* ic_stage_for_slot(int slot)
+{
+  switch (slot) {
+    case 0:
+    case 1: return "opening tie";
+    case 2: return "African-Asian-Pacific Cup";
+    case 3:
+    case 4: return "Derby of the Americas";
+    case 5: return "final";
+    default: return "unknown";
+  }
+}
+
+typedef int (*club_confed_fn)(uint32_t);
+static int ic_user_confed(uint32_t user)
+{
+  HMODULE m = GetModuleHandleA("fl26swiss.dll");
+  club_confed_fn fn = m ? (club_confed_fn)(void*)GetProcAddress(m, "fl26_swiss_club_confed") : NULL;
+  return fn ? fn(user) : 0;
+}
+
+static int ic_place(uint32_t* field, int n, uint32_t user, int conf)
+{
+  if (!field || n != 6 || !(user >> 14)) return -1;
+  int at = club_at(field, n, user);
+  int slot = conf >= 2 && conf <= 7 ? ic_slot_for_confed(conf) : at >= 0 ? at : 0;
+  if (at < 0) field[slot] = user;
+  else if (at != slot) {
+    field[at] = field[slot];
+    field[slot] = user;
+  }
+  return slot;
+}
+
+__declspec(dllexport) int fl26_cupmode_ic_place(uint32_t* field, int n, uint32_t user, int conf)
+{
+  return ic_place(field, n, user, conf);
+}
+
 static int prepare_finalists(unsigned id, int n)
 {
   unsigned char* rows = setup_rows();
@@ -585,8 +642,15 @@ static int prepare_finalists(unsigned id, int n)
   }
   if (used != n) return 0;
   if (user != 0xffffffffu) {
-    int k = club_at(field, n, user);
-    field[k < 0 ? 0 : k] = user;
+    if (id == 1 && n == 6) {
+      int conf = ic_user_confed(user);
+      int slot = ic_place(field, n, user, conf);
+      logf_("Intercontinental: user %u confed %d takes place %d (%s)", user >> 14, conf, slot,
+            ic_stage_for_slot(slot));
+    } else {
+      int k = club_at(field, n, user);
+      field[k < 0 ? 0 : k] = user;
+    }
   }
   for (int j = 0; j < TEAM_MAX; j++) picks[j] = j < n ? field[j] : empty;
   logf_("draw: reg %u prepared %d clubs, user at %d", id, n, club_at(field, n, user));
@@ -1346,7 +1410,7 @@ static void on_teams(unsigned char* session)
   for (int k = 0; k < g_big_n; k++) {
     unsigned char* t = block ? ((team_rec_t)(g_base + TEAM_REC_FN))(block, g_big_h[k]) : NULL;
     if (t && (*(uint32_t*)t & 0xffffc000u) == (g_big_h[k] & 0xffffc000u)) {
-      if (k == 0 && g_big_user) g_big_user = *(uint32_t*)t;
+      if (g_big_user && (g_big_h[k] & 0xffffc000u) == (g_big_user & 0xffffc000u)) g_big_user = *(uint32_t*)t;
       g_big_h[k] = *(uint32_t*)t;
       ok++;
     }
@@ -1472,6 +1536,9 @@ static void on_start(unsigned char* session)
         memset(g_big_lg, 0, 6 * sizeof(uint16_t));
         g_big_live = 1;
         g_big_n = 6;
+        g_big_user = 0;
+        for (int k = 0; k < 6; k++)
+          if ((g_big_h[k] & 0xffffc000u) == (g_start_user & 0xffffc000u)) g_big_user = g_big_h[k];
       }
       continue;
     }
