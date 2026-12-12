@@ -753,3 +753,34 @@ La 2421 toma como segunda entrada el ganador de la regulación 4 (la Champions),
 2. **Una copa con cuadro.** Cambiar la plantilla del cid 1 a una de eliminatoria (23/23) para que el sorteo abra el cuadro y dejar los cinco cruces que arma el módulo. El árbol dibuja 8 huecos por columna, así que los byes del formato real se ven forzados.
 
 La 1 respeta el formato; la 2 es más rápida pero el dibujo no es el real.
+
+### 2026-12-11 · Plantillas propias y límites de un cuadro viable
+
+**Plantillas derivadas.** Una plantilla es una fila de la tabla de fases del ejecutable (165 filas de 0x108). Solo están descifrados el id (+0x00), la marca de jugable en Copa (+0x28) y el recuento de clubes; el resto (+0x04, +0x38..+0x68) no. Por eso solo se puede **clonar una forma existente y cambiar el id**:
+
+1. Copiar la fila de una plantilla nativa (p. ej. 23, la FA Cup: eliminatoria de clubes) en la tabla ampliada que ya construye fl26cupmode.
+2. Ponerle id propio (240) y la marca de jugable.
+3. Hacer que la búsqueda de plantillas mire también la tabla ampliada, no solo la original (`find_phase(phases, pn0, …)`).
+4. Usarla en la línea `cup <maestra> <ko> 240 240 <grupos> <cid>`.
+
+Una plantilla nueva **no aumenta la capacidad de ronda**: el tope sigue siendo 16 cruces por registro de ronda. Para 92 o 128 sigue haciendo falta el motor kcup con varios tipos de ronda.
+
+**Límites medidos de un cuadro viable.**
+
+| Clubes | Cruces en la ronda 1 | Tipos de ronda (16 cruces cada uno) | Dónde se puede ver |
+|---:|---:|---:|---|
+| 2 a 16 | 1 a 8 | 1 | Árbol (8 cruces por columna) |
+| 32 | 16 | 1 | Listado: 2 páginas de 8 |
+| 64 | 32 | 2 | Listado: 4 páginas |
+| 92 | 28 + 36 byes | 2 | Listado: 4 páginas; luego 32, 16… |
+| 128 | 64 | 4 | Listado: 8 páginas; desde octavos, árbol |
+
+Topes duros:
+
+- **16 cruces por registro de ronda** (cmp +0x204, 0x10). Cuatro tipos por ronda en el motor kcup dan 64 cruces.
+- **8 cruces por página** en el listado y **8 por columna** en el árbol.
+- **8 páginas** en el widget de tabla (64 filas).
+- **102 clubes por regulación** (+0x170..+0x308) y 48 en la fila de elegidos (0x140adf660): 128 exige dos regulaciones de 64.
+- **Más de 128** en una copa no cabe: la ronda 1 pediría más de 64 cruces; haría falta una ronda preliminar en otra regulación.
+
+Escala recomendada: listado hasta 16 cruces (32 clubes) y árbol desde 8 cruces (16 clubes). Así 64, 92 y 128 se ven sin tocar la interfaz.
