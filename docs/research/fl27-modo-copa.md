@@ -952,3 +952,7 @@ reiniciar FL27, así como avance de las copas y cierre de temporada en LM.
   2027/28 en LM. Para revertir, cerrar el juego y restaurar modules en
   SiderAddons/modules, fusion en livecpk/_FL26Fusion y pesdb en su
   common/etc/pesdb.
+
+### 2026-12-12 — Inglaterra hasta el nivel 7, cadenas y copas de Brasil: estado y límites
+
+Estado completo de la pirámide inglesa, los topes de cadena y las copas de Brasil: ver `docs/research/fl27-inglaterra-brasil-limites.md`.

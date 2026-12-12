@@ -1,0 +1,66 @@
+### 2026-12-12 — Inglaterra hasta el nivel 7, cadenas y copas de Brasil: estado y límites
+
+**Inglaterra (Liga Master).** Niveles 1-7 presentes y enlazados: Premier
+(17), Championship (79), League One (365), League Two (366), National
+League (367), North/South (368/951) y los cuatro Step 7 (1629-1632).
+Entre la National y North/South manda el conjunto de grupos 6; entre
+North/South y los Step 7, el 40; los play-offs son ccups 687-690 y 696.
+**La cadena no se rompe por nivel, se rompía por tope:** el registro de
+arranque traía 87 pares descartados («more than 256 chain pairs») porque
+`MAX_CHAINS` era 256 y el mundo pide 343. Ahora: 512 cadenas, 128 conjuntos
+de grupos (había 58 de 64), 1024 ligas en conjuntos (había 342) y 2048
+movimientos por pasada. La prueba `test_chain_groups.c` añade el escenario
+17: diez conjuntos enlazados, once divisiones, 220 clubes, nadie perdido
+ni duplicado y la segunda pasada sin escribir nada.
+
+**Límite — niveles 8 a 11.** No existen como ligas del mundo y no se pueden
+crear con lo que hay: la asignación oficial de la FA para 2026-27 (Steps
+4-6) lista ~175 clubes de Step 4 (nivel 8) y cientos más de Steps 5-6
+(niveles 9-10), pero solo 11 de los de Step 4 tienen ficha de equipo en la
+base NewLife (274 clubes ingleses en total, hasta el nivel 7) y el nivel
+11 son ~45 ligas de condado sin lista de clubes. Sin registros de equipo
+no hay ligas que enlazar; los topes ya están subidos para cuando existan.
+
+**Copas inglesas.** Están la FA Cup, la Carabao (92, ver fl27-modo-copa),
+la Community Shield y los play-offs de ascenso. Faltan la EFL Trophy
+(niveles 3-4: equipos hay; falta construirla y verificarla en partida,
+receta lista en fl27_brasil_cups este documento), la FA Trophy (niveles
+5-8: falta el 8) y la FA Vase y la NLS Cup (niveles 9-11: bloqueadas por
+los equipos). Ninguna se ha inventado a medias.
+
+**Brasil — estatales.** Campeonato A1 de los 27 estados (1567-1593), A2
+(34 ligas) y A3 (9), con enlaces `above` y ascensos/descensos: A1<->A2 lo
+mueve el juego y A2<->A3 entra en la cadena de fl26chain (nivel 3 impar),
+que era justo la que el tope de 256 dejaba fuera en las últimas ligas del
+archivo. El A4 paulista comparte grupo con el A3 (gset 51). Pendiente de
+ver en partida el primer cierre de temporada.
+
+**Brasil — copas de estado.** Las copas 701-709 (Nordeste, Paulista, Rio,
+Mineiro, Parana, Santa Catarina, Rio Grande do Sul, Pernambuco y Fares
+Lopes) no podían llenar su campo: pedían las posiciones 1-8 de la
+regulación 675 (los grupos de la Eurocopa) o invitaban por `clubs=` a
+equipos que no están en ninguna liga de este mundo (ids 83xxx presentes en
+Team.bin pero sin liga, y el equipo 45 repetido). Ahora toman el campo de
+la tabla del campeonato estatal que corresponda (la del Nordeste, de los
+nueve estados del nordeste: siete campeones y siete segundos), igual que
+ya hacían las copas por estado 710-733; en `fl27_brasil_cups.py`. Las
+listas de equipos de los masters 713 (Amazonas) y 724 (Parana) estaban
+vacías y han recibido los ocho primeros de su liga. La Copa Verde (734)
+ya mezclaba estados correctamente y no se ha tocado; la Finalissima (700)
+sigue con invitados (50 y 7) sin verificar; la Sur-Sudeste (298) es del
+plantillero nativo y su campo en Modo Copa sale de los elegidos, también
+sin verificar en partida.
+
+**Límite — Modo Copa.** Las copas de grupos de 2 (casi todas las
+estatales) y las de club de 4 grupos (Nordeste, Verde) no tienen plantilla
+nativa de club que clonar (las hay de 1 fase de liga, 4/6/12 de
+selecciones y 8 de clubes): se juegan en Liga Master con el motor ccup,
+pero no se pueden ofrecer en Modo Copa. `fl27_cupmode_apply_all.py` las
+salta ya a propósito (3114 y 3147 constan en su lista). El patrón de
+invitados inválidos también aparece en la OFC Nations Cup (698); fuera del
+alcance de esta tanda.
+
+**Verificación pendiente en partida** (cerrar y reabrir FL27): el arranque
+debe decir 343 cadenas y los conjuntos nuevos; llenar un día de Paulista o
+Nordeste en LM; el cierre de temporada de un estatal y del conjunto 40
+inglés.
