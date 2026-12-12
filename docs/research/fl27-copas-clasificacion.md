@@ -62,3 +62,15 @@ Recuperación: revertir los tres txt al respaldo anterior (1048=1048) y
 recolocar las copas en cids 1198-1195 con sus cinco registros
 (`tools/fl27_england_cups_cidfix.py`), verificado con
 `tools/fl27_cup_classify.py`.
+
+## Cierre del incidente (2026-12-12, desplegado)
+
+Corregido y desplegado con respaldo `D:\FL27-backups\cups-cidfix-20261212-142333`:
+las cuatro copas inglesas pasaron a cids 1198 (EFL Trophy), 1197 (FA
+Trophy), 1196 (FA Vase) y 1195 (NLS Cup), con sus cinco registros (pesdb,
+`fl26cupmode.txt`, `fl26cupconf.txt`, `fl26cups.txt` y
+`fl26cupfolders.txt`). Validación previa: 1052 catálogo = 1052 carpetas.
+Arranque verificado: `fl26cup: folders: hooks=1`, CupSelect instalado,
+«cup 36085/36087/36089/36091 … 8 groups, 48 entries» y sin errores de Lua.
+El menú de copas conserva el encarpetado completo y las cuatro copas
+aparecen bajo Nacional ▸ Inglaterra ▸ Mayores ▸ Copa.
