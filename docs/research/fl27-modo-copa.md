@@ -835,3 +835,31 @@ confederacion) y test_season_sum.py (cinco cruces, 32 caminos) en verde.
 Pendiente en juego, con un club de cada zona: buscar en fl26cupmode.log
 "Intercontinental: user ... takes place" y comprobar que los cruces previos
 se juegan hasta la entrada del usuario. Reiniciar FL27 para cargar las DLL.
+
+### 2026-12-11 - Fecha de clasicos (variante creada, desactivada)
+
+Opt-in en fl26swiss: las lineas classic <reg> <team> ... dan las parejas derby por id
+de equipo. classic_apply (en gen_handler) exige campo par cubierto una sola vez y
+legs=1: juega el todos contra todos simple mas una fecha extra de clasicos
+(matchdays = clubs). Sin linea classic, nada cambia. El builder la emite solo con
+classic_days en la receta (leaguebuilder.classic_lines); el mundo instalado no
+lleva ninguna: desactivada. Para Colombia serian los regs 168/169 de la BetPlay
+con sus parejas clasicas; al activarla hacen falta fechas para la ronda extra.
+Prueba: test_season_sum (emparejamientos, cobertura y todos contra todos).
+
+### 2026-12-11 - BetPlay: descenso de la B corregido; Copa y cuadrangulares pendientes
+
+La tabla anual de la A ya existia (seasonsum 119 parts=168,169; 20 clubes, 38
+partidos de liga sumados) y manda los cupos CONMEBOL en LM. El error de la B:
+league 2011 (Torneo BetPlay) demote=0 y league 428 (Primera C Especial)
+promote=0; ese par lo mueve el fin de temporada del juego con esos contadores
+(fl26comptab COUNTS), asi que bajaban 0. Corregido a demote=2 / promote=2 en los
+dos fl26world.txt instalados (respaldo betplay-classic-20261211-224705).
+
+Pendiente, con causa: los cuadrangulares de la B (regs 533-538) y la Copa BetPlay
+(reg 126, cid 123, 0 entradas, cupn=32 en la B) cuelgan de las lineas sline
+tcup/tgroup/gstage que la DLL instalada no exporta (228 lineas): en LM no hay
+ccup que los mueva y en Modo Copa la 126 es tipo 1 sin plazas, como la Carabao.
+Sembrar los 8 de la B a cuadrangulares y ampliar la Copa a 36 (20 A + 16 B)
+exige ese motor tcup o rehacerlos como ccup; no se ha tocado.
+
