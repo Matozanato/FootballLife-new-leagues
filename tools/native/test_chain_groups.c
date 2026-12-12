@@ -709,6 +709,47 @@ int main(void)
     dump_log();
   }
 
+  /* ---- 17. 12/12/2026 (FL27 Fusion): an eleven-tier pyramid of linked group sets ----
+     England reaches tier 7 in the world today; the engine must carry a chain of
+     eleven divisions without a club lost, doubled or sent to the wrong league, and
+     a second pass over the top link must write nothing (already holds). */
+  {
+    reset(); nmatch = 0;
+    enum { TIERS = 11, PER = 20 };
+    for (int i = 0; i < TIERS; i++) league((uint16_t)(5001 + i), 100 * i + 1, PER, i + 1);
+    uint16_t gs[10 * 7]; int ngs = 0;
+    for (int i = 0; i < TIERS - 1; i++) {
+      gs[ngs++] = 1; gs[ngs++] = 1;
+      gs[ngs++] = (uint16_t)(5001 + i); gs[ngs++] = 2;
+      gs[ngs++] = (uint16_t)(5002 + i); gs[ngs++] = 2; gs[ngs++] = 0;
+    }
+    check("17: ten linked sets taken", fl26_chain_gsets(gs, sizeof gs / 2) == TIERS - 1);
+    apply_pre(img);
+    for (int i = 0; i < TIERS; i++) {
+      uint32_t fin[PER]; int nf = 0;
+      int lo = i == 0 ? 0 : 2, hi = i == TIERS - 1 ? PER : PER - 2;
+      for (int q = lo; q < hi; q++) fin[nf++] = st[5001 + i][q];
+      if (i < TIERS - 1) for (int q = 0; q < 2; q++) fin[nf++] = st[5002 + i][q];
+      if (i > 0) for (int q = PER - 2; q < PER; q++) fin[nf++] = st[5000 + i][q];
+      for (int q = 0; q < nf; q++) *(uint32_t*)(clubs + (size_t)(fin[q] >> 14) * CLUB_SIZE + OFF_SLOT) = (uint32_t)(i + 1);
+      pass_write((uint16_t)(5001 + i), fin, nf);
+    }
+    apply_post(img);
+    dump_log();
+    int placed = 1;
+    for (int i = 0; i < TIERS - 1; i++) placed &= holds((uint16_t)(5001 + i), team_at((uint16_t)(5002 + i), 1));
+    for (int i = 0; i < TIERS - 1; i++) placed &= holds((uint16_t)(5002 + i), team_at((uint16_t)(5001 + i), PER));
+    int sizes = 1;
+    for (int i = 0; i < TIERS; i++) sizes &= size_is((uint16_t)(5001 + i), PER);
+    check("17: every tier's top two up and bottom two down across all eleven", placed && sizes && census(TIERS * PER));
+    check("17: slots follow the leagues to the bottom", slot_of(team_at(5011, 1)) == 10 && slot_of(team_at(5001, PER)) == 2);
+    { uint32_t l[MAX_CLUBS]; int n = list_of(5001, l); pass_write(5001, l, n); }
+    int w0 = nwrites;
+    apply_post(img);
+    check("17: a second pass over the top link writes nothing", nwrites == w0 && census(TIERS * PER));
+    dump_log();
+  }
+
   if (fails) { printf("%d check(s) failed\n", fails); return 1; }
   printf("all checks passed\n");
   return 0;

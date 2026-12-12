@@ -52,7 +52,7 @@
 #define OFF_PARENT 0x628
 #define NOPARENT_RVA 0x351ae44  /* global "no parent club" sentinel the mover compares to */
 #define MAX_CLUBS  48
-#define MAX_CHAINS 256  /* 8 until 0.2.5: the Europack eu4 has 10 and the install refused them all (B186);
+#define MAX_CHAINS 512  /* 8 until 0.2.5: the Europack eu4 has 10 and the install refused them all (B186);
                            32 until the league band (fl26world 320..499): a ~250-league world has a pair
                            for every third, fifth, sixth and seventh division and every league under a split */
 
@@ -682,9 +682,9 @@ static int remove_handle(uint32_t* list, int n, uint32_t h)
  *     game moved along the one linked pair is put where the set says.
  * Nothing moves when any check fails (a league without standings or clubs, counts that do not
  * add up, a club that would be in two leagues or in none, a list past 48), and the log says why. */
-#define MAX_GSETS  64
+#define MAX_GSETS  128
 #define MAX_GSIDE  96   /* lab 20/11/2026: 32 -> 96, Argentina's Regional is one division of 70 zones */
-#define MAX_GL     512      /* leagues the sets and play-offs name */
+#define MAX_GL     1024      /* leagues the sets and play-offs name */
 #define MAX_HOMES  16384
 typedef struct {
   uint16_t id;
@@ -921,7 +921,7 @@ static int group_assign(int nt, const int* free_, const ga_item_t* it, int ni, i
 /* the moves of one season end, for the log: one line a club (group_plan fills them) */
 enum { MV_HOME = 0, MV_FULL, MV_NOHOME, MV_UP, MV_BACK, MV_BORDER };
 typedef struct { uint32_t h; uint16_t from, to, home; uint8_t kind; } gmove_t;
-#define GMOVE_MAX 512
+#define GMOVE_MAX 2048
 
 typedef int (*gelig_fn)(uint32_t h);
 typedef int (*gfix_fn)(uint32_t h, uint16_t league);   /* 1: the club leaves `league` another way this season end */

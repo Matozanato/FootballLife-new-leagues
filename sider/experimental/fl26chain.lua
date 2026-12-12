@@ -251,7 +251,7 @@ local function from_world(world)
 end
 
 local MAX_CUPS = 512                                 -- fl26chain.c MAX_CUPS (16 before B178, 128 before the league band)
-local MAX_CHAINS = 256                              -- fl26chain.c MAX_CHAINS (8 before B186, 32 before the league band)
+local MAX_CHAINS = 512                              -- fl26chain.c MAX_CHAINS (8 before B186, 32 before the league band)
 
 local CAVE_VA, CAVE_PAGE, CAVE_LEN = 0x14252e900, 0x14252e000, 0x108
 local PAGE_EXECUTE_READWRITE = 0x40
