@@ -104,8 +104,21 @@ function m.display_frame(ctx)
   if cq_frames % 120 == 0 then drain(nil) end
 end
 
+local co_view, co_page, co_text = nil, 0, ""
+local function show_betplay(page)
+  co_page = page
+  if page == 0 then return end
+  local title = page <= 2 and "Liga II" or page <= 4 and "Torneo I" or page <= 6 and "Torneo II" or "Copa Colombia"
+  local group = string.char(65 + (page <= 6 and (page-1)%2 or page-7))
+  local buf = ffi.new("char[2048]")
+  local n = tonumber(co_view(page-1,buf,2048))
+  co_text = title .. " | Grupo " .. group .. "\n" .. (n > 0 and ffi.string(buf,n) or "Sin partidos registrados.\n")
+    .. "Izq/Der: grupo | B: volver"
+end
+
 function m.overlay_on(ctx)
-  local title = "CONCACAF Champions Cup"
+  if co_page > 0 then return co_text end
+  local title = "CONCACAF Champions Cup | B: BetPlay"
   if not cq_participants then return title .. "\nF8: qualification diagnostics" end
   local n = tonumber(cq_participants(cq_page, cq_buf, 2048))
   if n <= 0 then return title .. "\nNo confirmed field for this edition.\nF8: qualification diagnostics" end
@@ -115,6 +128,11 @@ function m.overlay_on(ctx)
 end
 
 function m.key_down(ctx, vkey)
+  if co_view and vkey==0x42 then show_betplay(co_page==0 and 1 or 0); return end
+  if co_page>0 and (vkey==0x25 or vkey==0x27) then
+    show_betplay(1+(co_page-1+(vkey==0x25 and 9 or 1))%10)
+    return
+  end
   if cq_participants and (vkey == 0x25 or vkey == 0x27) then
     cq_page = (cq_page + (vkey == 0x25 and 2 or 1)) % 3
     return
@@ -178,9 +196,7 @@ local CCUP_COMP = { ["CAF Champions League"] = 6, ["CAF Confederation Cup"] = 7,
                     ["AFC Champions League Two"] = 8, ["Copa Sudamericana"] = 9,
                     ["CONCACAF Champions Cup"] = 13, ["OFC Champions League"] = 14,
                     ["AFC Challenge League"] = 15 }
--- lab (21/11/2026): "sline <export> <numbers>" -> fl26swiss.dll's export int f(const uint32_t*, int),
--- one call a line: the cups on one regulation (fl26_swiss_tcup, _tcupy, _lhalf) and the
--- rest of the lab's lines. A line whose export this DLL does not have is left unused.
+-- Only dispatch the Colombian inputs with a matching ABI.
 local function world_slines(ctx)
   local sep = string.char(92)
   local path = ctx.sider_dir:gsub("[/" .. sep .. "]+$", "") .. sep .. "modules" .. sep .. "fl26world.txt"
@@ -192,7 +208,14 @@ local function world_slines(ctx)
     if name then
       local v = {}
       for x in rest:gmatch("%d+") do v[#v + 1] = tonumber(x) end
-      out[#out + 1] = { name, v }
+      local id = v[1]
+      if id and ((name == "fl26_swiss_tcup" and (id == 126 or id >= 530 and id <= 539))
+          or (name == "fl26_swiss_tgroup" and id >= 72 and id <= 81)
+          or (name == "fl26_swiss_lhalf" and (id == 7 or id == 8))
+          or (name == "fl26_swiss_gdraw" and id == 6)
+          or (name == "fl26_swiss_ldates" and (id == 168 or id == 169 or id == 2011))) then
+        out[#out + 1] = { name, v }
+      end
     end
   end
   f:close()
@@ -1682,7 +1705,9 @@ function m.init(ctx)
       -- Fast Forward can go months without enough file opens to drain the DLL.
       ctx.register("display_frame", m.display_frame)
     end
-    if cq then
+    local co = ffi.C.GetProcAddress(h, "fl26_swiss_co_page")
+    if co ~= nil then co_view = ffi.cast("int (*)(int, char*, int)", co) end
+    if cq or co_view then
       local view = ffi.C.GetProcAddress(h, "fl26_swiss_concacaf_participants")
       if view ~= nil then
         cq_participants = ffi.cast("int (*)(int, char*, int)", view)

@@ -630,8 +630,10 @@ static int standings(void* ctx, uint16_t id, uint32_t* out)
   return t < 0 ? 0 : t;
 }
 
+static void bet_pre(void);
 void apply_pre(void* ctx)
 {
+  bet_pre();
   g_ctx = ctx; g_in_apply = 1; g_stat[0]++;
   for (int i = 0; i < g_nchain; i++) {
     chain_t* ch = &g_chain[i];
@@ -1786,6 +1788,83 @@ static void splits_post(void)
   }
 }
 
+static struct {
+  uint32_t a[MAX_CLUBS], b[MAX_CLUBS], c[MAX_CLUBS], move[8];
+  int ab, bc;
+} bet;
+
+static int bet_exchange(uint32_t* upper,int n,uint32_t* lower,int m,const uint32_t* pair)
+{
+  int at[4];
+  for(int i=0;i<n+m;i++) {
+    uint32_t h=i<n?upper[i]:lower[i-n];
+    if(!(h>>14) || (h>>14)==0x3ffff || in_list(upper,i<n?i:n,h) || (i>=n && in_list(lower,i-n,h))) return 0;
+  }
+  for(int i=0;i<4;i++) {
+    uint32_t* list=i<2?upper:lower;
+    int k=0, count=i<2?n:m;
+    while(k<count && !same_club(list[k],pair[i])) k++;
+    if(k==count || (i%2 && at[i-1]==k)) return 0;
+    at[i]=k;
+  }
+  for(int i=0;i<2;i++) {
+    uint32_t tmp=upper[at[i]];
+    upper[at[i]]=lower[at[i+2]];
+    lower[at[i+2]]=tmp;
+  }
+  return 1;
+}
+
+static void bet_pre(void)
+{
+  bet.ab=bet.bc=0;
+  int enabled=0;
+  for(int i=0;i<g_ncup;i++) if(g_cup[i].cup==126 && g_cup[i].low==2011 && g_cup[i].max==36) enabled=1;
+  unsigned char* blk=enabled?block():NULL;
+  if(!blk) return;
+  int d=*(uint16_t*)(blk+lay_today()),year=*(uint16_t*)(blk+lay_today()+8);
+  if(d>=365 || (d>7 && d<362)) return;
+  if(d<=7) year--;
+  uint32_t b[MAX_CLUBS],c[MAX_CLUBS];
+  HMODULE h=GetModuleHandleA("fl26swiss.dll");
+  typedef int (*table_co_fn)(int,uint32_t*);
+  table_co_fn finished=h?(table_co_fn)(void*)GetProcAddress(h,"fl26_swiss_co_table"):NULL;
+  if(!finished || reg_list(2011,bet.b)!=16 || !finished(2011,b)) return;
+  typedef int (*moves_fn)(int,uint32_t*);
+  moves_fn get=h?(moves_fn)(void*)GetProcAddress(h,"fl26_swiss_co_moves"):NULL;
+  if(get && reg_list(168,bet.a)==20 && get(year,bet.move))
+    bet.ab=bet_exchange(bet.a,20,bet.b,16,bet.move);
+  if(reg_list(428,bet.c)==30 && finished(428,c)) {
+    for(int k=0;k<2;k++) { bet.move[4+k]=b[14+k]; bet.move[6+k]=c[k]; }
+    bet.bc=bet_exchange(bet.b,16,bet.c,30,bet.move+4);
+  }
+  logf("BetPlay %d: ready A/B=%d B/C=%d",year,bet.ab,bet.bc);
+}
+
+static void bet_post(void)
+{
+  if(!bet.ab && !bet.bc) return;
+  uint32_t c[MAX_CLUBS],old[MAX_CLUBS];
+  if(bet.bc) {
+    if(reg_list(428,c)!=30) return;
+    for(int k=0;k<2;k++) {
+      uint32_t down=bet.move[4+k],up=bet.move[6+k];
+      if(in_list(c,30,down) && !in_list(c,30,up)) continue;
+      if(!in_list(c,30,up) || in_list(c,30,down)) return;
+      for(int j=0;j<30;j++) if(same_club(c[j],up)) c[j]=down;
+    }
+    for(int i=0;i<30;i++) if(in_list(c,i,c[i]) || in_list(bet.b,16,c[i]) || (bet.ab && in_list(bet.a,20,c[i]))) return;
+  }
+  if(bet.ab) {
+    write_list(168,bet.a,20,1);
+    write_list(169,bet.a,20,1);
+    if(reg_list(119,old)==20) write_list(119,bet.a,20,1);
+  }
+  write_list(2011,bet.b,16,1);
+  if(bet.bc) write_list(428,c,30,1);
+  logf("BetPlay: applied A/B=%d B/C=%d",bet.ab,bet.bc);
+}
+
 void apply_post(void* ctx)
 {
   (void)ctx;
@@ -1829,6 +1908,7 @@ void apply_post(void* ctx)
   groups_post();
   poff_post();
   splits_post();
+  bet_post();
   /* after the chains: the leagues' lists are the new season's now, whichever order the pass wrote them in */
   for (int i = 0; i < g_ncup; i++) {
     if (!g_cup_seen[i]) continue;

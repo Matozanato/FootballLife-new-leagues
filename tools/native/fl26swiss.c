@@ -18669,8 +18669,10 @@ static void state_sync(void);
    loaded save's date only when it runs, and after a load it first ran on the day after leg two
    (q1_kept), by then no later than today. So the first day of every timeline (a load, a new
    career) puts memory on the loaded day's footing at once */
+static void co_reset(void);
 static void state_on_load(void)
 {
+  co_reset();
   state_sync();
 }
 static void state_sync(void)
@@ -19001,6 +19003,9 @@ static int ccup_round16(const unsigned char* const tables[6], uint32_t* out)
  * less than 60 days ago stands). A half before it with no complete table -- a career begun after
  * the Apertura, whose table nobody played -- is left out of the sum and said in the log; with no
  * complete table of the last half, nothing is kept (said once a season). */
+static int tc_cal_year_co_enabled(void);
+static int co_needs_table(void);
+static void co_store(const ssum_tab_t*,int);
 static void ssum_keep(int teardown)
 {
   static int last = -1, said_day[SSUM_MAX];
@@ -19010,7 +19015,7 @@ static void ssum_keep(int teardown)
   for (int k = 0; k < g_nssum; k++) {
     const ssum_t* s = &g_ssum[k];
     final_t* f = final_of(s->total);
-    if (f && d >= f->day && d - f->day < 60) continue;
+    if (f && d >= f->day && d - f->day < 60 && !(s->total==119 && tc_cal_year_co_enabled() && co_needs_table())) continue;
     int nr = 0;
     while (nr < SSUM_PARTS && s->part[nr]) nr++;
     if (!nr || !season_played(s->part[nr - 1])) continue;
@@ -19036,6 +19041,10 @@ static void ssum_keep(int teardown)
            "matches a club; 0 not complete)", (unsigned)s->total, left, (unsigned)s->part[0], mp[0],
            (unsigned)s->part[nr > 1 ? 1 : 0], nr > 1 ? mp[1] : mp[0]);
     ssum_order(&sum);
+    if (s->total==119 && nr==2 && s->part[0]==168 && s->part[1]==169 && tc_cal_year_co_enabled()) {
+      if (sum.n!=20 || mp[0]<19 || mp[1]<19 || mp[0]>20 || mp[1]>20) continue;
+      co_store(&sum,mp[0]+mp[1]);
+    }
     if (!f && !(f = final_new(s->total))) continue;
     f->reg = s->total; f->day = d; f->n = (uint16_t)sum.n;
     for (int i = 0; i < sum.n; i++) f->club[i] = sum.club[i];
@@ -22885,6 +22894,13 @@ __declspec(dllexport) void fl26_swiss_stats(uint32_t* out5)
   for (int i = 0; i < 5; i++) out5[i] = g_stat[i];
 }
 
+#ifdef FL26_BETPLAY_TEST
+static unsigned char* test_round(uint16_t reg, unsigned kind);
+static unsigned char* test_match(uint16_t id,uint16_t reg);
+#define ko_round test_round
+#define ko_match test_match
+#define canon_club(x) (x)
+#endif
 #include "fl27tcup.h"
 
 BOOL WINAPI DllMain(HINSTANCE h, DWORD reason, LPVOID r) { (void)h;(void)reason;(void)r; return TRUE; }

@@ -1,7 +1,6 @@
 # FL27 - Motor tcup: cuadrangulares de la B y Copa BetPlay (12/12/2026)
 
-Estado: **pendiente de portar**. Documenta la causa, el motor que ya existe y el plan.
-No se ha modificado ningun mundo ni DLL en este paso.
+Estado: instalado y probado offline; véase §9 para el alcance actual. Los apartados 1–8 documentan el diagnóstico y porte iniciales.
 
 ## 1. Sintoma
 
@@ -52,7 +51,7 @@ Banderas de la rama y correspondencia con las lineas colombianas:
 | `TC_F_ALTHOME` | 128 | localias alternas |
 
 Las lineas instaladas usan 0x11 (126, 534, 536) y 0x51 (537), es decir
-`BETTER|HOME2` y `BETTER|HOME2|SAMEWIN`: **solo esa rama las interpreta**. Las
+`BETTER|HOME2` y `BETTER|HOME2|SAMEWIN`: la rama de referencia las interpreta. Las
 versiones anteriores (p.ej. `e5d2bbaf`, 23/11) no definen 0x10 ni 0x40.
 
 ## 4. Formato de las lineas (decodificado del mundo instalado)
@@ -83,7 +82,7 @@ versiones anteriores (p.ej. `e5d2bbaf`, 23/11) no definen 0x10 ni 0x40.
 | 534 | Final I | 166 | 2 / 0x11 | 1 cruce a 2 vueltas | grupo |
 | 535 | Cuadrangulares II | 299 | 1 / 0x01 | igual que 533 | 48 lhalf (7/8) |
 | 536 | Final II | 341 | 2 / 0x11 | 1 cruce | grupo |
-| 537 | Final anual | 349 | 2 / 0x51 | 1 cruce | modo 8 |
+| 537 | Final anual | 349 | 2 / 0x51 | 1 cruce | modo 9 |
 | 538 | Repechaje | 356 | 2 / 0x11 | 1 cruce | LOSE/BEST |
 | 539 | Copa BetPlay - Grupos | 128 | 1 / 0x01 | 5 rondas, 40 cruces | 0xE (miembro de grupo) |
 
@@ -155,8 +154,7 @@ Estado: **aplicado a la copia (2)**, pendiente de prueba en juego.
   `gstage` (item de posiciones y pantalla de grupos), `keep2/par/cat/uy/mphase/izone/
   lbonus/lacc/lcarry`. Sin `gstage`, los grupos de la Copa (539) no tienen pantalla; sin
   `tcpg`, la previa del cuadro usa la del juego.
-- Fuente `0x80000000` modo 8 (la final anual 537): el nucleo resuelve los modos 1-6; el
-  modo 8 queda sin resolver y esa copa no se llena (se ve en el log).
+- Corrección posterior: la final 537 usa modo 9 y se resolvió en el segundo porte.
 - Pruebas: `tools/test_tcup_colombia.py` (38 comprobaciones: las 8 copas, 8 tablas de
   grupo y las 2 mitades aceptadas; lineas malas rechazadas; forma de cada copa 8-8-4-2-1,
   dos grupos de 4 a 6 jornadas, finales a ida y vuelta). `test_season_sum.py` en verde,
@@ -166,3 +164,58 @@ Estado: **aplicado a la copia (2)**, pendiente de prueba en juego.
 - En juego, buscar en `sider.log`: "sline fl26_swiss_tcup (N values) -> K" y en el log de
   Swiss "tcup -- day ...: reg 533 round 1 of 6 made". Si una copa no se llena, la linea
   dice que fuente falta.
+
+## 9. Auditoría e instalación del 12/12/2026
+
+El primer porte aceptaba 48 copas, pero Colombia empezaba después de esa posición.
+La prueba anterior filtraba las líneas antes de pasarlas a la DLL. El cargador ahora
+selecciona 27 líneas compatibles dentro del mundo de 228 tcup: 11 copas (126 y
+530–539), diez grupos (72–81), dos mitades, tres calendarios y el sorteo 6.
+Se comprobó la función Lua real con LuaJIT y el arranque con FL 2027 start.exe.
+
+- Liga Master: A con 19 fechas por semestre, eliminatoria de ocho en el primero
+  y cuadrangulares en el segundo. B con 30 fechas, cortes 0–14 y 15–29, ocho
+  primeros por semestre y dos cuadrangulares de cuatro a doble vuelta. Los líderes
+  juegan la final. La 537 usa 0x80090100/01 (modo 9); si coinciden los campeones
+  se omite la final. En esta adaptación la segunda plaza pasa al subcampeón de
+  la 536 en ese caso; de lo contrario depende del repechaje 538 (perdedor de 537
+  contra el primero disponible del 3.º al 6.º anual). No es una certificación DIMAYOR.
+- Reclasificación 119 = 168 + 169, ordenada por puntos, diferencia y goles. No se
+  verificó la adjudicación de los cupos internacionales. Para descenso se calcula
+  puntos/partidos de hasta tres años. El mundo trae los mismos 56/38 y 72/40 para
+  los 20 clubes en 2024/25; no se toman como historial real. Se usan años jugados
+  disponibles, archivos fl27-betplay-<inicio>-<club>-<año>.bin junto a los guardados.
+  Las carreras con mismo inicio y club pueden compartir historial; cambiar de club
+  o no disponer de registros puede acortar la ventana.
+- La DLL join instalada no admite rprom2/rdown. Chain consulta las tablas completas
+  de Swiss antes del cierre y aplica A/B y B/C por separado. B/C con dos plazas
+  desde que hay tabla de 30 clubes en C es la variante solicitada. La referencia
+  de Nissin suspende ese movimiento en 2026 y 2027. El intercambio con los grupos
+  inferiores sigue siendo responsabilidad de gset 30.
+- Copa: 20 clubes en cinco bombos de cuatro (A 9–20 y B 9–16), cuatro grupos
+  de cinco a una vuelta; A1–B8, A2–B7, etc. por las otras ocho plazas. Los
+  dos primeros por grupo y ocho ganadores juegan octavos. Total 40 + 46 = 86.
+  En Modo Copa se usan las entradas de CompetitionEntry, no una tabla de LM.
+- Clásicos: 190 partidos más diez en una jornada adicional. Plantillas comentadas
+  en ambos mundos, con localía invertida; las parejas son propuestas configurables.
+  En la superposición de Swiss, B abre las tablas de grupos e izquierda/derecha
+  cambia de grupo. Se actualizan al seleccionar la página. No equivale a tcpg/gstage nativos.
+
+### Evidencia y pasos de comprobación
+
+Respaldo: D:/FL27-backups/betplay-20261212-054030. Se verificaron los hashes de
+Swiss, Chain, CupMode y el Lua. El instalador de datos tools/fl27_betplay.py conserva
+los dos mundos por separado; una segunda ejecución reportó cero cambios. El log
+de CupMode registra 36 entradas para 126, 20 para 539 y ocho para 530/531/533/535.
+Sider registró tcup hasta 11, gdraw 20, ldates 3 y cupmode status=0.
+
+Pruebas: test_tcup_colombia.py, test_cupmode.py, test_season_sum.py,
+test_b494_colombia_chain.py y los binarios C test_betplay (argumento: fl26world.txt)
+y test_betplay_chain. El simulador inyecta resultados y registros sintéticos: diez
+ediciones, finales, grupos incompletos, años anteriores, promedios e intercambio
+20/16/30. No ejecuta el creador nativo de partidos ni el pase real de temporada.
+
+En juego queda por verificar: iniciar 126 con usuario de grupos y de 1B, avanzar
+a octavos y final; comprobar los dos cortes de 2011, los resultados de 537/538 y
+las líneas BetPlay: ready/applied al pasar de diciembre a enero; reabrir la partida
+y comparar las listas con los clasificados. No se da por probado el descenso en vivo.

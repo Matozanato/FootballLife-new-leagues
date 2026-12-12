@@ -1,10 +1,8 @@
-/* ---- tcup: the knockouts and group cups on one regulation (ported from the 23/11/2026 lab) ----
- * World file lines (fl26swiss.lua's world_slines): sline fl26_swiss_tcup / _tcupy / _lhalf.
- * The display layers of the lab (tgroup, gstage, tcpg) are not ported yet. */
+/* Colombian season and standalone cups. */
 #define TC_TCUP_PORT 1
 static int tc_cal_year(void);
 static uint32_t tg_place(int id, int place, int year);
-static uint32_t tg_member(int id, int seat, int year);
+
 static uint16_t zn_host_of(uint16_t lg) { (void)lg; return 0; }
 static int zn_set(uint16_t host, uint16_t* out, int cap) { (void)host; (void)out; (void)cap; return 0; }
 /* the round's tie winner, as the game's own knockout gives it */
@@ -14,7 +12,7 @@ static uint32_t rc_tie_winner(const uint32_t* sl, uint16_t reg)
   return ko_winner(sl, &w, reg) ? w : 0;
 }
 #define TC_MAX 48
-#define TC_MAXR 8
+#define TC_MAXR 10
 #define TC_MAXT 128   /* lab 21/11/2026: the Primera C interzonal, 84 matches */
 #define TC_MAXK 19
 #define TC_SRC_TAB 0x10000000u
@@ -129,7 +127,7 @@ static tcup_t* tc_of(uint16_t reg);
 /* v: reg fill tier|flags<<8 nr (legs|reseed d1 d2)[nr] nt (round a b)[nt] */
 __declspec(dllexport) int fl26_swiss_tcup(const uint32_t* v, int n)
 {
-  if (!v || n < 5 || g_ntc >= TC_MAX) return g_ntc;
+  if (!v || n < 5 || g_ntc >= TC_MAX || tc_of((uint16_t)v[0])) return g_ntc;
   tcup_t* c = &g_tc[g_ntc];
   memset(c, 0, sizeof *c);
   int p = 0;
@@ -145,16 +143,17 @@ __declspec(dllexport) int fl26_swiss_tcup(const uint32_t* v, int n)
   if (c->nt < 1 || c->nt > TC_MAXT || n < p + 3 * c->nt) { logf("fl26swiss: tcup -- bad tie count (%d values)", n); return g_ntc; }
   int per[TC_MAXR] = { 0 };
   for (int k = 0; k < c->nt; k++) {
+    if (v[p] >= (unsigned)c->nr) return g_ntc;
     c->t[k].round = (uint8_t)v[p++]; c->t[k].a = v[p++]; c->t[k].b = v[p++];
     if (c->t[k].round >= c->nr) { logf("fl26swiss: tcup -- reg %u tie %d: round %u of %d", (unsigned)c->reg, k, c->t[k].round, c->nr); return g_ntc; }
     c->t[k].slot = (uint8_t)per[c->t[k].round]++;
   }
   if (p < n) {                                   /* ng (count members...)[ng] */
     c->ng = (int)v[p++];
-    if (c->ng > TC_MAXG) { logf("fl26swiss: tcup -- reg %u: %d groups", (unsigned)c->reg, c->ng); return g_ntc; }
+    if (c->ng < 0 || c->ng > TC_MAXG) { logf("fl26swiss: tcup -- reg %u: %d groups", (unsigned)c->reg, c->ng); return g_ntc; }
     for (int g = 0; g < c->ng; g++) {
       int m = p < n ? (int)v[p++] : 0;
-      if (m > TC_MAXGM || p + m > n) { logf("fl26swiss: tcup -- reg %u: bad group %d", (unsigned)c->reg, g); return g_ntc; }
+      if (m < 1 || m > TC_MAXGM || p + m > n) { logf("fl26swiss: tcup -- reg %u: bad group %d", (unsigned)c->reg, g); return g_ntc; }
       c->gn[g] = (uint8_t)m;
       for (int j = 0; j < m; j++) c->gs[g][j] = v[p++];
     }
@@ -203,13 +202,8 @@ static int tc_cal_year(void)
 static int ic_fresh(uint16_t reg, unsigned char* rnd, int year)
 {
   if (!rnd || ko_slots(rnd) < 1) return 0;
-  unsigned char* o_ = (unsigned char*)((owner_fn)(uintptr_t)(g_base + OWNER_RVA))();
-  unsigned char* blk_ = o_ ? *(unsigned char**)(o_ + 0x48) : 0;
-  if (!blk_) return 0;
   unsigned char* m = ko_match(*(uint16_t*)(ko_slot(rnd, 0) + 2), reg);
-  if (!m || *(uint16_t*)(m + 4) != reg) return 0;
-  int my = *(uint16_t*)(m + 8), md = rec_day(blk_, kc_mid(m));
-  return md >= 0 && kc_season_of(my, md) == kc_season_of(year, today());
+  return m && *(uint16_t*)(m+4)==reg && *(uint16_t*)(m+8)==year;
 }
 static int tc_fresh(const tcup_t* c, int r, int year)
 {
@@ -220,7 +214,7 @@ static int tc_tie_slot(const tcup_t* c, int k, int year, uint32_t** sl_out)
 {
   const tc_tie_t* t = &c->t[k];
   unsigned char* rnd = ko_round(c->reg, c->kind[t->round][t->slot / 16]);
-  if (!rnd || !(ic_fresh(c->reg, rnd, year) || ic_fresh(c->reg, rnd, year - 1))) return 0;
+  if (!rnd || !ic_fresh(c->reg, rnd, year)) return 0;
   int ns = ko_slots(rnd);
   for (int s = 0; s < ns && s < 16; s++) {
     uint32_t* sl = ko_slot(rnd, s);
@@ -236,7 +230,8 @@ static uint32_t tc_better_winner(const tcup_t* c, const tc_tie_t* t, const uint3
   unsigned char* m1 = ko_match(ids[0], c->reg);
   unsigned char* m2 = ids[1] == 0xffff ? 0 : ko_match(ids[1], c->reg);
   if (!m1 || !(m1[7] & 0x40) || (ids[1] != 0xffff && (!m2 || !(m2[7] & 0x40)))) return 0;
-  int two = c->legs[t->round] == 2 && m2;
+  if (c->legs[t->round] == 2 && !m2) return 0;
+  int two = c->legs[t->round] == 2;
   uint32_t A = canon_club(two ? sl[1] : sl[0]), B = canon_club(two ? sl[0] : sl[1]);
   int gA, gB;
   if (two) { gB = ko_goals(m1, 0) + ko_goals(m2, 1); gA = ko_goals(m1, 1) + ko_goals(m2, 0); }
@@ -246,8 +241,23 @@ static uint32_t tc_better_winner(const tcup_t* c, const tc_tie_t* t, const uint3
   if (last[0x1e] != last[0x21]) return last[0x1e] > last[0x21] ? A : B;
   return A;
 }
+static uint32_t tc_source(const tcup_t*, uint32_t, int, const uint32_t*, int);
+#define TC_F_SAMEWIN 64
+static int tc_samewin(const tcup_t* c, int k, int year, uint32_t* win, uint32_t* lose)
+{
+  if (!(c->flags & TC_F_SAMEWIN) || k < 0 || k >= c->nt) return 0;
+  uint32_t a = c->t[k].a, b = c->t[k].b;
+  if ((a & 0xf0000000u) != 0x80000000u || ((a >> 16) & 0xff) != 9 || (b & 0xf0000000u) != 0x80000000u) return 0;
+  int g = (int)((a >> 8) & 0xff);
+  if (g >= c->ng || c->gn[g] < 2) return 0;
+  uint32_t x = tc_source(c, c->gs[g][0] & ~TC_SRC_SEED, year, 0, 0), y = tc_source(c, c->gs[g][1] & ~TC_SRC_SEED, year, 0, 0);
+  if (!x || !y || !same_club(x, y)) return 0;
+  *win = x; *lose = 0;
+  return 1;
+}
 static int tc_result(const tcup_t* c, int k, int year, uint32_t* win, uint32_t* lose)
 {
+  if (tc_samewin(c,k,year,win,lose)) return 1;
   uint32_t* sl;
   if (!tc_tie_slot(c, k, year, &sl)) return 0;
   uint32_t w = (c->flags & TC_F_BETTER) ? tc_better_winner(c, &c->t[k], sl) : rc_tie_winner(sl, c->reg);
@@ -262,7 +272,8 @@ static int tc_result(const tcup_t* c, int k, int year, uint32_t* win, uint32_t* 
 __declspec(dllexport) int fl26_swiss_tcup_result_y(uint32_t reg, uint32_t tie, uint32_t year, uint32_t* win, uint32_t* lose)
 {
   tcup_t* c = tc_of((uint16_t)reg);
-  if (!c || (int)tie >= c->nt || !win || !lose) return 0;
+  if (!c || tie >= (unsigned)c->nt || !win || !lose) return 0;
+  if (tc_samewin(c,tie,year,win,lose)) return 1;
   const tc_tie_t* t = &c->t[tie];
   unsigned char* rnd = ko_round(c->reg, c->kind[t->round][t->slot / 16]);
   if (!rnd || !ic_fresh(c->reg, rnd, (int)year)) return 0;
@@ -271,7 +282,7 @@ __declspec(dllexport) int fl26_swiss_tcup_result_y(uint32_t reg, uint32_t tie, u
 __declspec(dllexport) int fl26_swiss_tcup_result(uint32_t reg, uint32_t tie, uint32_t* win, uint32_t* lose)
 {
   tcup_t* c = tc_of((uint16_t)reg);
-  if (!c || (int)tie >= c->nt || !win || !lose) return 0;
+  if (!c || tie >= (unsigned)c->nt || !win || !lose) return 0;
   return tc_result(c, (int)tie, tc_cal_year(), win, lose);
 }
 /* a w / l source's tie decided: this cup's or another's */
@@ -291,8 +302,57 @@ static int tc_key_better(const tc_key_t* x, const tc_key_t* y);
 static uint16_t zn_host_of(uint16_t lg);
 static int zn_set(uint16_t host, uint16_t* out, int cap);
 /* a source on the round's making: 0 not ready / none */
+static uint32_t co_pots[20], co_seed;
+static tcup_t co_cup;
+static uint32_t co_field[36];
+static unsigned co_generation;
+static int co_reading;
+__declspec(dllexport) int fl26_swiss_gdraw(const uint32_t* v, int n)
+{
+  if (!v || n != 45 || v[0]!=6 || v[2]!=4 || v[3]!=5 || v[4]!=20) return 0;
+  for (int i=0;i<20;i++)
+    if (v[5+2*i] != (i<12 ? 0x1000a809u+i : 0x70000709u+i-12) || v[6+2*i]) return 0;
+  for (int i=0;i<20;i++) co_pots[i]=v[5+2*i];
+  co_seed=v[1];
+  return 20;
+}
+
+static int co_pot_index(int seat, int year)
+{
+  int pot=seat%5, order[4]={0,1,2,3};
+  uint32_t state=co_seed + (uint32_t)year*31 + pot*997;
+  for (int i=3;i>0;i--) {
+    state=1664525u*state+1013904223u;
+    int j=(state>>16)%(i+1), t=order[j]; order[j]=order[i]; order[i]=t;
+  }
+  return 4*pot+order[seat/5];
+}
+
 static uint32_t tc_source(const tcup_t* c, uint32_t s, int year, const uint32_t* used, int nused)
 {
+  unsigned seat_no=s&255, code=s>>8;
+  if (c!=&co_cup && (code==0x1000a8 || code==0x1000a9 || code==0x1007db)) {
+    unsigned reg=code&65535;
+    unsigned char* tab=((table_fn)(uintptr_t)(g_base+TABLE_RVA))(reg);
+    unsigned rows=reg==2011?16:20;
+    if (!seat_no || seat_no>rows || !tab || *(uint32_t*)(tab+0x3c0)!=rows) return 0;
+    ssum_tab_t order={0};
+    int games=ssum_rows(tab,rows,&order);
+    if (order.n!=rows || games!=(reg==2011?30:classic_of(reg)?20:19)) return 0;
+    ssum_order(&order);
+    return canon_club(order.club[seat_no-1]);
+  }
+  if (c==&co_cup && seat_no) {
+    if ((code==0x1000a8 || code==0x1000a9) && seat_no<=20) return co_field[seat_no-1];
+    if ((code==0x700007 || code==0x700008) && seat_no<=16)
+      return co_field[(c->reg==126 || c->reg==539 ? 20 : 0)+seat_no-1];
+  }
+  if (code==0xe00206 && seat_no<20 && co_pots[0]) {
+    uint32_t src=co_pots[co_pot_index(seat_no,year)];
+    return tc_source(c,src,year,0,0);
+  }
+  if (code==0x800901 && seat_no<2 && c->reg==537 && c->ng==2 && c->gn[1]==2)
+    return tc_source(c,c->gs[1][seat_no],year,0,0);
   uint32_t w, l;
   if ((s & 0xf0000000u) == TC_SRC_WIN || (s & 0xf0000000u) == TC_SRC_LOSE) {
     if (!tc_src_result(c, s, year, &w, &l)) return 0;
@@ -360,13 +420,22 @@ static uint32_t tc_source(const tcup_t* c, uint32_t s, int year, const uint32_t*
   if ((s & 0xf0000000u) == 0x60000000u) return tc_fil_source(c, s);   /* lab 21/11/2026: by filiation, from the bottom */
   if ((s & 0xf0000000u) == 0x70000000u) {        /* lab 21/11/2026: a half's table (the LPF's Apertura / Clausura) */
     uint32_t cl[48]; tc_key_t ky[48];
-    int m = lh_table((int)((s >> 8) & 0xff), cl, ky, 48), want = (int)(s & 0xff), seen = 0;
-    for (int k = 0; k < m; k++) if (!has_club(used, (size_t)nused, cl[k]) && ++seen == want) return cl[k];
+    int m = lh_table((int)((s >> 8) & 0xff), cl, ky, 48), want = (int)(s & 0xff);
+    if (want>=1 && want<=m && !has_club(used,nused,cl[want-1])) return cl[want-1];
     return 0;
   }
   if ((s & 0xf0000000u) == 0x50000000u) {        /* lab 21/11/2026: a fixed club (team id): the interzonal pairs */
     uint32_t x = canon_club((s & 0xffffffu) << 14);
     return (x >> 14) && !has_club(used, (size_t)nused, x) ? x : 0;
+  }
+  if (c->reg==538 && s==TC_SRC_RANK+1 && c->ng && c->gn[0]==4) {
+    uint32_t champion, runner;
+    if (!fl26_swiss_tcup_result_y(537,0,year,&champion,&runner)) return 0;
+    for(int i=0;i<4;i++) {
+      uint32_t club=tc_source(c,c->gs[0][i],year,0,0);
+      if(club && !same_club(club,champion) && !same_club(club,runner)) return club;
+    }
+    return 0;
   }
   if ((s & 0xf0000000u) == TC_SRC_RANK) {     /* the n-th best of a group, the round's clubs passed over */
     int g = (int)((s >> 8) & 0xff), want = (int)(s & 0xff);
@@ -410,11 +479,6 @@ static uint32_t tc_source(const tcup_t* c, uint32_t s, int year, const uint32_t*
   if ((s & 0xf0000000u) == 0xD0000000u) {        /* a group's place (the cuadrangulares' final) */
     int id = (int)((s >> 8) & 0xff), place = (int)(s & 0xff);
     uint32_t x = tg_place(id, place, year);
-    return x && !has_club(used, (size_t)nused, x) ? x : 0;
-  }
-  if ((s & 0xf0000000u) == 0xE0000000u) {        /* a group's member by seat (the Copa's groups) */
-    int id = (int)((s >> 8) & 0xff), seat = (int)(s & 0xff);
-    uint32_t x = tg_member(id, seat, year);
     return x && !has_club(used, (size_t)nused, x) ? x : 0;
   }
   if ((s & 0xf0000000u) != TC_SRC_TAB) return 0;
@@ -489,6 +553,53 @@ static int tc_key_better(const tc_key_t* x, const tc_key_t* y)
   if (x->gd != y->gd) return x->gd > y->gd;
   return x->gf > y->gf;
 }
+static void ic_register_reg(uint16_t reg, int year, const char* what)
+{
+  if (!get_rec(reg)) { logf("fl26swiss: icup -- %s reg %u is not in this world", what, (unsigned)reg); return; }
+  int before = ccup_matches(reg);
+  start_stage(0, reg);
+  unsigned char* rec = get_rec(reg);
+  unsigned had = rec ? rec_count(rec) : 0;
+  if (had) {
+    uint32_t none[1] = { 0 };
+    u32vec va = { none, none, none };
+    ((setclr_fn)(uintptr_t)g_tramp_setcl)(reg, &va, 1);
+    run_flush();
+  }
+  /* 04/12/2026: a cup of ours never goes through the July teardown, so its row kept the season of its first edition (+0x2fc 2026
+     in a 2030 career, every Peruvian cup): enter_season refuses a row that is not at 0xffff, no table of the new year was built,
+     and the goals / awards of every later edition had no table of their year (rankings grey, Individual Titles empty). The row is
+     taken out of its old season first, as the teardown does for the game's own; if it still enters none, its season is built. */
+  uint16_t was = rec ? *(uint16_t*)(rec + 0x2fc) : 0xffff;
+  if (rec && was != 0xffff && was != (uint16_t)year) *(uint16_t*)(rec + 0x2fc) = 0xffff;
+  uint16_t id = reg;
+  struct { uint16_t* b; uint16_t* e; uint16_t* c; } rv = { &id, &id + 1, &id + 1 };
+  ((regall_fn)(uintptr_t)(g_base + REGALL_RVA))(0, &rv);
+  run_flush();
+  if (rec && *(uint16_t*)(rec + 0x2fc) == 0xffff) ccup_season_fix(reg, &id, 1);
+  {
+    unsigned yr = 0; unsigned char* st = stage_table(reg, 0, &yr);
+    logf("fl26swiss: icup -- %s reg %u season %u -> %u (year %d), its latest table %s of %u", what, (unsigned)reg, (unsigned)was,
+         rec ? (unsigned)*(uint16_t*)(rec + 0x2fc) : 0xffffu, year, st ? "found" : "NOT found", yr);
+  }
+  int after = ccup_matches(reg);
+  logf("fl26swiss: icup -- %s reg %u registered for %d (day %d): %u club(s) from the stage start, emptied; match records %d -> %d%s",
+       what, (unsigned)reg, year, today(), had, before, after, after > before ? " -- THE GAME MADE MATCHES OF ITS OWN" : "");
+}
+static void ic_new_edition(uint16_t reg, int year, int force)   /* force: see rc_new_edition */
+{
+  int emptied = 0;
+  static const uint8_t ALL[] = { 0x35, 0x34, 0x33, 0x2e, 0x30, 0x2d, 0x2c, 0x2b, 0x2a, 0x29, 0x31, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26 };
+  for (size_t i = 0; i < sizeof ALL; i++) {
+    unsigned char* rnd = ko_round(reg, ALL[i]);
+    int k = ko_slots(rnd);
+    if (k < 1 || (!force && ic_fresh(reg, rnd, year))) continue;
+    for (int s = 0; s < k && s < 16; s++) memset(ko_slot(rnd, s), 0xff, 32);
+    *(uint32_t*)(rnd + 0x204) &= ~0x3ffffffu;
+    emptied++;
+  }
+  if (emptied) logf("fl26swiss: icup -- a new edition: %d round record(s) of reg %u emptied", emptied, (unsigned)reg);
+}
 static void tc_make(tcup_t* c, int r, int year)
 {
   uint32_t A_[TC_MAXT], B_[TC_MAXT]; int slots[TC_MAXT], ns = 0;
@@ -528,15 +639,20 @@ static void tc_make(tcup_t* c, int r, int year)
       if (A) used[nu++] = A;
       uint32_t B = tc_source(c, (given ? c->b1[k] : c->t[k].b) & ~TC_SRC_SEED, year, used, nu);
       if (B) used[nu++] = B;
-      if (!A || !B) { logf("fl26swiss: tcup -- reg %u tie %d: a club missing (%08x / %08x); left out", (unsigned)c->reg, k, A, B); continue; }
-      if ((c->flags & TC_F_HOMEBEST) && c->legs[r] != 2) {      /* lab 21/11/2026: the better placed at home */
+      if (!A || !B || same_club(A,B) || has_club(used,nu-2,A) || has_club(used,nu-1,B)) { logf("fl26swiss: tcup -- reg %u tie %d: a club missing (%08x / %08x); deferred", (unsigned)c->reg, k, A, B); return; }
+      if (c!=&co_cup && (c->flags & 16) && c->legs[r]==2 && c->reg!=126) {      /* lab 21/11/2026: the better placed at home */
         tc_key_t ka, kb; tc_gen_key(c, A, &ka); tc_gen_key(c, B, &kb);
         if (tc_key_better(&kb, &ka)) { uint32_t t2 = A; A = B; B = t2; }
       }
       A_[ns] = A; B_[ns] = B; slots[ns] = c->t[k].slot; ns++;
     }
   }
-  if (!ns) { c->made[r] = year; return; }
+  if (!ns) return;
+  if (!r && c!=&co_cup && c->reg_year!=year) {
+    c->reg_year=year;
+    ic_register_reg(c->reg,year,"BetPlay");
+    ic_new_edition(c->reg,year,0);
+  }
   kc_create_fn mk = (kc_create_fn)(uintptr_t)(g_base + CREATE_RVA);
   static unsigned char ctx[256];
   int made = 0;
@@ -578,8 +694,9 @@ static void tc_make(tcup_t* c, int r, int year)
            h, a, (unsigned)ids[0], (unsigned)ids[1]);
     }
   }
+  if (made!=ns*c->legs[r]) return;
   c->made[r] = year;
-  {
+  if (c!=&co_cup) {
     uint32_t lst[48]; unsigned nl = 0;
     for (int rr = 0; rr <= r; rr++)        /* every club of the edition so far: the reg's list */
       for (int ch = 0; ch < c->nch[rr]; ch++) {
@@ -590,6 +707,9 @@ static void tc_make(tcup_t* c, int r, int year)
           for (int z = 0; z < 2; z++) if ((sl[z] >> 14) && nl < 48 && !has_club(lst, nl, canon_club(sl[z]))) lst[nl++] = canon_club(sl[z]);
         }
       }
+    u32vec va={lst,lst+nl,lst+nl};
+    ((setclr_fn)(uintptr_t)g_tramp_setcl)(c->reg,&va,1);
+    run_flush();
   }
   logf("fl26swiss: tcup -- day %d: reg %u round %d of %d made, %d tie(s) (%s), %d match(es)", today(), (unsigned)c->reg, r + 1,
        c->nr, ns, c->legs[r] == 2 ? "two legs" : "one match", made);
@@ -646,7 +766,8 @@ __declspec(dllexport) int fl26_swiss_tcup_rank(uint32_t reg, uint32_t* out, int 
 }
 static void tcup_tick(void)
 {
-  if (!g_ntc || today() < 1) return;
+  static int busy;
+  if (!g_ntc || busy || kc_cup_mode() || today() < 1) return;
   {   /* lab 18/11/2026: once a session, each pyramid league's list v its table rows (a district that changed size) */
     static int said = 0;
     if (!said && g_nrt) {
@@ -663,6 +784,7 @@ static void tcup_tick(void)
   }
   int d = today(), year = tc_cal_year();
   if (year < 0) return;
+  busy=1;
   for (int k = 0; k < g_ntc; k++) {
     tcup_t* c = &g_tc[k];
     for (int r = 0; r < c->nr; r++) {
@@ -671,6 +793,7 @@ static void tcup_tick(void)
       if (c->from && year < c->from) continue;     /* ... or from one season on (the Interior's play-offs, 2027) */
       int from = r == 0 ? c->fill : c->day[r - 1][c->legs[r - 1] == 2] + 1;
       if (d < from || d >= c->day[r][0]) continue;
+      if (!get_rec(c->reg)) continue;
       if (tc_fresh(c, r, year)) { c->made[r] = year; continue; }          /* made already (a save loaded) */
       if (r > 0 && c->made[r - 1] != year && !tc_fresh(c, r - 1, year)) {   /* lab 23/11/2026: never from last year's */
         int had = 0; for (int t = 0; t < c->nt; t++) had |= c->t[t].round == r - 1;   /* (round r-1 has ties of its own) */
@@ -684,6 +807,7 @@ static void tcup_tick(void)
         for (int z = 0; z < 2; z++)
           if (((s2[z] & 0xf0000000u) == TC_SRC_WIN || (s2[z] & 0xf0000000u) == TC_SRC_LOSE)
               && !tc_src_result(c, s2[z] & ~TC_SRC_SEED, year, &w, &l)) ready = 0;
+          else if ((s2[z] & 0xffff0000u) == 0x80090000u) { if (!tc_source(c,s2[z],year,0,0)) ready=0; }
           else if ((s2[z] & 0xf0000000u) == 0x80000000u) {   /* lab 21/11/2026: the finals decided (and the tie-break, if any) */
             int g = (int)((s2[z] >> 8) & 0xff), md = (int)((s2[z] >> 16) & 0xff);
             if (g >= c->ng || c->gn[g] < (md >= 4 ? 6 : 5)) { ready = 0; continue; }
@@ -697,6 +821,7 @@ static void tcup_tick(void)
           }
       }
       if (!ready) continue;
+      if (tc_samewin(c,0,year,&w,&l)) { c->made[r]=year; continue; }
       tc_make(c, r, year);
     }
     if (c->champ_year != year && (c->flags & TC_F_TRI) && c->nt == 3 && tc_fresh(c, c->nr - 1, year)) {   /* lab 23/11/2026 */
@@ -731,9 +856,10 @@ static void tcup_tick(void)
              d, (unsigned)c->reg, cl[best], cl[0], pts[0], gf[0], ga[0], cl[1], pts[1], gf[1], ga[1], cl[2], pts[2], gf[2], ga[2]);
       }
     }
+    if (c->reg==531 || c->reg==533 || c->reg==535 || c->reg==539 || !get_rec(c->reg)) continue;
     if (c->champ_year != year && c->nt > 0 && !(c->flags & TC_F_TRI)) {   /* lab 21/11/2026: the last tie decided -> the cup's winner kept (the LPF's places) */
       uint32_t w = 0, l = 0;
-      if (c->t[c->nt - 1].round == c->nr - 1 && tc_fresh(c, c->nr - 1, year) && tc_result(c, c->nt - 1, year, &w, &l) && w) {
+      if (c->t[c->nt - 1].round == c->nr - 1 && (tc_fresh(c, c->nr - 1, year) || c->reg==537) && tc_result(c, c->nt - 1, year, &w, &l) && w) {
         c->champ_year = year;
         cupwin_t* cw = cupwin_of(c->reg);
         if (!cw && g_ncupwin < CUPWIN_N) { cw = &g_cupwin[g_ncupwin++]; cw->reg = c->reg; }
@@ -745,11 +871,24 @@ static void tcup_tick(void)
       }
     }
   }
+  busy=0;
 }
 static int tc_dates(uint64_t reg, void* vec, uint64_t* rv)
 {
+  const ldates_t* league=ld_of((uint16_t)reg);
+  if (league && !kc_cup_mode()) {
+    *rv=((date_fn)(uintptr_t)g_tramp_date)((reg & ~0xffffULL)|17,vec);
+    vec_t* v=vec;
+    if (v->b && v->e>=v->b && v->e-v->b>=league->n*sizeof(date_t)) {
+      date_t* d=(date_t*)v->b;
+      for(int i=0;i<league->n;i++) { d[i].day=league->d[i]; d[i].round=i; }
+      v->e=(unsigned char*)(d+league->n);
+      note_first_round(league->reg,d,league->n);
+    }
+    return 1;
+  }
   tcup_t* c = tc_of((uint16_t)reg);
-  if (!c) return 0;
+  if (!c || kc_cup_mode()) return 0;
   *rv = ((date_fn)(uintptr_t)g_tramp_date)((reg & ~(uint64_t)0xffff) | 17, vec);
   vec_t* v = (vec_t*)vec;
   size_t have = (v->b && v->e >= v->b) ? (size_t)(v->e - v->b) / sizeof(date_t) : 0;
@@ -963,7 +1102,7 @@ static uint32_t tc_fil_source(const tcup_t* c, uint32_t s)
 }
 __declspec(dllexport) int fl26_swiss_lhalf(const uint32_t* v, int n)
 {
-  if (!v || n != 7 || v[0] >= LH_MAX) return g_nlh;
+  if (!v || n != 7 || v[0] >= LH_MAX || v[2]>v[3]) return g_nlh;
   lhalf_t* h = &g_lh[v[0]];
   h->reg = (uint16_t)v[1]; h->r0 = (uint16_t)v[2]; h->r1 = (uint16_t)v[3]; h->xreg = (uint16_t)v[4]; h->xd0 = (uint16_t)v[5]; h->xd1 = (uint16_t)v[6];
   if ((int)v[0] >= g_nlh) g_nlh = (int)v[0] + 1;
@@ -982,14 +1121,18 @@ static int lh_table(int hid, uint32_t* cl, tc_key_t* ky, int cap)
   unsigned char* o = (unsigned char*)((owner_fn)(uintptr_t)(g_base + OWNER_RVA))();
   unsigned char* blk = o ? *(unsigned char**)(o + 0x48) : 0;
   unsigned char* rec = find_rec(h->reg);
-  if (!blk || !cap2 || cap2 > 200000 || !rec) return 0;
-  int year = *(uint16_t*)(rec + 0x2fc), m = 0;
+  if (!blk || !cap2 || cap2 > 600000 || !rec || cap<16) return 0;
+  static struct { void* block; unsigned generation; int day, half; uint32_t team[16]; tc_key_t key[16]; } cache;
+  if (cache.generation==co_generation && cache.block==blk && cache.day==abs_day() && cache.half==hid) {
+    memcpy(cl,cache.team,sizeof cache.team); memcpy(ky,cache.key,sizeof cache.key); return 16;
+  }
+  int year = tc_cal_year(), m = 0, played[48]={0};
   for (unsigned j = 0; j < rec_count(rec) && m < cap; j++) {      /* every club of the league, from 0 */
     cl[m] = canon_club(rec_clubs(rec)[j]); ky[m].pos = 0; ky[m].pts = ky[m].gd = ky[m].gf = 0; m++;
   }
   for (uint32_t i = 0; i < cap2; i++) {
     const unsigned char* mt = blk + base + (size_t)i * MATCH_STRIDE;
-    if (*(const uint16_t*)mt == 0xffff || !(mt[7] & 0x40)) continue;
+    if (!(mt[7] & 0x40)) continue;
     uint16_t rg = *(const uint16_t*)(mt + 4);
     if (*(const uint16_t*)(mt + 8) != year && rg == h->reg) continue;
     if (rg == h->reg) { if (mt[6] < h->r0 || mt[6] > h->r1) continue; }
@@ -1004,9 +1147,11 @@ static int lh_table(int hid, uint32_t* cl, tc_key_t* ky, int cap)
     for (int z = 0; z < 2; z++)
       for (int k = 0; k < m; k++)
         if (same_club(cl[k], side[z])) {
-          ky[k].pts += g[z] > g[1 - z] ? 3 : g[z] == g[1 - z] ? 1 : 0; ky[k].gd += g[z] - g[1 - z]; ky[k].gf += g[z]; break;
+          played[k]++; ky[k].pts += g[z] > g[1 - z] ? 3 : g[z] == g[1 - z] ? 1 : 0; ky[k].gd += g[z] - g[1 - z]; ky[k].gf += g[z]; break;
         }
   }
+  if (m!=16) return 0;
+  for(int i=0;i<m;i++) if(played[i]!=15) return 0;
   for (int i = 1; i < m; i++)
     for (int j = i; j > 0; j--) {
       tc_key_t* a = &ky[j - 1]; tc_key_t* b = &ky[j];
@@ -1014,6 +1159,8 @@ static int lh_table(int hid, uint32_t* cl, tc_key_t* ky, int cap)
       tc_key_t t2 = *a; *a = *b; *b = t2; uint32_t u = cl[j]; cl[j] = cl[j - 1]; cl[j - 1] = u;
     }
   for (int i = 0; i < m; i++) ky[i].pos = i + 1;
+  cache.generation=co_generation; cache.block=blk; cache.day=abs_day(); cache.half=hid;
+  memcpy(cache.team,cl,sizeof cache.team); memcpy(cache.key,ky,sizeof cache.key);
   return m;
 }
 
@@ -1030,7 +1177,10 @@ static tg_t g_tg[TG_MAX]; static int g_ntg = 0;
 
 __declspec(dllexport) int fl26_swiss_tgroup(const uint32_t* v, int n)
 {
-  if (!v || n < 6 || v[0] >= TG_MAX) return g_ntg;
+  if (!v || n < 6 || v[0]<72 || v[0]>81 || v[3]!=1) return g_ntg;
+  int id=(int)v[0], owner=id<74?531:id<76?533:id<78?535:539, ties=id<78?12:10;
+  if (v[1]!=owner || n!=6+ties || v[5]!=ties) return g_ntg;
+  for(int i=0;i<ties;i++) if(v[6+i]!=(id-(owner==531?72:owner==533?74:owner==535?76:78))*ties+i) return g_ntg;
   tg_t* g = &g_tg[v[0]];
   memset(g, 0, sizeof *g);
   g->reg = (uint16_t)v[1]; g->mode = (uint8_t)v[2];
@@ -1051,11 +1201,11 @@ static int tg_row_of(const tgrow_t* r, int n, uint32_t x)
   return -1;
 }
 
-static int tg_rows(int id, int year, tgrow_t* r, int cap)
+static int tg_rows(int id, int year, tgrow_t* r, int cap, int complete)
 {
   if (id < 0 || id >= g_ntg || !g_tg[id].reg) return 0;
   const tg_t* g = &g_tg[id];
-  const tcup_t* c = tc_of(g->reg);
+  const tcup_t* c = co_reading ? &co_cup : tc_of(g->reg);
   if (!c) return 0;
   struct { uint32_t h, a; int gh, ga, done; } mt[TG_TIES];
   int nr = 0;
@@ -1063,16 +1213,14 @@ static int tg_rows(int id, int year, tgrow_t* r, int cap)
     int k = g->tie[i];
     uint32_t* sl = 0;
     mt[i].h = mt[i].a = 0; mt[i].done = 0; mt[i].gh = mt[i].ga = 0;
-    if (k < 0 || k >= c->nt) continue;
+    if (k < 0 || k >= c->nt) return 0;
     if (tc_tie_slot(c, k, year, &sl)) {
       mt[i].h = canon_club(sl[0]); mt[i].a = canon_club(sl[1]);
       const uint16_t* ids = (const uint16_t*)(sl + 2);
       unsigned char* m = ko_match(ids[0], c->reg);
       if (m && (m[7] & 0x40)) { mt[i].done = 1; mt[i].gh = ko_goals(m, 0); mt[i].ga = ko_goals(m, 1); }
-    } else {
-      mt[i].h = tc_source(c, c->t[k].a & ~TC_SRC_SEED, year, 0, 0);
-      mt[i].a = tc_source(c, c->t[k].b & ~TC_SRC_SEED, year, 0, 0);
     }
+    if (complete && !mt[i].done) return 0;
     for (int z = 0; z < 2; z++) {
       uint32_t x = z ? mt[i].a : mt[i].h;
       if ((x >> 14) && tg_row_of(r, nr, x) < 0 && nr < cap) { memset(&r[nr], 0, sizeof r[nr]); r[nr].club = x; nr++; }
@@ -1104,31 +1252,216 @@ static int tg_rows(int id, int year, tgrow_t* r, int cap)
 static uint32_t tg_place(int id, int place, int year)
 {
   tgrow_t r[TG_ROWS];
-  int n = tg_rows(id, year, r, TG_ROWS);
-  return place >= 1 && place <= n ? r[place - 1].club : 0;
+  int n = tg_rows(id, year, r, TG_ROWS, 1);
+  return n==(id<78?4:5) && place >= 1 && place <= n ? r[place - 1].club : 0;
 }
 
-/* a member by seat: the clubs of the group's ties in the order the ties came in */
-static uint32_t tg_member(int id, int seat, int year)
+static int co_plan(uint16_t reg, tcup_t* out)
 {
-  if (id < 0 || id >= g_ntg || !g_tg[id].reg) return 0;
-  const tg_t* g = &g_tg[id];
-  const tcup_t* c = tc_of(g->reg);
-  if (!c) return 0;
-  uint32_t seen[TG_ROWS]; int n = 0;
-  for (int i = 0; i < g->n && i < TG_TIES; i++) {
-    int k = g->tie[i];
-    if (k < 0 || k >= c->nt) continue;
-    uint32_t* sl = 0;
-    uint32_t two[2] = { 0, 0 };
-    if (tc_tie_slot(c, k, year, &sl)) { two[0] = canon_club(sl[0]); two[1] = canon_club(sl[1]); }
-    else { two[0] = tc_source(c, c->t[k].a & ~TC_SRC_SEED, year, 0, 0); two[1] = tc_source(c, c->t[k].b & ~TC_SRC_SEED, year, 0, 0); }
-    for (int z = 0; z < 2; z++) {
-      if (!(two[z] >> 14)) continue;
-      int dup = 0;
-      for (int q = 0; q < n; q++) dup |= same_club(seen[q], two[z]);
-      if (!dup && n < TG_ROWS) seen[n++] = two[z];
+  int copa=reg==126, half=reg==531 || reg==533 || reg==535;
+  if (reg==530) {
+    const tcup_t* liga=tc_of(reg);
+    if (!liga || liga->nt!=7 || liga->nr!=3) return 0;
+    *out=*liga;
+    for(int i=0;i<3;i++) {
+      out->day[i][0]=62+10*i; out->day[i][1]=67+10*i; out->made[i]=-1;
+    }
+    return 8;
+  }
+  if (!copa && !half && reg!=539) return 0;
+  const tcup_t* first=tc_of(copa?539:reg);
+  const tcup_t* last=tc_of(copa?126:reg+1);
+  if (!first || first->nr!=(half?6:5) || first->nt!=(half?24:40)) return 0;
+  *out=*first;
+  out->reg=reg;
+  out->fill=0;
+  if (reg!=539) {
+    if (!last || last->nr!=(half?1:5) || last->nt!=(half?1:23)) return 0;
+    for(int i=0;i<last->nt;i++) {
+      tc_tie_t t=last->t[i];
+      t.round+=first->nr;
+      if ((t.a>>28)==2) t.a+=first->nt;
+      if ((t.b>>28)==2) t.b+=first->nt;
+      out->t[out->nt++]=t;
+    }
+    out->nr+=last->nr;
+  }
+  static const uint8_t kinds[]={0x35,0x34,0x33,0x2e,0x30,0x2d,0x2c,0x2b,0x2a,0x29};
+  for(int i=0,day=62;i<out->nr;i++) {
+    out->kind[i][0]=kinds[out->nr-1-i];
+    out->nch[i]=1;
+    out->legs[i]=1+(i>=first->nr);
+    out->day[i][0]=day;
+    out->day[i][1]=day+5;
+    day+=5*out->legs[i];
+    out->made[i]=-1;
+  }
+  return copa?36:half?8:20;
+}
+
+__declspec(dllexport) int fl26_swiss_co_dates(uint16_t reg, date_t* out, int cap)
+{
+  tcup_t c;
+  if (!out || !co_plan(reg,&c)) return 0;
+  int n=0;
+  for(int i=0;i<c.nr;i++) for(int j=0;j<c.legs[i];j++) {
+    if(n>=cap) return 0;
+    out[n++]=(date_t){c.day[i][j],c.kind[i][0],c.legs[i]==1?2:j};
+  }
+  return n;
+}
+
+__declspec(dllexport) int fl26_swiss_co_tick(uint16_t reg,const uint32_t* clubs,int n,int reset)
+{
+  if (!g_base || co_reading || !kc_cup_mode()) return 0;
+  if (reset) {
+    memset(&co_cup,0,sizeof co_cup);
+    if (!clubs || n!=co_plan(reg,&co_cup) || !n) return 0;
+    memset(co_field,0,sizeof co_field);
+    for(int i=0;i<n;i++) {
+      if (!(clubs[i]>>14) || clubs[i]>>14==0x3ffff || has_club(clubs,i,clubs[i])) return 0;
+      int at=reg==539?(i<12?8+i:28+i-12):i;
+      co_field[at]=clubs[i];
+    }
+    return 1;
+  }
+  if (!reg || co_cup.reg!=reg || !get_rec(reg)) return 0;
+  int d=today(), y=tc_cal_year();
+  if (d<0 || y<1) return 0;
+  co_reading=1;
+  for(int r=0;r<co_cup.nr;r++) {
+    if (co_cup.made[r]==y) continue;
+    if (r && d<=co_cup.day[r-1][co_cup.legs[r-1]-1]) break;
+    if (tc_fresh(&co_cup,r,y)) { co_cup.made[r]=y; continue; }
+    if (d<=co_cup.day[r][0]) tc_make(&co_cup,r,y);
+    break;
+  }
+  co_reading=0;
+  return 1;
+}
+
+static const char* co_name(uint32_t club)
+{
+  uint32_t n=0, row=club&0x3fff;
+  unsigned char* a=team_array(&n);
+  return a && row<n && team_at(a,row)==club ? (const char*)(a+(size_t)row*TEAM_STRIDE+4) : "?";
+}
+
+__declspec(dllexport) int fl26_swiss_co_page(int page,char* out,int cap)
+{
+  if (!g_base || !out || cap<256 || page<0 || page>=10 || co_reading || g_ntg<82) return 0;
+  const tg_t* g=&g_tg[72+page];
+  int standalone=kc_cup_mode();
+  if (standalone && !(co_cup.reg==g->reg || (co_cup.reg==126 && g->reg==539))) return 0;
+  if (!get_rec(standalone?co_cup.reg:g->reg)) return 0;
+  tgrow_t rows[5];
+  co_reading=standalone;
+  int n=tg_rows(72+page,tc_cal_year(),rows,5,0);
+  co_reading=0;
+  int len=0;
+  for(int i=0;i<n;i++) {
+    tgrow_t* r=&rows[i];
+    int k=snprintf(out+len,cap-len,"%d. %.44s  PJ %d  DG %+d  Pts %d\n",i+1,co_name(r->club),r->pl,r->gf-r->ga,r->pts);
+    if (k<0 || k>=cap-len) break;
+    len+=k;
+  }
+  return len;
+}
+
+static int tc_cal_year_co_enabled(void) { return tc_of(537)!=0; }
+typedef struct { uint32_t team[20]; int pts[20], games, year; } co_year_t;
+
+static void co_average(const co_year_t* season, const co_year_t* history, uint32_t* down)
+{
+  int pts[20], games[20], order[20];
+  for(int i=0;i<20;i++) {
+    pts[i]=season->pts[i]; games[i]=season->games;
+    for(int h=0;h<2;h++) {
+      const co_year_t* prev=history+h;
+      if(prev->year!=season->year-1-h || prev->games<38 || prev->games>40) continue;
+      for(int j=0;j<20;j++) if(same_club(prev->team[j],season->team[i])) {
+        pts[i]+=prev->pts[j]; games[i]+=prev->games; break;
+      }
+    }
+    int j=i;
+    while(j && pts[i]*games[order[j-1]]>pts[order[j-1]]*games[i]) {
+      order[j]=order[j-1]; j--;
+    }
+    order[j]=i;
+  }
+  down[0]=season->team[order[18]];
+  down[1]=season->team[order[19]];
+}
+
+static co_year_t co_year;
+static int co_needs_table(void) { return co_year.year!=tc_cal_year(); }
+static void co_reset(void)
+{
+  co_generation++;
+  memset(&co_year,0,sizeof co_year);
+  for(int k=0;k<g_ntc;k++) {
+    tcup_t* c=&g_tc[k];
+    c->reg_year=c->champ_year=0;
+    for(int r=0;r<c->nr;r++) c->made[r]=-1;
+  }
+}
+
+__declspec(dllexport) int fl26_swiss_co_table(int id,uint32_t* out)
+{
+  if(!g_base || !out || !tc_of(537) || kc_cup_mode() || (id!=2011 && id!=428) || !get_rec(id)) return 0;
+  unsigned char* t=((table_fn)(uintptr_t)(g_base+TABLE_RVA))(id);
+  int n=id==2011?16:30;
+  if(!t || *(uint32_t*)(t+0x3c0)!=n) return 0;
+  ssum_tab_t order={0};
+  if(ssum_rows(t,n,&order)!=(id==2011?30:29) || order.n!=n) return 0;
+  ssum_order(&order);
+  memcpy(out,order.club,n*sizeof(uint32_t));
+  return n;
+}
+static void co_store(const ssum_tab_t* sum,int games)
+{
+  co_year.year=tc_cal_year();
+  co_year.games=games;
+  memcpy(co_year.team,sum->club,sizeof co_year.team);
+  memcpy(co_year.pts,sum->pts,sizeof co_year.pts);
+}
+
+__declspec(dllexport) int fl26_swiss_co_moves(int year,uint32_t* moves)
+{
+  if(!g_base || !moves || kc_cup_mode() || !tc_of(537) || !tc_of(538) || !ssum_of(119)) return 0;
+  uint32_t runner;
+  if(!fl26_swiss_tcup_result_y(537,0,year,moves+2,&runner)) return 0;
+  if(!runner) {
+    if(!fl26_swiss_tcup_result_y(536,0,year,&runner,moves+3)) return 0;
+  } else if(!fl26_swiss_tcup_result_y(538,0,year,moves+3,&runner)) return 0;
+  if(!moves[2] || !moves[3] || same_club(moves[2],moves[3])) return 0;
+  co_year_t history[2]={0};
+  char dir[1024], path[1200];
+  wchar_t wide[1200];
+  int start=concacaf_career_start(game_date());
+  unsigned user=state_user()>>14;
+  if(!user || user==0x3ffff || !fl26_save_dir(dir,sizeof dir)) {
+    if(co_year.year!=year) return 0;
+    co_average(&co_year,history,moves); return 1;
+  }
+  for(int i=0;i<=2;i++) {
+    snprintf(path,sizeof path,"%s\\fl27-betplay-%d-%u-%d.bin",dir,start,user,year-i);
+    if(!fl26_u2w(path,wide,1200)) return 0;
+    co_year_t row;
+    FILE* f=_wfopen(wide,L"rb");
+    if(f) {
+      int ok=fread(&row,sizeof row,1,f)==1 && row.year==year-i && row.games>=38 && row.games<=40;
+      fclose(f);
+      for(int k=0;ok && k<20;k++) if(row.pts[k]<0 || row.pts[k]>3*row.games) ok=0;
+      if(ok && i) history[i-1]=row;
+      if(ok && !i && co_year.year!=year) co_year=row;
+    }
+    if(!i && co_year.year==year) {
+      f=_wfopen(wide,L"wb");
+      if(f) { fwrite(&co_year,sizeof co_year,1,f); fclose(f); }
     }
   }
-  return seat >= 1 && seat <= n ? seen[seat - 1] : 0;
+  if(co_year.year!=year) return 0;
+  co_average(&co_year,history,moves);
+  return 1;
 }

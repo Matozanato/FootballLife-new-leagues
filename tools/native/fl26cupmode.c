@@ -612,6 +612,11 @@ __declspec(dllexport) int fl26_cupmode_ic_place(uint32_t* field, int n, uint32_t
   return ic_place(field, n, user, conf);
 }
 
+static int co_count(unsigned id)
+{
+  return id==126?36:id==539?20:(id==530 || id==531 || id==533 || id==535)?8:0;
+}
+
 static int prepare_finalists(unsigned id, int n)
 {
   unsigned char* rows = setup_rows();
@@ -630,9 +635,9 @@ static int prepare_finalists(unsigned id, int n)
   }
   if (!row) return 0;
   uint32_t* picks = (uint32_t*)(row + 4);
-  uint32_t field[6], user = cup_user(), empty = *(uint32_t*)(g_base + EMPTY_RVA);
+  uint32_t field[TEAM_MAX], user = cup_user(), empty = *(uint32_t*)(g_base + EMPTY_RVA);
   int used = 0;
-  for (int j = 0; id != 1 && j < TEAM_MAX && used < n; j++) {
+  for (int j = 0; id != 1 && !co_count(id) && j < TEAM_MAX && used < n; j++) {
     uint32_t h = picks[j];
     if ((h >> 14) && (h >> 14) != (empty >> 14) && club_at(field, used, h) < 0) field[used++] = h;
   }
@@ -659,6 +664,8 @@ static int prepare_finalists(unsigned id, int n)
 
 static int finalist_count(unsigned id)
 {
+  if (co_count(id)) return co_count(id);
+  if (id==532 || id==534 || (id>=536 && id<=538)) return 2;
   if (id == 1) return 6;
   return id == 33791 || id == 2361 || (id >= 2418 && id <= 2421) ? 2 : 0;
 }
@@ -698,6 +705,7 @@ static void on_assign(unsigned char* session)
     if (finalists && prepare_finalists(g_cups[i].master, finalists)) {
       uint16_t* slots = (uint16_t*)(m + SLOTS_OFF);
       *slots = (*slots & ~0x7fu) | finalists;
+      if (co_count(g_cups[i].master) || (g_cups[i].master>=530 && g_cups[i].master<=539)) *(uint32_t*)(m+0x84)=3;
       continue;
     }
     for (unsigned g = 0; g < g_cups[i].groups; g++) {
@@ -1043,6 +1051,12 @@ static int put_assign_pick(void* target)
    leave it two slots and that loop creates both team records, players and real handles. */
 static void reset_draw_slots(unsigned char* reg, unsigned count)
 {
+  unsigned id=*(uint16_t*)reg;
+  unsigned co=(id>=530 && id<=539)?finalist_count(id):co_count(id);
+  if (!count && co && cup_mode() && prepare_finalists(*(uint16_t*)reg,co)) {
+    *(uint32_t*)(reg+0x84)=3;
+    count=co;
+  }
   if (!count && *(uint16_t*)reg == 1 && slots_of(reg) == 6 && cup_mode() && prepare_finalists(1, 6))
     count = 6;
   if (!count && *(uint16_t*)reg == 23 && slots_of(reg) == 44 && *(uint32_t*)(reg + 0x84) == 3 && cup_mode()) {
@@ -1286,8 +1300,13 @@ static ic_tick_fn intercontinental_tick(void)
   return tick;
 }
 
+typedef int (*co_tick_fn)(uint16_t,const uint32_t*,int,int);
+static co_tick_fn co_tick;
+static uint16_t co_active;
+
 static char build_knockout(void* ctx, uint16_t reg)
 {
+  if (co_active && reg==co_active && cup_mode()) return 1;
   if (reg == 16 && cup_mode()) {
     for (int i = 0; i < g_ncups; i++)
       if (g_cups[i].master == 15 && g_cups[i].cid == 8 && g_nnat[i] == 32) return 1;
@@ -1302,6 +1321,7 @@ static char build_knockout(void* ctx, uint16_t reg)
 static void on_stop_mark(void* obj)
 {
   (void)obj;
+  if (co_active && co_tick && cup_mode()) co_tick(co_active,NULL,0,0);
   if (g_big_live == 1 && g_big_n == 6 && cup_mode()) {
     ic_tick_fn tick = intercontinental_tick();
     if (tick && g_ic_ready) tick(g_big_h);
@@ -1519,6 +1539,7 @@ static void on_start(unsigned char* session)
 {
   if (!cup_mode()) return;
   uint32_t empty = *(uint32_t*)(g_base + EMPTY_RVA) & 0xffffc000u;
+  co_active=0;
   g_ic_ready = 0;
   g_big_live = 0;
   g_big_n = 0;
@@ -1529,6 +1550,18 @@ static void on_start(unsigned char* session)
   for (int i = 0; i < g_ncups; i++) {
     const cup_t* c = &g_cups[i];
     unsigned groups = c->groups, n = (unsigned)g_nheld[i];
+    int count=co_count(c->master);
+    if (count && g_nnat[i]==count && cup_mode()) {
+      unsigned char* r=find_reg(session,c->master);
+      if (!r || slots_of(r)!=count) continue;
+      HMODULE h=GetModuleHandleA("fl26swiss.dll");
+      co_tick=h?(co_tick_fn)(void*)GetProcAddress(h,"fl26_swiss_co_tick"):NULL;
+      if (co_tick && co_tick(c->master,(uint32_t*)(r+TEAMS_OFF),count,1)) {
+        co_active=c->master;
+        logf_("BetPlay: reg %u registered %d teams",co_active,count);
+      }
+      continue;
+    }
     if (c->master == 1 && c->cid == 1 && g_nnat[i] == 6) {
       unsigned char* r = find_reg(session, 1);
       if (r && slots_of(r) == 6) {
@@ -2031,7 +2064,7 @@ static unsigned ko_lay(unsigned char* r, size_t n)
 __declspec(dllexport) void fl26_cupmode_ko_dates(uint64_t reg, unsigned char* vec, uint64_t before)
 {
   unsigned id = (unsigned)(reg & 0xffff);
-  if (!vec || !cup_mode() || !(ko_native(id) || ko_like(id))) return;
+  if (!vec || !cup_mode() || co_count(id) || !(ko_native(id) || ko_like(id))) return;
   unsigned char* b = *(unsigned char**)vec;
   unsigned char* e = *(unsigned char**)(vec + 8);
   if (!b || e <= b) return;
@@ -2134,7 +2167,7 @@ static void install_dates(uintptr_t base, unsigned char* page, size_t cap)
   unsigned char* next = page;
   for (int i = 0; i < g_ncups; i++) {
     unsigned id = g_cups[i].master;
-    if (g_cups[i].groups || id < 1 || id > DSW_TOP) continue;
+    if (g_cups[i].groups || id < 1 || id > DSW_TOP || co_count(id)) continue;
     unsigned char k = *(const unsigned char*)(base + DSW_IDX + id - 1);
     uintptr_t t = base + (uintptr_t)(intptr_t)*(const int32_t*)(base + DSW_JMP + 4u * k);
     const unsigned char* code = (const unsigned char*)t;
@@ -2608,6 +2641,15 @@ static int put_boxes(void)
 
 static void place_group_dates(uint16_t reg, void* vec)
 {
+  if (co_count(reg) && cup_mode()) {
+    HMODULE h=GetModuleHandleA("fl26swiss.dll");
+    typedef int (*dates_fn)(uint16_t,void*,int);
+    dates_fn dates=h?(dates_fn)(void*)GetProcAddress(h,"fl26_swiss_co_dates"):NULL;
+    uint32_t records[15][3];
+    int n=dates?dates(reg,records,15):0;
+    for(int i=0;i<n;i++) ((void (*)(void*,const uint32_t*))(g_base+PUSH_DATE_FN))(vec,records[i]);
+    if(n) return;
+  }
   int world = reg >= 33790 && reg <= 41982 && (reg - 33790) % 1024 == 0;
   if ((reg == 15 || reg == 1039 || reg == 2063) && cup_mode()) {
     for (int i = 0; i < g_ncups; i++) if (g_cups[i].master == 15 && g_cups[i].cid == 8) {
@@ -2623,8 +2665,9 @@ static void place_group_dates(uint16_t reg, void* vec)
     static const uint32_t betplay[][3] = { {62, 53, 0}, {69, 53, 1} };
     static const uint32_t knockout[][3] = { {194, 46, 2}, {194, 47, 2}, {198, 51, 2}, {202, 52, 2}, {206, 53, 2} };
     static const uint32_t final[][3] = { {62, 53, 2} };
-    const uint32_t (*records)[3] = reg == 33791 ? betplay : reg == 748 ? knockout : final;
-    int n = reg == 33791 ? 2 : reg == 748 ? 5 : 1;
+    int two=reg==33791 || (reg>=532 && reg<=538);
+    const uint32_t (*records)[3] = two ? betplay : reg == 748 ? knockout : final;
+    int n = two ? 2 : reg == 748 ? 5 : 1;
     for (int j = 0; j < n; j++)
       ((void (*)(void*, const uint32_t*))(g_base + PUSH_DATE_FN))(vec, records[j]);
     return;

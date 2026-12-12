@@ -270,7 +270,7 @@ put(0x15801EC, read(0x15801EC, 0x200))
 (tmp / "fl26cupmode.txt").write_text(
     "cup 2287 2288 9 10 8\ncup 7 7 46 46 0\ncup 23 23 46 46 0 15\ncup 31 31 46 46 0\n"
     "cup 272 272 23 23 0 4074\ncup 33800 46 41 42 6 36\ncup 44 45 41 42 6 35\n"
-    "cup 15 16 15 16 2 8\ncup 33790 748 9 10 8 3161\ncup 33791 33791 7 7 0 1184\ncup 1 1 46 46 0 1\n",
+    "cup 15 16 15 16 2 8\ncup 33790 748 9 10 8 3161\ncup 33791 33791 7 7 0 1184\ncup 1 1 46 46 0 1\ncup 126 126 46 46 0 123\ncup 533 533 46 46 0 1961\n",
     encoding="ascii",
 )
 put(0x126F976, read(0x126F976, 5))
@@ -344,7 +344,7 @@ def assign_final(reg=7, slots=2, mode=7, picks=(rival, elbasani), user=elbasani)
     struct.pack_into("<I", session, 0x78, 7)
     struct.pack_into("<H", record, 0, reg)
     struct.pack_into("<H", record, 0x76, 0xFFFF)
-    struct.pack_into("<I", record, 0x84, 3)
+    struct.pack_into("<I", record, 0x84, 1 if reg in (126,533) else 3)
     struct.pack_into("<H", record, 0x30A, 0xC000 | slots)
     struct.pack_into("<48I", record, 0x170, rival, elbasani, *([0xFFFFFFFF] * 46))
     ctypes.memset(ctypes.addressof(world) + setup_offset, 0xFF, 0x1A00)
@@ -368,7 +368,8 @@ assert assign_final()[:2] == (0xC000, [])
     "".join(f"nations {reg} " + " ".join(map(str, range(1000, 1024))) + "\n" for reg in (33800, 44))
     + "acle 1040 4\nnations 15 " + " ".join(map(str, range(1000, 1032))) + "\n"
     + "nations 33790 " + " ".join(map(str, range(1000, 1032))) + "\n"
-    + "nations 1 77109 73255 1349 1248 1265 114\nnations 33791 2285 2657\n",
+    + "nations 1 77109 73255 1349 1248 1265 114\nnations 33791 2285 2657\n"
+    + "".join(f"nations {reg} " + " ".join(str(3000+i) for i in range(n)) + "\n" for reg,n in [(126,36),(533,8)]),
     encoding="ascii",
 )
 (tmp / "fl26world.txt").write_text(
@@ -419,6 +420,10 @@ assert knockout(None, 23) == 23 and knockout(None, 1) == 1
 put(0x157F810, read(0x157F810, 1))
 print("Fechas AFCON/AFC: 12 grupos, tres jornadas a una vuelta; otras copas y LM intactas")
 assert assign_final(33791, picks=(), user=2285 << 14)[:2] == (0xC002, [2285 << 14, 2657 << 14])
+for reg,n in [(126,36),(533,8)]:
+    field = [(3000+i)<<14 for i in range(n)]
+    assert assign_final(reg,0,picks=(),user=field[-1])[:2] == (0xC000+n,field), (reg,submitted)
+print("BetPlay: 36 and 8 clubs from empty type 1 rows OK")
 six = [i << 14 for i in (77109, 73255, 1349, 1248, 1265, 114)]
 assert assign_final(1, 6, picks=six[::-1], user=six[4])[:2] == (0xC006, six)
 mod.fl26_cupmode_ic_place.restype = ctypes.c_int
