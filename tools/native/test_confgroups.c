@@ -171,7 +171,9 @@ static uint64_t c_cancel(void* t, uint64_t a) { (void)t; (void)a; ci_cancels++; 
    777 one with no record; any other region one of its own */
 static const struct { uint16_t rid; uint32_t cid; } CLUB_REGS[] = {
   { 1, 1 }, { 2, 2 }, { 5, 3 }, { 6, 3 }, { 4, 4 }, { 8, 5 }, { 9, 5 }, { 100, 100 }, { 1029, 3 },
-  { 250, 250 }, { 621, 516 }, { 622, 516 }, { 516, 3 }, { 777, 0 } };
+  { 250, 250 }, { 621, 516 }, { 622, 516 }, { 516, 3 }, { 777, 0 },
+  { 335, 472 }, { 339, 473 }, { 340, 474 }, { 342, 475 }, { 343, 476 }, { 344, 477 },
+  { 345, 478 }, { 346, 476 }, { 349, 479 } };
 #define NCLUB ((int)(sizeof CLUB_REGS / sizeof CLUB_REGS[0]))
 static void* c_comps(void* region, void* out)
 {
@@ -188,11 +190,21 @@ static void* c_comps(void* region, void* out)
 static char r_data[8];
 static char* r_game(void) { static char game[0x50]; *(void**)(game + GAME_DATA) = r_data; return game; }
 static int r_finds, r_bad_data;
+static uint16_t i_primary_rid = 77;
+static uint16_t i_primary(const uint32_t* cid, uint8_t* mode) { (void)cid; (void)mode; return i_primary_rid; }
 static char* r_find(void* data, uint32_t rid)
 {
   static char recs[NCLUB][0x314], dummy[0x314];
+  static char league[0x314];
   r_finds++;
   if (data != r_data) r_bad_data++;
+  if (rid == 77) {
+    *(uint16_t*)league = 77;
+    *(uint32_t*)(league + REG_CID) = 77;
+    for (int i = 0; i < 3; i++) *(uint32_t*)(league + 0x170 + i * 4) = (700u + i) << 14;
+    *(uint32_t*)(league + 0x17c) = ~0u;
+    return league;
+  }
   for (int i = 0; i < NCLUB; i++)
     if (CLUB_REGS[i].rid == (uint16_t)rid && CLUB_REGS[i].cid) {
       *(uint16_t*)recs[i] = CLUB_REGS[i].rid;
@@ -525,6 +537,30 @@ int main(void)
     for (uint16_t* p = v.b; p < v.e; p++) if (*p == 5 || *p == 6 || *p == 1029 || *p == 516) uel++;
     CHECK(!uel, "CONMEBOL: no regulation of the Europa League (%d)", uel);
     free(v.b);
+    fl26_confgroups_preview(0, 1); fl26_confgroups_preview(0, 479);
+    fl26_confgroups_preview(0, 2); fl26_confgroups_preview(0, 3);
+    fl26_confgroups_preview(0, 250); fl26_confgroups_preview(0, 4); fl26_confgroups_preview(0, 480);
+    r = PSEUDO;
+    cg_comps(&r, &v);
+    const uint16_t uefa[] = {1, 349, 2, 5, 250, 4};
+    CHECK(v.e - v.b == 6 && !memcmp(v.b, uefa, sizeof uefa) && v.c == v.b + NCLUB,
+          "ordered UEFA: existing RIDs, one per CID, unavailable CID omitted, capacity preserved");
+    free(v.b);
+    fl26_confgroups_preview(1, 1); fl26_confgroups_preview(1, 479);
+    fl26_confgroups_preview(1, 5); fl26_confgroups_preview(1, 516); fl26_confgroups_preview(1, 472);
+    r = PSEUDO + 1;
+    cg_comps(&r, &v);
+    const uint16_t conmebol[] = {1, 349, 8, 621, 335};
+    CHECK(v.e - v.b == 5 && !memcmp(v.b, conmebol, sizeof conmebol), "ordered CONMEBOL with Recopa");
+    free(v.b);
+    fl26_confgroups_preview(2, 1); fl26_confgroups_preview(2, 479);
+    fl26_confgroups_preview(2, 477); fl26_confgroups_preview(2, 474);
+    fl26_confgroups_preview(2, 476); fl26_confgroups_preview(2, 473);
+    r = PSEUDO + 2;
+    cg_comps(&r, &v);
+    const uint16_t concacaf[] = {1, 349, 344, 340, 343, 339};
+    CHECK(v.e - v.b == 6 && !memcmp(v.b, concacaf, sizeof concacaf), "ordered CONCACAF without helpers or extra phases");
+    free(v.b);
     r = PSEUDO + 5;
     cg_comps(&r, &v);
     CHECK(v.e == v.b, "OFC with no cups: nothing");
@@ -565,6 +601,9 @@ int main(void)
 
   {                                                  /* League Info (B402): a confederation's continental cups */
     thunk(INFO_FN, i_game);
+    int saved_preview_counts[NG];
+    memcpy(saved_preview_counts, g_npreview, sizeof g_npreview);
+    memset(g_npreview, 0, sizeof g_npreview);         /* older world without preview metadata */
     /* CONMEBOL's 1, 5, 516 are there since the right side's checks above */
     for (int i = 0; i < 9; i++) fl26_confgroups_cup(3, i ? 600 + i : 1);   /* AFC: CWC + 8 cups */
     memset(obj, 0, sizeof obj);
@@ -644,6 +683,77 @@ int main(void)
     sl = cg_slot(other, 0, panel2);
     CHECK(sl == 0 && *(uint32_t*)(panel2 + INFO_LAST) == 0, "a list of no state: untouched");
     CHECK(s_games == 7, "the game's getter every time (%d)", s_games);
+    thunk(INFO_PRIMARY, i_primary);
+    const uint32_t config[] = {77, 77, 7, 501, 502, 503, 504, 505, 506, 507};
+    CHECK(!fl26_confgroups_leagueinfo(config, 10) && fl26_confgroups_leagueinfo(config, 9),
+          "eligibility rejects a seventh icon and accepts six");
+    li_primary_ok = 1;
+    *(uint32_t*)(t + 0x118) = 0;
+    ts_decide(t, 0);
+    *(uint32_t*)(t + 0x118) = 1;
+    cg_info(info, 77, t);
+    CHECK(info[1] == 1, "country folder falls back when its representative roster does not match");
+    tstate* state = ts_find(t);
+    for (uint64_t i = 0; i < nrows(&state->master); i++) {
+      char* member = state->master.b + i * ROW;
+      if (*(uint32_t*)member == 7) {
+        char* roster = *(char**)(member + 8);
+        for (int j = 0; j < 3; j++) *(uint32_t*)(roster + j * 0x50) = ((700u + j) << 14) | 9u;
+        break;
+      }
+    }
+    cg_info(info, 77, t);
+    CHECK(info[0] == 77 && info[1] == 501 && info[6] == 506 && info[7] == 40 && info[8] == 41,
+          "collapsed country borrows verified first-league eligibility and keeps its identity and links");
+    s_slot = 7; cg_slot(t, 0, panel);
+    ts_decide(t, 0);
+    *(uint32_t*)(t + 0x118) = 0;
+    cg_info(info, 77, t);
+    CHECK(info[1] == 501 && info[6] == 506 && info[7] == 40, "expanded country uses the same representative");
+    *(uint32_t*)(t + 0x118) = 1;
+    char* row = ((rvec*)(t + 0x100))->b + ROW;
+    char* clubs = *(char**)(row + 8);
+    CHECK(*(uint32_t*)row == 7 && clubs, "visible league on slot 7");
+    for (int i = 0; i < 3; i++) *(uint32_t*)(clubs + i * 0x50) = ((700u + i) << 14) | 9u;
+    *(uint32_t*)(panel + INFO_LAST) = 7;
+    cg_slot(t, 0, panel);
+    CHECK(*(uint32_t*)(panel + INFO_LAST) == ~7u, "entering a league from a same-slot folder redraws");
+    cg_info(info, 77, t);
+    CHECK(info[0] == 77 && !memcmp(info + 1, config + 3, 6 * sizeof(uint32_t)) && info[7] == 40 && info[8] == 41,
+          "verified eligibility replaces only the six icon fields");
+    cg_info(info, 78, t);
+    CHECK(info[1] == 1, "CID mismatch preserves original icons");
+    i_primary_rid = 78;
+    cg_info(info, 77, t);
+    CHECK(info[1] == 1, "RID mismatch preserves original icons");
+    i_primary_rid = 77;
+    *(uint32_t*)row = 50;
+    cg_info(info, 77, t);
+    CHECK(info[1] == 1, "slot mismatch preserves original icons");
+    *(uint32_t*)row = 7;
+    *(uint32_t*)clubs = 999u << 14;
+    cg_info(info, 77, t);
+    CHECK(info[1] == 1, "a same-slot pool with a different roster preserves original icons");
+    *(uint32_t*)clubs = 700u << 14;
+    CHECK(fl26_confgroups_leagueinfo(config, 4), "replace tuple with one icon");
+    cg_info(info, 77, t);
+    CHECK(info[1] == 501 && info[2] == ~0u && info[6] == ~0u, "unused slots cleared");
+    CHECK(fl26_confgroups_leagueinfo(config, 3), "explicitly empty tuple accepted");
+    cg_info(info, 77, t);
+    CHECK(info[1] == ~0u && info[6] == ~0u && info[7] == 40, "empty tuple hides all icons, preserves links");
+    *(uint32_t*)(t + 0x118) = 0;
+    cg_info(info, 77, t);
+    CHECK(info[1] == ~0u && info[6] == ~0u && info[7] == 40, "empty representative also hides all country icons");
+    ts_cancel(t, 0); ts_cancel(t, 0);
+    memcpy(g_npreview, saved_preview_counts, sizeof g_npreview);
+    const uint32_t expected[][6] = {{1, 479, 2, 3, 250, 4}, {1, 479, 5, 516, 472, ~0u},
+                                     {1, 479, 477, 474, 476, 473}};
+    for (uint32_t g = 0; g < 3; g++) {
+      *(uint32_t*)(t + 0x118) = g;
+      cg_info(info, 77, t);
+      CHECK(!memcmp(info + 1, expected[g], sizeof expected[g]) && info[7] == ~0u && info[8] == ~0u,
+            "group %u uses the six-slot preview order, including FIFA", g);
+    }
     ts_dtor(t, 0);
     s_free((rvec*)(t + 0x100));
   }

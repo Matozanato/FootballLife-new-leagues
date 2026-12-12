@@ -106,6 +106,9 @@ if os.path.exists(exe):
                           ("TSC_JUMP", 11, "4883ec38488b8100010000")):
         assert read(raw, secs, defs[name], n).hex() == want, name
         checks += 1
+    primary = re.search(r'hexeq\(INFO_PRIMARY, "([0-9a-f]+)"\)', src).group(1)
+    assert read(raw, secs, defs["INFO_PRIMARY"], len(primary) // 2).hex() == primary
+    checks += 1
     print("the DLL's byte checks match %s (%d sites)" % (os.path.basename(exe), len(sigs) + len(vts)))
 else:
     print("SKIPPED part 2: no FL 2027 exe at %s (set FL27_EXE)" % exe)
@@ -175,11 +178,14 @@ if os.path.exists(exe):
 
 # 3. the DLL as it ships (tools/native/fl26confgroups.dll), loaded into this process, which is
 #    not FL_2027.exe: the numbers' export writes nothing, though the 25 bytes are there
-dll = os.path.join(NATIVE, "fl26confgroups.dll")
+dll = os.environ.get("CONFGROUPS_TEST_DLL", os.path.join(NATIVE, "fl26confgroups.dll"))
 if (os.name == "nt" and struct.calcsize("P") == 8 and os.path.exists(dll)
         and os.path.basename(sys.executable).lower() != "fl_2027.exe"):
     import ctypes
     lib = ctypes.WinDLL(dll)
+    if "CONFGROUPS_TEST_DLL" in os.environ:
+        assert hasattr(lib, "fl26_confgroups_preview"), dll
+        assert hasattr(lib, "fl26_confgroups_leagueinfo"), dll
     assert hasattr(lib, "fl26_confgroups_numbers"), (
         "tools/native/fl26confgroups.dll has no fl26_confgroups_numbers: build it (build-confgroups.sh)")
     lib.fl26_confgroups_numbers.argtypes, lib.fl26_confgroups_numbers.restype = [ctypes.c_uint64], ctypes.c_int
@@ -209,7 +215,7 @@ else:
 #    asked for what, by the exe's name and the world file
 LOADER = os.path.join(os.path.dirname(HERE), "sider", "experimental", "fl26confgroups.lua")
 MOCK = """
-local exe, dll_ok, has_numbers, numbers_rc, has_exchange = ...
+local exe, dll_ok, has_numbers, numbers_rc, has_exchange, has_preview, has_info = ...
 local calls, logs, pending = {}, {}, ""
 local function said(s) pending = pending .. s .. string.char(10) end
 local exports = {
@@ -218,6 +224,17 @@ local exports = {
 }
 for _, k in ipairs({ "slot", "region", "head", "trace", "country", "cup", "cname", "emblem" }) do
   exports["fl26_confgroups_" .. k] = function() end
+end
+if has_preview then
+  exports.fl26_confgroups_preview = function(g, cid) calls[#calls + 1] = ("preview %d:%d"):format(g, cid) end
+end
+if has_info then
+  exports.fl26_confgroups_leagueinfo = function(v, n)
+    local row = {}
+    for i = 0, n - 1 do row[#row + 1] = v[i] end
+    calls[#calls + 1] = "info " .. table.concat(row, ":")
+    return 1
+  end
 end
 if has_numbers then
   exports.fl26_confgroups_numbers = function(base)
@@ -264,7 +281,8 @@ def lua_runtime():
     return lj.LuaRuntime()
 
 
-def loader_run(exe_path, world, dll_ok=True, has_numbers=True, numbers_rc=0, has_exchange=False):
+def loader_run(exe_path, world, dll_ok=True, has_numbers=True, numbers_rc=0, has_exchange=False, has_preview=False,
+               has_info=False):
     """what the loader does in a game whose exe is exe_path, with this world file (None: no file):
     (the DLL's calls in order, the sider.log lines)"""
     lua = lua_runtime()
@@ -273,7 +291,7 @@ def loader_run(exe_path, world, dll_ok=True, has_numbers=True, numbers_rc=0, has
     if world is not None:
         with open(os.path.join(side, "modules", "fl26world.txt"), "w", encoding="utf-8") as f:
             f.write(world)
-    calls, logs = lua.execute(MOCK, exe_path, dll_ok, has_numbers, numbers_rc, has_exchange)
+    calls, logs = lua.execute(MOCK, exe_path, dll_ok, has_numbers, numbers_rc, has_exchange, has_preview, has_info)
     module = lua.execute(open(LOADER, encoding="utf-8").read())
     module.init(lua.table_from({"sider_dir": side + os.sep}))
     shutil.rmtree(side, ignore_errors=True)
@@ -310,6 +328,32 @@ else:
         calls, logs = loader_run(path, LINED)
         assert calls == ["load", "numbers", "install"], (path, calls)
         assert logs == [OK, "confgroups: ok -- lists"], logs
+        checks += 1
+    preview_world = LINED.rstrip() + " preview=0:1,0:4,2:1\n"
+    calls, logs = loader_run(FL27, preview_world, has_preview=True)
+    assert calls == ["load", "numbers", "preview 0:1", "preview 0:4", "preview 2:1", "install"], calls
+    assert logs == [OK, "confgroups: ok -- lists"], logs
+    checks += 1
+    calls, logs = loader_run(FL27, preview_world)
+    assert calls == ["load", "numbers", "install"], calls
+    assert "ordered Competition Info previews" in logs[1] and logs[2:] == ["confgroups: ok -- lists"], logs
+    checks += 1
+    calls, logs = loader_run(FL26, preview_world, has_preview=True)
+    assert calls == ["load", "install"] and not any("preview" in l for l in logs), (calls, logs)
+    checks += 1
+    info_rows = ("leagueinfo 40 51 17 icons=1,2,3,4,5,6\nleagueinfo 90 163 122 icons=-\n"
+                 "leagueinfo 2 3 7 icons=1,2,3,4,5,6,7\nleagueinfo 65576 51 17 icons=1\n"
+                 "leagueinfo 2 3 7 icons=1,,2\n")
+    calls, logs = loader_run(FL27, LINED + info_rows, has_info=True)
+    assert calls == ["load", "numbers", "info 40:51:17:1:2:3:4:5:6", "info 90:163:122", "install"], calls
+    assert "2 rows accepted" in logs[1], logs
+    checks += 1
+    for edition, world, has_info, expected in ((FL27, LINED, True, ["load", "numbers", "install"]),
+                                               (FL27, LINED + info_rows, False, ["load", "numbers", "install"]),
+                                               (FL27, PLAIN + info_rows, True, ["load", "numbers"]),
+                                               (FL26, LINED + info_rows, True, ["load", "install"])):
+        calls, logs = loader_run(edition, world, has_info=has_info)
+        assert calls == expected and not any("eligibility" in line for line in logs), (calls, logs)
         checks += 1
     # the numbers refused (other bytes in the exe): its line, and the lists go in all the same
     calls, logs = loader_run(FL27, LINED, numbers_rc=2)

@@ -18134,6 +18134,31 @@ static void lv_cancel(void* self)
 /* a menu made anew (back from a popup's pages, or from the countries): the level again only when coming back
    (self+0xe8, the flag the focus restore reads) with the top entry in its list */
 static void co_sort(void* self, const char* when);
+static int g_nintorder;
+#define LV_CATEGORY_RVA 0xe3f590
+#define LV_CATEGORY_SET_RVA 0xe43850
+#define LV_CATEGORY_KEY_RVA 0x2715d70
+static const unsigned char LV_CATEGORY_SIG[] = {0x40,0x55,0x56,0x57,0x41,0x54,0x41,0x55,0x41,0x56,0x41,0x57};
+static const unsigned char LV_CATEGORY_ASSIGN_SIG[] = {0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57};
+static const unsigned char LV_CATEGORY_SET_SIG[] = {0x4c,0x8b,0xdc,0x57,0x41,0x54,0x41,0x55,0x41,0x56,0x41,0x57};
+static const char LV_CATEGORY_KEY[] = "MenuModeLeagueSelectCategory";
+
+/* The selector constructor (0xc6a540) reads this category before obtaining its regulations.
+   It writes the category back after building the list. The getter consumes both the string
+   and a found entry. Preserve the pending category for reconstruction after a popup. */
+static int lv_international(void* self)
+{
+  typedef unsigned char (*category_fn)(void*, void*, uint32_t*);
+  typedef void (*category_set_fn)(void*, void*, uint32_t);
+  struct { char storage[16]; size_t length, capacity; } key = {{0}, 0, 15};
+  ltab_sassign_fn assign = (ltab_sassign_fn)(uintptr_t)(g_base + LTAB_SASSIGN);
+  assign(&key, LV_CATEGORY_KEY, sizeof LV_CATEGORY_KEY - 1);
+  uint32_t category = 0xffffffffu;
+  if (!((category_fn)(uintptr_t)(g_base + LV_CATEGORY_RVA))(self, &key, &category)) return 0;
+  assign(&key, LV_CATEGORY_KEY, sizeof LV_CATEGORY_KEY - 1);
+  ((category_set_fn)(uintptr_t)(g_base + LV_CATEGORY_SET_RVA))(self, &key, category);
+  return category == 1;
+}
 static uint64_t lv_ready(void* self)
 {
   unsigned char* s = (unsigned char*)self;
@@ -18163,6 +18188,7 @@ static uint64_t lv_ready(void* self)
    so their relative order is what counts); what is not in it keeps its place after them */
 #define CO_MAX 256
 static uint16_t g_co[CO_MAX]; static int g_nco = 0;
+static uint32_t g_intorder[CO_MAX];
 __declspec(dllexport) int fl26_swiss_ciorder(const uint32_t* v, int n)
 {
   if (!v || n < 1) return 0;
@@ -18174,13 +18200,18 @@ __declspec(dllexport) int fl26_swiss_ciorder(const uint32_t* v, int n)
 static void co_sort(void* self, const char* when)
 {
   int n; lv_choice_t* b = lv_vec(self, &n);
-  if (!g_nco || n < 2 || n > 200) return;
-  static uint32_t cc[CO_MAX]; static int have = 0;
-  if (!have) { for (int k = 0; k < g_nco; k++) cc[k] = lv_cid(g_co[k]); have = 1; }
-  int rk[200], ranked = 0, moved = 0;
+  if (n < 2 || (!g_nintorder && !g_nco)) return;
+  int international = g_nintorder && lv_international(self);
+  if (!international && (!lv_orig_active || !g_nco || n > 200)) return;
+  uint32_t domestic[CO_MAX];
+  const uint32_t* cc = international ? g_intorder : domestic;
+  int nc = international ? g_nintorder : g_nco;
+  if (!international)
+    for (int k = 0; k < nc; k++) domestic[k] = lv_cid(g_co[k]);
+  int rk[512], ranked = 0, moved = 0;
   for (int i = 0; i < n; i++) {
     rk[i] = 1000 + i;
-    for (int k = 0; k < g_nco; k++) if (cc[k] == b[i].cid) { rk[i] = k; ranked++; break; }
+    for (int k = 0; k < nc; k++) if (cc[k] == b[i].cid) { rk[i] = k; ranked++; break; }
   }
   if (!ranked) return;
   for (int a = 1; a < n; a++)
@@ -18188,8 +18219,9 @@ static void co_sort(void* self, const char* when)
       lv_choice_t t = b[j]; b[j] = b[j - 1]; b[j - 1] = t;
       int x = rk[j]; rk[j] = rk[j - 1]; rk[j - 1] = x; moved++;
     }
-  static int said = 0;
-  if (said++ < 30) logf("fl26swiss: list order -- %s: %d item(s), %d known, %d move(s); first cids %u %u %u", when, n, ranked, moved,
+  static int said[2];
+  if (said[international]++ < 30) logf("fl26swiss: %slist order -- %s: %d item(s), %d known, %d move(s); first cids %u %u %u",
+                        international ? "international " : "", when, n, ranked, moved,
                         b[0].cid, b[1].cid, n > 2 ? b[2].cid : 0);
 }
 static int lv_swap(void** slot, void* fn, uintptr_t want, void** orig, const char* what)
@@ -18205,6 +18237,35 @@ static int lv_swap(void** slot, void* fn, uintptr_t want, void** orig, const cha
   VirtualProtect(slot, 8, old, &old);
   return 1;
 }
+static int lv_install_ready(void)
+{
+  return lv_orig_ready || lv_swap((void**)(uintptr_t)(g_base + LV_VT_RVA + LV_READY),
+                                 (void*)lv_ready, 0xb08b70, (void**)&lv_orig_ready, "ready");
+}
+
+__declspec(dllexport) int fl26_swiss_intorder(const uint32_t* v, int n)
+{
+  g_nintorder = 0;
+  if (!v || n < 1 || n > CO_MAX || !g_base) return 0;
+  for (int i = 0; i < n; i++) if (!v[i] || v[i] > 0xffffu) return 0;
+  wchar_t path[MAX_PATH];
+  DWORD len = GetModuleFileNameW(NULL, path, MAX_PATH);
+  if (!len || len >= MAX_PATH) return 0;
+  const wchar_t* name = wcsrchr(path, L'\\');
+  if (_wcsicmp(name ? name + 1 : path, L"FL_2027.exe")) return 0;
+  if (memcmp((const void*)(uintptr_t)(g_base + LV_CATEGORY_RVA), LV_CATEGORY_SIG, sizeof LV_CATEGORY_SIG) ||
+      memcmp((const void*)(uintptr_t)(g_base + LTAB_SASSIGN), LV_CATEGORY_ASSIGN_SIG, sizeof LV_CATEGORY_ASSIGN_SIG) ||
+      memcmp((const void*)(uintptr_t)(g_base + LV_CATEGORY_SET_RVA), LV_CATEGORY_SET_SIG, sizeof LV_CATEGORY_SET_SIG) ||
+      memcmp((const void*)(uintptr_t)(g_base + LV_CATEGORY_KEY_RVA), LV_CATEGORY_KEY, sizeof LV_CATEGORY_KEY) ||
+      !lv_install_ready()) {
+    logf("fl26swiss: international list order -- selector signature or Ready hook unavailable");
+    return 0;
+  }
+  memcpy(g_intorder, v, n * sizeof *v);
+  g_nintorder = n;
+  return n;
+}
+
 static int lv_install(void)
 {
   if (lv_orig_confirm) return 1;
@@ -18212,7 +18273,7 @@ static int lv_install(void)
   int ok = lv_swap((void**)(vt + LV_CONFIRM), (void*)lv_confirm, 0xb08cb0, (void**)&lv_orig_confirm, "Confirm")
         && lv_swap((void**)(vt + LV_CANCEL), (void*)lv_cancel, 0xca7010, (void**)&lv_orig_cancel, "Cancel")
         && lv_swap((void**)(vt + LV_ACTIVE), (void*)lv_active, 0x1794410, (void**)&lv_orig_active, "active")
-        && lv_swap((void**)(vt + LV_READY), (void*)lv_ready, 0xb08b70, (void**)&lv_orig_ready, "ready");
+        && lv_install_ready();
   logf("fl26swiss: list level -- the menu (vtable 14268cd40): Confirm/Cancel/active/ready %s", ok ? "swapped" : "NOT all swapped");
   return ok;
 }
