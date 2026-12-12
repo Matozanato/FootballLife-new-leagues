@@ -731,7 +731,7 @@ Cada nodo necesita una competición y una regulación con su nombre para que el 
 
 ### 2026-12-11 · Intercontinental: sembrar al europeo en la final y enseñar el camino
 
-**Formato real (2024 en adelante).** Seis campeones: UEFA, CONMEBOL, CONCACAF, CAF, AFC y OFC. El camino es asimétrico: AFC contra OFC (play-off), su ganador contra CAF (Copa Africano-Asiático-Pacífico); CONMEBOL contra CONCACAF (Derby de las Américas); los dos ganadores juegan la Challenger Cup; y el campeón de la UEFA espera en la final al ganador de la Challenger. El europeo no juega ninguna ronda previa.
+**Orden de 2024 (no universal; ver corrección de 2025 abajo).** Seis campeones: UEFA, CONMEBOL, CONCACAF, CAF, AFC y OFC. El camino es asimétrico: AFC contra OFC (play-off), su ganador contra CAF (Copa Africano-Asiático-Pacífico); CONMEBOL contra CONCACAF (Derby de las Américas); los dos ganadores juegan la Challenger Cup; y el campeón de la UEFA espera en la final al ganador de la Challenger. El europeo no juega ninguna ronda previa.
 
 **Lo que ya está bien: Liga Máster.** Las cinco etapas son cinco regulaciones encadenadas por campeones:
 
@@ -765,7 +765,7 @@ La 1 respeta el formato; la 2 es más rápida pero el dibujo no es el real.
 
 Una plantilla nueva **no aumenta la capacidad de ronda**: el tope sigue siendo 16 cruces por registro de ronda. Para 92 o 128 sigue haciendo falta el motor kcup con varios tipos de ronda.
 
-**Límites medidos de un cuadro viable.**
+**Estimación inicial de un cuadro viable (correcciones al final).**
 
 | Clubes | Cruces en la ronda 1 | Tipos de ronda (16 cruces cada uno) | Dónde se puede ver |
 |---:|---:|---:|---|
@@ -779,8 +779,31 @@ Topes duros:
 
 - **16 cruces por registro de ronda** (cmp +0x204, 0x10). Cuatro tipos por ronda en el motor kcup dan 64 cruces.
 - **8 cruces por página** en el listado y **8 por columna** en el árbol.
-- **8 páginas** en el widget de tabla (64 filas).
+- **8 páginas** necesarias para 64 cruces; no se ha probado un tope de ocho páginas.
 - **102 clubes por regulación** (+0x170..+0x308) y 48 en la fila de elegidos (0x140adf660): 128 exige dos regulaciones de 64.
 - **Más de 128** en una copa no cabe: la ronda 1 pediría más de 64 cruces; haría falta una ronda preliminar en otra regulación.
 
-Escala recomendada: listado hasta 16 cruces (32 clubes) y árbol desde 8 cruces (16 clubes). Así 64, 92 y 128 se ven sin tocar la interfaz.
+Escala recomendada: listado hasta 16 cruces (32 clubes) y árbol desde 8 cruces (16 clubes). La previsualización requiere adaptar la interfaz; el listado de resultados no se conecta solo.
+
+### 2026-12-11 · CupSelect instalado y calendario FIFA en prueba
+
+**Sustituye el diseño de las 233 filas.** En FL27 el pintor 0x140c6c590 conserva self en r14 e índice en r15d. En 0x140c6c770 se construye la cadena del rótulo. fl26cupfolders.h usa una fila real por rama y cambia el texto sólo durante ese pintado. No ejecutar el prototipo fl27_cup_folder_rows.py --apply: no se necesita y su escritura binaria no está validada. Sin altas en Competition ni CompetitionRegulation.
+
+- Init 0x140b1c990; vtable 0x142692c40 +0x188 (Decide) y +0x190 (Cancel). Índice 0x140e3d140. La hoja delega al Decide original; en raíz Cancel sale. Al cambiar de nivel se reconstruyen filas +0x90 y detalles +0xb8 (12 bytes por elemento), se repintan con 0x140c6bc30, se actualiza el tamaño con 0x140e41fe0 y se pide el detalle inicial. Falta verificar foco, desplazamiento, emblemas y retorno en pantalla.
+- Catálogo instalado: 812 Nacional, 201 Selecciones, 37 Clubes. Las 1050 entradas más la nativa personalizada 37 (Selecciones / Global / Mayores). Solo se muestran ramas con contenido. Revisión de fases sudamericanas, BetPlay, ASEAN, CONIFA y etapas FIFA. Las asociaciones por intervalos de cid corresponden a esta edición. Si se retira fl26cupfolders.txt o no coincide con el catálogo, vuelve el listado plano al abrir el menú.
+- Verificación: test_cupfolders.c recorre y vuelve, 1051 hojas únicas. Arranque: fl26cup.log «folders: hooks=1». No equivale a confirmación visual. Respaldo: D:/FL27-backups/cupfolders-1797044307597.
+
+**Calendario.** En los intentos anteriores se eligió AF Elbasani (77932), fuera de los campos reales. Mundial: 32 fichas, una marcada, cero partidos en el escaneo. Intercontinental: seis fichas, una marcada, cuatro partidos totales. fl26cupdiag.log de las 21:42:54: ids 0/1 día 349, 4/5 día 352. Concuerda con las fechas nativas: 0x14157f86f añade seis registros desde 0x14298dea0 (348/349, 351/352, 351/352), no usa el salto que corrige la FA Cup.
+
+- El despacho 0x1413ac170 consulta 0x1414bc860, exige bit 8 de +0x304 y ramifica por +0x84. En START se activa ese bit en las ocho réplicas del Mundial solo con 32 clubes distintos y padre 33790. También se fecha la maestra en la colocación (184/187/190). No se ha probado que el bit estuviera apagado: el log FIFA imprime el valor anterior. Buscar 48 partidos de grupo y tres del usuario, luego octavos 748. Swiss ya reconoce las réplicas en ccup_of: no añadir a ciegas fechas globales de la Libertadores que afectarían a LM.
+- En 0x1413ac269 se omite el constructor KO nativo de la 1 solo en Modo Copa con seis altas válidas y el export de Swiss disponible. Se conservan los handles verificados. El tick de Swiss debe crear cinco cruces en 62/69/69/76/83; PSG (114) en la final. Buscar FIFA: calendar y FIFA: reg 1 reserved. La carga del hook (status=0) no prueba que el calendario progrese. Diagnóstico auxiliar fl26cupdiag: 6/9 sondas.
+- [FIFA 2025](https://fifa.com/en/tournaments/mens/intercontinentalcup/2025/articles/intercontinental-cup-dates-venues-confirmed): Pyramids–Auckland, ganador contra Al Ahli; Flamengo–Cruz Azul; Challenger y final ante PSG. Los datos actuales de Modo Copa son Al Ahli–Auckland, luego Pyramids. Para reproducir 2025 en una sola copa, ordenar las seis plazas 77109,73255,1349,1248,1265,114; ajustar también 2361 y 2418 en el generador. En LM intercambiar las fuentes AFC y CAF según edición. Un equipo externo sustituye al primero. Probar con PSG o Flamengo para no alterar el cuadro.
+
+### 2026-12-11 · Qué hay que cambiar para pintar las copas grandes
+
+**Corrección:** 23/23 no cambia por sí sola la vista. like_screen resuelve 272 → 23 → 46 → cid 36. El salto tras Select Team, la previa y los resultados son tres pasos diferentes. Para seis clubes asimétricos, representar cinco filas con dependencias (ganador 1, ganador 2, etc.) y reservar la última para UEFA; no encajar a la fuerza seis clubes en un árbol simétrico ni iniciar cinco partidas.
+
+1. Previa CompeKnockout: 0x140b33540..578 recorre self+0x94; 0x140b33558 pide cada elegido a 0x140adf660 y 0x140b33567 lo añade a +0xc0. El límite de 48 no desaparece escalando el dibujo. Preparar una lista de ids antes de ASSIGN, congelar sorteo y exentos, y reutilizarla al crear las fichas. No consultar kcpg_build antes de que existan partidos.
+2. Resultados: 0x140af8ac8 lee la ronda; 0x140af8af0 compara con 16 y usa slots de 32 bytes. 0x140af8e4c corta cada **8 filas**, no demuestra un máximo de 8 páginas. kcpg_break separa rondas. kc_menu manda sus dos entradas a playoff: todavía no hay transición automática a árbol.
+3. Páginas por ronda, a ocho cruces: 64 → 32/16 (4+2); 92 → 28/32/16 (4+4+2), 36 exentos; 128 → 64/32/16 (8+4+2). Separar por ronda y reutilizar los controles. Desde 16 clubes, alimentar el árbol con 8/4/2/1 cruces. kcup_cup_rounds hoy rechaza menos de 65: para 64 empezar en r=2 sin exigir ganadores de r=1. Para 128 faltan las dos altas de 64 (102 por registro). En la FA Cup de 44, 12 cruces y 20 exentos sería una reducción a 32, no una medición del formato instalado; mantener su ruta funcional.
+4. Prueba pendiente: primera y última página, volver sin resorteo, ningún duplicado, usuario y exentos correctos y paso a octavos. No se ha activado una interfaz experimental de cruces.
