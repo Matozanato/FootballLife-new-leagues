@@ -385,6 +385,7 @@ leagues' European places. on() makes it the live world: the one active _FL26
 cpk.root in sider.ini (siderroot.py) and the world file copied to modules\. check() reads
 sider.log after a start and says, module by module, whether the world file was taken.
 """
+import importlib
 import bigjson
 import newlife_catalog as Catalog
 import newlife_runtime as NewLifeRuntime
@@ -418,6 +419,10 @@ CLUBS_MIN, CLUBS_MAX, LEGS_MAX = 10, 32, 4
 # FL 2027 (use_game) takes leagues of 8 too (mato 07.11.2026: Turkmenistan's Ýokary Liga is eight
 # clubs meeting four times, 28 rounds); FL26 keeps 10 (bug fixes only there)
 CLUBS_MIN_FL26, CLUBS_MIN_FL27 = 10, 8
+# the zones a regional pyramid moves clubs between ("mover": "regional", fl26join) may be smaller: the Argentine
+# Regional's zones of 2 to 4 clubs (23.11.2026, played whole through 2026-2028 in FL 2027); split again in even
+# parts every New Year (the world file's rzones line)
+CLUBS_MIN_ZONE = 2
 ROUNDS_MAX = 54
 # "others": the game's groups of clubs in no league, by the nibble at T_POOL of a club's record
 # (Team.bin: 1 Classic Teams, 2 Other European, 3 Other Asia-Oceania, 6 Other Latin American,
@@ -806,6 +811,9 @@ LIBQ_ROOM = 6                             # Libertadores qualifying: 8 places, f
 # F3: the game's native Libertadores qualifying regulation 8 -> 4 winners.
 LIBQ_NAME, LIBQ_CODE = "Pre-Libertadores", "FL_LIBQ"
 GAME_LIBERTADORES = 5          # the game's Copa Libertadores (Competition.bin): its emblem is emb_0005
+# The real calendar (CONMEBOL 2026 base dates, Wednesdays): F1 4/11 Feb, F2 18/25 Feb, the native F3
+# 4/11 Mar (fl26swiss moves reg 8/9/10 to the real days in a modern CONMEBOL world). F2 is filled
+# the day after F1's second leg.
 LIBQ_P1 = {"fill": 2, "days": [6, 13]}
 # B227 (antonimus, 24.10.): phase 2 was on 20 and 27, two of the days the exe ships for Copa Chile and
 # Copa do Brasil (16 20 23 27 31 37 44 ..., cupdays_lines), so a Chilean club in it had both on one day.
@@ -1151,6 +1159,7 @@ def id_mask_clash(have):
     """the ids of the new-club block whose id & ID_MASK is a game club's: a new club never gets one"""
     seen = {t & ID_MASK for t in have}
     return {t for t in range(max(have) + 1 if have else 1, CLUB_ID_MAX + 1) if t & ID_MASK in seen}
+COUNTRY_RULES = ("argentina", "peru", "uruguai", "paraguai", "venezuela", "bolivia", "colombia", "equador", "chile", "conmebol")   # a recipe's "country_rules": a country's own rules (tools/<name>)
 # These are Studio catalog keys. Only allocated world IDs reach game tables.
 NEWLIFE_TEAMS = Catalog.CLUBS
 
@@ -1681,7 +1690,7 @@ def has_edits(r):
                 or r.get("uecl_name") or r.get("uecl_logo") or r.get("caf_super_cup_logo")
                 or r.get("samerica_super_cup_logo") or r.get("samerica_super_cup_first")
                 or r.get("saudi_august") or r.get("game_seasons") or r.get("editable_kits") or r.get("squad") or r.get("country_order")
-                or r.get("conmebol") or r.get("continental_emblems") or r.get("confederation_logos")) or "concacaf" in r \
+                or r.get("country_rules") or r.get("conmebol") or r.get("continental_emblems") or r.get("confederation_logos")) or "concacaf" in r \
         or league_navigation(r) == "classic" \
         or r.get("uecl") is False or r.get("caf_super_cup") is False or r.get("samerica_super_cup") is False
 
@@ -1839,6 +1848,7 @@ RECIPE_SETTINGS = ("game_europe", "uefa_seed", "uefa_rank", "uefa_off", "uefa_su
                    "id_not_lineages", "id_ledger",   # id_ledger: absolute (idledger.absolute_ledger), review 3
                    "id_tables",       # the zip of the version shared last, for its rows (rowkeep.prev_rows)
                    "notice",          # the author's words for whoever installs the world's zip (export: NOTICE.txt)
+                   "country_rules",
                    "club_world_cup")   # International > Club World Cup of 32 (cwc_config)
 
 
@@ -2172,6 +2182,9 @@ def recipe_from_plan(pl, base):
             r["club_order"] = list(L["club_order"])
         if L.get("real_calendar") is not None:          # false (the old calendar) counts too
             r["real_calendar"] = copy.deepcopy(L["real_calendar"])
+        for key in ("group_of", "group_label", "level"):
+            if L.get(key) is not None:
+                r[key] = L[key]
         gc = []
         for at, e in sorted((L.get("game_clubs") or {}).items(), key=lambda x: int(x[0])):
             g = {"at": int(at), "id": e["id"]}
@@ -3446,13 +3459,13 @@ def prev_swaps(prev):
 
 
 # GitHub #98: groups of one division. fl26chain.c takes at most this many sets, leagues a side
-MAX_GSETS, MAX_GSIDE = 64, 32
+MAX_GSETS, MAX_GSIDE = 64, 96   # lab 20/11/2026: 32 -> 96 (fl26chain MAX_GSIDE), the Argentine Regional's 70 zones
 
 
 def below_of(out, rid):
     """the league of the recipe linked below league `rid`: of a set of groups (group_sets) the one
     the game links, else the first one under it, else None"""
-    under = [q for q in out if q["above"] == rid]
+    under = [q for q in out if q["above"] == rid and not q.get("sibling")]
     return next((q for q in under if q.get("link", True)), under[0] if under else None)
 
 
@@ -3466,7 +3479,7 @@ def group_sets(out, regrow, base, errs, names):
     linked to its league above in the tables (p["link"]): the game follows one link down from a
     league (+0x7e) and one up (+0x7c), and with three groups linked to Serie B it put the same
     relegated clubs into all three and lost the promoted ones. Problems go to errs."""
-    lows = [p for p in out if p["above"]]
+    lows = [p for p in out if p["above"] and not p.get("sibling")]
     up = {}
 
     def find(x):
@@ -3500,6 +3513,14 @@ def group_sets(out, regrow, base, errs, names):
         for p in D:
             p["link"] = True
         if len(U) == 1 and len(D) == 1:
+            continue
+        # lab 21/11/2026 (Argentina): a division moved by fl26join's regional pyramid mover (the world file's
+        # `jline fl26_join_regional` line, "mover": "regional" on each of its leagues) is no set of fl26chain's:
+        # the mover places every club at New Year (zones by region, relegation by filiation, play-offs' results).
+        # The game still follows one link down from a league: the first group keeps it, as in a set
+        if all(q.get("mover") == "regional" for q in D):
+            for q in D[1:]:
+                q["link"] = False
             continue
         what = "%s (groups under %s)" % (", ".join(p["name"] for p in D), ", ".join(label(r) for r in U))
         bad = []
@@ -4266,14 +4287,14 @@ def plan(recipe, base, prev=None):
         name = names[i]
         try:
             n, legs = int(L.get("clubs", 0)), int(L.get("legs", 2))
-            if not CLUBS_MIN <= n <= CLUBS_MAX:
-                raise BuildError("%s: %d clubs -- a league has %d..%d" % (name, n, CLUBS_MIN, CLUBS_MAX))
+            if not clubs_min(L) <= n <= CLUBS_MAX:
+                raise BuildError("%s: %d clubs -- a league has %d..%d" % (name, n, clubs_min(L), CLUBS_MAX))
             if not 1 <= legs <= LEGS_MAX:
                 raise BuildError("%s: clubs meet 1..%d times, not %d" % (name, LEGS_MAX, legs))
             if rounds_of(n) * legs > ROUNDS_MAX:
                 raise BuildError("%s: %d clubs meeting %d times play %d rounds -- a league plays %d at most "
                                  "(%d clubs meet %d times at most)"
-                                 % (name, n, legs, rounds_of(n) * legs, ROUNDS_MAX, n, max_legs(n)))
+                                 % (name, n, legs, rounds_of(n) * legs, ROUNDS_MAX, n, max_legs(n, clubs_min(L))))
             fid = mkflags.by_name(cty, L.get("country", ""))
             if fid is None:
                 raise BuildError("%s: no country called %r in Country.bin" % (name, L.get("country")))
@@ -4293,6 +4314,7 @@ def plan(recipe, base, prev=None):
                  "club_formations": [str(x or "").strip() for x in (L.get("club_formations") or [])],
                  "club_ids": [int(x) if str(x or "").strip().isdigit() else None
                               for x in (L.get("club_ids") or [])][:n],     # ids of the recipe's own
+                 "level": level_of(L, name),
                  "club_kits": list(L.get("club_kits") or []),     # shirt words (shieldcrest) for crests
                  "club_away_kits": list(L.get("club_away_kits") or []),   # and for picking kits (mkkits)
                  "club_third_kits": list(L.get("club_third_kits") or []),   # a third kit of the recipe's own
@@ -4301,6 +4323,7 @@ def plan(recipe, base, prev=None):
                  "scoreboard": L.get("scoreboard") or None,           # Scoreboard Server one (lbservers)
                  "exchange": int(3 if L.get("exchange") is None else L["exchange"]),   # null in an old package
                  "relegate": None if L.get("relegate") in (None, "") else int(L["relegate"]),   # group_sets
+                 "mover": L.get("mover") or None,   # lab 21/11/2026: "regional" -- fl26join moves it (group_sets)
                  "zone_clubs": list(L.get("zone_clubs") or []),   # clubs above that go down into this group
                  # 16.11.2026: clubs of this group that may make room for one of its region (zone_border_problems)
                  "zone_border": copy.deepcopy(L.get("zone_border") or []),
@@ -4407,6 +4430,13 @@ def plan(recipe, base, prev=None):
                     raise BuildError("%s: division %d -- the rank field stops at 7" % (name, p["tier"]))
             else:
                 key = fid
+                # 30/11/2026: an exhibition league of a country whose leagues all hang below a league of the game (Argentina: the
+                # Liga Profesional, region 17) takes that region -- a region of its own (35) made Argentina's competitions show the
+                # exhibition leagues only (the Ligas Santafesinas)
+                if p["exhibition"] and key not in country_region:
+                    kin = next((q["region"] for q in out if q.get("country") == fid and q.get("region") is not None), None)
+                    if kin is not None:
+                        country_region[key] = kin
                 if key not in country_region:
                     reg = next((r for r in range(REGION_FIRST, REGION_LAST + 1) if r not in used_region), None)
                     if reg is None:
@@ -4620,6 +4650,16 @@ def plan(recipe, base, prev=None):
                 failed.add(name.lower())
                 continue
             p["ceremony"] = True
+        if L.get("group_label"):
+            p["group_label"] = str(L["group_label"])
+        if L.get("group_of"):
+            host = by_name.get(str(L["group_of"]).strip().lower())
+            if not host:
+                raise BuildError("%s: group_of requires a preceding host league" % name)
+            p["group_of"] = host["name"]
+            if p["above"] and p["above"] == host.get("above"):
+                p["sibling"] = True
+                p["link"] = False
         by_name[name.lower()] = p
         out.append(p)
     share_slots(out)
@@ -4661,7 +4701,7 @@ def plan(recipe, base, prev=None):
             _problem(errs, names, "%s: a country playing February to December cannot have %s yet -- take it off"
                              % (p["name"], ", ".join(bad)))
     for p in out:
-        below = [q for q in out if q["above"] == p["rid"]]
+        below = [q for q in out if q["above"] == p["rid"] and not q.get("sibling")]
         if below and p["exhibition"]:
             _problem(errs, names, "%s: an exhibition league has no league below it (%s)" % (p["name"], below[0]["name"]))
     # GitHub #98: several leagues under one are groups of one division, moved as one set
@@ -5016,6 +5056,17 @@ def newlife_of(L):
     out = {"clubs": [int(i) if str(i or "").strip().isdigit() else None for i in nl.get("clubs") or []]}
     out.update({k: copy.deepcopy(v) for k, v in nl.items() if k != "clubs"})
     return out
+
+
+def level_of(L, name):
+    """a league's "level" (14/11/2026, from fork-unificado): the overall its placeholder squads are
+    brought to (lbplayers.fill_tiers), None for its division's (TIER_LEVEL)"""
+    v = L.get("level")
+    if v in (None, ""):
+        return None
+    if not str(v).strip().isdigit() or not 40 <= int(v) <= 90:
+        raise BuildError("%s: level %r -- an overall of 40..90" % (name, v))
+    return int(v)
 
 
 def others_plan(groups, base, cty, pins=None):
@@ -5451,7 +5502,7 @@ def trophy_cup(p, out):
     tiers, q = [], p
     while q and len(tiers) < 2:
         tiers.append((q["rid"], q["clubs"]))
-        q = next((b for b in out if b["above"] == q["rid"]), None)
+        q = next((b for b in out if b["above"] == q["rid"] and not b.get("sibling")), None)
     field, opts = league_ko_cup(tiers)
     if field is None:
         raise BuildError("%s has %d clubs, a third cup needs %d" % (p["name"], p["clubs"], LEAGUE_KO_SIZES[0]))
@@ -6352,9 +6403,16 @@ def rounds_of(clubs):
     return clubs if clubs % 2 else clubs - 1
 
 
-def max_legs(clubs):
+def clubs_min(L):
+    """the fewest clubs a league of the recipe may have: CLUBS_MIN, or CLUBS_MIN_ZONE for a zone of a regional pyramid"""
+    if (L or {}).get("group_of") or (L or {}).get("group_label"):
+        return 4
+    return CLUBS_MIN_ZONE if (L or {}).get("mover") == "regional" else CLUBS_MIN
+
+
+def max_legs(clubs, lo=None):
     """how many times `clubs` clubs can meet in a league (ROUNDS_MAX); 0 past CLUBS_MAX"""
-    if not CLUBS_MIN <= clubs <= CLUBS_MAX:
+    if not (CLUBS_MIN if lo is None else lo) <= clubs <= CLUBS_MAX:
         return 0
     return min(LEGS_MAX, ROUNDS_MAX // rounds_of(clubs))
 
@@ -6507,6 +6565,25 @@ def playoff_cups(p):
                     "knockout": {"like": PLAYOFF_FINAL_SHAPE}, "case": True,
                     "opts": {"fill": 0, "national": 1, "days": days, "kolike": PLAYOFF_FINAL_DATES,
                              "src": [c["code"] for c in out]}})
+    return out
+
+
+def lphase_lines(pl):
+    """lab 17/11/2026: `lphase <host league> <phase reg> <text>` -- a league's phase played in a competition of
+    its own, shown as an item of the league's Competition Info menu and left out of the country's list
+    (fl26swiss): a league marked "group_of" another (text 3, "Grupo B" -- the host's own table item reads
+    "Grupo A"; L1/R1 go through the groups). Other phase lines (a knockout: text 2; a set of leagues behind one
+    item: text 4) come from a country's own script (Brazil's: docs/developers/fork/brasil-serie-c-d.md)"""
+    out = []
+    by_name = {L["name"]: L["rid"] for L in pl.get("leagues") or []}
+    for L in pl.get("leagues") or []:
+        g = L.get("group_of")
+        if g and g in by_name:
+            out.append("lphase %d %d 3" % (by_name[g], L["rid"]))
+    # lab 17/11/2026: an item's own name (fl26_swiss_lphase_name) -- a group's, and its host's table item
+    for L in pl.get("leagues") or []:
+        if L.get("group_label"):
+            out.append("lpname %d %s" % (L["rid"], L["group_label"]))
     return out
 
 
@@ -8500,6 +8577,14 @@ def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=
     # mapped to a region. No Country.bin: every filler gets a name from the world pool.
     nation_region = fillernames.country_regions(base)
     log("  squads: filling them (a big world takes some minutes)")   # 0.2.4: the window says where Build is
+    if "conmebol" in ((pl.get("settings") or {}).get("country_rules") or []):
+        # 28.11.2026 (tools/conmebol/squads.py): the collector's real squads and made-up ones for the new clubs that have none, before the placeholders
+        try:
+            from conmebol import squads as _cm_squads
+            clubs["players"] = pl["players"] = pl.get("players") or {}
+            _cm_squads.fill(clubs, base, log)
+        except ImportError as e:
+            log("  conmebol squads not made (%s)" % e)
     try:
         filled = dict(clubs, players=lbplayers.fill_newlife(clubs, base, log))   # the plan kept as it was
         filled["players"] = lbplayers.fill_tiers(filled, base, log)
@@ -8888,7 +8973,7 @@ def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=
     fl26world.write_world(os.path.join(tmp, MARK), pl["world"], leagues, split_lines, uefa, uecl,
                           splitdays_lines(pl) + contorder_lines(pl) + firstabroad_lines(pl) + ccups + tmap_lines(pl) + cine_lines(pl, game, log) + dates_lines(pl, db)
                           + gsuper_lines(pl) + season_lines(pl, db) + july_lines(pl, base)
-                          + rcal_lines(pl, base, confed) + cupdays_lines(pl, base, db, log) + first_lines(pl)
+                          + rcal_lines(pl, base, confed) + lphase_lines(pl) + cupdays_lines(pl, base, db, log) + first_lines(pl)
                           + order_lines(pl, base, confed) + seasonsum_lines(pl) + classic_lines(pl)
                           + kickorder_lines(pl, base, confed) + confgroups_lines(pl, base, confed)
                           + (["nopool " + " ".join(str(t) for t in nopool)] if nopool else []) + newfaces
@@ -8954,6 +9039,13 @@ def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=
             pl["rows_kept"] = dict(keep_rows(db, layout, set(game_row) | set(old["clubs"]), ledger.get("version"), log),
                                    of={k: ledger.get(k) for k in ("version", "number", "lineage", "digest")})
     pl.pop("id_ledger", None)             # a path of this PC: not in the world
+    # 23.11.2026: a country's own rules, on the tables and the world file just written (tools/argentina: the
+    # Argentine pyramid's knockouts, phases and New Year mover, its cups, Competition Info's and Select Team's levels)
+    for rules in (pl.get("settings") or {}).get("country_rules") or []:
+        if rules in COUNTRY_RULES:   # tools/<rules>/__init__.py: apply(pl, root, base, log)
+            importlib.import_module(rules).apply(pl, tmp, base, log)
+        else:
+            raise BuildError("country_rules: %r -- the rules known are %s" % (rules, ", ".join(COUNTRY_RULES)))
     pl.pop("prev_club_keys", None), pl.pop("id_spent", None)
     # 27.11.2026: without indent, json's C encoder writes it (the Python one took 36 s of the GigaPack's)
     with open(os.path.join(tmp, "leaguebuilder-plan.json"), "w", encoding="utf-8") as f:
@@ -8963,6 +9055,14 @@ def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=
     gone = set()                          # pictures whose source is not on this PC (have_picture)
     known = {}                            # the pictures copied from the last Build (drawn_before)
     pictures(pl, tmp, base, log, game, gone, out if os.path.isdir(out) else None, known)
+    try:                                  # 02/12/2026: the country rules' real emblems over the drawn ones (argentina/emblems.replay)
+        from argentina import emblems as _emb
+        _emb.replay(tmp, log)
+    except ImportError:
+        pass
+    if "conmebol" in ((pl.get("settings") or {}).get("country_rules") or []):   # 04/12/2026: the real club crests last --
+        from conmebol import crests as _crests                                   # pictures() drew 3197 placeholders over the 1011 found (v25)
+        _crests.apply(pl, tmp, base, log)
     lap("pictures and kits")
     region_modules(pl, tmp, game, log)
     mp_column(tmp, game, log)
@@ -9177,6 +9277,14 @@ def _code_stamp():
         if f.endswith(".py"):
             with open(os.path.join(here, f), "rb") as fh:
                 h.update(f.encode() + fh.read())
+    # 30/11/2026: the country rules too (tools/<country>/*.py, COUNTRY_RULES): a change in one of them was taken for "only pictures
+    # changed" and the Build left the world as it was
+    for d in COUNTRY_RULES:
+        sub = os.path.join(here, d)
+        for f in sorted(os.listdir(sub)) if os.path.isdir(sub) else []:
+            if f.endswith(".py"):
+                with open(os.path.join(sub, f), "rb") as fh:
+                    h.update((d + "/" + f).encode() + fh.read())
     return h.hexdigest()
 
 
@@ -10009,6 +10117,7 @@ def sudamericana_playoffs(pl, root, db, log=print):
         raise BuildError("Sudamericana play-off: %s" % e)
 
     spo = plan_conmebol_days(pl)["sudamericana_playoff"]
+    pl["spo_cid"] = cid                  # pictures(): the Sudamericana's emblem for it
     entry = []
     for k in range(8):
         entry += [(LIB_GROUPS + 1024 * (8 - k), 3),

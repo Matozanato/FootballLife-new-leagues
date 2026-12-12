@@ -890,3 +890,34 @@ Nacional y las seis semillas. Respaldo D:/FL27-backups/ic-debut-20261212-055547.
 Tras reiniciar con FL 2027 start.exe y abrir una Copa nueva, comprobar
 `Intercontinental: user ... debut stage ... ready=1` en fl26cupmode.log y
 `Intercontinental simulated stage` en Sider. Pendiente validar la agenda en vivo.
+
+### 2026-12-12 — Porte Nissin y Select Team
+
+Origen: Carabao 9ba3304b (ya en la beta), Brasil 11916e0e y CONMEBOL
+87133d0e. Se integran las reglas de construcción de nueve países, los lectores
+sline/xline/jline, las tablas y eliminatorias y el motor de Série C y D.
+Los calendarios de la Sudamericana y Libertadores usan los valores de esta beta.
+El motor kcup tiene prioridad frente a la segunda definición tcup de la 272.
+En Modo Copa se mantiene la lista de ASSIGN al pasar a START. La prueba
+test_cupmode.py admite --swiss <dll> para ejecutar el alta de los 92 clubes
+con la rutina de FL27 desde una fila vacía de tipo 1.
+
+La instalación tiene 228 definiciones tcup: 227 más la 272 que toma kcup,
+237 grupos, 46 fases de grupos y 40 multifase. La Copa do Brasil de ese
+mundo tiene 106 plazas previas y 20 directas, no 128. Las líneas xline
+de Série C/D requieren una receta que reserve sus regulaciones. No usar
+los números de ejemplo del documento brasileño: están ocupados.
+
+El jline regional instalado declara 884 registros y consume todo el vector
+sin las otras cuatro secciones. El lector ahora rechaza el vector incompleto.
+La reproducción aislada desde el plan anterior dio 307 ligas, 2375 destinos,
+125 mapas, 55 reglas y 14 reservas. Faltan conciliar el mapa real de slots,
+el cambio de clubes de Colombia y los ids de Paraguay antes de activar esos
+intercambios. No copiar el mundo de ensayo sobre el instalado.
+
+Select Team: en la instalación con el marcador fl27-acle-slot70-off se filtran
+las filas sin grupo al construir la raíz de ambos lados. Se usan las etiquetas
+de las selecciones y de las ligas del mundo. Granada Sub-20: slot 2860,
+CONCACAF, país 117. Prueba de filas al principio y al final y selección duplicada.
+Respaldo select-internal-20261212-104158. Pendiente comprobación visual tras
+reiniciar FL27, así como avance de las copas y cierre de temporada en LM.

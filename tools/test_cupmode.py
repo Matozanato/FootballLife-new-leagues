@@ -344,7 +344,7 @@ def assign_final(reg=7, slots=2, mode=7, picks=(rival, elbasani), user=elbasani)
     struct.pack_into("<I", session, 0x78, 7)
     struct.pack_into("<H", record, 0, reg)
     struct.pack_into("<H", record, 0x76, 0xFFFF)
-    struct.pack_into("<I", record, 0x84, 1 if reg in (126,533) else 3)
+    struct.pack_into("<I", record, 0x84, 1 if reg in (126,533,272) else 3)
     struct.pack_into("<H", record, 0x30A, 0xC000 | slots)
     struct.pack_into("<48I", record, 0x170, rival, elbasani, *([0xFFFFFFFF] * 46))
     ctypes.memset(ctypes.addressof(world) + setup_offset, 0xFF, 0x1A00)
@@ -380,8 +380,14 @@ assert assign_final()[:2] == (0xC000, [])
     "".join(f"{77990+code} {code}\n" for code in range(2,8)), encoding="ascii"
 )
 big_fixture = (tmp / "fl26cupbig.txt").read_text()
+test_kcup = "--swiss" in sys.argv
+if test_kcup:
+    swiss = ctypes.CDLL(str(Path(sys.argv[sys.argv.index("--swiss")+1]).resolve()))
+    args = [272,17,32,27,3,79,365,366,213,220,231,258,293,349,6,66,216,223,238,265,300,356,13,73]
+    assert swiss.fl26_swiss_kcup((ctypes.c_uint16*len(args))(*args),len(args))==1
+extra_big = "".join("big 272 %d %s\n" % (lg," ".join(map(str, range(start,start+24)))) for lg,start in [(365,45),(366,69)]) if test_kcup else ""
 (tmp / "fl26cupbig.txt").write_text(
-    "big 272 17 " + " ".join(map(str, range(1, 21))) + "\nbig 272 79 " + " ".join(map(str, range(21, 45))) + "\n",
+    "big 272 17 " + " ".join(map(str, range(1, 21))) + "\nbig 272 79 " + " ".join(map(str, range(21, 45))) + "\n" + extra_big,
     encoding="ascii",
 )
 mod.fl26_cupmode_draw_at.argtypes = [ctypes.c_uint64, ctypes.c_char_p]
@@ -427,6 +433,11 @@ for reg,n in [(126,36),(533,8)]:
     field = [(3000+i)<<14 for i in range(n)]
     assert assign_final(reg,0,picks=(),user=field[-1])[:2] == (0xC000+n,field), (reg,submitted)
 print("BetPlay: 36 and 8 clubs from empty type 1 rows OK")
+if test_kcup:
+    slots, clubs, handles = assign_final(272,0,picks=(),user=elbasani)
+    assert slots==0xC05C and len(clubs)==92 and len({x>>14 for x in clubs})==92, (slots,len(clubs))
+    assert clubs[0]>>14==elbasani>>14 and handles[0]&0x3fff==12
+    print("Carabao: ASSIGN 92 clubs from empty type 1 OK")
 six = [i << 14 for i in (77109, 73255, 1349, 1248, 1265, 114)]
 assert assign_final(1, 6, picks=six[::-1], user=six[4])[:2] == (0xC006, six)
 mod.fl26_cupmode_ic_place.restype = ctypes.c_int

@@ -692,10 +692,12 @@ static int big_has(unsigned reg);
 static int big_fill(unsigned char* session, const cup_t* c, int i, uint32_t empty);
 static int kcup_takes(unsigned reg);
 
+static unsigned g_big_pending;
 static void on_assign(unsigned char* session)
 {
   if (!cup_mode()) return;
   uint32_t empty = *(uint32_t*)(g_base + EMPTY_RVA) & 0xffffc000u;
+  g_big_pending=0;
   for (int i = 0; i < g_ncups; i++) {
     unsigned char* m = find_reg(session, g_cups[i].master);
     g_nheld[i] = 0;
@@ -710,7 +712,7 @@ static void on_assign(unsigned char* session)
        registration loop reads the regulation -- filling it at START was too late, the loop had run
        and no team record existed (0 of 92 found). */
     if (cup_mode() && big_has(g_cups[i].master) && kcup_takes(g_cups[i].master)) {
-      big_fill(session, &g_cups[i], i, empty);
+      if (big_fill(session, &g_cups[i], i, empty)) g_big_pending=g_cups[i].master;
       continue;
     }
     if (g_cups[i].cid == 8 || g_cups[i].cid == 35 || g_cups[i].cid == 36 || g_cups[i].cid == 3161) {
@@ -1046,7 +1048,7 @@ static uint32_t* bracket_pick(unsigned char* setup, uint32_t* out, const uint16_
 static uint32_t* assign_pick(unsigned char* setup, uint32_t* out, const uint16_t* reg, const unsigned* pos)
 {
   typedef uint32_t* (*pick_fn)(unsigned char*, uint32_t*, const uint16_t*, const unsigned*);
-  if (cup_mode() && big_has(*reg) && *pos < (unsigned)g_big_n) { *out = g_big_h[*pos]; return out; }
+  if (cup_mode() && g_big_pending==*reg && *pos < (unsigned)g_big_n) { *out = g_big_h[*pos]; return out; }
   return ((pick_fn)(g_base + 0xadf660u))(setup, out, reg, pos);
 }
 static int put_call(uint32_t rva, const unsigned char* want, void* target);
@@ -1068,6 +1070,10 @@ static int put_assign_pick(void* target)
 static void reset_draw_slots(unsigned char* reg, unsigned count)
 {
   unsigned id=*(uint16_t*)reg;
+  if (!count && id && id==g_big_pending && g_big_n>=65 && g_big_n<=BIG_MAX && cup_mode()) {
+    *(uint32_t*)(reg+0x84)=3;
+    count=(unsigned)g_big_n;
+  }
   unsigned co=(id>=530 && id<=539)?finalist_count(id):co_count(id);
   if (!count && co && cup_mode() && prepare_finalists(*(uint16_t*)reg,co)) {
     *(uint32_t*)(reg+0x84)=3;
@@ -1131,12 +1137,14 @@ static int big_fill(unsigned char* session, const cup_t* c, int i, uint32_t empt
   if (row) for (int k = 0; k < TEAM_MAX; k++) picked[np++] = *(uint32_t*)(row + 4 + 4 * k);
   else for (int k = 0; k < g_nheld[i] && k < TEAM_MAX; k++) picked[np++] = g_held[i][k];
   uint32_t user = cup_user();
-  int n = big_list(g_big_h, g_big_lg, BIG_MAX, b, picked, np, empty, user);
+  int limit=c->master==272 ? 92 : BIG_MAX;
+  int n = big_list(g_big_h, g_big_lg, limit, b, picked, np, empty, user);
+  if (c->master==272 && n!=92) return 0;
   if (n < 2) return 0;
   for (int k = 0; k < n; k++) *(uint32_t*)(r + TEAMS_OFF + 4 * k) = g_big_h[k];
   uint16_t* sl = (uint16_t*)(r + SLOTS_OFF);
   *sl = (uint16_t)((*sl & ~0x7fu) | (unsigned)n);
-  g_big_live = c->master;
+  g_big_live = 0;
   g_big_n = n;
   g_big_user = n && user != 0xffffffffu && (user & 0xffffc000u) != empty && (g_big_h[0] & 0xffffc000u) == (user & 0xffffc000u)
              ? g_big_h[0] : 0;
@@ -1454,12 +1462,6 @@ static void on_teams(unsigned char* session)
     else if (q < sizeof bad - 16) q += (size_t)snprintf(bad + q, sizeof bad - q, " %u@%u", g_big_h[k] >> 14, g_big_h[k] & 0x3fff);
   }
   if (r) {
-    /* the handles ASSIGN's registration loop wrote into the regulation are the season's own */
-    unsigned cnt = *(uint16_t*)(r + SLOTS_OFF) & 0x7f;
-    if (g_big_live != 1 && cnt >= 2 && cnt <= BIG_MAX) {
-      g_big_n = (int)cnt;
-      for (int k = 0; k < g_big_n; k++) g_big_h[k] = *(uint32_t*)(r + TEAMS_OFF + 4 * k);
-    }
     uint16_t* sl = (uint16_t*)(r + SLOTS_OFF);
     *sl = (uint16_t)(*sl & ~0x7fu);
   }
@@ -1563,8 +1565,7 @@ static void on_start(unsigned char* session)
   co_active=0;
   g_ic_ready = 0;
   g_big_live = 0;
-  g_big_n = 0;
-  g_big_user = 0;
+  if (!g_big_pending) { g_big_n=0; g_big_user=0; }
   g_start_user = cup_user();
   g_marked_done = 0;
   g_euro_scanned = 0;
@@ -1606,7 +1607,25 @@ static void on_start(unsigned char* session)
       continue;
     }
     if (groups == 0 && big_has(c->master) && kcup_takes(c->master)) {
-      if (g_big_live != c->master) big_fill(session, c, i, empty);   /* already dealt at ASSIGN */
+      unsigned char* r=find_reg(session,c->master);
+      if (r && g_big_pending==c->master && slots_of(r)==(unsigned)g_big_n) {
+        uint32_t* registered=(uint32_t*)(r+TEAMS_OFF);
+        int k=0;
+        for (;k<g_big_n;k++) {
+          int j=club_at(registered,g_big_n,g_big_h[k]);
+          if (j<0) break;
+          g_big_h[k]=registered[j];
+        }
+        if (k==g_big_n) {
+          g_big_live=c->master;
+          HMODULE sw=GetModuleHandleA("fl26swiss.dll");
+          typedef void (*reset_fn)(unsigned);
+          reset_fn reset=sw?(reset_fn)(void*)GetProcAddress(sw,"fl26_swiss_kcup_start"):NULL;
+          if (reset) reset(g_big_live);
+          if (g_big_user) g_big_user=g_big_h[0];
+        }
+      }
+      g_big_pending=0;
       continue;
     }
     if (groups == 0) {

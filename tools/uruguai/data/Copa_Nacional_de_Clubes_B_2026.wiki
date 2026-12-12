@@ -1,0 +1,2168 @@
+{{actual|deporte|fútbol}}{{Ficha de campeonato|nombre=Copa Nacional de Clubes<br>Divisional B 2026|imagen=|imagen_tamaño=|deporte=fútbol|imagen_pie=|ubicación={{Uruguay}}|edición=10.ª|participantes=52|primero=|segundo=|tercero=|cuarto=|partidos=|goles=|Ascendidos=|Descendidos=|anterior=[[Copa Nacional de Clubes "B" 2025]]|siguiente=[[Copa Nacional de Clubes "B" 2027]]|fecha de inicio=25 de abril de 2026|asociación=[[OFI]]|televisión=|fecha de cierre=septiembre de 2026|defensor del título=}}La '''[[Copa Nacional de Clubes]] "B" 2026''' es el 10° torneo de segunda categoría de clubes del interior de [[Uruguay]], organizado por la [[Organización del Fútbol del Interior]].'''<ref>{{cita web|url=https://www.eltelegrafo.com/2025/10/ofi-tiene-calendario-de-competencias-para-2026/|título=OFI tiene calendario de competencias para 2026|fecha=31 de octubre de 2025|sitio web=}}</ref>'''
+
+== Sistema de disputa ==
+El campeonato constará de tres etapas: fase preliminar, fase de grupos y fase final.
+
+=== Fase preliminar ===
+Los 26 equipos que disputaron esta fase se enfrentaron en 13 llaves eliminatorias en partidos de ida y vuelta, clasificando a la fase de grupos los 13 ganadores de cada llave y el mejor perdedor, totalizando 14 clubes.
+
+=== Fase de grupos ===
+Los 14 clubes provenientes de la fase preliminar se sumaron a los 26 clubes que se clasificaron directamente a esta etapa, totalizando 40 clubes. Los 40 clubes se organizan en 10 grupos de cuatro equipos en partidos de ida y vuelta, clasificando a la siguiente fase de manera directa los ganadores de cada grupo y los dos mejores segundos. Los ocho restantes segundos deberán enfrentarse en 4 llaves a partido único, en el escenario del equipo con la mejor puntuación, donde los ganadores se clasificarán a los octavos de final junto con los doce equipos previamente clasificados.
+
+=== Fase final ===
+Los 16 clubes clasificados se enfrentarán en 8 llaves eliminatorias en partidos de ida y vuelta, clasificando los ganadores de cada llave sucesivamente hasta definir al campeón de la temporada 2026. Además, los cuatro equipos semifinalistas obtendrán el ascenso a la Divisional "A" de la [[Copa Nacional de Clubes]].
+
+== Equipos participantes ==
+{| class="wikitable"
+!Departamento
+!Localidad
+!Equipo
+!Fundación
+|-
+| rowspan="2" |'''{{Bandera|Artigas}} [[Departamento de Artigas|Artigas]]'''
+|[[Baltasar Brum (Artigas)|Baltasar Brum]]
+|[[Club Tabaré del Norte|Tabaré del Norte]]
+|14 de diciembre de 1956
+|-
+|[[Cuareím (Uruguay)|Cuareim]]
+|[[Cuareim Fútbol Club|Cuareim]]
+|15 de junio de 1937
+|-
+| rowspan="8" |{{Bandera|Canelones}} '''[[Departamento de Canelones|Canelones]]'''
+|[[Empalme Olmos]]
+|[[Ferrocarrilero Fútbol Club|Ferrocarrilero]]
+|1° de julio de 1924
+|-
+|[[Estación La Floresta]]
+|[[Club Deportivo La Floresta|La Floresta]]
+|30 de marzo de 1920
+|-
+|[[Juanicó]]
+|[[Club Atlético Juanicó|Juanicó]]
+|12 de octubre de 1923
+|-
+|[[Olmos (Uruguay)|Olmos]]
+|[[Club Social y Deportivo Olmos|Olmos]]
+|1° de noviembre de 1957
+|-
+|[[San Jacinto (Uruguay)|San Jacinto]]
+|[[Club Vida Nueva y Deportivo San Jacinto|Vida Nueva]]
+|9 de agosto de 1983
+|-
+|[[Santa Lucía (Uruguay)|Santa Lucía]]
+|[[Wanderers Atlético Club|Wanderers]]
+|28 de mayo de 1921
+|-
+|[[Tala (Uruguay)|Tala]]
+|[[Club Nacional de Tala|Nacional]]
+|12 de octubre de 1948
+|-
+|[[Villa Don Bosco (Montevideo)|Villa Don Bosco]] (Montevideo)
+|[[Club Social Cultural y Deportivo Juvenil 16|Juvenil 16]]
+|25 de mayo de 1986
+|-
+|{{Bandera|Cerro Largo}} '''[[Departamento de Cerro Largo|Cerro Largo]]'''
+| colspan="3" align="center" |''Sin representación''
+|-
+| rowspan="10" |{{Bandera|Colonia}} '''[[Departamento de Colonia|Colonia]]'''
+| rowspan="2" |[[Cardona (Uruguay)|Cardona]] (Soriano)
+|[[Club Atlético Colón (Cardona)|Colón]]
+|26 de noviembre de 1926
+|-
+|[[Club Nacional de Fútbol (Cardona)|Nacional]]
+|12 de mayo de 1932
+|-
+|[[Colonia del Sacramento]]
+|[[Club Atlético El General|El General]]
+|30 de mayo de 1943
+|-
+|[[Colonia Larrañaga]]
+|[[Larrañaga Fútbol Club|Larrañaga]]
+|28 de octubre de 1926
+|-
+|[[Juan Lacaze]]
+|[[Club Atlético Independiente (Juan Lacaze)|Independiente]]
+|15 de septiembre de 1919
+|-
+|[[La Paz (Colonia)|La Paz]]
+|[[Club Nacional de Fútbol (La Paz)|Nacional]]
+|9 de noviembre de 1926
+|-
+|[[Miguelete (Uruguay)|Miguelete]]
+|[[Uruguayo Fútbol Club (Miguelete)|Uruguayo]]
+|15 de abril de 1928
+|-
+|[[Ombúes de Lavalle]]
+|[[Club Atlético Peñarol (Ombúes de Lavalle)|Peñarol]]
+|29 de mayo de 1930
+|-
+|[[La Horqueta (Uruguay)|Paso de la Horqueta]]
+|[[Horqueta Wanderers Fútbol Club|Horqueta Wanderers]]
+|16 de marzo de 1942
+|-
+|[[Riachuelo (Uruguay)|Riachuelo]]
+|[[Huracán Fútbol Club (Riachuelo)|Huracán]]
+|11 de agosto de 1926
+|-
+|{{Bandera|Durazno}} '''[[Departamento de Durazno|Durazno]]'''
+|[[Santa Bernardina]]
+|[[Club Sportivo Yí|Sportivo Yí]]
+|10 de septiembre de 1950
+|-
+|{{Bandera|Flores}} '''[[Departamento de Flores|Flores]]'''
+|[[Trinidad (Uruguay)|Trinidad]]
+|[[Club Atlético Chacarita (Uruguay)|Chacarita]]
+|5 de mayo de 2004
+|-
+| rowspan="5" |{{Bandera|Florida (Uruguay)}} '''[[Departamento de Florida|Florida]]'''
+| rowspan="2" |[[Florida (Uruguay)|Florida]]
+|[[Club Atlético Candil|Candil]]
+|16 de septiembre de 1956
+|-
+|[[Club Atlético Quilmes (Florida)|Quilmes]]
+|6 de febrero de 1936
+|-
+|[[Mendoza (Uruguay)|Mendoza]]
+|[[Club Atlético Mendoza|Mendoza]]
+|15 de abril de 1926
+|-
+| rowspan="2" |[[Sarandí Grande (Florida)|Sarandí Grande]]
+|[[Club Deportivo Fraternidad|Fraternidad]]
+|21 de marzo de 1971
+|-
+|[[La Kmorra Fútbol Club|La Kmorra]]
+|11 de enero de 2019
+|-
+| rowspan="2" |{{Bandera|Lavalleja}} '''[[Departamento de Lavalleja|Lavalleja]]'''
+|[[José Pedro Varela (Uruguay)|José Pedro Varela]]
+|[[Club Unión Barrio Coya|Unión Barrio Coya]]
+|12 de febrero de 1950
+|-
+|[[Minas]]
+|[[Club Nacional de Fútbol (Minas)|Nacional]]
+|6 de marzo de 1918
+|-
+| rowspan="5" |{{Bandera|Maldonado}} '''[[Departamento de Maldonado|Maldonado]]'''
+|[[Aiguá]]
+|[[Club Atlético La Cuchilla|La Cuchilla]]
+|19 de abril de 1964
+|-
+|[[Maldonado]]
+|[[Club Atlético Fernandino|Atlético Fernandino]]
+|12 de octubre de 1905
+|-
+|[[Piriápolis]]
+|[[Piriápolis Fútbol Club|Piriápolis]]
+|23 de abril de 1924
+|-
+|[[Punta del Este]]
+|[[Centro Cultural y Democrático Punta del Este|Punta del Este]]
+|10 de noviembre de 1952
+|-
+|[[San Carlos (Uruguay)|San Carlos]]
+|[[Colón Fútbol Club (San Carlos)|Colón]]
+|24 de abril de 1955
+|-
+|{{Bandera|Paysandú}} '''[[Departamento de Paysandú|Paysandú]]'''
+|[[Guichón]]
+|[[Club Obreros Unidos|Obreros Unidos]]
+|13 de marzo de 1936
+|-
+| rowspan="3" |{{Bandera|Río Negro (Uruguay)}} '''[[Departamento de Río Negro|Río Negro]]'''
+| rowspan="2" |[[Fray Bentos]]
+|[[Institución Atlética 18 de Julio|18 de Julio]]
+|21 de septiembre de 1924
+|-
+|[[Tulipán Fútbol Club|Tulipán]]
+|7 de agosto de 1966
+|-
+|[[Young (Uruguay)|Young]]
+|[[Club Atlético San Lorenzo de Young|San Lorenzo]]
+|10 de junio de 1940
+|-
+|{{Bandera|Rivera (Uruguay)}} '''[[Departamento de Rivera|Rivera]]'''
+| colspan="3" align="center" |''Sin representación''
+|-
+|{{Bandera|Rocha}} '''[[Departamento de Rocha|Rocha]]'''
+|[[La Coronilla]]
+|[[Club Deportivo La Coronilla|La Coronilla]]
+|23 de mayo de 2008
+|-
+| rowspan="3" |{{Bandera|Salto}} '''[[Departamento de Salto|Salto]]'''
+|[[Albisu]]
+|[[Barrio Albisu Fútbol Club|Barrio Albisu]]
+|15 de noviembre de 1984
+|-
+| rowspan="2" |[[Salto (Uruguay)|Salto]]
+|[[Club Atlético Ceibal|Ceibal]]
+|24 de junio de 1934
+|-
+|[[Nacional Fútbol Club|Nacional]]
+|15 de mayo de 1915
+|-
+| rowspan="4" |{{Bandera|San José (Uruguay)}} '''[[Departamento de San José|San José]]'''
+|[[Libertad (Uruguay)|Libertad]]
+|[[Club Atlético Juventud Unida (Libertad)|Juventud Unida]]
+|1° de mayo de 1943
+|-
+|[[Rodríguez (Uruguay)|Rodríguez]]
+|[[Club Atlético Oriental|Oriental]]
+|12 de octubre de 1941
+|-
+| rowspan="2" |[[San José de Mayo]]
+|[[Club Atlético Central|Central]]
+|19 de abril de 1909
+|-
+|[[Club Atlético Universal|Universal]]
+|25 de marzo de 1910
+|-
+| rowspan="4" |{{Bandera|Soriano}} '''[[Departamento de Soriano|Soriano]]'''
+|[[Carmelo (Uruguay)|Carmelo]] (Colonia)
+|[[Uruguayo Fútbol Club (Carmelo)|Uruguayo]]
+|16 de mayo de 1911
+|-
+|[[Dolores (Uruguay)|Dolores]]
+|[[Libertad Fútbol Club (Uruguay)|Libertad]]
+|21 de marzo de 1921
+|-
+|[[José Enrique Rodó (ciudad)|José Enrique Rodó]]
+|[[Fraternidad Fútbol Club|Fraternidad]]
+|20 de marzo de 1922
+|-
+|[[Mercedes (Uruguay)|Mercedes]]
+|[[Club Atlético Independiente (Mercedes)|Independiente]]
+|15 de enero de 1934
+|-
+|{{Bandera|Tacuarembó}} '''[[Departamento de Tacuarembó|Tacuarembó]]'''
+|[[Paso de los Toros]]
+|[[Club Atlético Libertad (Paso de los Toros)|Libertad]]
+|16 de enero de 1969
+|-
+|{{Bandera|Treinta y Tres}} '''[[Departamento de Treinta y Tres|Treinta y Tres]]'''
+|[[Treinta y Tres (Uruguay)|Treinta y Tres]]
+|[[Treinta y Tres Fútbol Club|Treinta y Tres]]
+|19 de abril de 1914
+|}
+
+== Fase preliminar ==
+
+=== Llave 1 ===
+{{Partido|paíslocal=Artigas|local=[[Cuareim Fútbol Club|Cuareim]]|resultado=4:3|paísvisita=Salto|visita=[[Barrio Albisu Fútbol Club|Barrio Albisu]]|fecha=26 de abril de 2026, 16:00|estadio=[[Estadio Walter Martínez Cerrutti]]|ciudad=[[Bella Unión]]|árbitro=}}{{Partido|paíslocal=Salto|local='''[[Barrio Albisu Fútbol Club|Barrio Albisu]]|resultado=1:0|paísvisita=Artigas|visita=[[Cuareim Fútbol Club|Cuareim]]|fecha=3 de mayo de 2026, 15:30|estadio=[[Estadio Juan José Vispo Mari]]|ciudad=[[Salto]]|árbitro=|resultado penalti=4:2|global=4:4}}
+=== Llave 2 ===
+{{Partido|paíslocal=Río Negro (Uruguay)|local=[[Club Atlético San Lorenzo de Young|San Lorenzo]]|resultado=3:0|paísvisita=Río Negro (Uruguay)|visita=[[Tulipán Fútbol Club|Tulipán]]|fecha=25 de abril de 2026, 15:30|estadio=[[Cancha de San Lorenzo]]|ciudad=[[Young (Uruguay)|Young]]|árbitro=}}{{Partido|paíslocal=Río Negro (Uruguay)|local=[[Tulipán Fútbol Club|Tulipán]]|resultado=2:1|paísvisita=Río Negro (Uruguay)|visita='''[[Club Atlético San Lorenzo de Young|San Lorenzo]]|fecha=3 de mayo de 2026, 15:30|estadio=[[Estadio Parque Anglo|Parque Anglo]]|ciudad=[[Fray Bentos]]|árbitro=|global=2:4}}
+=== Llave 3 ===
+{{Partido|paíslocal=Soriano|local=[[Club Atlético Libertad (Dolores)|Libertad]]|resultado=0:1|paísvisita=Colonia|visita=[[Club Atlético Colón|Colón]]|fecha=25 de abril de 2026, 19:00|estadio=[[Estadio Parque Juan Antonio Lavalleja|Parque Juan Antonio Lavalleja]]|ciudad=[[Dolores (Uruguay)|Dolores]]|árbitro=}}{{Partido|paíslocal=Colonia|local='''[[Club Atlético Colón|Colón]]|resultado=3:3|paísvisita=Soriano|visita=[[Club Atlético Libertad (Dolores)|Libertad]]|fecha=3 de mayo de 2026, 15:30|estadio=[[Estadio Parque Ashad Daurrech|Parque Ashad Daurech]]|ciudad=[[Cardona (Uruguay)|Cardona]]|árbitro=|global=4:3}}
+
+=== Llave 4 ===
+{{Partido|paíslocal=Colonia|local=[[Larrañaga Fútbol Club|Larrañaga]]|resultado=1:3|paísvisita=San José (Uruguay)|visita=[[Club Atlético Central|Central]]|fecha=26 de abril de 2026, 15:30|estadio=[[Estadio Parque de los Fundadores|Parque de los Fundadores]]|ciudad=[[Colonia Larrañaga]]|árbitro=}}{{Partido|paíslocal=San José (Uruguay)|local='''[[Club Atlético Central|Central]]|resultado=2:0|paísvisita=Colonia|visita=[[Larrañaga Fútbol Club|Larrañaga]]|fecha=3 de mayo de 2026, 15:30|estadio=[[Estadio Parque Camunda Gil|Parque Camunda Gil]]|ciudad=[[San José de Mayo]]|árbitro=|global=5:1}}
+
+=== Llave 5 ===
+{{Partido|paíslocal=Colonia|local=[[Club Atlético Independiente (Juan Lacaze)|Independiente]]|resultado=1:2|paísvisita=Colonia|visita=[[Club Atlético El General|El General]]|fecha=25 de abril de 2026, 18:00|estadio=[[Estadio Parque José Lustemberg|Parque José Lustemberg]]|ciudad=[[Juan Lacaze]]|árbitro=}}{{Partido|paíslocal=Colonia|local='''[[Club Atlético El General|El General]]|resultado=0:1|paísvisita=Colonia|visita=[[Club Atlético Independiente (Juan Lacaze)|Independiente]]|fecha=3 de mayo de 2026, 15:30|estadio=[[Campus Municipal Profesor Alberto Suppici|Estadio Alberto Suppici]]|ciudad=[[Colonia del Sacramento]]|árbitro=|global=2:2|resultado penalti=6:5}}
+
+=== Llave 6 ===
+{{Partido|paíslocal=Colonia|local=[[Huracán Fútbol Club (Riachuelo)|Huracán]]|resultado=0:10|paísvisita=Colonia|visita=[[Club Nacional de Fútbol (Cardona)|Nacional (Cardona)]]|fecha=25 de abril de 2026, 20:00|estadio=[[Estadio Parque Alberto Boerger|Parque Alberto Boerger]]|ciudad=[[Estanzuela (Uruguay)|Estanzuela]]|árbitro=}}{{Partido|paíslocal=Colonia|local='''[[Club Nacional de Fútbol (Cardona)|Nacional (Cardona)]]|resultado=2:1|paísvisita=Colonia|visita=[[Huracán Fútbol Club (Riachuelo)|Huracán]]|fecha=3 de mayo de 2026, 13:15|estadio=[[Estadio Parque Ashad Daurech|Parque Ashad Daurech]]|ciudad=[[Cardona (Uruguay)|Cardona]]|árbitro=|global=12:1}}
+
+=== Llave 7 ===
+{{Partido|paíslocal=San José (Uruguay)|local=[[Club Atlético Oriental|Oriental]]|resultado=1:1|paísvisita=Colonia|visita=[[Club Nacional de Fútbol (La Paz)|Nacional (La Paz)]]|fecha=26 de abril de 2026, 15:30|estadio=[[Estadio Parque Ángel Buela|Parque Ángel Buela]]|ciudad=[[Rodríguez (Uruguay)|Rodríguez]]|árbitro=}}{{Partido|paíslocal=Colonia|local=[[Club Nacional de Fútbol (La Paz)|Nacional (La Paz)]]|resultado=0:1|paísvisita=San José (Uruguay)|visita='''[[Club Atlético Oriental|Oriental]]|fecha=3 de mayo de 2026, 15:30|estadio=[[Cancha de Nacional]]|ciudad=[[La Paz (Colonia)|La Paz]]|árbitro=|global=1:2}}
+
+=== Llave 8 ===
+{{Partido|paíslocal=Canelones|local=[[Club Vida Nueva y Deportivo San Jacinto|Vida Nueva]]|resultado=2:0|paísvisita=Florida (Uruguay)|visita=[[Club Atlético Candil|Candil]]|fecha=26 de abril de 2026, 15:30|estadio=[[Estadio Mario Vecino]]|ciudad=[[San Jacinto (Uruguay)|San Jacinto]]|árbitro=}}{{Partido|paíslocal=Florida (Uruguay)|local=[[Club Atlético Candil|Candil]]|resultado=1:2|paísvisita=Canelones|visita='''[[Club Vida Nueva y Deportivo San Jacinto|Vida Nueva]]|fecha=3 de mayo de 2026, 15:30|estadio=[[Complejo Bernardo Cámpora]]|ciudad=[[Florida (Uruguay)|Florida]]|árbitro=|global=1:4}}
+
+=== Llave 9 ===
+{{Partido|paíslocal=Florida (Uruguay)|local=[[La Kmorra Fútbol Club|La Kmorra]]|resultado=2:1|paísvisita=Canelones|visita=[[Wanderers Atlético Club|Wanderers]]|fecha=26 de abril de 2026, 16:00|estadio=[[Estadio Batalla de Sarandí]]|ciudad=[[Sarandí Grande (Florida)|Sarandí Grande]]|árbitro=}}{{Partido|paíslocal=Canelones|local='''[[Wanderers Atlético Club|Wanderers]]|resultado=4:0|paísvisita=Florida (Uruguay)|visita=[[La Kmorra Fútbol Club|La Kmorra]]|fecha=3 de mayo de 2026, 15:30|estadio=[[Estadio Parque Marcelino Briano|Parque Marcelino Briano]]|ciudad=[[Santa Lucía (Uruguay)|Santa Lucía]]|árbitro=|global=5:2}}
+
+=== Llave 10 ===
+{{Partido|paíslocal=Maldonado|local=[[Colón Fútbol Club (San Carlos)|Colón]]|resultado=2:3|paísvisita=Canelones|visita=[[Club Social y Deportivo Olmos|Olmos]]|fecha=26 de abril de 2026, 15:30|estadio=[[Estadio del Club Atlético San Carlos]]|ciudad=[[San Carlos (Uruguay)|San Carlos]]|árbitro=}}{{Partido|paíslocal=Canelones|local='''[[Club Social y Deportivo Olmos|Olmos]]|resultado=1:1|paísvisita=Maldonado|visita=[[Colón Fútbol Club (San Carlos)|Colón]]|fecha=3 de mayo de 2026, 15:30|estadio=[[Estadio Parque Nilson Molina|Parque Nilson Molina]]|ciudad=[[Olmos (Uruguay)|Olmos ]]|árbitro=|global=4:3}}
+
+=== Llave 11 ===
+{{Partido|paíslocal=Florida (Uruguay)|local=[[Club Atlético Mendoza|Mendoza]]|resultado=0:0|paísvisita=Canelones|visita=[[Club Nacional de Tala|Nacional (Tala)]]|fecha=26 de abril de 2026, 15:00|estadio=[[Estadio Parque Ariosto López|Parque Ariosto López]]|ciudad=[[Mendoza (Uruguay)|Mendoza]]|árbitro=}}{{Partido|paíslocal=Canelones|local='''[[Club Nacional de Tala|Nacional (Tala)]]|resultado=4:1|paísvisita=Florida (Uruguay)|visita=[[Club Atlético Mendoza|Mendoza]]|fecha=3 de mayo de 2026, 15:30|estadio=[[Estadio Fundadores de 1948]]|ciudad=[[Tala (Uruguay)|Tala]]|árbitro=|global=4:1}}
+
+=== Llave 12 ===
+{{Partido|paíslocal=Canelones|local=[[Club Deportivo La Floresta|La Floresta]]|resultado=1:1|paísvisita=Maldonado|visita=[[Centro Cultural y Democrático Punta del Este|Punta del Este]]|fecha=26 de abril de 2026, 15:30|estadio=[[Estadio Parque Isabelino Susluaga|Parque Isabelino Susluaga]]|ciudad=[[Estación La Floresta]]|árbitro=}}{{Partido|paíslocal=Maldonado|local='''[[Centro Cultural y Democrático Punta del Este|Punta del Este]]|resultado=2:1|paísvisita=Canelones|visita=[[Club Deportivo La Floresta|La Floresta]]|fecha=3 de mayo de 2026, 15:30|estadio=[[Complejo Deportivo Beverly Hills]]|ciudad=[[Punta del Este]]|árbitro=|global=3:2}}
+
+=== Llave 13 ===
+{{Partido|paíslocal=Maldonado|local=[[Club Atlético La Cuchilla|La Cuchilla]]|resultado=1:2|paísvisita=Lavalleja|visita=[[Club Unión Barrio Coya|Unión Barrio Coya]]|fecha=26 de abril de 2026, 16:00|estadio=[[Estadio Julia Pereira de Álvarez]]|ciudad=[[Aiguá]]|árbitro=}}{{Partido|paíslocal=Lavalleja|local='''[[Club Unión Barrio Coya|Unión Barrio Coya]]|resultado=1:0|paísvisita=Maldonado|visita=[[Club Atlético La Cuchilla|La Cuchilla]]|fecha=3 de mayo de 2026, 15:30|estadio=[[Estadio José Pedro Varela]]|ciudad=[[José Pedro Varela (Uruguay)|José Pedro Varela]]|árbitro=|global=3:1}}
+
+== Fase de grupos ==
+
+=== Grupo A ===
+
+==== Posiciones ====
+{{Tabla de posiciones inicio|ordenable=sí|ancho=215}}
+{{Tabla de posiciones equipo|pos=1|g=5|e=1|p=0|gf=27|gc=4|eq=Nacional (Salto)|color=#88DE88}}
+{{Tabla de posiciones equipo|pos=2|g=4|e=1|p=1|gf=13|gc=11|eq=Tabaré del Norte (Baltasar Brum)|color=#88DE88}}
+{{Tabla de posiciones equipo|pos=3|g=2|e=0|p=4|gf=8|gc=12|eq=Cuareim (Bella Unión)|color=}}
+{{Tabla de posiciones equipo|pos=4|g=0|e=0|p=6|gf=6|gc=27|eq=Barrio Albisu (Salto)|color=}}
+{{Tabla de posiciones fin}}
+
+==== Resultados ====
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 1
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|bgcolor="#D0E7FF" |'''Tabaré del Norte
+|2:0
+|Cuareim
+|Municipal de Tomás Gomensoro
+| rowspan="2" |17 de mayo
+|15:30
+| align="center" |–
+|Alfredo Hernández
+|-
+|Barrio Albisu
+|1:7
+|bgcolor="#D0E7FF" |'''Nacional
+|Juan José Vispo Mari
+|19:00
+| align="center" |–
+|Rodrigo González
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 2
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|bgcolor="#D0E7FF" |'''Tabaré del Norte
+|3:0
+|Barrio Albisu
+|Municipal de Tomás Gomensoro
+| rowspan="2" |24 de mayo
+|15:30
+| align="center" |–
+|Matías Báez
+|-
+|Cuareim
+|1:2
+|bgcolor="#D0E7FF" |'''Nacional
+|Walter Martínez Cerrutti
+|16:15
+| align="center" |–
+|Jeferson Rodríguez
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 3
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|Nacional
+|bgcolor="#D0E7FF" |'''1:1
+|Tabaré del Norte
+|Nacional F. C.
+| rowspan="2" |31 de mayo
+|16:00
+| align="center" |–
+|Juan Gómez
+|-
+|Barrio Albisu
+|1:2
+|bgcolor="#D0E7FF" |'''Cuareim
+|Juan José Vispo Mari
+|20:45
+| align="center" |–
+|Luis Ferreira
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 4
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|bgcolor="#D0E7FF" |'''Nacional
+|7:0
+|Barrio Albisu
+|Nacional F. C.
+|6 de junio
+|16:30
+| align="center" |–
+|Carlos Paz
+|-
+|Cuareim
+|1:2
+|bgcolor="#D0E7FF" |'''Tabaré del Norte
+|Walter Martínez Cerrutti
+|7 de junio
+|15:30
+| align="center" |–
+|Cristian Fagúndez
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 5
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|bgcolor="#D0E7FF" |'''Cuareim
+|3:1
+|Barrio Albisu
+|Walter Martínez Cerrutti
+| rowspan="2" |14 de junio
+|13:30
+| align="center" |–
+|Juan Gómez
+|-
+|Tabaré del Norte
+|0:6
+|bgcolor="#D0E7FF" |'''Nacional
+|Municipal de Tomás Gomensoro
+|15:30
+| align="center" |–
+|Néstor Coelho
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 6
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|bgcolor="#88DE88" |'''Nacional
+|4:1
+|Cuareim
+|Nacional F. C.
+| rowspan="2" |21 de junio
+| rowspan="2" |15:30
+| align="center" |–
+|Matías Schneider
+|-
+|Barrio Albisu
+|3:5
+|bgcolor="#88DE88" |'''Tabaré del Norte
+|Juan José Vispo Mari
+| align="center" |–
+|Lucas López
+|}
+
+=== Grupo B ===
+
+==== Posiciones ====
+{{Tabla de posiciones inicio|ordenable=sí|ancho=215}}
+{{Tabla de posiciones equipo|pos=1|g=3|e=1|p=2|gf=12|gc=6|eq=18 de Julio (Fray Bentos)|color=#88DE88}}
+{{Tabla de posiciones equipo|pos=2|g=3|e=1|p=2|gf=7|gc=5|eq=Ceibal (Salto)|color=#C1DCF1}}
+{{Tabla de posiciones equipo|pos=3|g=2|e=2|p=2|gf=6|gc=11|eq=Independiente (Mercedes)|color=}}
+{{Tabla de posiciones equipo|pos=4|g=1|e=2|p=3|gf=7|gc=10|eq=Obreros Unidos (Guichón)|color=}}
+{{Tabla de posiciones fin}}
+
+==== Resultados ====
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 1
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|Obreros Unidos
+|1:2
+|bgcolor="#D0E7FF" |'''Ceibal
+|Municipal de Guichón
+|16 de mayo
+|16:00
+| align="center" |–
+|Daniel González
+|-
+|bgcolor="#D0E7FF" |'''18 de Julio
+|5:0
+|Independiente
+|Parque Orlando Torres
+|17 de mayo
+|15:30
+| align="center" |–
+|Marcelo Barreto
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 2
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|bgcolor="#D0E7FF" |'''Independiente
+|1:0
+|Ceibal
+|Parque Ramón Amalio Amy
+| rowspan="2" |24 de mayo
+| rowspan="2" |15:30
+| align="center" |–
+|Gastón Meza
+|-
+|18 de Julio
+|bgcolor="#D0E7FF" |'''1:1
+|Obreros Unidos
+|Parque Orlando Torres
+| align="center" |–
+|Cristian Fagúndez
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 3
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|Obreros Unidos
+|bgcolor="#D0E7FF" |'''2:2
+|Independiente
+|Municipal de Guichón
+| rowspan="2" |31 de mayo
+|15:15
+| align="center" |–
+|Mauro Melo
+|-
+|bgcolor="#D0E7FF" |'''Ceibal
+|1:0
+|18 de Julio
+|Parque Luis Teodoro Merazzi
+|15:30
+| align="center" |–
+|Carlos Paz
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 4
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|bgcolor="#D0E7FF" |'''Independiente
+|2:1
+|18 de Julio
+|Parque Ramón Amalio Amy
+| rowspan="2" |6 de junio
+| rowspan="2" |15:00
+| align="center" |–
+|Gerardo Azuri
+|-
+|bgcolor="#D0E7FF" |'''Ceibal
+|2:0
+|Obreros Unidos
+|Parque Rufino Araujo
+| align="center" |–
+|Santiago Gómez
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 5
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|bgcolor="#D0E7FF" |'''18 de Julio
+|2:1
+|Ceibal
+|Parque Liebig's
+|13 de junio
+|15:00
+| align="center" |–
+|Gastón Meza
+|-
+|Independiente
+|0:2
+|bgcolor="#D0E7FF" |'''Obreros Unidos
+|Luis Köster
+|14 de junio
+|15:30
+| align="center" |–
+|Daniel González
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 6
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|Ceibal
+|bgcolor="#D0E7FF" |'''1:1
+|Independiente
+|Ernesto Dickinson
+| rowspan="2" |21 de junio
+| rowspan="2" |15:30
+| align="center" |–
+|Carlos Paz
+|-
+|Obreros Unidos
+|1:3
+|bgcolor="#88DE88" |'''18 de Julio
+|Municipal de Guichón
+| align="center" |–
+|Jeferson Rodríguez
+|}
+
+=== Grupo C ===
+
+==== Posiciones ====
+{{Tabla de posiciones inicio|ordenable=sí|ancho=215}}
+{{Tabla de posiciones equipo|pos=1|g=5|e=0|p=1|gf=17|gc=4|eq=El General (Colonia)|color=#88DE88}}
+{{Tabla de posiciones equipo|pos=2|g=5|e=0|p=1|gf=15|gc=3|eq=Fraternidad (José Enrique Rodó)|color=#88DE88}}
+{{Tabla de posiciones equipo|pos=3|g=1|e=0|p=5|gf=5|gc=12|eq=Horqueta Wanderers (La Horqueta)|color=}}
+{{Tabla de posiciones equipo|pos=4|g=1|e=0|p=5|gf=2|gc=20|eq=Uruguayo (Carmelo)|color=}}
+{{Tabla de posiciones fin}}
+
+==== Resultados ====
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 1
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|Horqueta Wanderers
+|1:2
+|bgcolor="#D0E7FF" |'''El General
+|Parque Bartolo Pilón
+| rowspan="2" |16 de mayo
+|15:00
+| align="center" |–
+|Eduardo Castillo
+|-
+|bgcolor="#D0E7FF" |'''Fraternidad
+|4:0
+|Uruguayo
+|Parque Pérez Delgado
+|18:00
+| align="center" |–
+|Rubén Cichero
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 2
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|bgcolor="#D0E7FF" |'''El General
+|3:0
+|Uruguayo
+|Profesor Alberto Suppici
+| rowspan="2" |23 de mayo
+| rowspan="2" |15:00
+| align="center" |–
+|Lucas López
+|-
+|Horqueta Wanderers
+|0:1
+|bgcolor="#D0E7FF" |'''Fraternidad
+|Parque Bartolo Pilón
+| align="center" |–
+|Orlando Herrera
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 3
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|bgcolor="#D0E7FF" |'''Uruguayo
+|1:0
+|Horqueta Wanderers
+|Parque Alberto Cantón
+|30 de mayo
+|18:00
+| align="center" |–
+|Adrián Ferro
+|-
+|bgcolor="#D0E7FF" |'''Fraternidad
+|2:0
+|El General
+|Parque Pérez Delgado
+|31 de mayo
+|15:30
+| align="center" |–
+|Diego Huelmo
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 4
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|Uruguayo
+|0:4
+|bgcolor="#D0E7FF" |'''Fraternidad
+|Parque Alberto Cantón
+|6 de junio
+|18:00
+| align="center" |–
+|Lucas López
+|-
+|bgcolor="#D0E7FF" |'''El General
+|3:1
+|Horqueta Wanderers
+|Profesor Alberto Suppici
+|7 de junio
+|17:30
+| align="center" |–
+|Carlos Montes
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 5
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|bgcolor="#D0E7FF" |'''El General
+|2:0
+|Fraternidad
+|Profesor Alberto Suppici
+| rowspan="2" |14 de junio
+| rowspan="2" |15:00
+| align="center" |–
+|Jonatan Aranda
+|-
+|bgcolor="#D0E7FF" |'''Horqueta Wanderers
+|2:1
+|Uruguayo
+|Parque Bartolo Pilón
+| align="center" |–
+|Matías Báez
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 6
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|Uruguayo
+|0:7
+|bgcolor="#88DE88" |'''El General
+|Parque Alberto Cantón
+| rowspan="2" |20 de junio
+| rowspan="2" |15:30
+| align="center" |–
+|César Arrué
+|-
+|bgcolor="#88DE88" |'''Fraternidad
+|4:1
+|Horqueta Wanderers
+|Parque Pérez Delgado
+| align="center" |–
+|Gonzalo Montesano
+|}
+
+=== Grupo D ===
+
+==== Posiciones ====
+{{Tabla de posiciones inicio|ordenable=sí|ancho=215}}
+{{Tabla de posiciones equipo|pos=1|g=5|e=1|p=0|gf=14|gc=1|eq=Juventud Unida (Libertad)|color=#88DE88}}
+{{Tabla de posiciones equipo|pos=2|g=4|e=0|p=2|gf=17|gc=6|eq=Universal (San José)|color=#C1DCF1}}
+{{Tabla de posiciones equipo|pos=3|g=2|e=0|p=4|gf=6|gc=6|eq=Colón (Cardona)|color}}
+{{Tabla de posiciones equipo|pos=4|g=0|e=1|p=5|gf=2|gc=26|eq=Uruguayo (Miguelete)|color=}}
+{{Tabla de posiciones fin}}
+
+==== Resultados ====
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 1
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|bgcolor="#D0E7FF" |'''Juventud Unida
+|2:1
+|Universal
+|Complejo 1.º de Mayo
+| rowspan="2" |16 de mayo
+|19:00
+| align="center" |–
+|Washington Banchero
+|-
+|Uruguayo
+|0:2
+|bgcolor="#D0E7FF" |'''Colón
+|Parque Alejandro Pintaluba
+|21:00
+| align="center" |–
+|César Arrué
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 2
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|Uruguayo
+|bgcolor="#D0E7FF" |'''0:0
+|Juventud Unida
+|Parque Alejandro Pintaluba
+|23 de mayo
+|21:00
+| align="center" |–
+|Eduardo Castillo
+|-
+|Colón
+|1:2
+|bgcolor="#D0E7FF" |'''Universal
+|Parque Ashad Daurech
+|24 de mayo
+|15:00
+| align="center" |–
+|Adrián Ferro
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 3
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|bgcolor="#D0E7FF" |'''Juventud Unida
+|1:0
+|Colón
+|Complejo 1.º de Mayo
+| rowspan="2" |31 de mayo
+| rowspan="2" |15:00
+| align="center" |–
+|Matías Abreu
+|-
+|bgcolor="#D0E7FF" |'''Universal
+|7:0
+|Uruguayo
+|Casto Martínez Laguarda
+| align="center" |–
+|Néber Curbelo
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 4
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|bgcolor="#D0E7FF" |'''Colón
+|3:0
+|Uruguayo
+|Parque Ashad Daurech
+|6 de junio
+| rowspan="2" |15:30
+| align="center" |–
+|Eduardo Castillo
+|-
+|Universal
+|0:1
+|bgcolor="#D0E7FF" |'''Juventud Unida
+|Casto Martínez Laguarda
+|7 de junio
+| align="center" |–
+|Daniel González
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 5
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|Colón
+|0:1
+|bgcolor="#88DE88" |'''Juventud Unida
+|Parque Ashad Daurech
+|13 de junio
+|15:30
+| align="center" |–
+|Cristian Fagúndez
+|-
+|Uruguayo
+|2:5
+|bgcolor="#D0E7FF" |'''Universal
+|Parque Alejandro Pintaluba
+|14 de junio
+|11:45
+| align="center" |–
+|Milton Luna
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 6
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|bgcolor="#D0E7FF" |'''Juventud Unida
+|9:0
+|Uruguayo
+|Complejo 1.º de Mayo
+| rowspan="2" |21 de junio
+|15:00
+| align="center" |–
+|Daniel González
+|-
+|bgcolor="#D0E7FF" |'''Universal
+|2:0
+|Colón
+|Casto Martínez Laguarda
+|15:30
+| align="center" |–
+|Nicolás Coria
+|}
+
+=== Grupo E ===
+
+==== Posiciones ====
+{{Tabla de posiciones inicio|ordenable=sí|ancho=215}}
+{{Tabla de posiciones equipo|pos=1|g=4|e=1|p=1|gf=9|gc=3|eq=Juanicó (Juanicó)|color=#88DE88}}
+{{Tabla de posiciones equipo|pos=2|g=3|e=1|p=2|gf=7|gc=2|eq=Central (San José)|color=#C1DCF1}}
+{{Tabla de posiciones equipo|pos=3|g=2|e=1|p=3|gf=4|gc=7|eq=Nacional (Cardona)|color=}}
+{{Tabla de posiciones equipo|pos=4|g=1|e=1|p=4|gf=3|gc=11|eq=Peñarol (Ombúes de Lavalle)|color=}}
+{{Tabla de posiciones fin}}
+
+==== Resultados ====
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 1
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|bgcolor="#D0E7FF" |'''Juanicó
+|1:0
+|Peñarol
+|Gloria de un Pueblo
+|16 de mayo
+|17:30
+| align="center" |–
+|Fernando Soca
+|-
+|Central
+|0:1
+|bgcolor="#D0E7FF" |'''Nacional
+|Casto Martínez Laguarda
+|17 de mayo
+|15:30
+| align="center" |–
+|Diego Fagúndez
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 2
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|bgcolor="#D0E7FF" |'''Peñarol
+|2:1
+|Nacional
+|Parque Ángel Fortunatto
+| rowspan="2" |24 de mayo
+|15:30
+| align="center" |–
+|César Arrué
+|-
+|Juanicó
+|bgcolor="#D0E7FF" |'''0:0
+|Central
+|Gloria de un Pueblo
+|16:00
+| align="center" |–
+|Matías Abreu
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 3
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|Nacional
+|1:2
+|bgcolor="#D0E7FF" |'''Juanicó
+|Parque Luis Valérico Perdomo
+| rowspan="2" |31 de mayo
+|15:30
+| align="center" |–
+|Eduardo Castillo
+|-
+|bgcolor="#D0E7FF" |'''Central
+|4:0
+|Peñarol
+|Casto Martínez Laguarda
+|18:30
+| align="center" |–
+|Orlando Herrera
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 4
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|Peñarol
+|1:3
+|bgcolor="#D0E7FF" |'''Juanicó
+|Parque Ángel Fortunatto
+| rowspan="2" |7 de junio
+| rowspan="2" |15:30
+| align="center" |–
+|Sergio Bidondo
+|-
+|bgcolor="#D0E7FF" |'''Nacional
+|1:0
+|Central
+|Parque Luis Valérico Perdomo
+| align="center" |–
+|Adrián Ferro
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 5
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|Peñarol
+|0:2
+|bgcolor="#D0E7FF" |'''Central
+|Parque Ángel Fortunatto
+| rowspan="2" |14 de junio
+| rowspan="2" |16:00
+| align="center" |–
+|Néber Curbelo
+|-
+|bgcolor="#88DE88" |'''Juanicó
+|3:0
+|Nacional
+|Gloria de un Pueblo
+| align="center" |–
+|Fernando Soca
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 6
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|Nacional
+|bgcolor="#D0E7FF" |'''0:0
+|Peñarol
+|Parque Luis Valérico Perdomo
+| rowspan="2" |21 de junio
+| rowspan="2" |15:30
+| align="center" |–
+|Diego Huelmo
+|-
+|bgcolor="#D0E7FF" |'''Central
+|1:0
+|Juanicó
+|Parque Camunda Gil
+| align="center" |–
+|Mario Mauttones
+|}
+
+=== Grupo F ===
+
+==== Posiciones ====
+{{Tabla de posiciones inicio|ordenable=sí|ancho=215}}
+{{Tabla de posiciones equipo|pos=1|g=5|e=0|p=1|gf=13|gc=4|eq=San Lorenzo (Young)|color=#88DE88}}
+{{Tabla de posiciones equipo|pos=2|g=3|e=1|p=2|gf=7|gc=6|eq=Sportivo Yí (Santa Bernardina)|color=#C1DCF1}}
+{{Tabla de posiciones equipo|pos=3|g=2|e=0|p=4|gf=7|gc=13|eq=Libertad (Paso de los Toros)|color=}}
+{{Tabla de posiciones equipo|pos=4|g=1|e=1|p=4|gf=6|gc=10|eq=Chacarita (Trinidad)|color=}}
+{{Tabla de posiciones fin}}
+
+==== Resultados ====
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 1
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|Chacarita
+|0:1
+|bgcolor="#D0E7FF" |'''Sportivo Yí
+|Juan Antonio Lavalleja
+| rowspan="2" |17 de mayo
+|15:00
+| align="center" |–
+|Adrián Ferro
+|-
+|bgcolor="#D0E7FF" |'''Libertad
+|2:1
+|San Lorenzo
+|Omar Odriozola
+|16:00
+| align="center" |–
+|Néstor Coelho
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 2
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|Sportivo Yí
+|1:3
+|bgcolor="#D0E7FF" |'''San Lorenzo
+|C. Sportivo Yí
+|23 de mayo
+|16:00
+| align="center" |–
+|Diego Huelmo
+|-
+|bgcolor="#D0E7FF" |'''Chacarita
+|2:1
+|Libertad
+|Juan Antonio Lavalleja
+|24 de mayo
+|14:00
+| align="center" |–
+|Washington Banchero
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 3
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|bgcolor="#D0E7FF" |'''San Lorenzo
+|3:1
+|Chacarita
+|C. A. San Lorenzo de Y.
+|30 de mayo
+|16:00
+| align="center" |–
+|Milton Luna
+|-
+|Libertad
+|1:2
+|bgcolor="#D0E7FF" |'''Sportivo Yí
+|Omar Odriozola
+|31 de mayo
+|16:30
+| align="center" |–
+|Jeferson Rodríguez
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 4
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|Sportivo Yí
+|bgcolor="#D0E7FF" |'''1:1
+|Chacarita
+|C. Sportivo Yí
+|6 de junio
+| rowspan="2" |16:00
+| align="center" |–
+|Oscar Fagúndez
+|-
+|bgcolor="#D0E7FF" |'''San Lorenzo
+|4:0
+|Libertad
+|C. A. San Lorenzo de Y.
+|7 de junio
+| align="center" |–
+|Gastón Meza
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 5
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|bgcolor="#D0E7FF" |'''Sportivo Yí
+|2:0
+|Libertad
+|Silvestre Octavio Landoni
+|13 de junio
+|18:00
+| align="center" |–
+|Alfredo Hernández
+|-
+|Chacarita
+|0:1
+|bgcolor="#D0E7FF" |'''San Lorenzo
+|Juan Antonio Lavalleja (Trinidad)
+|14 de junio
+|15:00
+| align="center" |–
+|Lucas López
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 6
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|bgcolor="#D0E7FF" |'''Libertad
+|3:2
+|Chacarita
+|Omar Odriozola
+|20 de junio
+|16:30
+| align="center" |–
+|Luis Ferreira
+|-
+|bgcolor="#88DE88" |'''San Lorenzo
+|1:0
+|Sportivo Yí
+|C. A. San Lorenzo de Y.
+|21 de junio
+|15:30
+| align="center" |–
+|Mauro Melo
+|}
+
+=== Grupo G ===
+
+==== Posiciones ====
+{{Tabla de posiciones inicio|ordenable=sí|ancho=215}}
+{{Tabla de posiciones equipo|pos=1|g=5|e=1|p=0|gf=17|gc=1|eq=Quilmes (Florida)|color=#88DE88}}
+{{Tabla de posiciones equipo|pos=2|g=3|e=0|p=3|gf=11|gc=6|eq=Wanderers (Santa Lucía)|color=#C1DCF1}}
+{{Tabla de posiciones equipo|pos=3|g=2|e=2|p=2|gf=6|gc=7|eq=Oriental (Rodríguez)|color=}}
+{{Tabla de posiciones equipo|pos=4|g=0|e=1|p=5|gf=2|gc=23|eq=Fraternidad (Sarandí Grande)|color=}}
+{{Tabla de posiciones fin}}
+
+==== Resultados ====
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 1
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|bgcolor="#D0E7FF" |'''Quilmes
+|1:0
+|Wanderers
+|Complejo C. A. Quilmes
+|16 de mayo
+|17:30
+| align="center" |–
+|Gastón Meza
+|-
+|Fraternidad
+|bgcolor="#D0E7FF" |'''1:1
+|Oriental
+|Batalla de Sarandí
+|17 de mayo
+|15:30
+| align="center" |–
+|Néber Curbelo
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 2
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|bgcolor="#D0E7FF" |'''Quilmes
+|6:0
+|Fraternidad
+|Complejo C. A. Quilmes
+|23 de mayo
+|18:30
+| align="center" |–
+|Jonatan Aranda
+|-
+|bgcolor="#D0E7FF" |'''Wanderers
+|2:0
+|Oriental
+|Parque Marcelino Briano
+|24 de mayo
+|15:30
+| align="center" |–
+|Fernando Soca
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 3
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|Fraternidad
+|1:3
+|bgcolor="#D0E7FF" |'''Wanderers
+|Batalla de Sarandí
+|30 de mayo
+|16:00
+| align="center" |–
+|Santiago Gómez
+|-
+|Oriental
+|bgcolor="#D0E7FF" |'''0:0
+|Quilmes
+|Parque Ángel Buela
+|31 de mayo
+|15:30
+| align="center" |–
+|Washington Banchero
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 4
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|Wanderers
+|1:2
+|bgcolor="#D0E7FF" |'''Quilmes
+|Parque Marcelino Briano
+| rowspan="2" |7 de junio
+| rowspan="2" |15:30
+| align="center" |–
+|Jonatan Aranda
+|-
+|bgcolor="#D0E7FF" |'''Oriental
+|3:0
+|Fraternidad
+|Parque Ángel Buela
+| align="center" |–
+|César Arrué
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 5
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|bgcolor="#88DE88" |'''Quilmes
+|3:0
+|Oriental
+|Complejo C. A. Quilmes
+|13 de junio
+|16:00
+| align="center" |–
+|Matías Abreu
+|-
+|bgcolor="#D0E7FF" |'''Wanderers
+|5:0
+|Fraternidad
+|Parque Marcelino Briano
+|14 de junio
+|15:30
+| align="center" |–
+|Carlos Montes
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 6
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|Fraternidad
+|0:5
+|bgcolor="#D0E7FF" |'''Quilmes
+|Batalla de Sarandí
+|20 de junio
+|15:00
+| align="center" |–
+|Pierre Lespiaux
+|-
+|bgcolor="#D0E7FF" |'''Oriental
+|2:1
+|Wanderers
+|Parque Ángel Buela
+|21 de junio
+|15:30
+| align="center" |–
+|Gastón Meza
+|}
+
+=== Grupo H ===
+
+==== Posiciones ====
+{{Tabla de posiciones inicio|ordenable=sí|ancho=215}}
+{{Tabla de posiciones equipo|pos=1|g=4|e=1|p=1|gf=15|gc=6|eq=Piriápolis (Piriápolis)|color=#88DE88}}
+{{Tabla de posiciones equipo|pos=2|g=4|e=0|p=2|gf=8|gc=6|eq=Punta del Este (Punta del Este)|color=#C1DCF1}}
+{{Tabla de posiciones equipo|pos=3|g=2|e=2|p=2|gf=7|gc=7|eq=Nacional (Tala)|color=}}
+{{Tabla de posiciones equipo|pos=4|g=0|e=1|p=5|gf=6|gc=17|eq=Juvenil 16 (Villa Don Bosco)|color=}}
+{{Tabla de posiciones fin}}
+
+==== Resultados ====
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 1
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|Nacional
+|2:3
+|bgcolor="#D0E7FF" |'''Piriápolis
+|Fundadores de 1948
+|16 de mayo
+|18:00
+| align="center" |–
+|Carlos Montes
+|-
+|bgcolor="#D0E7FF" |'''Punta del Este
+|2:1
+|Juvenil 16
+|Complejo Deportivo Beverly Hills
+|17 de mayo
+|15:00
+| align="center" |–
+|Matías Abreu
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 2
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|Punta del Este
+|0:1
+|bgcolor="#D0E7FF" |'''Nacional
+|Complejo Deportivo Beverly Hills
+| rowspan="2" |24 de mayo
+|15:00
+| align="center" |–
+|Diego Fagúndez
+|-
+|Juvenil 16
+|2:5
+|bgcolor="#D0E7FF" |'''Piriápolis
+|Emilio "Tito" López
+|15:30
+| align="center" |–
+|Jhonattan Altez
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 3
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|bgcolor="#D0E7FF" |'''Piriápolis
+|2:0
+|Punta del Este
+|Complejo Anselmo Meirana
+|30 de mayo
+|15:30
+| align="center" |–
+|Gastón Meza
+|-
+|Nacional
+|bgcolor="#D0E7FF" |'''1:1
+|Juvenil 16
+|Fundadores de 1948
+|31 de mayo
+|17:00
+| align="center" |–
+|Fernando Soca
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 4
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|Piriápolis
+|bgcolor="#D0E7FF" |'''0:0
+|Nacional
+|Complejo Anselmo Meirana
+|6 de junio
+|15:00
+| align="center" |–
+|Washington Banchero
+|-
+|Juvenil 16
+|1:2
+|bgcolor="#D0E7FF" |'''Punta del Este
+|Emilio "Tito" López
+|7 de junio
+|14:00
+| align="center" |–
+|Gonzalo Montesano
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 5
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|Juvenil 16
+|1:3
+|bgcolor="#D0E7FF" |'''Nacional
+|Emilio "Tito" López
+| rowspan="2" |14 de junio
+| rowspan="2" |15:00
+| align="center" |–
+|Diego Fagúndez
+|-
+|bgcolor="#D0E7FF" |'''Punta del Este
+|2:1
+|Piriápolis
+|Complejo Deportivo Beverly Hills
+| align="center" |–
+|Adrián Ferro
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 6
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|bgcolor="#88DE88" |'''Piriápolis
+|4:0
+|Juvenil 16
+|Complejo Anselmo Meirana
+| rowspan="2" |21 de junio
+| rowspan="2" |15:00
+| align="center" |–
+|Matías Abreu
+|-
+|Nacional
+|0:2
+|bgcolor="#D0E7FF" |'''Punta del Este
+|Fundadores de 1948
+| align="center" |–
+|Fernando Martínez
+|}
+
+=== Grupo I ===
+
+==== Posiciones ====
+{{Tabla de posiciones inicio|ordenable=sí|ancho=215}}
+{{Tabla de posiciones equipo|pos=1|g=5|e=1|p=0|gf=11|gc=4|eq=Vida Nueva (San Jacinto)|color=#88DE88}}
+{{Tabla de posiciones equipo|pos=2|g=3|e=1|p=2|gf=10|gc=7|eq=Ferrocarrilero (Empalme Olmos)|color=#C1DCF1}}
+{{Tabla de posiciones equipo|pos=3|g=2|e=2|p=2|gf=4|gc=5|eq=Olmos (Olmos)|color=}}
+{{Tabla de posiciones equipo|pos=4|g=0|e=0|p=6|gf=5|gc=14|eq=Atlético Fernandino (Maldonado)|color=}}
+{{Tabla de posiciones fin}}
+
+==== Resultados ====
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 1
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|Olmos
+|bgcolor="#D0E7FF" |'''0:0
+|Ferrocarrilero
+|Parque Nilson Molina
+| rowspan="2" |17 de mayo
+|15:00
+| align="center" |–
+|Jhonattan Altez
+|-
+|bgcolor="#D0E7FF" |'''Vida Nueva
+|3:1
+|Atlético Fernandino
+|Mario Vecino
+|15:30
+| align="center" |–
+|Diego Huelmo
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 2
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|Atlético Fernandino
+|3:4
+|bgcolor="#D0E7FF" |'''Ferrocarrilero
+|C. Atlético Fernandino
+| rowspan="2" |24 de mayo
+| rowspan="2" |15:30
+| align="center" |–
+|Maicol Borges
+|-
+|bgcolor="#D0E7FF" |'''Vida Nueva
+|2:0
+|Olmos
+|Mario Vecino
+| align="center" |–
+|Carlos Montes
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 3
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|bgcolor="#D0E7FF" |'''Olmos
+|2:1
+|Atlético Fernandino
+|Parque Nilson Molina
+| rowspan="2" |31 de mayo
+| rowspan="2" |15:00
+| align="center" |–
+|Diego Fagúndez
+|-
+|Ferrocarrilero
+|0:1
+|bgcolor="#D0E7FF" |'''Vida Nueva
+|Parque Hugo Rava
+| align="center" |–
+|Pierre Lespiaux
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 4
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|bgcolor="#D0E7FF" |'''Ferrocarrilero
+|1:0
+|Olmos
+|Parque Hugo Rava
+| rowspan="2" |7 de junio
+|15:00
+| align="center" |–
+|Fernando Soca
+|-
+|Atlético Fernandino
+|0:1
+|bgcolor="#D0E7FF" |'''Vida Nueva
+|C. Atlético Fernandino
+|15:30
+| align="center" |–
+|Maicol Borges
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 5
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|Atlético Fernandino
+|0:1
+|bgcolor="#D0E7FF" |'''Olmos
+|C. Atlético Fernandino
+| rowspan="2" |14 de junio
+| rowspan="2" |15:30
+| align="center" |–
+|Jhonattan Altez
+|-
+|bgcolor="#88DE88" |'''Vida Nueva
+|3:2
+|Ferrocarrilero
+|Mario Vecino
+| align="center" |–
+|Diego Huelmo
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 6
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|bgcolor="#D0E7FF" |'''Ferrocarrilero
+|3:0
+|Atlético Fernandino
+|Parque Hugo Rava
+| rowspan="2" |21 de junio
+| rowspan="2" |15:30
+| align="center" |–
+|Gerardo Azuri
+|-
+|Olmos
+|bgcolor="#D0E7FF" |'''1:1
+|Vida Nueva
+|Parque Nilson Molina
+| align="center" |–
+|Jonatan Aranda
+|}
+
+=== Grupo J ===
+
+==== Posiciones ====
+{{Tabla de posiciones inicio|ordenable=sí|ancho=215}}
+{{Tabla de posiciones equipo|pos=1|g=4|e=1|p=1|gf=11|gc=5|eq=Nacional (Minas)|color=#88DE88}}
+{{Tabla de posiciones equipo|pos=2|g=3|e=1|p=2|gf=11|gc=7|eq=Unión Barrio Coya (José Pedro Varela)|color=#C1DCF1}}
+{{Tabla de posiciones equipo|pos=3|g=3|e=1|p=2|gf=9|gc=10|eq=Treinta y Tres (Treinta y Tres)|color=}}
+{{Tabla de posiciones equipo|pos=4|g=0|e=1|p=5|gf=4|gc=13|eq=La Coronilla (La Coronilla)|color=}}
+{{Tabla de posiciones fin}}
+
+==== Resultados ====
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 1
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|bgcolor="#D0E7FF" |'''Nacional
+|2:1
+|La Coronilla
+|Juan Antonio Lavalleja (Minas)
+| rowspan="2" |17 de mayo
+| rowspan="2" |15:30
+| align="center" |–
+|Pierre Lespiaux
+|-
+|bgcolor="#D0E7FF" |'''Treinta y Tres
+|1:0
+|Unión Barrio Coya
+|Empleados del Comercio
+| align="center" |–
+|Maicol Borges
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 2
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|La Coronilla
+|bgcolor="#D0E7FF" |'''0:0
+|Unión Barrio Coya
+|Municipal de La Coronilla
+| rowspan="2" |24 de mayo
+|15:00
+| align="center" |–
+|Pierre Lespiaux
+|-
+|bgcolor="#D0E7FF" |'''Nacional
+|3:0
+|Treinta y Tres
+|Juan Antonio Lavalleja (Minas)
+|15:30
+| align="center" |–
+|Néber Curbelo
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 3
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|bgcolor="#D0E7FF" |'''Treinta y Tres
+|2:0
+|La Coronilla
+|Empleados del Comercio
+| rowspan="2" |30 de mayo
+| rowspan="2" |15:30
+| align="center" |–
+|Maicol Borges
+|-
+|bgcolor="#D0E7FF" |'''Unión Barrio Coya
+|2:0
+|Nacional
+|José Pedro Varela
+| align="center" |–
+|Jonatan Aranda
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 4
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|Unión Barrio Coya
+|1:2
+|bgcolor="#D0E7FF" |'''Treinta y Tres
+|José Pedro Varela
+|5 de junio
+|21:00
+| align="center" |–
+|Matías Abreu
+|-
+|La Coronilla
+|0:3
+|bgcolor="#D0E7FF" |'''Nacional
+|Municipal de La Coronilla
+|7 de junio
+|15:00
+| align="center" |–
+|Néber Curbelo
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 5
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|La Coronilla
+|1:3
+|bgcolor="#D0E7FF" |'''Treinta y Tres
+|Municipal de La Coronilla
+| rowspan="2" |14 de junio
+| rowspan="2" |15:00
+| align="center" |–
+|Pierre Lespiaux
+|-
+|bgcolor="#D0E7FF" |'''Nacional
+|2:1
+|Unión Barrio Coya
+|C. Nacional de F.
+| align="center" |–
+|Nicolás Coria
+|}
+{| class="wikitable collapsible collapsed" style="font-size:95%; text-align: center; width: 100%; margin: 0 auto 0.5em auto;"
+! colspan="8" style="with: 100%;" |Fecha 6
+|-
+! width="150" |Local
+! width="50" |Resultado
+! width="150" |Visitante
+! width="150" |Estadio
+! width="95" |Fecha
+! width="75" |Hora
+! width="95" |Televisión
+! width="120" |Árbitro
+|-
+|bgcolor="#D0E7FF" |'''Unión Barrio Coya
+|3:2
+|La Coronilla
+|José Pedro Varela
+| rowspan="2" |21 de junio
+| rowspan="2" |15:30
+| align="center" |–
+|Fernando Soca
+|-
+|Treinta y Tres
+|bgcolor="#D0E7FF" |'''1:1
+|bgcolor="#88DE88" |Nacional
+|Empleados del Comercio
+| align="center" |–
+|Maicol Borges
+|}
+
+== Fase final ==
+
+=== Repechajes ===
+
+{{Partido|paíslocal=Salto|local='''[[Club Atlético Ceibal|Ceibal]]|resultado=2:1|paísvisita=Durazno|visita=[[Club Sportivo Yí|Sportivo Yí]]|fecha=28 de junio de 2026, 15:30|estadio=[[Estadio Juan José Vispo Mari]]|ciudad=[[Salto (Uruguay)|Salto]]|árbitro=Daniel González}}{{Partido|paíslocal=San José (Uruguay)|local='''[[Club Atlético Universal|Universal]]|resultado=2:0|paísvisita=San José (Uruguay)|visita=[[Club Atlético Central|Central]]|fecha=27 de junio de 2026, 16:00|estadio=[[Estadio Casto Martínez Laguarda]]|ciudad=[[San José de Mayo]]|árbitro=Fernando Soca}}{{Partido|paíslocal=Canelones|local='''[[Ferrocarrilero Fútbol Club|Ferrocarrilero]]|resultado=1:1|paísvisita=Canelones|visita=[[Wanderers Atlético Club|Wanderers]]|fecha=28 de junio de 2026, 15:00|estadio=[[Estadio Parque Hugo Rava|Parque Hugo Rava]]|ciudad=[[Empalme Olmos]]|árbitro=Nicolás Coria|resultado penalti=3:2}}{{Partido|paíslocal=Maldonado|local='''[[Centro Cultural y Democrático Punta del Este|Punta del Este]]|resultado=1:1|paísvisita=Lavalleja|visita=[[Club Unión Barrio Coya|Unión Barrio Coya]]|fecha=28 de junio de 2026, 15:00|estadio=[[Complejo Deportivo Beverly Hills]]|ciudad=[[Punta del Este]]|árbitro=Jhonattan Altez|resultado penalti=4:3}}
+
+=== Cuadro de desarrollo ===
+{{Copa|seed-width=20|team-width=180|score-width=20|seeds=no|RD1=Octavos de final|RD1-date=4 al 12 de julio|RD1-team1={{Bandera|Soriano}} Fraternidad|RD1-score1-1=0|RD1-team2='''{{Bandera|San José (Uruguay)}} Universal|RD1-score2-1=3|RD1-team3={{Bandera|Salto}} Nacional|RD1-score3-1=1|RD1-score3-2=0|RD1-score3-3='''1&nbsp;{{small|(4)}}'''|RD1-team4='''{{Bandera|Salto}} Ceibal|RD1-score4-1=0|RD1-score4-2=1|RD1-score4-3='''1&nbsp;{{small|(5)}}'''|RD1-team5={{Bandera|Colonia}} El General|RD1-score5-1=0|RD1-score5-2=1|RD1-score5-3='''1|RD1-team6='''{{Bandera|Río Negro (Uruguay)}} 18 de Julio|RD1-score6-1=1|RD1-score6-2=1|RD1-score6-3='''2|RD1-team7='''{{Bandera|Florida (Uruguay)}} Quilmes|RD1-score7-1=1|RD1-score7-2=3|RD1-score7-3='''4|RD1-team8={{Bandera|Canelones}} Ferrocarrilero|RD1-score8-1=2|RD1-score8-2=0|RD1-score8-3='''2|RD1-team9='''{{Bandera|Río Negro (Uruguay)}} San Lorenzo|RD1-score9-1=3|RD1-score9-2=3|RD1-score9-3='''6|RD1-team10={{Bandera|Artigas}} Tabaré del Norte|RD1-score10-1=1|RD1-score10-2=1|RD1-score10-3='''2|RD1-team11={{Bandera|San José (Uruguay)}} Juventud Unida|RD1-score11-1=0|RD1-score11-2=2|RD1-score11-3='''2&nbsp;{{small|(4)}}'''|RD1-team12='''{{Bandera|Maldonado}} Punta del Este|RD1-score12-1=2|RD1-score12-2=0|RD1-score12-3='''2&nbsp;{{small|(5)}}'''|RD1-team13={{Bandera|Maldonado}} Piriápolis|RD1-score13-1=2|RD1-score13-2=0|RD1-score13-3='''2|RD1-team14='''{{Bandera|Lavalleja}} Nacional|RD1-score14-1=2|RD1-score14-2=5|RD1-score14-3='''7|RD1-team15={{Bandera|Canelones}} San Jacinto|RD1-score15-1=0|RD1-score15-2=2|RD1-score15-3='''2&nbsp;{{small|(1)}}'''|RD1-team16='''{{Bandera|Canelones}} Juanicó|RD1-score16-1=1|RD1-score16-2=1|RD1-score16-3='''2&nbsp;{{small|(4)}}'''|RD2=Cuartos de final|RD2-date=julio|RD2-seed1=|RD2-team1={{Bandera|San José (Uruguay)}} Universal|RD2-score1-1=|RD2-score1-2=|RD2-score1-3=|RD2-seed2=|RD2-team2={{Bandera|Salto}} Ceibal|RD2-score2-1=|RD2-score2-2=|RD2-score2-3=|RD2-seed3=|RD2-team3={{Bandera|Río Negro (Uruguay)}} 18 de Julio|RD2-score3-1=|RD2-score3-2=|RD2-score3-3=|RD2-seed4=|RD2-team4={{Bandera|Florida (Uruguay)}} Quilmes|RD2-score4-1=|RD2-score4-2=|RD2-score4-3=|RD2-seed5=|RD2-team5={{Bandera|Río Negro (Uruguay)}} San Lorenzo|RD2-score5-1=|RD2-score5-2=|RD2-score5-3=|RD2-seed6=|RD2-team6={{Bandera|Maldonado}} Punta del Este|RD2-score6-1=|RD2-score6-2=|RD2-score6-3=|RD2-seed7=|RD2-team7={{Bandera|Lavalleja}} Nacional|RD2-score7-1=|RD2-score7-2=|RD2-score7-3=|RD2-seed8=|RD2-team8={{Bandera|Canelones}} Juanicó|RD2-score8-1=|RD2-score8-2=|RD2-score8-3=|RD3=Semifinales|RD3-date=agosto|RD3-seed1=|RD3-team1={{bandera|}}|RD3-score1-1=|RD3-score1-2=|RD3-score1-3=|RD3-seed2=|RD3-team2={{bandera|}}|RD3-score2-1=|RD3-score2-2=|RD3-score2-3=|RD3-seed3=|RD3-team3={{Bandera|}}|RD3-score3-1=|RD3-score3-2=|RD3-score3-3=|RD3-seed4=|RD3-team4={{bandera|}}|RD3-score4-1=|RD3-score4-2=|RD3-score4-3=|RD4=Final|RD4-date=septiembre|RD4-seed1=|RD4-team1={{Bandera|}}|RD4-score1-1=|RD1-score1-2=0|RD1-score1-3='''0|RD4-seed2=|RD4-team2={{bandera|}}|RD4-score2-1=|RD1-score2-2=2|RD1-score2-3='''5}}
+
+=== Octavos de final ===
+{{Partido|paíslocal=Artigas|local=[[Club Tabaré del Norte|Tabaré del Norte]]|resultado=1:3|paísvisita=Río Negro (Uruguay)|visita=[[Club Atlético San Lorenzo de Young|San Lorenzo]]|fecha=5 de julio de 2026, 15:30|estadio=[[Estadio Municipal de Tomás Gomensoro|Estadio Municipal]]|ciudad=[[Tomás Gomensoro (Artigas)|Tomás Gomensoro]]|árbitro=Orlando Herrera}}{{Partido|paíslocal=Río Negro (Uruguay)|local='''[[Club Atlético San Lorenzo de Young|San Lorenzo]]|resultado=3:1|paísvisita=Artigas|visita=[[Club Tabaré del Norte|Tabaré del Norte]]|fecha=11 de julio de 2026, 15:30|estadio=[[Estadio del C. A. San Lorenzo]]|ciudad=[[Young (Uruguay)|Young]]|árbitro=Fernando Martínez|global=6:2}}<br>{{Partido|paíslocal=Salto|local=[[Club Atlético Ceibal|Ceibal]]|resultado=0:1|paísvisita=Salto|visita=[[Nacional Fútbol Club|Nacional]]|fecha=5 de julio de 2026, 15:30|estadio=[[Estadio Juan José Vispo Mari]]|ciudad=[[Salto (Uruguay)|Salto]]|árbitro=Rodrigo González}}{{Partido|paíslocal=Salto|local=[[Nacional Fútbol Club|Nacional]]|resultado=0:1|paísvisita=Salto|visita='''[[Club Atlético Ceibal|Ceibal]]|fecha=11 de julio de 2026, 16:00|estadio=[[Cancha de Nacional Fútbol Club|Estadio de Nacional F. C.]]|ciudad=[[Salto (Uruguay)|Salto]]|árbitro=César Arrué|global=1:1|resultado penalti=4:5}}<br>{{Partido|paíslocal=Río Negro (Uruguay)|local=[[Institución Atlética 18 de Julio|18 de Julio]]|resultado=1:0|paísvisita=Colonia|visita=[[Club Atlético El General|El General]]|fecha=5 de julio de 2026, 15:00|estadio=[[Estadio Municipal Parque Liebig's|Parque Liebig's]]|ciudad=[[Fray Bentos]]|árbitro=César Arrué}}{{Partido|paíslocal=Colonia|local=[[Club Atlético El General|El General]]|resultado=1:1|paísvisita=Río Negro (Uruguay)|visita='''[[Institución Atlética 18 de Julio|18 de Julio]]|fecha=12 de julio de 2026, 15:00|estadio=[[Campus Municipal Profesor Alberto Suppici|Estadio Alberto Suppici]]|ciudad=[[Colonia del Sacramento]]|árbitro=Jonatan Aranda|global=1:2}}<br>{{Partido|paíslocal=San José (Uruguay)|local=[[Club Atlético Universal|Universal]]|resultado=3:0|paísvisita=Soriano|visita=[[Fraternidad Fútbol Club|Fraternidad]]|fecha=4 de julio de 2026, 20:00|estadio=[[Estadio Casto Martínez Laguarda]]|ciudad=[[San José de Mayo]]|árbitro=Daniel González}}{{Partido|paíslocal=Soriano|local=[[Fraternidad Fútbol Club|Fraternidad]]|resultado=0:2|paísvisita=San José (Uruguay)|visita='''[[Club Atlético Universal|Universal]]|fecha=12 de julio de 2026, 18:30|estadio=[[Estadio Parque Pérez Delgado|Parque Pérez Delgado]]|ciudad=[[José Enrique Rodó (ciudad)|José Enrique Rodó]]|árbitro=Mario Mauttones|global=0:5}}<br>{{Partido|paíslocal=Canelones|local=[[Club Atlético Juanicó|Juanicó]]|resultado=1:0|paísvisita=Canelones|visita=[[Club Vida Nueva y Deportivo San Jacinto|San Jacinto]]|fecha=5 de julio de 2026, 15:30|estadio=[[Estadio Gloria de un Pueblo]]|ciudad=[[Juanicó]]|árbitro=Fernando Martínez}}{{Partido|paíslocal=Canelones|local=[[Club Vida Nueva y Deportivo San Jacinto|San Jacinto]]|resultado=2:1|paísvisita=Canelones|visita='''[[Club Atlético Juanicó|Juanicó]]|fecha=12 de julio de 2026, 15:30|estadio=[[Estadio Mario Vecino]]|ciudad=[[San Jacinto (Uruguay)|San Jacinto]]|árbitro=Nicolás Coria|resultado penalti=1:4|global=2:2}}<br>{{Partido|paíslocal=Canelones|local=[[Ferrocarrilero Fútbol Club|Ferrocarrilero]]|resultado=2:1|paísvisita=Florida (Uruguay)|visita=[[Club Atlético Quilmes (Florida)|Quilmes]]|fecha=5 de julio de 2026, 15:00|estadio=[[Estadio Parque Hugo Rava|Parque Hugo Rava]]|ciudad=[[Empalme Olmos]]|árbitro=Jhonattan Altez}}{{Partido|paíslocal=Florida (Uruguay)|local='''[[Club Atlético Quilmes (Florida)|Quilmes]]|resultado=3:0|paísvisita=Canelones|visita=[[Ferrocarrilero Fútbol Club|Ferrocarrilero]]|fecha=11 de julio de 2026, 15:00|estadio=[[Complejo Deportivo Quilmes]]|ciudad=[[Florida (Uruguay)|Florida]]|árbitro=Matías Pérez|global=4:2}}<br>{{Partido|paíslocal=Maldonado|local=[[Centro Cultural y Democrático Punta del Este|Punta del Este]]|resultado=2:0|paísvisita=San José (Uruguay)|visita=[[Club Atlético Juventud Unida|Juventud Unida]]|fecha=5 de julio de 2026, 15:00|estadio=[[Complejo Deportivo Beverly Hills]]|ciudad=[[Punta del Este]]|árbitro=Matías Abreu}}{{Partido|paíslocal=San José (Uruguay)|local=[[Club Atlético Juventud Unida|Juventud Unida]]|resultado=2:0|paísvisita=Maldonado|visita='''[[Centro Cultural y Democrático Punta del Este|Punta del Este]]|fecha=12 de julio de 2026, 14:00|estadio=[[Complejo 1° de Mayo]]|ciudad=[[Libertad (Uruguay)|Libertad]]|árbitro=Cristian Bouvier|global=2:2|resultado penalti=4:5}}<br>{{Partido|paíslocal=Lavalleja|local=[[Club Nacional de Football (Minas)|Nacional]]|resultado=2:2|paísvisita=Maldonado|visita=[[Piriápolis Fútbol Club|Piriápolis]]|fecha=4 de julio de 2026, 15:30|estadio=[[Cancha del Club Nacional de Fútbol (Minas)|Estadio del C. Nacional de F.]]|ciudad=[[Minas]]|árbitro=Sergio Bidondo}}{{Partido|paíslocal=Maldonado|local=[[Piriápolis Fútbol Club|Piriápolis]]|resultado=0:5|paísvisita=Lavalleja|visita='''[[Club Nacional de Football (Minas)|Nacional]]|fecha=12 de julio de 2026, 15:00|estadio=[[Estadio Complejo Anselmo Meirana|Complejo Anselmo Meirana]]|ciudad=[[Piriápolis]]|árbitro=Matías Abreu|global=2:7}}
+== Véase también ==
+[[Copa Nacional de Clubes]]<br>
+[[Organización del Fútbol del Interior]]<br>
+[[Copa Nacional de Clubes "A" 2026]]
+
+== Referencias ==
+<references />
+
+{{Control de autoridades}}
+[[Categoría:Fútbol en Uruguay en 2026]]
+[[Categoría:Temporadas de la Copa Nacional de Clubes|2026]]
