@@ -192,3 +192,38 @@ oficiales de la FA.
 - Copas en Modo Copa: solo las formas con plantilla nativa (1 fase de
   liga, 4/6/12 de selecciones, 8 grupos de clubes, eliminatoria directa).
   Las de 2 grupos y las de 4 grupos de clubes siguen fuera.
+## ¿Se puede duplicar el mundo en todos los límites? (2026-12-12)
+
+**No completo.** Medido sobre la instalación:
+
+| Magnitud | Uso | ×2 | Tope | Resultado |
+|---|---|---|---|---|
+| Ligas | 2.991 | 5.982 | motor (listas) | cabe |
+| Regulaciones | 4.700 | 9.400 | 5.200 (parche) | **no** |
+| Competiciones | 4.126 | 8.252 | ids de copa ≤ 4095 | **no** |
+| Equipos | 25.585 | 51.170 | 32.767 (id de 15 bits) | **no, muro duro** |
+| Slots | 2.987 (máx 3.098) | ~6.000 | 3.200 (fl26slots250) | **no** |
+| Pares de cadena | 343 | 686 | 512 | **no** (habría que subir) |
+| Conjuntos | 62 | 124 | 128 | cabe |
+
+El muro real no es el motor de módulos, que ya tiene holgura, sino **el id
+de equipo: 15 bits, 32.767**. Duplicar necesita 51.170 fichas de equipo y
+además 6.000 slots cuando el parche guarda en 3.200. Subir eso obliga a
+rehacer el manejo de identificadores en miles de puntos del ejecutable
+(equipo, slot y competición se empaquetan juntos en varias estructuras),
+con riesgo alto y sin garantía de estabilidad.
+
+### Lo que sí se puede
+
+- **Ampliar los topes de los módulos** sin tocar el ejecutable: cadena
+  512→1.024 pares, conjuntos 128→256, ligas en conjuntos 1.024→2.048,
+  movimientos 2.048→4.096, guardarraíl 1.024→2.048. Cuesta memoria y no
+  añade contenido por sí solo.
+- **Duplicar contenido parcial**: hay 500 regulaciones libres y ~100 slots;
+  alcanza para añadir una veintena de ligas cortas, no para duplicar.
+- **Un segundo mundo alternativo** (no simultáneo): mantener dos
+  `fl26world.txt` + pesdb y cambiar de uno a otro entre partidas, como dos
+  instalaciones lógicas. Es la única vía limpia para "tener el doble".
+- Si algún día se quiere duplicar de verdad: primero ampliar el parche de
+  slots (3.200→6.400) y el de regulaciones (5.200→9.600); el de equipos
+  exige cambiar el ancho del id y queda fuera de un cambio seguro.
