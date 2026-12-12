@@ -46,7 +46,7 @@ SUPERLIGA = re.compile(r"\b(super\s?liga|superliga|super league|super lig)\b", r
 
 
 def age_of(name):
-    n = name.lower()
+    n = re.sub(r"\bu-", "u", name.lower())
     if re.search(r"\bu\s?15\b|sub-?15|sub 15", n):
         return 15
     if re.search(r"\bu\s?17\b|sub-?17|sub 17", n):
@@ -75,6 +75,44 @@ def norm(s):
     return re.sub(r"[^a-z0-9]+", " ", s.lower()).strip()
 
 
+def route_cup(cid, name, root, sub):
+    # Bloques de fases domésticas del catálogo FL27 sin filtro de liga.
+    for lo, hi, country in (
+        (1907, 1926, "Uruguay"), (1928, 1935, "Paraguay"),
+        (1937, 1948, "Venezuela"), (1949, 1957, "Bolivia"),
+        (1958, 1959, "Perú"), (1960, 1970, "Colombia"),
+        (1971, 2016, "Perú"), (2017, 2023, "Ecuador"),
+        (2025, 2025, "Argentina"), (2024, 2033, "Chile"),
+        (2034, 2080, "Argentina"), (1184, 1184, "Colombia"),
+        (4091, 4091, "Brasil"),
+    ):
+        if lo <= cid <= hi:
+            return "Nacional", country
+    if cid in (1, 6, 7, 48, 53, 54, 3161, 2082):
+        return "Clubes", "Global"
+    if cid in (3058, 3094, 3095, 3096, 4092):
+        return "Clubes", "CONCACAF"
+    if cid in (3057, 3113, 4073, 3163):
+        return "Selecciones", "Global"
+    if re.search(r"CONIFA|WUFA", name, re.I):
+        return "Selecciones", "No-FIFA"
+    if cid in (3066, 3067, 3068):
+        return "Selecciones", "AFC"
+    if cid in (3111, 3112):
+        return "Selecciones", "OFC"
+    if cid == 3086:
+        return "Selecciones", "CAF"
+    if re.search(r"preolímpico|sudamericano|copa africana|campeonato sub", name, re.I):
+        for token, conf in (("ocean", "OFC"), ("sudamericano", "CONMEBOL"),
+                            ("africana", "CAF"), ("concacaf", "CONCACAF")):
+            if token in name.lower():
+                return "Selecciones", conf
+    for conf in CONF.values():
+        if re.match(conf + r"\b", name, re.I):
+            return root, conf
+    return root, sub
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("game", type=Path)
@@ -82,16 +120,8 @@ def main():
     a = ap.parse_args()
     mods = a.game / "SiderAddons/modules"
     db = a.game / "SiderAddons/livecpk/_FL26Fusion/common/etc/pesdb"
-    unpacked = db / "pesdb_unpacked"
-    if not unpacked.exists():
-        unpacked.mkdir(parents=True, exist_ok=True)
-        for name in ("Team", "Country", "CompetitionEntry"):
-            (unpacked / (name + ".bin")).write_bytes(
-                pesdb.wesys_unpack((db / (name + ".bin")).read_bytes())
-            )
-
     def rows(name):
-        raw = (unpacked / (name + ".bin")).read_bytes()
+        raw = pesdb.wesys_unpack((db / (name + ".bin")).read_bytes())
         return [
             raw[i : i + pesdb.REC[name]] for i in range(0, len(raw), pesdb.REC[name])
         ]
@@ -293,8 +323,9 @@ def main():
             left.append((cid, name, root))
         low = norm(name)
         if sub.startswith("pais"):
-            sub = countries.get(int(sub.split()[1]), sub)
-        age = age_of(name)
+            sub = cnames.get(int(sub.split()[1]), sub)
+        root, sub = route_cup(cid, name, root, sub)
+        age = 23 if cid == 3057 else 20 if cid in (4073, 3163) else age_of(name)
         agename = {
             0: "Mayores",
             15: "Sub 15",
@@ -328,6 +359,8 @@ def main():
         )
         for x in out
     ]
+    if left or not catalog or len({c for c, _, _ in catalog}) != len(catalog):
+        raise ValueError(f"Catálogo vacío, repetido o incompleto: {left}")
     print("copas %d" % len(out))
     print("raices:", roots)
     print("edades:", ages)

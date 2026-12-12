@@ -224,6 +224,8 @@ static int load_catalog(void)
   return (int)count;
 }
 
+#include "fl26cupfolders.h"
+
 static char cup_handler(void* self, uint64_t a, uint64_t b, uint64_t c)
 {
   g_selected_menu = NULL;
@@ -248,6 +250,8 @@ static char cup_handler(void* self, uint64_t a, uint64_t b, uint64_t c)
   int added = append_cups(v);
   log_line("menu: self=%p before=%u added=%d requested=%u", self,
            (unsigned)before, added, (unsigned)g_count);
+  folder_menu = NULL;
+  if (added >= 0 && catalog > 0) open_folders(self, v);
   char result = g_init(self, a, b, c);
   size_t after = 0;
   if (vector_size(v, &after, &capacity)) {
@@ -363,6 +367,8 @@ static int patch_destructor(void)
   site[5] = 0x90; site[6] = 0x90;
   VirtualProtect(site, 7, old, &old);
   FlushInstructionCache(GetCurrentProcess(), site, 7);
+  folders_ready = install_folders((uintptr_t*)(g_base + CUPSEL_VT_RVA + 0xb0), cave + 64);
+  log_line("folders: hooks=%d", folders_ready);
   log_line("destructor: forgets the vector at %p (cave %p)", (void*)site, (void*)cave);
   return 0;
 }
