@@ -1099,6 +1099,9 @@ static void scan_euro_matches(void)
       if (!m) continue;
       total++;
       unsigned r = *(uint16_t*)(m + 4);
+      if (r == 1 || r == 748 || (r >= 33790 && r <= 41982 && (r - 33790) % 1024 == 0))
+        logf_("FIFA: calendar reg=%u kind=%u day=%d clubs=%u,%u", r, m[6], d,
+              *(uint32_t*)(m + 0x14) >> 14, *(uint32_t*)(m + 0x18) >> 14);
       if (!euro_match_reg(r)) continue;
       uint32_t dt = *(uint32_t*)(m + 8), h = *(uint32_t*)(m + 0x14), w = *(uint32_t*)(m + 0x18);
       unsigned char* rh = ((team_rec_t)(g_base + TEAM_REC_FN))(block, h);
@@ -1193,15 +1196,32 @@ static void scan_national_cups(void)
   }
 }
 
+typedef void (*ic_tick_fn)(const uint32_t*);
+
+static ic_tick_fn intercontinental_tick(void)
+{
+  static ic_tick_fn tick;
+  if (!tick) {
+    HMODULE h = GetModuleHandleA("fl26swiss.dll");
+    if (h) tick = (ic_tick_fn)(void*)GetProcAddress(h, "fl26_swiss_intercontinental");
+  }
+  return tick;
+}
+
+static char build_knockout(void* ctx, uint16_t reg)
+{
+  if (reg == 1 && g_big_live == 1 && g_ic_ready && g_big_n == 6 && cup_mode() && intercontinental_tick()) {
+    logf_("FIFA: reg 1 reserved for the five seeded ties, native bracket skipped");
+    return 1;
+  }
+  return ((char (*)(void*, uint16_t))(g_base + 0x13f49f0))(ctx, reg);
+}
+
 static void on_stop_mark(void* obj)
 {
   (void)obj;
   if (g_big_live == 1 && g_big_n == 6 && cup_mode()) {
-    static void (*tick)(const uint32_t*);
-    if (!tick) {
-      HMODULE h = GetModuleHandleA("fl26swiss.dll");
-      if (h) tick = (void (*)(const uint32_t*))(void*)GetProcAddress(h, "fl26_swiss_intercontinental");
-    }
+    ic_tick_fn tick = intercontinental_tick();
     if (tick && g_ic_ready) tick(g_big_h);
   }
   if (!g_euro_scanned && g_start_user != 0xffffffffu && cup_mode()) {
@@ -1271,6 +1291,28 @@ static void mark_user(unsigned char* session)
 
 /* after START's 0x141269090: the clubs have their season records, so the user's is marked; a big
    cup's regulation then keeps no slot */
+static void enable_world_groups(unsigned char* session)
+{
+  unsigned char* groups[8];
+  uint32_t clubs[32];
+  int n = 0;
+  for (int g = 0; g < 8; g++) {
+    unsigned char* r = find_reg(session, 33790 + 1024 * (g + 1));
+    if (!r || *(uint16_t*)(r + 0x76) != 33790 || slots_of(r) != 4) return;
+    groups[g] = r;
+    for (int j = 0; j < 4; j++) {
+      uint32_t h = *(uint32_t*)(r + TEAMS_OFF + 4 * j);
+      if (!(h >> 14) || (h >> 14) == 0x3ffff || club_at(clubs, n, h) >= 0) return;
+      clubs[n++] = h;
+    }
+  }
+  for (int g = 0; g < 8; g++) {
+    unsigned char* r = groups[g];
+    logf_("FIFA: group %u kind=%u active=%d slots=4", *(uint16_t*)r, *(uint32_t*)(r + 0x84), r[0x305] & 1);
+    r[0x305] |= 1;
+  }
+}
+
 static void on_teams(unsigned char* session)
 {
   if (!cup_mode()) return;
@@ -1295,7 +1337,7 @@ static void on_teams(unsigned char* session)
   if (r) {
     /* the handles ASSIGN's registration loop wrote into the regulation are the season's own */
     unsigned cnt = *(uint16_t*)(r + SLOTS_OFF) & 0x7f;
-    if (cnt >= 2 && cnt <= BIG_MAX) {
+    if (g_big_live != 1 && cnt >= 2 && cnt <= BIG_MAX) {
       g_big_n = (int)cnt;
       for (int k = 0; k < g_big_n; k++) g_big_h[k] = *(uint32_t*)(r + TEAMS_OFF + 4 * k);
     }
@@ -1464,6 +1506,7 @@ static void on_start(unsigned char* session)
       if (!reg[g] || slots_of(reg[g])) ready = 0;
       if (!reg[g] || !slots_of(reg[g])) filled = 0;
     }
+    if (filled && c->master == 33790 && c->cid == 3161 && groups == 8) enable_world_groups(session);
     if (filled) list_groups(c, reg);
     if (!ready) continue;
     int drawn = 1;
@@ -2439,7 +2482,7 @@ static int put_boxes(void)
 
 static void place_group_dates(uint16_t reg, void* vec)
 {
-  int world = reg > 33790 && reg <= 41982 && (reg - 33790) % 1024 == 0;
+  int world = reg >= 33790 && reg <= 41982 && (reg - 33790) % 1024 == 0;
   unsigned master = world ? 33790 : reg >= 34824 ? 33800 : 44;
   if ((reg == 33791 || reg == 748 || finalist_count(reg) == 2) && cup_mode()) {
     static const uint32_t betplay[][3] = { {62, 53, 0}, {69, 53, 1} };
@@ -2452,7 +2495,7 @@ static void place_group_dates(uint16_t reg, void* vec)
     return;
   }
   unsigned offset = reg - master;
-  if (offset < 1024 || offset > (world ? 8192u : 6144u) || offset % 1024 || !cup_mode()) {
+  if ((!world && offset < 1024) || offset > (world ? 8192u : 6144u) || offset % 1024 || !cup_mode()) {
     ((void (*)(uint16_t, void*))(g_base + FIXTURE_DATES_FN))(reg, vec);
     return;
   }
@@ -2460,7 +2503,7 @@ static void place_group_dates(uint16_t reg, void* vec)
   for (int j = 0; j < 3; j++)
     ((void (*)(void*, const uint32_t*))(g_base + PUSH_DATE_FN))(vec, dates[j]);
   static unsigned seen;
-  unsigned bit = 1u << ((world ? 12 : master == 44 ? 0 : 6) + offset / 1024 - 1);
+  unsigned bit = !offset ? 1u << 20 : 1u << ((world ? 12 : master == 44 ? 0 : 6) + offset / 1024 - 1);
   if (!(seen & bit)) {
     seen |= bit;
     logf_("dates: group %u at placement, rounds 0..2 on 184/187/190", reg);
@@ -2729,6 +2772,8 @@ static void install_draw(uintptr_t base)
       put_call(PLACE_DATES_CALL, date_call, (void*)place_group_dates))
     logf_("dates: unexpected placement code; national group dates unchanged");
   else logf_("dates: AFCON/AFC single-leg group dates installed at placement");
+  static const unsigned char ko_call[] = { 0xe8, 0x82, 0x87, 0x04, 0x00 };
+  logf_("FIFA: seeded knockout dispatch status=%d", put_call(0x13ac269, ko_call, (void*)build_knockout));
   static const unsigned char bracket_call[] = { 0xe8, 0x03, 0xc1, 0xfa, 0xff };
   if (put_call(0xb33558u, bracket_call, (void*)bracket_pick))
     logf_("draw: FA Cup bracket call not found");

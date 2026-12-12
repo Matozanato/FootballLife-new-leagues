@@ -282,6 +282,8 @@ put(0x126F770, read(0x126F770, 5))
 for rva, length in (
     (0xB33558, 5),
     (0x1350C80, 5),
+    (0x13AC269, 5),
+    (0x126F000, 6),
     (0x1586640, 0xBE),
     (0x126BE60, 0x21E),
     (0x126C5F6, 0x44),
@@ -398,13 +400,19 @@ for master in (33800, 44):
     for group in range(1, 7):
         assert group_dates(master + 1024 * group) == [184, 0, 2, 187, 1, 2, 190, 2, 2]
 assert group_dates(33791) == [62, 53, 0, 69, 53, 1]
-for g in range(1, 9):
+for g in range(9):
     assert group_dates(33790 + g * 1024) == [184, 0, 2, 187, 1, 2, 190, 2, 2]
 assert group_dates(748)[-9:] == [198, 51, 2, 202, 52, 2, 206, 53, 2]
 for reg in (41, 44, 45, 46, 1065, 3113, 33800, 35948, 40968):
     assert not group_dates(reg)
 tables(9)
 assert not group_dates(34824) and not group_dates(1068)
+assert not group_dates(33790) and not group_dates(41982)
+assert "seeded knockout dispatch status=0" in log
+put(0x13F49F0, bytes.fromhex("8bc2c3"))
+rel = ctypes.c_int32.from_address(base + 0x13AC26A).value
+knockout = ctypes.CFUNCTYPE(ctypes.c_ubyte, ctypes.c_void_p, ctypes.c_ushort)(base + 0x13AC26E + rel)
+assert knockout(None, 23) == 23 and knockout(None, 1) == 1
 put(0x157F810, read(0x157F810, 1))
 print("Fechas AFCON/AFC: 12 grupos, tres jornadas a una vuelta; otras copas y LM intactas")
 assert assign_final(33791, picks=(), user=2285 << 14)[:2] == (0xC002, [2285 << 14, 2657 << 14])
@@ -471,6 +479,20 @@ def assign_groups(master, position, broken=False):
             struct.pack_into("<H2x4I", world, row, (9 if count == 32 else 41) + 1024 * g, *picks)
     submitted.clear()
     ctypes.CFUNCTYPE(None, ctypes.c_void_p)(base + 0x126BE60)(ctypes.addressof(session))
+    if count == 32:
+        put(0x126F006, bytes.fromhex("5dc3"))
+        start_cup = ctypes.CFUNCTYPE(None, ctypes.c_void_p)(base + 0x126F000)
+        flags = [g * 0x314 + 0x305 for g in range(1, 9)]
+        for off in flags:
+            records[off] = b"\x80"
+        last = 8 * 0x314 + 0x170
+        saved = records[last:last+4]
+        records[last:last+4] = records[0x314+0x170:0x314+0x174]
+        start_cup(ctypes.addressof(session))
+        assert all(records[off] == b"\x80" for off in flags)
+        records[last:last+4] = saved
+        start_cup(ctypes.addressof(session))
+        assert all(records[off] == b"\x81" for off in flags)
     assert len(submitted) == len(set(t >> 14 for t in submitted)) == count, submitted
     assert submitted.count(user) == 1 and set(submitted) <= set(teams + [user, 1039 << 14])
     if not broken:
