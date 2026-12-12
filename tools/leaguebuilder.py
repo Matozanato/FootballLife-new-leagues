@@ -9340,10 +9340,15 @@ def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=
         national_cups(pl, tmp, db, log)
         game_super_cups(pl, tmp, db, log)
     cwc_lines = club_world_cup(pl, tmp, db, log)
-    if cwc_lines:
-        # fl26contrank's ranking buttons and screens: the menu flows and the texts, in this world
+    phase_version = os.path.join(game, "version.ini")
+    phase_localization = is_fl27(game) and os.path.isfile(phase_version)
+    if phase_localization:
+        with open(phase_version, encoding="utf-8-sig", errors="replace") as version:
+            phase_localization = version.read().strip() == "27.1.2"
+    if cwc_lines or phase_localization:
         import lbcwcmenu
-        lbcwcmenu.write(tmp, game, siderdir.find(game), log)
+        lbcwcmenu.write(tmp, game, siderdir.find(game), log,
+                        cwc=bool(cwc_lines), phases=phase_localization)
     resolve_new_league_stage_cup_winners(pl)
     hc = home_cups(pl, confed)
     own_cup = {p["rid"]: (p.get("own_cup") or {}).get("reg") for p in pl["leagues"]}
@@ -9583,6 +9588,15 @@ def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=
             importlib.import_module(rules).apply(pl, tmp, base, log)
         else:
             raise BuildError("country_rules: %r -- the rules known are %s" % (rules, ", ".join(COUNTRY_RULES)))
+    if phase_localization:
+        from phase_texts import bind_items, bind_world
+        world_path = os.path.join(tmp, "fl26world.txt")
+        with open(world_path, encoding="utf-8") as world:
+            bindings = bind_world(world.read())
+        bindings += bind_items(split_lines, pl.get("home_cups", ()))
+        if bindings:
+            with open(world_path, "a", encoding="utf-8", newline="\n") as world:
+                world.write("\n" + bindings)
     pl.pop("prev_club_keys", None), pl.pop("id_spent", None)
     # 27.11.2026: without indent, json's C encoder writes it (the Python one took 36 s of the GigaPack's)
     with open(os.path.join(tmp, "leaguebuilder-plan.json"), "w", encoding="utf-8") as f:

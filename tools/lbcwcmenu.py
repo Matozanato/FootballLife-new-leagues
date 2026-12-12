@@ -193,21 +193,25 @@ def _block(cat, E):
     return hdr + tab + body
 
 
-def add_texts(raw, new):
-    """all.str <raw> (WESYS header + zlib) with the ids of <new> {id: text} added to category
-    0x1a where missing; (bytes, added ids, ids already there with another text)"""
+def _string_blocks(raw):
     d = zlib.decompress(raw[16:])
     if len(d) != struct.unpack_from("<I", raw, 12)[0]:
         raise ValueError("all.str: size")
     n = struct.unpack_from("<I", d, 0)[0]
-    B = [struct.unpack_from("<3I", d, 8 + 12 * i) for i in range(n)]
-    blocks = [d[o:o + s] for o, s, _nm in B]
+    directory = [struct.unpack_from("<3I", d, 8 + 12 * i) for i in range(n)]
+    return d, directory, [d[o:o + s] for o, s, _ in directory]
+
+
+def add_texts(raw, new, *, category=CAT):
+    """all.str <raw> (WESYS header + zlib) with the ids of <new> {id: text} added to category
+    where missing; (bytes, added ids, ids already there with another text)"""
+    d, B, blocks = _string_blocks(raw)
     for blk in blocks:
         if _block(*_parse(blk)) != blk:
             raise ValueError("all.str: a block this tool cannot rebuild as it was")
-    ks = [k for k, blk in enumerate(blocks) if _parse(blk)[0] == CAT]
+    ks = [k for k, blk in enumerate(blocks) if _parse(blk)[0] == category]
     if len(ks) != 1:
-        raise ValueError("all.str: %d blocks of category 0x%x" % (len(ks), CAT))
+        raise ValueError("all.str: %d blocks of category 0x%x" % (len(ks), category))
     K = ks[0]
     cat, E = _parse(blocks[K])
     have = dict(E)
@@ -238,7 +242,26 @@ def add_texts(raw, new):
 
 # ---- the Build step ----
 
-def write(root, game, sider, log=print):
+def phase_assets(assets):
+    """Prepare all 18 phase files before publishing any of them."""
+    import phase_texts
+    localized = {}
+    for lang in LANGS:
+        raw = assets[lang]
+        _, _, blocks = _string_blocks(raw)
+        matches = [entries for category, entries in map(_parse, blocks) if category == phase_texts.CATEGORY]
+        if len(matches) != 1:
+            raise ValueError(f"{lang}: expected exactly one phase category")
+        existing = dict(matches[0])
+        additions = phase_texts.texts(lang, {i: s[:-1].decode("utf-8") for i, s in existing.items()})
+        occupied = existing.keys() & additions.keys()
+        if occupied:
+            raise ValueError(f"{lang}: phase ID collision at {min(occupied):#x}")
+        localized[lang], _, _ = add_texts(raw, additions, category=phase_texts.CATEGORY)
+    return localized
+
+
+def write(root, game, sider, log=print, *, cwc=True, phases=False):
     """the flows and texts into the world's livecpk <root>; returns how many files"""
     src = Sources(game, sider)
     made = 0
@@ -249,7 +272,7 @@ def write(root, game, sider, log=print):
         with open(p, "wb") as f:
             f.write(data)
 
-    for rel in MENUS:
+    for rel in MENUS if cwc else ():
         raw, where = src.read(FLOW + rel)
         if raw is None:
             log("  WARNING: Club World Cup menus: the game has no %s -- that menu gets no ranking buttons" % rel)
@@ -259,19 +282,22 @@ def write(root, game, sider, log=print):
         put(FLOW + rel, out.encode("utf-8"))
         made += 1
         log("  Club World Cup menus: %s from %s%s" % (rel, where, (", + " + ", ".join(names)) if names else ""))
-    raw, where = src.read(FLOW + UNIT_SRC)
-    if raw is None:
+    raw, where = src.read(FLOW + UNIT_SRC) if cwc else (None, None)
+    if cwc and raw is None:
         log("  WARNING: Club World Cup menus: the game has no %s -- the CONCACAF, AFC, CAF and OFC screens "
             "will not open" % UNIT_SRC)
-    else:
+    elif cwc:
         for rel in UNITS:
             put(FLOW + rel, raw)
             made += 1
-    langs = 0
+    assets = {}
     for lang in LANGS:
         rel = "%s/string/all.str" % lang
         raw, where = src.read(rel)
         if raw is None:
+            continue
+        if not cwc:
+            assets[lang] = raw
             continue
         try:
             out, added, other = add_texts(raw, texts(lang))
@@ -281,8 +307,18 @@ def write(root, game, sider, log=print):
         if other:
             log("  WARNING: Club World Cup texts: %s (%s) already uses %s for other texts -- those "
                 "buttons show them" % (rel, where, ", ".join("0x%x" % i for i in other)))
-        put(rel, out)
+        assets[lang] = out
+    localized = {}
+    if phases:
+        try:
+            localized = phase_assets(assets)
+        except (KeyError, ValueError, zlib.error, struct.error) as error:
+            log(f"  WARNING: phase localization omitted; existing phase labels remain active ({error})")
+    if cwc:
+        log("  Club World Cup menus: %d flow file(s), the texts in %d language(s)" % (made, len(assets)))
+    if localized:
+        log(f"  Phase localization: world strings in {len(localized)} languages")
+    for lang, raw in (localized or (assets if cwc else {})).items():
+        put(f"{lang}/string/all.str", raw)
         made += 1
-        langs += 1
-    log("  Club World Cup menus: %d flow file(s), the texts in %d language(s)" % (made - langs, langs))
     return made
