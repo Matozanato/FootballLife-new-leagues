@@ -38,7 +38,7 @@ static int load_folders(const char* file, const cup_vector* v)
     if (k < 0) {
       if (row->cid != 37 || total >= MAX_CUPS) goto invalid;
       k = index[37] = total++;
-      entries[k] = (folder_entry){*row, {"Selecciones", "Global", "Mayores"}, ""};
+      entries[k] = (folder_entry){.item = *row, .name = "Cup Custom"};
     }
     entries[k].item = *row;
     index[row->cid] = -1;
@@ -62,8 +62,13 @@ static int compare_view(const void* a, const void* b)
 
 static void build_view(cup_vector* v)
 {
+  int custom = -1;
   visible = 0;
   for (int i = 0; i < total; i++) {
+    if (entries[i].item.cid == 37) {
+      custom = i;
+      continue;
+    }
     int j = 0;
     while (j < level && !strcmp(entries[i].key[j], entries[path_index[j]].key[j])) j++;
     if (j != level) continue;
@@ -79,8 +84,14 @@ static void build_view(cup_vector* v)
     view[visible++] = i;
   }
   qsort(view, visible, sizeof view[0], compare_view);
+  if (!level && custom >= 0) view[visible++] = custom;
   for (int i = 0; i < visible; i++) v->begin[i] = entries[view[i]].item;
   v->end = v->begin + visible;
+}
+
+static int is_cup_folder(unsigned i)
+{
+  return level < 3 && entries[view[i]].item.cid != 37;
 }
 
 static void* folder_label(void* out, const char* text, void* menu, unsigned i)
@@ -88,7 +99,7 @@ static void* folder_label(void* out, const char* text, void* menu, unsigned i)
   char label[128];
   if (folder_menu && menu == folder_menu && i < (unsigned)visible) {
     const folder_entry* e = &entries[view[i]];
-    if (level < 3) {
+    if (is_cup_folder(i)) {
       snprintf(label, sizeof label, "+ %s (%u)", e->key[level], folder_count[view[i]]);
       text = label;
     } else if (e->name[0] && !strchr(e->name, '?')) text = e->name;
@@ -134,7 +145,7 @@ static uint64_t folder_decide(void* self, uint64_t a, uint64_t b, uint64_t c)
   if (self == folder_menu) {
     int i = ((int (*)(void*))(g_base + 0xe3d140))(self);
     if (i < 0 || i >= visible) return 0;
-    if (level < 3) {
+    if (is_cup_folder(i)) {
       log_line("folders: enter %s", entries[view[i]].key[level]);
       path_index[level++] = view[i];
       redraw_folders(self);

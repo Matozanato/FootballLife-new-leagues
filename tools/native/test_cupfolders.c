@@ -11,8 +11,9 @@ static void walk(cup_vector* v)
   CHECK(n && v->end == v->begin + n);
   for (int i = 0; i < n; i++) {
     int key = view[i];
-    if (level == 3) {
+    if (!is_cup_folder(i)) {
       unsigned cid = v->begin[i].cid;
+      CHECK(level == (cid == 37 ? 0 : 3));
       if (visited[cid]++ || cid != entries[key].item.cid) abort();
       leaves++;
       continue;
@@ -41,7 +42,9 @@ int main(int argc, char** argv)
   if (added != n) return 3;
   folders_ready = 1;
   open_folders(&v, &v);
-  CHECK(folder_menu == &v && visible == 3);
+  CHECK(folder_menu == &v && visible == 4);
+  CHECK(v.begin[3].cid == 37 && !is_cup_folder(3));
+  CHECK(!strcmp(entries[view[3]].name, "Cup Custom"));
   walk(&v);
   CHECK(leaves == g_count + 1 && visited[37]);
   for (int i = 0; i < total; i++) {
