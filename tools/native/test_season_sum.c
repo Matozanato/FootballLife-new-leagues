@@ -111,6 +111,45 @@ static void row(unsigned char* t, int k, int club, int pts, int gf, int ga, int 
 int main(void)
 {
   {
+    unsigned char tables[2][0x3c4] = {{0}};
+    uint32_t out[16];
+    for (int g = 0; g < 2; g++) {
+      int seen[16][16] = {{0}}, home[16] = {0}, valid = 1;
+      for (int d = 0; d < 8; d++) {
+        unsigned used = 0;
+        for (int i = 0; i < 8; i++) {
+          unsigned x, y;
+          acle_pair(d, i, &x, &y);
+          valid &= x < 16 && y < 16 && !seen[x][y] && !seen[y][x] &&
+                   ACLE_SOURCE[16*g+x] != ACLE_SOURCE[16*g+y];
+          seen[x][y] = 1;
+          home[x]++;
+          used |= (1u << x) | (1u << y);
+        }
+        valid &= used == 65535;
+      }
+      *(uint32_t*)(tables[g]+0x3c0) = 16;
+      for (int j = 0; j < 16; j++) {
+        valid &= home[j] == 4;
+        *(uint32_t*)(tables[g]+20*j) = (1 + j + 16*g) << 14;
+        tables[g][20*j+15] = 8;
+      }
+      expect(valid, "ACLE: 64 unique fixtures, eight opponents, four home, association separation");
+    }
+    expect(acle_bracket(tables[0], tables[1], out), "ACLE: complete regional tables");
+    unsigned used = 0;
+    for (int i = 0; i < 16; i += 2) {
+      unsigned a = (out[i] >> 14)-1, b = (out[i+1] >> 14)-1;
+      if (a/16 == b/16 && a%16+b%16 == 7) used |= (1u << a) | (1u << b);
+    }
+    expect(used == 0xff00ff, "ACLE: top eight in each zone, 1-8 2-7 3-6 4-5");
+    tables[1][315] = 7;
+    expect(!acle_bracket(tables[0], tables[1], out), "ACLE: incomplete east blocks knockout");
+    tables[1][315] = 8;
+    *(uint32_t*)tables[1] = *(uint32_t*)tables[0];
+    expect(!acle_bracket(tables[0], tables[1], out), "ACLE: reject repeated qualifier");
+  }
+  {
     unsigned char rows[8][0x3c4] = {{0}};
     const unsigned char* tables[8];
     uint32_t out[16];

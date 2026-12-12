@@ -346,6 +346,7 @@ static uint16_t g_cupconf_slots[MAXCUPCONF][MAXCUPSLOTS];
 static int g_cupconf_nslots[MAXCUPCONF];
 static int g_cup_now = -1;
 static int g_ncupconf;
+static int g_acle;
 static uint32_t g_row_kept, g_row_skipped;
 
 typedef struct { char *b, *e, *c; } rvec;
@@ -1456,6 +1457,7 @@ static uint64_t ts_row(void* t, uint64_t slot, uint64_t out)
 {
   int g = cup_group_now();
   uint32_t s = (uint32_t)slot;
+  if (g_acle && s == 70) return 0;
   /* with a slot list the list decides alone: it already carries only the cup's
      confederation (club cups) -- and the World Cup's six national slots have no group */
   int drop = 0;
@@ -1489,7 +1491,8 @@ static void read_cupconf(void)
   char line[4096];
   unsigned cid;
   int g, used;
-  while (g_ncupconf < MAXCUPCONF && fgets(line, sizeof line, f))
+  while (g_ncupconf < MAXCUPCONF && fgets(line, sizeof line, f)) {
+    if (!strncmp(line, "# fl27-acle-slot70-off", 22)) g_acle = 1;
     if (sscanf(line, " %u %d%n", &cid, &g, &used) == 2 && g >= 0 && g < NG) {
       int i = g_ncupconf++, n = 0;
       g_cupconf_cid[i] = cid;
@@ -1500,6 +1503,7 @@ static void read_cupconf(void)
       }
       g_cupconf_nslots[i] = n;
     }
+  }
   fclose(f);
 }
 

@@ -207,7 +207,8 @@ __declspec(dllexport) int fl26_cupmode_install_at(uintptr_t base, const char* di
     for (int j = 0; j < ncups && c->groups == 0 && c->master > 177; j++)
       ko_tpl |= cups[j].groups == 0 && cups[j].master == c->like_master && c->like_master == c->like_ko &&
                 c->like_master <= 175;
-    if (!tm || !tk || (!ko_tpl && (!tm[PLAY_OFF] || !tk[PLAY_OFF])) || tgroups != c->groups) {
+    int elite = c->master == 15 && c->cid == 8 && c->groups == 2 && tgroups == 8;
+    if (!tm || !tk || (!ko_tpl && (!tm[PLAY_OFF] || !tk[PLAY_OFF])) || (tgroups != c->groups && !elite)) {
       logf_("cup %u skipped: template %u/%u is not a playable cup with %u groups",
             c->master, c->like_master, c->like_ko, c->groups);
       continue;
@@ -407,10 +408,12 @@ static unsigned g_nat[MAX_CUPS][TEAM_MAX];
 static int g_nnat[MAX_CUPS];
 static uint32_t g_senior[2][64];
 static int g_nsenior[2];
+static uint8_t g_acle_place[0x40000];
 
 static void read_nations(void)
 {
   char path[MAX_PATH + 32], line[4096];
+  memset(g_acle_place, 0, sizeof g_acle_place);
   memset(g_nnat, 0, sizeof g_nnat);
   memset(g_nsenior, 0, sizeof g_nsenior);
   snprintf(path, sizeof path, "%sfl26world.txt", g_dir);
@@ -436,7 +439,11 @@ static void read_nations(void)
   FILE* f = fopen(path, "r");
   if (!f) return;
   while (fgets(line, sizeof line, f)) {
-    unsigned cup;
+    unsigned cup, team, place;
+    if (sscanf(line, " acle %u %u", &team, &place) == 2 && team < 0x40000 && place < 32) {
+      g_acle_place[team] = (uint8_t)(place + 1);
+      continue;
+    }
     int used = 0;
     if (sscanf(line, " nations %u %n", &cup, &used) < 1 || !used) continue;
     int i = -1;
@@ -469,8 +476,10 @@ static void prepare_group_rows(unsigned char* session, int i)
   uint32_t user = cup_user();
   int free_row = 0;
   int world = c->master == 33790 && c->cid == 3161;
-  int count = world ? 32 : 24;
-  if (!rows || c->groups != (unsigned)count / 4) return;
+  int elite = c->master == 15 && c->cid == 8;
+  int per = elite ? 16 : 4;
+  int count = world || elite ? 32 : 24;
+  if (!rows || c->groups != (unsigned)count / per) return;
   const uint32_t* pool = g_nnat[i] == count ? g_nat[i] : g_held[i];
   if (g_nnat[i] != count && g_nheld[i] != count) return;
   for (int j = 0; j < count; j++) {
@@ -478,7 +487,7 @@ static void prepare_group_rows(unsigned char* session, int i)
     if (!field[j] || field[j] == (empty & 0xffffc000u) || club_at(field, j, field[j]) >= 0) return;
   }
   int s = c->cid == 36;
-  int eligible = world ? 0 : g_nsenior[s];
+  int eligible = world || elite ? 0 : g_nsenior[s];
   if (eligible >= 24) {
     if (user != 0xffffffffu && club_at(g_senior[s], eligible, user) < 0) {
       logf_("draw: cup %u user %u outside senior pool", c->master, user >> 14);
@@ -491,7 +500,7 @@ static void prepare_group_rows(unsigned char* session, int i)
       field[j] = g_senior[s][next++];
     }
   }
-  for (int g = 0; g < count / 4; g++) {
+  for (int g = 0; g < count / per; g++) {
     unsigned id = c->master + 1024u * (g + 1);
     reg[g] = find_reg(session, id);
     if (!reg[g]) return;
@@ -505,7 +514,7 @@ static void prepare_group_rows(unsigned char* session, int i)
       }
       if (!dst[g]) return;
     }
-    for (int k = 0, n = 0; src && k < TEAM_MAX && n < 4; k++) {
+    for (int k = 0, n = 0; !elite && src && k < TEAM_MAX && n < 4; k++) {
       uint32_t h = *(uint32_t*)(src + 4 + 4 * k);
       if (!(h >> 14) || (h >> 14) == (empty >> 14)) continue;
       int j = g * 4 + n++;
@@ -514,10 +523,15 @@ static void prepare_group_rows(unsigned char* session, int i)
         draw[j] = h;
     }
   }
+  if (elite) memcpy(draw, field, sizeof draw);
   if (user != 0xffffffffu && club_at(draw, count, user) < 0) {
     int j = club_at(field, count, user);
     if (j < 0 || draw[j]) {
       j = count - 1;
+      if (elite) {
+        if (g_acle_place[user >> 14]) j = g_acle_place[user >> 14] - 1;
+        draw[j] = 0;
+      }
       while (j && draw[j]) j--;
     }
     draw[j] = user;
@@ -530,12 +544,12 @@ static void prepare_group_rows(unsigned char* session, int i)
     }
     if ((draw[j] >> 14) == (user >> 14)) draw[j] = user;
   }
-  for (int g = 0; g < count / 4; g++) {
-    uint32_t* four = draw + 4 * g;
+  for (int g = 0; g < count / per; g++) {
+    uint32_t* four = draw + per * g;
     *(uint16_t*)dst[g] = *(uint16_t*)reg[g];
-    for (int k = 0; k < TEAM_MAX; k++) *(uint32_t*)(dst[g] + 4 + 4 * k) = k < 4 ? four[k] : empty;
+    for (int k = 0; k < TEAM_MAX; k++) *(uint32_t*)(dst[g] + 4 + 4 * k) = k < per ? four[k] : empty;
     uint16_t* slots = (uint16_t*)(reg[g] + SLOTS_OFF);
-    *slots = (*slots & ~0x7fu) | 4u;
+    *slots = (*slots & ~0x7fu) | per;
     logf_("draw: native row %u parent=%u: %u %u %u %u", *(uint16_t*)reg[g], *(uint16_t*)(reg[g] + 0x76),
           four[0] >> 14, four[1] >> 14, four[2] >> 14, four[3] >> 14);
   }
@@ -612,7 +626,7 @@ static void on_assign(unsigned char* session)
       big_fill(session, &g_cups[i], i, empty);
       continue;
     }
-    if (g_cups[i].cid == 35 || g_cups[i].cid == 36 || g_cups[i].cid == 3161) {
+    if (g_cups[i].cid == 8 || g_cups[i].cid == 35 || g_cups[i].cid == 36 || g_cups[i].cid == 3161) {
       prepare_group_rows(session, i);
       continue;
     }
@@ -1210,6 +1224,10 @@ static ic_tick_fn intercontinental_tick(void)
 
 static char build_knockout(void* ctx, uint16_t reg)
 {
+  if (reg == 16 && cup_mode()) {
+    for (int i = 0; i < g_ncups; i++)
+      if (g_cups[i].master == 15 && g_cups[i].cid == 8 && g_nnat[i] == 32) return 1;
+  }
   if (reg == 1 && g_big_live == 1 && g_ic_ready && g_big_n == 6 && cup_mode() && intercontinental_tick()) {
     logf_("FIFA: reg 1 reserved for the five seeded ties, native bracket skipped");
     return 1;
@@ -1291,24 +1309,24 @@ static void mark_user(unsigned char* session)
 
 /* after START's 0x141269090: the clubs have their season records, so the user's is marked; a big
    cup's regulation then keeps no slot */
-static void enable_world_groups(unsigned char* session)
+static void enable_full_groups(unsigned char* session, unsigned master, int ngrp, int per)
 {
   unsigned char* groups[8];
   uint32_t clubs[32];
   int n = 0;
-  for (int g = 0; g < 8; g++) {
-    unsigned char* r = find_reg(session, 33790 + 1024 * (g + 1));
-    if (!r || *(uint16_t*)(r + 0x76) != 33790 || slots_of(r) != 4) return;
+  for (int g = 0; g < ngrp; g++) {
+    unsigned char* r = find_reg(session, master + 1024 * (g + 1));
+    if (!r || *(uint16_t*)(r + 0x76) != master || slots_of(r) != (unsigned)per) return;
     groups[g] = r;
-    for (int j = 0; j < 4; j++) {
+    for (int j = 0; j < per; j++) {
       uint32_t h = *(uint32_t*)(r + TEAMS_OFF + 4 * j);
       if (!(h >> 14) || (h >> 14) == 0x3ffff || club_at(clubs, n, h) >= 0) return;
       clubs[n++] = h;
     }
   }
-  for (int g = 0; g < 8; g++) {
+  for (int g = 0; g < ngrp; g++) {
     unsigned char* r = groups[g];
-    logf_("FIFA: group %u kind=%u active=%d slots=4", *(uint16_t*)r, *(uint32_t*)(r + 0x84), r[0x305] & 1);
+    logf_("%s: group %u kind=%u active=%d slots=%d", master == 15 ? "ACLE" : "FIFA", *(uint16_t*)r, *(uint32_t*)(r + 0x84), r[0x305] & 1, per);
     r[0x305] |= 1;
   }
 }
@@ -1506,7 +1524,8 @@ static void on_start(unsigned char* session)
       if (!reg[g] || slots_of(reg[g])) ready = 0;
       if (!reg[g] || !slots_of(reg[g])) filled = 0;
     }
-    if (filled && c->master == 33790 && c->cid == 3161 && groups == 8) enable_world_groups(session);
+    if (filled && c->master == 33790 && c->cid == 3161 && groups == 8) enable_full_groups(session, 33790, 8, 4);
+    if (filled && c->master == 15 && c->cid == 8 && groups == 2) enable_full_groups(session, 15, 2, 16);
     if (filled) list_groups(c, reg);
     if (!ready) continue;
     int drawn = 1;
@@ -2273,19 +2292,39 @@ static void title_boxes(unsigned char* screen, int boxes, int clubs)
     struct { char buf[16]; uint64_t size, cap; } text = { { 0 }, 0, 15 };
     int last = (k + 1) * BOX_ROWS;
     snprintf(text.buf, sizeof text.buf, "Fase Liga %d-%d", k * BOX_ROWS + 1, last < clubs ? last : clubs);
+    if (*(int*)(screen + 0xc4) == 8)
+      snprintf(text.buf, sizeof text.buf, "%s %d-%d", k < 4 ? "Oeste" : "Este", k%4*4+1, k%4*4+4);
     text.size = strlen(text.buf);
     ((text_t)(g_base + SETTEXT_FN))(title, &text, 0, 0);
   }
 }
 
+static int elite_view(unsigned char* screen, view_t** zones)
+{
+  if (*(int*)(screen + 0xc4) != 8 || !cup_mode()) return 0;
+  span_t* groups = (span_t*)(screen + 0x90);
+  span_t* pages = (span_t*)(screen + 0xa8);
+  view_t* g = groups->b;
+  page_t* page = pages->b;
+  if (!g || (view_t*)groups->e - g != 2 || !page || (page_t*)pages->e - page != 1 ||
+      !page->b || page->e - page->b != 2) return 0;
+  for (int i = 0; i < 2; i++) {
+    zones[i] = g + (g[0].id == page->b[i] ? 0 : 1);
+    if (zones[i]->id != page->b[i] || !zones[i]->b || zones[i]->e - zones[i]->b != 16) return 0;
+  }
+  return zones[0] != zones[1];
+}
+
 static void league_redraw(unsigned char* screen)
 {
+  view_t* zones[2];
+  int elite = elite_view(screen, zones);
   view_t* g = league_group(screen);
-  if (!g) { ((screen_t)(g_base + DRAW_FN))(screen); return; }
+  if (!g && !elite) { ((screen_t)(g_base + DRAW_FN))(screen); return; }
   static view_t views[BOXES_MAX];
   static uint16_t ids[BOXES_MAX];
   static page_t page;
-  int clubs = (int)(g->e - g->b);
+  int clubs = elite ? 32 : (int)(g->e - g->b);
   int boxes = (clubs + BOX_ROWS - 1) / BOX_ROWS;
   span_t* groups = (span_t*)(screen + 0x90);
   span_t* pages = (span_t*)(screen + 0xa8);
@@ -2295,6 +2334,11 @@ static void league_redraw(unsigned char* screen)
   for (int k = 0; k < boxes; k++) {
     ids[k] = k ? (uint16_t)(0xff00 + k) : real;
     views[k].id = ids[k];
+    if (elite) {
+      views[k].b = zones[k / 4]->b + (k % 4) * BOX_ROWS;
+      views[k].e = views[k].cap = views[k].b + BOX_ROWS;
+      continue;
+    }
     views[k].b = g->b + k * BOX_ROWS;
     views[k].e = views[k].cap = k + 1 < boxes ? views[k].b + BOX_ROWS : g->e;
   }
@@ -2313,6 +2357,11 @@ static void league_redraw(unsigned char* screen)
 
 static unsigned league_focus_group(unsigned char* screen)
 {
+  view_t* zones[2];
+  if (elite_view(screen, zones)) {
+    int box = ((screeni_t)(g_base + FOCUSBOX_FN))(screen);
+    if (box >= 0 && box < 8) return zones[box/4]->id;
+  }
   if (!league_group(screen)) return ((screenu_t)(g_base + FOCUSGRP_FN))(screen);
   return ((page_t*)((span_t*)(screen + 0xa8))->b)[*(uint32_t*)(screen + 0xe8)].b[0];
 }
@@ -2321,6 +2370,11 @@ static int league_focus_row(unsigned char* screen)
 {
   int row = ((screeni_t)(g_base + FOCUSROW_FN))(screen);
   view_t* g = league_group(screen);
+  view_t* zones[2];
+  if (row >= 0 && elite_view(screen, zones)) {
+    int box = ((screeni_t)(g_base + FOCUSBOX_FN))(screen);
+    if (box >= 0 && box < 8) return (box%4)*4 + row;
+  }
   int box = g ? ((screeni_t)(g_base + FOCUSBOX_FN))(screen) : -1;
   if (row < 0 || box < 0) return row;
   int club = box * BOX_ROWS + row, clubs = (int)(g->e - g->b);
@@ -2329,7 +2383,10 @@ static int league_focus_row(unsigned char* screen)
 
 static void league_set_focus(unsigned char* screen, int box, int row, char now, float a, float b)
 {
-  if (row >= 0 && league_group(screen)) { box = row / BOX_ROWS; row %= BOX_ROWS; }
+  view_t* zones[2];
+  if (box >= 0 && box < 2 && row >= 0 && row < 16 && elite_view(screen, zones)) {
+    box = box*4 + row/4; row %= 4;
+  } else if (row >= 0 && league_group(screen)) { box = row / BOX_ROWS; row %= BOX_ROWS; }
   ((focus_t)(g_base + SETFOCUS_FN))(screen, box, row, now, a, b);
 }
 
@@ -2406,6 +2463,8 @@ static int league_hide_from(unsigned char* screen)
   int e0 = *(int*)(screen + 0xe0);
   int cup = cup_mode();
   int ret = (cup && (cid == 2 || cid == 3 || cid == 174)) ? 9 : e0;
+  view_t* zones[2];
+  if (cup && cid == 8 && elite_view(screen, zones)) ret = 8;
   /* A national cup's Select Team fixes the mode's user team; the screen's own draw
      (0x140b302b0) runs on entry only while that field still holds the empty sentinel
      (0xffffffff), as it does for every club cup in Cup mode, and the Euro never drew.
@@ -2483,6 +2542,15 @@ static int put_boxes(void)
 static void place_group_dates(uint16_t reg, void* vec)
 {
   int world = reg >= 33790 && reg <= 41982 && (reg - 33790) % 1024 == 0;
+  if ((reg == 15 || reg == 1039 || reg == 2063) && cup_mode()) {
+    for (int i = 0; i < g_ncups; i++) if (g_cups[i].master == 15 && g_cups[i].cid == 8) {
+      for (unsigned j = 0; j < 8; j++) {
+        uint32_t record[3] = {62 + 4*j, j, 2};
+        ((void (*)(void*, const uint32_t*))(g_base + PUSH_DATE_FN))(vec, record);
+      }
+      return;
+    }
+  }
   unsigned master = world ? 33790 : reg >= 34824 ? 33800 : 44;
   if ((reg == 33791 || reg == 748 || finalist_count(reg) == 2) && cup_mode()) {
     static const uint32_t betplay[][3] = { {62, 53, 0}, {69, 53, 1} };

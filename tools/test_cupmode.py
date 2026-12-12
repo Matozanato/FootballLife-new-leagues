@@ -270,7 +270,7 @@ put(0x15801EC, read(0x15801EC, 0x200))
 (tmp / "fl26cupmode.txt").write_text(
     "cup 2287 2288 9 10 8\ncup 7 7 46 46 0\ncup 23 23 46 46 0 15\ncup 31 31 46 46 0\n"
     "cup 272 272 23 23 0 4074\ncup 33800 46 41 42 6 36\ncup 44 45 41 42 6 35\n"
-    "cup 33790 748 9 10 8 3161\ncup 33791 33791 7 7 0 1184\ncup 1 1 46 46 0 1\n",
+    "cup 15 16 15 16 2 8\ncup 33790 748 9 10 8 3161\ncup 33791 33791 7 7 0 1184\ncup 1 1 46 46 0 1\n",
     encoding="ascii",
 )
 put(0x126F976, read(0x126F976, 5))
@@ -366,6 +366,7 @@ assert assign_final()[:2] == (0xC000, [])
 )
 (tmp / "fl26cupnations.txt").write_text(
     "".join(f"nations {reg} " + " ".join(map(str, range(1000, 1024))) + "\n" for reg in (33800, 44))
+    + "acle 1040 4\nnations 15 " + " ".join(map(str, range(1000, 1032))) + "\n"
     + "nations 33790 " + " ".join(map(str, range(1000, 1032))) + "\n"
     + "nations 1 1349 73255 77109 1248 1265 114\nnations 33791 2285 2657\n",
     encoding="ascii",
@@ -388,7 +389,7 @@ place_dates = ctypes.CFUNCTYPE(None, ctypes.c_ushort, ctypes.c_void_p)(base + 0x
 
 
 def group_dates(reg):
-    entries = (U * 18)()
+    entries = (U * 24)()
     addr = ctypes.addressof(entries)
     vec = (ctypes.c_uint64 * 3)(addr, addr, addr + ctypes.sizeof(entries))
     place_dates(reg, vec)
@@ -399,6 +400,8 @@ tables(7)
 for master in (33800, 44):
     for group in range(1, 7):
         assert group_dates(master + 1024 * group) == [184, 0, 2, 187, 1, 2, 190, 2, 2]
+for reg in (15, 1039, 2063):
+    assert group_dates(reg) == [v for j in range(8) for v in (62 + 4*j, j, 2)]
 assert group_dates(33791) == [62, 53, 0, 69, 53, 1]
 for g in range(9):
     assert group_dates(33790 + g * 1024) == [184, 0, 2, 187, 1, 2, 190, 2, 2]
@@ -449,8 +452,9 @@ assert assign_final(mode=9)[:2] == (0xC000, [])
 
 
 def assign_groups(master, position, broken=False):
-    count = 32 if master == 33790 else 24
-    rows = count // 4 + 1
+    count = 32 if master in (15, 33790) else 24
+    per = 16 if master == 15 else 4
+    rows = count // per + 1
     tables(7)
     session = ctypes.create_string_buffer(0x200)
     records = ctypes.create_string_buffer(rows * 0x314)
@@ -470,7 +474,7 @@ def assign_groups(master, position, broken=False):
         off = g * 0x314
         struct.pack_into("<H", records, off, master + 1024 * g)
         struct.pack_into("<H", records, off + 0x76, master if g else 0xFFFF)
-        struct.pack_into("<H", records, off + 0x30A, 4 if g else count)
+        struct.pack_into("<H", records, off + 0x30A, per if g else count)
         if g:
             row = setup_offset + 0x120 + (g - 1) * 0xC4
             picks = draw[g * 4 - 4 : g * 4]
@@ -482,10 +486,10 @@ def assign_groups(master, position, broken=False):
     if count == 32:
         put(0x126F006, bytes.fromhex("5dc3"))
         start_cup = ctypes.CFUNCTYPE(None, ctypes.c_void_p)(base + 0x126F000)
-        flags = [g * 0x314 + 0x305 for g in range(1, 9)]
+        flags = [g * 0x314 + 0x305 for g in range(1, rows)]
         for off in flags:
             records[off] = b"\x80"
-        last = 8 * 0x314 + 0x170
+        last = (rows - 1) * 0x314 + 0x170
         saved = records[last:last+4]
         records[last:last+4] = records[0x314+0x170:0x314+0x174]
         start_cup(ctypes.addressof(session))
@@ -495,13 +499,16 @@ def assign_groups(master, position, broken=False):
         assert all(records[off] == b"\x81" for off in flags)
     assert len(submitted) == len(set(t >> 14 for t in submitted)) == count, submitted
     assert submitted.count(user) == 1 and set(submitted) <= set(teams + [user, 1039 << 14])
-    if not broken:
+    if master == 15:
+        assert submitted == teams[:4] + [user] + teams[5:]
+    elif not broken:
         assert submitted == draw
     for j, team in enumerate(submitted):
-        off = (1 + j // 4) * 0x314 + 0x170 + 4 * (j % 4)
+        off = (1 + j // per) * 0x314 + 0x170 + 4 * (j % per)
         assert struct.unpack_from("<I", records, off)[0] == (team & ~0x3FFF | (12 + j))
 
 
+assign_groups(15, 3)
 for position in range(32):
     assign_groups(33790, position)
 
