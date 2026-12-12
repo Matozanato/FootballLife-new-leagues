@@ -119,3 +119,8 @@ incluidas las de relleno de los niveles 8-11.
 Al cerrar FL27 se despliegan los tres pesdb, los dos mundos y los txt de
 Modo Copa (respaldo nuevo), y se verifica el arranque: las cuatro copas
 registradas en el log y la EFL Trophy ofrecida en Modo Copa.
+**Desplegado el 2026-12-12** (respaldo `D:\FL27-backups\england-cups-20261212-132624`):
+el arranque registra las cuatro copas —«cup 36085/36087/36089/36091: 8
+groups, 48 entries»—, fl26cupmode entra con estado 0 y no hay errores de
+Lua. Queda por ver en partida el primer llenado de grupos (día de cada
+coppa en Liga Master) y su selección en Modo Copa.
