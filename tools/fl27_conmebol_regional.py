@@ -85,6 +85,34 @@ def regional(lines, donor, db):
             "jline fl26_join_rflags " + " ".join(values)]
 
 
+def separate_halves(lines):
+    for old, new, cup, title in ((1, 11, 637, "Apertura"), (2, 12, 638, "Clausura")):
+        prefix = "sline fl26_swiss_lhalf "
+        one(lines, f"{prefix}{old} 429 ")
+        original = f"{prefix}{old} 30 "
+        target = f"{prefix}{new} 30 "
+        if any(row.startswith(original) for row in lines):
+            row = one(lines, original)
+            lines[lines.index(row)] = row.replace(original, target, 1)
+            lines[lines.index(f"lphase 30 {old} 4")] = f"lphase 30 {new} 4"
+        one(lines, target)
+        label = f"lpname {0xBF00 + new} {title}"
+        if label not in lines:
+            lines.insert(lines.index(f"lphase 30 {new} 4") + 1, label)
+        row = one(lines, f"sline fl26_swiss_tcup {cup} ")
+        words = row.split()
+        for i, word in enumerate(words):
+            if word.isdigit() and int(word) >> 8 == 0x700000 + old:
+                words[i] = str(int(word) + ((new - old) << 8))
+        sources = [int(w) for w in words[2:] if int(w) >> 28 == 7]
+        if sorted(sources) != [(0x70000000 | new << 8 | pos) for pos in range(1, 17)]:
+            raise ValueError(f"Invalid LPF playoff: {cup}")
+        lines[lines.index(row)] = " ".join(words)
+    ids = [row.split()[2] for row in lines if row.startswith(("sline fl26_swiss_lhalf ", "sline fl26_swiss_lzone "))]
+    if len(set(ids)) != len(ids):
+        raise ValueError("Duplicate half or zone")
+
+
 def stage(path, donor, db):
     raw = path.read_bytes()
     lines = raw.decode("utf-8").splitlines()
@@ -111,6 +139,7 @@ def stage(path, donor, db):
     lines[lines.index(old)] = old.replace("region=17 ", "region=95 ").replace("above=966 promote=2", "above=1351 promote=0").replace(" group=19 ", " ")
     old = one(lines, "gset 19 ")
     lines[lines.index(old)] = old.replace("960:2:966,", "").replace("up=966:2,", "up=966:0,")
+    separate_halves(lines)
     config = regional(lines, donor, db)
     lines.remove(one(lines, "jline fl26_join_rflags "))
     i = lines.index(one(lines, "jline fl26_join_regional "))
