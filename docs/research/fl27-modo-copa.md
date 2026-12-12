@@ -863,3 +863,5 @@ ccup que los mueva y en Modo Copa la 126 es tipo 1 sin plazas, como la Carabao.
 Sembrar los 8 de la B a cuadrangulares y ampliar la Copa a 36 (20 A + 16 B)
 exige ese motor tcup o rehacerlos como ccup; no se ha tocado.
 
+Motor, formato de las lineas y plan de porte: `docs/research/fl27-tcup-colombia.md`.
+
