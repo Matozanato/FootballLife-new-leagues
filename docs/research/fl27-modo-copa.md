@@ -712,3 +712,19 @@ Clubes      → No-FIFA         → Mayores → CONIFA / WUFA
 - Clasificación de las 1050 copas: hace falta una tabla reproducible (herramienta que escriba `fl26cupfolders.txt`, como `fl26cupconf.txt`) con raíz, país/confederación y edad. La edad se deduce del nombre: U15/Sub-15, U17/Sub-17, U20/Sub-20/U19/Sub-19, U23/Sub-23; sin marca, Mayores; Global para las mundiales y el Mundial de Clubes. La condición de selección se toma de las competiciones que ya llevan `nations` o cid de selecciones.
 
 **Viabilidad:** alta por el lado del motor (el módulo ya reconstruye la lista y conoce decide); el riesgo está en el rótulo de las filas y en el retroceso. Cuatro niveles caben si el menú conserva la lista en memoria por nivel.
+
+### 2026-12-11 · Encarpetado de las copas: clasificación y filas de carpeta
+
+**Clasificación (ejecutada).** `tools/fl27_cup_folders.py` lee `fl26cups.txt`, `fl26cupconf.txt`, `fl26cupmode.txt`, `fl26cupnations.txt` y `fl26world.txt` (ligas con `slot=`, `country=` y el `confnames` del mundo) y escribe `fl26cupfolders.txt`:
+
+```
+folder <Nacional|Selecciones|Clubes>|<pais, Global o confederacion>|<Mayores, Sub 23, 20, 17 o 15>|<Copa, Supercopa o Superliga>|<cid>|<reg>|<nombre>
+```
+
+Reparto de las 1050: **641 Nacional, 184 Selecciones, 225 Clubes**; Mayores 832, Sub 15 101, Sub 20 74, Sub 17 37, Sub 23 6; Copas 822, Supercopas 213, Superligas 15. Ninguna sin clasificar. Las copas de los estados brasileños (Copa do Nordeste, Copa Rio, Copa Paraná, Copa Rondônia, Copa Roraima, Fares Lopes, Amazonas, Verde, Paulista, Mineiro…) quedan en Nacional → Brasil, junto a la Copa de Brasil. El Mundial de Clubes y la Intercontinental quedan en Clubes → Global.
+
+Reglas: país por las ligas del filtro y el `confnames`; Global para mundiales; la edad sale del nombre (U15/Sub-15, U17/Sub-17, U20/Sub-20/U19/Sub-19, U23/Sub-23; sin marca, Mayores); Sub-19 dentro de Sub 20.
+
+**Filas de carpeta (probado en seco, sin escribir).** `tools/fl27_cup_folder_rows.py` construye el árbol y escribe `fl26cupfolds.txt` con `node <cid> <tipo> <padre> <profundidad> <nombre>`: 3 raíces, 7 u 8 subnodos por raíz de Selecciones y Clubes, **211 países en Nacional** (incluye las regiones propias del mundo) y 5 edades compartidas. Son **233 nodos**.
+
+Cada nodo necesita una competición y una regulación con su nombre para que el menú de copas lo muestre (como una copa). Decisión del usuario: **no escribirlas por ahora**; queda documentado. Si se crean, el siguiente paso es la navegación: el módulo lee los dos ficheros, dibuja el nivel actual (raíz → país/confederación → edad → copas) y el decide de CupSelect (`0xc6bdd0`) navega en vez de abrir la copa, con una fila «Volver».
