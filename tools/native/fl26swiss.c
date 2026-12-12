@@ -10980,45 +10980,104 @@ static int ic_pair(int stage, const uint32_t* clubs, const uint32_t* winners, ui
   return !same_club(pair[0], pair[1]);
 }
 
-__declspec(dllexport) void fl26_swiss_intercontinental(const uint32_t* clubs)
+#include "fl27intercontinental.h"
+
+static int ic_simulate(unsigned char* m,uint32_t user,uint32_t seed,int year,unsigned day)
 {
-  static const uint8_t kinds[] = {0x2e,0x33,0x33,0x34,0x35};
-  static const unsigned days[] = {62,69,69,76,83};
-  static unsigned char context[256];
-  static int busy;
-  if (busy || !g_base || !clubs || !kc_cup_mode() || !get_rec(1)) return;
-  int day = today();
-  if (day < 0 || day > 83) return;
-  for (int i = 0; i < 6; i++)
-    if (!(clubs[i] >> 14) || (clubs[i] >> 14) == 0x3ffff || has_club(clubs, i, clubs[i])) return;
-  busy = 1;
-  uint32_t winners[5] = {0}, field[4] = {0};
-  for (int i = 0; i < 5; i++) {
-    unsigned tie = i == 2, kind = kinds[i];
-    uint32_t* pair = field + 2 * tie;
-    if (!ic_pair(i, clubs, winners, pair)) break;
-    unsigned char* rnd = ko_round(1, kind);
-    int n = ko_slots(rnd);
-    if (n > (kind == 0x33 ? 2 : 1)) break;
-    if (n == (int)tie && day <= (int)days[i]) {
-      u32vec v = {field, pair + 2, pair + 2};
-      ((kc_create_fn)(uintptr_t)(g_base + CREATE_RVA))(0, &v, 1, kind, 2, tie);
-      rnd = ko_round(1, kind);
-      if (ko_slots(rnd) != n + 1) break;
-      uint32_t* slot = ko_slot(rnd, tie);
-      unsigned char* match = ko_match((uint16_t)slot[2], 1);
-      if (!match || (match[7] & 0x40)) break;
-      *(uint32_t*)(match + 0x14) = slot[0] = pair[0];
-      *(uint32_t*)(match + 0x18) = slot[1] = pair[1];
-      ((kc_sched_fn)(uintptr_t)(g_base + KC_SCHED_RVA))(context, days[i], kc_mid(match));
-      logf("fl26swiss: Intercontinental %d day %u: %u v %u", i + 1, days[i], pair[0] >> 14, pair[1] >> 14);
-    }
-    if (ko_slots(rnd) <= (int)tie) break;
-    uint32_t* slot = ko_slot(rnd, tie);
-    if (!same_club(slot[0], pair[0]) || !same_club(slot[1], pair[1])) break;
-    ko_winner(slot, &winners[i], 1);
+  if(!m || (m[7]&0x40) || *(uint16_t*)(m+4)!=1 || year<1990 || year>2200 || day>=365) return 0;
+  uint32_t h=*(uint32_t*)(m+0x14), a=*(uint32_t*)(m+0x18);
+  if(!(user>>14) || same_club(user,h) || same_club(user,a) || same_club(h,a)) return 0;
+  seed^=(h>>14)*2654435761u+(a>>14)*2246822519u;
+  seed^=seed>>16;
+  seed*=0x7feb352du;
+  seed^=seed>>15;
+  int month=0;
+  while(day>=MONTH0[month+1]) month++;
+  *(uint16_t*)(m+8)=(uint16_t)year;
+  m[10]=(uint8_t)(month+1);
+  m[11]=(uint8_t)(day-MONTH0[month]+1);
+  memset(m+0x1c,0,6);
+  m[0x1c]=(uint8_t)(seed%4);
+  m[0x1f]=(uint8_t)((seed>>8)%4);
+  if(m[0x1c]==m[0x1f]) {
+    m[0x1e]=4+(seed>>31);
+    m[0x21]=5-(seed>>31);
   }
-  busy = 0;
+  m[7]|=0x40;
+  return 1;
+}
+
+typedef int (*ic_play_fn)(int,int,uint32_t*,uint32_t,uint32_t*);
+
+static unsigned ic_tie(int i,int debut)
+{
+  return i==(debut==0?1:2);
+}
+
+static int ic_advance(const uint32_t* clubs,uint32_t user,ic_play_fn play)
+{
+  int debut=ic_debut(clubs,user);
+  if(debut<0) return 0;
+  for(int i=0;i<6;i++)
+    if(!(clubs[i]>>14) || (clubs[i]>>14)==0x3ffff || has_club(clubs,i,clubs[i])) return 0;
+  uint32_t winners[5]={0}, field[4]={0};
+  int made=0;
+  for(int step=0;step<5;step++) {
+    int i=debut==0 && (step==1 || step==2) ? 3-step : step;
+    uint32_t* pair=field+2*ic_tie(i,debut);
+    if(!ic_pair(i,clubs,winners,pair)) continue;
+    if(i<debut && (same_club(user,pair[0]) || same_club(user,pair[1]))) return 0;
+    if(play(i,debut,field,user,winners+i)) made++;
+  }
+  return made;
+}
+
+static int ic_play(int i,int debut,uint32_t* field,uint32_t user,uint32_t* winner)
+{
+  static unsigned char context[256];
+  unsigned tie=ic_tie(i,debut),kind=ic_kind[i],day=ic_day(i,debut);
+  uint32_t* pair=field+2*tie;
+  unsigned char* rnd=ko_round(1,kind);
+  int n=ko_slots(rnd);
+  if(n>(kind==0x33?2:1) || n<(int)tie) return 0;
+  if(n==(int)tie) {
+    int prior=i<debut;
+    int year=game_date()/365;
+    if((prior && (year<1990 || year>2200)) || (!prior && today()>(int)day)) return 0;
+    u32vec v={field,pair+2,pair+2};
+    ((kc_create_fn)(uintptr_t)(g_base+CREATE_RVA))(0,&v,1,kind,2,tie);
+    rnd=ko_round(1,kind);
+    if(ko_slots(rnd)!=n+1) return 0;
+    uint32_t* slot=ko_slot(rnd,tie);
+    unsigned char* m=ko_match((uint16_t)slot[2],1);
+    if(!m || (m[7]&0x40)) return 0;
+    *(uint32_t*)(m+0x14)=slot[0]=pair[0];
+    *(uint32_t*)(m+0x18)=slot[1]=pair[1];
+    if(prior) {
+      if(i==1 && debut==2) day--;
+      if(!ic_simulate(m,user,GetTickCount(),year,day)) return 0;
+      logf("fl26swiss: Intercontinental simulated stage %d: %u %u-%u %u (pens %u-%u)",
+           i+1,pair[0]>>14,m[0x1c],m[0x1f],pair[1]>>14,m[0x1e],m[0x21]);
+    } else {
+      ((kc_sched_fn)(uintptr_t)(g_base+KC_SCHED_RVA))(context,day,kc_mid(m));
+      logf("fl26swiss: Intercontinental stage %d day %u: %u v %u",i+1,day,pair[0]>>14,pair[1]>>14);
+    }
+  }
+  uint32_t* slot=ko_slot(rnd,tie);
+  if(!same_club(slot[0],pair[0]) || !same_club(slot[1],pair[1])) return 0;
+  ko_winner(slot,winner,1);
+  return 1;
+}
+
+__declspec(dllexport) void fl26_swiss_ic_user_tick(const uint32_t* clubs,uint32_t user)
+{
+  static int busy;
+  if(busy || !g_base || !clubs || !kc_cup_mode() || !get_rec(1)) return;
+  int day=today();
+  if(day<0 || day>83) return;
+  busy=1;
+  ic_advance(clubs,user,ic_play);
+  busy=0;
 }
 
 static int make_cup_kind(uint16_t reg, unsigned day, unsigned second, int r, uint8_t kind, uint32_t* cl, unsigned n)

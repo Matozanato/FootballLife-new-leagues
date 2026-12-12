@@ -54,6 +54,59 @@ static void expect(int ok, const char* what)
 #define CLUB(i) ((uint32_t)(i) << 14 | 0x1000)
 static const uint32_t USER_A = CLUB(9001);
 
+static int ic_simulated,ic_pending,ic_user_stage,ic_mode;
+static unsigned char ic_records[5][64];
+
+static int ic_test_play(int i,int debut,uint32_t* field,uint32_t user,uint32_t* winner)
+{
+  uint32_t* p=field+2*ic_tie(i,debut);
+  unsigned char* m=ic_records[i];
+  int mine=same_club(p[0],user)||same_club(p[1],user);
+  *(uint16_t*)(m+4)=1;
+  *(uint32_t*)(m+0x14)=p[0];
+  *(uint32_t*)(m+0x18)=p[1];
+  if(i<debut) {
+    if(ic_simulate(m,user,123+i,2027,ic_day(i,debut))) ic_simulated++;
+    expect(!mine && (m[7]&0x40),"prior tie played without user");
+    int h=ko_goals(m,0),a=ko_goals(m,1);
+    if(h==a) { h=m[0x1e]; a=m[0x21]; }
+    expect(h!=a,"prior tie has a winner");
+    *winner=p[h<a];
+  } else {
+    if(i==2) expect(same_club(p[0],CLUB(4)) && same_club(p[1],CLUB(5)),"Derby independent of the opening winner");
+    if(mine && ic_user_stage<0) ic_user_stage=i;
+    if(!ic_mode) {
+      ic_pending++;
+      expect(!mine || !ic_simulate(m,user,321,2027,62),"cannot simulate user's game");
+    } else *winner=p[(ic_mode>>(i+1))&1];
+  }
+  return 1;
+}
+
+static void test_ic_debut(const uint32_t* clubs)
+{
+  int first[]={0,0,1,2,2,4};
+  for(int slot=0;slot<6;slot++) {
+    memset(ic_records,0,sizeof ic_records);
+    ic_simulated=ic_pending=ic_mode=0;
+    ic_user_stage=-1;
+    uint32_t user=clubs[slot]|5;
+    int n=ic_advance(clubs,user,ic_test_play);
+    expect(ic_user_stage==first[slot] && ic_simulated==first[slot] && ic_day(ic_user_stage,first[slot])==62,
+           "Intercontinental correct debut and simulated count");
+    expect(n==ic_pending+ic_simulated && ic_pending==(slot<=2?2:1),"no future match before qualifiers");
+    unsigned char saved[sizeof ic_records];
+    memcpy(saved,ic_records,sizeof saved);
+    ic_advance(clubs,user,ic_test_play);
+    expect(!memcmp(ic_records,saved,sizeof saved) && ic_simulated==first[slot],"no reroll on next tick");
+    for(int mask=0;mask<32;mask++) {
+      ic_mode=1|(mask<<1);
+      expect(ic_advance(clubs,user,ic_test_play)==5,"all five ties resolved");
+    }
+  }
+  expect(!ic_advance(clubs,CLUB(11),ic_test_play),"absent user rejected");
+}
+
 static void go(int year, int day) { g_year_now = year; g_today_test = day; abs_day(); }
 static void keep_table(uint16_t reg, int first, int n)
 {
@@ -197,6 +250,7 @@ int main(void)
     g_nccup = 0;
     memset(&g_ccup[0], 0, sizeof g_ccup[0]);
     uint32_t clubs[6] = {CLUB(1), CLUB(2), CLUB(3), CLUB(4), CLUB(5), CLUB(6)};
+    test_ic_debut(clubs);
     for (int mask = 0; mask < 32; mask++) {
       uint32_t winners[5] = {0}, pair[2];
       int ok = !ic_pair(4, clubs, winners, pair);

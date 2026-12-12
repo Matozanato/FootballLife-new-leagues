@@ -1,5 +1,6 @@
 """Stage FL27 Cup mode's FIFA competitions and the two-legged Superliga."""
 import argparse
+import re
 import struct
 from pathlib import Path
 
@@ -46,6 +47,30 @@ def rid(r):
 
 def rename(r, name):
     M.put_names(r, 0, name, skip=(9,))
+
+
+def ic_index(game, out):
+    sider = game / "SiderAddons"
+    world = (sider / "modules/fl26world.txt").read_text(encoding="utf8")
+    line = next(line for line in world.splitlines() if line.startswith("confed "))
+    conf = {int(f): int(c) for f, c in re.findall(r"(\d+):(\d+)", line)}
+    path = sider / "livecpk/_FL26Fusion/common/etc/pesdb/Team.bin"
+    teams = pesdb.team_rows(pesdb.wesys_unpack(path.read_bytes()))
+    index = {}
+    for team, row in teams.items():
+        raw = row["raw"]
+        if not 0 < team < 0x3ffff or raw[0x53] & 0x80:
+            continue
+        country = (int.from_bytes(raw[0x46:0x48], "little") >> 2) & 511
+        if conf.get(country) in range(2, 8):
+            index[team] = conf[country]
+    if [index.get(team) for team in FIELDS[1]] != [5, 7, 3, 4, 6, 2]:
+        raise ValueError("Intercontinental seed confederations disagree with Team.bin")
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "fl26icclubs.txt").write_text(
+        "".join(f"{team} {code}\n" for team, code in sorted(index.items())), encoding="ascii"
+    )
+    print(f"Intercontinental: {len(index)} clubs indexed")
 
 
 def build(game, out):
@@ -188,6 +213,7 @@ def build(game, out):
                     name = "Final Intercontinental FIFA"
                 world[j] = prefix.split(" days=")[0] + f" kolike=7 days={day} name={name}"
     save("fl26world", world)
+    ic_index(game, out)
     print(f"{len(comps)} competitions, {len(regs)} regulations, {len(entries)} entries")
 
 
@@ -195,5 +221,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("game", type=Path)
     parser.add_argument("out", type=Path)
+    parser.add_argument("--ic-only", action="store_true")
     args = parser.parse_args()
-    build(args.game, args.out)
+    (ic_index if args.ic_only else build)(args.game, args.out)

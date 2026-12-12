@@ -859,3 +859,34 @@ usuario y avance en partida pendientes.
 
 El cambio demote/promote de 11/12 solo alteró contadores. La corrección de la
 lógica de cierre y sus limitaciones se detallan en [la auditoría](fl27-tcup-colombia.md).
+
+### 2026-12-12 — Intercontinental: simular hasta el debut (Modo Copa, reg 1)
+
+La siembra del 11/12 elegía plaza pero dependía de una ficha de temporada que
+podía faltar en ASSIGN. El bucle esperaba marcadores sin crearlos. Ahora
+`python tools/fl27_fifa_cups.py "<juego>" "<salida>" --ic-only` genera
+fl26icclubs.txt con el país de Team.bin y la línea confed del mundo (24.185
+clubes). Rehacerlo al cambiar de mundo. Si falta un id se consulta Swiss en vivo
+y, sin información, se conserva la semilla conocida o la plaza inicial.
+
+| Confederación | Debut | Partidos simulados antes de jugar |
+| --- | --- | ---: |
+| CAF, OFC | Apertura | 0 |
+| AFC | Copa África-Asia-Pacífico | 1 |
+| CONMEBOL, CONCACAF | Derby de las Américas | 2 |
+| UEFA | Final ante el campeón de la Challenger | 4 |
+
+El calendario sitúa el debut el día 62. Los cruces previos reciben marcador
+sintético (penales si empatan) al crear su registro, sin añadirse como partidos
+pendientes. No se usa una simulación por nivel de plantilla. El Derby y el cruce
+contra AFC comparten ronda, con orden físico independiente del camino deportivo.
+Los resultados existentes no se vuelven a sortear. Las cinco competiciones de
+Liga Master siguen su propio calendario.
+
+Verificación offline: test_cupmode.py con alta ASSIGN de seis externos y
+test_season_sum.py con seis debuts, 32 combinaciones, protección del partido
+del usuario y repetición del tick. Se comprobó el índice con Elbasani, Millonarios,
+Nacional y las seis semillas. Respaldo D:/FL27-backups/ic-debut-20261212-055547.
+Tras reiniciar con FL 2027 start.exe y abrir una Copa nueva, comprobar
+`Intercontinental: user ... debut stage ... ready=1` en fl26cupmode.log y
+`Intercontinental simulated stage` en Sider. Pendiente validar la agenda en vivo.

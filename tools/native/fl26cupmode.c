@@ -408,11 +408,26 @@ static unsigned g_nat[MAX_CUPS][TEAM_MAX];
 static int g_nnat[MAX_CUPS];
 static uint32_t g_senior[2][64];
 static int g_nsenior[2];
+#include "fl27intercontinental.h"
+static uint8_t g_ic_conf[0x40000];
 static uint8_t g_acle_place[0x40000];
 
 static void read_nations(void)
 {
   char path[MAX_PATH + 32], line[4096];
+  memset(g_ic_conf,0,sizeof g_ic_conf);
+  snprintf(path,sizeof path,"%sfl26icclubs.txt",g_dir);
+  FILE* index=fopen(path,"r");
+  if(index) {
+    unsigned club,conf,count=0;
+    while(fgets(line,sizeof line,index)) {
+      if(sscanf(line,"%u %u",&club,&conf)!=2 || !club || club>=0x3ffff || conf<2 || conf>7) continue;
+      g_ic_conf[club]=(uint8_t)conf;
+      count++;
+    }
+    fclose(index);
+    logf_("Intercontinental: %u club confederations available before ASSIGN",count);
+  }
   memset(g_acle_place, 0, sizeof g_acle_place);
   memset(g_nnat, 0, sizeof g_nnat);
   memset(g_nsenior, 0, sizeof g_nsenior);
@@ -589,6 +604,7 @@ static const char* ic_stage_for_slot(int slot)
 typedef int (*club_confed_fn)(uint32_t);
 static int ic_user_confed(uint32_t user)
 {
+  if(g_ic_conf[user>>14]) return g_ic_conf[user>>14];
   HMODULE m = GetModuleHandleA("fl26swiss.dll");
   club_confed_fn fn = m ? (club_confed_fn)(void*)GetProcAddress(m, "fl26_swiss_club_confed") : NULL;
   return fn ? fn(user) : 0;
@@ -596,7 +612,7 @@ static int ic_user_confed(uint32_t user)
 
 static int ic_place(uint32_t* field, int n, uint32_t user, int conf)
 {
-  if (!field || n != 6 || !(user >> 14)) return -1;
+  if (!field || n != 6 || !(user >> 14) || (user>>14)==0x3ffff) return -1;
   int at = club_at(field, n, user);
   int slot = conf >= 2 && conf <= 7 ? ic_slot_for_confed(conf) : at >= 0 ? at : 0;
   if (at < 0) field[slot] = user;
@@ -1288,14 +1304,14 @@ static void scan_national_cups(void)
   }
 }
 
-typedef void (*ic_tick_fn)(const uint32_t*);
+typedef void (*ic_tick_fn)(const uint32_t*,uint32_t);
 
 static ic_tick_fn intercontinental_tick(void)
 {
   static ic_tick_fn tick;
   if (!tick) {
     HMODULE h = GetModuleHandleA("fl26swiss.dll");
-    if (h) tick = (ic_tick_fn)(void*)GetProcAddress(h, "fl26_swiss_intercontinental");
+    if (h) tick = (ic_tick_fn)(void*)GetProcAddress(h, "fl26_swiss_ic_user_tick");
   }
   return tick;
 }
@@ -1312,6 +1328,7 @@ static char build_knockout(void* ctx, uint16_t reg)
       if (g_cups[i].master == 15 && g_cups[i].cid == 8 && g_nnat[i] == 32) return 1;
   }
   if (reg == 1 && g_big_live == 1 && g_ic_ready && g_big_n == 6 && cup_mode() && intercontinental_tick()) {
+    intercontinental_tick()(g_big_h,g_big_user);
     logf_("FIFA: reg 1 reserved for the five seeded ties, native bracket skipped");
     return 1;
   }
@@ -1324,7 +1341,7 @@ static void on_stop_mark(void* obj)
   if (co_active && co_tick && cup_mode()) co_tick(co_active,NULL,0,0);
   if (g_big_live == 1 && g_big_n == 6 && cup_mode()) {
     ic_tick_fn tick = intercontinental_tick();
-    if (tick && g_ic_ready) tick(g_big_h);
+    if (tick && g_ic_ready) tick(g_big_h,g_big_user);
   }
   if (!g_euro_scanned && g_start_user != 0xffffffffu && cup_mode()) {
     static int stops;   /* the calendar is laid after the build: scan a few days in */
@@ -1446,7 +1463,11 @@ static void on_teams(unsigned char* session)
     uint16_t* sl = (uint16_t*)(r + SLOTS_OFF);
     *sl = (uint16_t)(*sl & ~0x7fu);
   }
-  if (g_big_live == 1) g_ic_ready = ok == 6;
+  if (g_big_live == 1) {
+    int debut=ic_debut(g_big_h,g_big_user);
+    g_ic_ready=ok==6 && debut>=0;
+    logf_("Intercontinental: user %u debut stage %d, ready=%d",g_big_user>>14,debut+1,g_ic_ready);
+  }
   logf_("big: cup %u: %d of %d club(s) found in the season's team table%s%s; its regulation %s",
         g_big_live, ok, g_big_n, q ? ", not:" : "", bad, r ? "keeps no slot (the kcup makes its rounds)" : "is not in the session");
 }
@@ -1565,7 +1586,16 @@ static void on_start(unsigned char* session)
     if (c->master == 1 && c->cid == 1 && g_nnat[i] == 6) {
       unsigned char* r = find_reg(session, 1);
       if (r && slots_of(r) == 6) {
-        memcpy(g_big_h, r + TEAMS_OFF, 6 * sizeof(uint32_t));
+        uint32_t seeds[6], *registered=(uint32_t*)(r+TEAMS_OFF);
+        memcpy(seeds,g_nat[i],sizeof seeds);
+        if(ic_place(seeds,6,g_start_user,ic_user_confed(g_start_user))<0) continue;
+        int j=0;
+        for(;j<6;j++) {
+          int k=club_at(registered,6,seeds[j]);
+          if(k<0) break;
+          g_big_h[j]=registered[k];
+        }
+        if(j!=6) { logf_("Intercontinental: registration differs from seeded field"); continue; }
         memset(g_big_lg, 0, 6 * sizeof(uint16_t));
         g_big_live = 1;
         g_big_n = 6;
@@ -2641,6 +2671,16 @@ static int put_boxes(void)
 
 static void place_group_dates(uint16_t reg, void* vec)
 {
+  if (reg==1 && cup_mode() && intercontinental_tick()) {
+    int debut=ic_debut(g_big_h,g_big_user);
+    if (debut<0) debut=0;
+    for(int i=0;i<5;i++) {
+      if(i==2) continue;
+      uint32_t record[3]={ic_day(i,debut),ic_kind[i],2};
+      ((void (*)(void*,const uint32_t*))(g_base+PUSH_DATE_FN))(vec,record);
+    }
+    return;
+  }
   if (co_count(reg) && cup_mode()) {
     HMODULE h=GetModuleHandleA("fl26swiss.dll");
     typedef int (*dates_fn)(uint16_t,void*,int);

@@ -376,6 +376,9 @@ assert assign_final()[:2] == (0xC000, [])
     "".join(f"nationals slot={slot} teams=" + ",".join(map(str, range(1000, 1041))) + "\n" for slot in (1, 4)),
     encoding="ascii",
 )
+(tmp / "fl26icclubs.txt").write_text(
+    "".join(f"{77990+code} {code}\n" for code in range(2,8)), encoding="ascii"
+)
 big_fixture = (tmp / "fl26cupbig.txt").read_text()
 (tmp / "fl26cupbig.txt").write_text(
     "big 272 17 " + " ".join(map(str, range(1, 21))) + "\nbig 272 79 " + " ".join(map(str, range(21, 45))) + "\n",
@@ -440,6 +443,8 @@ for conf, slot in ((5, 0), (7, 1), (3, 2), (4, 3), (6, 4), (2, 5)):
     want = six.copy()
     want[slot] = outside
     assert got == slot and list(field) == want, (conf, got, list(field), want)
+    want[slot] = (77990+conf)<<14
+    assert assign_final(1,6,picks=six[::-1],user=want[slot])[:2] == (0xC006,want)
 field = (ctypes.c_uint32 * 6)(*six)
 assert mod.fl26_cupmode_ic_place(field, 6, six[5], 0) == 5 and list(field) == six
 print("Intercontinental OK: CAF/OFC abren, AFC entra en la segunda fase, el Derby va a CONMEBOL/CONCACAF y UEFA a la final")
