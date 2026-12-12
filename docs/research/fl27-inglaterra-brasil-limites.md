@@ -124,3 +124,71 @@ el arranque registra las cuatro copas —«cup 36085/36087/36089/36091: 8
 groups, 48 entries»—, fl26cupmode entra con estado 0 y no hay errores de
 Lua. Queda por ver en partida el primer llenado de grupos (día de cada
 coppa en Liga Master) y su selección en Modo Copa.
+## Auditoría y garantías (2026-12-12)
+
+### Integridad de la cadena (medido sobre el mundo instalado)
+
+- 2.991 ligas en `fl26world.txt`, 4.697 regulaciones en pesdb.
+- **0 enlaces `above` rotos**: cada destino existe en el mundo o es una
+  regulación del propio juego (Premier 17, Championship 79, Série A/B de
+  Brasil, Liga BetPlay, etc., que no se declaran como `league` y por eso
+  no aparecen en el archivo).
+- Inglaterra por niveles: nivel 3 = 365, 4 = 366, 5 = 367, 6 = 368/951,
+  7 = 1.629-1.632, 8 = 8 ligas, 9 = 16, 10 = 15, 11 = 46. Los niveles 1-2
+  son las ligas del juego.
+- La cadena estaba **cortada entre el 7 y el 8** (los niveles nuevos se
+  crearon sin `above`). Preparada en `stage-chain/` la continuación:
+
+  | conjunto | enlace | descienden | ascienden |
+  |---|---|---|---|
+  | 59 | nivel 7 (4) → 8 (8) | 2 por liga = 8 | 1 por liga = 8 |
+  | 60 | nivel 8 (8) → 9 (16) | 2 por liga = 16 | 1 por liga = 16 |
+  | 61 | nivel 9 (16) → 10 (15) | 1 en 15 ligas = 15 | 1 por liga = 15 |
+  | 62 | nivel 10 (15) → 11 (46) | 1 por liga = 15 | 1 en 15 ligas = 15 |
+
+  Cada liga queda con el mismo tamaño (validado por script) y cada
+  `group=` impide que fl26chain cree además un par suelto. Prueba nativa
+  nueva (escenario 18 de `test_chain_groups.c`): los cuatro conjuntos se
+  aceptan con las medidas reales, ningún conjunto se rechaza y ningún club
+  desaparece ni se duplica. **Pendiente de desplegar**: FL27 estaba
+  abierto al prepararlo.
+
+### Copas de Inglaterra
+
+Presentes y registradas: FA Cup (nativa, cid 15; `cup 23 23 46 46 0 15`,
+catálogo y carpeta), Carabao (kcup 272, 92 clubes), Community Shield
+(nativa, cid 86, carpeta), play-offs de la National League (689/690/696),
+EFL Trophy, FA Trophy, FA Vase y NLS Cup (36085-36092, 8 grupos de 6 con
+16 clasificados, cids 1198-1195 tras la corrección).
+
+Límites reales de estas cuatro: 48 equipos (el máximo de campo de una
+ccup), frente a 64/320/600 reales; sin fase previa ni eliminatorias de
+condado; los equipos salen de las posiciones del mundo, no de las listas
+oficiales de la FA.
+
+### Brasil
+
+- Estatales: A1 en los 27 estados, A2 en 26 y A3 en 8, todos con `above`
+  válido; **27 de 27 estados tienen copa estatal** (los dos campeonatos sin
+  copa son los sub-17 y sub-19, no estados).
+- El ascenso A1↔A2 lo ejecuta el juego; A2↔A3 va por la cadena de
+  fl26chain, que ahora no pierde pares por el tope.
+- Copas 701-709: campo tomado de la tabla estatal (antes pedían la
+  Eurocopa o invitaban equipos sin liga). 710-733: ya tomaban su estado.
+  La Verde (734) mezcla 11 estados correctamente.
+- Pendiente fuera de Brasil: la OFC Nations Cup (698) y la Finalissima
+  (700) siguen con `entry=675` o invitados fijos sin verificar; no afectan
+  al bloque brasileño.
+
+### Límites del motor (estado actual)
+
+- Cadenas: 343 pares para 512 (`MAX_CHAINS`).
+- Conjuntos de grupos: 62 para 128 (`MAX_GSETS`); ligas en conjuntos 342
+  para 1.024 (`MAX_GL`); 2.048 movimientos por pasada (`GMOVE_MAX`).
+- Guardarraíl de listas vacías: 1.024 regulaciones (`MAX_PROTECT`).
+- Menú de copas: el catálogo (`fl26cups.txt`) solo admite **cid ≤ 4095**;
+  quedan 9 cids libres en 256-4.094 (1.190-1.198 menos los cuatro usados).
+  Cualquier copa nueva debe usar uno de ellos o liberar otro.
+- Copas en Modo Copa: solo las formas con plantilla nativa (1 fase de
+  liga, 4/6/12 de selecciones, 8 grupos de clubes, eliminatoria directa).
+  Las de 2 grupos y las de 4 grupos de clubes siguen fuera.
