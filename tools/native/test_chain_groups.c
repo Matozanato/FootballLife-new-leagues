@@ -750,6 +750,43 @@ int main(void)
     dump_log();
   }
 
+  /* ---- 18. 12/12/2026: the English chain 7 -> 8 -> 9 -> 10 -> 11 with the real
+     sizes of the Fusion world. Checks that the engine takes the four sets (the
+     totals and the prefs the world now carries) and refuses none of them; the
+     placement itself is scenarios 4 (pref groups) and 17 (an eleven-tier chain). */
+  {
+    reset(); nmatch = 0;
+    enum { N7 = 4, N8 = 8, N9 = 16, N10 = 15, N11 = 15 };
+    static const int s7[N7] = { 22, 22, 22, 21 };
+    int first = 100;
+    for (int i = 0; i < N7; i++) { league((uint16_t)(3400 + i), first, s7[i], (uint16_t)(i + 1)); first += 40; }
+    for (int i = 0; i < N8; i++) { league((uint16_t)(3404 + i), first, 22, (uint16_t)(i + 10)); first += 40; }
+    for (int i = 0; i < N9; i++) { league((uint16_t)(3412 + i), first, 20, (uint16_t)(i + 30)); first += 40; }
+    for (int i = 0; i < N10; i++) { league((uint16_t)(3428 + i), first, 20, (uint16_t)(i + 60)); first += 40; }
+    for (int i = 0; i < N11; i++) { league((uint16_t)(3443 + i), first, 5, (uint16_t)(i + 90)); first += 40; }
+    uint16_t gs[4 * 200]; int ng = 0;
+    gs[ng++] = N7; gs[ng++] = N8;
+    for (int i = 0; i < N7; i++) { gs[ng++] = (uint16_t)(3400 + i); gs[ng++] = 2; }
+    for (int i = 0; i < N8; i++) { gs[ng++] = (uint16_t)(3404 + i); gs[ng++] = 1; gs[ng++] = (uint16_t)(i / 2); }
+    gs[ng++] = N8; gs[ng++] = N9;
+    for (int i = 0; i < N8; i++) { gs[ng++] = (uint16_t)(3404 + i); gs[ng++] = 2; }
+    for (int i = 0; i < N9; i++) { gs[ng++] = (uint16_t)(3412 + i); gs[ng++] = 1; gs[ng++] = (uint16_t)(i / 2); }
+    gs[ng++] = (uint16_t)(N9 - 1); gs[ng++] = (uint16_t)N10;
+    for (int i = 0; i < N10; i++) { gs[ng++] = (uint16_t)(3412 + i); gs[ng++] = 1; }
+    for (int i = 0; i < N10; i++) { gs[ng++] = (uint16_t)(3428 + i); gs[ng++] = 1; gs[ng++] = (uint16_t)i; }
+    gs[ng++] = (uint16_t)N10; gs[ng++] = (uint16_t)N11;
+    for (int i = 0; i < N10; i++) { gs[ng++] = (uint16_t)(3428 + i); gs[ng++] = 1; }
+    for (int i = 0; i < N11; i++) { gs[ng++] = (uint16_t)(3443 + i); gs[ng++] = 1; gs[ng++] = (uint16_t)i; }
+    check("18: the four English sets are taken (real sizes 22/20/5)", fl26_chain_gsets(gs, ng) == 4);
+    apply_pre(img);
+    apply_post(img);
+    dump_log();
+    check("18: no set is refused (no 'do not add up' in the log)", !strstr(g_log, "do not add up"));
+    int total = 0;
+    for (int i = 0; i < N7; i++) total += s7[i];
+    total += N8 * 22 + N9 * 20 + N10 * 20 + N11 * 5;
+    check("18: every club still in exactly one league", census(total) && total == 22 * 3 + 21 + 8 * 22 + 16 * 20 + 15 * 20 + 15 * 5);
+  }
   if (fails) { printf("%d check(s) failed\n", fails); return 1; }
   printf("all checks passed\n");
   return 0;
