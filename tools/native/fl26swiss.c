@@ -468,6 +468,10 @@ static int classic_apply(void* ctx, uint16_t id)
   return 1;
 }
 
+/* the tcup core (tools/native/fl27tcup.h, included at the end): its dates and its day tick */
+static int tc_dates(uint64_t reg, void* vec, uint64_t* rv);
+static void tcup_tick(void);
+
 char gen_handler(void* ctx, uint64_t reg, uint64_t flag)
 {
   if (ctx && g_acle && ((uint16_t)reg == 1039 || (uint16_t)reg == 2063)) {
@@ -8416,6 +8420,7 @@ static void lpre_fill_days(const char* route, void* ctx)
   stcup_tick();
   if (g_acle) acle_tick();
   kcup_tick();                                    /* the staged league cup on one regulation */
+  tcup_tick();                                    /* the cups on one regulation (cuadrangulares, Copa BetPlay) */
   if (!ctx) lc_tick(0);
   ca_tick(ctx);
   car_tick_with_context(ctx);
@@ -17930,6 +17935,7 @@ uint64_t date_handler(uint64_t reg, void* vec)
   }
   if (vec) {
     { uint64_t krv; if (kc_dates(reg, vec, &krv)) return krv; }   /* kcup: one regulation, its kinds dated */
+    { uint64_t trv; if (tc_dates(reg, vec, &trv)) return trv; }   /* tcup: the rounds of a cup on one regulation */
     /* a league cup's pre-round: reg 2's records (the same tie of it), on the pre-round's days */
     int tk, li = lpre_of(id, &tk);
     if (li >= 0) {
@@ -22853,5 +22859,7 @@ __declspec(dllexport) void fl26_swiss_stats(uint32_t* out5)
 {
   for (int i = 0; i < 5; i++) out5[i] = g_stat[i];
 }
+
+#include "fl27tcup.h"
 
 BOOL WINAPI DllMain(HINSTANCE h, DWORD reason, LPVOID r) { (void)h;(void)reason;(void)r; return TRUE; }

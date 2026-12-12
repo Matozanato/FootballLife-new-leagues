@@ -178,6 +178,27 @@ local CCUP_COMP = { ["CAF Champions League"] = 6, ["CAF Confederation Cup"] = 7,
                     ["AFC Champions League Two"] = 8, ["Copa Sudamericana"] = 9,
                     ["CONCACAF Champions Cup"] = 13, ["OFC Champions League"] = 14,
                     ["AFC Challenge League"] = 15 }
+-- lab (21/11/2026): "sline <export> <numbers>" -> fl26swiss.dll's export int f(const uint32_t*, int),
+-- one call a line: the cups on one regulation (fl26_swiss_tcup, _tcupy, _lhalf) and the
+-- rest of the lab's lines. A line whose export this DLL does not have is left unused.
+local function world_slines(ctx)
+  local sep = string.char(92)
+  local path = ctx.sider_dir:gsub("[/" .. sep .. "]+$", "") .. sep .. "modules" .. sep .. "fl26world.txt"
+  local f = io.open(path, "r")
+  if not f then return {} end
+  local out = {}
+  for line in f:lines() do
+    local name, rest = line:match("^%s*sline%s+([%w_]+)%s*(.*)$")
+    if name then
+      local v = {}
+      for x in rest:gmatch("%d+") do v[#v + 1] = tonumber(x) end
+      out[#out + 1] = { name, v }
+    end
+  end
+  f:close()
+  return out
+end
+
 local function read_world(ctx)
   local sep = string.char(92)
   local path = ctx.sider_dir:gsub("[/" .. sep .. "]+$", "") .. sep .. "modules" .. sep .. "fl26world.txt"
@@ -895,6 +916,16 @@ function m.init(ctx)
             if tonumber(pcf(e[1], buf, np)) > 0 then taken = taken + 1 end
           end
           log(string.format("fl26swiss: world file -- clasico matchday on %d regulation(s), %d taken", #classics, taken))
+        end
+      end
+      for _, x in ipairs(world_slines(ctx)) do
+        local fn = ffi.C.GetProcAddress(h, x[1])
+        if fn == nil then log("fl26swiss: sline -- this DLL has no " .. x[1] .. "; the line is not used")
+        else
+          local b = ffi.new("uint32_t[?]", math.max(#x[2], 1))
+          for i, y in ipairs(x[2]) do b[i - 1] = y end
+          local k = tonumber(ffi.cast("int(*)(const uint32_t*, int)", fn)(b, #x[2]))
+          log(string.format("fl26swiss: sline %s (%d values) -> %d", x[1], #x[2], k))
         end
       end
       local function load_lpres()

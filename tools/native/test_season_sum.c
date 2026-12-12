@@ -215,6 +215,9 @@ int main(void)
       seen[a][b] = seen[b][a] = 1;
     }
     expect(okr, "clasico: round robin meets every pair exactly once");
+    expect(classic_of(169) == 0, "clasico: a regulation with no line stays off");
+    expect(classic_of(168) != 0, "clasico: the line taken is the one that plays");
+    expect(!classic_match(clubs, 19, cc, idx), "clasico: an odd field is refused");
   }
   {
     unsigned char rows[6][80];
