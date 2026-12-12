@@ -1775,6 +1775,17 @@ def seasonsum_lines(pl):
     return ["seasonsum %d parts=%s" % (e[0], ",".join(str(h) for h in e[1:]))
             for e in pl.get("season_sums") or [] if len(e) > 1]
 
+
+def classic_lines(pl):
+    """the world file classic lines (fl26swiss clasico matchday): the recipe
+    classic_days, [[reg, team, team, ...], ...] with derby pairs by team id,
+    flat. Off unless the recipe gives it (Colombia: regs 168/169)."""
+    out = []
+    for e in pl.get("classic_days") or []:
+        if e and len(e) >= 3 and (len(e) - 1) % 2 == 0:
+            out.append("classic %d %s" % (e[0], " ".join(str(x) for x in e[1:])))
+    return out
+
 def game_clubs(base):
     """{team id: (name, short name)} of Team.bin"""
     raw = pesdb.wesys_unpack(open(os.path.join(base, "Team.bin"), "rb").read())
@@ -4840,7 +4851,7 @@ def plan(recipe, base, prev=None):
             "confederation_logos": dict(recipe.get("confederation_logos") or {}),   # FL 2027 (confgroups)
             "in_game_league_navigation": league_navigation(recipe),
             "uecl_name": (recipe.get("uecl_name") or "").strip() or None,
-            "game_europe": ge, "game_replace": gr, "game_names": gn, "season_sums": ssums,
+            "game_europe": ge, "game_replace": gr, "game_names": gn, "season_sums": ssums, "classic_days": recipe.get("classic_days") or [],
             "association_access": aaccess,
             "conmebol_associations": arows, "conmebol_associations_recipe": arecipe,
             "conmebol_stages": conmebol_stages,
@@ -8878,7 +8889,7 @@ def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=
                           splitdays_lines(pl) + contorder_lines(pl) + firstabroad_lines(pl) + ccups + tmap_lines(pl) + cine_lines(pl, game, log) + dates_lines(pl, db)
                           + gsuper_lines(pl) + season_lines(pl, db) + july_lines(pl, base)
                           + rcal_lines(pl, base, confed) + cupdays_lines(pl, base, db, log) + first_lines(pl)
-                          + order_lines(pl, base, confed) + seasonsum_lines(pl)
+                          + order_lines(pl, base, confed) + seasonsum_lines(pl) + classic_lines(pl)
                           + kickorder_lines(pl, base, confed) + confgroups_lines(pl, base, confed)
                           + (["nopool " + " ".join(str(t) for t in nopool)] if nopool else []) + newfaces
                           + fans + cwc_lines + (cwc_points_lines(pl, qlines) if cwc_lines else [])

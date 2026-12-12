@@ -346,6 +346,128 @@ static void lb_clear_phase(uint16_t row);
 static int kc_cup_mode(void);
 static void acle_tick(void);
 
+/* ---- the clasico matchday (opt-in, off unless the world file says so) ----
+ * A league may add one extra matchday of derby pairs after its single round robin, the
+ * Argentine/Colombian "fecha de clasicos": every club plays its classic rival once more.
+ * The world file's classic lines (fl26_swiss_classic) name the pairs by team id; with no
+ * line for a regulation nothing changes. Activation needs an even field covered exactly
+ * once by the pairs, a one-leg regulation, and date records for the extra round. */
+#define CLASSIC_MAX_REGS 64
+#define CLASSIC_MAX_PAIRS 32
+typedef struct {
+  uint16_t reg;
+  uint16_t npairs;
+  uint32_t home[CLASSIC_MAX_PAIRS];
+  uint32_t away[CLASSIC_MAX_PAIRS];
+} classic_t;
+static classic_t g_classic[CLASSIC_MAX_REGS];
+static int g_nclassic;
+
+__declspec(dllexport) int fl26_swiss_classic(uint32_t reg, const uint32_t* pairs, int npairs)
+{
+  if (!reg || reg > 0xffff || !pairs || npairs < 1 || npairs > CLASSIC_MAX_PAIRS) return -1;
+  classic_t* c = 0;
+  for (int i = 0; i < g_nclassic; i++) if (g_classic[i].reg == reg) { c = &g_classic[i]; break; }
+  if (!c) {
+    if (g_nclassic >= CLASSIC_MAX_REGS) return -1;
+    c = &g_classic[g_nclassic++];
+    c->reg = (uint16_t)reg;
+  }
+  c->npairs = (uint16_t)npairs;
+  for (int i = 0; i < npairs; i++) {
+    c->home[i] = pairs[2 * i];
+    c->away[i] = pairs[2 * i + 1];
+    if (!c->home[i] || !c->away[i] || c->home[i] == c->away[i]) return -1;
+  }
+  logf("fl26swiss: clasico matchday on reg %u (%d pairs)", (unsigned)reg, npairs);
+  return npairs;
+}
+
+static const classic_t* classic_of(uint16_t reg)
+{
+  for (int i = 0; i < g_nclassic; i++) if (g_classic[i].reg == reg) return &g_classic[i];
+  return 0;
+}
+
+/* the pairs by club index when they cover the field exactly once, else 0 */
+static int classic_match(const uint32_t* clubs, int n, const classic_t* c, int* out_idx)
+{
+  if (!clubs || !c || !out_idx || n < 4 || n > 2 * CLASSIC_MAX_PAIRS || (n & 1) || c->npairs != n / 2)
+    return 0;
+  uint32_t seen = 0;
+  for (int i = 0; i < c->npairs; i++) {
+    for (int s = 0; s < 2; s++) {
+      uint32_t id = s ? c->away[i] : c->home[i];
+      int at = -1;
+      for (int k = 0; k < n; k++) if ((clubs[k] >> 14) == id) { at = k; break; }
+      if (at < 0 || (seen & (1u << at))) return 0;
+      seen |= 1u << at;
+      out_idx[2 * i + s] = at;
+    }
+  }
+  return 1;
+}
+
+/* one single round robin of n (even) clubs by the circle method: (n-1) rounds of n/2
+ * index pairs, home first, alternating sides round by round */
+static void classic_rr_pairs(int n, int* out)
+{
+  int list[64];
+  for (int i = 0; i < n; i++) list[i] = i;
+  int* p = out;
+  for (int r = 0; r < n - 1; r++) {
+    for (int i = 0; i < n / 2; i++) {
+      int a = list[i], b = list[n - 1 - i];
+      if ((r + i) & 1) { int t = a; a = b; b = t; }
+      *p++ = a;
+      *p++ = b;
+    }
+    int tmp = list[n - 1];
+    for (int k = n - 1; k > 1; k--) list[k] = list[k - 1];
+    list[1] = tmp;
+  }
+}
+
+static int classic_apply(void* ctx, uint16_t id)
+{
+  const classic_t* c = classic_of(id);
+  if (!c) return 0;
+  vec_t* clubs = (vec_t*)((unsigned char*)ctx + OFF_CLUBS);
+  uint32_t* legs = (uint32_t*)((unsigned char*)ctx + OFF_LEGS);
+  if (!clubs->b || clubs->e < clubs->b) return 0;
+  int n = (int)((clubs->e - clubs->b) / 4);
+  int idx[2 * CLASSIC_MAX_PAIRS];
+  if (*legs != 1 || !classic_match((const uint32_t*)clubs->b, n, c, idx)) {
+    logf("fl26swiss: clasico matchday on reg %u -- %u clubs in %u pairs, legs %u: not built",
+         (unsigned)id, (unsigned)n, (unsigned)c->npairs, (unsigned)*legs);
+    return 0;
+  }
+  ((grid_fn)(uintptr_t)(g_base + GRID_RVA))(ctx);
+  int rr[48 * 47];
+  classic_rr_pairs(n, rr);
+  for (int r = 0; r < n - 1; r++) {
+    for (int i = 0; i < n / 2; i++) {
+      int h = rr[2 * (r * (n / 2) + i)], a = rr[2 * (r * (n / 2) + i) + 1];
+      cell_t* hc = cell_at(ctx, 0, (uint32_t)h, (uint32_t)a);
+      cell_t* ac = cell_at(ctx, 0, (uint32_t)a, (uint32_t)h);
+      if (!hc || !ac) return 0;
+      hc->md = (uint32_t)r; hc->side = 0;
+      ac->md = (uint32_t)r; ac->side = 1;
+    }
+  }
+  for (int i = 0; i < c->npairs; i++) {
+    cell_t* hc = cell_at(ctx, 0, (uint32_t)idx[2 * i], (uint32_t)idx[2 * i + 1]);
+    cell_t* ac = cell_at(ctx, 0, (uint32_t)idx[2 * i + 1], (uint32_t)idx[2 * i]);
+    if (!hc || !ac) return 0;
+    hc->md = (uint32_t)(n - 1); hc->side = 0;
+    ac->md = (uint32_t)(n - 1); ac->side = 1;
+  }
+  *(uint32_t*)((unsigned char*)ctx + OFF_MATCHDAYS) = (uint32_t)n;
+  logf("fl26swiss: reg %u -- single round robin plus clasico matchday (%d rounds, %d clubs)",
+       (unsigned)id, n, n);
+  return 1;
+}
+
 char gen_handler(void* ctx, uint64_t reg, uint64_t flag)
 {
   if (ctx && g_acle && ((uint16_t)reg == 1039 || (uint16_t)reg == 2063)) {
@@ -366,6 +488,7 @@ char gen_handler(void* ctx, uint64_t reg, uint64_t flag)
       return 1;
     }
   }
+  if (ctx && classic_apply(ctx, (uint16_t)reg)) return 1;
   g_stat[0]++;
   uint16_t id = (uint16_t)reg;
   if (ctx && ((g_car_enabled && (id==g_car.group+1024 || id==g_car.group+2048)) ||

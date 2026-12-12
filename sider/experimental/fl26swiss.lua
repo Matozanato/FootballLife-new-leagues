@@ -169,6 +169,7 @@ end
 local confed = {}               -- read_world: the confed line, { flag, code } pairs
 local cwc32 = nil               -- read_world: the cwc32 line, { ko, every, first, ic, iccid } (fl26_swiss_cwc)
 local seasonsum = {}            -- read_world: the seasonsum lines, { total, half, half } (fl26_swiss_seasonsum)
+local classics = {}             -- read_world: the classic lines, { reg, team, team, ... } (fl26_swiss_classic)
 local gsplits = {}              -- read_world: the gsplit lines, { total, regular, top group, bottom group } (fl26_swiss_gsplits)
 local CUPDRAW = { all = 1 }     -- read_world: the cupdraw lines, a mode per cup and one for all (0 off, 1 seeded, 2 random, 3 byes)
 local DRAWMODE = { off = 0, seeded = 1, random = 2, byes = 3 }
@@ -187,6 +188,7 @@ local function read_world(ctx)
   confed = {}
   cwc32 = nil
   seasonsum = {}
+  classics = {}
   gsplits = {}
   CUPDRAW = { all = 1 }
   for line in f:lines() do
@@ -365,6 +367,14 @@ local function read_world(ctx)
         if #e < 4 then e[#e + 1] = tonumber(v) end
       end
       if #e > 1 then seasonsum[#seasonsum + 1] = e end
+    end
+    -- classic <reg> <team> <team> ...: the clasico matchday's derby pairs, by team id
+    -- (opt-in: a regulation with no classic line plays its plain round robin)
+    local cr, crest = line:match("^%s*classic%s+(%d+)(.*)$")
+    if cr then
+      local e = { tonumber(cr) }
+      for v in crest:gmatch("%d+") do e[#e + 1] = tonumber(v) end
+      if #e >= 3 and (#e - 1) % 2 == 0 then classics[#classics + 1] = e end
     end
     local ur, up, uc, ua = line:match("^%s*uefa%s+(%d+)%s+(%d+)%s+(%d+)%s+(%d+)")
     if ur then uefa[#uefa + 1] = { tonumber(ur), tonumber(up), tonumber(uc), tonumber(ua) } end
@@ -869,6 +879,22 @@ function m.init(ctx)
           for i, e in ipairs(seasonsum) do for j = 1, 4 do wbuf[4 * (i - 1) + j - 1] = e[j] or 0 end end
           local k = tonumber(ffi.cast("fl26_swiss_access_t", pw)(wbuf, #seasonsum))
           log(string.format("fl26swiss: world file -- %d whole season(s) of two tournaments, %d taken", #seasonsum, k))
+        end
+      end
+      if #classics > 0 then
+        local pc = ffi.C.GetProcAddress(h, "fl26_swiss_classic")
+        if pc == nil then
+          log("fl26swiss: this fl26swiss.dll plays no clasico matchday (fl26_swiss_classic); those leagues keep their plain round robin")
+        else
+          local pcf = ffi.cast("int (*)(uint32_t, const uint32_t*, int)", pc)
+          local taken = 0
+          for _, e in ipairs(classics) do
+            local np = (#e - 1) / 2
+            local buf = ffi.new("uint32_t[?]", 2 * np)
+            for i = 1, 2 * np do buf[i - 1] = e[i + 1] end
+            if tonumber(pcf(e[1], buf, np)) > 0 then taken = taken + 1 end
+          end
+          log(string.format("fl26swiss: world file -- clasico matchday on %d regulation(s), %d taken", #classics, taken))
         end
       end
       local function load_lpres()

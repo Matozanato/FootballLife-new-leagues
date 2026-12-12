@@ -189,6 +189,34 @@ int main(void)
     }
   }
   {
+    uint32_t clubs[20];
+    for (int i = 0; i < 20; i++) clubs[i] = CLUB(1000 + i);
+    uint32_t pairs[20];
+    for (int i = 0; i < 20; i++) pairs[i] = 1000 + i;
+    expect(fl26_swiss_classic(168, pairs, 10) == 10, "clasico: 10 derby pairs taken for reg 168");
+    expect(fl26_swiss_classic(168, pairs, 10) == 10, "clasico: same reg taken again replaces");
+    expect(fl26_swiss_classic(0, pairs, 10) == -1, "clasico: reg 0 refused");
+    const classic_t* cc = classic_of(168);
+    int idx[20];
+    expect(cc && classic_match(clubs, 20, cc, idx), "clasico: pairs cover 20 clubs exactly once");
+    int okc = 1;
+    for (int i = 0; i < 20; i++) okc &= idx[i] == i;
+    expect(okc, "clasico: pairs resolve to their club indexes in order");
+    classic_t bc = *cc;
+    bc.away[0] = bc.home[0];
+    expect(!classic_match(clubs, 20, &bc, idx), "clasico: a repeated club is refused");
+    static int rr[20 * 19 * 2];
+    classic_rr_pairs(20, rr);
+    int seen[20][20] = {{0}};
+    int okr = 1;
+    for (int p = 0; p < 20 * 19 / 2; p++) {
+      int a = rr[2 * p], b = rr[2 * p + 1];
+      okr &= a >= 0 && a < 20 && b >= 0 && b < 20 && a != b && !seen[a][b] && !seen[b][a];
+      seen[a][b] = seen[b][a] = 1;
+    }
+    expect(okr, "clasico: round robin meets every pair exactly once");
+  }
+  {
     unsigned char rows[6][80];
     const unsigned char* tables[6];
     uint32_t out[16] = {0};
