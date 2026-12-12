@@ -243,7 +243,7 @@ static int g_head[NG] = { HEAD_SLOT, HEAD_SLOT, HEAD_SLOT, HEAD_SLOT, HEAD_SLOT,
 static int g_emb[NG];                     /* group -> the competition id of its row's emblem, 0 none */
 static int g_cemb[NCTRY];                 /* country -> the competition id of its row's emblem, 0 none */
 static int g_semb[MAXSLOT];               /* slot -> the emblem of a row of the game's (slotemb), 0 none */
-static char g_slotname[MAXSLOT][40];      /* slot -> the league's name in the world, "" none */
+static char g_slotname[MAXSLOT][128];      /* slot -> the league's name in the world, "" none */
 /* lab 23/11/2026 (Argentina, the user: "Regionais > each region > its zones"): folders inside a country's level of
    Select Team. `confsub slots=<slot>:<folder>,...` puts a league in a folder; `confsubnames <folder>:<parent>:<cid>:
    <name>|...` names a folder, its parent (0: the country's level) and its row's emblem (a competition id, 0: its first
@@ -592,6 +592,30 @@ static const char* ctry_label(int c, int slot)
   return "?";
 }
 
+static void ts_root_row(tstate* s, rvec* vis, push_t push, char* row, uint64_t* k, unsigned* seen)
+{
+  uint32_t slot=*(uint32_t*)row;
+  if (grp_slot(slot)>=0) return;
+  if (g_acle) {
+    if (slot==5 || slot==6) {
+      const char* title=str_of(row+0x20);
+      if (!title || (!strstr(title,"Classic") && !strstr(title,"Clásic") && !strstr(title,"Clássic"))) return;
+    } else if (slot>=NATIONAL_SLOTS && slot!=257) return;
+    unsigned bit=1u<<(slot==257 ? 7 : slot);
+    if (*seen & bit) return;
+    *seen |= bit;
+  }
+  const char* name=slot<NATIONAL_SLOTS ? g_national_name[slot] : NULL;
+  if (g_acle && slot==257) name="Otros";
+  if (name && name[0]) {
+    char copy[ROW];
+    memcpy(copy,row,ROW);
+    set_str(copy+0x20,name,(int)strlen(name));
+    push(vis,copy);
+  } else push(vis,row);
+  s->kind[(*k)++]=K_GAME;
+}
+
 static void ts_layout(tstate* s)
 {
   rvec* vis = (rvec*)(s->obj + 0x100);
@@ -604,7 +628,8 @@ static void ts_layout(tstate* s)
    * then reuses (a team card then shows another team's name) */
   vis->e = vis->b;
   if (s->open < 0) {
-    for (uint64_t i = 0; i < first; i++) { push(vis, s->master.b + i * ROW); s->kind[k++] = K_GAME; }
+    unsigned seen=0;
+    for (uint64_t i = 0; i < first; i++) ts_root_row(s,vis,push,s->master.b+i*ROW,&k,&seen);
     for (int g = 0; g < NG; g++) {
       if (!s->nmem[g]) continue;
       if (g >= 6 && g <= 9 && s->nmem[g] == 1) {
@@ -624,7 +649,7 @@ static void ts_layout(tstate* s)
       s->kind[k++] = (int16_t)g;
     }
     for (uint64_t i = first; i < n; i++)
-      if (grp_slot(*(uint32_t*)(s->master.b + i * ROW)) < 0) { push(vis, s->master.b + i * ROW); s->kind[k++] = K_GAME; }
+      ts_root_row(s,vis,push,s->master.b+i*ROW,&k,&seen);
   } else if (s->ctry < 0) {
     /* a country's count is of its leagues in this group: Martinica has its selection in No-FIFA
      * and its league in Clubes No-FIFA */

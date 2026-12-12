@@ -429,6 +429,22 @@ int main(void)
   ts_dtor(t, 0);
   s_free((rvec*)(t + 0x100));
 
+  {
+    const uint32_t rows[] = { 19, 0, 7, 50, 8, 13, 17, 102, 300, 70, 21, 1, 2, 3, 4, 257, 2, 5, 6 };
+    g_acle=1;
+    fl26_confgroups_national_name(2,"Norte y Centroamerica");
+    memset(obj,0,sizeof obj);
+    put_rows(t,rows,sizeof rows/sizeof rows[0]);
+    ts_init(t,0);
+    CHECK(shown(t)==11 && ts_slot_at(ts_find(t),19)<0 && ts_slot_at(ts_find(t),70)<0 &&
+          ts_slot_at(ts_find(t),21)<0 && ts_slot_at(ts_find(t),257)>=0,
+          "Select Team: internal cups and duplicate rows excluded from both ends");
+    CHECK(!strcmp(name_at(t,7),"Norte y Centroamerica"),"native selection keeps its own name");
+    ts_dtor(t,0);
+    s_free((rvec*)(t+0x100));
+    g_acle=0;
+  }
+
   /* Clubes No-FIFA: a territory with its selection in No-FIFA counts only its league here, and a
      territory the world names nowhere takes its league's name */
   fl26_confgroups_slot(600, 7); fl26_confgroups_slot(601, 11); fl26_confgroups_slot(602, 11);

@@ -83,7 +83,7 @@ local function read_line(dir)
   local leaguenames = {}           -- a league's slot and the name the world gives it
   local added = {}                 -- slots with a `league` line: every other league is the game's own
   for line in f:lines() do
-    local ls, ln = line:match("^%s*league%s+%d+%s+.-%bslot=(%d+)%s+.-%sname=(.*)$")
+    local ls, ln = line:match("^%s*league%s+%d+%s+.-%sslot=(%d+)%s+.-%sname=(.*)$")
     if ls and ln then leaguenames[#leaguenames + 1] = { tonumber(ls), (ln:gsub("%s+$", "")) } end
     local added_slot = line:match("^%s*league%s.-%sslot=(%d+)")
     if added_slot then added[tonumber(added_slot)] = true end
