@@ -144,12 +144,12 @@ static void logf(const char* fmt, ...)
 }
 
 /* a trace of what the lists did, for the test in game: modules\fl26confgroups-trace.txt, the
- * first 300 lines of a session (trace=1 in the world line; off by default) */
+ * first 2000 lines of a session (trace=1 in the world line; off by default) */
 static wchar_t g_trace_path[MAX_PATH + 40];
 static int g_trace_on, g_trace_lines;
 static void trace(const char* fmt, ...)
 {
-  if (!g_trace_on || g_trace_lines >= 300 || !g_trace_path[0]) return;
+  if (!g_trace_on || g_trace_lines >= 2000 || !g_trace_path[0]) return;
   FILE* f = _wfopen(g_trace_path, g_trace_lines ? L"ab" : L"wb");
   if (!f) return;
   g_trace_lines++;
@@ -796,6 +796,30 @@ static tstate* ts_take(char* t)
 
 static void ts_trace(tstate* s, const char* what)
 {
+  if (g_trace_on && s->ctry >= 0 && g_trace_lines < 2000) {
+    int master[MAXSLOT] = {0}, visible[MAXSLOT] = {0};
+    rvec* vis = (rvec*)(s->obj + 0x100);
+    for (uint64_t i = 0; i < nrows(&s->master); i++) {
+      uint32_t slot = *(uint32_t*)(s->master.b + i * ROW);
+      if (slot < MAXSLOT) master[slot] = (int)i + 1;
+    }
+    for (uint64_t i = 0; i < s->vis_n; i++) {
+      uint32_t slot = *(uint32_t*)(vis->b + i * ROW);
+      if (s->kind[i] == K_GAME && slot < MAXSLOT) visible[slot] = (int)i + 1;
+    }
+    for (unsigned slot = 0; slot < MAXSLOT; slot++) {
+      if (ctry_slot(slot) != s->ctry) continue;
+      uint64_t clubs = 0;
+      if (master[slot]) {
+        char* r = s->master.b + (master[slot] - 1) * ROW;
+        uintptr_t b = *(uintptr_t*)(r + 8), e = *(uintptr_t*)(r + 0x10);
+        if (b && e >= b) clubs = (e - b) / 0x50;
+      }
+      trace("country %d slot %u group %d fold %d master %d visible %d clubs %llu %s",
+            s->ctry, slot, grp_slot(slot), fold_slot(slot), master[slot], visible[slot],
+            (unsigned long long)clubs, g_slotname[slot]);
+    }
+  }
   trace("select team %p: %s -- %s%s%s%s%s, %llu rows shown, cursor %llu", s->obj, what,
         s->open >= 0 ? gname_of(s->open) : "the confederations", s->ctry >= 0 ? " / " : "",
         s->ctry >= 0 ? cname_of(s->ctry) : "", s->fold ? " / " : "", s->fold ? fname_of(s->fold) : "",
@@ -1012,8 +1036,8 @@ static uint64_t ts_insert(char* t, uint64_t row)
   ts_layout(s);
   int64_t to = hk != K_GAME ? ts_kind_at(s, hk) : ts_slot_at(s, cslot);
   ts_cursor(t, (uint64_t)(to >= 0 ? to : ts_first_ours(s)), 0);
-  trace("select team %p: a row added after init (slot %u), %llu rows", t,
-        row ? *(uint32_t*)(uintptr_t)row : 0, (unsigned long long)nrows(&s->master));
+  if (g_trace_on && !(nrows(&s->master) % 512))
+    trace("select team %p: %llu rows after insert", t, (unsigned long long)nrows(&s->master));
   return r;
 }
 
