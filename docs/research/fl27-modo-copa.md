@@ -728,3 +728,28 @@ Reglas: país por las ligas del filtro y el `confnames`; Global para mundiales; 
 **Filas de carpeta (probado en seco, sin escribir).** `tools/fl27_cup_folder_rows.py` construye el árbol y escribe `fl26cupfolds.txt` con `node <cid> <tipo> <padre> <profundidad> <nombre>`: 3 raíces, 7 u 8 subnodos por raíz de Selecciones y Clubes, **211 países en Nacional** (incluye las regiones propias del mundo) y 5 edades compartidas. Son **233 nodos**.
 
 Cada nodo necesita una competición y una regulación con su nombre para que el menú de copas lo muestre (como una copa). Decisión del usuario: **no escribirlas por ahora**; queda documentado. Si se crean, el siguiente paso es la navegación: el módulo lee los dos ficheros, dibuja el nivel actual (raíz → país/confederación → edad → copas) y el decide de CupSelect (`0xc6bdd0`) navega en vez de abrir la copa, con una fila «Volver».
+
+### 2026-12-11 · Intercontinental: sembrar al europeo en la final y enseñar el camino
+
+**Formato real (2024 en adelante).** Seis campeones: UEFA, CONMEBOL, CONCACAF, CAF, AFC y OFC. El camino es asimétrico: AFC contra OFC (play-off), su ganador contra CAF (Copa Africano-Asiático-Pacífico); CONMEBOL contra CONCACAF (Derby de las Américas); los dos ganadores juegan la Challenger Cup; y el campeón de la UEFA espera en la final al ganador de la Challenger. El europeo no juega ninguna ronda previa.
+
+**Lo que ya está bien: Liga Máster.** Las cinco etapas son cinco regulaciones encadenadas por campeones:
+
+| Reg | Enfrenta | Día |
+|---|---|---|
+| 2361 | 16:0 (AFC) – 2291:0 (OFC) | 322 |
+| 2418 | 2282:0 (CAF) – 2361:0 | 330 |
+| 2419 | 10:0 (CONMEBOL) – 3058:0 (CONCACAF) | 330 |
+| 2420 | 2418:0 – 2419:0 | 338 |
+| 2421 | 2420:0 – **4:0 (campeón de la Champions)** | 346 |
+
+La 2421 toma como segunda entrada el ganador de la regulación 4 (la Champions), así que **el europeo queda sembrado en la final** por datos, no por sorteo. El camino se ve como en la vida real porque cada etapa es una copa con su partido, en orden.
+
+**Lo que falla en Modo Copa.** La Intercontinental se colapsa en una sola copa (cid 1, regulación 1) con los seis participantes de 2025 y plantilla 46/46 (la AFCON). El registro del juego lo confirma: `cup 1 (cid 1) goes to the draw screen as cid 36` — abre la pantalla de grupos de la AFCON, no un cuadro. El módulo sí arma los cinco cruces con el camino sembrado (`ic_pair`: AFC/OFC, luego CAF; CONMEBOL/CONCACAF; Challenger; y `clubs[5]` = UEFA directo a la final), pero el árbol del juego no dibuja un cuadro asimétrico con byes.
+
+**Dos caminos para que se vea:**
+
+1. **Cinco etapas también en Modo Copa (recomendado).** Usar las regulaciones 2361, 2418, 2419, 2420 y 2421 como cinco copas, con las entradas `entry=<reg>:0` que ya usa la Liga Máster. El europeo entra en la 2421 y el camino se ve como cinco copas en orden. Requiere que el Modo Copa lea las líneas `entry=` del mundo (hoy las usa la Liga Máster) y que las cinco fichas de fase sean de eliminatoria, no de grupos (plantilla 23/23 en vez de 46/46).
+2. **Una copa con cuadro.** Cambiar la plantilla del cid 1 a una de eliminatoria (23/23) para que el sorteo abra el cuadro y dejar los cinco cruces que arma el módulo. El árbol dibuja 8 huecos por columna, así que los byes del formato real se ven forzados.
+
+La 1 respeta el formato; la 2 es más rápida pero el dibujo no es el real.
