@@ -444,6 +444,7 @@ for master in (33800, 44):
         assert group_dates(master + 1024 * group) == [184, 0, 2, 187, 1, 2, 190, 2, 2]
 for reg in (15, 1039, 2063):
     assert group_dates(reg) == [v for j in range(8) for v in (62 + 4*j, j, 2)]
+assert group_dates(16) == [95,49,0, 102,49,1, 109,51,2, 114,52,2, 119,53,2]
 assert group_dates(33791) == [62, 53, 0, 69, 53, 1]
 for g in range(9):
     assert group_dates(33790 + g * 1024) == [184, 0, 2, 187, 1, 2, 190, 2, 2]
@@ -576,7 +577,8 @@ def assign_groups(master, position, broken=False):
     assert len(submitted) == len(set(t >> 14 for t in submitted)) == count, submitted
     assert submitted.count(user) == 1 and set(submitted) <= set(teams + [user, 1039 << 14])
     if master == 15:
-        assert submitted == teams[:4] + [user] + teams[5:]
+        assert set(submitted[:16]) == set(teams[:4] + [user] + teams[5:16])
+        assert set(submitted[16:]) == set(teams[16:])
     elif not broken:
         assert submitted == draw
     for j, team in enumerate(submitted):

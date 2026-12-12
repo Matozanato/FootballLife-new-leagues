@@ -480,26 +480,40 @@ static int classic_grid(void* ctx, uint16_t id, grid_fn allocate)
 static int tc_dates(uint64_t reg, void* vec, uint64_t* rv);
 static void tcup_tick(void);
 
+static int acle_grid(void* ctx, const uint32_t* order, grid_fn allocate)
+{
+  vec_t* cl = (vec_t*)((unsigned char*)ctx + OFF_CLUBS);
+  if (!cl->b || cl->e - cl->b != 16 * sizeof(uint32_t)) return 0;
+  const uint32_t* clubs = (const uint32_t*)cl->b;
+  unsigned slot[16], used = 0;
+  for (unsigned i = 0; i < 16; i++) {
+    unsigned j = 0;
+    while (j < 16 && (clubs[j] >> 14) != (order[i] >> 14)) j++;
+    if (j == 16 || (used & (1u << j))) return 0;
+    slot[i] = j;
+    used |= 1u << j;
+  }
+  *(uint32_t*)((unsigned char*)ctx + OFF_LEGS) = 1;
+  *(uint32_t*)((unsigned char*)ctx + OFF_PADDED) = 16;
+  allocate(ctx);
+  for (unsigned d = 0; d < 8; d++) for (unsigned i = 0; i < 8; i++) {
+    unsigned x, y;
+    acle_pair(d, i, &x, &y);
+    cell_t *home = cell_at(ctx, 0, slot[x], slot[y]), *away = cell_at(ctx, 0, slot[y], slot[x]);
+    if (!home || !away) return 0;
+    home->md = away->md = d;
+    home->side = 0; away->side = 1;
+  }
+  *(uint32_t*)((unsigned char*)ctx + OFF_MATCHDAYS) = 8;
+  return 1;
+}
+
+static int acle_schedule(void* ctx, uint16_t reg);
+
 char gen_handler(void* ctx, uint64_t reg, uint64_t flag)
 {
-  if (ctx && g_acle && ((uint16_t)reg == 1039 || (uint16_t)reg == 2063)) {
-    vec_t* cl = (vec_t*)((unsigned char*)ctx + OFF_CLUBS);
-    if (cl->b && cl->e - cl->b == 16 * sizeof(uint32_t)) {
-      *(uint32_t*)((unsigned char*)ctx + OFF_LEGS) = 1;
-      ((grid_fn)(uintptr_t)(g_base + GRID_RVA))(ctx);
-      for (unsigned d = 0; d < 8; d++) for (unsigned i = 0; i < 8; i++) {
-        unsigned x, y;
-        acle_pair(d, i, &x, &y);
-        cell_t *home = cell_at(ctx, 0, x, y), *away = cell_at(ctx, 0, y, x);
-        if (!home || !away) return 0;
-        home->md = away->md = d;
-        home->side = 0; away->side = 1;
-      }
-      *(uint32_t*)((unsigned char*)ctx + OFF_MATCHDAYS) = 8;
-      logf("ACLE: reg %u, 64 fixtures over eight dates", (unsigned)reg);
-      return 1;
-    }
-  }
+  if (ctx && g_acle && ((uint16_t)reg == 1039 || (uint16_t)reg == 2063))
+    return (char)acle_schedule(ctx, (uint16_t)reg);
   if (ctx && classic_grid(ctx, (uint16_t)reg, (grid_fn)(uintptr_t)(g_base + GRID_RVA))) return 1;
   g_stat[0]++;
   uint16_t id = (uint16_t)reg;
@@ -606,12 +620,11 @@ char gen_handler(void* ctx, uint64_t reg, uint64_t flag)
  * nothing and says so, and the caller (0x1413f389e: al == 0) falls through to the generic
  * builder 0x1413f3e00 -- which is gen_handler above, where the replica id is ours. A shipped
  * group of four never reaches the threshold and gets the original. */
-static int acle_zone(const uint32_t* clubs);
 char group_handler(void* ctx)
 {
   vec_t* clubs = ctx ? (vec_t*)((unsigned char*)ctx + OFF_CLUBS) : 0;
   size_t nclubs = (clubs && clubs->b && clubs->e >= clubs->b) ? (size_t)(clubs->e - clubs->b) / 4 : 0;
-  if (g_acle && nclubs == 16 && acle_zone((const uint32_t*)clubs->b)) return 0;
+  if (g_acle && nclubs == 16 && acle_schedule(ctx, 0)) return 1;
   if (nclubs < FL26_SWISS_MIN_CLUBS)
     return ((group_fn)(uintptr_t)g_tramp_group)(ctx);
   logf("fl26swiss: group builder asked for %u clubs -- passed on to the league-phase draw",
@@ -765,14 +778,17 @@ static int has_club(const uint32_t* a, size_t n, uint32_t c)
   for (size_t i = 0; i < n; i++) if (same_club(a[i], c)) return 1;
   return 0;
 }
-static int acle_zone(const uint32_t* clubs)
+static int acle_schedule(void* ctx, uint16_t reg)
 {
   for (int i = 1; i <= 2; i++) {
-    unsigned char* r = get_rec(15 + i*1024);
+    uint16_t id = 15 + 1024*i;
+    if (reg && reg != id) continue;
+    unsigned char* r = get_rec(id);
     if (!r || rec_count(r) != 16) continue;
-    int j = 0;
-    while (j < 16 && has_club(rec_clubs(r), 16, clubs[j])) j++;
-    if (j == 16) return 1;
+    if (acle_grid(ctx, rec_clubs(r), (grid_fn)(uintptr_t)(g_base + GRID_RVA))) {
+      logf("ACLE: reg %u, 64 fixtures over eight dates", (unsigned)id);
+      return 1;
+    }
   }
   return 0;
 }
@@ -4242,12 +4258,17 @@ static int acle_fill(uint64_t flag)
     if (!(c >> 14) || (c >> 14) == 0x3ffff || has_club(field, i, c)) return 0;
     field[i] = c;
   }
+  int gd = game_date();
+  uint32_t seed = gd < 0 ? 0 : (uint32_t)((gd + 155) / 365);
+  for (int i = 0; i < 32; i++) seed = (seed ^ (field[i] >> 14)) * 16777619u;
+  acle_draw(field, seed);
   for (int i = 0; i < 3; i++) {
     uint32_t* p = field + (i == 2 ? 16 : 0);
     int n = i ? 16 : 32;
     u32vec v = {p, p+n, p+n};
     ((setclr_fn)(uintptr_t)g_tramp_setcl)(15 + 1024*i, &v, flag);
-    if (i && rec_count(regs[i]) == 16) regs[i][0x305] |= 1;
+    if (rec_count(regs[i]) != (unsigned)n) return 0;
+    if (i) regs[i][0x305] |= 1;
   }
   logf("ACLE: draw opening=%d, west=%u east=%u", opening, rec_count(regs[1]), rec_count(regs[2]));
   return 1;
@@ -11288,13 +11309,45 @@ static int kc_make_kind(int r, uint8_t kind, uint32_t* cl, unsigned n)
   return make_cup_kind(g_kc.reg, kc_day(r), r == 6 ? kc_sf2() : 0, r, kind, cl, n);
 }
 
+__declspec(dllexport) void fl26_swiss_acle_tick(void)
+{
+  if (g_base && g_acle && kc_cup_mode()) acle_tick();
+}
+
+static unsigned acle_round_day(int cup, int round, unsigned today, unsigned* second)
+{
+  const unsigned* days = cup ? ACLE_CUP_KO : ACLE_KO_DAY;
+  unsigned day = days[round ? round+1 : 0];
+  if (day <= today) day = today+1;
+  *second = !round ? (days[1] > day ? days[1] : day+3) : 0;
+  return day;
+}
+
+static int acle_advance(unsigned char* rnd, unsigned n, uint32_t* clubs,
+                        int (*winner)(const uint32_t*,uint32_t*,uint16_t))
+{
+  uint32_t next[8];
+  unsigned seen = 0;
+  if (!n || n>8 || ko_slots(rnd)!=(int)n) return 0;
+  for (unsigned s=0; s<n; s++) {
+    uint32_t* slot = ko_slot(rnd,s);
+    unsigned t = (slot[3] >> 22) & 31;
+    if (t>=n || (seen & (1u<<t)) || !same_club(slot[0],clubs[2*t]) ||
+        !same_club(slot[1],clubs[2*t+1]) || !winner(slot,next+t,16) ||
+        (!same_club(next[t],slot[0]) && !same_club(next[t],slot[1]))) return 0;
+    seen |= 1u<<t;
+  }
+  memcpy(clubs,next,n*sizeof *clubs);
+  return 1;
+}
+static void ic_new_edition(uint16_t reg, int year, int force);
 static void acle_tick(void)
 {
   static int busy;
   if (busy || !g_acle) return;
   int day = today(), cup = kc_cup_mode();
   const unsigned* days = cup ? ACLE_CUP_KO : ACLE_KO_DAY;
-  if (day < (cup ? 90 : 45) || day > (int)days[4]) return;
+  if (day < (int)(cup ? ACLE_CUP_DAY[7] : ACLE_GROUP_DAY[7]) || day > (int)days[4]+21) return;
   unsigned char *west = get_rec(1039), *east = get_rec(2063), *ko = get_rec(16);
   if (!west || !east || !ko || rec_count(west) != 16 || rec_count(east) != 16) return;
   table_fn table = (table_fn)(uintptr_t)(g_base + TABLE_RVA);
@@ -11302,30 +11355,33 @@ static void acle_tick(void)
   uint32_t clubs[16];
   if (!acle_bracket(w, e, clubs) || !table_of_clubs(w, 16, rec_clubs(west), 16) ||
       !table_of_clubs(e, 16, rec_clubs(east), 16)) return;
+  if (!cup) {
+    int year = game_date()/365;
+    unsigned char* old = ko_round(16, ACLE_KIND[0]);
+    if (ko_slots(old)) {
+      unsigned char* match = ko_match(*(uint16_t*)(ko_slot(old,0)+2),16);
+      if (match && *(uint16_t*)(match+8) >= 1990 && *(uint16_t*)(match+8) < year)
+        ic_new_edition(16,year,0);
+    }
+  }
   for (int r = 0; r < 4; r++) {
     int n = 8 >> r;
     unsigned char* rnd = ko_round(16, ACLE_KIND[r]);
     if (!ko_slots(rnd)) {
-      unsigned when = days[r ? r+1 : 0];
-      if (day > (int)when) return;
+      unsigned second, when = acle_round_day(cup,r,day,&second);
       busy = 1;
       if (!r) {
         u32vec v = {clubs, clubs+16, clubs+16};
         ((setclr_fn)(uintptr_t)g_tramp_setcl)(16, &v, 1);
       }
       if (rec_count(ko) == 16 && !ko_slots(ko_round(16, ACLE_KIND[r]))) {
-        int made = make_cup_kind(16, when, r ? 0 : days[1], r, ACLE_KIND[r], clubs, 2*n);
+        int made = make_cup_kind(16, when, second, r, ACLE_KIND[r], clubs, 2*n);
         logf("ACLE: round %d, %d fixtures, day %u", r, made, when);
       }
       busy = 0;
       return;
     }
-    if (ko_slots(rnd) != n) return;
-    for (int i = 0; i < n; i++) {
-      uint32_t* slot = ko_slot(rnd, i);
-      if (!same_club(slot[0], clubs[2*i]) || !same_club(slot[1], clubs[2*i+1]) ||
-          !ko_winner(slot, clubs+i, 16)) return;
-    }
+    if (!acle_advance(rnd,n,clubs,ko_winner)) return;
   }
 }
 
@@ -23156,13 +23212,19 @@ uint64_t date_handler(uint64_t reg, void* vec)
     uint64_t rv = ((date_fn)(uintptr_t)g_tramp_date)((reg & ~(uint64_t)0xffff) | 17, vec);
     vec_t* v = (vec_t*)vec;
     int cup = kc_cup_mode(), n = id == 16 ? 5 : 8;
+    if (g_pushdate_ok && v->b && v->e >= v->b) {
+      int have = (int)((v->e - v->b) / sizeof(date_t));
+      for (int i = have; i < n; i++) {
+        date_t extra = {0};
+        ((pushdate_fn)(uintptr_t)(g_base + PUSHDATE_RVA))(v, &extra);
+      }
+    }
     if (!v->b || v->e - v->b < n * (int)sizeof(date_t)) return rv;
-    const unsigned* days = id == 16 ? (cup ? ACLE_CUP_KO : ACLE_KO_DAY) : (cup ? ACLE_CUP_DAY : ACLE_GROUP_DAY);
     date_t* d = (date_t*)v->b;
     for (int i = 0; i < n; i++) {
-      d[i].day = days[i];
-      d[i].round = id == 16 ? ACLE_KIND[i ? i-1 : 0] : i;
-      d[i].kind = id == 16 && i < 2 ? i : 2;
+      uint32_t entry[3];
+      acle_date(cup, id == 16, i, entry);
+      memcpy(d+i, entry, sizeof entry);
     }
     v->e = v->b + n * sizeof(date_t);
     if (!cup) cont_note(id, vec);
@@ -27494,6 +27556,7 @@ static int zone_group(uint16_t reg, unsigned i, unsigned n, int linked_up, int l
 }
 static int zone_of(uint16_t reg, unsigned i)
 {
+  if (g_acle && (reg == 1039 || reg == 2063)) return i < 8 ? ZONE_UP : -1;
   if (lc_info_side(reg)>=0) return i<4 ? ZONE_UP : -1;
   if (reg == 1027 || reg == 1029 || reg == UECL_ROW)
     return i < 8 ? ZONE_UP : i < 24 ? ZONE_PO : -1;

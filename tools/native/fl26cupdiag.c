@@ -203,6 +203,7 @@ static void on_gdraw(unsigned char* self)
 
 static int ours(unsigned reg)
 {
+  if (reg == 15 || reg == 16 || (reg >= 1039 && reg <= 8207 && (reg-15)%1024 == 0)) return 1;
   if (reg == 7 || reg == 23) return 1;
   if (reg == 2288 || reg == 10) return 1;
   if (reg >= 41 && reg <= 6185 && (reg - 41) % 1024 == 0) return 1;  /* Euro: 41, its groups, 42 is not of the form */

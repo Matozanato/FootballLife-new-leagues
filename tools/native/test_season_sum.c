@@ -184,8 +184,57 @@ static void classic_allocate(void* ctx)
   }
 }
 
+static int acle_test_winner(const uint32_t* slot,uint32_t* winner,uint16_t reg)
+{
+  *winner=slot[0];
+  return reg==16;
+}
+
 int main(void)
 {
+  {
+    int valid = 1, varied = 0;
+    for (unsigned seed=0; seed<256; seed++) {
+      uint32_t order[32];
+      for (int i=0; i<32; i++) order[i]=(i+1u)<<14;
+      acle_draw(order,seed);
+      varied |= order[0] != (1u<<14);
+      for (int z=0; z<2; z++) {
+        uint32_t clubs[16];
+        unsigned char ctx[256]={0};
+        unsigned dates[8]={0}, games=0;
+        for (unsigned i=0; i<16; i++) clubs[i]=((16*z+16-i)<<14)|i;
+        *(vec_t*)(ctx+OFF_CLUBS)=(vec_t){(void*)clubs,(void*)(clubs+16),(void*)(clubs+16)};
+        if (!acle_grid(ctx,order+16*z,classic_allocate)) { valid=0; continue; }
+        valid &= *(uint32_t*)(ctx+OFF_MATCHDAYS)==8;
+        for (unsigned i=0; i<16; i++) {
+          unsigned home=0, played=0;
+          for (unsigned j=0; j<16; j++) {
+            cell_t* c=cell_at(ctx,0,i,j);
+            if (!c || c->md>=8) continue;
+            valid &= ACLE_SOURCE[(clubs[i]>>14)-1]!=ACLE_SOURCE[(clubs[j]>>14)-1];
+            played |= 1u<<c->md;
+            if (!c->side) { home++; games++; dates[c->md]++; }
+          }
+          valid &= home==4 && played==255;
+        }
+        valid &= games==64;
+        for (int d=0; d<8; d++) valid &= dates[d]==8;
+      }
+    }
+    expect(valid && varied,"ACLE: 256 draws, reordered handles, both regions and 128 matches");
+    for (int cup=0; cup<=1; cup++) {
+      unsigned last=0, record[3];
+      int ok=1;
+      for (int i=0; i<13; i++) {
+        acle_date(cup,i>=8,i<8?i:i-8,record);
+        unsigned absolute=record[0]+(!cup && i>=6 ? 365 : 0);
+        ok &= absolute>last && record[2]==(i==8?0:i==9?1:2);
+        last=absolute;
+      }
+      expect(ok && last==(cup?119:485),cup?"ACLE: Cup dates to final":"ACLE: ML crosses New Year to final");
+    }
+  }
   {
     unsigned char tables[2][0x3c4] = {{0}};
     uint32_t out[16];
@@ -213,6 +262,28 @@ int main(void)
       expect(valid, "ACLE: 64 unique fixtures, eight opponents, four home, association separation");
     }
     expect(acle_bracket(tables[0], tables[1], out), "ACLE: complete regional tables");
+    for (int cup=0; cup<2; cup++) {
+      uint32_t field[16];
+      int ok=acle_bracket(tables[0],tables[1],field), total=0;
+      unsigned day=cup?90:45, second, first=field[0];
+      for (int r=0; r<4; r++) {
+        unsigned n=8u>>r;
+        uint32_t rnd[132]={0};
+        rnd[0x204/4]=n;
+        for (unsigned t=0; t<n; t++) {
+          uint32_t* slot=ko_slot((unsigned char*)rnd,n-1-t);
+          slot[0]=field[2*t]; slot[1]=field[2*t+1]; slot[3]=t<<22;
+        }
+        unsigned when=acle_round_day(cup,r,day,&second);
+        ok &= when>day && (r ? !second : second>when);
+        day=second?second:when;
+        total+=second?2*n:n;
+        ok &= acle_advance((unsigned char*)rnd,n,field,acle_test_winner);
+      }
+      ok &= acle_round_day(cup,0,105,&second)==106 && second>106;
+      expect(ok && total==23 && field[0]==first && day==(cup?119:120),
+             cup?"ACLE: Cup through final, reversed slots":"ACLE: ML through final, reversed slots");
+    }
     unsigned used = 0;
     for (int i = 0; i < 16; i += 2) {
       unsigned a = (out[i] >> 14)-1, b = (out[i+1] >> 14)-1;

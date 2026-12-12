@@ -99,3 +99,36 @@ Pruebas desde la raíz: `python tools/test_confgroups_dll.py` (definir `ZIG` y
 `FL27_EXE`), `python tools/test_chain_groups.py`, `python tools/test_fl27_big_rounds.py`,
 `python tools/test_fl27_cupmode_big.py`, `python tools/test_fl27_cupmode_check.py`,
 `python tools/test_fl27_cup_dates.py` y `python tools/test_fl27_cup_names.py`.
+
+## Actualización AFC Elite · 12 de diciembre, posterior a la captura
+
+Tras restaurar Fusion, con el juego cerrado, extraer el paquete privado
+`D:\FL27-backups\acle-panel-1797117295303\acle-panel.zip` sobre `SiderAddons\modules`.
+SHA-256: `a600eaac4cefc2d01103ad923c7af9fdfb8bec9e9958466a19cb5068e45abf69`.
+La raíz de esa carpeta de respaldo conserva las tres DLL anteriores. Para
+revertir, reponerlas y retirar fl27acleboard.dll y fl27acleteams.txt.
+Las capturas nuevas de `fl27_snapshot.py` incluyen ambos archivos si existen.
+
+Compilar fl26cupmode, fl26cupdiag y fl26swiss como de costumbre. Para el panel:
+
+```powershell
+& $env:ZIG cc -shared -target x86_64-windows-gnu -O2 -s -o fl27acleboard.dll tools/native/fl27acleboard.c -lkernel32 -lgdi32 -luser32
+python tools/fl27_acle_names.py $juego fl27acleteams.txt
+```
+
+El panel opcional se carga desde fl26cupmode y usa el renderizador D3D11 de
+fl26wm. En Copa muestra el sorteo 18 segundos (F8 para cerrar), con el usuario
+resaltado. A–D son los 16 de Oeste (1039), E–H los 16 de Este (2063). El
+registro conserva la previa si coinciden los participantes de cada región.
+Los bloques de procedencia de `fl27acle_draw.h` dependen del orden de plazas
+de `ACLE_SOURCE` y `nations 15`. Copa y LM comparten la generación de partidos;
+LM usa las ligas de acceso tras la primera edición y una semilla de temporada.
+El cuadro usa los ocho primeros de cada tabla según el orden del juego.
+Octavos a dos partidos, resto a uno. Las rondas pendientes con fecha vencida
+pueden programarse desde el día siguiente hasta 21 días después de la final prevista.
+
+Pruebas: `test_season_sum.py`, `test_cupmode.py` con `--swiss`, `test_first_afc.py`.
+Se validaron las simulaciones y el dibujo independiente. Para la comprobación
+en juego: iniciar con `FL 2027 start.exe`, crear Copa nueva, comparar la previa
+con `draw: cup 15 group` en fl26cupmode.log y buscar dos `64 fixtures` y los
+cuatro `ACLE: round` en sider.log. En LM verificar diciembre/febrero y la siguiente edición.

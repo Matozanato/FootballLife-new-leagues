@@ -7,11 +7,7 @@ static const uint32_t ACLE_OPEN[32] = {
   1349,1489,2577,9012,1350,66871,76950,71635,69709,67024,76846,67112,68138,76959,66895,71598,
   146,149,156,158,157,65815,71448,71627,67029,70937,76927,4094,295,76602,70484,76980
 };
-static const unsigned ACLE_GROUP_DAY[] = {256,284,298,305,326,340,38,45};
-static const unsigned ACLE_CUP_DAY[] = {62,66,70,74,78,82,86,90};
-static const unsigned ACLE_KO_DAY[] = {59,73,112,116,120};
-static const unsigned ACLE_CUP_KO[] = {95,102,109,114,119};
-static const uint8_t ACLE_KIND[] = {0x31,0x33,0x34,0x35};
+#include "fl27acle_draw.h"
 
 static void acle_pair(unsigned day, unsigned i, unsigned* h, unsigned* a)
 {
