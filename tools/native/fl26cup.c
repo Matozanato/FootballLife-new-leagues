@@ -234,12 +234,44 @@ static char cup_handler(void* self, uint64_t a, uint64_t b, uint64_t c)
   cup_vector* v = (cup_vector*)((unsigned char*)self + 0x90);
   size_t before = 0, capacity = 0;
   vector_size(v, &before, &capacity);
+  /* Same repair before the native init: its rows come with no regulation and the init keeps them
+     that way, so the values are put in first and checked again after it. */
+  for (size_t i = 0; i < before; i++) {
+    if (v->begin[i].reg != 0xffff) continue;
+    uint16_t cid = (uint16_t)v->begin[i].cid;
+    for (size_t k = 0; k < g_count; k++)
+      if (g_cids[k] == cid) {
+        if (g_regs[k] && g_regs[k] != 0xffff) v->begin[i].reg = g_regs[k];
+        break;
+      }
+  }
   int added = append_cups(v);
   log_line("menu: self=%p before=%u added=%d requested=%u", self,
            (unsigned)before, added, (unsigned)g_count);
   char result = g_init(self, a, b, c);
   size_t after = 0;
   if (vector_size(v, &after, &capacity)) {
+    /* The game's own rows for the continental cups (Euro, Champions, Libertadores, the World Cup,
+       the AFCON ...) come in with no regulation (0xffff): the screen then has nothing to open and
+       labels them by a generic name, so those cups read as missing. The catalog knows each one's
+       regulation; it is filled in here, after the native init has had its say. */
+    size_t repaired = 0;
+    char fixed[256];
+    size_t q = 0;
+    for (size_t i = 0; i < after; i++) {
+      if (v->begin[i].reg != 0xffff) continue;
+      uint16_t cid = (uint16_t)v->begin[i].cid;
+      for (size_t k = 0; k < g_count; k++)
+        if (g_cids[k] == cid) {
+          if (g_regs[k] && g_regs[k] != 0xffff) {
+            v->begin[i].reg = g_regs[k];
+            repaired++;
+            if (q < sizeof fixed - 8) q += (size_t)snprintf(fixed + q, sizeof fixed - q, " %u", cid);
+          }
+          break;
+        }
+    }
+    if (repaired) log_line("menu: %u cup(s) without a regulation took the catalog's:%s", (unsigned)repaired, fixed);
     size_t unresolved = 0;
     for (size_t i = 0; i < after; i++)
       if (v->begin[i].reg == 0xffff) unresolved++;

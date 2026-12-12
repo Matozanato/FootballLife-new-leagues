@@ -10950,10 +10950,74 @@ static unsigned kc_lower(uint32_t* out)
   return n;
 }
 
+/* Cup mode with a big cup (65..128 clubs: the Carabao's 92). The round records hold four kinds of
+   sixteen ties, so a round of 128 is the widest shape: n clubs enter round 1, the 2n-128 lowest play
+   it and the 128-n byes wait for round 2, which is then the 64-club round; the winners go on. The
+   field is the cup's own list (fl26cupbig.txt) and the user's club always plays round 1. */
+static unsigned kc_all_clubs(uint32_t* out, unsigned cap)
+{
+  uint32_t t[FINAL_MAX];
+  unsigned n = kc_league(g_kc.top, out, cap);
+  for (int i = 0; i < g_kc.nlow && n < cap; i++) {
+    unsigned m = kc_league(g_kc.low[i], t, FINAL_MAX);
+    for (unsigned j = 0; j < m && n < cap; j++) if (!has_club(out, n, t[j])) out[n++] = t[j];
+  }
+  unsigned m = kc_league(0, t, FINAL_MAX);
+  for (unsigned j = 0; j < m && n < cap; j++) if (!has_club(out, n, t[j])) out[n++] = t[j];
+  return n;
+}
+static void kcup_cup_rounds(int year)
+{
+  uint32_t all[STC_MAXCL];
+  unsigned n = kc_all_clubs(all, STC_MAXCL);
+  if (n < 65 || n > 128) {
+    static int said;
+    if (!said++) logf("fl26swiss: kcup -- Cup mode: %u club(s) in the cup; the round of 128 takes 65..128", n);
+    return;
+  }
+  for (int r = 1; r < KC_ROUNDS; r++) {
+    if (g_kc.year_made[r] == year || !kc_window(r)) continue;
+    if (kc_ties(r) > 0) { g_kc.year_made[r] = year; continue; }
+    uint32_t cl[STC_MAXCL], w[STC_MAXCL], part[STC_MAXCL];
+    unsigned cnt = 0, nw = 0;
+    if (r == 1) {
+      unsigned p = 2 * n - 128;
+      stc_shuffle(all, n);
+      unsigned char* o_ = (unsigned char*)((owner_fn)(uintptr_t)(g_base + OWNER_RVA))();
+      unsigned char* blk_ = o_ ? *(unsigned char**)(o_ + 0x48) : 0;
+      uint32_t user = kc_user(blk_, all, n);
+      if (user)
+        for (unsigned i = p - 1; i < n; i++)
+          if (same_club(all[i], user)) { all[i] = all[p - 1]; all[p - 1] = user; break; }
+      for (unsigned i = 0; i < p; i++) cl[cnt++] = all[i];
+      logf("fl26swiss: kcup -- Cup mode day %d: round 1, %u of %u club(s) play, %u bye(s)", today(), cnt, n,
+           n - cnt);
+    } else {
+      if (!kc_winners(r - 1, w, &nw)) continue;
+      for (unsigned i = 0; i < nw; i++) cl[cnt++] = w[i];
+      if (r == 2) {
+        unsigned np = kc_clubs(1, part, 0);
+        for (unsigned i = 0; i < n && cnt < STC_MAXCL; i++)
+          if (!has_club(part, np, all[i])) cl[cnt++] = all[i];
+        logf("fl26swiss: kcup -- Cup mode day %d: round 2, %u winner(s) and %u bye(s)", today(), nw, cnt - nw);
+      } else
+        logf("fl26swiss: kcup -- Cup mode day %d: %s, %u club(s)", today(), KC_NAME[r], cnt);
+    }
+    if (cnt % 2 || !cnt) {
+      logf("fl26swiss: kcup -- Cup mode: %s has %u clubs; not made", KC_NAME[r], cnt);
+      g_kc.year_made[r] = year;
+      continue;
+    }
+    stc_shuffle(cl, cnt);
+    kc_make(r, cl, cnt, 0, 0);
+  }
+}
 static void kcup_tick(void)
 {
   if (!g_kc.on || today() < (kc_cup_mode() ? 0 : 1) || (kc_cup_mode() && !kc_big())) return;
   int year = lpre_year();
+  if (kc_cup_mode()) kcup_cup_rounds(year);
+  else
   for (int r = 0; r < KC_ROUNDS; r++) {
     if (g_kc.year_made[r] == year || !kc_window(r)) continue;
     if (kc_ties(r) > 0) { g_kc.year_made[r] = year; continue; }      /* made already (a save loaded) */

@@ -192,7 +192,7 @@ __declspec(dllexport) int fl26_cupmode_install_at(uintptr_t base, const char* di
   memcpy(ng, groups, (size_t)GROUP_N * GROUP_SZ);
   unsigned char* ne = block + psz + gsz + isz;
   memcpy(ne, events, (size_t)en0 * EVENT_SZ);
-  int pn = pn0, gn = GROUP_N, en = en0, added = 0, said_ev = 0;
+  int pn = pn0, gn = GROUP_N, en = en0, added = 0, said_ev = 0, said_clone = 0;
 
   for (int i = 0; i < ncups; i++) {
     const cup_t* c = &cups[i];
@@ -228,20 +228,24 @@ __declspec(dllexport) int fl26_cupmode_install_at(uintptr_t base, const char* di
     const unsigned char* eko = native_ko || ko_tpl ? find_event(events, en0, 10) : NULL;
     for (int p = 0; p < 2; p++) {          /* a row the table already has for that id is replaced */
       unsigned char* row = (unsigned char*)find_phase(np, pn, ours[p]);
-      if (native_ko) {   /* shipped knockout cup: its own row (rounds, team count) is right, only the Cup-mode flag is missing */
-        if (row) {
-          row[PLAY_OFF] = 1;
-          if (c->master == 1 && c->cid == 1) {
-            memset(row + NAME_OFF, 0xff, 8);
-            memset(row + INFO_OFF, 0xff, 8);
-          }
+      if (native_ko && row) {   /* shipped knockout cup: its own row (rounds, team count) is right, only the Cup-mode flag is missing */
+        row[PLAY_OFF] = 1;
+        if (c->master == 1 && c->cid == 1) {
+          memset(row + NAME_OFF, 0xff, 8);
+          memset(row + INFO_OFF, 0xff, 8);
         }
         continue;
       }
+      /* A shipped knockout cup missing from the table (only nine of the catalog's cups have a row of
+         their own: the Copa do Brasil and most national cups were not there, so the screen showed them
+         with no season and no "Avanzar tiempo"). Its row is cloned from the template like any other cup,
+         which is what makes it appear and be played in Cup mode. */
       if (!row) row = np + pn++ * PHASE_SZ;
       memcpy(row, like[p], PHASE_SZ);
       *(uint16_t*)row = (uint16_t)ours[p];
-      if (ko_tpl) row[PLAY_OFF] = 1;
+      row[PLAY_OFF] = 1;
+      if (native_ko && !(said_clone++ % 64))
+        logf_("phases: cup %u (cid %u) has no row of its own; cloned from %u", c->master, c->cid, c->like_master);
       /* the template's name label and League Info lines would show its name and text: without
          them the screens take the cup's own name from its regulation (fl26comptab does the same) */
       memset(row + NAME_OFF, 0xff, 8);
@@ -583,6 +587,10 @@ static int finalist_count(unsigned id)
 
 static void prepare_fa_row(unsigned char* row, const uint32_t* entries, int n);
 
+static int big_has(unsigned reg);
+static int big_fill(unsigned char* session, const cup_t* c, int i, uint32_t empty);
+static int kcup_takes(unsigned reg);
+
 static void on_assign(unsigned char* session)
 {
   if (!cup_mode()) return;
@@ -597,6 +605,13 @@ static void on_assign(unsigned char* session)
       if (t != empty) g_held[i][g_nheld[i]++] = t;
     }
     logf_("draw: cup %u holds %d entries", g_cups[i].master, g_nheld[i]);
+    /* A cup of more than 48 clubs (the Carabao's 92): its list is dealt here, before ASSIGN's own
+       registration loop reads the regulation -- filling it at START was too late, the loop had run
+       and no team record existed (0 of 92 found). */
+    if (cup_mode() && big_has(g_cups[i].master) && kcup_takes(g_cups[i].master)) {
+      big_fill(session, &g_cups[i], i, empty);
+      continue;
+    }
     if (g_cups[i].cid == 35 || g_cups[i].cid == 36 || g_cups[i].cid == 3161) {
       prepare_group_rows(session, i);
       continue;
@@ -797,6 +812,7 @@ static big_t* big_of(unsigned reg)
   for (int i = 0; i < g_nbig; i++) if (g_big[i].reg == reg) return &g_big[i];
   return NULL;
 }
+static int big_has(unsigned reg) { return big_of(reg) != NULL; }
 
 static int club_at(const uint32_t* t, int n, uint32_t c)
 {
@@ -922,6 +938,28 @@ static uint32_t* bracket_pick(unsigned char* setup, uint32_t* out, const uint16_
   return ((pick_fn)(g_base + 0xadf660u))(setup, out, reg, pos);
 }
 
+/* ASSIGN's own picker call (0x14126bf9e): the loop that registers each club asks 0x140adf660 for
+   slot k, and that reader stops at 48. A cup of more than 48 clubs is served from the list
+   big_fill dealt, so the loop registers all 92 or 128. */
+static uint32_t* assign_pick(unsigned char* setup, uint32_t* out, const uint16_t* reg, const unsigned* pos)
+{
+  typedef uint32_t* (*pick_fn)(unsigned char*, uint32_t*, const uint16_t*, const unsigned*);
+  if (cup_mode() && big_has(*reg) && *pos < (unsigned)g_big_n) { *out = g_big_h[*pos]; return out; }
+  return ((pick_fn)(g_base + 0xadf660u))(setup, out, reg, pos);
+}
+static int put_call(uint32_t rva, const unsigned char* want, void* target);
+static int put_assign_pick(void* target)
+{
+  unsigned char* site = (unsigned char*)(g_base + 0x126bf9eu);
+  unsigned char cur[5];
+  if (site[0] != 0xe8) return 1;
+  memcpy(cur, site, sizeof cur);
+  int32_t rel;
+  memcpy(&rel, cur + 1, 4);
+  if ((uintptr_t)(site + 5) + (intptr_t)rel != (uintptr_t)(g_base + 0xadf660u)) return 2;
+  return put_call(0x126bf9eu, cur, target);   /* a near stub: the DLL is out of a 32-bit call's reach */
+}
+
 /* This call in ASSIGN zeroes a parentless regulation's count after clearing its handles.
    A knockout (record kind 3) is eligible for the native picked-club loop at 0x14126bf56:
    leave it two slots and that loop creates both team records, players and real handles. */
@@ -1003,6 +1041,7 @@ static int big_fill(unsigned char* session, const cup_t* c, int i, uint32_t empt
     for (int k = 0; k < n; k++) m += g_big_lg[k] == want;
     if (m && q < sizeof line - 24) q += (size_t)snprintf(line + q, sizeof line - q, " %u:%d", want, m);
   }
+  logf_("big: cup %u reg kind %u parent %u", c->master, *(uint32_t*)(r + 0x84), *(uint16_t*)(r + 0x76));
   logf_("big: cup %u holds %d club(s) for the kcup (user 0x%x first; league:clubs%s), %d picked", c->master, n, user,
         line, np);
   return 1;
@@ -1254,6 +1293,12 @@ static void on_teams(unsigned char* session)
     else if (q < sizeof bad - 16) q += (size_t)snprintf(bad + q, sizeof bad - q, " %u@%u", g_big_h[k] >> 14, g_big_h[k] & 0x3fff);
   }
   if (r) {
+    /* the handles ASSIGN's registration loop wrote into the regulation are the season's own */
+    unsigned cnt = *(uint16_t*)(r + SLOTS_OFF) & 0x7f;
+    if (cnt >= 2 && cnt <= BIG_MAX) {
+      g_big_n = (int)cnt;
+      for (int k = 0; k < g_big_n; k++) g_big_h[k] = *(uint32_t*)(r + TEAMS_OFF + 4 * k);
+    }
     uint16_t* sl = (uint16_t*)(r + SLOTS_OFF);
     *sl = (uint16_t)(*sl & ~0x7fu);
   }
@@ -1370,7 +1415,10 @@ static void on_start(unsigned char* session)
       }
       continue;
     }
-    if (groups == 0 && big_fill(session, c, i, empty)) continue;
+    if (groups == 0 && big_has(c->master) && kcup_takes(c->master)) {
+      if (g_big_live != c->master) big_fill(session, c, i, empty);   /* already dealt at ASSIGN */
+      continue;
+    }
     if (groups == 0) {
       /* Knockout cup: on_assign kept the picked clubs, but the assign step cleared the
          master row, so the season copy reaches the builder with no slots and it loops
@@ -2685,6 +2733,9 @@ static void install_draw(uintptr_t base)
   if (put_call(0xb33558u, bracket_call, (void*)bracket_pick))
     logf_("draw: FA Cup bracket call not found");
   else logf_("draw: FA Cup bracket ready");
+  if (put_assign_pick((void*)assign_pick))
+    logf_("big: the ASSIGN picker call at %#x is not as expected; more than 48 clubs stay out", 0x126bf9eu);
+  else logf_("big: ASSIGN registers the whole cup (the picker call is served from the list)");
   static const unsigned char reset_call[] = { 0xe8, 0x0d, 0x35, 0x26, 0x00 };
   if (put_call(RESET_SLOTS_CALL, reset_call, (void*)reset_draw_slots))
     logf_("draw: the slot reset at %#x is not as expected; native registration unchanged", RESET_SLOTS_CALL);
