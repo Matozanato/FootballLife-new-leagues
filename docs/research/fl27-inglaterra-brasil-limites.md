@@ -227,3 +227,28 @@ con riesgo alto y sin garantía de estabilidad.
 - Si algún día se quiere duplicar de verdad: primero ampliar el parche de
   slots (3.200→6.400) y el de regulaciones (5.200→9.600); el de equipos
   exige cambiar el ancho del id y queda fuera de un cambio seguro.
+## Select Team: por qué no aparecían (y qué se corrigió)
+
+Dos fallos independientes, ambos en las 85 ligas inglesas nuevas:
+
+1. **Slots sin país.** El mapa de Select Team vive en la línea `confgroups`
+   del mundo: `slots=<slot>:<grupo>` y `countries=<slot>:<país>`. Las ligas
+   nuevas traían slots 3014-3098 que no estaban en ninguno de los dos, así
+   que el juego no sabía bajo qué país ponerlas. Se añadieron los 85
+   (grupo 0 = Inglaterra, país 204). El arranque pasó de «2.793 slots por
+   país» a **2.879**.
+2. **Área en cero.** En la fila de competición, el byte +3 guarda el área
+   como `región << 3` (Inglaterra = región 2 → 0x10). El generador escribió
+   el número plano (2), que se lee como área 0. Se copió el área de una
+   competición inglesa existente (regulación 1629) a las 85.
+
+Herramientas: `tools/fl27_selectteam_slots.py` (idempotente; añade los
+slots que falten tomando grupo y país de una liga hermana) y
+`tools/fl27_england_area.py` (corrige el área y valida las 85).
+Desplegado con respaldos `selectteam-slots-20261212-163758` y
+`england-area-20261212-163942`.
+
+Si tras esto siguiera sin verse, el siguiente paso es activar `trace=1` en
+la línea `confgroups` para que el módulo escriba en
+`modules\\fl26confgroups-trace.txt` qué slots asigna a cada país y verlo
+con datos.
