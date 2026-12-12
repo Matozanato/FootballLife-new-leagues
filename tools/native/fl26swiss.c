@@ -16030,12 +16030,92 @@ typedef void* (*gname_fn)(void* self, void* out);
 unsigned char* g_tramp_gname = 0;
 static volatile int g_paging = 0;
 
+#define PHASE_TEXT(i) (0x03a20000u | (i))
+#define PHASE_MARKER PHASE_TEXT(0x4600u)
+#define PHASE_LEAGUE PHASE_TEXT(0x4601u)
+#define PHASE_LEAGUE_COMPACT PHASE_TEXT(0x4602u)
+#define PHASE_AUGUST PHASE_TEXT(0x460du)
+typedef const char* (*phase_raw_fn)(void*, uint32_t);
+static int g_phase_locale;
+static uint16_t g_phase_items[65536];
+static int phase_league_selected(void);
+
+__declspec(dllexport) int fl26_swiss_phase_items(const uint32_t* values, int count)
+{
+  int added = 0;
+  for (int i = 0; values && i + 1 < count; i += 2) {
+    uint32_t reg = values[i], id = values[i + 1];
+    if (!reg || reg > 0xffff || id < 0x4700 || id > 0x470c) continue;
+    g_phase_items[reg] = (uint16_t)id;
+    added++;
+  }
+  return added;
+}
+
+static const char* phase_lookup(phase_raw_fn lookup, void* manager, uint32_t id, const char* missing)
+{
+  const char* marker = lookup(manager, PHASE_MARKER);
+  if (!marker || strcmp(marker, "ModStudio phase labels v1")) return 0;
+  const char* text = lookup(manager, id);
+  return text && text != missing && *text ? text : 0;
+}
+
+/* Use the same game localization service as the normal text formatter. */
+static const char* phase_game_text(uint32_t id)
+{
+  if (!g_phase_locale) return 0;
+  void* manager = ((void* (*)(void))(uintptr_t)(g_base + 0x1497dc0))();
+  if (!manager) return 0;
+  return phase_lookup((phase_raw_fn)(uintptr_t)(g_base + 0x1497dd0), manager, id,
+                      *(const char**)(uintptr_t)(g_base + 0x34fc9a8));
+}
+
+static uint32_t phase_text_or(uint32_t localized, uint32_t fallback)
+{
+  return phase_game_text(localized) ? localized : fallback;
+}
+
+static void phase_locale_init(uint64_t base)
+{
+  static const unsigned char manager_sig[] = {0x48,0x8b,0x05,0x21,0xd0,0x26,0x02,0xc3};
+  static const unsigned char lookup_sig[] = {0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20};
+  char path[MAX_PATH];
+  g_phase_locale = 0;
+  DWORD length = GetModuleFileNameA(0, path, sizeof path);
+  if (!length || length >= sizeof path) return;
+  const char* exe = strrchr(path, '\\');
+  if (!exe || _stricmp(exe + 1, "FL_2027.exe")) return;
+  g_phase_locale = !memcmp((const void*)(uintptr_t)(base + 0x1497dc0), manager_sig, sizeof manager_sig)
+                && !memcmp((const void*)(uintptr_t)(base + 0x1497dd0), lookup_sig, sizeof lookup_sig);
+}
+
+static size_t phase_inline_length(const char* text)
+{
+  size_t n = 0;
+  if (!text) return 0;
+  while (n < 16 && text[n]) n++;
+  return n < 16 ? n : 0;
+}
+
 void* gname_handler(void* self, void* out)
 {
   void* r = ((gname_fn)(uintptr_t)g_tramp_gname)(self, out);
   unsigned char* str = (unsigned char*)out;
   static const char NAME[] = "League Phase";
   if (g_paging && str && *(uint64_t*)(str + 0x18) == 15) {   /* inline buffer, capacity 15 */
+    if (g_phase_locale && phase_league_selected()) {
+      const char* localized = phase_game_text(PHASE_LEAGUE);
+      size_t bytes = phase_inline_length(localized);
+      if (!bytes) {
+        localized = phase_game_text(PHASE_LEAGUE_COMPACT);
+        bytes = phase_inline_length(localized);
+      }
+      if (bytes) {
+        memcpy(str, localized, bytes + 1);
+        *(uint64_t*)(str + 0x10) = bytes;
+        return r;
+      }
+    }
     memcpy(str, NAME, sizeof NAME);
     *(uint64_t*)(str + 0x10) = sizeof NAME - 1;
   }
@@ -16679,8 +16759,42 @@ static const unsigned char SIG_TXTGET[14] = {
 typedef const char* (*txtget_fn)(void* table, uint64_t index);
 unsigned char* g_tramp_txtget = 0;
 static const char* lpn_text_name(int k);
+static const char* phase_table_text(void* table, uint32_t id)
+{
+  return ((txtget_fn)(uintptr_t)g_tramp_txtget)(table, (uint16_t)id);
+}
+static uint32_t phase_localized_id(uint16_t index)
+{
+  switch (index) {
+    case (uint16_t)KOPO_TEXT: return PHASE_TEXT(0x4603u);
+    case (uint16_t)QR1_TEXT: return PHASE_TEXT(0x4604u);
+    case (uint16_t)QR2_TEXT: return PHASE_TEXT(0x4605u);
+    case (uint16_t)QR3_TEXT: return PHASE_TEXT(0x4606u);
+    case (uint16_t)CQ_R1_TEXT: return g_cq_enabled ? PHASE_TEXT(0x4607u) : 0;
+    case (uint16_t)SUD1_TEXT: return PHASE_TEXT(0x4608u);
+    case (uint16_t)LC_PHASE_TEXT: return g_lc_enabled ? PHASE_TEXT(0x4608u) : 0;
+    case (uint16_t)CA_PLAY_TEXT: return g_ca_pre ? PHASE_TEXT(0x4609u) : 0;
+    case (uint16_t)FINAL_TEXT: return PHASE_TEXT(0x460au);
+    case (uint16_t)KCI_TEXT: return PHASE_TEXT(0x460bu);
+    case (uint16_t)KCE_TEXT: return PHASE_TEXT(0x460cu);
+    case (uint16_t)(LC_TABLE_TEXT + 1): return g_lc_enabled ? PHASE_TEXT(0x460cu) : 0;
+    default: return 0;
+  }
+}
+
 const char* txtget_handler(void* table, uint64_t index)
 {
+  if (g_phase_locale) {
+    uint32_t id = phase_localized_id((uint16_t)index);
+    if (id && table) {
+      const uint32_t* block = *(const uint32_t**)((const char*)table + 8);
+      if (block && block[1] == 0x3a2u) {
+        const char* text = phase_lookup(phase_table_text, table, id,
+                                        *(const char**)(uintptr_t)(g_base + 0x34fc9a8));
+        if (text) return text;
+      }
+    }
+  }
   if (g_ca_pre && (uint16_t)index==(uint16_t)CA_PLAY_TEXT) return "Central American Cup Play-In";
   if (g_lc_enabled && (uint16_t)index==(uint16_t)LC_PHASE_TEXT) return "Leagues Cup Phase One";
   if (g_lc_enabled && (uint16_t)index==(uint16_t)LC_TABLE_TEXT) return "MLS Standings";
@@ -16718,9 +16832,12 @@ uint64_t phname_handler(uint64_t reg)
 {
   unsigned char rec[0x200];
   phrec_fn get = (phrec_fn)(uintptr_t)(g_base + PHREC_RVA);
+  uint16_t phase = g_phase_items[(uint16_t)reg];
+  if (phase && phase_game_text(PHASE_TEXT(phase))) return PHASE_TEXT(phase);
   if (g_lc_enabled && g_tramp_txtget && lc_batch(&g_lc,(uint16_t)reg)>=0) return LC_PHASE_TEXT;
   for (int ci = 0; ci < 3 && g_tramp_txtget; ci++)   /* the league phases: "League Phase", see txtget_handler */
-    if (cup_on(ci) && ((uint16_t)reg == CUPS[ci].league || (uint16_t)reg == CUPS[ci].row)) return LP_TEXT;
+    if (cup_on(ci) && ((uint16_t)reg == CUPS[ci].league || (uint16_t)reg == CUPS[ci].row))
+      return phase_text_or(PHASE_LEAGUE, LP_TEXT);
 
   /* F1/F2 live in an auxiliary competition internally, but every Libertadores
      qualifying page uses the native reg-8 phase name. Borrow its text id instead
@@ -16748,6 +16865,7 @@ uint64_t phname_handler(uint64_t reg)
                                        (unsigned)(uint16_t)reg, CUPS[pc].name); }
     return KOPO_TEXT;
   }
+  if (pc >= 0 && cup_on(pc) && q_summer() && phase_game_text(PHASE_AUGUST)) return PHASE_AUGUST;
   if (g_cq_enabled && g_tramp_txtget && ((uint16_t)reg & 1023)==g_cq.pre)
     return CQ_R1_TEXT;
   if ((uint16_t)reg == g_sud1_reg) return SUD1_TEXT;
@@ -17476,6 +17594,18 @@ static uint32_t ci_live_comp(uint16_t reg)
   return r ? *(uint32_t*)(r + 0x80) : CI_NO_COMP;
 }
 
+static int phase_league_selected(void)
+{
+  unsigned char* owner = (unsigned char*)((owner_fn)(uintptr_t)(g_base + OWNER_RVA))();
+  unsigned char* block = owner ? *(unsigned char**)(owner + 0x48) : 0;
+  if (!block) return 0;
+  uint32_t comp = *(uint32_t*)(block + LIBQ_SELCOMP_OFF);
+  if (comp == CI_NO_COMP) return 0;
+  for (int i = 0; i < 3; ++i)
+    if (cup_on(i) && ci_live_comp(CUPS[i].league) == comp) return 1;
+  return 0;
+}
+
 /* ---- lab 20/11/2026: the zones of one competition (Argentina's Primera Nacional A/B, the Regional's regions) ----
    The world file's `lphase <host> <zone> 3` and `lpname <reg> <name>` (fl26swiss.lua). In Mod Studio 0.4.0 each zone is a
    league of its own (a group set, fl26chain); here (1) Competition Info's list shows the host only (libq_skipph_handler
@@ -17490,7 +17620,7 @@ static zn_t g_zn[ZN_MAX]; static int g_nzn = 0;
    game's "Play-off" (Argentina's, the last in the file, all of them) */
 #define ZNN_MAX 2048
 #define UN_MAX 700
-typedef struct { uint16_t reg; uint16_t uid; char name[48]; } znn_t;
+typedef struct { uint16_t reg; uint16_t uid; uint16_t phase; char name[48]; } znn_t;
 static znn_t g_znn[ZNN_MAX]; static int g_nznn = 0;
 static char g_un[UN_MAX][48]; static int g_nun = 0;
 __declspec(dllexport) int fl26_swiss_lphase(const uint32_t* v, int n)
@@ -17511,7 +17641,8 @@ __declspec(dllexport) int fl26_swiss_lphase_name(uint32_t reg, const char* name)
   int k = 0;
   while (k < g_nznn && g_znn[k].reg != reg) k++;
   if (k == ZNN_MAX) { static int said = 0; if (said++ < 3) logf("fl26swiss: lpname -- over the %d names, %u not kept", ZNN_MAX, (unsigned)reg); return g_nznn; }
-  g_znn[k].reg = (uint16_t)reg; snprintf(g_znn[k].name, sizeof g_znn[k].name, "%s", name);
+  g_znn[k].reg = (uint16_t)reg; g_znn[k].phase = 0;
+  snprintf(g_znn[k].name, sizeof g_znn[k].name, "%s", name);
   int u = 0;
   while (u < g_nun && strcmp(g_un[u], g_znn[k].name) != 0) u++;
   if (u == g_nun) {
@@ -17522,9 +17653,22 @@ __declspec(dllexport) int fl26_swiss_lphase_name(uint32_t reg, const char* name)
   if (k == g_nznn) g_nznn++;
   return g_nznn;
 }
+__declspec(dllexport) int fl26_swiss_phase_binding(uint32_t reg, uint32_t index)
+{
+  if (index < 0x4640u || index > 0x46dau) return 0;
+  for (int k = 0; k < g_nznn; k++) if (g_znn[k].reg == reg) {
+    g_znn[k].phase = (uint16_t)index;
+    return 1;
+  }
+  return 0;
+}
+
 static const char* zn_name(uint16_t reg)
 {
-  for (int k = 0; k < g_nznn; k++) if (g_znn[k].reg == reg) return g_znn[k].name;
+  for (int k = 0; k < g_nznn; k++) if (g_znn[k].reg == reg) {
+    const char* text = g_znn[k].phase ? phase_game_text(PHASE_TEXT(g_znn[k].phase)) : 0;
+    return text ? text : g_znn[k].name;
+  }
   return 0;
 }
 static uint16_t zn_host(uint16_t reg)
@@ -17878,7 +18022,8 @@ static void ltab_title(void* self)
   const char* nm = ((recname_fn)(uintptr_t)(g_base + 0x14c98b0))(hr);
   uint16_t s[ZN_MAX]; int n = zn_set(host, s, ZN_MAX), k = 0;
   while (k < n && s[k] != reg) k++;
-  snprintf(t, sizeof t, "%s%s%s", nm ? nm : "", zn ? " - " : "", zn ? zn : "");
+  int length = snprintf(t, sizeof t, "%s%s%s", nm ? nm : "", zn ? " - " : "", zn ? zn : "");
+  if (length < 0 || (size_t)length >= sizeof t) return;
   if (n > 1 && !(dbg_bits() & 4)) ltab_pager(self, k + 1, n);
   ((ltab_sassign_fn)(uintptr_t)(g_base + LTAB_SASSIGN))(hdr + 0x20, t, strlen(t));
   if (!(dbg_bits() & 2)) *(uint32_t*)(hdr + 0x18) = *(uint32_t*)(hr + 0x80);    /* the host's competition: its crest on every zone */
@@ -17931,8 +18076,9 @@ uint64_t ltab_setup_handler(void* self)
     if (hdr && hr && hn) {
       typedef const char* (*recname_fn)(unsigned char* rec);
       const char* nm = ((recname_fn)(uintptr_t)(g_base + 0x14c98b0))(hr);
-      char tt[120]; snprintf(tt, sizeof tt, "%s - %s", nm ? nm : "", hn);
-      ((ltab_sassign_fn)(uintptr_t)(g_base + LTAB_SASSIGN))(hdr + 0x20, tt, strlen(tt));
+    char tt[120]; int length = snprintf(tt, sizeof tt, "%s - %s", nm ? nm : "", hn);
+    if (length >= 0 && (size_t)length < sizeof tt)
+      ((ltab_sassign_fn)(uintptr_t)(g_base + LTAB_SASSIGN))(hdr + 0x20, tt, (size_t)length);
       hdr[0x41] = 1;
     }
   }
@@ -20508,7 +20654,10 @@ static void* title_text(void* str, uint64_t id, uint64_t phase)
       t = QR_TEXT(qa / NQ);
     }
     int pc = po_cup_of((uint16_t)phase);
-    if (qa < 0 && pc >= 0 && g_tramp_txtget && kopo_window(pc)) t = KOPO_TEXT;
+    if (qa < 0 && pc >= 0 && g_tramp_txtget && kopo_window(pc))
+      t = KOPO_TEXT;
+    else if (qa == -1 && pc >= 0 && cup_on(pc) && q_summer() && phase_game_text(PHASE_AUGUST))
+      t = PHASE_AUGUST;
   }
   return ((textfetch_fn)(uintptr_t)(g_base + TEXTFETCH_RVA))(str, t);
 }
@@ -20791,7 +20940,9 @@ static uint32_t grp_text(uint32_t text, uint64_t arg, const char* letter, uint32
       static int said_w = 0;
       if (said_w < 6) { said_w++; logf("fl26swiss: Group A at %llx -- the shown phase is %s",
           (unsigned long long)(0x140000000ull + GRP_SITES[site].rva), big ? "one group of 24+ (League Phase)" : "not ours"); }
-      return big ? LP_TEXT : text;
+      if (!big) return text;
+      if (g_phase_locale && phase_league_selected()) return phase_text_or(PHASE_LEAGUE, LP_TEXT);
+      return LP_TEXT;
     }
     if (reg == 0xffffffffu) {
       unsigned char* o = (unsigned char*)((owner_fn)(uintptr_t)(g_base + OWNER_RVA))();
@@ -20808,7 +20959,11 @@ static uint32_t grp_text(uint32_t text, uint64_t arg, const char* letter, uint32
     logf("fl26swiss: %s at %llx for regulation %u -> %s", text == GRP_GROUP ? "Group A" : "Group stage",
          (unsigned long long)(0x140000000ull + GRP_SITES[site].rva), reg, ours ? "League Phase" : "kept");
   }
-  return ours ? LP_TEXT : text;
+  if (!ours) return text;
+  for (int i = 0; i < 3; ++i)
+    if (cup_on(i) && (reg == CUPS[i].league || reg == CUPS[i].row))
+      return phase_text_or(PHASE_LEAGUE, LP_TEXT);
+  return LP_TEXT;
 }
 
 /* 0 ok; 2 a site is not the one expected (nothing patched); 3 no page in reach; 4 VirtualProtect */
@@ -21474,6 +21629,8 @@ uint64_t ci_menu_handler(ci_vec_t* v, uint32_t* comp, uint64_t flag)
     if (!tie || !rec_count(tie)) continue;
     xr[nx] = q;
     xt[nx] = st ? QR_TEXT(st) : kopo_window(ci) ? KOPO_TEXT : 0x3a20010u;
+    if (!st && xt[nx] == 0x3a20010u && cup_on(ci) && q_summer() && phase_game_text(PHASE_AUGUST))
+      xt[nx] = PHASE_AUGUST;
     nx++;
   }
   int n = (int)(v->e - v->b);
@@ -21524,7 +21681,10 @@ uint64_t ci_menu_handler(ci_vec_t* v, uint32_t* comp, uint64_t flag)
 #define LPN_TEXT0 0x3a2fd00u           /* text ids of our names (lpname): LPN_TEXT0 + k, txtget_handler answers them */
 static uint32_t lpn_text(uint16_t reg)
 {
-  for (int k = 0; k < g_nznn; k++) if (g_znn[k].reg == reg) return LPN_TEXT0 + (uint32_t)g_znn[k].uid;
+  for (int k = 0; k < g_nznn; k++) if (g_znn[k].reg == reg) {
+    uint32_t id = PHASE_TEXT(g_znn[k].phase);
+    return g_znn[k].phase && phase_game_text(id) ? id : LPN_TEXT0 + (uint32_t)g_znn[k].uid;
+  }
   return 0;
 }
 static ci_vec_t* g_km_vec = 0; static int g_km_n = 0; static int g_km_tc[32];
@@ -27674,6 +27834,8 @@ __declspec(dllexport) int fl26_swiss_install(uint64_t exe_base, const uint16_t* 
 {
   if (!regs || nregs < 1 || nregs > MAX_REGS) return 9;
   g_base = exe_base;
+  memset(g_phase_items, 0, sizeof g_phase_items);
+  phase_locale_init(exe_base);
   /* the watchdog fired on the game's normal load (25/11/2026): off until it can tell a hang from work */
   { static int wd_started = 1; if (!wd_started) { wd_started = 1; wd_start(); } }
   /* FL27: set_clubs starts with SmokePatch's jmp -- their league phase for the Champions and

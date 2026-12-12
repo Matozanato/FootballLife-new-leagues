@@ -725,13 +725,15 @@ local function world_lpname(ctx)
   local path = ctx.sider_dir:gsub("[/" .. sep .. "]+$", "") .. sep .. "modules" .. sep .. "fl26world.txt"
   local f = io.open(path, "r")
   if not f then return nil end
-  local out = {}
+  local out, bindings = {}, {}
   for line in f:lines() do
     local r, nm = line:match("^%s*lpname%s+(%d+)%s+(.-)%s*$")
     if r and nm ~= "" then out[#out + 1] = { tonumber(r), nm } end
+    local key, id, original = line:match("^%s*phasebind%s+(%d+)%s+(%d+)%s+(.-)%s*$")
+    if key then bindings[tonumber(key)] = { tonumber(id), original } end
   end
   f:close()
-  return #out > 0 and out or nil
+  return #out > 0 and out or nil, bindings
 end
 
 -- lab (17/11/2026): `lphase <host reg> <phase reg> <text>` (fl26_swiss_lphase): text 2 a knockout item, 3 a group
@@ -1598,12 +1600,18 @@ function m.init(ctx)
             for i, x in ipairs(lp) do b[i - 1] = x end
             local k = tonumber(ffi.cast("int(*)(const uint32_t*, int)", pl)(b, #lp))
             log(string.format("fl26swiss: world file -- %d league phase(s) shown in their league's menu", k))
-            local names = world_lpname(ctx)
+            local names, bindings = world_lpname(ctx)
             local pn = ffi.C.GetProcAddress(h, "fl26_swiss_lphase_name")
             if names and pn ~= nil then
               local fn = ffi.cast("int(*)(uint32_t, const char*)", pn)
               local c = 0
-              for _, e in ipairs(names) do c = tonumber(fn(e[1], e[2])) end
+              local phase = ffi.C.GetProcAddress(h, "fl26_swiss_phase_binding")
+              if phase ~= nil then phase = ffi.cast("int(*)(uint32_t, uint32_t)", phase) end
+              for _, e in ipairs(names) do
+                c = tonumber(fn(e[1], e[2]))
+                local binding = bindings[e[1]]
+                if phase ~= nil and binding and binding[2] == e[2] then phase(e[1], binding[1]) end
+              end
               log(string.format("fl26swiss: world file -- %d phase item name(s)", c))
             elseif names then
               log("fl26swiss: this fl26swiss.dll has no fl26_swiss_lphase_name; the lpname lines are not used")
