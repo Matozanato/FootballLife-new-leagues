@@ -1702,9 +1702,9 @@ def cine_folders(parent):
 class LeagueLogoField(PictureField):
     """A view of a league logo path shared by two sections."""
 
-    def __init__(self, paths, key, project):
+    def __init__(self, paths, key, project, kept=None):
         self.paths, self.key = paths, key
-        super().__init__(paths[key], 52, "Generated at build time", project=project, asset_sources=True)
+        super().__init__(paths[key], 52, "Generated at build time", kept=kept, project=project, asset_sources=True)
 
     @property
     def path(self):
@@ -2316,9 +2316,13 @@ class LeagueDialog(Dialog):
         finals.addRow(self.cups_note)
 
         self.heading(appearance, "League identity")
-        self.logo = PictureField(L.get("logo"), 52, "Generated at build time", kept=built_logo(project, league),
-                                 project=project, asset_sources=True)
+        league_logo_path = {"logo": L.get("logo")}
+        self.logo = LeagueLogoField(league_logo_path, "logo", project, kept=built_logo(project, league))
         appearance.addRow(_("Logo"), self.logo)
+        self.identity_logo = LeagueLogoField(league_logo_path, "logo", None, kept=self.logo.kept)
+        general.insertRow(general.getWidgetPosition(self.clubs)[0] + 1, _("Logo"), self.identity_logo)
+        self.logo.preview_changed.connect(self.refresh_identity_logo)
+        self.identity_logo.preview_changed.connect(self.logo.show_it)
         self.flag = PictureField(L.get("flag"), 52, "Default game flag", project=project, asset_sources=True)
         self.flag.setToolTip(_("A custom picture replaces the game's flag for this country while the world is active."))
         appearance.addRow(_("Country flag"), self.flag)
@@ -3494,6 +3498,12 @@ class LeagueDialog(Dialog):
         self.appearance_state()
         self.qualification_options()
 
+    def refresh_identity_logo(self):
+        self.identity_logo.kept = self.logo.kept
+        self.identity_logo.asset_active = self.logo.asset_active
+        self.identity_logo.setEnabled(self.logo.isEnabled())
+        self.identity_logo.show_it(notify=False)
+
     def appearance_state(self, *_args):
         top = self.cup.isEnabled()
         lower = self.playable() and self.above.currentData() is not None
@@ -3515,6 +3525,8 @@ class LeagueDialog(Dialog):
             if field.asset_active != active:
                 field.asset_active = active
                 field.show_it(notify=False)
+                if field is self.logo:
+                    self.refresh_identity_logo()
             duplicate = self.competition_logos.get(field)
             if duplicate is not None:
                 duplicate.view.setEnabled(active)

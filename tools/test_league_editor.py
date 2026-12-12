@@ -250,6 +250,69 @@ class LeagueEditorTests(unittest.TestCase):
                 field = page.o_rows["Continental qualification"]
                 self.assertEqual(page.o_form.labelForField(field).text(), expected)
 
+    def test_league_logo_editors_sync_and_save(self):
+        with TemporaryDirectory() as tmp:
+            path = str(Path(tmp) / "logo.png")
+            image = QImage(16, 16, QImage.Format_RGB32)
+            image.fill(Qt.green)
+            self.assertTrue(image.save(path))
+            for section in ("identity_logo", "logo"):
+                with self.subTest(section=section):
+                    league = self.league()
+                    d = self.dialog(league)
+                    general = d.forms[d.GENERAL]
+                    self.assertEqual(general.getWidgetPosition(d.identity_logo)[0],
+                                     general.getWidgetPosition(d.clubs)[0] + 1)
+                    field = getattr(d, section)
+                    other = d.logo if field is d.identity_logo else d.identity_logo
+                    with patch.object(UI.QFileDialog, "getOpenFileName", return_value=(path, "")):
+                        field.pick()
+                        self.assertEqual(other.path, path)
+                        self.assertEqual(other.note.text(), "Custom picture")
+                        self.assertEqual(other.view.pixmap().toImage(), field.view.pixmap().toImage())
+                        self.assertFalse(d.summary_logo.pixmap().isNull())
+                        other.clear()
+                        self.assertIsNone(field.path)
+                        self.assertEqual(field.note.text(), "Generated at build time")
+                        self.assertTrue(field.view.pixmap().isNull())
+                        self.assertTrue(d.summary_logo.pixmap().isNull())
+                        field.pick()
+                    d.ok()
+                    self.assertEqual(d.result(), QDialog.Accepted, d.validation_message.text())
+                    self.assertEqual(d.league["logo"], path)
+                    self.assertNotIn("logo", league)
+
+    def test_league_logo_fallback_clear_and_cancel(self):
+        with TemporaryDirectory() as tmp:
+            path = str(Path(tmp) / "missing.png")
+            kept = str(Path(tmp) / "built.png")
+            image = QImage(16, 16, QImage.Format_RGB32)
+            image.fill(Qt.blue)
+            self.assertTrue(image.save(kept))
+            league = self.league(logo=path)
+            self.project.recipe["leagues"] = [league]
+            for save in (False, True):
+                with self.subTest(save=save), patch.object(UI, "built_logo", return_value=kept):
+                    d = self.dialog(league)
+                    for field in (d.logo, d.identity_logo):
+                        self.assertEqual(field.note.text(), "Picture from the installed world")
+                        self.assertFalse(field.view.pixmap().isNull())
+                    d.competition_type.setCurrentIndex(d.competition_type.findData("others"))
+                    self.assertFalse(d.identity_logo.isEnabled())
+                    self.assertEqual(d.identity_logo.note.text(), d.logo.note.text())
+                    d.competition_type.setCurrentIndex(d.competition_type.findData("league"))
+                    self.assertTrue(d.identity_logo.isEnabled())
+                    d.identity_logo.clear()
+                    if save:
+                        d.ok()
+                        self.assertEqual(d.result(), QDialog.Accepted, d.validation_message.text())
+                        self.assertNotIn("logo", d.league)
+                    else:
+                        d.reject()
+                        self.assertEqual(d.result(), QDialog.Rejected)
+                        self.assertEqual(d.league["logo"], path)
+                    self.assertEqual(self.project.recipe["leagues"][0]["logo"], path)
+
     def test_logo_pick_and_clear_update_both_sections(self):
         parent = self.league()
         self.project.recipe["leagues"] = [parent]
