@@ -9510,6 +9510,7 @@ def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=
     glines = group_world_lines(pl, log)
     # every final of the world ends in the trophy ceremony: found in the lines that name them
     tmaps = tmap_lines(pl, db, ccups + dates_lines(pl, db) + gsuper_lines(pl) + cwc_lines + glines, bool(uecl))
+    points = cwc_points_lines(pl, qlines) if cwc_lines else []
     fl26world.write_world(os.path.join(tmp, MARK), pl["world"], leagues, split_lines, uefa, uecl,
                           splitdays_lines(pl) + contorder_lines(pl) + firstabroad_lines(pl) + ccups + tmaps
                           + cine_lines(pl, game, log) + dates_lines(pl, db)
@@ -9517,8 +9518,10 @@ def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=
                           + rcal_lines(pl, base, confed) + cupdays_lines(pl, base, db, log) + first_lines(pl)
                           + order_lines(pl, base, confed) + seasonsum_lines(pl)
                           + kickorder_lines(pl, base, confed) + confgroups_lines(pl, base, confed)
+                          + international_order_lines(pl)
+                          + league_info_lines(pl, db, leagues, ccups, uefa, cwc_lines, points)
                           + (["nopool " + " ".join(str(t) for t in nopool)] if nopool else []) + newfaces
-                          + fans + cwc_lines + (cwc_points_lines(pl, qlines) if cwc_lines else [])
+                          + fans + cwc_lines + points
                           + youth_lines(pl) + youth_id_lines(pl, db)
                           + ["cupdraw %s" % pl.get("cup_draw", "seeded")],
                           qlines, glines)
@@ -12361,15 +12364,70 @@ def conf_logos_kept(pl, old):
     return kept
 
 
+def conf_preview_cups(pl):
+    """Ordered logical competition IDs for the FL27 Competition Info preview."""
+    pins = pl.get("cup_ids") or {}
+    built = {cup["number"]: cup["cid"] for cup in pl.get("ccups") or ()
+             if isinstance(cup.get("cid"), int) and "number" in cup
+             and (cup.get("format") != concacaf.FORMAT or cup.get("runtime_ready"))}
+    north = [built.get(concacaf.TARGET)]
+    if pl.get("concacaf_integration"):
+        # The emblem families are recorded only after generation. Pins can survive omission.
+        # The category hook exposes Leagues Cup through the first Phase One master.
+        generated = pl.get("concacaf_emblems") or {}
+        north = []
+        for number, key in ((concacaf.TARGET, "ccup:" + concacaf.CODE),
+                            (-14, "concacaf:FL_LC_PHASE1_1"),
+                            (-15, "concacaf:FL_CAC_PROBE"), (-13, "ccup:FL_CARIBBEAN_CUP")):
+            cid = pins.get(key, {}).get("cid")
+            north.append(cid if cid in generated.get(str(number), ()) else None)
+    else:
+        legacy = pl.get("concacaf") or {}
+        if legacy.get("runtime_ready") and legacy["modules"]["caribbean_cup"]:
+            north.append(pins.get("ccup:FL_CARIBBEAN_CUP", {}).get("cid"))
+    fifa = [CLUB_WORLD_CUP_CID]
+    if (pl.get("club_world_cup") or {}).get("keep_old"):
+        fifa.append(pins.get(CWC_KEY_IC, {}).get("cid"))
+    continental = (
+        [*GROUP_CUPS_UEFA, UECL_CID if pl.get("uecl") else None, 4],
+        [5, built.get(SUDAM), built.get(-1)],
+        north,
+        [8, built.get(8), built.get(15)],
+        [built.get(CAF_CL), built.get(CAF_CC), built.get(0)],
+        [built.get(14)],
+    )
+    return [(g, cid) for g, cups in enumerate(continental)
+            for cid in dict.fromkeys(fifa + cups) if isinstance(cid, int) and 0 < cid < 0x10000]
+
+
+def international_order_lines(pl):
+    """Rank the existing FL27 international selector by competition ID."""
+    if not FL27 or league_navigation(pl) == "classic":
+        return []
+    # Each preview repeats the two FIFA cups before its continental cups.
+    ids = dict.fromkeys(cid for _, cid in conf_preview_cups(pl))
+    return ["sline fl26_swiss_intorder " + " ".join(map(str, ids))]
+
+
+def league_info_lines(pl, db, leagues, cups, access, cwc=(), points=()):
+    if not FL27 or league_navigation(pl) == "classic":
+        return []
+    import leagueinfo
+    return leagueinfo.build_lines(
+        db, leagues, SHIPPED_SLOT | FL27_SHIPPED_SLOT,
+        dict.fromkeys(cid for _, cid in conf_preview_cups(pl)), cups, gsuper_lines(pl), access,
+        pl.get("concacaf_integration") or {}, pl.get("concacaf_emblems") or {},
+        pl.get("home_cups") or [], pl.get("cup_ids") or {}, cwc, points, UECL_CID)
+
+
 def confgroups_lines(pl, base, confed):
     """the world file's `confgroups slots=<slot>:<group>,... regions=<region>:<group>,...
     countries=<slot>:<Country.bin id>,... cups=<group>:<competition id>,...` line and its
     `confnames <id>:<name>|...` line (fl26confgroups.lua), FL 2027 only; none when the world has
     fewer than two groups. A slot or region two leagues of different confederations share is left
     out (no group, where it was); a slot of two countries gets none (a row of its own in its
-    group). `cups` are a group's continental cups and the Club World Cup, what Competition Info
-    shows on the confederation's right side (mato 08.11.: "za europu ... ucl, uel ... i klupski
-    spk"), not the game's International Champions Cups."""
+    group). `cups` serves League Info and older DLLs. `preview` gives Competition Info its
+    ordered logical cups on the confederation's right side."""
     if not FL27 or league_navigation(pl) == "classic":
         return []
     fids = dict(country_ids(base))
@@ -12447,6 +12505,7 @@ def confgroups_lines(pl, base, confed):
         ",".join("%d:%d" % x for x in cups))
     if fifa:
         line += " fifa=" + ",".join("%d:1" % c for c in fifa)
+    line += " preview=" + ",".join("%d:%d" % pair for pair in conf_preview_cups(pl))
     logos = conf_logos(pl)
     if logos:
         line += " emblems=" + ",".join("%d:%d" % (g, CONF_EMBLEM_CID + g) for g in sorted(logos))

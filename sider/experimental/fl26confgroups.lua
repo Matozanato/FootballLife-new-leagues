@@ -11,7 +11,7 @@ confederation shows only its countries under a "- UEFA" row; in Select Team Conf
 shows only its leagues under a "- Albania" row (every country is a level of its own, one league or
 more), and a league is entered exactly as before. Back, or Confirm on a "- ..." row, goes up one
 level; on the top level it is the game's Back. On the right side of Competition Info a
-confederation shows its continental cups and the Club World Cup. How it does that is in
+confederation shows its FIFA and continental competitions in order. How it does that is in
 tools/native/fl26confgroups.c.
 
 The world file's lines, written by FL Mod Studio's League Builder for FL 2027 only
@@ -19,15 +19,20 @@ The world file's lines, written by FL Mod Studio's League Builder for FL 2027 on
 
   confgroups slots=<slot>:<group>,... regions=<region>:<group>,... [countries=<slot>:<country>,...]
              [cups=<group>:<competition id>,...] [heads=<group>:<slot>,...]
+             [preview=<group>:<competition id>,...]
              [emblems=<group>:<competition id>,...] [trace=1]
   confnames <country>:<name>|<country>:<name>|...
+  leagueinfo <league cid> <league rid> <slot> icons=<competition id>,...
 
 groups 0 UEFA, 1 CONMEBOL, 2 CONCACAF, 3 AFC, 4 CAF, 5 OFC. `slots` are Select Team's league
 slots, `regions` Competition Info's categories, `countries` a slot's country (Country.bin id; a
-grouped slot of none is a row of its own in its confederation), `cups` the club competitions on a
-confederation's right side in Competition Info, `confnames` the countries' row names. `heads`
-(optional) gives a group's row the emblem of that slot instead of none (slot 123); League Info on a
-group's row shows its `cups` without the Club World Cup (B402), whatever its slot;
+grouped slot of none is a row of its own in its confederation), and `confnames` the countries' row
+names. `preview` orders the FIFA and continental competitions shown in Competition Info and on
+League Info confederation headers. Older worlds use `cups`; their League Info headers omit the
+FIFA competitions. `leagueinfo` supplies up to six eligibility icons for a verified league and
+for country folders that represent it. `icons=-` hides all six. A row without a verified match
+uses its original icons. `heads` (optional) gives a group's row the emblem of that slot instead
+of none (slot 123);
 `emblems` (optional) the emblem of competition id (emb_<id>*.png, the confederation's logo Mod
 Studio writes into the world) on a group's row instead;
 `trace=1` writes what the lists did to modules\fl26confgroups-trace.txt (the first 300 lines), for
@@ -74,8 +79,21 @@ local function read_line(dir)
   local f = io.open(dir .. "fl26world.txt", "r")
   if not f then return nil, "no world file" end
   local out, names = nil, {}
+  local leagueinfo = {}
   local subs, subnames = {}, {}   -- lab 23/11/2026: folders inside a country (confsub / confsubnames)
   for line in f:lines() do
+    local cid, rid, slot, icons = line:match("^%s*leagueinfo%s+(%d+)%s+(%d+)%s+(%d+)%s+icons=([%d,%-]+)%s*$")
+    if cid then
+      local row = { tonumber(cid), tonumber(rid), tonumber(slot) }
+      local values = {}
+      for value in icons:gmatch("%d+") do values[#values + 1] = value end
+      if icons == "-" or (#values > 0 and #values <= 6 and table.concat(values, ",") == icons) then
+        for _, value in ipairs(values) do row[#row + 1] = tonumber(value) end
+        local valid = true
+        for _, value in ipairs(row) do if value >= 65535 then valid = false end end
+        if valid then leagueinfo[#leagueinfo + 1] = row end
+      end
+    end
     local sl = line:match("^%s*confsub%s+slots=([%d:,]+)")
     if sl then for a, b in sl:gmatch("(%d+):(%d+)") do subs[#subs + 1] = { tonumber(a), tonumber(b) } end end
     local sn = line:match("^%s*confsubnames%s+(.*)$")
@@ -90,7 +108,7 @@ local function read_line(dir)
       for c, nm in nl:gmatch("(%d+):([^|]+)") do names[#names + 1] = { tonumber(c), (nm:gsub("%s+$", "")) } end
     end
     if rest then
-      out = { slots = {}, regions = {}, countries = {}, cups = {}, heads = {}, emblems = {}, fifa = {}, trace = false }
+      out = { slots = {}, regions = {}, countries = {}, cups = {}, preview = {}, heads = {}, emblems = {}, fifa = {}, trace = false }
       for key, list in rest:gmatch("(%a+)=([%d:,]+)") do
         local t = out[key]
         if key == "trace" then
@@ -104,6 +122,7 @@ local function read_line(dir)
   f:close()
   if not out then return nil, "no confgroups line in the world file" end
   out.names = names
+  out.leagueinfo = leagueinfo
   out.subs, out.subnames = subs, subnames
   return out
 end
@@ -191,6 +210,26 @@ function m.init(ctx)
   for _, e in ipairs(line.regions) do setreg(e[1], e[2]) end
   for _, e in ipairs(line.countries) do setctry(e[1], e[2]) end
   for _, e in ipairs(line.cups) do setcup(e[1], e[2]) end
+  if exe:lower() == "fl_2027.exe" and #line.preview > 0 then
+    local setpreview = fn("fl26_confgroups_preview", "fl26_confgroups_set_t")
+    if setpreview then
+      for _, e in ipairs(line.preview) do setpreview(e[1], e[2]) end
+    else
+      log("confgroups: ordered Competition Info previews need a newer fl26confgroups.dll")
+    end
+  end
+  if exe:lower() == "fl_2027.exe" and #line.leagueinfo > 0 then
+    local setinfo = fn("fl26_confgroups_leagueinfo", "int(*)(const uint32_t*, int)")
+    if setinfo then
+      local count = 0
+      for _, e in ipairs(line.leagueinfo) do
+        local row = ffi.new("uint32_t[9]")
+        for i, v in ipairs(e) do row[i - 1] = v end
+        count = count + tonumber(setinfo(row, #e))
+      end
+      log(string.format("confgroups: League Info eligibility -- %d rows accepted", count))
+    end
+  end
   for _, e in ipairs(line.names) do setname(e[1], e[2]) end
   for _, e in ipairs(line.heads) do sethead(e[1], e[2]) end
   local setemb = fn("fl26_confgroups_emblem", "fl26_confgroups_set_t")   -- a DLL before 09.11. has none

@@ -201,6 +201,7 @@ static uint64_t B;                                    /* the exe's base */
 #define INFO_LAST    0xbc                 /* League Info: the slot it was last drawn for (+0x270 redraws on a change) */
 #define CWC_CID      1                    /* the Club World Cup (leaguebuilder.CLUB_WORLD_CUP_CID) */
 #define INFO_ICONS   6                    /* emblemCompe_0..5 */
+#define INFO_PRIMARY 0x1415177e0          /* resolve a competition id to its primary regulation */
 /* ---- Competition Info (MenuModeLeagueSelectCategory) ---- */
 #define CI_VT        0x142677860
 #define CI_DTOR      0x140accc00          /* +0x18 */
@@ -1031,11 +1032,13 @@ static uint64_t ci_dtor(char* t, uint64_t a)
  * competition id (+0x80); comparing the regulation id itself with `cups` showed the regulations
  * 1 and 5 on + CONMEBOL: the Club World Cup and the Europa League's league phase (mato, 17.11.) */
 typedef struct { uint16_t *b, *e, *c; } hvec;
-static uint16_t g_cups[NG][16];
+#define GROUP_CUP_LIMIT 16
+static uint16_t g_cups[NG][GROUP_CUP_LIMIT];
 static int g_ncups[NG];
-/* FIFA's club cups besides the Club World Cup (the world line's `fifa`: the Intercontinental of a
-   world with the Club World Cup of 32, 21.11.): in every group's `cups`, kept out of League Info
-   as the Club World Cup is (B402) */
+static uint16_t g_preview[NG][GROUP_CUP_LIMIT];
+static int g_npreview[NG];
+/* FIFA club cups besides the Club World Cup (`fifa` in the world file).
+   The legacy `cups` fallback omits them from League Info. */
 static uint16_t g_fifa[8]; static int g_nfifa;
 static int is_fifa(uint32_t cid)
 {
@@ -1057,6 +1060,26 @@ static void* cg_comps(uint32_t* region, hvec* out)
   char* game = ((game_t)VA(GAME_FN))();
   void* data = game ? *(void**)(game + GAME_DATA) : 0;
   uint16_t* k = out->b;
+  if (g_npreview[g]) {
+    uint16_t regs[GROUP_CUP_LIMIT] = {0};
+    int found[GROUP_CUP_LIMIT] = {0};
+    for (uint16_t* p = out->b; p && p < out->e; p++) {
+      uint32_t cid = reg_cid(data, *p);
+      for (int i = 0; cid && i < g_npreview[g]; i++) {
+        if (g_preview[g][i] != cid) continue;
+        if (!found[i]) { regs[i] = *p; found[i] = 1; }
+        break;
+      }
+    }
+    for (int i = 0; i < g_npreview[g]; i++) {
+      if (found[i]) *k++ = regs[i];
+      trace("competition info: %s preview CID %u incoming RID %d", GNAME[g],
+            (unsigned)g_preview[g][i], found[i] ? (int)regs[i] : -1);
+    }
+    if (out->b) out->e = k;
+    return r;
+  }
+  /* Older worlds supply only cups, shared with League Info. */
   for (uint16_t* p = out->b; p && p < out->e; p++) {
     uint32_t cid = reg_cid(data, *p);
     int keep = 0;
@@ -1133,23 +1156,105 @@ static int ts_row_group(char* t)
   return -1;
 }
 
+typedef struct { uint16_t cid, rid, slot; uint32_t icons[INFO_ICONS]; } li_entry;
+static li_entry li_entries[1024];
+static int li_entry_count, li_primary_ok;
+static uint8_t li_slots[1024];
+typedef uint16_t (*primary_reg_t)(const uint32_t*, uint8_t*);
+
+static const char* li_row(char* t)
+{
+  if (!li_primary_ok) return 0;
+  tstate* s = ts_find(t);
+  if (!s || !ts_valid(s) || *(uint8_t*)(t + 0x9b)) return 0;
+  uint64_t i = ts_cur(t);
+  if (i >= s->vis_n) return 0;
+  int kind = s->kind[i];
+  const char* row = s->vis_b + i * ROW;
+  uint32_t slot = *(const uint32_t*)row;
+  if (slot >= sizeof li_slots || !li_slots[slot]) return 0;
+  if (kind == K_GAME) return row;
+
+  /* Country headers borrow the first league's slot. Verify that league using its
+     real row, since the synthetic row itself has no roster. Nested folders keep
+     their existing panel behavior. */
+  int country = kind >= K_CTRY && kind < K_CTRY + NCTRY ? kind - K_CTRY :
+                kind == K_BACK && !s->fold ? s->ctry : -1;
+  if (s->open < 0 || country < 0 || country >= NCTRY || !s->ccnt[country] ||
+      s->cslot[country] != slot || ctry_slot(slot) != country || grp_slot(slot) != s->open) return 0;
+  for (uint64_t j = 0; j < nrows(&s->master); j++) {
+    const char* member = s->master.b + j * ROW;
+    if (*(const uint32_t*)member == slot) return member;
+  }
+  return 0;
+}
+
+/* Pool rows can reuse a league slot. Require the live league roster, not merely a slot match.
+   The native club handles include flag bits in the low 14 bits. */
+static int li_roster_matches(const char* row, const char* reg)
+{
+  const char* b = *(const char* const*)(row + 8), *e = *(const char* const*)(row + 0x10);
+  if (!b || e <= b || (e - b) % 0x50 || e - b > 48 * 0x50) return 0;
+  const uint32_t* live = (const uint32_t*)(reg + 0x170);
+  int n = 0;
+  while (n < 48 && live[n] != 0xffffffffu) n++;
+  if (n != (e - b) / 0x50) return 0;
+  uint64_t matched = 0;
+  for (const char* club = b; club < e; club += 0x50) {
+    uint32_t team = *(const uint32_t*)club >> 14;
+    int i = 0;
+    while (i < n && ((matched >> i & 1) || (live[i] >> 14) != team)) i++;
+    if (!team || i == n) return 0;
+    matched |= 1ULL << i;
+  }
+  return 1;
+}
+
+static void li_icons(char* t, uint32_t cid, uint32_t* out)
+{
+  if (out[0] != cid || cid >= 0xffffu) return;
+  const char* row = li_row(t);
+  if (!row) return;
+  uint32_t slot = *(const uint32_t*)row;
+  for (int i = 0; i < li_entry_count; i++) {
+    const li_entry* entry = &li_entries[i];
+    if (entry->cid != cid || entry->slot != slot) continue;
+    uint8_t mode = 0;
+    uint16_t rid = ((primary_reg_t)VA(INFO_PRIMARY))(&cid, &mode);
+    if (entry->rid != rid) continue;
+    char* game = ((game_t)VA(GAME_FN))();
+    void* data = game ? *(void**)(game + GAME_DATA) : 0;
+    const char* reg = data ? ((reg_find_t)VA(REG_FIND))(data, rid) : 0;
+    if (reg && *(const uint16_t*)reg == rid && *(const uint32_t*)(reg + REG_CID) == cid && li_roster_matches(row, reg))
+      memcpy(out + 1, entry->icons, sizeof entry->icons);
+    return;
+  }
+}
+
 /* League Info (the call at 0x140c98bcf; t is the panel's list model).  info: +0 the league (-1:
  * the panel is not filled), +4 six competition ids (-1: that emblem hidden), +0x1c the league
- * above, +0x20 the league below (-1: none).  A confederation's row: its continental cups, the
- * world line's `cups` of the group without the Club World Cup, in that order; no league above or
- * below.  Any other row: the game's. */
+ * above, +0x20 the league below (-1: none). A confederation's row uses its ordered preview cups
+ * when configured, or its legacy continental list. Its league links remain hidden. */
 static uint32_t* cg_info(uint32_t* info, uint32_t league, char* t)
 {
   uint32_t* r = ((info_t)VA(INFO_FN))(info, league);
   int g = ts_row_group(t);
-  if (g < 0 || !r) return r;
+  if (!r) return r;
+  if (g < 0) {
+    li_icons(t, league, r);
+    return r;
+  }
   int n = 0;
-  for (int i = 0; i < g_ncups[g] && n < INFO_ICONS; i++)
-    if (!is_fifa(g_cups[g][i])) r[1 + n++] = g_cups[g][i];
+  if (g_npreview[g]) {
+    for (int i = 0; i < g_npreview[g] && n < INFO_ICONS; i++) r[1 + n++] = g_preview[g][i];
+  } else {
+    for (int i = 0; i < g_ncups[g] && n < INFO_ICONS; i++)
+      if (!is_fifa(g_cups[g][i])) r[1 + n++] = g_cups[g][i];
+  }
   for (int i = n; i < INFO_ICONS; i++) r[1 + i] = 0xffffffffu;
   r[7] = r[8] = 0xffffffffu;
   if (r[0] == 0xffffffffu) r[0] = 0;       /* a row with no league: the panel is still filled */
-  trace("league info: %s, %d continental cups", GNAME[g], n);
+  trace("league info: %s, %d cups", GNAME[g], n);
   return r;
 }
 
@@ -1158,12 +1263,17 @@ static uint32_t* cg_info(uint32_t* info, uint32_t league, char* t)
  * (HEAD_SLOT), so from "+ UEFA" to "+ CONMEBOL" it kept UEFA's cups.  When the row's confederation
  * changes (or the panel), the slot it remembers is spoiled, so it compares unequal and redraws. */
 static char* g_li_panel;
+static const char* g_li_row;
 static int g_li_group = -1;
 static uint32_t cg_slot(char* t, uint64_t unused, char* panel)
 {
   (void)unused;
   uint32_t slot = ((slot_fn_t)VA(SLOT_FN))(t);
   int g = ts_row_group(t);
+  const char* row = li_row(t);
+  if (panel && (row != g_li_row) && (row || g_li_row))
+    *(uint32_t*)(panel + INFO_LAST) = ~slot;
+  g_li_row = row;
   if (panel && (panel != g_li_panel || g != g_li_group)) {
     if (g >= 0 || g_li_group >= 0) {
       *(uint32_t*)(panel + INFO_LAST) = ~slot;
@@ -1613,6 +1723,8 @@ __declspec(dllexport) int fl26_confgroups_install(uint64_t exe_base)
     logf("confgroups: ok -- Select Team and Competition Info by confederation, then country (%d slots, %d of them "
          "by country, %d regions: %s)", ns, nc, nr, gl);
   }
+  li_primary_ok = li_entry_count && hexeq(INFO_PRIMARY, "48895c241855415641574883ec20");
+  if (li_entry_count && !li_primary_ok) logf("confgroups: League Info eligibility off -- primary regulation lookup differs");
   trace("installed: %d slots, %d regions", ns, nr);
   return 0;
 }
@@ -1644,9 +1756,31 @@ __declspec(dllexport) void fl26_confgroups_cname(int c, const char* name)
  * World Cup); none: nothing there */
 __declspec(dllexport) void fl26_confgroups_cup(int g, int cid)
 {
-  if (g >= 0 && g < NG && cid > 0 && cid < 0x10000 && g_ncups[g] < 16) g_cups[g][g_ncups[g]++] = (uint16_t)cid;
+  if (g >= 0 && g < NG && cid > 0 && cid < 0x10000 && g_ncups[g] < GROUP_CUP_LIMIT) g_cups[g][g_ncups[g]++] = (uint16_t)cid;
 }
-/* a FIFA club cup (the world line's fifa=<cid>:1): not on League Info's confederation rows */
+
+__declspec(dllexport) void fl26_confgroups_preview(int g, int cid)
+{
+  if (g >= 0 && g < NG && cid > 0 && cid < 0x10000 && g_npreview[g] < GROUP_CUP_LIMIT)
+    g_preview[g][g_npreview[g]++] = (uint16_t)cid;
+}
+
+__declspec(dllexport) int fl26_confgroups_leagueinfo(const uint32_t* v, int n)
+{
+  if (!v || n < 3 || n > 3 + INFO_ICONS || !v[0] || v[0] >= 0xffffu ||
+      !v[1] || v[1] >= 0xffffu || v[2] < 7 || v[2] >= sizeof li_slots || v[2] == HEAD_SLOT) return 0;
+  for (int i = 3; i < n; i++) if (!v[i] || v[i] >= 0xffffu) return 0;
+  int i = 0;
+  while (i < li_entry_count && (li_entries[i].cid != v[0] || li_entries[i].rid != v[1] || li_entries[i].slot != v[2])) i++;
+  if (i == (int)(sizeof li_entries / sizeof li_entries[0])) return 0;
+  if (i == li_entry_count) li_entry_count++;
+  li_entry* e = &li_entries[i];
+  e->cid = (uint16_t)v[0]; e->rid = (uint16_t)v[1]; e->slot = (uint16_t)v[2];
+  for (int k = 0; k < INFO_ICONS; k++) e->icons[k] = k + 3 < n ? v[k + 3] : 0xffffffffu;
+  li_slots[e->slot] = 1;
+  return 1;
+}
+/* Mark a FIFA club cup for the legacy League Info fallback. */
 __declspec(dllexport) void fl26_confgroups_fifa(int cid, int on)
 {
   if (on && cid > 0 && cid < 0x10000 && g_nfifa < 8) g_fifa[g_nfifa++] = (uint16_t)cid;

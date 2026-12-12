@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import concacaf as Q
 import leaguebuilder as B
@@ -174,6 +175,13 @@ class AccessTests(unittest.TestCase):
                     self.assertIn(9, by_prefix["caribbean"][-10:])
                     self.assertIn(64, by_prefix["caribbean"][-10:])
                 pinned = plan["cup_ids"]
+                preview_keys = ("ccup:FL_CONCACAF", "concacaf:FL_LC_PHASE1_1", "concacaf:FL_CAC_PROBE",
+                                "ccup:FL_CARIBBEAN_CUP")
+                expected_preview = [1, *(pinned[key]["cid"] for key, on in zip(preview_keys, switches) if on)]
+                self.assertEqual([cid for group, cid in B.conf_preview_cups(plan) if group == 2], expected_preview)
+                with patch.object(B, "FL27", True):
+                    ordered = [int(cid) for cid in B.international_order_lines(plan)[0].split()[2:]]
+                self.assertEqual(ordered, [1, 2, 3, 4, 5, *expected_preview[1:], 8])
                 self.assertEqual(len({row["cid"] for row in pinned.values()}), len(pinned))
                 regs = M.load(str(db), "CompetitionRegulation.bin")
                 owners = [int.from_bytes(regs[i+2:i+4], "little") for i in range(0, len(regs), M.REG)]
@@ -189,6 +197,7 @@ class AccessTests(unittest.TestCase):
                     configuration=disabled, access={}, sources=self.sources))
                 self.assertEqual(B.build_concacaf(turned_off, temp, str(db), lambda *_: None), [])
                 self.assertEqual(turned_off["cup_ids"], pinned)
+                self.assertEqual([cid for group, cid in B.conf_preview_cups(turned_off) if group == 2], [1])
                 rebuilt = dict(leagues=[], season_sums=[[51, 166, 167]], prev_cup_ids=turned_off["cup_ids"],
                                concacaf_integration=plan["concacaf_integration"])
                 self.assertEqual(B.build_concacaf(rebuilt, temp, str(db), lambda *_: None), lines)

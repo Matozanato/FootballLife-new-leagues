@@ -41,7 +41,7 @@ def parse(line):
     for part in rest.split():
         k, _, v = part.partition("=")
         pairs = [(int(a), int(b)) for a, b in (e.split(":") for e in v.split(",") if e)]
-        out[k] = pairs if k == "cups" else dict(pairs)
+        out[k] = pairs if k in ("cups", "preview") else dict(pairs)
     return out
 
 
@@ -112,6 +112,37 @@ cu = parse(LB.confgroups_lines(dict(pl, uecl=True, ccups=[{"number": 9, "cid": 3
                                None, CONFED)[0])["cups"]
 ok("cups: the UECL with one, ours in their group, none without a cid",
    (0, LB.UECL_CID) in cu and (1, 300) in cu and (4, 301) in cu and (5, 302) in cu and len(cu) == len(CUP) + 4)
+
+def preview(plan):
+    pairs = parse(LB.confgroups_lines(plan, None, CONFED)[0])["preview"]
+    return [[cid for group, cid in pairs if group == g] for g in range(6)]
+
+
+recopa = dict(LB.samerica_super_cup({}), cid=309)
+continental = [dict(number=number, cid=cid) for number, cid in
+               [(0, 310), (15, 311), (14, 312), (8, 313), (7, 314), (6, 315), (9, 316), (99, 317)]]
+full = dict(pl, uecl=True, club_world_cup={"keep_old": True}, ccups=[recopa, *continental],
+            cup_ids={LB.CWC_KEY_IC: {"cid": 318}, "ccup:FL_SAMRC": {"cid": 309}})
+expected = [[1, 318, 2, 3, LB.UECL_CID, 4], [1, 318, 5, 316, 309], [1, 318],
+            [1, 318, 8, 313, 311], [1, 318, 315, 314, 310], [1, 318, 312]]
+ok("preview: all six groups in hierarchy order", preview(full) == expected)
+ok("preview: independent of continental build order", preview(dict(full, ccups=full["ccups"][::-1])) == expected)
+disabled = dict(full, ccups=continental, club_world_cup={"keep_old": False}, uecl=False)
+ok("preview: disabled Recopa, Intercontinental and Conference League despite historical pins",
+   preview(disabled) == [[1, 2, 3, 4], [1, 5, 316], [1], [1, 8, 313, 311], [1, 315, 314, 310], [1, 312]])
+ok("preview: legacy generic CONCACAF cup", preview(dict(pl, ccups=[{"number": 13, "cid": 320}]))[2] == [1, 320])
+ok("classic: no confgroups line", LB.confgroups_lines(dict(full, in_game_league_navigation="classic"), None, CONFED) == [])
+prefix = "sline fl26_swiss_intorder "
+ok("international selector: full FIFA and continental hierarchy",
+   LB.international_order_lines(full) == [prefix + "1 318 2 3 %d 4 5 316 309 8 313 311 315 314 310 312" % LB.UECL_CID])
+ok("international selector: missing optional cups keep the relative order",
+   LB.international_order_lines(disabled) == [prefix + "1 2 3 4 5 316 8 313 311 315 314 310 312"])
+ok("international selector: Classic emits no line",
+   LB.international_order_lines(dict(full, in_game_league_navigation="classic")) == [])
+LB.FL27 = False
+ok("international selector: FL26 emits no line", LB.international_order_lines(full) == [])
+LB.FL27 = True
+
 two = parse(LB.confgroups_lines({"leagues": pl["leagues"] + [league("France", 182, 47)]}, None, CONFED)[0])
 ok("a slot of two countries: no country", 182 not in two["countries"])
 dup = LB.confgroups_lines({"leagues": pl["leagues"] + [league("Congo (20)", 188, 48)]}, None, CONFED)
