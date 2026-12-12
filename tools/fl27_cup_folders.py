@@ -188,11 +188,14 @@ def main():
         root = "Clubes"
         sub = ""
         why = ""
-        nat = (
-            (WORLD.search(name) and not re.search(r"club|intercontinental", name, re.I))
-            or reg in nat_regs
-            or str(master.get(cid, "")) in {str(x) for x in nat_regs}
-            or bool(NATIONAL.search(name))
+        club = bool(re.search(r"clu|intercontinental", name, re.I))
+        nat = bool(NATIONAL.search(name)) or (
+            not club
+            and (
+                (WORLD.search(name))
+                or reg in nat_regs
+                or str(master.get(cid, "")) in {str(x) for x in nat_regs}
+            )
         )
         if nat:
             root = "Selecciones"
@@ -282,7 +285,7 @@ def main():
                 re.I,
             )
         ):
-            root, sub = "Nacional", "Brasile"
+            root, sub = "Nacional", "Brasil"
         if not sub and re.search(r"eliminatoria|qualif", norm(name)):
             sub = "Global"
         if not sub:
