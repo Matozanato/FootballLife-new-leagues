@@ -764,8 +764,21 @@ class Project(QObject):
         membership.set_movements(self.recipe, movements, version)
         after = self.recipe.get(membership.FIELD)
         if after != before:
-            self.touch()
+            self.touch(separate_undo=True)
         return after
+
+    def revert_legacy_swaps(self, validate):
+        """Validate the recipe without the legacy entry swaps before recording one Undo step."""
+        current = self.recipe.get("edits") or {}
+        if not current.get("swaps"):
+            return False
+        edits = dict(current)
+        edits.pop("swaps")
+        draft = dict(self.recipe, edits=edits)
+        validate(draft)
+        self.recipe["edits"] = edits
+        self.touch(separate_undo=True, where=("edits", "swaps"))
+        return True
 
     def club_keyed(self):
         """D17 (20.11.2026): the recipe's sections other than the squads that are keyed by a club
