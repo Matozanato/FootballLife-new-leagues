@@ -31,10 +31,6 @@ from modstudio.project import Project
 
 N = 0
 BASE = None
-FL27_EXE = os.environ.get(
-    "POC1_FL27_EXE",
-    r"C:\Users\vicen\Documents\ModStudio-DevKit\out\worktrees\domestic-cups-overhaul"
-    r"\out\domestic-poc-lab\FL27\FL_2027.exe")
 BR_A = {"kind": "game", "competition": 21, "regulation": 29}
 BR_B = {"kind": "game", "competition": 90, "regulation": 163}
 
@@ -63,6 +59,9 @@ def nl_move(club, src, dst):
 
 
 def game_root(tmp, name="_FL27Membership"):
+    reference = os.environ.get("FL27_TEST_EXE")
+    if not reference or not os.path.isfile(reference):
+        raise ValueError("Set FL27_TEST_EXE to a readable FL_2027.exe (used as data only).")
     root = os.path.join(tmp, name)
     for d in ("livecpk", "modules", "content"):
         os.makedirs(os.path.join(root, "SiderAddons", d), exist_ok=True)
@@ -71,9 +70,9 @@ def game_root(tmp, name="_FL27Membership"):
         f.write('[sider]\ncpk.root = ".\\livecpk\\Base"\n')
     exe = os.path.join(root, "FL_2027.exe")
     try:
-        os.link(FL27_EXE, exe)
+        os.link(reference, exe)
     except OSError:
-        shutil.copyfile(FL27_EXE, exe)
+        shutil.copyfile(reference, exe)
     return root
 
 
