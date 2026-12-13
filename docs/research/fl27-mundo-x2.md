@@ -128,8 +128,15 @@ Pruebas: `test_chain_groups`, `test_chain_cupfit`, `test_e9_chain`,
 `fl26contrank` con la lectura de 13 bits. `fl26layout` lee el número de bits del stub.
 Respaldo: `D:\FL27-backups\slots6400-1797182048811`. **Exige carrera nueva.**
 
-**Equipos: 64.000 no.** El generador corta en 0x7FFC (índice de fila de 15 bits). Un handle de
-16 bits obliga a revisar todos los empaquetados; no se hizo.
+**Equipos: 64.000 hecho (capacidad).** No se ensanchó el handle a 16 bits: se usa el diseño de
+`fl26teamrows`, que deja la fila en 14 bits y repite bloques cada 16.384; el id del club
+desambigua y las tres búsquedas recorren todos los bloques. La prueba nativa se amplió a
+64.000 registros (cuatro bloques) y pasa entera, incluidas las filas 50.000 y 60.000.
+Generado con `FL26_TEAMS64=1` y `--caps teams=64000,coaches=40000,regulations=10400`:
+bloque 0x70806d68, 8.032 parches; instalado con respaldo
+`D:\FL27-backups\teams64000-1797187584916`. `fl26teamrows` leerá el cap 64.000.
+El mundo actual tiene 25.585 equipos: el arranque no toca las filas nuevas. La prueba que
+falta es un mundo con más de 32.764 equipos.
 
 **Partidos: 1.200.000 no.** El bloque pasaría de 2 GB y el generador aborta con
 `1414b8ac6: 82e88070 does not fit in the 32-bit field`. Es un muro de desplazamiento de 32 bits,
