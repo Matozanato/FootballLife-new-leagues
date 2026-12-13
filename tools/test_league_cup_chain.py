@@ -49,13 +49,13 @@ def offline():
     # the cap is the DLL's
     c = open(CHAIN_C, encoding="utf-8").read()
     lua = open(CHAIN_LUA, encoding="utf-8").read()
-    ok("MAX_CUPS 512 in fl26chain.c, fl26chain.lua and fl26world (B178; 128 until the league band)",
-       re.search(r"#define MAX_CUPS (\d+)", c).group(1) == "512"
-       and re.search(r"^local MAX_CUPS = (\d+)", lua, re.M).group(1) == "512"
-       and fl26world.MAX_CHAIN_CUPS == 512)
+    ok("MAX_CUPS 1024 in fl26chain.c, fl26chain.lua and fl26world (B178; 128 until the league band)",
+       re.search(r"#define MAX_CUPS (\d+)", c).group(1) == "1024"
+       and re.search(r"^local MAX_CUPS = (\d+)", lua, re.M).group(1) == "1024"
+       and fl26world.MAX_CHAIN_CUPS == 1024)
     ok("MAX_CHAINS the same in fl26chain.c and fl26chain.lua",
        re.search(r"#define MAX_CHAINS (\d+)", c).group(1)
-       == re.search(r"^local MAX_CHAINS = (\d+)", lua, re.M).group(1) == "256")
+       == re.search(r"^local MAX_CHAINS = (\d+)", lua, re.M).group(1) == "1024")
     ok("fl26chain.lua leaves the cups past MAX_CUPS to the game, with a log line",
        re.search(r"for i = #CUPS, MAX_CUPS \+ 1, -1 do\s+log\(.*?\)\s+CUPS\[i\] = nil", lua, re.S) is not None)
     ok("fl26world writes lcup, lcuplow, lcupn", {"lcup", "lcuplow", "lcupn"} <= set(fl26world.KEYS))

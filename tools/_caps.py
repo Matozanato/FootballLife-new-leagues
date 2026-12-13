@@ -1,69 +1,70 @@
-import re, struct, sys
+"""Compara los datos de Fusion con los módulos en disco y los topes de fl26chain.c."""
+import argparse
+import re
 from pathlib import Path
 
-sys.path.insert(0, "tools")
-from fl27_cupmode_big import PESDB, WORLD, comp_clubs, pesdb, reg_cids
+import fl26world
+import pesdb
+from fl27_cupmode_big import PESDB, WORLD
 
-G = Path(r"D:/SP Football Life 2027 - copia (2)")
-ls = (G / WORLD).read_text(encoding="utf-8").splitlines()
-regs = pesdb.wesys_unpack((G / PESDB / "CompetitionRegulation.bin").read_bytes())
-comp = pesdb.wesys_unpack((G / PESDB / "Competition.bin").read_bytes())
-team = pesdb.wesys_unpack((G / PESDB / "Team.bin").read_bytes())
-cids = reg_cids(regs)
-clubs = comp_clubs(
-    pesdb.wesys_unpack((G / PESDB / "CompetitionEntry.bin").read_bytes())
-)
-leagues = [l for l in ls if l.startswith("league ")]
-slots = [int(m.group(1)) for l in leagues for m in [re.search(r"slot=(\d+)", l)] if m]
-print("USO ACTUAL")
-print("  ligas            %5d" % len(leagues))
-print("  regulaciones     %5d" % (len(regs) // 2352))
-print("  competiciones    %5d" % (len(comp) // 36))
-print("  equipos          %5d" % (len(team) // 1532))
-print("  slots usados     %5d  (max %d)" % (len(set(slots)), max(slots)))
-print("  pares de cadena  %5d" % 343)
-print("  conjuntos        %5d" % len([l for l in ls if l.startswith("gset ")]))
-print(
-    "  en conjuntos     %5d"
-    % len(
-        {
-            int(x.split(":")[0])
-            for l in ls
-            if l.startswith("gset ")
-            for x in (
-                re.search(r"up=(\S*)", l).group(1)
-                + ","
-                + re.search(r"low=(\S*)", l).group(1)
-            ).split(",")
-            if x
-        }
-    )
-)
-print("\nTOPES")
-print("  equipos: id de 15 bits = 32767 duros (parche teams32000)")
-print("  regulaciones: parche 5200 (ids u16 hasta 65535)")
-print("  replicas de grupo: reg + 1024*grupo <= 65535")
-print("  menu de copas: cid <= 4095")
-print("  slot: parche fl26slots250 guarda en 3200")
-print("  cadenas 512, conjuntos 128, ligas en conjuntos 1024, movimientos 2048")
-print("\nDUPLICAR (x2)")
-print(
-    "  ligas           %5d -> %5d  %s"
-    % (len(leagues), 2 * len(leagues), "cabe en el motor")
-)
-print(
-    "  regulaciones    %5d -> %5d  %s"
-    % (
-        len(regs) // 2352,
-        2 * (len(regs) // 2352),
-        "NO: tope 5200" if 2 * (len(regs) // 2352) > 5200 else "cabe",
-    )
-)
-print(
-    "  competiciones   %5d -> %5d  %s"
-    % (len(comp) // 36, 2 * (len(comp) // 36), "NO: ids de copa > 4095 y menu roto")
-)
-print(
-    "  equipos         %5d -> %5d  %s"
-    % (len(team) // 1532, 2 * (len(team) // 1532), "NO: pasa de 32767 (15 bits)")
-)
+
+def audit(game):
+    world = game / WORLD
+    modules = world.parent
+    _, leagues = fl26world.read_world(world)
+    sets, homes, playoffs = fl26world.read_groups(world)
+    slots = {league["slot"] for league in leagues if "slot" in league}
+    grouped = {entry[0] for pair in sets for side in pair for entry in side}
+    splits = {int(m[1]) for line in world.read_text(encoding="utf8").splitlines()
+              if (m := re.match(r"^split\s+(\d+)", line))}
+    totals = {lg["above"]: lg["splittotal"] for lg in leagues
+              if "splittotal" in lg and "above" in lg and lg["above"] not in splits}
+    for _, up, low, hold, entries in playoffs:
+        grouped.update((up, low))
+        grouped.update(totals.get(reg, reg) for reg, _ in entries)
+        if hold:
+            grouped.add(hold[0])
+    source = (Path(__file__).parent / "native/fl26chain.c").read_text(encoding="utf8")
+    limits = dict(re.findall(r"^#define (MAX_\w+)\s+(\d+)", source, re.M))
+    with (modules / "fl26caps.lua").open(encoding="utf8") as f:
+        header = f.read(2048)
+    caps = dict(re.findall(r"(\w+)=(\d+)", header))
+    with (modules / "fl26slots250.lua").open(encoding="utf8") as f:
+        capacity = int(re.search(r"Set:\s+slots(\d+)", f.read(2048))[1])
+
+    def records(name):
+        raw = pesdb.wesys_unpack((game / PESDB / (name + ".bin")).read_bytes())
+        count, remainder = divmod(len(raw), pesdb.REC[name])
+        if remainder:
+            raise ValueError(f"{name}: {remainder} bytes sobrantes")
+        return count
+
+    def row(name, used, cap):
+        gap = 2 * used - int(cap)
+        print(f"{name:27} {used:9} {2*used:9} {int(cap):9} {max(0, gap):9}")
+
+    print(f"{'Recurso':27} {'Uso':>9} {'Uso x2':>9} {'Tope':>9} {'Faltan':>9}")
+    for table, key in (("Team", "teams"), ("CompetitionRegulation", "regulations"), ("Player", "players")):
+        row(table, records(table), caps[key])
+    row("Slots distintos", len(slots), capacity)
+    print(f"Competition: {records('Competition')} filas; slot máximo: {max(slots, default=-1)}")
+    print("fl26chain (límites del código, no de una DLL ya cargada):")
+    row("Ligas a proteger", len(leagues), limits["MAX_PROTECT"])
+    row("Conjuntos", len(sets), limits["MAX_GSETS"])
+    row("Ligas conjuntos/playoffs", len(grouped), limits["MAX_GL"])
+    row("Playoffs", len(playoffs), limits["MAX_POFF"])
+    row("Clubes de origen", sum(map(len, homes.values())), limits["MAX_HOMES"])
+    row("Copas de cadena", len(fl26world.chain_cups(leagues)), limits["MAX_CUPS"])
+    log = modules.parent / "sider.log"
+    if log.exists():
+        with log.open(encoding="utf8", errors="replace") as f:
+            pairs = [int(m[1]) for line in f if (m := re.search(r"world file -- \d+ leagues, (\d+) chain pair", line))]
+        if pairs:
+            row("Pares (último log)", pairs[-1], limits["MAX_CHAINS"])
+    print("Solo capacidad numérica. No valida ids, calendario, memoria, guardado ni navegación.")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--game", type=Path, default=Path("D:/SP Football Life 2027 - copia (2)"))
+    audit(parser.parse_args().game)

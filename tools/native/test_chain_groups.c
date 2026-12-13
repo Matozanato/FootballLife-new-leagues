@@ -787,6 +787,25 @@ int main(void)
     total += N8 * 22 + N9 * 20 + N10 * 20 + N11 * 5;
     check("18: every club still in exactly one league", census(total) && total == 22 * 3 + 21 + 8 * 22 + 16 * 20 + 15 * 20 + 15 * 5);
   }
+  {
+    static uint16_t ids[5982], sets[257 * 22];
+    for (int i = 0; i < 5982; i++) ids[i] = 59000 + i;
+    ids[5981] = 55999;
+    check("all 5982 league entries protected", fl26_chain_protect(ids, 5982) == 5982 &&
+          is_protected(55999) && is_protected(64980) && !is_protected(100));
+    check("world reload clears old protection", fl26_chain_protect(ids, 1) == 1 &&
+          is_protected(59000) && !is_protected(55999));
+    int n = 0;
+    for (int i = 0; i < 257; i++) {
+      sets[n++] = 4; sets[n++] = 4;
+      for (int k = 0; k < 8; k++) {
+        sets[n++] = 1 + 8 * i + k; sets[n++] = 1;
+        if (k >= 4) sets[n++] = k - 4;
+      }
+    }
+    check("256 sets covering 2048 leagues", fl26_chain_gsets(sets, n - 22) == 256 && g_ngl == 2048);
+    check("257th set refused", fl26_chain_gsets(sets, n) == -1 && !g_ngset);
+  }
   if (fails) { printf("%d check(s) failed\n", fails); return 1; }
   printf("all checks passed\n");
   return 0;

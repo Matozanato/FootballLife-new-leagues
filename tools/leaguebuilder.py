@@ -3459,7 +3459,7 @@ def prev_swaps(prev):
 
 
 # GitHub #98: groups of one division. fl26chain.c takes at most this many sets, leagues a side
-MAX_GSETS, MAX_GSIDE = 64, 96   # lab 20/11/2026: 32 -> 96 (fl26chain MAX_GSIDE), the Argentine Regional's 70 zones
+MAX_GSETS, MAX_GSIDE = 256, 96   # lab 20/11/2026: 32 -> 96 (fl26chain MAX_GSIDE), the Argentine Regional's 70 zones
 
 
 def below_of(out, rid):

@@ -117,3 +117,6 @@ Arrancar con FL 2027 start.exe y crear una Copa nueva. Ver la prueba UEFA en
 Para AFC, A–D representan Oeste (1039), E–H Este (2063). Comprobar dos mensajes
 de 64 fixtures en sider.log. Desplazamiento, transición a octavos y renovación
 en Liga Máster requieren comprobación en partida.
+
+Para la ampliación global del 13/12, aplicar al final los dos paquetes de
+[FL27 Mundo ×2](research/fl27-mundo-x2.md#ampliación-global-instalada-en-disco).
