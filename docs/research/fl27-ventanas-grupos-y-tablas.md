@@ -237,3 +237,24 @@ Verificar en el juego: `ACLE layouts armed: draw`, `ACLE layout ...: 16`,
 `ACLE: 2 boxes for 32 clubs` y `native rows rendered=32/32`. Revisar el
 marcador, selección 8→9 y 16, sustitución, regreso y entrada en otra copa.
 La sonda fl27_probe_group_views mide el camino original sin el AP2 privado.
+
+## Tablas largas en Información: AFC 16+16 con desplazamiento (13/12, 17:13)
+
+La tabla con desplazamiento (`UEFA10`, 0xaf4e20) estaba apagada en FL27 porque el
+inicializador de la vtable (`2684408` +0xd8) ya no es `aeda10` sino el del parche
+(`7ff82c46a150`). `u10_install` acepta ahora el puntero real de la vtable en lugar
+de compararlo con el RVA fijo; `u10_native_init` es ese puntero.
+
+AFC comparte el controlador: con comp 8 y las tablas 1039/2063 de 16 filas,
+`acle_ci_zones` inserta dos entradas tras `standings` («Fase de grupos - Zona Oeste»
+y «... Este», textos `0x3a2ffea/eb`), guarda 1039/2063 en `g_ci_reg` y
+`u10_factory` construye la tabla con la vtable de 16 filas y cabecera «Zona Oeste/Este».
+El desplazamiento vertical es el nativo de la tabla; desaparecen las páginas de 8.
+
+Verificado offline: test_cupmode, test_fl27_acle_loader, test_season_sum y arranque
+con `UEFA10 install=0 selection-offset=5194e75c` y `scrolling standings available=1`.
+Respaldo D:/FL27-backups/standings-1797200006229. Pendiente de prueba visual en Copa y LM.
+
+El sorteo de Conference (36 en un grupo) usa el camino nativo de 9 cajas de cuatro
+(4-4-1); un solo panel de 36 filas no cabe en el área de dibujo. Si la pantalla
+sigue sin dibujar, hay que localizar sus llamadas de dibujo, no el recurso.

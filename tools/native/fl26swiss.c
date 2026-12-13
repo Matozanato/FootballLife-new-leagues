@@ -17184,6 +17184,8 @@ static uint64_t phkind_core(uint32_t* comp, uint64_t kind, uintptr_t ra)
 #define CQ_R1_TEXT 0x3a2fff7u   /* "Round One" */
 #define CA_PLAY_TEXT 0x3a2fff8u
 #define LC_PHASE_TEXT 0x3a2fff9u
+#define ACLE_WEST_TEXT 0x3a2ffeau
+#define ACLE_EAST_TEXT 0x3a2ffebu
 #define LC_TABLE_TEXT 0x3a2ffecu
 #define LC_MX_TABLE_TEXT 0x3a2ffeeu
 #define LC_RULES_TEXT 0x3a2ffefu
@@ -17204,6 +17206,8 @@ unsigned char* g_tramp_txtget = 0;
 static const char* lpn_text_name(int k);
 const char* txtget_handler(void* table, uint64_t index)
 {
+  if (g_acle && (uint16_t)index==(uint16_t)ACLE_WEST_TEXT) return "Fase de grupos - Zona Oeste";
+  if (g_acle && (uint16_t)index==(uint16_t)ACLE_EAST_TEXT) return "Fase de grupos - Zona Este";
   if (g_ca_pre && (uint16_t)index==(uint16_t)CA_PLAY_TEXT) return "Central American Cup Play-In";
   if (g_lc_enabled && (uint16_t)index==(uint16_t)LC_PHASE_TEXT) return "Leagues Cup Phase One";
   if (g_lc_enabled && (uint16_t)index==(uint16_t)LC_TABLE_TEXT) return "MLS Standings";
@@ -21543,6 +21547,45 @@ static void cq_ci_append(ci_vec_t* v, uint32_t comp)
     regional_ci_append(v,comp,g_cq.pre,CQ_R1_TEXT);
 }
 
+static int lc_scroll_available;
+static uint16_t acle_scroll_pick;
+
+static int acle_full_table(uint16_t reg)
+{
+  unsigned char* t = ((table_fn)(uintptr_t)(g_base + TABLE_RVA))(reg);
+  return t && *(uint32_t*)(t + 0x3c0) == 16;
+}
+
+static int acle_ci_zones(ci_vec_t* v, uint32_t comp)
+{
+  if (!g_acle || comp != 8 || !lc_scroll_available || !g_tramp_cisel || !g_tramp_txtget ||
+      !v || !v->b || v->e <= v->b || v->e - v->b >= 16) return 0;
+  int n = (int)(v->e - v->b), index = -1;
+  for (int i = 0; i < n; i++) {
+    ci_item_t* item = v->b + i;
+    if (item->cap != 15) return 0;
+    if (item->type == 2 && item->size == 9 && !memcmp(item->buf, "standings", 9)) {
+      if (index >= 0 || !item->en) return 0;
+      index = i;
+    }
+  }
+  if (index < 0 || !acle_full_table(1039) || !acle_full_table(2063)) return 0;
+  ci_item_t east = v->b[index];
+  east.text = ACLE_EAST_TEXT;
+  ((cipush_fn)(uintptr_t)(g_base+CIPUSH_RVA))(v, &east);
+  if (v->e - v->b != n+1) return 0;
+  memmove(v->b+index+2, v->b+index+1, (size_t)(n-index-1)*sizeof east);
+  v->b[index].text = ACLE_WEST_TEXT;
+  v->b[index+1] = east;
+  for (int i = 0; i <= n; i++) g_ci_reg[i] = 0xffff;
+  g_ci_reg[index] = 1039;
+  g_ci_reg[index+1] = 2063;
+  g_ci_n = n+1; g_ci_vec = v; g_ci_comp = comp;
+  acle_scroll_pick = 0;
+  logf("ACLE: standings menu West/East 16+16");
+  return 1;
+}
+
 /* The public menu owns only inline strings. Replace its items as a unit. */
 static void lc_ci_append(ci_vec_t* v, uint32_t comp)
 {
@@ -21717,6 +21760,7 @@ uint64_t ci_menu_handler(ci_vec_t* v, uint32_t* comp, uint64_t flag)
     cq_ci_append(v,*comp);
     return r;
   }
+  if (acle_ci_zones(v, *comp)) return r;
   if (v && comp && v->b && v->e > v->b) ci_kn_add(v, *comp);
   /* B219 (antonimus 23.10.): the Libertadores' qualifying item ("Qualifying Round") went grey once
      its phases were played and stayed grey all season. Its F1/F2/F3 are filled by this module,
@@ -22201,6 +22245,7 @@ uint64_t ci_menu2_handler(ci_vec_t* v, uint16_t* reg, uint64_t flag)
   g_km_vec = 0; g_km_n = 0;
   { static int said_e = 0; if (said_e++ < 40) logf("fl26swiss: popup2 entry -- reg %u, vec %p", reg ? (unsigned)*reg : 0u, (void*)v); }
   if (reg && *reg==1 && ic_menu(v)) return r;
+  if (reg && *reg == 15 && acle_ci_zones(v, ci_live_comp(*reg))) return r;
   if (reg && v && v->b && v->e > v->b) ci_kn_add(v, ci_live_comp(*reg));
   return r;
 }
@@ -22318,6 +22363,14 @@ unsigned char* ci_sel_handler(unsigned char* flow)
   g_lc_bracket_open=lc_menu && g_lc_list_factory && g_lc_bracket_hooks &&
                     !strcmp((const char*)e,"tournamentdraw") && lc_bracket_prepare();
   if (lc_menu) logf("Leagues Cup menu transition flow=%s bracket=%d",(const char*)e,g_lc_bracket_open);
+  if (g_acle && g_ci_comp == 8 && !strcmp((const char*)e,"standings")) {
+    unsigned char* ctx = *(unsigned char**)(flow + 0x88);
+    int idx = ctx ? *(int32_t*)(ctx + 0xd8) : -1;
+    uint16_t pick = idx >= 0 && idx < g_ci_n ? g_ci_reg[idx] : 0;
+    acle_scroll_pick = pick == 1039 || pick == 2063 ? pick : 0;
+    logf("ACLE: standings choice index=%d reg=%u", idx, acle_scroll_pick);
+    return e;
+  }
   if (strcmp((const char*)e,lc_menu ? "standings" : "playoff")) {
     if (lc_menu) g_ci_pick=0xffff;
     return e;
@@ -26749,7 +26802,7 @@ typedef uint64_t (*u10_init_fn)(uint64_t,uint64_t,uint64_t,uint64_t);
 static unsigned char* u10_group_tramp;
 static uintptr_t u10_vtable[1+0x250/8];
 static uintptr_t lc_scroll_vtable[1+0x250/8];
-static int lc_scroll_available;
+
 static int32_t u10_selection_offset;
 static owner_fn u10_owner;
 static table_fn u10_table;
@@ -26799,7 +26852,7 @@ static unsigned u10_count(uint64_t self) {
  return b && e>=b && c>=e && e-b<=48*4 && (e-b)%4==0?(unsigned)((e-b)/4):0;
 }
 
-static void lc_scroll_headline(uint64_t self, int side)
+static void scroll_headline(uint64_t self, const char* text)
 {
  void* root=((void* (*)(uint64_t))(uintptr_t)(g_base+0xe3dc90))(self);
  if (!root) return;
@@ -26807,7 +26860,7 @@ static void lc_scroll_headline(uint64_t self, int side)
  void** vtable=*(void***)finder;
  if (!vtable || !vtable[1]) return;
  void* label=((void* (*)(void*,const char*))vtable[1])(finder,"headline");
- if (label) ((void (*)(void*,const char*))(uintptr_t)(g_base+0xe54990))(label,side ? "Liga MX" : "MLS");
+ if (label) ((void (*)(void*,const char*))(uintptr_t)(g_base+0xe54990))(label,text);
 }
 
 static uint8_t lc_scroll_rank_arrows(uint64_t self)
@@ -26873,7 +26926,7 @@ static uint64_t lc_scroll_initialize(uint64_t a,uint64_t b,uint64_t c,uint64_t d
  unsigned count=u10_count(a);
  uint16_t reg=*(uint16_t*)(a+0xa8);
  int side=lc_info_side(reg);
- if ((ok&255) && count==LC_SIDE && side>=0) lc_scroll_headline(a,side);
+ if ((ok&255) && count==LC_SIDE && side>=0) scroll_headline(a,side ? "Liga MX" : "MLS");
  logf("Leagues Cup standings init exit self=%p reg=%u result=%u rows=%u arrows=%u",
       (void*)(uintptr_t)a,reg,(unsigned)(ok&255),count,*(uint8_t*)(a+0xac));
  return ok;
@@ -26881,6 +26934,11 @@ static uint64_t lc_scroll_initialize(uint64_t a,uint64_t b,uint64_t c,uint64_t d
 static uint64_t u10_initialize(uint64_t a,uint64_t b,uint64_t c,uint64_t d) {
  uint64_t ok=u10_native_init(a,b,c,d);
  unsigned reg=*(uint16_t*)(a+0xa8),count=u10_count(a);
+ if (g_acle && (reg==1039 || reg==2063)) {
+   if ((ok&255) && count==16) scroll_headline(a, reg==1039 ? "Zona Oeste" : "Zona Este");
+   logf("ACLE: scrolling standings reg=%u rows=%u result=%u",reg,count,(unsigned)(ok&255));
+   return ok;
+ }
  logf("UEFA10 initialized reg=%u result=%u rows=%u expected=36",reg,(unsigned)(ok&255),count);
  return ok;
 }
@@ -26892,6 +26950,17 @@ static uint64_t u10_factory(uint64_t a,uint64_t b,uint64_t c) {
    comp=*(uint32_t*)(block+u10_selection_offset);
    selected=*(uint16_t*)(block+u10_selection_offset+4);
    row=u10_reg(comp,selected);
+ }
+ uint16_t pick=acle_scroll_pick;
+ acle_scroll_pick=0;
+ if (g_acle && comp==8 && lc_scroll_available && (pick==1039 || pick==2063) && acle_full_table(pick)) {
+   uint64_t self=u10_league(a,b,c);
+   if (self) {
+     *(uint16_t*)(self+0xa8)=pick;
+     *(uintptr_t*)self=(uintptr_t)(u10_vtable+1);
+     logf("ACLE: scrolling standings routed comp=%u reg=%u",comp,pick);
+     return self;
+   }
  }
  if (lc_scroll_available && g_lc_info_groups && g_lc_info_provider && g_lc_enabled && g_lc.mexico &&
      comp!=CI_NO_COMP && comp==ci_live_comp(g_lc.master[0]) && lc_info_refresh()) {
@@ -26933,9 +27002,10 @@ static int u10_decode_offset(unsigned char* compare,unsigned char* load,int32_t*
  static const unsigned char mov[]={0xf2,0x0f,0x10,0x81};
  int32_t x,y;
  /* FL27: SmokePatch's jmp sits on af4ea9 (their own league-phase routing); aed39c is as in FL26 */
- if(g_native_uefa && compare[0]==0xe9 && !memcmp(load,mov,4)) {
+ if(g_native_uefa && !memcmp(load,mov,4) && load[13]==0x8b && load[14]==0x91) {
    memcpy(&y,load+4,4);
-   if(y<0x1000)return 0;
+   memcpy(&x,load+15,4);
+   if(y<0x1000 || (uint32_t)x!=(uint32_t)y+8)return 0;
    *out=y;return 1;
  }
  if(memcmp(compare,cmp,3) || compare[7]!=8 || memcmp(load,mov,4))return 0;
@@ -26946,23 +27016,25 @@ static int u10_decode_offset(unsigned char* compare,unsigned char* load,int32_t*
 static void u10_install(void) {
  static const unsigned char sig[]={0x40,0x57,0x48,0x83,0xec,0x30,0x48,0xc7,0x44,0x24,0x20,0xfe,0xff,0xff,0xff};
  uintptr_t* vt=(uintptr_t*)(uintptr_t)(g_base+0x2684408);
+ uintptr_t init=vt[0xd8/8];
  if(!u10_decode_offset((unsigned char*)(uintptr_t)(g_base+0xaf4ea9),(unsigned char*)(uintptr_t)(g_base+0xaed39c),&u10_selection_offset)
-    || vt[0xd8/8]!=g_base+0xaeda10) {
-   logf("UEFA10 disabled: selection signatures or league initializer differ");return;
+    || !init) {
+   logf("UEFA10 disabled: selection=%x initializer=%llx", (unsigned)u10_selection_offset,
+        (unsigned long long)(init-g_base));return;
  }
  memcpy(u10_vtable,vt-1,sizeof u10_vtable);
  u10_vtable[1+0xd8/8]=(uintptr_t)u10_initialize;
  u10_owner=(owner_fn)(uintptr_t)(g_base+OWNER_RVA);
  u10_table=(table_fn)(uintptr_t)(g_base+TABLE_RVA);
  u10_league=(u10_factory_fn)(uintptr_t)(g_base+0xaed610);
- u10_native_init=(u10_init_fn)(uintptr_t)(g_base+0xaeda10);
+ u10_native_init=(u10_init_fn)init;
  int status=hook_or_chain((unsigned char*)(uintptr_t)(g_base+0xaf4e20),sig,sizeof sig,(void*)u10_factory,&u10_group_tramp);
  if (!status && rk_call_to(g_base,0xe54956,0xe54990)) {
    memcpy(lc_scroll_vtable,vt-1,sizeof lc_scroll_vtable);
    lc_scroll_vtable[1+0xd8/8]=(uintptr_t)lc_scroll_initialize;
    lc_scroll_available=1;
  }
- logf("UEFA10 install=%d selection-offset=%x; exact UEFA 36-team tables only",status,(unsigned)u10_selection_offset);
+ logf("UEFA10 install=%d selection-offset=%x; UEFA 36 / AFC 16",status,(unsigned)u10_selection_offset);
  logf("Leagues Cup scrolling standings available=%d",lc_scroll_available);
 }
 
