@@ -11238,10 +11238,18 @@ static int ic_play(int i,uint32_t* field,uint32_t* winner)
 
 __declspec(dllexport) void fl26_swiss_ic_user_tick(const uint32_t* clubs,uint32_t user)
 {
-  static int busy;
-  if(busy || !g_base || !clubs || !kc_cup_mode() || !get_rec(1)) return;
+  static int busy, said;
+  if(busy || !g_base || !clubs || !kc_cup_mode() || !get_rec(1)) {
+    if(!said && g_base && clubs && kc_cup_mode()) { said=1;
+      logf("fl26swiss: ic tick skipped -- rec 1 %s", get_rec(1) ? "ok" : "missing"); }
+    return;
+  }
   int day=today();
-  if(day<0 || day>83) return;
+  if(day<0 || day>83) {
+    static int said_day=-1;
+    if(said_day!=day) { said_day=day; logf("fl26swiss: ic tick -- day %d outside 0..83", day); }
+    return;
+  }
   busy=1;
   ic_advance(clubs,user,ic_play);
   busy=0;

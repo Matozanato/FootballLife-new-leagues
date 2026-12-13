@@ -1696,6 +1696,10 @@ static void on_teams(unsigned char* session)
   if (r) {
     uint16_t* sl = (uint16_t*)(r + SLOTS_OFF);
     *sl = (uint16_t)(*sl & ~0x7fu);
+    if (g_big_live == 1 && (*(uint32_t*)(r + 0x308) & (1u << 28))) {
+      *(uint32_t*)(r + 0x308) &= ~(1u << 28);
+      logf_("Intercontinental: third place removed (reg 1)");
+    }
   }
   if (g_big_live == 1) {
     int debut=ic_debut(g_big_h,g_big_user);

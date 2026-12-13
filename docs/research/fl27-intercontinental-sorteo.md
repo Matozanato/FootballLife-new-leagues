@@ -33,3 +33,16 @@
 - Quitar la ronda de tercer puesto de la fila de fase antes de tender el bracket.
 - Verificar en Copa nueva: usuario UEFA en la final, cinco cruces, sin tercer puesto,
   avance de día y segunda temporada.
+
+## Correcciones aplicadas (13/12, 17:35)
+
+- **Tercer puesto**: la marca es el bit 28 de `rec+0x308` de la regulación
+  (`docs/research/research-findings.md`). `on_teams` lo quita en la regulación 1
+  en Modo Copa y lo registra como `third place removed (reg 1)`.
+- **Diagnóstico del kcup**: `fl26_swiss_ic_user_tick` ahora registra por qué no
+  crea los cruces (regulación 1 ausente o día fuera de 0..83).
+
+El cuadro nativo (`tournament.bin`, "Tabla del torneo") muestra los seis clubes y
+las cajas de Final/Tercer puesto. Para que las cinco eliminatorias aparezcan hace
+falta que el kcup cree sus rondas al abrir la pantalla; el diagnóstico dirá si el
+tick se salta por el día o por la regulación.
