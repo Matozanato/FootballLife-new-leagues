@@ -209,10 +209,12 @@ function m.init(ctx)
   if not (install and getlog and setslot and setreg and sethead and settrace and setctry and setcup and setname) then
     log("confgroups: off GetProcAddress failed (an old fl26confgroups.dll?)"); return
   end
-  -- No-FIFA and CONIFA only: their rows are selections, one per country.  Clubes No-FIFA keeps the
-  -- country level, so a country with two divisions (Islas Marianas del Norte) gets its "+" row and
-  -- a country of one league is that league's row.
-  local direct_group = { [7] = true, [8] = true }
+  -- The five selection menus are not leagues: their rows are one per competition, with the
+  -- competition's own name and emblem, not a country level that would merge 91 CONIFA
+  -- selections into 6 countries or hide the 12 Classics behind a country that does not exist.
+  -- Oceania (6), No-FIFA (7), CONIFA (8), Classics (12) and WUFA (13); Clubes No-FIFA (11)
+  -- keeps the country level, so a country with two divisions gets its "+" row.
+  local direct_group = { [6] = true, [7] = true, [8] = true, [12] = true, [13] = true }
   local direct_slot = {}
   for _, e in ipairs(line.slots) do
     setslot(e[1], e[2])

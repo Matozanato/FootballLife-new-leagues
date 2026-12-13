@@ -26,20 +26,18 @@ Hay **14 grupos** y los cinco pedidos ya existen como fila de raíz:
 Otros grupos: CONMEBOL 532, CONCACAF 160, AFC 260, CAF 284, OFC 65, Regionales 14,
 Sub 852, Clubes No-FIFA 52. Total 3.014 slots; 2.879 con país y 248 regiones.
 
-## Qué falta para que sean «igual que Europa»
+## Cómo quedan «igual que Europa» (hecho)
 
-- **Classics** tiene 12 slots y **ningún país**: sus 12 filas salen directamente, una por
-  competición. Es el único de los cinco sin nivel de país.
-- **CONIFA** tiene 91 slots pero solo **6 ids de país**: al abrir el grupo se ven 6 filas y
-  dentro de cada una se mezclan competiciones de selecciones distintas. Lo mismo, en menor
-  medida, en No-FIFA (31/24) y WUFA (4/3).
-- La causa es que la fila intermedia se agrupa por `country` (id de Country.bin), no por
-  competición. Para que cada selección o clásico tenga su propia fila hacen falta ids de país
-  distintos (Country.bin y bandera) o un modo «una fila por slot» por grupo.
+El cargador `fl26confgroups.lua` ya tenía un modo directo para No-FIFA y CONIFA: pone el país del
+slot a -1 y la fila es la competición, con su nombre y su emblema. Se extendió a los cinco:
+Oceania (6), No-FIFA (7), CONIFA (8), Classics (12) y WUFA (13). Cada uno lista **una fila por
+competición**, sin una fila de país intermedia que mezclaría 91 selecciones CONIFA en 6 países o
+escondería los 12 clásicos tras un país inexistente.
 
-No es un problema de capacidad: el tope real de slots de Select Team es **4.096** (la región
-fija de 0x5a25e bytes da 17 por slot; 6.400 no cabe sin moverla). Hoy hay 3.014 usados y el
-máximo instalado es 3.200: quedan 186 libres; con 4.096 quedarían 1.082.
+- Oceania: 11 filas. No-FIFA: 31. CONIFA: 91. WUFA: 4. Classics: 12. Total 149.
+- Clubes No-FIFA (11) conserva el nivel de país: un país con dos divisiones necesita su fila «+».
+- Selecciones Sub (10) conserva continente → país → Sub.
+- El modo es reversible: basta quitar el grupo de `direct_group` en el cargador.
 
 ## Orden de la raíz (cambiado)
 
