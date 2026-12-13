@@ -135,7 +135,7 @@ static void inspect_draw(void* s) {
 static void* mock_root(void* s) { return s; }
 static void* child(void* s,uint64_t k) { return k<10?s:NULL; }
 static int submitted,offset;
-static unsigned char data[2][48*40];
+static unsigned char data[2][96*40];
 static uint64_t inspect_table(void* ptr) {
   unsigned char* s=ptr;
   unsigned g=*(unsigned*)(s+0x90);
@@ -156,22 +156,24 @@ static int g_paging,g_stand_said;
     code += section(swiss, "uint64_t stand_handler(", "/* ---- the current phase")
     code += r"""
 int main(void) {
-  int sizes[]={4,5,16,32,36,48};
+  int sizes[]={4,5,16,32,36,48,64,96};
   uint32_t ids[48];
   for(int i=0;i<48;i++) ids[i]=i+1;
-  for(int z=0;z<6;z++) {
+  for(int z=0;z<8;z++) {
     int n=sizes[z];
     _Alignas(8) unsigned char s[0x120]={0};
-    uint16_t id=1027;
-    page_t page={&id,&id+1,&id+1};
-    view_t view={.id=id,.b=ids,.e=ids+n,.cap=ids+n};
-    *(span_t*)(s+0x90)=(span_t){&view,&view+1,&view+1};
-    *(span_t*)(s+0xa8)=(span_t){&page,&page+1,&page+1};
-    *(int*)(s+0xc4)=2;
-    league_redraw(s);
-    assert(total==n && ((span_t*)(s+0x90))->b==&view && ((span_t*)(s+0xa8))->b==&page);
-    g_cups[0].groups=1; g_nnat[0]=n;
-    printf("n=%d boxes=%d last=%d screen_shape=%d",n,boxes,last,acle_shape(0));
+    if(n<=48) {
+      uint16_t id=1027;
+      page_t page={&id,&id+1,&id+1};
+      view_t view={.id=id,.b=ids,.e=ids+n,.cap=ids+n};
+      *(span_t*)(s+0x90)=(span_t){&view,&view+1,&view+1};
+      *(span_t*)(s+0xa8)=(span_t){&page,&page+1,&page+1};
+      *(int*)(s+0xc4)=2;
+      league_redraw(s);
+      assert(total==n && ((span_t*)(s+0x90))->b==&view && ((span_t*)(s+0xa8))->b==&page);
+      g_cups[0].groups=1; g_nnat[0]=n;
+      printf("n=%d boxes=%d last=%d screen_shape=%d",n,boxes,last,acle_shape(0));
+    } else printf("n=%d standings only",n);
     for(int groups=1;groups<=2;groups++) {
       span_t v[2];
       memset(s,0,sizeof s);
@@ -184,18 +186,25 @@ int main(void) {
       printf(" table%d=",groups);
       int count=0;
       for(unsigned p=0;p<*(unsigned*)(s+0x94);p++) {
-        assert(p<16);
+        assert(p<24);
         *(unsigned*)(s+0x90)=p;
         stand_handler(s);
         assert(*(span_t**)(s+0xa0)==v && *(span_t**)(s+0xa8)==v+groups);
-        assert(offset==(groups==1?count:p*n));
-        assert(submitted>0 && submitted<=10 && offset+submitted<=groups*n);
+        assert(offset==count && *(unsigned*)(s+0x90)==p);
+        assert(submitted>0 && submitted<=8 && offset+submitted<=groups*n);
         count+=submitted;
         printf("%s%d",p?"+":"",submitted);
         for(int k=0;k<groups;k++) assert(v[k].e==data[k]+n*40);
       }
       assert(count>0);
-      if(groups==1) assert(count==n);
+      assert(count==groups*n);
+      for(int p=*(unsigned*)(s+0x94)-1;p>=0;p--) {
+        *(unsigned*)(s+0x90)=p;
+        stand_handler(s);
+        count-=submitted;
+        assert(offset==count && *(unsigned*)(s+0x90)==p);
+      }
+      assert(!count);
     }
     puts("");
   }

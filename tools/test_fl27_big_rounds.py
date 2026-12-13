@@ -56,11 +56,12 @@ static unsigned kc_clubs(int r,uint32_t* a,unsigned n) {
 }
 static void kc_make(int r,uint32_t* a,unsigned n,uint32_t* other,unsigned m) {
   assert(!count[r] && r==decided+1);
-  assert(n==(r==1 ? (size==92?56:128) : 128u>>(r-1)));
-  if(r==1) assert(has_club(a,n,user));
+  int first=size<=64?2:1;
+  assert(n==(r==first ? (2*size-(size<=64?64:128)) : 128u>>(r-1)));
+  if(r==first) assert(has_club(a,n,user));
   for(unsigned i=0;i<n;i++) {
     assert(a[i] && a[i]<=size && !has_club(a,i,a[i]));
-    if(r>1 && (r>2 || has_club(field[1],count[1],a[i]))) {
+    if(r>first && (r>first+1 || has_club(field[first],count[first],a[i]))) {
       unsigned j=0;
       while(j<count[r-1] && field[r-1][j]!=a[i]) j+=2;
       assert(j<count[r-1]);
@@ -76,12 +77,13 @@ static void kc_make(int r,uint32_t* a,unsigned n,uint32_t* other,unsigned m) {
     code += section("static void kcup_cup_rounds(int year)\n{", "\n}") + "\n}\n"
     code += r"""
 int main(void) {
-  for(size=92;size<=128;size+=36) {
-    g_kc.reg=size==92?272:31;
+  for(size=49;size<=128;size++) {
+    if(size>96 && size!=128) continue;
+    g_kc.reg=size==128?31:272;
     for(user=1;user<=size;user++) {
       memset(count,0,sizeof count);
       memset(g_kc.year_made,0,sizeof g_kc.year_made);
-      total=0;decided=0;
+      total=0;decided=size<=64;
       for(day=0;day<=111;day++) {
         kcup_cup_rounds(2027);
         kcup_cup_rounds(2027);
@@ -92,7 +94,7 @@ int main(void) {
       }
       assert(total==size-1 && decided==7 && count[7]==2);
     }
-    printf("%u users: 7 rounds, %u ties, no eliminated club returns\n",size,total);
+    printf("%u users: %u rounds, %u ties, no eliminated club returns\n",size,size<=64?6:7,total);
   }
 }
 """

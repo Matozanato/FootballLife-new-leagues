@@ -11447,26 +11447,25 @@ static unsigned kc_lower(uint32_t* out)
   return n;
 }
 
-/* Cup mode with a big cup (65..128 clubs: the Carabao's 92). The round records hold four kinds of
-   sixteen ties, so a round of 128 is the widest shape: n clubs enter round 1, the 2n-128 lowest play
-   it and the 128-n byes wait for round 2, which is then the 64-club round; the winners go on. The
-   field is the cup's own list (fl26cupbig.txt) and the user's club always plays round 1. */
+/* Cup mode: start in the 64- or 128-club bracket. The user's club plays the opening round. */
 static void kcup_cup_rounds(int year)
 {
   uint32_t all[STC_MAXCL];
   unsigned n = kc_league(0xffff,all,STC_MAXCL);
-  if (n != (g_kc.reg==31 ? 128u : 92u)) {
+  if (g_kc.reg==31 ? n!=128 : (n<49 || n>96)) {
     static int said;
-    if (!said++) logf("fl26swiss: kcup -- Cup mode: %u club(s) in the cup; the round of 128 takes 65..128", n);
+    if (!said++) logf("fl26swiss: kcup -- Cup mode: %u club(s) in the cup; expected 49..96 or Brasil 128", n);
     return;
   }
-  for (int r = 1; r < KC_ROUNDS; r++) {
+  int first = n <= 64 ? 2 : 1;
+  unsigned bracket = 128u >> (first - 1);
+  for (int r = first; r < KC_ROUNDS; r++) {
     if (g_kc.year_made[r] == year || !kc_window(r)) continue;
     if (kc_ties(r) > 0) { g_kc.year_made[r] = year; continue; }
     uint32_t cl[STC_MAXCL], w[STC_MAXCL], part[STC_MAXCL];
     unsigned cnt = 0, nw = 0;
-    if (r == 1) {
-      unsigned p = 2 * n - 128;
+    if (r == first) {
+      unsigned p = 2 * n - bracket;
       stc_shuffle(all, n);
       unsigned char* o_ = (unsigned char*)((owner_fn)(uintptr_t)(g_base + OWNER_RVA))();
       unsigned char* blk_ = o_ ? *(unsigned char**)(o_ + 0x48) : 0;
@@ -11475,21 +11474,21 @@ static void kcup_cup_rounds(int year)
         for (unsigned i = p - 1; i < n; i++)
           if (same_club(all[i], user)) { all[i] = all[p - 1]; all[p - 1] = user; break; }
       for (unsigned i = 0; i < p; i++) cl[cnt++] = all[i];
-      logf("fl26swiss: kcup -- Cup mode day %d: round 1, %u of %u club(s) play, %u bye(s)", today(), cnt, n,
+      logf("fl26swiss: kcup -- Cup mode day %d: round %d, %u of %u club(s) play, %u bye(s)", today(), r, cnt, n,
            n - cnt);
     } else {
-      unsigned expected=r==2 ? n-64 : 128u>>(r-1);
+      unsigned expected=r==first+1 ? n-bracket/2 : 128u>>(r-1);
       if (!kc_winners(r - 1, w, &nw) || nw!=expected) continue;
       for (unsigned i = 0; i < nw; i++) cl[cnt++] = w[i];
-      if (r == 2) {
-        unsigned np = kc_clubs(1, part, 0);
+      if (r == first+1) {
+        unsigned np = kc_clubs(first, part, 0);
         for (unsigned i = 0; i < n && cnt < STC_MAXCL; i++)
           if (!has_club(part, np, all[i])) cl[cnt++] = all[i];
-        logf("fl26swiss: kcup -- Cup mode day %d: round 2, %u winner(s) and %u bye(s)", today(), nw, cnt - nw);
+        logf("fl26swiss: kcup -- Cup mode day %d: round %d, %u winner(s) and %u bye(s)", today(), r, nw, cnt - nw);
       } else
         logf("fl26swiss: kcup -- Cup mode day %d: %s, %u club(s)", today(), KC_NAME[r], cnt);
     }
-    if (cnt != (r==1 ? 2*n-128 : 128u>>(r-1))) {
+    if (cnt != (r==first ? 2*n-bracket : 128u>>(r-1))) {
       logf("fl26swiss: kcup -- Cup mode: %s has %u clubs; not made", KC_NAME[r], cnt);
       g_kc.year_made[r] = year;
       continue;
@@ -16517,9 +16516,8 @@ __declspec(dllexport) void fl26_swiss_uecl(const uint32_t* clubs, int n)
 /* The standings screen for a group (Competition Info -> Group stage) is laid out with a fixed
  * number of row widgets -- ten -- and its filler 0x140af72b0 asks for row i with 0x140e5a790 and
  * dereferences the answer unchecked.  A league phase of 36 in one group makes it ask for row 10,
- * get null and die (0x140af7519, 2026-09-24).  Until the full table has a screen of its own, the
- * wrapper shows as many rows as the layout has: it cuts the group's row vector to the widget count
- * for the duration of the call and puts the end pointer back afterwards. */
+ * get null and die (0x140af7519, 2026-09-24).  L1/R1 steps through pages; the filler sees the real zone index
+ * and only the visible rows of that zone. */
 #define STAND_RVA  0xaf72b0
 #define UIROOT_RVA 0xe3dc90
 #define UICHILD_RVA 0xe5a790
@@ -16566,48 +16564,42 @@ uint64_t stand_handler(void* self)
   size_t ngroups = vb ? (size_t)(ve - vb) / 24 : 0;
   if (!vb || nw == 0 || ngroups == 0) return ((stand_fn)(uintptr_t)g_tramp_stand)(self);
 
-  /* One group longer than the screen -- the league phase: page it.  The screen already pages
-     groups with L1/R1 (0x140af6ac0 / 0x140af6b40 step +0x90 modulo +0x94 and call this again),
-     so the group count at +0x94 becomes the page count, and for the call the group vector is
-     swapped for one whose entries are slices of the single table.  A row carries its own rank,
-     so page 2 still says 10, 11, ...  The header says "League Phase" (gname_handler). */
-  unsigned char** one = (unsigned char**)vb;
-  size_t rows = (size_t)(one[1] - one[0]) / 40;
-  /* B503 (jeremy1979_, 19.11.2026): the list has 10 children but shows 8 rows. With pages of 9 the
-     9th row of each page (places 9, 18, 27) was under the footer and nobody saw it -- also on our
-     own k_b16_uel_page.png of 15.11.  A page holds 8: 36 rows are 5 pages of 8, 8, 8, 8, 4. */
   unsigned vis = nw > 2 ? nw - 2 : nw;
-  if (ngroups == 1 && rows > vis) {
-    unsigned pages = (unsigned)((rows + vis - 1) / vis);
-    if (pages > 8) pages = 8;
-    size_t per = (rows + pages - 1) / pages;
-    *(uint32_t*)(s + 0x94) = pages;
-    if (g >= pages) { g = 0; *(uint32_t*)(s + 0x90) = 0; }
-    static unsigned char* fake[8][3];
-    for (unsigned i = 0; i < pages; i++) {
-      size_t a = i * per, z = a + per; if (z > rows) z = rows; if (a > rows) a = rows;
-      fake[i][0] = one[0] + a * 40; fake[i][1] = one[0] + z * 40; fake[i][2] = fake[i][1];
+  unsigned pages = 0, zone = 0, first = 0;
+  for (unsigned i = 0; i < ngroups; i++) {
+    unsigned char** rows = (unsigned char**)(vb + i * 24);
+    size_t count = rows[0] ? (size_t)(rows[1] - rows[0]) / 40 : 0;
+    unsigned span = count ? (unsigned)((count + vis - 1) / vis) : 1;
+    if (g >= pages && g - pages < span) {
+      zone = i;
+      first = (g - pages) * vis;
     }
-    *(unsigned char**)(s + 0xa0) = (unsigned char*)fake; *(unsigned char**)(s + 0xa8) = (unsigned char*)(fake + pages);
-    g_paging = 1;
-    uint64_t r = ((stand_fn)(uintptr_t)g_tramp_stand)(self);
-    g_paging = 0;
-    *(unsigned char**)(s + 0xa0) = vb; *(unsigned char**)(s + 0xa8) = ve;
-    if (!g_stand_said) { g_stand_said = 1;
-      logf("fl26swiss: standings screen has %u rows (%u shown) for a table of %u -- %u pages of %u (L1/R1)",
-           nw, vis, (unsigned)rows, pages, (unsigned)per); }
-    return r;
+    pages += span;
   }
+  if (g >= pages) g = 0;
+  *(uint32_t*)(s + 0x90) = g;
+  *(uint32_t*)(s + 0x94) = pages;
+  if (pages == ngroups) return ((stand_fn)(uintptr_t)g_tramp_stand)(self);
 
-  /* anything else too long for the screen: show what fits instead of crashing */
-  if (g >= ngroups) return ((stand_fn)(uintptr_t)g_tramp_stand)(self);
-  unsigned char** inner = (unsigned char**)(vb + (size_t)g * 24);
-  rows = (size_t)(inner[1] - inner[0]) / 40;
-  if (rows <= nw) return ((stand_fn)(uintptr_t)g_tramp_stand)(self);
-  unsigned char* keep = inner[1];
-  inner[1] = inner[0] + (size_t)nw * 40;
+  unsigned char** inner = (unsigned char**)(vb + zone * 24);
+  unsigned char* begin = inner[0];
+  unsigned char* end = inner[1];
+  if (begin) {
+    inner[0] = begin + first * 40;
+    if (end - inner[0] > vis * 40) inner[1] = inner[0] + vis * 40;
+  }
+  *(uint32_t*)(s + 0x90) = zone;
+  int previous = g_paging;
+  g_paging = ngroups == 1;
   uint64_t r = ((stand_fn)(uintptr_t)g_tramp_stand)(self);
-  inner[1] = keep;
+  g_paging = previous;
+  inner[0] = begin;
+  inner[1] = end;
+  *(uint32_t*)(s + 0x90) = g;
+  if (!g_stand_said) {
+    g_stand_said = 1;
+    logf("fl26swiss: standings %u zones, %u rows visible, %u pages (L1/R1)", (unsigned)ngroups, vis, pages);
+  }
   return r;
 }
 

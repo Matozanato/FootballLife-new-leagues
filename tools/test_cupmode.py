@@ -351,8 +351,13 @@ def assign_final(reg=7, slots=2, mode=7, picks=(rival, elbasani), user=elbasani)
     struct.pack_into("<I", world, setup_offset + 0x8C, user)
     struct.pack_into("<H", world, setup_offset + 0x120, reg)
     struct.pack_into("<%dI" % len(picks), world, setup_offset + 0x124, *picks)
+    guard = bytes((i * 13 + 17) % 256 for i in range(0xC4))
+    if reg in (31, 272):
+        record[0x230:0x2F4] = guard
     submitted.clear()
     ctypes.CFUNCTYPE(None, ctypes.c_void_p)(base + 0x126BE60)(ctypes.addressof(session))
+    if reg in (31, 272):
+        assert record.raw[0x230:0x2F4] == guard
     if mode == 7 and reg in (31, 272) and submitted:
         put(0x126F006, bytes.fromhex("5dc3"))
         ctypes.CFUNCTYPE(None, ctypes.c_void_p)(base + 0x126F000)(
@@ -584,16 +589,36 @@ print("BetPlay: 36 and 8 clubs from empty type 1 rows OK")
 if test_kcup:
     slots, clubs, handles = assign_final(272, 0, picks=(), user=elbasani)
     assert (
-        slots == 0xC05C and len(clubs) == 92 and len({x >> 14 for x in clubs}) == 92
+        slots == 0xC030 and len(clubs) == 92 and len({x >> 14 for x in clubs}) == 92
     ), (slots, len(clubs))
     assert clubs[0] >> 14 == elbasani >> 14 and handles[0] & 0x3FFF == 12
     print("Carabao: ASSIGN 92 clubs from empty type 1 OK")
     slots, field, handles = assign_final(31, 0, picks=(), user=elbasani)
-    assert slots == 0xC040 and len(field) == 128, (slots, len(field))
+    assert slots == 0xC030 and len(field) == 128, (slots, len(field))
     assert [x >> 14 for x in field] == [elbasani >> 14] + list(range(101, 228))
     assert handles[0] & 0x3FFF == 12
     assert assign_final(31, 0, mode=9, picks=(), user=elbasani)[1] == []
-    print("Brasil: 128 distinct registrations, only 64 native slots, LM untouched")
+    print("Brasil: 128 distinct registrations, 96 in ASSIGN and 32 extra, LM untouched")
+    big_file = tmp / "fl26cupbig.txt"
+    old_big = big_file.read_text()
+    reload_big = mod.fl26_cupmode_big_list_at
+    reload_big.argtypes = [ctypes.c_char_p, U, ctypes.c_void_p, ctypes.c_void_p,
+                           ctypes.c_int, ctypes.c_void_p, ctypes.c_int, U, U]
+    for limit in (48, 49, 64, 65, 96, 97):
+        big_file.write_text(f"capacity 272 {limit}\n" +
+                            "big 272 17 " + " ".join(map(str, range(1, 98))) + "\n")
+        reload_big((str(tmp) + "\\").encode(), 272, (U * 1)(), (ctypes.c_ushort * 1)(),
+                   1, None, 0, 0xFFFFFFFF, 0xFFFFFFFF)
+        slots, field, _ = assign_final(272, 0, picks=(), user=elbasani)
+        if limit in (48, 97):
+            assert not field
+        else:
+            assert slots == 0xC030 and len(field) == limit
+            assert [x >> 14 for x in field] == [elbasani >> 14] + list(range(1, limit))
+    big_file.write_text(old_big)
+    reload_big((str(tmp) + "\\").encode(), 272, (U * 1)(), (ctypes.c_ushort * 1)(),
+               1, None, 0, 0xFFFFFFFF, 0xFFFFFFFF)
+    print("Wide: 49/64/65/96 registered, 48/97 refused, adjacent data intact")
 six = [i << 14 for i in (77109, 73255, 1349, 1248, 1265, 114)]
 assert assign_final(1, 6, picks=six[::-1], user=six[4])[:2] == (0xC006, six)
 mod.fl26_cupmode_ic_place.restype = ctypes.c_int

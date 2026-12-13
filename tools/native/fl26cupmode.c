@@ -537,16 +537,15 @@ static int acle_config(void)
 
 /* The order the screen shows is the one registered: it is made once per field and kept, so a
    redraw (the cursor moving over the boxes) neither re-sorts nor changes what the user saw. */
+static uint32_t g_preview_pool[ACLE_MAX], g_preview_user;
+static int g_preview_config, g_preview_count, g_preview_groups;
+
 static int acle_field_changed(int config)
 {
-  if (!g_acle_visible) return 1;
   const uint32_t* pool = g_nnat[config] ? g_nat[config] : g_held[config];
-  for (int i = 0; i < g_acle_count; i++) {
-    int found = 0;
-    for (int j = 0; j < g_acle_count && !found; j++) found = (g_acle_preview[j] >> 14) == (pool[i] >> 14);
-    if (!found) return 1;
-  }
-  return 0;
+  return !g_acle_visible || config != g_preview_config || g_acle_count != g_preview_count ||
+         g_acle_groups != g_preview_groups || g_preview_user != cup_user() ||
+         memcmp(pool, g_preview_pool, (size_t)g_acle_count * sizeof *pool);
 }
 
 static void acle_field(uint32_t* draw, const uint32_t* field, uint32_t user)
@@ -577,6 +576,11 @@ static void acle_preview(int config)
 {
   uint32_t user = cup_user();
   const uint32_t* pool = g_nnat[config] ? g_nat[config] : g_held[config];
+  g_preview_config = config;
+  g_preview_count = g_acle_count;
+  g_preview_groups = g_acle_groups;
+  g_preview_user = user;
+  memcpy(g_preview_pool, pool, (size_t)g_acle_count * sizeof *pool);
   acle_field(g_acle_preview, pool, user);
   if (g_acle_count == 32 && g_acle_groups == 2) acle_draw(g_acle_preview, GetTickCount());
   else acle_shuffle(g_acle_preview, GetTickCount());
@@ -1008,7 +1012,8 @@ __declspec(dllexport) int fl26_cupmode_ko_fill(uint32_t* out, const uint32_t* ro
  * takes one with fl26_swiss_kcup_cupmode(reg). Its clubs come from fl26cupbig.txt
  * (tools/fl27_cupmode_big.py), league by league, `big <cup reg> <league reg> <team id> ...`, the top
  * division first. At the start of the season the cup's regulation gets the user's club, the picked ones
- * and then the list's, up to 102 (the regulation's room, +0x170 .. +0x308), each id << 14 | its place:
+ * and then the list's. ASSIGN uses an extended 96-place buffer for its indexed writes.
+ * The second list at +0x234 and the field at +0x230 belong to the game.
  * START makes a team record for each. Once START has copied them to the season's team table (its call of
  * 0x141269090: at 0x14126f770 on one path, the one Cup mode takes, and at 0x14126f976 on the other, both
  * with rcx = the session), the regulation keeps its record but no slot, so the game's builder makes
@@ -1021,17 +1026,22 @@ __declspec(dllexport) int fl26_cupmode_ko_fill(uint32_t* out, const uint32_t* ro
 #define TLIST_FN    0x1269090u
 #define TEAM_REC_FN 0x14bca80u
 #define USERS_OFF   0x8cu
-typedef struct { unsigned reg; int nlg; uint16_t lg[BIG_LG]; int n[BIG_LG]; uint32_t id[BIG_LG][BIG_MAX]; } big_t;
+typedef struct { unsigned reg; int capacity, nlg; uint16_t lg[BIG_LG]; int n[BIG_LG]; uint32_t id[BIG_LG][BIG_MAX]; } big_t;
 static big_t g_big[BIG_CUPS];
 static int g_nbig;
 static int g_ic_ready;
 static unsigned g_big_live;              /* the big cup this Cup mode season holds, else 0 */
 #define BIG_FIELD 128
-static int g_register_extra, g_extra_ok;
-static unsigned big_slots(void) { return g_big_pending==31 ? 64 : 92; }
+#define WIDE_SLOTS (2 * TEAM_MAX)
+static int g_register_extra, g_extra_ok, g_wide_ready;
+static unsigned g_wide_written;
+static unsigned char* g_wide_owner;
+static _Alignas(8) unsigned char g_wide_record[REC_SZ];
+_Static_assert(TEAMS_OFF + WIDE_SLOTS * sizeof(uint32_t) <= SLOTS_OFF, "extended list size");
 static uint32_t g_big_h[BIG_FIELD];        /* its clubs: full handles */
 static uint16_t g_big_lg[BIG_FIELD];       /* the league line of each (0: a club of no line) */
 static int g_big_n;
+static unsigned big_slots(void) { return g_big_n > WIDE_SLOTS ? WIDE_SLOTS : (unsigned)g_big_n; }
 static uint32_t g_big_user;                /* the user's club, first in the list, else 0 */
 
 static void read_cupbig(void)
@@ -1045,7 +1055,9 @@ static void read_cupbig(void)
   while (fgets(line, sizeof line, f)) {
     unsigned cup, lg;
     int used = 0;
-    if (sscanf(line, " big %u %u %n", &cup, &lg, &used) < 2 || !used || !cup || !lg || cup > 0xfffe || lg > 0xfffe) continue;
+    int capacity = sscanf(line, " capacity %u %u", &cup, &lg) == 2;
+    if (!capacity && (sscanf(line, " big %u %u %n", &cup, &lg, &used) < 2 || !used)) continue;
+    if (!cup || cup > 0xfffe || (!capacity && (!lg || lg > 0xfffe))) continue;
     big_t* b = NULL;
     for (int i = 0; i < g_nbig; i++) if (g_big[i].reg == cup) b = &g_big[i];
     if (!b) {
@@ -1053,6 +1065,10 @@ static void read_cupbig(void)
       b = &g_big[g_nbig++];
       memset(b, 0, sizeof *b);
       b->reg = cup;
+    }
+    if (capacity) {
+      b->capacity = lg > TEAM_MAX && lg <= WIDE_SLOTS && cup != 31 ? (int)lg : -1;
+      continue;
     }
     if (b->nlg == BIG_LG) continue;
     int l = b->nlg++;
@@ -1201,7 +1217,7 @@ static uint32_t* bracket_pick(unsigned char* setup, uint32_t* out, const uint16_
 
 /* ASSIGN's own picker call (0x14126bf9e): the loop that registers each club asks 0x140adf660 for
    slot k, and that reader stops at 48. A cup of more than 48 clubs is served from the list
-   big_fill dealt, so the loop registers all 92 or 128. */
+   big_fill dealt, with up to 96 indexed entries; Brazil adds the last 32 separately. */
 static uint32_t* assign_pick(unsigned char* setup, uint32_t* out, const uint16_t* reg, const unsigned* pos)
 {
   typedef uint32_t* (*pick_fn)(unsigned char*, uint32_t*, const uint16_t*, const unsigned*);
@@ -1214,10 +1230,10 @@ static void* register_club(void* session,uint32_t* result,uint32_t* team,unsigne
 {
   register_club_fn add=(register_club_fn)(g_base+0x1266490u);
   void* ret=add(session,result,team,flags,empty);
-  if (g_big_pending!=31 || g_big_n!=BIG_FIELD || g_extra_ok || *team!=g_big_h[63] || !cup_mode()) return ret;
+  if (g_big_pending!=31 || g_big_n!=BIG_FIELD || g_extra_ok || *team!=g_big_h[WIDE_SLOTS-1] || !cup_mode()) return ret;
   uintptr_t owner=*(uintptr_t*)(g_base+OWNER_RVA);
   void* block=owner ? *(void**)(owner+0x48) : NULL;
-  for (int k=64;k<BIG_FIELD;k++) {
+  for (int k=WIDE_SLOTS;k<BIG_FIELD;k++) {
     unsigned char zero=0;
     uint32_t club=g_big_h[k], handle=0;
     add(session,&handle,&club,&zero,empty);
@@ -1230,6 +1246,29 @@ static void* register_club(void* session,uint32_t* result,uint32_t* team,unsigne
   }
   g_extra_ok=1;
   return ret;
+}
+
+typedef void (*assign_store_fn)(unsigned char*, unsigned, uint32_t);
+
+static void assign_store(unsigned char* reg, unsigned index, uint32_t handle)
+{
+  assign_store_fn store=(assign_store_fn)(g_base+0x14ca040u);
+  if (!g_big_pending || reg!=g_wide_owner || *(uint16_t*)reg!=g_big_pending || !cup_mode()) {
+    store(reg,index,handle);
+    return;
+  }
+  unsigned limit=big_slots();
+  uint16_t* slots=(uint16_t*)(reg+SLOTS_OFF);
+  if (index!=g_wide_written || index>=limit || (handle>>14)!=(g_big_h[index]>>14)) {
+    *slots=(*slots & ~0x7fu) | TEAM_MAX;
+    g_wide_written=0;
+    return;
+  }
+  store(g_wide_record,index,handle);
+  if (index<TEAM_MAX) store(reg,index,handle);
+  g_wide_written++;
+  if (g_wide_written==TEAM_MAX) *slots=(*slots & ~0x7fu) | limit;
+  if (g_wide_written==limit) *slots=(*slots & ~0x7fu) | TEAM_MAX;
 }
 
 static int put_assign_pick(void* target)
@@ -1250,9 +1289,9 @@ static int put_assign_pick(void* target)
 static void reset_draw_slots(unsigned char* reg, unsigned count)
 {
   unsigned id=*(uint16_t*)reg;
-  if (!count && id && id==g_big_pending && g_big_n>=65 && g_big_n<=BIG_FIELD && cup_mode()) {
+  if (!count && id && id==g_big_pending && g_big_n>TEAM_MAX && g_big_n<=BIG_FIELD && cup_mode()) {
     *(uint32_t*)(reg+0x84)=3;
-    count=big_slots();
+    count=TEAM_MAX;
   }
   unsigned co=(id>=530 && id<=539)?finalist_count(id):co_count(id);
   if (!count && co && cup_mode() && prepare_finalists(*(uint16_t*)reg,co)) {
@@ -1317,11 +1356,16 @@ static int big_fill(unsigned char* session, const cup_t* c, int i, uint32_t empt
   if (row) for (int k = 0; k < TEAM_MAX; k++) picked[np++] = *(uint32_t*)(row + 4 + 4 * k);
   else for (int k = 0; k < g_nheld[i] && k < TEAM_MAX; k++) picked[np++] = g_held[i][k];
   uint32_t user = cup_user();
-  int limit=c->master==31 ? BIG_FIELD : 92;
-  if (c->master==31 && !g_register_extra) return 0;
+  int limit=c->master==31 ? BIG_FIELD : b->capacity ? b->capacity : 92;
+  if (!g_wide_ready || b->capacity<0 || (limit>WIDE_SLOTS && !g_register_extra)) return 0;
   int n = big_list(g_big_h, g_big_lg, limit, b, picked, np, empty, user);
   if (n!=limit) return 0;
-  unsigned slots=c->master==31 ? 64 : (unsigned)n;
+  unsigned slots=TEAM_MAX;
+  g_wide_owner=r;
+  g_wide_written=0;
+  memset(g_wide_record,0,sizeof g_wide_record);
+  *(uint16_t*)g_wide_record=(uint16_t)c->master;
+  *(uint16_t*)(g_wide_record+SLOTS_OFF)=(uint16_t)(n>WIDE_SLOTS ? WIDE_SLOTS : n);
   g_extra_ok=0;
   for (unsigned k = 0; k < slots; k++) *(uint32_t*)(r + TEAMS_OFF + 4 * k) = g_big_h[k];
   uint16_t* sl = (uint16_t*)(r + SLOTS_OFF);
@@ -1800,8 +1844,8 @@ static void on_start(unsigned char* session)
     if (groups == 0 && big_has(c->master) && kcup_takes(c->master)) {
       unsigned char* r=find_reg(session,c->master);
       if (g_big_pending!=c->master) continue;
-      if (r && slots_of(r)==big_slots() && (c->master!=31 || g_extra_ok)) {
-        uint32_t* registered=(uint32_t*)(r+TEAMS_OFF);
+      if (r && slots_of(r)==TEAM_MAX && g_wide_written==big_slots() && (c->master!=31 || g_extra_ok)) {
+        uint32_t* registered=(uint32_t*)(g_wide_record+TEAMS_OFF);
         int k=0;
         for (;k<(int)big_slots();k++) {
           int j=club_at(registered,(int)big_slots(),g_big_h[k]);
@@ -1810,6 +1854,7 @@ static void on_start(unsigned char* session)
         }
         if (k==(int)big_slots()) {
           g_big_live=c->master;
+          logf_("wide: reg %u ASSIGN %u/%u, season %d, inline %u",g_big_live,g_wide_written,WIDE_SLOTS,g_big_n,slots_of(r));
           HMODULE sw=GetModuleHandleA("fl26swiss.dll");
           typedef void (*reset_fn)(unsigned);
           reset_fn reset=sw?(reset_fn)(void*)GetProcAddress(sw,"fl26_swiss_kcup_start"):NULL;
@@ -3308,7 +3353,12 @@ static void install_draw(uintptr_t base)
   else logf_("draw: FA Cup bracket ready");
   static const unsigned char add_club[]={0xe8,0xad,0xa4,0xff,0xff};
   g_register_extra=!put_call(0x126bfdeu,add_club,(void*)register_club);
-  if (put_assign_pick((void*)assign_pick))
+  static const unsigned char store_call[]={0xe8,0x4e,0xe0,0x25,0x00};
+  int store_status=put_call(0x126bfedu,store_call,(void*)assign_store);
+  int pick_status=put_assign_pick((void*)assign_pick);
+  g_wide_ready=!store_status && !pick_status;
+  logf_("wide: ASSIGN %u slots, store=%d picker=%d",WIDE_SLOTS,store_status,pick_status);
+  if (!g_wide_ready)
     logf_("big: the ASSIGN picker call at %#x is not as expected; more than 48 clubs stay out", 0x126bf9eu);
   else logf_("big: ASSIGN registers the whole cup (the picker call is served from the list)");
   static const unsigned char reset_call[] = { 0xe8, 0x0d, 0x35, 0x26, 0x00 };

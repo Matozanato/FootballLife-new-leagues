@@ -1,5 +1,12 @@
 # FL27 · Cómo se registran, dibujan y recorren los grupos de 4, 5, 16, 32, 36 y 48
 
+**Actualización posterior a la medición:** `stand_handler` ya pagina por zona.
+La sonda actual verifica ida y vuelta con hasta dos vectores de 96 filas: 12
+páginas por zona con diez controles. Usa el índice de zona real al pintar y
+restaura el índice de página al salir. Los resultados de recorte de abajo son
+la referencia anterior. Son filas inyectadas, no una liga generada por el motor.
+La ampliación de ASSIGN se limita a [copas grandes](fl27-cuadros-64-92-128.md).
+
 13/12/2026 · Modo Copa, con referencias a las tablas de Liga Máster. Base de código
 `bdd502fd`. Todas las direcciones son RVA respecto a `0x140000000`.
 Esta revisión sustituye la interpretación de que cada caja es un grupo y de que
