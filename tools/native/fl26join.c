@@ -56,15 +56,8 @@
 #define REG_STRIDE    0x314
 #define REG_CAP       lay_regcap() /* the caps set's rows: 600 (0.3.0), 1200 (limits set); unused rows carry id 0 */
 
-#define MAX_IDS   4096       /* our competitions (1024 until 09/12/2026: worlds of 1806+ leagues were
-                                rejected with status 9; 4096 covers the merged FL27 world (2170 leagues
-                                plus split phases) while MAX_LIST 8192 still bounds the merged list */
-/* (64 until the limits branch: a world of 75+ leagues;
-                                256 until the league band 320..499, ~250 leagues and their cups) */
-#define MAX_LIST  8192       /* merged include list: the shipped one and every id of ours (join_pre
-                                refuses a list longer than MAX_LIST - MAX_IDS). 2048 until the
-                                limits branch: fl26swiss's teardown list (TD_MAX 4096, ~256 cups
-                                of ours and their rows) comes in here before ours are added */
+#define MAX_IDS   8192
+#define MAX_LIST  16384
 /* Per-id memory (g_moved_conf, g_door_yes, g_cal_shut) is indexed by the regulation id itself:
    every base id, 1..1023 (a regulation id is stage << 10 | base id). Until the league band it was
    256, and an id of 256 or more silently skipped the bookkeeping -- for a January-December league
@@ -380,7 +373,7 @@ static int league_matches(uint16_t id)
   uint32_t base = *(const uint32_t*)(bs + 3), cap = *(const uint32_t*)(cs + 2);
   void** owner = *(void***)(uintptr_t)(g_base + OWNER_RVA);
   const unsigned char* blk = owner ? (const unsigned char*)owner[0x48 / 8] : 0;
-  if (!blk || !cap || cap > 200000) return -1;
+  if (!blk || !cap || cap > LAY_MATCH_LIMIT) return -1;
   int n = 0;
   for (uint32_t i = 0; i < cap; i++) {
     const unsigned char* m = blk + base + (size_t)i * MATCH_STRIDE;

@@ -957,7 +957,7 @@ static int slots_layout(uint64_t exe_base)
   for (int k = 0; k < 0x40 && !d; k++)
     if (b[k] == 0x0f && b[k + 1] == 0xb7 && b[k + 2] == 0x84 && b[k + 3] == 0x41) d = *(const uint32_t*)(b + k + 4);
   uint64_t cap = nth_lea_rdx(c, 1), off = nth_lea_rdx(g, 2);
-  if (n <= SLOTS || n > 1024 || !d || !cap || !off) return -1;
+  if (n <= SLOTS || n > LAY_SLOT_LIMIT || d + n * 2 > COUNT_OFF || !d || !cap || !off) return -1;
   g_slots = n; g_cntoff = d;
   g_cap = (const uint32_t*)(uintptr_t)cap; g_off = (const uint32_t*)(uintptr_t)off;
   logf("fl26clubs: fl26slots is loaded -- %u slots, counts at +0x%x, capacities at %llx, lists from %llx",

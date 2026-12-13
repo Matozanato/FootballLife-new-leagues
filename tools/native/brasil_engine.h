@@ -66,7 +66,7 @@ static unsigned char* br_matches(uint32_t* cap)
   uint32_t base = *(const uint32_t*)(bs + 3);
   *cap = *(const uint32_t*)(cs + 2);
   unsigned char* blk = (unsigned char*)br_blk();
-  if (!blk || !*cap || *cap > 200000) return 0;
+  if (!blk || !*cap || *cap > LAY_MATCH_LIMIT) return 0;
   return blk + base;
 }
 /* rows[]: the clubs to rank; every played match of year under regs[] (kinds: 0 any, else only those of

@@ -394,7 +394,7 @@ static int lc_fixture_space(unsigned needed)
   unsigned char* owner=(unsigned char*)((owner_fn)(uintptr_t)(g_base+OWNER_RVA))();
   const unsigned char* blk=owner ? *(const unsigned char**)(owner+0x48) : 0;
   unsigned cap=RT_N, free=0;
-  if (!blk || !cap || cap>200000) return 0;
+  if (!blk || !cap || cap>LAY_MATCH_LIMIT) return 0;
   for (unsigned i=0;i<cap;i++) {
     uint16_t reg=*(const uint16_t*)(blk+RT_OFF+(size_t)i*RT_REC);
     if ((!reg || reg==0xffff) && ++free>=needed) return 1;

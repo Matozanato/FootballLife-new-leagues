@@ -75,6 +75,12 @@ def call(fn, rcx=REG, rdx=0, r8=0, r9=0, keep=()):
 GET, COUNT, CLEAR, SET, SETCNT = 0x1414d6290, 0x1414d62c0, 0x1414d62e0, 0x1414d6330, 0x1414d6360
 if "--big" in sys.argv:                         # the module was made with mkslots.py --big
     M.BIG[79] = M.BIG[80] = int(sys.argv[sys.argv.index("--big") + 1])
+if "--need" in sys.argv:
+    M.NEED.update(M.read_need(sys.argv[sys.argv.index("--need") + 1]))
+    for s in range(M.OLD_N):
+        M.NEED[s] = max(M.NEED.get(s, 0), M.NATIVE_MIN)
+if "--min-per" in sys.argv:
+    M.MIN_PER = int(sys.argv[sys.argv.index("--min-per") + 1])
 L = M.layout(N)
 caps = L["caps"]
 FILLSRC = 0x14351ae44

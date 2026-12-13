@@ -481,7 +481,7 @@ static int apclau_table(uint16_t regular, uint32_t* out)
   }
   uint32_t base = *(const uint32_t*)(bs + 3), cap = *(const uint32_t*)(cs + 2);
   unsigned char* blk = block();
-  if (!blk || !cap || cap > 200000) return 0;
+  if (!blk || !cap || cap > LAY_MATCH_LIMIT) return 0;
   uint32_t club[MAX_CLUBS]; int pts[MAX_CLUBS], gd[MAX_CLUBS], gf[MAX_CLUBS], n = 0, played = 0;
   for (uint32_t i = 0; i < cap; i++) {
     const unsigned char* m = blk + base + (size_t)i * MATCH_STRIDE;
@@ -1203,7 +1203,7 @@ static const unsigned char* match_table(uint32_t* cap)
   if (bs[0] != 0x48 || bs[1] != 0x8d || bs[2] != 0x88 || cs[0] != 0x81 || cs[1] != 0xff) return 0;
   uint32_t base = *(const uint32_t*)(bs + 3), c = *(const uint32_t*)(cs + 2);
   unsigned char* blk = block();
-  if (!blk || !c || c > 200000) return 0;
+  if (!blk || !c || c > LAY_MATCH_LIMIT) return 0;
   *cap = c;
   return blk + base;
 }
@@ -1233,14 +1233,14 @@ static int quiet_standings(void* ctx, uint16_t id, uint32_t* out)
 static int slot_of_most(unsigned char* blk, const uint32_t* h, int nh, uint32_t* slot, int* n)
 {
   club_fn club = (club_fn)(uintptr_t)(g_base + CLUB_RVA);
-  static uint16_t cnt[512];
+  static uint16_t cnt[LAY_SLOT_LIMIT];
   memset(cnt, 0, sizeof cnt);
   int best = -1; *n = 0;
   for (int i = 0; i < nh && blk; i++) {
     unsigned char* c = club(blk, h[i]);
-    if (c) { cnt[lay_slot(c) & 0x1ff]++; (*n)++; }
+    if (c) { uint32_t slot = lay_slot(c); if (slot < LAY_SLOT_LIMIT) { cnt[slot]++; (*n)++; } }
   }
-  for (int s = 0; s < 512; s++) if (cnt[s] && (best < 0 || cnt[s] > cnt[best])) best = s;
+  for (int s = 0; s < (int)LAY_SLOT_LIMIT; s++) if (cnt[s] && (best < 0 || cnt[s] > cnt[best])) best = s;
   if (best < 0) return 0;
   *slot = (uint32_t)best;
   return cnt[best];
@@ -2186,7 +2186,7 @@ __declspec(dllexport) int fl26_chain_gslots(const uint16_t* v, int n)
   for (int k = 0; k < g_ngl; k++) g_gl[k].wslot = 0;
   for (int i = 0; v && i < n; i++) {
     int k = gl_find(v[2 * i]);
-    if (k >= 0 && v[2 * i + 1] < 512) { g_gl[k].wslot = v[2 * i + 1] + 1; got++; }
+    if (k >= 0 && v[2 * i + 1] < LAY_SLOT_LIMIT && v[2 * i + 1] < (1u << lay_slot_bits()) && v[2 * i + 1] != 123) { g_gl[k].wslot = v[2 * i + 1] + 1; got++; }
   }
   logf("fl26chain: the world file's slot for %d of the %d league(s) of the group sets and play-offs", got, g_ngl);
   return got;

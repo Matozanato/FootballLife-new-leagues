@@ -99,3 +99,38 @@ Prueba pendiente: reiniciar con FL 2027 start.exe, buscar en sider.log
 protección de 2991 regulaciones. Crear una LM de prueba, guardar y recargar,
 verificar clasificación, ascensos y paso a la siguiente temporada. Medir
 también Copa y Liga antes de dar por validada la reducción de B/S.
+
+## Cierre de los límites pendientes (13/12)
+
+Instalado y verificado sin el juego:
+
+| Cambio | Valor | Estado |
+|---|---|---|
+| fl26chain: protección, pares, copas, conjuntos, play-offs, orígenes | 8.192 / 1.024 / 1.024 / 256 / 2.048 / 128 / 32.768 | instalado |
+| fl26join: ids y lista fusionada | 8.192 / 16.384 | instalado |
+| fl26clubs: guarda de slots | 6.400 | instalado |
+| fl26confgroups: filas y slots | 8.192 / 6.400 | instalado |
+| Guarda de partidos en cadena, join, swiss, clubs, Brasil | 1.200.000 | compilado |
+| fl26layout: bits del slot leídos del stub | 7–16 | compilado |
+
+Pruebas: `test_chain_groups`, `test_chain_cupfit`, `test_e9_chain`,
+`test_league_groups`, `test_league_cup_chain`, `test_b494_colombia_chain`,
+`test_join_already`, `test_join_twice`, `test_confgroups` (36) y
+`test_confgroups_dll` (70), `test_cupmode --swiss`, `test_season_sum`,
+`test_fl27_big_rounds`. Respaldo: `D:\FL27-backups\limites-4096-1797180500792`.
+
+### Techos reales, no duplicables sin otra obra
+
+- **Equipos 32.000.** El índice de fila va en 15 bits (teamwide15); el generador rechaza
+  más de 0x7FFC. 64.000 exige un handle de 16 bits y revisar todos los empaquetados.
+- **Slots 4.096.** La región fija (0x5a25e) da 17 entradas por slot; 6.400 dejaría 9 y
+  el generador la rechaza. 4.096 genera 35 parches, 90.202 dwords, 89.882 usados.
+  Instalar 4.096 obliga a carrera nueva; hoy 3.200 con 186 libres.
+- **Partidos 600.000.** 1.200.000 es posible en 32 bits, pero el registro rec596 son
+  596 bytes: +357 MB sobre un bloque que ya mide 0x6d4c1d68. No se instala sin medir
+  memoria y guardado.
+- **Rondas 32.000.** El índice de ronda viaja como palabra con signo; el generador corta
+  en 32.767. 64.000 no es viable por esa vía.
+- **Entrenadores 40.000.** Suficiente para 32.000 equipos; 80.000 solo tiene sentido si
+  antes crecen los equipos. La generación con 80.000 no llegó a completarse.
+- **Jugadores 3.598.865.** Ya cubre el doble del uso (1.382.270).

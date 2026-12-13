@@ -70,10 +70,7 @@ CODE = PAGE                   # stubs
 OFF_TAB = PAGE + 0x800        # N dwords: first dword of each slot's list
 CAP_TAB = PAGE + 0xc00        # N dwords: capacity of each slot (both lower past 256 slots, main())
 PAGE_SIZE = 0x1000            # what the module allocates at PAGE: more past 416 slots (tables_at)
-NMAX = 4096                   # B346 (07.11.): 362 = a slot of its own for every regulation id of the band;
-                              # slots-wide (07.11.): 465 = the top band 920..1022 too. 1024 is what
-                              # fl26clubs.dll takes (slots_layout: n > 1024 refused), and MIN_PER below
-                              # stops the region well before that
+NMAX = 4096                   # the fixed region (0x5a25e bytes) at 17+ per slot; 6400 needs it moved
 MIN_PER = 64                  # an ordinary slot holds one competition's clubs: a regulation lists at
                               # most 48 (fl26clubs.c MAX_CLUBS, the game's own cap), so 64 is room to spare
 
@@ -236,6 +233,11 @@ def layout(n):
     cnt = listdw * 4
     big = {s: c for s, c in BIG.items() if s < n}
     normal = [s for s in range(n) if s != SENTINEL and s not in big]
+    for s, required in NEED.items():
+        if s == SENTINEL:
+            continue
+        if not 0 <= s < n or (s in big and big[s] < required):
+            raise SystemExit("slot %d cannot hold %d clubs" % (s, required))
     per = share(listdw - sum(big.values()), normal)
     if per < MIN_PER:
         raise SystemExit("%d slots leave %d entries for an ordinary slot, fewer than %d" % (n, per, MIN_PER))

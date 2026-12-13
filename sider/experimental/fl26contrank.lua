@@ -462,7 +462,7 @@ function m.init(ctx)
   local d_sent = 0x141324d7a + 6 + disp[4]   -- rip-relative: the address of the empty id
   -- the slot test as it is now: the game's 7 bits, or a jmp to fl26slot7's 9-bit stub
   -- (fl26slot7 loads before this module)
-  local slot9
+  local slot9, wide
   local got = memory.read(SLOT.site, #SLOT.old / 2)
   if got == unhex(SLOT.old) then
     slot9 = 0
@@ -472,6 +472,7 @@ function m.init(ctx)
     if v >= 0x80000000 then v = v - 0x100000000 end
     local stub = memory.read(SLOT.site + 5 + v, #SLOT.stub9 / 2)
     if stub == unhex(SLOT.stub9) then slot9 = 1 end
+    if stub == unhex((SLOT.stub9:gsub("25ff010000", "25ff1f0000"))) then slot9, wide = 1, true end
   end
   if not slot9 then
     log(string.format("fl26contrank: %x is %s, expected %s or a jmp to fl26slot7's stub (world ranking: slot test) -- nothing written",
@@ -514,7 +515,7 @@ function m.init(ctx)
   local fnat = unhex(F_NAT_HEX)
   ffi.copy(page + F_NAT, fnat, #fnat)
   for at, h in pairs(NEW_CODE) do local b = unhex(h); ffi.copy(page + at, b, #b) end
-  local extra = unhex(EXTRA_HEX)
+  local extra = unhex(wide and (EXTRA_HEX:gsub("25ff01000083f87b", "25ff1f000083f87b")) or EXTRA_HEX)
   ffi.copy(page + EXTRA, extra, #extra)
   local title = unhex(TITLE_HEX)
   ffi.copy(page + TITLE, title, #title)
@@ -588,7 +589,7 @@ function m.init(ctx)
   log(string.format("fl26contrank: stubs at 0x%x; %d countries (UEFA %d, CONMEBOL %d, CONCACAF %d, AFC %d, CAF %d, OFC %d); "
                     .. "ML Data page 60 61 30 90 88 89 + Ranking (91): 86 87 92 96 94 97 -> EU/SA/NA/AS/AF/OC (%s, %s, ...); titles 'Ranking <confed>'; League Mode Data + Ranking (vtable 0x14271bc90 -> 0x%x); National resets filter; clubs past the world ranking added (teams +0x%x, count +0x%x, world count +0x%x, empty id at 0x%x, slot %d bits)", cave, n,
                     per[2] or 0, per[4] or 0, per[6] or 0, per[3] or 0, per[5] or 0, per[7] or 0, UNITS[1].path, UNITS[2].path, cave + LG_WRAP,
-                    disp[1], disp[2], disp[3], d_sent, slot9 == 1 and 9 or 7))
+                    disp[1], disp[2], disp[3], d_sent, wide and 13 or slot9 == 1 and 9 or 7))
   m.cave = cave
   m.bl_menu(cave)
 end

@@ -4651,7 +4651,7 @@ static int ccup_matches(uint16_t reg)
   uint32_t base = *(const uint32_t*)(bs + 3), cap = *(const uint32_t*)(cs + 2);
   unsigned char* o = (unsigned char*)((owner_fn)(uintptr_t)(g_base + OWNER_RVA))();
   unsigned char* blk = o ? *(unsigned char**)(o + 0x48) : 0;
-  if (!blk || !cap || cap > 200000) return -1;
+  if (!blk || !cap || cap > LAY_MATCH_LIMIT) return -1;
   int n = 0;
   for (uint32_t i = 0; i < cap; i++) {
     const unsigned char* m = blk + base + (size_t)i * MATCH_STRIDE;
@@ -4668,7 +4668,7 @@ static int ccup_unplayed(uint16_t reg)
   uint32_t base = *(const uint32_t*)(bs + 3), cap = *(const uint32_t*)(cs + 2);
   unsigned char* o = (unsigned char*)((owner_fn)(uintptr_t)(g_base + OWNER_RVA))();
   unsigned char* blk = o ? *(unsigned char**)(o + 0x48) : 0;
-  if (!blk || !cap || cap > 200000) return -1;
+  if (!blk || !cap || cap > LAY_MATCH_LIMIT) return -1;
   int n = 0;
   for (uint32_t i = 0; i < cap; i++) {
     const unsigned char* m = blk + base + (size_t)i * MATCH_STRIDE;
@@ -4693,7 +4693,7 @@ static int count_table(const uint16_t* regs, int nr, final_t* out, int* played_o
   uint32_t base = *(const uint32_t*)(bs + 3), cap = *(const uint32_t*)(cs + 2);
   unsigned char* o = (unsigned char*)((owner_fn)(uintptr_t)(g_base + OWNER_RVA))();
   unsigned char* blk = o ? *(unsigned char**)(o + 0x48) : 0;
-  if (!blk || !cap || cap > 200000) return 0;
+  if (!blk || !cap || cap > LAY_MATCH_LIMIT) return 0;
   uint32_t club[FINAL_MAX]; int pts[FINAL_MAX], gd[FINAL_MAX], gf[FINAL_MAX];
   int n = 0, played = 0;
   for (uint32_t i = 0; i < cap; i++) {
@@ -6927,7 +6927,7 @@ static int libq_records(uint16_t reg, int* unplayed)
   void** owner = *(void***)(uintptr_t)(g_base + CONM_OWNER_RVA);
   unsigned char* blk = owner ? (unsigned char*)owner[0x48 / 8] : 0;
 
-  if (!blk || !cap || cap > 200000) return -1;
+  if (!blk || !cap || cap > LAY_MATCH_LIMIT) return -1;
 
   int n = 0;
   *unplayed = 0;
@@ -7024,7 +7024,7 @@ static int libq_match_swap(uint16_t reg, uint32_t a, uint32_t b,
   void** owner = *(void***)(uintptr_t)(g_base + CONM_OWNER_RVA);
   unsigned char* blk = owner ? (unsigned char*)owner[0x48 / 8] : 0;
 
-  if (!blk || !cap || cap > 200000) return -1;
+  if (!blk || !cap || cap > LAY_MATCH_LIMIT) return -1;
 
   int n = 0, taken = 0, nopen = 0;
   uint32_t* open[8];
@@ -8156,7 +8156,7 @@ static void cq_capture(int teardown)
   uint32_t base=*(const uint32_t*)(bs+3), cap=*(const uint32_t*)(cs+2);
   unsigned char* owner=(unsigned char*)((owner_fn)(uintptr_t)(g_base+OWNER_RVA))();
   unsigned char* blk=owner ? *(unsigned char**)(owner+0x48) : 0;
-  if (!blk || !cap || cap>200000) return;
+  if (!blk || !cap || cap>LAY_MATCH_LIMIT) return;
   int count[1024]={0}, newest[1024]={0}, invalid[1024]={0};
   for (uint32_t i=0;i<cap;i++) {
     const unsigned char* m=blk+base+(size_t)i*MATCH_STRIDE;
@@ -8467,7 +8467,7 @@ static void cq_tick(void* started, const char* route)
   uint32_t base=*(const uint32_t*)(bs+3), cap=*(const uint32_t*)(cs+2);
   unsigned char* owner=(unsigned char*)((owner_fn)(uintptr_t)(g_base+OWNER_RVA))();
   unsigned char* blk=owner ? *(unsigned char**)(owner+0x48) : 0;
-  if (!blk || !cap || cap>200000) return;
+  if (!blk || !cap || cap>LAY_MATCH_LIMIT) return;
   for (uint32_t i=0;i<cap;i++) {
     const unsigned char* m=blk+base+(size_t)i*MATCH_STRIDE;
     if (*(const uint16_t*)m==0xffff) continue;
@@ -9538,7 +9538,7 @@ static int season_played(uint16_t reg)
   uint32_t base = *(const uint32_t*)(bs + 3), cap = *(const uint32_t*)(cs + 2);
   unsigned char* o = (unsigned char*)((owner_fn)(uintptr_t)(g_base + OWNER_RVA))();
   unsigned char* blk = o ? *(unsigned char**)(o + 0x48) : 0;
-  if (!blk || !cap || cap > 200000) return 0;
+  if (!blk || !cap || cap > LAY_MATCH_LIMIT) return 0;
   int all = 0, played = 0;
   for (uint32_t i = 0; i < cap; i++) {
     const unsigned char* m = blk + base + (size_t)i * MATCH_STRIDE;
@@ -10818,7 +10818,7 @@ static int rows_heal(const char* why)
   unsigned char* o = (unsigned char*)((owner_fn)(uintptr_t)(g_base + OWNER_RVA))();
   unsigned char* blk = o ? *(unsigned char**)(o + 0x48) : 0;
   uint32_t nteams;
-  if (!blk || !cap || cap > 200000 || !team_array(&nteams)) return 0;
+  if (!blk || !cap || cap > LAY_MATCH_LIMIT || !team_array(&nteams)) return 0;
   int fixed = 0, slots = 0, lists = 0;
   for (uint32_t i = 0; i < cap; i++) {
     unsigned char* m = blk + base + (size_t)i * MATCH_STRIDE;
@@ -12266,7 +12266,7 @@ static void cup_match_diag(void)
   uint32_t base = *(const uint32_t*)(bs + 3), cap = *(const uint32_t*)(cs + 2);
   unsigned char* o = (unsigned char*)((owner_fn)(uintptr_t)(g_base + OWNER_RVA))();
   unsigned char* blk = o ? *(unsigned char**)(o + 0x48) : 0;
-  if (!blk || !cap || cap > 200000) return;
+  if (!blk || !cap || cap > LAY_MATCH_LIMIT) return;
   uint16_t regs[5] = { g_ic.reg, g_ic.sreg, g_rc.reg, 256, 257 };
   for (int r = 0; r < 5; r++) {
     if (!regs[r]) continue;
@@ -14336,7 +14336,7 @@ static int lh_table(int hid, uint32_t* cl, tc_key_t* ky, int cap)
   unsigned char* o = (unsigned char*)((owner_fn)(uintptr_t)(g_base + OWNER_RVA))();
   unsigned char* blk = o ? *(unsigned char**)(o + 0x48) : 0;
   unsigned char* rec = find_rec(h->reg);
-  if (!blk || !cap2 || cap2 > 600000 || !rec) return 0;
+  if (!blk || !cap2 || cap2 > LAY_MATCH_LIMIT || !rec) return 0;
   int year = *(uint16_t*)(rec + 0x2fc), m = 0;
   for (unsigned j = 0; j < rec_count(rec) && m < cap; j++) {      /* every club of the league, from 0 */
     cl[m] = canon_club(rec_clubs(rec)[j]); ky[m].pos = 0; ky[m].pts = ky[m].gd = ky[m].gf = 0; m++;
@@ -14383,7 +14383,7 @@ static int mp_year_matches(uint16_t reg, int year)
   uint32_t base = *(const uint32_t*)(bs + 3), cap = *(const uint32_t*)(cs + 2);
   unsigned char* o = (unsigned char*)((owner_fn)(uintptr_t)(g_base + OWNER_RVA))();
   unsigned char* blk = o ? *(unsigned char**)(o + 0x48) : 0;
-  if (!blk || !cap || cap > 200000) return 0;
+  if (!blk || !cap || cap > LAY_MATCH_LIMIT) return 0;
   int n = 0;
   for (uint32_t i = 0; i < cap; i++) {
     const unsigned char* m = blk + base + (size_t)i * MATCH_STRIDE;
@@ -14571,7 +14571,7 @@ static void iz_add(unsigned char* t, uint16_t reg)
   uint32_t base = *(const uint32_t*)(bs + 3), cap = *(const uint32_t*)(cs + 2);
   unsigned char* o = (unsigned char*)((owner_fn)(uintptr_t)(g_base + OWNER_RVA))();
   unsigned char* blk = o ? *(unsigned char**)(o + 0x48) : 0;
-  if (!blk || !cap || cap > 200000) return;
+  if (!blk || !cap || cap > LAY_MATCH_LIMIT) return;
   int added = 0;
   for (uint32_t i = 0; i < cap; i++) {
     const unsigned char* m = blk + base + (size_t)i * MATCH_STRIDE;
@@ -14775,7 +14775,7 @@ static int lhv_overlay(int hid)
          year (+0x2fc) for a game league after the New Year. The season whose matches add up to the annual table's games is the one */
     int ty = 0, cand[3] = { year, year - 1, year + 1 }, cnt[3] = { 0, 0, 0 };
     for (uint32_t k = 0; k < rows; k++) ty += g_lhv_save[k * 20 + 0x0f];
-    for (uint32_t i = 0; i < cap && cap <= 200000; i++) {
+    for (uint32_t i = 0; i < cap && cap <= LAY_MATCH_LIMIT; i++) {
       const unsigned char* mt = blk + base + (size_t)i * MATCH_STRIDE;
       if (*(const uint16_t*)mt == 0xffff || !(mt[7] & 0x40) || *(const uint16_t*)(mt + 4) != h->reg) continue;
       int y8 = *(const uint16_t*)(mt + 8);
@@ -14789,7 +14789,7 @@ static int lhv_overlay(int hid)
                             (unsigned)h->reg, ty, cand[0], cand[1], cand[2], cnt[0], cnt[1], cnt[2], cand[best]);
     year = cand[best];
   }
-  for (uint32_t i = 0; i < cap && cap <= 200000; i++) {
+  for (uint32_t i = 0; i < cap && cap <= LAY_MATCH_LIMIT; i++) {
     const unsigned char* mt = blk + base + (size_t)i * MATCH_STRIDE;
     if (*(const uint16_t*)mt == 0xffff || !(mt[7] & 0x40) || *(const uint16_t*)(mt + 8) != year) continue;
     uint16_t rg = *(const uint16_t*)(mt + 4);
@@ -15672,7 +15672,7 @@ static const unsigned char* car_matches(uint32_t* cap)
   unsigned char* own=(unsigned char*)((owner_fn)(uintptr_t)(g_base+OWNER_RVA))();
   const unsigned char* blk=own ? *(const unsigned char**)(own+0x48) : 0;
   *cap=*(const uint32_t*)(cs+2);
-  return blk && *cap && *cap<=200000 ? blk+*(const uint32_t*)(bs+3) : 0;
+  return blk && *cap && *cap<=LAY_MATCH_LIMIT ? blk+*(const uint32_t*)(bs+3) : 0;
 }
 
 static void car_capture_title(uint16_t reg, const unsigned char* matches, uint32_t cap, int gd)
@@ -24880,7 +24880,7 @@ static int ccup_played_since(uint16_t reg, int from)
   uint32_t base = *(const uint32_t*)(bs + 3), cap = *(const uint32_t*)(cs + 2);
   unsigned char* o = (unsigned char*)((owner_fn)(uintptr_t)(g_base + OWNER_RVA))();
   unsigned char* blk = o ? *(unsigned char**)(o + 0x48) : 0;
-  if (!blk || !cap || cap > 200000) return 0;
+  if (!blk || !cap || cap > LAY_MATCH_LIMIT) return 0;
   for (uint32_t i = 0; i < cap; i++) {
     const unsigned char* m = blk + base + (size_t)i * MATCH_STRIDE;
     if (*(const uint16_t*)m != 0xffff && *(const uint16_t*)(m + 4) == reg && (m[7] & 0x40) && ko_mdate(m) >= from)
@@ -25221,7 +25221,7 @@ static int group_table(uint16_t reg, final_t* out, int* played_out, int* top, in
   uint32_t base = *(const uint32_t*)(bs + 3), cap = *(const uint32_t*)(cs + 2);
   unsigned char* o = (unsigned char*)((owner_fn)(uintptr_t)(g_base + OWNER_RVA))();
   unsigned char* blk = o ? *(unsigned char**)(o + 0x48) : 0;
-  if (!blk || !cap || cap > 200000) return 0;
+  if (!blk || !cap || cap > LAY_MATCH_LIMIT) return 0;
   uint16_t regular = nocarry(sp->total) ? 0 : sp->regular;
   uint32_t club[FINAL_MAX]; int pts[FINAL_MAX], gd[FINAL_MAX], gf[FINAL_MAX], played = 0;
   for (uint32_t k = 0; k < n; k++) { club[k] = canon_club(rec_clubs(gr)[k]); pts[k] = gd[k] = gf[k] = 0; }
@@ -25308,7 +25308,7 @@ static void season_end_keep(int after)
   uint32_t base = *(const uint32_t*)(bs + 3), cap = *(const uint32_t*)(cs + 2);
   unsigned char* o = (unsigned char*)((owner_fn)(uintptr_t)(g_base + OWNER_RVA))();
   unsigned char* blk = o ? *(unsigned char**)(o + 0x48) : 0;
-  if (!blk || !cap || cap > 200000) return;
+  if (!blk || !cap || cap > LAY_MATCH_LIMIT) return;
   static uint16_t all[4096], played[4096];
   static unsigned char want[4096];
   memset(want, 0, sizeof want);
@@ -26256,7 +26256,7 @@ static const unsigned char SIG_TEARDOWN[14] = {
   0x48,0x89,0x54,0x24,0x10, 0x55, 0x56, 0x57, 0x41,0x54, 0x41,0x55, 0x41,0x56 };
 typedef struct { uint16_t* b; uint16_t* e; uint16_t* c; } vec16_t;
 unsigned char* g_tramp_teardown = 0;
-#define TD_MAX 4096         /* 512 until the limits branch: the game's list + ~256 cups of ours and their rows */
+#define TD_MAX 8192         /* 512 until the limits branch: the game's list + ~256 cups of ours and their rows */
 static uint16_t g_td_list[TD_MAX];
 static vec16_t  g_td_vec;
 /* B234: the leagues and cups the August-May super cups of ours are filled from, kept at the July
@@ -28342,7 +28342,7 @@ __declspec(dllexport) int fl26_swiss_neutral_stadium(uint32_t home, uint32_t awa
   uint32_t base = *(const uint32_t*)(bs + 3), cap = *(const uint32_t*)(cs + 2);
   unsigned char* o = (unsigned char*)((owner_fn)(uintptr_t)(g_base + OWNER_RVA))();
   unsigned char* blk = o ? *(unsigned char**)(o + 0x48) : 0;
-  if (!blk || !cap || cap > 200000) return -1;
+  if (!blk || !cap || cap > LAY_MATCH_LIMIT) return -1;
   for (uint32_t i = 0; i < cap; i++) {
     const unsigned char* mt = blk + base + (size_t)i * MATCH_STRIDE;
     if (*(const uint16_t*)mt == 0xffff) continue;

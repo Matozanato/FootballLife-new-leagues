@@ -221,8 +221,8 @@ static uint64_t B;                                    /* the exe's base */
 #define NCTRY     1024                    /* Country.bin ids */
 #define HEAD_SLOT 123                     /* fl26world.NO_SLOT: no league, no emblem, no flag */
 #define PSEUDO    0x0C0F0000u             /* + group: a confederation in Competition Info */
-#define MAXR      4096                    /* rows of one Select Team list */
-#define MAXSLOT   4096                    /* competition ids a row can stand on */
+#define MAXR      8192                    /* rows of one Select Team list */
+#define MAXSLOT   6400                    /* competition ids a row can stand on */
 #define MAXC      512                     /* categories of Competition Info */
 #define ROW       0x70
 
@@ -237,6 +237,12 @@ static int16_t g_sctry[MAXSLOT];          /* slot -> country, -1 none */
 static int8_t g_reg[256];                 /* region -> group, -1 none */
 static char g_cname[NCTRY][40];           /* country -> its Spanish name (the confnames line) */
 static char g_cname_en[NCTRY][40];        /* country -> its English name */
+/* display order of the root rows (group ids, not positions): the confederations first, then
+   the selection menus the user asked for after Asia and before the game's own rows -- Oceania,
+   No-FIFA, CONIFA, WUFA and Classics -- and the regional, youth and non-FIFA club groups last.
+   The group number in the world file's confgroups line never changes with this. */
+static const int GORD[NG] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 13, 12, 9, 10, 11 };
+
 static int g_head[NG] = { HEAD_SLOT, HEAD_SLOT, HEAD_SLOT, HEAD_SLOT, HEAD_SLOT, HEAD_SLOT,
                           HEAD_SLOT, HEAD_SLOT, HEAD_SLOT, HEAD_SLOT, HEAD_SLOT, HEAD_SLOT,
                           HEAD_SLOT, HEAD_SLOT };
@@ -630,7 +636,8 @@ static void ts_layout(tstate* s)
   if (s->open < 0) {
     unsigned seen=0;
     for (uint64_t i = 0; i < first; i++) ts_root_row(s,vis,push,s->master.b+i*ROW,&k,&seen);
-    for (int g = 0; g < NG; g++) {
+    for (int gi = 0; gi < NG; gi++) {
+      int g = GORD[gi];
       if (!s->nmem[g]) continue;
       if (g >= 6 && g <= 9 && s->nmem[g] == 1) {
         /* a selection group of one competition (Oceania, No-FIFA, CONIFA, Regional): the row is
