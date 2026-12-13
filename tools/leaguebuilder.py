@@ -10513,13 +10513,12 @@ def pictures_only(pl, base, game, out, key, log=print, key_nokits=None, key_nost
     learn_pic_hashes(last)
     kits = last.get("key") != key
     stads = names = None
+    active_membership = pl.get(membership.PLAN_FIELD) or built.get(membership.PLAN_FIELD)
     if kits and not (key_nokits and last.get("key_nokits") == key_nokits):
         if not (key_nostadiums and last.get("key_nostadiums") == key_nostadiums):
             if not (key_nonames and last.get("key_nonames") == key_nonames):
                 return full("more than pictures, kits, stadiums and names changed since the last Build (or the "
                             "game, its tables, another mod's kits or Mod Studio)")
-            if pl.get(membership.PLAN_FIELD) or built.get(membership.PLAN_FIELD):
-                return full("names changed in a world with membership movements")
             names = True                   # 07.12.2026: names changed, stadiums and kits maybe too
         stads = True                       # 27.11.2026: stadiums changed, kits maybe too
         kits = not same_kits(pl, built)
@@ -10549,6 +10548,13 @@ def pictures_only(pl, base, game, out, key, log=print, key_nokits=None, key_nost
         names = carry_names(pl, built, out, lnames[1])
         if isinstance(names, str):
             return full(names)
+        if active_membership:
+            if (any(lnames) or names["players"] or not names["teams"] or kits
+                    or (stads and (stads["home"] or stads["game"]))):
+                return full("membership quick Build requires a club rename on its own")
+            problem = carry_membership_names(pl, built, out, base, names["teams"])
+            if problem:
+                return full(problem)
         if names["kits"] and not kits:     # a new club's kit folder and its placeholder colours go by its name
             kits = True
     gone = set()
@@ -10629,7 +10635,7 @@ def pictures_only(pl, base, game, out, key, log=print, key_nokits=None, key_nost
         # does last (keep_rows) -- a club renamed moves in the A-Z order, and with it the entries
         ledger = ledger_of(pl)
         layout = prev_layout(pl, ledger, out, log) if ledger is not None else None
-        put_names(out, names, base, built)
+        put_names(out, names, base, built, reorder=not active_membership)
         n_comps = put_league_names(out, base, *lnames)
         if ledger is not None:
             keep_ledger_rows(built, ledger, layout, out, log, base)
@@ -11030,7 +11036,75 @@ def repick(out, was, ents, regs, built):
             put(s["cid"], lb.get(s["league_cid"], [])[:2], la.get(s["league_cid"], [])[:2])
 
 
-def put_names(out, names, base=None, built=None):
+def apply_team_names(raw, teams):
+    for o in range(0, len(raw) - W.T_REC + 1, W.T_REC):
+        tid = int.from_bytes(raw[o + W.T_ID:o + W.T_ID + 4], "little")
+        name, short = teams.get(tid, (None, None))
+        if name:
+            M.put(raw, o + W.T_NAME, name, W.T_NAME_LEN)
+        if short:
+            raw[o + W.T_ABBR:o + W.T_ABBR + W.T_ABBR_LEN] = short.ljust(
+                W.T_ABBR_LEN, "\0").encode("ascii")
+
+
+def order_named_clubs(base, built, db, raw, ents):
+    game_teams = M.load(base, "Team.bin")
+    top_id = max(int.from_bytes(game_teams[o + W.T_ID:o + W.T_ID + 4], "little")
+                 for o in range(0, len(game_teams) - W.T_REC + 1, W.T_REC))
+    regs = M.load(db, "CompetitionRegulation.bin")
+    club_order(built, ents, regs, raw, top_id, lambda *a: None)
+    return regs
+
+
+def carry_membership_names(pl, built, out, base, teams):
+    """Check roster order before any quick Build writes, and refresh the cached membership plan."""
+    planned, last = pl.get(membership.PLAN_FIELD), built.get(membership.PLAN_FIELD)
+    if not planned or not last or not last.get("evidence") or pl.get("id_ledger"):
+        return "membership changes, unverified prior output or a pinned ledger require a full Build"
+    db = os.path.join(out, "common", "etc", "pesdb")
+    try:
+        state = membership.bind(planned, built)
+
+        def identities(bound):
+            return [(m["club"], m["team_id"],
+                     (m["from"]["cid"], m["from"]["regulation"]),
+                     (m["to"]["cid"], m["to"]["regulation"])) for m in bound["movements"]]
+
+        if identities(state) != identities(last) or state["domestic_cup_rules"] != last["domestic_cup_rules"]:
+            return "membership identity or domestic cup sources changed"
+        raw = M.load(db, "Team.bin")
+        shorts = {int.from_bytes(raw[o + W.T_ID:o + W.T_ID + 4], "little"):
+                  text(raw[o + W.T_ABBR:o + W.T_ABBR + W.T_ABBR_LEN])
+                  for o in range(0, len(raw) - W.T_REC + 1, W.T_REC)}
+        if not teams.keys() <= shorts.keys():
+            return "a renamed club is missing from the last Build"
+        # Full Build allocates automatic abbreviations in club order. Reuse only
+        # authored abbreviations whose explicit value and existing bytes agree.
+        for league in (built.get("leagues") or []) + (built.get("others") or []):
+            original = game_places(league)
+            for place, tid in enumerate(league.get("teams") or []):
+                if tid in teams and place not in original:
+                    explicit = str(((league.get("club_abbrs") or [])[place:place + 1] or [""])[0] or "").strip()
+                    if (not explicit
+                            or short_name(explicit) != teams[tid][1] or teams[tid][1] != shorts[tid]):
+                        return "membership quick Build cannot preserve club abbreviations"
+        ents = M.load(db, "CompetitionEntry.bin")
+        if membership.capture_effective(state, ents) != last.get("effective_membership"):
+            return "membership rosters differ from the last Build's plan"
+        if any(name for name, _short in teams.values()):
+            apply_team_names(raw, teams)
+            before = bytes(ents)
+            order_named_clubs(base, built, db, raw, ents)
+            if ents != before:
+                return "club rename changes league order in a membership world"
+    except (OSError, KeyError, ValueError, membership.Error):
+        return "membership roster order could not be verified"
+    state["evidence"] = last["evidence"]
+    built[membership.PLAN_FIELD] = state
+    return None
+
+
+def put_names(out, names, base=None, built=None, *, reorder=True):
     """the names of carry_names into the world's Team.bin, Player.bin and ids file. A club renamed:
     the leagues list their clubs A-Z again (club_order, CompetitionEntry.bin), as a full Build does,
     and what a full Build takes from that order -- the placeholder clubs of a cup before its first
@@ -11041,29 +11115,17 @@ def put_names(out, names, base=None, built=None):
         with open(path, "rb") as f:
             head = f.read()
         raw = bytearray(pesdb.wesys_unpack(head))
-        for o in range(0, len(raw) - W.T_REC + 1, W.T_REC):
-            nm, short = names["teams"].get(int.from_bytes(raw[o + W.T_ID:o + W.T_ID + 4], "little"), (None, None))
-            if nm:
-                M.put(raw, o + W.T_NAME, nm, W.T_NAME_LEN)
-            if short:
-                raw[o + W.T_ABBR:o + W.T_ABBR + W.T_ABBR_LEN] = short.ljust(
-                    W.T_ABBR_LEN, bytes(1).decode()).encode("ascii")
+        apply_team_names(raw, names["teams"])
         with open(path + ".tmp", "wb") as f:
             f.write(pesdb.wesys_pack(bytes(raw), head[:3]))
         os.replace(path + ".tmp", path)
-        if built is not None and base and any(nm for nm, _s in names["teams"].values()):
-            with open(os.path.join(base, "Team.bin"), "rb") as f:
-                g = pesdb.wesys_unpack(f.read())
-            top_id = max(int.from_bytes(g[o + W.T_ID:o + W.T_ID + 4], "little")
-                         for o in range(0, len(g) - W.T_REC + 1, W.T_REC))
+        if reorder and built is not None and base and any(nm for nm, _s in names["teams"].values()):
             epath = os.path.join(db, "CompetitionEntry.bin")
             with open(epath, "rb") as f:
                 ehead = f.read()
             ents = bytearray(pesdb.wesys_unpack(ehead))
             was = bytes(ents)
-            with open(os.path.join(db, "CompetitionRegulation.bin"), "rb") as f:
-                regs = pesdb.wesys_unpack(f.read())
-            club_order(built, ents, regs, raw, top_id, lambda *a: None)
+            regs = order_named_clubs(base, built, db, raw, ents)
             if bytes(ents) != was:
                 repick(out, was, ents, regs, built)
                 with open(epath + ".tmp", "wb") as f:

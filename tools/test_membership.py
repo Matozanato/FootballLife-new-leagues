@@ -401,9 +401,9 @@ def main(base):
            not full and any("only pictures changed" in s for s in log))
         pr.recipe.setdefault("edits", {}).setdefault("clubs", {})["2450"] = {"name": "A Membership Test"}
         full, log = rebuild_game()
-        ok("a rename with membership safely rebuilds ordered league and cup rows (%s)" %
+        ok("an order-preserving shipped-club rename takes the incremental path (%s)" %
            [s for s in log if "full Build" in s or "only names" in s],
-           full and any("names changed in a world with membership" in s for s in log)
+           not full and any("only names" in s for s in log)
            and 2450 in memberships(db)[21])
         pr.edit_membership(moves[:1] + moves[2:3])
         full, _log = rebuild_game()
