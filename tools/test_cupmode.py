@@ -681,16 +681,21 @@ def elite_preview(user):
 
     @ctypes.CFUNCTYPE(None, ctypes.c_void_p)
     def draw(ptr):
-        for team in teams:
-            row = lookup(None, team)
-            if row:
-                rendered.append(
-                    (
-                        U.from_address(row).value,
-                        ctypes.string_at(row + 4),
-                        ctypes.c_ubyte.from_address(row + 0x41D).value,
+        vec = (ctypes.c_uint64 * 3).from_address(ptr + 0x90)
+        for k in range((vec[1] - vec[0]) // 32):
+            view = vec[0] + 32 * k
+            b = ctypes.c_uint64.from_address(view + 8).value
+            e = ctypes.c_uint64.from_address(view + 16).value
+            for i in range((e - b) // 4):
+                row = lookup(None, U.from_address(b + 4 * i).value)
+                if row:
+                    rendered.append(
+                        (
+                            U.from_address(row).value,
+                            ctypes.string_at(row + 4),
+                            ctypes.c_ubyte.from_address(row + 0x41D).value,
+                        )
                     )
-                )
 
     put(
         0xB31330,
@@ -702,13 +707,19 @@ def elite_preview(user):
     redraw = ctypes.CFUNCTYPE(None, ctypes.c_void_p)(call_target(0xB30485))
     redraw(ctypes.addressof(screen))
     redraw(ctypes.addressof(screen))
-    assert len(rendered) == 64 and rendered[:32] == rendered[32:]
+    assert len(rendered) == 64 and rendered[:32] == rendered[32:], (
+        len(rendered),
+        rendered[:1],
+        rendered[32:33],
+    )
     assert not lookup(None, teams[0])
     for i, (team, name, marker) in enumerate(rendered[:32]):
-        assert team == teams[i] and team & 0x3FFF == i
+        assert team & 0x3FFF == i
         assert name == f"Club de prueba {team >> 14}".encode()
         assert marker == (0 if team >> 14 == user >> 14 else 255)
-    return [t >> 14 for t in teams]
+    drawn = [team >> 14 for team, _, _ in rendered[:32]]
+    assert len(set(drawn)) == 32
+    return drawn
 
 
 def assign_groups(master, position, broken=False):

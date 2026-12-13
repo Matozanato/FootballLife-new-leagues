@@ -143,3 +143,22 @@ layout 3 el cid 8 usa su rejilla nativa de ocho grupos de cuatro, que no desplaz
 Para una segunda plantilla basta `screen <master>` y su línea `cup`; el mismo
 constructor de pantalla sirve. Una competición nueva completa necesita además su
 bloque de 32 plazas (ver §4).
+
+## 9. 16, 32 o 64 clubes en una o dos tablas (13/12)
+
+La pantalla de dos tablas ya no está fija en 32: toma el tamaño de la copa
+(`nations`/`held`) y reparte en grupos de cuatro filas.
+
+| clubes | grupos | cajas | etiquetas |
+|---|---|---|---|
+| 16 | 1 | 4 | Fase Liga 1-16 |
+| 16 | 2 | 4 | A-B Oeste / C-D Este |
+| 32 | 1 | 8 | Fase Liga 1-32 |
+| 32 | 2 | 8 | A-D Oeste / E-H Este (AFC) |
+| 64 | 1 | -- | no: una lista de regulación admite 48 |
+| 64 | 2 | 16 | A-H Oeste / I-P Este |
+
+Cada grupo debe ser múltiplo de cuatro y no pasar de 32 clubes (el alta por
+fila admite 48). El desplazamiento es el de la fase de liga; el número de
+cajas visibles se ajusta al total. Se declara con la línea `screen <master>` y
+el `cup ... <grupos>` correspondiente; los clubes, en `fl26cupnations.txt`.
