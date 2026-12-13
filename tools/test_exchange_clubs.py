@@ -181,24 +181,40 @@ def main(base, screenshot_dir=None, artwork_source=None):
                     shot(review, screenshot_dir, "07-review.png")
                 review.reject()
 
-            QTimer.singleShot(25, back)
-            dialog.review()
-            assert project.recipe == original and not project.can_undo()
-            with (
-                patch.object(UI, "plan_exchange", side_effect=B.BuildError("Rejected by the planner")),
-                patch.object(UI, "error") as failure,
-            ):
+            with patch.object(UI, "plan_exchange", wraps=UI.plan_exchange) as planner:
+                QTimer.singleShot(25, back)
                 dialog.review()
-                assert failure.called and project.recipe == original and not project.can_undo()
+                planner.assert_not_called()
+            assert project.recipe == original and not project.can_undo()
+            with patch.object(UI, "plan_exchange", side_effect=B.BuildError("Rejected by the planner")):
+                dialog.validate_selection()
+                assert "Rejected by the planner" in dialog.status.text()
+                assert not dialog.review_button.isEnabled()
+                assert project.recipe == original and not project.can_undo()
+            dialog.validate_selection()
             QTimer.singleShot(25, lambda: accept_review(app))
             dialog.review()
             assert dialog.result() == QDialog.Accepted
             assert project.recipe["membership"]["movements"] == moves
-            assert project.undo() and project.recipe == original
-            assert project.redo() and project.recipe["membership"]["movements"] == moves
-            path = str(root / "recipe.json")
-            project.save(path)
-            project.open(path)
+            with (
+                patch.object(UI, "ExchangeClubsDialog") as opens,
+                patch.object(UI, "plan_exchange", wraps=UI.plan_exchange) as planner,
+            ):
+                UI.open_exchange(workspace, "g21")
+                UI.open_exchange(workspace, "o" + LOWER)
+                assert opens.call_count == 2 and planner.call_count == 1
+                catalog_after_apply = opens.call_args.args[3]
+                assert project.undo() and project.recipe == original
+                UI.open_exchange(workspace, "g21")
+                assert planner.call_count == 2 and opens.call_args.args[3] != catalog_after_apply
+                assert project.redo() and project.recipe["membership"]["movements"] == moves
+                UI.open_exchange(workspace, "g21")
+                assert planner.call_count == 3 and opens.call_args.args[3] == catalog_after_apply
+                path = str(root / "recipe.json")
+                project.save(path)
+                project.open(path)
+                UI.open_exchange(workspace, "g21")
+                assert planner.call_count == 4
             assert project.recipe["membership"]["movements"] == moves
             updated = UI.ExchangeClubsDialog(None, project, "g21", catalog(project, previous), previous)
             updated.destination.selector.setCurrentIndex(updated.destination.selector.findData("o" + LOWER))
@@ -262,7 +278,7 @@ def main(base, screenshot_dir=None, artwork_source=None):
             blocked.reject()
             project.recipe["country_rules"] = ["argentina"]
             blocked_world = UI.ExchangeClubsDialog(None, project, "g21", catalog(project))
-            assert "Country Rules" in blocked_world.warning.text()
+            assert "Country Rules" in blocked_world.status.text()
             assert all(not (item.flags() & Qt.ItemIsUserCheckable) for item in blocked_world.source.items())
             blocked_world.reject()
             print("Split, regional, youth and world-wide Country Rules messages and gating passed.")
@@ -282,7 +298,7 @@ def wait_for_art(app, dialog):
     while time.monotonic() < deadline:
         app.processEvents()
         if (not dialog.crests.running and not dialog.crests.pending
-                and not dialog.source.selector.itemIcon(dialog.source.selector.currentIndex()).isNull()
+                and not dialog.source.selector.selected_logo.isNull()
                 and not dialog.flag.pixmap().isNull()):
             return
         time.sleep(0.025)
