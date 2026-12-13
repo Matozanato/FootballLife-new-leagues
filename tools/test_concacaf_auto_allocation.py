@@ -120,10 +120,8 @@ class AutomaticAccess(unittest.TestCase):
         self.recipe["concacaf"]["modules"] = dict.fromkeys(C.MODULES, True)
         changes, _ = A.generate(self.recipe, "fixture")
         recipe = Q.preview(self.recipe, changes)
-        # The source picker lists the MLS first round alongside its annual table.
-        # The builder resolves both to one MLS source, as in the stock FL27 tables.
-        picker = (*T.NATIVES, Q.Source("game", "166", "MLS First Round", "USA", 6, 30),
-                  Q.Source("game", "51", "MLS annual", "USA", 6, 30))
+        picker = (*T.NATIVES, Q.Source("game", "51", "MLS annual", "USA", 6, 30,
+                                       season_halves=(166, 167)))
         def summary(recipe, base, **_kwargs):
             return {"concacaf_access": self.plan(recipe, base)["concacaf_integration"]["access"]}
         def check(editor, expected):

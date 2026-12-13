@@ -1892,7 +1892,7 @@
   "The game's own places, shown for reference. Tick the box above to change them.": "Mjesta same igre, prikazana za usporedbu. Označi kućicu iznad da ih promijeniš.",
   "World built": "Svijet izgrađen",
   "Your places: they replace the game's for this league.": "Tvoja mjesta: za ovu ligu zamjenjuju mjesta igre.",
-  "The whole season: its places go by the tables of %s added together, counted when the last one ends (until then, by the first). Give places here or to one of the tournaments, not both.": "Cijela sezona: mjesta idu po zbroju tablica %s, računato kad završi zadnja (do tada po prvoj). Mjesta daj ovdje ili jednom od turnira, ne oboje.",
+  "The whole season: its places go by the tables of %s added together, counted when the last one ends (until then, by the first).": "Cijela sezona: mjesta idu po zbroju tablica %s, računato kad završi zadnja (do tada po prvoj).",
   "a world with just the new European format and the game's own leagues and clubs: no new leagues": "svijet samo s novim europskim formatom te ligama i klubovima igre: bez novih liga",
   "built %s": "izgrađen %s",
   "changed": "promijenjeno",

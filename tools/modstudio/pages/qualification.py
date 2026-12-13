@@ -823,7 +823,7 @@ class QualificationEditor(QWidget):
             if source.kind == "league":
                 preview = league_logo_preview(leagues.get(source.key, {}), 20, directory, artwork)
             else:
-                rid = int(source.key)
+                rid = source.season_halves[0] if source.season_halves else int(source.key)
                 rid = project.split_of.get(rid, rid)
                 cid = competition_ids.get(rid)
                 preview = pixmap(edits.get(str(rid), {}).get("logo"), 20) or pixmap(world_logo(directory, cid), 20)
@@ -874,7 +874,7 @@ class QualificationEditor(QWidget):
                     self.world_art_index = built_league_index(plan)
                 preview = league_logo_preview(league, 30, directory, self.world_art_index)
             elif source.kind == "game":
-                rid = int(source.key)
+                rid = source.season_halves[0] if source.season_halves else int(source.key)
                 game_rid = project.split_of.get(rid, rid)
                 cid = next((cid for r, cid, _name, _teams in project.game_lgs if r == game_rid), None)
                 custom = ((recipe.get("edits") or {}).get("leagues") or {}).get(str(game_rid), {})

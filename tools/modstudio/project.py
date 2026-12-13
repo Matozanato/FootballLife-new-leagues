@@ -292,6 +292,11 @@ class Project(QObject):
         self._formation_references = {}
         from . import league_artwork
         league_artwork.invalidate(getattr(self.app, "game", None))
+        if self._clean_qualification():
+            self.dirty = True
+            self._gen = getattr(self, "_gen", 0) + 1
+            self._snap = self._split(self.recipe)
+            self.changed.emit()
         self.tables_changed.emit()
         return self.base
 
@@ -447,7 +452,18 @@ class Project(QObject):
         return ""
 
     # ---- recipe ----
+    def _clean_qualification(self):
+        cleaned = B.clean_qualification_sources(self.recipe, self.base)
+        if cleaned is self.recipe:
+            return False
+        for key in self.recipe.keys() - cleaned.keys():
+            self.recipe.pop(key)
+        self.recipe.update(cleaned)
+        return True
+
     def touch(self, *, separate_undo=False, where=None):
+        if self._clean_qualification():
+            where = None
         self._remember(where, separate=separate_undo)
         if separate_undo:
             self._snap_at = 0.0
@@ -607,7 +623,10 @@ class Project(QObject):
                     d[k2] = v
                 else:
                     d.pop(k2, None)
-        self._keep(places)
+        if self._clean_qualification():
+            self._snap = self._split(self.recipe)
+        else:
+            self._keep(places)
         self._snap_at = 0.0
         self.dirty = True
         self._gen = getattr(self, "_gen", 0) + 1
@@ -1147,10 +1166,12 @@ class Project(QObject):
         r.setdefault("players", {})
         if (r.get("concacaf") or {}).get("version") in (2, 3):
             r["concacaf"] = B.concacaf.integration_configuration(r["concacaf"])
-        self._let_go(r)
-        self.recipe, self.path, self.dirty = r, None if copy else path, False
+        cleaned = B.clean_qualification_sources(r, self.base)
+        migrated = cleaned is not r
+        self._let_go(cleaned)
+        self.recipe, self.path, self.dirty = cleaned, None if copy else path, migrated
         self._synced = {}
-        if whole:
+        if whole and not migrated:
             self._mark_synced(path)
         try:
             self._size = os.path.getsize(path)      # a big one is saved by a worker (_autosave_bg)
@@ -1165,7 +1186,7 @@ class Project(QObject):
                 self.claim(os.path.join(self.copies_dir(), str(r.get("world", "")) + ".json"))
             except ImportError:
                 pass
-        self._forget(snap)
+        self._forget(None if migrated else snap)
         self._open_next(path)
         self.changed.emit()
 
@@ -1273,7 +1294,7 @@ class Project(QObject):
     def _text(self, recipe, steps=False):
         """the recipe as its file's text. steps: in small steps (bigjson), for a worker thread:
         the same text, and the window keeps its turns"""
-        clean = dict(recipe)
+        clean = dict(B.clean_qualification_sources(recipe, self.base))
         clean["players"] = {k: v for k, v in (clean.get("players") or {}).items()
                             if v.get("edits") or v.get("add") or v.get("remove") or v.get("join")
                             or v.get("coach_portrait") or v.get("stadium")}

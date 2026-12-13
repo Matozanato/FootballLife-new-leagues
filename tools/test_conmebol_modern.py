@@ -29,7 +29,8 @@ import leaguebuilder as B
 import fl26world
 
 N = 0
-BRA, ARG, CHI, COL = 29, 30, 67, 168          # the game's South American top divisions (fl26world.SAM_GAME)
+BRA, ARG, CHI, COL = 29, 30, 67, 119
+COL_PHASE = 168
 HELPERS = ("conmebol:" + B.SAM_FIRST_CODE, "conmebol:" + B.SPO_CODE, "conmebol:" + B.LIBQ_CODE)
 
 
@@ -131,9 +132,22 @@ def switch(base):
     ok("the world is then a classic one", not B.recipe_has_modern_conmebol(x))
     ok("a recipe with conmebol is an edit of the game (has_edits)", B.has_edits({"conmebol": "modern"}))
 
-    pl = B.plan(modern(), base)
+    configured = modern()
+    pl = B.plan(configured, base)
     ok("the modern field plans: phases 1 and 2, the first stage",
        pl["modern_libertadores_access"] == "custom" and pl["libq"] and pl["suda_first"])
+    legacy = copy.deepcopy(configured)
+    legacy["game_europe"]["0" + str(COL_PHASE)] = []
+    ok("the old empty Colombia override supplies no suppression or access rows",
+       B.plan(legacy, base) == pl)
+    legacy["game_europe"]["0" + str(COL_PHASE)] = [[20, 4]]
+    ok("an obsolete Colombia qualifying row cannot affect modern access",
+       B.plan(legacy, base) == pl)
+    direct = [row for row in B.all_places(pl) if row[2] == 3]
+    ok("modern access has 26 direct berths, with Colombia on the annual table",
+       len(direct) == 26 and any(row[0] == COL for row in direct)
+       and not any(row[0] == COL_PHASE or row[-1] == COL_PHASE for row in direct)
+       and not any(row[2] == 4 for row in B.all_places(pl)))
     back = B.recipe_from_plan(pl, base)
     ok("read back from the plan (a ready world made editable) it is still modern",
        back.get("conmebol") == "modern" and B.recipe_has_modern_conmebol(back))
@@ -195,6 +209,11 @@ def modern_world(base, game):
     ok("modern: and the Copa Sudamericana and the Recopa", "ccup:FL_SUDAM" in ids1 and "ccup:FL_SAMRC" in ids1)
     lpre1 = sorted(l for l in text1.splitlines() if l.startswith("lpre "))
     ok("modern: four pre-round lines (first stage, play-off, phases 1 and 2)", len(lpre1) == 4)
+    ok("modern Build emits the Phase 2 feeder and annual direct access, with no domestic Phase 3 override",
+       sum(" feed=8" in line for line in lpre1) == 1
+       and len(re.findall(r"^uefa \d+ \d+ 3 \d+$", text1, re.M)) == 26
+       and re.search(r"^uefa 119 \d+ 3 0$", text1, re.M)
+       and not re.search(r"^uefa \d+ \d+ 4 \d+$", text1, re.M))
     cids = [w["cid"] for w in ids1.values()]
     regs = [v for w in ids1.values() for f, v in w.items() if f != "cid" and not (f == "ko" and v == w.get("reg"))]
     ok("modern: no two of them share a competition or regulation id",

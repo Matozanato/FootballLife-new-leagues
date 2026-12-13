@@ -5630,8 +5630,7 @@ class GameEuropeDialog(Dialog):
         if rid in self.wholes:
             # leaguebuilder.game_season_totals, fl26swiss ssum_keep (Vicentico 04.11.2026)
             self.l_whose.setText(_("The whole season: its places go by the tables of %s added together, "
-                                   "counted when the last one ends (until then, by the first). Give places "
-                                   "here or to one of the tournaments, not both.")
+                                   "counted when the last one ends (until then, by the first).")
                                  % " + ".join(self.wholes[rid]))
             return
         if mine:
@@ -6190,7 +6189,9 @@ class SouthAmericaDialog(Dialog):
             names[n], clubs[n] = n, L.get("clubs") or 0
             for pos, comp in L.get("europe") or []:
                 own.append(("", 0, comp, n) if pos == B.CUP_WINNER else (n, pos, comp, 0))
-        cups, _notes = B.ccup_plan(own, clubs)
+        totals = B.game_qualification_season_totals(self.project.base)
+        sums = {h: t for t, halves in totals.items() for h in halves}
+        cups, _notes = B.ccup_plan(own, clubs, sums)
         # the builder's lines are English (the command line prints them); the language file's
         # "log" rules put them in the user's language, as the Build log's
         return [tr(l)[4:] for l in B.samerica_lines(own, names, cups)[1:]]

@@ -353,7 +353,8 @@ class ContinentalEditor(QWidget):
         return values, sources
 
     def preview(self):
-        return C.preview_recipe(self.project.recipe, self.changes(), self.competitions)
+        recipe = C.preview_recipe(self.project.recipe, self.changes(), self.competitions)
+        return B.clean_qualification_sources(recipe, self.project.base)
 
     def qualification_tab(self, index):
         if index != 1:

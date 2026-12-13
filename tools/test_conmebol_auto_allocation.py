@@ -11,6 +11,7 @@ from unittest.mock import patch
 import test_qualification as T
 from modstudio import conmebol_allocation as A
 from test_cups_layout import rect, settle
+from test_cups_page import App
 from PySide6.QtWidgets import QPushButton
 
 Q, UI, qa = T.Q, T.UI, T.qa
@@ -92,52 +93,6 @@ def pure():
     # Backend stage rows carry the source fallback when the cup winner has a league place.
     stage = Q.B.own_stage_places({"leagues": [{"rid": 900, "clubs": 16, "europe": [[1, 3], [0, 17]]}]})
     ok("cup overlap retains backend same-source cascading representation", any(r[1] == 0 and r[-1] == 900 for r in stage))
-
-
-def colombian_season():
-    natives = tuple(s for s in T.NATIVES if s.country != "Colombia")
-    apertura = replace(next(s for s in T.NATIVES if s.country == "Colombia"), key="2010", name="Apertura")
-    annual = replace(apertura, key="2012", name="Annual table", season_halves=(2010, 2011))
-    with patch.object(Q, "metadata", return_value=(natives + (apertura, annual), T.ASSOCIATIONS, T.CONF)), \
-            patch.object(A, "playable_native_rids", return_value={s.key for s in natives} | {"2010"}):
-        recipe = world()
-        recipe["game_europe"].update({"2010": [[1, 3], [2, 4]], 2011: [[1, 9], [2, 19]], "2012": [[20, 0]]})
-        changes, message = attempt(recipe)
-        ok("season total is selected using detected halves and existing tournament overrides are deleted",
-           not message and changes[apertura.draft_key] == (False, None)
-           and changes[("qualification", "game", 2011)] == (False, None))
-        result = Q.preview(recipe, changes)
-        rows = result["game_europe"]["2012"]
-        ok("annual source preserves its unrelated place and receives the Colombian quota and cup winner",
-           [20, 0] in rows and [0, 17] in rows and len(rows) == 1 + sum(A.QUOTAS["Colombia"]))
-        ok("season-total allocation is idempotent", A.generate(result, "fake-tables") == {})
-        ui_recipe = copy.deepcopy(recipe)
-        ui_recipe["game_europe"] = {str(rid): rows for rid, rows in recipe["game_europe"].items()}
-        app, page, e, q = T.page_for(ui_recipe, 4)
-        before = copy.deepcopy(app.project.recipe)
-        q.generate_button.click()
-        ok("annual allocation and tournament cleanup enter the same draft",
-           app.project.recipe == before and e.preview()["game_europe"] == result["game_europe"])
-        T.apply(page)
-        ok("one Apply saves the annual allocation and both removals",
-           app.project.recipe["game_europe"] == result["game_europe"])
-        ok("one Undo restores the annual table and both former overrides", app.project.undo()
-           and app.project.recipe == before)
-        page.close()
-        recipe["game_europe"][2011].append([3, 13])
-        changes, message = attempt(recipe)
-        ok("unrelated tournament allocation that would conflict with the whole season blocks the entire draft",
-           changes is None and "Move those places to the annual table" in message)
-        recipe["game_europe"][2011].pop()
-        recipe["game_europe"]["02010"] = recipe["game_europe"].pop("2010")
-        recipe["game_europe"]["02012"] = recipe["game_europe"].pop("2012")
-        padded_changes, message = attempt(recipe)
-        ok("padded source keys survive annual writes and are used for tournament removal",
-           not message and padded_changes[("qualification", "game", "02010")] == (False, None)
-           and [20, 0] in padded_changes[("qualification", "game", "02012")][1])
-        recipe["leagues"].append(dict(name="New Colombia top", country="Colombia", clubs=20))
-        changes, message = attempt(recipe)
-        ok("a separate Colombian top division is still ambiguous", changes is None and "Ambiguous top divisions: Colombia" in message)
 
 
 def failures():
@@ -302,15 +257,12 @@ def real_plan(base):
     half = next(iter(padded_halves))
     recipe["game_europe"][half].append([20, 0])
     before = copy.deepcopy(recipe)
-    try:
-        A.generate(recipe, base)
-    except A.AllocationError as exc:
-        ok("unrelated place on padded tournament key blocks allocation atomically",
-           "Move those places to the annual table" in str(exc) and recipe == before)
-    else:
-        raise AssertionError("the annual and tournament rows cannot coexist")
-    recipe["game_europe"][half].pop()
     changes = A.generate(recipe, base)
+    clean_changes = A.generate(Q.B.clean_qualification_sources(recipe, base), base)
+    ok("Auto-assign gives the same template for the cleaned input and never transfers phase rows",
+       recipe == before and all(changes[key] == (False, None) for key in changes.keys() - clean_changes.keys())
+       and {key: changes[key] for key in clean_changes} == clean_changes
+       and [20, 0] not in changes[("qualification", "game", annual)][1])
     result = Q.preview(recipe, changes)
     plan = Q.B.plan(result, base)
     ok("padded tournament keys are removed and the original annual key is retained",
@@ -329,6 +281,47 @@ def real_plan(base):
         raise AssertionError("multiple aliases of the selected annual regulation must be reviewed")
     ok("real four-original-plus-six-new allocation validates without a world Build", len(changes) == 10 + len(aggregate.season_halves) and plan["modern_libertadores_access"] == "custom" and any(row[0] == int(aggregate.key) for row in plan["conmebol_stages"]))
     ok("real plan retains stage cup-winner fallback sources", any(r[1] == 0 and r[-1] for r in plan["conmebol_stages"]))
+    colombian_season_ui(recipe, base, annual, padded_halves)
+
+
+def colombian_season_ui(recipe, base, annual, padded_halves):
+    ui_recipe = copy.deepcopy(recipe)
+    ui_recipe["game_europe"][annual].append([20, 0])
+    clean = Q.B.clean_qualification_sources(ui_recipe, base)
+    expected = Q.preview(clean, A.generate(clean, base))
+    init = App.__init__
+
+    def init_with_tables(app):
+        init(app)
+        app.project.base = base
+
+    with patch.object(App, "__init__", init_with_tables), patch.object(UI, "run_job", side_effect=T.inline), \
+            patch("modstudio.pages.continental.run_job", side_effect=T.inline), patch.object(UI, "error") as errors:
+        app, page, editor, q = T.page_for(ui_recipe, 4)
+        before = copy.deepcopy(app.project.recipe)
+        ok("opening the legacy recipe removes both padded phase keys before editing",
+           before["game_europe"] == clean["game_europe"] and set(before["game_europe"]).isdisjoint(padded_halves))
+        q.generate_button.click()
+        ok("Auto-assign drafts the padded annual source and preserves its unrelated place",
+           not errors.called and editor.preview()["game_europe"] == expected["game_europe"]
+           and app.project.recipe == before and [20, 0] in expected["game_europe"][annual])
+        q.generate_button.click()
+        ok("repeating Auto-assign keeps the same draft", editor.preview()["game_europe"] == expected["game_europe"])
+        T.apply(page)
+        ok("Apply saves the annual override and leaves the legacy keys absent",
+           app.project.recipe["game_europe"] == expected["game_europe"])
+        ok("Undo restores the cleaned baseline without reviving either phase",
+           app.project.undo() and app.project.recipe == before)
+        page.close()
+
+    ambiguous = copy.deepcopy(clean)
+    ambiguous["leagues"].append(dict(name="Second Colombian top division", country="Colombia", clubs=20))
+    try:
+        A.generate(ambiguous, base)
+    except A.AllocationError as exc:
+        ok("an additional Colombian top division remains ambiguous", "Ambiguous top divisions: Colombia" in str(exc))
+    else:
+        raise AssertionError("a second Colombian top division must be reported")
 
 
 if __name__ == "__main__":
@@ -338,7 +331,6 @@ if __name__ == "__main__":
             patch.object(T.C.B, "game_tops", return_value=[(1, "Original cup league", False)]), \
             patch.object(UI, "run_job", side_effect=T.inline):
         pure()
-        colombian_season()
         failures()
         workflow()
         deferred()
