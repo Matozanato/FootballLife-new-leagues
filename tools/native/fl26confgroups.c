@@ -603,10 +603,7 @@ static void ts_root_row(tstate* s, rvec* vis, push_t push, char* row, uint64_t* 
   uint32_t slot=*(uint32_t*)row;
   if (grp_slot(slot)>=0) return;
   if (g_acle) {
-    if (slot==5 || slot==6) {
-      const char* title=str_of(row+0x20);
-      if (!title || (!strstr(title,"Classic") && !strstr(title,"Clásic") && !strstr(title,"Clássic"))) return;
-    } else if (slot>=NATIONAL_SLOTS && slot!=257) return;
+    if (slot>6 && slot!=257) return;
     unsigned bit=1u<<(slot==257 ? 7 : slot);
     if (*seen & bit) return;
     *seen |= bit;
@@ -635,9 +632,26 @@ static void ts_layout(tstate* s)
   vis->e = vis->b;
   if (s->open < 0) {
     unsigned seen=0;
-    for (uint64_t i = 0; i < first; i++) ts_root_row(s,vis,push,s->master.b+i*ROW,&k,&seen);
+    char* native[8] = {0};
+    if (g_acle) {
+      for (uint64_t i = 0; i < n; i++) {
+        char* r = s->master.b + i*ROW;
+        uint32_t slot = *(uint32_t*)r;
+        if (slot == 257) slot = 7;
+        else if (slot > 6) continue;
+        if (!native[slot]) native[slot] = r;
+      }
+    } else {
+      for (uint64_t i = 0; i < first; i++) ts_root_row(s,vis,push,s->master.b+i*ROW,&k,&seen);
+    }
     for (int gi = 0; gi < NG; gi++) {
       int g = GORD[gi];
+      if (g_acle && (g == 6 || g == 9)) {
+        int start = g == 6 ? 0 : NATIONAL_SLOTS;
+        int end = g == 6 ? NATIONAL_SLOTS : 8;
+        for (int i = start; i < end; i++)
+          if (native[i]) ts_root_row(s,vis,push,native[i],&k,&seen);
+      }
       if (!s->nmem[g]) continue;
       if (g >= 6 && g <= 9 && s->nmem[g] == 1) {
         /* a selection group of one competition (Oceania, No-FIFA, CONIFA, Regional): the row is
@@ -655,7 +669,7 @@ static void ts_layout(tstate* s)
       push(vis, our_row((uint32_t)g_head[g], "+ %s (%d)", gname_of(g), s->nmem[g]));
       s->kind[k++] = (int16_t)g;
     }
-    for (uint64_t i = first; i < n; i++)
+    if (!g_acle) for (uint64_t i = first; i < n; i++)
       ts_root_row(s,vis,push,s->master.b+i*ROW,&k,&seen);
   } else if (s->ctry < 0) {
     /* a country's count is of its leagues in this group: Martinica has its selection in No-FIFA
@@ -1848,6 +1862,7 @@ __declspec(dllexport) void fl26_confgroups_national_name(int slot, const char* n
 __declspec(dllexport) void fl26_confgroups_slot(int slot, int g)
 {
   tables_init();
+  if (slot == 5 || slot == 6 || slot == 123) return;
   if (slot >= 0 && slot < MAXSLOT && g >= -1 && g < NG) g_slot[slot] = (int8_t)g;
 }
 __declspec(dllexport) void fl26_confgroups_region(int region, int g)

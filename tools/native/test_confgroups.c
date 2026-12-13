@@ -430,18 +430,25 @@ int main(void)
   s_free((rvec*)(t + 0x100));
 
   {
-    const uint32_t rows[] = { 19, 0, 7, 50, 8, 13, 17, 102, 300, 70, 21, 1, 2, 3, 4, 257, 2, 5, 6 };
+    const uint32_t rows[] = { 5, 19, 0, 7, 50, 8, 13, 17, 102, 300, 70, 21, 1, 2, 3, 4, 257, 2, 5, 6, 6399, 6398, 6397, 6396, 6395 };
     g_acle=1;
+    int groups[] = {6,7,8,13,12};
+    for (int i=0;i<5;i++) fl26_confgroups_slot(6399-i,groups[i]);
+    fl26_confgroups_slot(5,12);
     fl26_confgroups_national_name(2,"Norte y Centroamerica");
     memset(obj,0,sizeof obj);
     put_rows(t,rows,sizeof rows/sizeof rows[0]);
     ts_init(t,0);
-    CHECK(shown(t)==11 && ts_slot_at(ts_find(t),19)<0 && ts_slot_at(ts_find(t),70)<0 &&
+    CHECK(shown(t)==18 && ts_slot_at(ts_find(t),19)<0 && ts_slot_at(ts_find(t),70)<0 &&
           ts_slot_at(ts_find(t),21)<0 && ts_slot_at(ts_find(t),257)>=0,
           "Select Team: internal cups and duplicate rows excluded from both ends");
+    CHECK(slot_at(t,9)==4 && slot_at(t,10)==6399 && slot_at(t,11)==6398 && slot_at(t,12)==6397 &&
+          ts_find(t)->kind[13]==13 && ts_find(t)->kind[14]==12 && slot_at(t,15)==5 &&
+          !strcmp(name_at(t,15),"L5") && slot_at(t,16)==6, "Asia, five menus and stock Classics regardless of locale");
     CHECK(!strcmp(name_at(t,7),"Norte y Centroamerica"),"native selection keeps its own name");
     ts_dtor(t,0);
     s_free((rvec*)(t+0x100));
+    for (int i=0;i<5;i++) fl26_confgroups_slot(6399-i,-1);
     g_acle=0;
   }
 
