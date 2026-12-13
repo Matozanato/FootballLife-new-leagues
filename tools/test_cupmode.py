@@ -542,6 +542,8 @@ def group_dates(reg):
 
 
 tables(7)
+if test_kcup:
+    assert group_dates(1) == [62, 46, 2, 69, 51, 2, 76, 52, 2, 83, 53, 2]
 for master in (33800, 44):
     for group in range(1, 7):
         assert group_dates(master + 1024 * group) == [184, 0, 2, 187, 1, 2, 190, 2, 2]

@@ -2985,11 +2985,9 @@ static int put_boxes(void)
 static void place_group_dates(uint16_t reg, void* vec)
 {
   if (reg==1 && cup_mode() && intercontinental_tick()) {
-    int debut=ic_debut(g_big_h,g_big_user);
-    if (debut<0) debut=0;
     for(int i=0;i<5;i++) {
       if(i==2) continue;
-      uint32_t record[3]={ic_day(i,debut),ic_kind[i],2};
+      uint32_t record[3]={ic_day(i),ic_kind[i],2};
       ((void (*)(void*,const uint32_t*))(g_base+PUSH_DATE_FN))(vec,record);
     }
     return;

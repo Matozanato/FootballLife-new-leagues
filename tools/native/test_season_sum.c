@@ -54,57 +54,78 @@ static void expect(int ok, const char* what)
 #define CLUB(i) ((uint32_t)(i) << 14 | 0x1000)
 static const uint32_t USER_A = CLUB(9001);
 
-static int ic_simulated,ic_pending,ic_user_stage,ic_mode;
-static unsigned char ic_records[5][64];
+static int ic_done,ic_mask,ic_seen,ic_bad;
+static uint32_t ic_records[5][2];
 
-static int ic_test_play(int i,int debut,uint32_t* field,uint32_t user,uint32_t* winner)
+static int ic_test_play(int i,uint32_t* field,uint32_t* winner)
 {
-  uint32_t* p=field+2*ic_tie(i,debut);
-  unsigned char* m=ic_records[i];
-  int mine=same_club(p[0],user)||same_club(p[1],user);
-  *(uint16_t*)(m+4)=1;
-  *(uint32_t*)(m+0x14)=p[0];
-  *(uint32_t*)(m+0x18)=p[1];
-  if(i<debut) {
-    if(ic_simulate(m,user,123+i,2027,ic_day(i,debut))) ic_simulated++;
-    expect(!mine && (m[7]&0x40),"prior tie played without user");
-    int h=ko_goals(m,0),a=ko_goals(m,1);
-    if(h==a) { h=m[0x1e]; a=m[0x21]; }
-    expect(h!=a,"prior tie has a winner");
-    *winner=p[h<a];
-  } else {
-    if(i==2) expect(same_club(p[0],CLUB(4)) && same_club(p[1],CLUB(5)),"Derby independent of the opening winner");
-    if(mine && ic_user_stage<0) ic_user_stage=i;
-    if(!ic_mode) {
-      ic_pending++;
-      expect(!mine || !ic_simulate(m,user,321,2027,62),"cannot simulate user's game");
-    } else *winner=p[(ic_mode>>(i+1))&1];
-  }
+  uint32_t* p=field+2*ic_tie(i);
+  if(ic_seen&(1<<i)) ic_bad|=memcmp(ic_records[i],p,sizeof ic_records[i])!=0;
+  memcpy(ic_records[i],p,sizeof ic_records[i]);
+  ic_seen|=1<<i;
+  if(ic_done&(1<<i)) *winner=p[(ic_mask>>i)&1];
   return 1;
+}
+
+static void ic_test_push(ci_vec_t* v,const ci_item_t* item)
+{
+  if(v->e<v->c) *v->e++=*item;
+}
+
+static unsigned char* ic_test_round(uint16_t reg,uint32_t kind)
+{
+  static uint32_t round[130];
+  if(reg!=1 || (kind!=0x2e && kind!=0x33 && kind!=0x34 && kind!=0x35)) return NULL;
+  round[0x204/4]=kind==0x33?2:1;
+  return (unsigned char*)round;
 }
 
 static void test_ic_debut(const uint32_t* clubs)
 {
   int first[]={0,0,1,2,2,4};
+  expect(ic_day(0)==62 && ic_day(1)==69 && ic_day(2)==69 && ic_day(3)==76 && ic_day(4)==83,
+         "Intercontinental fixed calendar for every entrant");
   for(int slot=0;slot<6;slot++) {
-    memset(ic_records,0,sizeof ic_records);
-    ic_simulated=ic_pending=ic_mode=0;
-    ic_user_stage=-1;
     uint32_t user=clubs[slot]|5;
-    int n=ic_advance(clubs,user,ic_test_play);
-    expect(ic_user_stage==first[slot] && ic_simulated==first[slot] && ic_day(ic_user_stage,first[slot])==62,
-           "Intercontinental correct debut and simulated count");
-    expect(n==ic_pending+ic_simulated && ic_pending==(slot<=2?2:1),"no future match before qualifiers");
-    unsigned char saved[sizeof ic_records];
-    memcpy(saved,ic_records,sizeof saved);
-    ic_advance(clubs,user,ic_test_play);
-    expect(!memcmp(ic_records,saved,sizeof saved) && ic_simulated==first[slot],"no reroll on next tick");
-    for(int mask=0;mask<32;mask++) {
-      ic_mode=1|(mask<<1);
-      expect(ic_advance(clubs,user,ic_test_play)==5,"all five ties resolved");
+    ic_bad=ic_debut(clubs,user)!=first[slot];
+    for(ic_mask=0;ic_mask<32;ic_mask++) {
+      ic_seen=0;
+      int done[]={0,1,3,7,15,31}, seen[]={5,7,7,15,31,31};
+      for(int step=0;step<6;step++) {
+        ic_done=done[step];
+        for(int pass=0;pass<2;pass++) {
+          ic_advance(clubs,user,ic_test_play);
+          ic_bad|=ic_seen!=seen[step];
+        }
+        for(int i=0;i<first[slot];i++) if(ic_seen&(1<<i))
+          ic_bad|=same_club(user,ic_records[i][0]) || same_club(user,ic_records[i][1]);
+      }
+      ic_bad|=!same_club(clubs[5],ic_records[4][1]) || !same_club(ic_records[3][(ic_mask>>3)&1],ic_records[4][0]);
     }
+    expect(!ic_bad,"Intercontinental waits for played ties, keeps pairs and UEFA debut across 32 outcomes");
   }
   expect(!ic_advance(clubs,CLUB(11),ic_test_play),"absent user rejected");
+  uint16_t regs[4]={0};
+  struct { uint16_t *b,*e,*c; } pages={regs,regs,regs+4};
+  unsigned char matches[40]={0};
+  ic_pages_ready=1;
+  expect(ic_pages(&pages,ic_test_round) && pages.e==regs+4 && g_kcpg.n==4 &&
+         !memcmp(g_kcpg.kind,"\x2e\x33\x34\x35",4) && regs[0]==1 && regs[3]==1,
+         "Intercontinental pages include opening, both qualifiers, Challenger and final");
+  for(int k=0;k<4;k++)
+    expect(kcpg_break(matches+8*k,matches+40)==(k!=1),"only the two qualifiers share a page");
+  memset(&g_kcpg,0,sizeof g_kcpg);
+  ic_pages_ready=0;
+  ci_item_t rows[16]={0};
+  ci_vec_t v={rows,rows+1,rows+16};
+  rows[0].type=10;
+  ic_menu_items(&v,ic_test_push,1,0,0);
+  expect(v.e==rows+4 && !rows[0].en && rows[1].en && !rows[2].en && !rows[3].en,
+         "Intercontinental results available before rankings, titles stay locked");
+  ic_menu_items(&v,ic_test_push,1,4,0);
+  expect(v.e==rows+4 && rows[2].en && !rows[3].en,"scorers without assists");
+  ic_menu_items(&v,ic_test_push,1,5,2);
+  expect(v.e==rows+4 && rows[3].en && !strcmp(rows[3].buf,"assistranking"),"assists without duplicate items");
 }
 
 static void go(int year, int day) { g_year_now = year; g_today_test = day; abs_day(); }

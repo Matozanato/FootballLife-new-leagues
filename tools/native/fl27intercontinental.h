@@ -12,9 +12,9 @@ static int ic_debut(const uint32_t* clubs,uint32_t user)
   return -1;
 }
 
-static unsigned ic_day(int stage,int debut)
+static unsigned ic_day(int stage)
 {
-  return 62+7*(ic_round[stage]-ic_round[debut]);
+  return 62+7*ic_round[stage];
 }
 
 #endif

@@ -956,3 +956,42 @@ reiniciar FL27, así como avance de las copas y cierre de temporada en LM.
 ### 2026-12-12 — Inglaterra hasta el nivel 7, cadenas y copas de Brasil: estado y límites
 
 Estado completo de la pirámide inglesa, los topes de cadena y las copas de Brasil: ver `docs/research/fl27-inglaterra-brasil-limites.md`.
+
+### 2026-12-13 — Intercontinental: resultados y estadísticas desde la apertura
+
+Sustituye la simulación del 12/12. Con UEFA el código antiguo escribía cuatro
+marcadores y el bit de jugado sin pasar por la agenda. No existían eventos
+de jugador que permitieran reconstruir quién marcó o asistió. Empezar una Copa
+nueva: los marcadores de partidas antiguas no bastan para recuperar esa información.
+
+Modo Copa (7), regulación 1, seis clubes. El debut ya no desplaza las fechas:
+
+| Día | Tipo | Partido |
+|---:|---|---|
+| 62 | 0x2e | CAF – OFC |
+| 69 | 0x33 | Derby CONMEBOL – CONCACAF y AFC – ganador de la apertura |
+| 76 | 0x34 | Challenger entre los ganadores del día 69 |
+| 83 | 0x35 | Ganador de Challenger – UEFA |
+
+El Derby ocupa el primer hueco de 0x33 porque se conoce desde el inicio.
+`ic_advance` espera a `ko_winner` para cada cruce dependiente. `ic_play`
+crea y agenda cada partido una vez con 0x1413f54b0 y 0x141350290.
+El motor resuelve los partidos de CPU y es la única fuente de eventos.
+La final no se programa hasta conocer el ganador de Challenger.
+
+Los dos constructores de Información de competición llaman a `ic_menu`.
+La entrada playoff (Fase eliminatoria) usa la lista nativa con cortes 1/2/1/1;
+solo se incluyen rondas creadas. Las listas goalranking y assistranking
+consultan por separado 0x14157c5d0 con la clave de temporada de la regulación 1.
+Cada una se habilita cuando tiene filas. La vista nativa muestra hasta 40
+jugadores por lista. Se preservan premios, once ideal y reglas del menú original,
+incluido su estado de bloqueo. No hay tabla de puntos en este formato.
+
+Pruebas: `test_season_sum.py` (seis plazas, 32 caminos, repeticiones, páginas
+y menú con datos simulados) y `test_cupmode.py` con --swiss (vector de fechas).
+Validación en juego pendiente: elegir UEFA, avanzar, abrir las cuatro páginas
+antes de jugar la final y cotejar los cuatro marcadores con ambas listas.
+Después de jugar, comprobar el quinto marcador y las estadísticas acumuladas.
+No sumar tandas a goles ni exigir asistencia en cada gol. En sider.log buscar
+`Intercontinental calendar stage` (cinco ids), `Intercontinental results pages=4`
+y `Intercontinental menu` (scorers y providers cuentan filas, no goles).

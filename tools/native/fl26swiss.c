@@ -11159,37 +11159,9 @@ static int ic_pair(int stage, const uint32_t* clubs, const uint32_t* winners, ui
 
 #include "fl27intercontinental.h"
 
-static int ic_simulate(unsigned char* m,uint32_t user,uint32_t seed,int year,unsigned day)
-{
-  if(!m || (m[7]&0x40) || *(uint16_t*)(m+4)!=1 || year<1990 || year>2200 || day>=365) return 0;
-  uint32_t h=*(uint32_t*)(m+0x14), a=*(uint32_t*)(m+0x18);
-  if(!(user>>14) || same_club(user,h) || same_club(user,a) || same_club(h,a)) return 0;
-  seed^=(h>>14)*2654435761u+(a>>14)*2246822519u;
-  seed^=seed>>16;
-  seed*=0x7feb352du;
-  seed^=seed>>15;
-  int month=0;
-  while(day>=MONTH0[month+1]) month++;
-  *(uint16_t*)(m+8)=(uint16_t)year;
-  m[10]=(uint8_t)(month+1);
-  m[11]=(uint8_t)(day-MONTH0[month]+1);
-  memset(m+0x1c,0,6);
-  m[0x1c]=(uint8_t)(seed%4);
-  m[0x1f]=(uint8_t)((seed>>8)%4);
-  if(m[0x1c]==m[0x1f]) {
-    m[0x1e]=4+(seed>>31);
-    m[0x21]=5-(seed>>31);
-  }
-  m[7]|=0x40;
-  return 1;
-}
+typedef int (*ic_play_fn)(int,uint32_t*,uint32_t*);
 
-typedef int (*ic_play_fn)(int,int,uint32_t*,uint32_t,uint32_t*);
-
-static unsigned ic_tie(int i,int debut)
-{
-  return i==(debut==0?1:2);
-}
+static unsigned ic_tie(int i) { return i==1; }
 
 static int ic_advance(const uint32_t* clubs,uint32_t user,ic_play_fn play)
 {
@@ -11200,27 +11172,25 @@ static int ic_advance(const uint32_t* clubs,uint32_t user,ic_play_fn play)
   uint32_t winners[5]={0}, field[4]={0};
   int made=0;
   for(int step=0;step<5;step++) {
-    int i=debut==0 && (step==1 || step==2) ? 3-step : step;
-    uint32_t* pair=field+2*ic_tie(i,debut);
+    int i=(step==1 || step==2) ? 3-step : step;
+    uint32_t* pair=field+2*ic_tie(i);
     if(!ic_pair(i,clubs,winners,pair)) continue;
     if(i<debut && (same_club(user,pair[0]) || same_club(user,pair[1]))) return 0;
-    if(play(i,debut,field,user,winners+i)) made++;
+    if(play(i,field,winners+i)) made++;
   }
   return made;
 }
 
-static int ic_play(int i,int debut,uint32_t* field,uint32_t user,uint32_t* winner)
+static int ic_play(int i,uint32_t* field,uint32_t* winner)
 {
   static unsigned char context[256];
-  unsigned tie=ic_tie(i,debut),kind=ic_kind[i],day=ic_day(i,debut);
+  unsigned tie=ic_tie(i),kind=ic_kind[i],day=ic_day(i);
   uint32_t* pair=field+2*tie;
   unsigned char* rnd=ko_round(1,kind);
   int n=ko_slots(rnd);
   if(n>(kind==0x33?2:1) || n<(int)tie) return 0;
   if(n==(int)tie) {
-    int prior=i<debut;
-    int year=game_date()/365;
-    if((prior && (year<1990 || year>2200)) || (!prior && today()>(int)day)) return 0;
+    if(today()>(int)day) return 0;
     u32vec v={field,pair+2,pair+2};
     ((kc_create_fn)(uintptr_t)(g_base+CREATE_RVA))(0,&v,1,kind,2,tie);
     rnd=ko_round(1,kind);
@@ -11230,15 +11200,9 @@ static int ic_play(int i,int debut,uint32_t* field,uint32_t user,uint32_t* winne
     if(!m || (m[7]&0x40)) return 0;
     *(uint32_t*)(m+0x14)=slot[0]=pair[0];
     *(uint32_t*)(m+0x18)=slot[1]=pair[1];
-    if(prior) {
-      if(i==1 && debut==2) day--;
-      if(!ic_simulate(m,user,GetTickCount(),year,day)) return 0;
-      logf("fl26swiss: Intercontinental simulated stage %d: %u %u-%u %u (pens %u-%u)",
-           i+1,pair[0]>>14,m[0x1c],m[0x1f],pair[1]>>14,m[0x1e],m[0x21]);
-    } else {
-      ((kc_sched_fn)(uintptr_t)(g_base+KC_SCHED_RVA))(context,day,kc_mid(m));
-      logf("fl26swiss: Intercontinental stage %d day %u: %u v %u",i+1,day,pair[0]>>14,pair[1]>>14);
-    }
+    ((kc_sched_fn)(uintptr_t)(g_base+KC_SCHED_RVA))(context,day,kc_mid(m));
+    logf("fl26swiss: Intercontinental calendar stage %d day %u match %u: %u v %u",
+         i+1,day,kc_mid(m),pair[0]>>14,pair[1]>>14);
   }
   uint32_t* slot=ko_slot(rnd,tie);
   if(!same_club(slot[0],pair[0]) || !same_club(slot[1],pair[1])) return 0;
@@ -17500,7 +17464,7 @@ static int libq_page_phases(uint16_t* order)
 #define KCPG_GROW_RVA  0x0ba63c0     /* vector<uint16_t> grow by n (the tie list's own) */
 #define KCPG_MAX       12
 typedef void (*kcpg_grow_fn)(void* vec, uint64_t n);
-static struct { int on, n, next; uint8_t kind[KCPG_MAX], round[KCPG_MAX], slots[KCPG_MAX];
+static struct { int on, n, next; uint16_t reg; uint8_t kind[KCPG_MAX], round[KCPG_MAX], slots[KCPG_MAX];
                 const unsigned char* start; } g_kcpg;
 /* the kcup menu is up (kc_menu) and which of its two tie items was chosen: 0 Fase inicial, 1 Fase eliminatoria */
 static int g_kc_menu_live = 0, g_kc_pick = 0;
@@ -17527,9 +17491,35 @@ static int kc_is_comp(uint32_t c)
   if (said < 2 && yes) { said++; logf("fl26swiss: kcup competition test: %u (the record says %u) -> %s", c, mine, yes ? "ours" : "not ours"); }
   return yes;
 }
+static int ic_pages_ready;
+
+static int ic_pages(void* out, unsigned char* (*round_of)(uint16_t,uint32_t))
+{
+  struct { uint16_t *b,*e,*c; }* v=out;
+  if(!ic_pages_ready || !out || v->b!=v->e) return 0;
+  memset(&g_kcpg,0,sizeof g_kcpg);
+  g_kcpg.reg=1;
+  for(int i=0;i<5;i++) {
+    if(i==2) continue;
+    int n=ko_slots(round_of(1,ic_kind[i]));
+    if(n<1 || n>(i==1?2:1)) continue;
+    if(v->e==v->c) ((kcpg_grow_fn)(uintptr_t)(g_base+KCPG_GROW_RVA))(v,1);
+    if(!v->e || v->e==v->c) break;
+    *v->e++=1;
+    int k=g_kcpg.n++;
+    g_kcpg.kind[k]=ic_kind[i];
+    g_kcpg.round[k]=ic_round[i];
+    g_kcpg.slots[k]=(uint8_t)n;
+  }
+  g_kcpg.on=g_kcpg.n>0;
+  logf("fl26swiss: Intercontinental results pages=%d",g_kcpg.n);
+  return g_kcpg.on;
+}
+
 static int kcpg_build(void* out)
 {
   struct { uint16_t *b, *e, *c; }* v = out;
+  g_kcpg.reg = g_kc.reg;
   g_kcpg.on = 0; g_kcpg.n = 0; g_kcpg.next = 0; g_kcpg.start = 0;
   int r0 = g_kc_pick ? 3 : 0, r1 = g_kc_pick ? KC_ROUNDS - 1 : 2;
   for (int r = r0; r <= r1; r++)
@@ -17559,7 +17549,7 @@ unsigned char* kcpg_fix_handler(const uint16_t* reg, const uint32_t* kind)
     uint32_t k = g_tcpg.kind[g_tcpg.next++];
     return ((fixfind_fn)(uintptr_t)(g_base + FIXFIND_RVA))(&rr, &k);
   }
-  if ((uintptr_t)__builtin_return_address(0) == g_base + KCPG_FIX_RA && g_kcpg.on && reg && *reg == g_kc.reg
+  if ((uintptr_t)__builtin_return_address(0) == g_base + KCPG_FIX_RA && g_kcpg.on && reg && *reg == g_kcpg.reg
       && g_kcpg.next < g_kcpg.n) {
     uint32_t k = g_kcpg.kind[g_kcpg.next++];
     return ((fixfind_fn)(uintptr_t)(g_base + FIXFIND_RVA))(reg, &k);
@@ -17609,7 +17599,8 @@ static void libq_tlist_handler(uint64_t phase, void* out)
     f(phase, out);
     return;
   }
-  g_kcpg.on = 0;
+  g_kcpg.on = g_tcpg.on = 0;
+  if ((uint16_t)phase==1 && !g_libq_tlist_only && kc_cup_mode() && ic_pages(out,ko_round)) return;
   if (kc_on() && !g_libq_tlist_only && (uint16_t)phase == g_kc.reg && out && kcpg_build(out) > 0)
     return;
 
@@ -21639,6 +21630,46 @@ static void kc_menu(ci_vec_t* v)
                            ok ? "rebuilt: Fase inicial, Fase eliminatoria, Gols, Assistencias, Titulos, Time do torneio, Regras" : "LEFT AS IT WAS (a long string)",
                            had, (int)(v->e - v->b));
 }
+static void ic_menu_items(ci_vec_t* v, cipush_fn push, int pages, unsigned goals, unsigned assists)
+{
+  static const char* flow[]={"playoff","goalranking","assistranking"};
+  static const unsigned text[]={KCE_TEXT,0x1a00d6,0x1a00d7};
+  const int enabled[]={pages,goals>0 && goals<=RANK_ROWS,assists>0 && assists<=RANK_ROWS};
+  for(int i=0;i<3;i++) {
+    if(!i && !pages) continue;
+    ci_item_t* item=v->b;
+    while(item!=v->e && (item->cap!=15 || strcmp(item->buf,flow[i]))) item++;
+    if(item!=v->e) {
+      item->en=(uint8_t)enabled[i];
+      continue;
+    }
+    if(v->b && v->e-v->b>=15) break;
+    ci_item_t row={0};
+    row.type=i?6+i:0;
+    row.en=(uint8_t)enabled[i];
+    row.text=text[i];
+    row.size=strlen(flow[i]);
+    row.cap=15;
+    memcpy(row.buf,flow[i],row.size+1);
+    push(v,&row);
+  }
+}
+
+static int ic_menu(ci_vec_t* v)
+{
+  if(!v || !kc_cup_mode() || !ko_slots(ko_round(1,ic_kind[0]))) return 0;
+  unsigned char* rec=get_rec(1);
+  if(!rec) return 0;
+  unsigned rows[2]={0};
+  for(int i=0;i<2;i++) {
+    unsigned char* list=((rank_fn)(uintptr_t)(g_base+RANK_RVA))(1,*(uint16_t*)(rec+0x2fc),i);
+    if(list) rows[i]=*(uint32_t*)(list+0x320);
+  }
+  ic_menu_items(v,(cipush_fn)(uintptr_t)(g_base+CIPUSH_RVA),ic_pages_ready,rows[0],rows[1]);
+  logf("fl26swiss: Intercontinental menu pages=%d scorers=%u providers=%u",ic_pages_ready,rows[0],rows[1]);
+  return 1;
+}
+
 static void ci_kn_add(ci_vec_t* v, uint32_t comp);
 uint64_t ci_menu_handler(ci_vec_t* v, uint32_t* comp, uint64_t flag)
 {
@@ -21654,6 +21685,7 @@ uint64_t ci_menu_handler(ci_vec_t* v, uint32_t* comp, uint64_t flag)
     lc_ci_append(v,*comp);
     return r;
   }
+  if (*comp!=CI_NO_COMP && *comp==ci_live_comp(1) && ic_menu(v)) return r;
   if (!v->b) return r;
   if (kc_on() && g_kc.reg && kc_is_comp(*comp)) { kc_menu(v); return r; }
   if (g_ca_pre && *comp!=CI_NO_COMP && *comp==ci_live_comp(g_ca_ko)) {
@@ -22150,6 +22182,7 @@ uint64_t ci_menu2_handler(ci_vec_t* v, uint16_t* reg, uint64_t flag)
   g_kc_menu_live = 0;
   g_km_vec = 0; g_km_n = 0;
   { static int said_e = 0; if (said_e++ < 40) logf("fl26swiss: popup2 entry -- reg %u, vec %p", reg ? (unsigned)*reg : 0u, (void*)v); }
+  if (reg && *reg==1 && ic_menu(v)) return r;
   if (reg && v && v->b && v->e > v->b) ci_kn_add(v, ci_live_comp(*reg));
   return r;
 }
@@ -28086,6 +28119,7 @@ __declspec(dllexport) int fl26_swiss_install(uint64_t exe_base, const uint16_t* 
 
   {
     int lp = libq_pgloop_install(exe_base);
+    ic_pages_ready=!lp;
 
     if (!lp)
       logf("fl26swiss: Libertadores qualifying page breaks live (@%llx)",
@@ -28104,6 +28138,7 @@ __declspec(dllexport) int fl26_swiss_install(uint64_t exe_base, const uint16_t* 
     logf("fl26swiss: kcup titles NOT watched (signature)");
   {
     int kp = kcpg_install(exe_base);
+    ic_pages_ready=ic_pages_ready && !kp && g_tramp_libq_tlist!=NULL;
     logf(kp ? "fl26swiss: kcup Fase inicial round records NOT installed (%d)" : "fl26swiss: kcup Fase inicial round records live (@%llx)",
          kp ? (unsigned long long)kp : (unsigned long long)(exe_base + KCPG_FIX_THUNK));
   }
