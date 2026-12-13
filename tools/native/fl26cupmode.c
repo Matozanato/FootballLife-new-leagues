@@ -59,6 +59,20 @@ static void logf_(const char* fmt, ...)
   fclose(f);
 }
 
+#define MAX_SCREENS 4
+static unsigned g_screens[MAX_SCREENS];
+static int g_nscreens;
+
+/* A cup drawn as two tables of 16, in boxes of four (see acle_boxes): the AFC Champions League
+   Elite (15) and any cup template the file adds with `screen <master>`. Everything else of the
+   draw is the cup's own: its groups, its cid and its rows. */
+static int acle_master(unsigned master)
+{
+  if (master == 15) return 1;
+  for (int i = 0; i < g_nscreens; i++) if (g_screens[i] == master) return 1;
+  return 0;
+}
+
 static int read_cups(cup_t* out)
 {
   char path[MAX_PATH + 32], line[256];
@@ -69,6 +83,11 @@ static int read_cups(cup_t* out)
   while (n < MAX_CUPS && fgets(line, sizeof line, f)) {
     cup_t c;
     c.cid = 0;
+    unsigned screen;
+    if (sscanf(line, " screen %u", &screen) == 1) {
+      if (screen && screen < 0xfffe && g_nscreens < MAX_SCREENS) g_screens[g_nscreens++] = screen;
+      continue;
+    }
     if (sscanf(line, " cup %u %u %u %u %u %u", &c.master, &c.ko, &c.like_master, &c.like_ko, &c.groups, &c.cid) < 5)
       continue;
     if (!c.master || !c.ko || c.groups > MAX_GROUPS || c.ko > 0xfffe || c.master > 0xfffe ||
@@ -306,7 +325,8 @@ __declspec(dllexport) int fl26_cupmode_install_at(uintptr_t base, const char* di
     FlushInstructionCache(GetCurrentProcess(), at, (SIZE_T)s->len);
   }
   done = 1;
-  logf_("installed: %d cup(s), phase table %d entries, group table %d, calendar events %d", added, pn, gn, en);
+  logf_("installed: %d cup(s), phase table %d entries, group table %d, calendar events %d, %d two-table screen(s)",
+        added, pn, gn, en, g_nscreens + 1);
   int sw = put_evswitch(base, events, en0, ne, en);
   if (sw) logf_("events: the switch at %#x is not as expected (%d); every mode reads the extended table", 0x157e77du, sw);
   else logf_("events: the extended table in Cup mode only; any other mode reads the game's %d rows", en0);
@@ -488,9 +508,21 @@ static int g_acle_visible, g_acle_live;
 static int acle_config(void)
 {
   for (int i = 0; i < g_ncups; i++)
-    if (g_cups[i].master == 15 && g_cups[i].ko == 16 && g_cups[i].cid == 8 &&
-        g_cups[i].groups == 2 && g_nnat[i] == 32) return i;
+    if (acle_master(g_cups[i].master) && g_cups[i].groups == 2 && g_nnat[i] == 32) return i;
   return -1;
+}
+
+/* The order the screen shows is the one registered: it is made once per field and kept, so a
+   redraw (the cursor moving over the boxes) neither re-sorts nor changes what the user saw. */
+static int acle_field_changed(int config)
+{
+  if (!g_acle_visible) return 1;
+  for (int i = 0; i < 32; i++) {
+    int found = 0;
+    for (int j = 0; j < 32 && !found; j++) found = (g_acle_preview[j] >> 14) == (g_nat[config][i] >> 14);
+    if (!found) return 1;
+  }
+  return 0;
 }
 
 static void acle_field(uint32_t* draw, const uint32_t* field, uint32_t user)
@@ -503,7 +535,8 @@ static void acle_field(uint32_t* draw, const uint32_t* field, uint32_t user)
   }
 }
 
-static void (*acle_show)(const uint32_t*, uint32_t, const char*);
+static unsigned char g_acle_rows[32][0x690];
+static int g_acle_render, g_acle_names;
 
 static void acle_preview(int config)
 {
@@ -511,19 +544,35 @@ static void acle_preview(int config)
   acle_field(g_acle_preview, g_nat[config], user);
   acle_draw(g_acle_preview, GetTickCount());
   g_acle_visible = 1;
-  if (acle_show) acle_show(g_acle_preview, user, g_dir);
-  logf_("ACLE: preview user=%u west=%u east=%u", user>>14, g_acle_preview[0]>>14, g_acle_preview[16]>>14);
-}
-
-static void acle_board_install(uintptr_t base)
-{
-  char path[MAX_PATH+32];
-  snprintf(path, sizeof path, "%sfl27acleboard.dll", g_dir);
-  HMODULE mod = LoadLibraryA(path);
-  if (!mod) return;
-  int (*install)(uint64_t) = (void*)GetProcAddress(mod,"fl26_wm_install");
-  if (install && !install(base)) acle_show = (void*)GetProcAddress(mod,"acle_show");
-  logf_("ACLE: board enabled=%d", acle_show != NULL);
+  g_acle_names = 0;
+  for (int i=0; i<32; i++) {
+    unsigned char* rec = g_acle_rows[i];
+    uint32_t h = g_acle_preview[i];
+    *(uint32_t*)rec = (h & 0xffffc000u) | i;
+    rec[0x41d] = (h>>14)==(user>>14) ? 0 : 0xff;
+    snprintf((char*)rec+4, 72, "Club %u", h>>14);
+  }
+  char path[MAX_PATH+32], line[384];
+  snprintf(path, sizeof path, "%sfl27acleteams.txt", g_dir);
+  FILE* file = fopen(path,"rb");
+  if (file) {
+    while (fgets(line,sizeof line,file)) {
+      char* end;
+      unsigned long id = strtoul(line,&end,10);
+      if (!id || id>=0x40000 || *end!='\t') continue;
+      int i = club_at(g_acle_preview,32,(uint32_t)id<<14);
+      if (i<0) continue;
+      end++;
+      size_t n = strcspn(end,"\r\n");
+      if (!n || n>=72) continue;
+      memcpy(g_acle_rows[i]+4,end,n);
+      g_acle_rows[i][4+n]=0;
+      g_acle_names++;
+    }
+    fclose(file);
+  }
+  logf_("ACLE: native draw user=%u west=%u east=%u names=%d", user>>14,
+        g_acle_preview[0]>>14,g_acle_preview[16]>>14,g_acle_names);
 }
 
 static void acle_assign(uint32_t* draw, const uint32_t* field, uint32_t user)
@@ -535,7 +584,6 @@ static void acle_assign(uint32_t* draw, const uint32_t* field, uint32_t user)
   if (same) memcpy(draw, g_acle_preview, sizeof g_acle_preview);
   else acle_draw(draw, GetTickCount());
   g_acle_visible = 0;
-  if (acle_show) acle_show(NULL, 0, NULL);
 }
 
 static void prepare_group_rows(unsigned char* session, int i)
@@ -548,7 +596,7 @@ static void prepare_group_rows(unsigned char* session, int i)
   uint32_t user = cup_user();
   int free_row = 0;
   int world = c->master == 33790 && c->cid == 3161;
-  int elite = c->master == 15 && c->cid == 8;
+  int elite = acle_master(c->master) && c->groups == 2;
   int per = elite ? 16 : 4;
   int count = world || elite ? 32 : 24;
   if (!rows || c->groups != (unsigned)count / per) return;
@@ -598,7 +646,7 @@ static void prepare_group_rows(unsigned char* session, int i)
   if (elite) {
     acle_assign(draw, field, user);
     for (int g = 3; g <= 8; g++) {
-      unsigned char* row = setup_row(15 + 1024*g, 0);
+      unsigned char* row = setup_row(c->master + 1024*g, 0);
       if (row) memset(row, 0xff, SETUP_ROW);
     }
   }
@@ -2553,6 +2601,11 @@ static void title_boxes(unsigned char* screen, int boxes, int clubs)
     snprintf(text.buf, sizeof text.buf, "Fase Liga %d-%d", k * BOX_ROWS + 1, last < clubs ? last : clubs);
     if (*(int*)(screen + 0xc4) == 8)
       snprintf(text.buf, sizeof text.buf, "%c - %s %d", 'A'+k, k < 4 ? "Oeste" : "Este", k/4+1);
+    else {
+      int acle = acle_config();
+      if (acle >= 0 && *(int*)(screen + 0xc4) == (int)g_cups[acle].cid)
+        snprintf(text.buf, sizeof text.buf, "%c - Tabla %d", 'A'+k, k < 4 ? 1 : 2);
+    }
     text.size = strlen(text.buf);
     ((text_t)(g_base + SETTEXT_FN))(title, &text, 0, 0);
   }
@@ -2574,11 +2627,31 @@ static int elite_view(unsigned char* screen, view_t** zones)
   return zones[0] != zones[1];
 }
 
+static unsigned char* acle_draw_record(void* block, uint32_t handle)
+{
+  if (g_acle_render) {
+    int i = club_at(g_acle_preview,32,handle);
+    if (i>=0) {
+      g_acle_render++;
+      return g_acle_rows[i];
+    }
+  }
+  return ((team_rec_t)(g_base + TEAM_REC_FN))(block,handle);
+}
+
+static void draw_groups(unsigned char* screen, int elite)
+{
+  g_acle_render = elite && g_acle_visible;
+  ((screen_t)(g_base + DRAW_FN))(screen);
+  if (g_acle_render) logf_("ACLE: native rows rendered=%d/32",g_acle_render-1);
+  g_acle_render = 0;
+}
+
 static int acle_boxes(unsigned char* screen)
 {
-  if (*(int*)(screen + 0xc4) != 8 || !cup_mode()) return 0;
+  if (!cup_mode()) return 0;
   int config = acle_config();
-  if (config < 0) return 0;
+  if (config < 0 || *(int*)(screen + 0xc4) != (int)g_cups[config].cid) return 0;
   span_t* groups = (span_t*)(screen + 0x90);
   span_t* pages = (span_t*)(screen + 0xa8);
   page_t* page = pages->b;
@@ -2587,7 +2660,7 @@ static int acle_boxes(unsigned char* screen)
   int n = (int)((view_t*)groups->e - views);
   if ((n != 8 && n != 2) || page->e - page->b != n) return 0;
   uint32_t* rows[8];
-  int per = 32 / n, changed = !g_acle_visible;
+  int per = 32 / n, changed = acle_field_changed(config);
   for (int k = 0; k < n; k++) {
     int j = 0;
     while (j < n && views[j].id != page->b[k]) j++;
@@ -2600,7 +2673,7 @@ static int acle_boxes(unsigned char* screen)
   if (changed) {
     acle_preview(config);
     for (int k = 0; k < n; k++)
-      memcpy(rows[k], g_acle_preview + k*per, per * sizeof(uint32_t));
+      for (int i = 0; i < per; i++) rows[k][i] = *(uint32_t*)g_acle_rows[k*per+i];
     logf_("ACLE: %d x %d preview -> A-D West / E-H East", n, per);
   }
   return n;
@@ -2609,7 +2682,7 @@ static int acle_boxes(unsigned char* screen)
 static void league_redraw(unsigned char* screen)
 {
   if (acle_boxes(screen) == 8) {
-    ((screen_t)(g_base + DRAW_FN))(screen);
+    draw_groups(screen,1);
     title_boxes(screen, 8, 32);
     return;
   }
@@ -2643,7 +2716,7 @@ static void league_redraw(unsigned char* screen)
   groups->b = views; groups->e = groups->cap = views + boxes;
   pages->b = &page; pages->e = pages->cap = &page + 1;
   *(uint32_t*)(screen + 0xe8) = 0;
-  ((screen_t)(g_base + DRAW_FN))(screen);
+  draw_groups(screen,elite);
   title_boxes(screen, boxes, clubs);
   *groups = keep_groups; *pages = keep_pages;
   *(uint32_t*)(screen + 0xe8) = cur;
@@ -2760,10 +2833,9 @@ static int league_hide_from(unsigned char* screen)
   int cup = cup_mode();
   int ret = (cup && (cid == 2 || cid == 3 || cid == 174)) ? 9 : e0;
   view_t* zones[2];
-  if (cup && cid == 8) {
+  int acle = acle_config();
+  if (cup && acle >= 0 && cid == (int)g_cups[acle].cid) {
     if (elite_view(screen, zones)) ret = 8;
-    int config = acle_config();
-    if (config >= 0) acle_preview(config);
   }
   /* A national cup's Select Team fixes the mode's user team; the screen's own draw
      (0x140b302b0) runs on entry only while that field still holds the empty sentinel
@@ -3212,6 +3284,9 @@ static void install_draw(uintptr_t base)
   int paged = put_call(PAGE_CALL, page_call, (void*)first_page);
   if (paged) logf_("draw: the page list at %#x is not as expected (%d); Europa and Conference keep their ties", PAGE_CALL, paged);
   else logf_("draw: Europa and Conference League draw their league phase only in Cup mode");
+  static const unsigned char lookup[] = {0xe8,0xd7,0xb8,0x98,0x00};
+  if (acle_config() >= 0)
+    logf_("ACLE: native row lookup status=%d",put_call(0xb311a4,lookup,(void*)acle_draw_record));
   int viewed = put_league_view();
   if (viewed) logf_("draw: the screen is not as expected (%d); the league phase shows one box", viewed);
   else logf_("draw: the league phase shows all its clubs in Cup mode");
@@ -3234,7 +3309,6 @@ __declspec(dllexport) int fl26_cupmode_install(const char* dir)
   int status = fl26_cupmode_install_at(base, dir);
   if (status == 0) {
     install_draw(base);
-    if (acle_config() >= 0) acle_board_install(base);
   }
   return status;
 }

@@ -1,0 +1,132 @@
+# Pantallas de sorteo y plantillas de copa (FL27)
+
+Revisión del 12 de diciembre de 2026, con el ejecutable `FL_2027.exe` desensamblado.
+Responde a: cómo se crea una pantalla de sorteo nueva y una plantilla de copa nueva
+para el menú de Modo Copa, sin depender de un overlay externo.
+
+## 1. Qué hay ya y qué se puede hacer
+
+- La pantalla del sorteo **no está en la DLL**: la dibuja el juego (`0x140b31330`) con
+  las vistas y páginas que le prepara la inicialización de la competición
+  (`0x140b302b0`) a partir del **cid** de la competición.
+- Una DLL puede **sustituir la lista de vistas y páginas** antes de llamar a esa
+  función y restaurarla después. Así se pinta una pantalla nueva con datos propios,
+  dentro del juego y sin overlays (es lo que hacen `league_redraw` y `acle_boxes` en
+  `tools/native/fl26cupmode.c`).
+- Una plantilla de copa nueva se declara con líneas de texto; el registro nativo
+  (filas de fase, grupos, eventos, altas) lo hace `fl26cupmode` en el arranque.
+
+## 2. Modelo de datos
+
+| Pieza | Dónde | Tamaño / campo |
+|---|---|---|
+| Fila de fase | tabla en `0x1434fdf00` | `0x108`; `+0x00` id, `+0x38` nombre, `+0x44` texto, `+0x76` padre |
+| Fila de grupo | tabla de grupos del juego | `0x18`; `+0x00` padre, lista de ids `+1024k` |
+| Regulación de una copa | `CompetitionRegulation.bin` | clubes `+0x170` (48), slots `+0x30a` (bits 0-6), piernas `+0x308` bits 29-31 |
+| Fila de setup (sorteo) | sesión, `0x120 + 0xc4*(g-1)` | 8 filas de 4 clubs; `+0x8c` es el usuario |
+| Calendario | tabla de eventos | `cid` → evento 2 en Modo Copa |
+
+## 3. La pantalla del sorteo
+
+`0x140b302b0` llena la pantalla: `+0x90` vector de `view_t`, `+0xa8` vector de
+`page_t`, `+0xc4` cid/layout, `+0xe0` primera caja visible, `+0xe8` página actual.
+
+```
+view_t  32 bytes: uint16 id; 6 de relleno; uint32 *b, *e, *cap;   // clubes
+page_t  24 bytes: uint16 *b, *e, *cap;                            // ids de vista
+```
+
+`0x140b31330` recorre la página actual, busca cada vista por id y pinta sus filas.
+Cada fila resuelve el club con `0x1414bca80(block, handle)` y lee el nombre en
+`rec+4`; la marca de usuario está en `rec+0x41d`.
+
+Sitios que engancha `fl26cupmode` (todos verificados por firma antes de tocar):
+
+| RVA | Qué es | Sustituto |
+|---|---|---|
+| `0xb30485, 0xb307b0, 0xb30937, 0xb3097a, 0xb30a04` | llamadas al dibujo | `league_redraw` → `acle_boxes` |
+| `0xb308d7, 0xb30a57, 0xb30ab0, 0xb30b1a` | grupo enfocado | `league_focus_group` |
+| `0xb308e4, 0xb30a64, 0xb30aa2, 0xb30b2d` | fila enfocada | `league_focus_row` |
+| `0xb303d5, 0xb305ae` | fijar foco | `league_set_focus` |
+| `0xb311a4` | búsqueda del registro de club | `acle_draw_record` |
+| `0xca521f` | switch de layout (`[rbx+0xc4]`) | `league_layout` |
+| `0x2722888` | método "clubes por grupo" | `league_count` |
+| `0xca55d1` | bucle que oculta cajas desde `+0xe0` | `league_hide_from` |
+| `0xb2f128` | segunda página | `page_groups` |
+
+### Pantalla nueva en tres pasos
+
+1. Copiar la lista de clubes de la competición (una vista de 16 o 32) a un vector
+   propio.
+2. Construir `view_t[]` con las cajas que se quieran (4 filas cada una) y un `page_t`
+   con sus ids; apuntar `+0x90`/`+0xa8` a ellos, poner `+0xe8 = 0` y llamar al dibujo
+   original. Restaurar los punteros al volver.
+3. Para textos propios, `root = 0xe3dc90(screen)`, `child(root,"p_team_%d")` →
+   `child(box,"groupName")` y `0xe48bf0` (struct `{char buf[16]; uint64 size, cap;}`).
+
+La búsqueda de club se intercepta en `0xb311a4`: devolviendo una fila estática de
+`0x690` bytes con `id | posición` en `+0`, nombre en `+4` y `0xff/0` en `+0x41d` se
+pintan 32 clubes sin escribir ni un registro del juego.
+
+### Reusar la pantalla de otra copa
+
+`type_cid` (`TYPE_RVA`, firma `ff c9 83 f9 5a 0f 87`) traduce el cid al de la
+plantilla: `{3→2, 5→3, 9→5, 15→8, 34→27, 41→33, 104→34, 44→35, 46→36, 47→37}`.
+Es el mecanismo del Carabao (cid 4074) abriendo la FA Cup (36).
+
+## 4. Plantilla de copa nueva
+
+En `SiderAddons/modules/fl26cupmode.txt`:
+
+```
+cup <master> <ko> <like_master> <like_ko> <groups> <cid>
+screen <master>        # opcional: dos tablas de 16 en cajas de 4 (letras A-H)
+```
+
+- `cup` clona la fila de fase y el evento de la plantilla, crea las filas de grupo
+  `master + 1024k` y deja el alta al motor nativo.
+- En `fl26cupnations.txt`: `nations <master> <32 ids>` (y `acle <club> <puesto>`
+  para siembra por asociación).
+- Catálogo y menú: fila en `fl26cups.txt`, carpeta en `fl26cupfolders.txt` y cid
+  propio en el catálogo de competiciones (`tools/fl27_cup_folders.py`,
+  `tools/fl27_cup_classify.py`).
+- Regulación y plazas: `CompetitionRegulation.bin` / `CompetitionEntry.bin`
+  (`tools/mkleague.py`, `tools/fl27_afc_elite.py` como referencia).
+- Fechas: `fl26swiss` toma la lista del calendario y la sustituye; hoy las listas
+  de dos tablas están en `tools/native/fl27acle.h` para 15/1039/2063/16.
+
+### Lo que falta para una plantilla de 32 plazas distinta de la AFC
+
+`fl27acle.h` fija `ACLE_SOURCE`, `ACLE_OPEN`, los días y las reglas 15/1039/2063/16.
+Para otra competición hay que añadir su bloque de 32 plazas y sus dos regulaciones, y
+generalizar `acle_fill`/`acle_schedule`/`acle_tick` para leer esa configuración
+(la pantalla ya es genérica con la línea `screen`).
+
+## 5. Desensamblado que sostiene esto
+
+- `0x13f36c0` (programador): `0x13f29e0` cuenta jornadas y piernas desde la
+  regulación; luego `0x13f40f0`/`0x13f3010`; si falla, `0x13f3e00` (constructor
+  genérico); al final `0x13f4430` (emitir partidos). Nuestros enganches:
+  `0x13f3e00` (`gen_handler`), `0x13f3c30` (`group_handler`) y `0x13f38c9`
+  (emisor).
+- `0x13f29e0`: `+0x308 >> 29` → piernas (`ctx+0x3c`); `(n - unaVuelta) * piernas`
+  → jornadas (`ctx+0x38`) en `0x13f2a92..0x13f2acd`.
+- `0x13f4430`: lee `ctx+0x38` en `0x13f4490`, recorre la rejilla (`0x13f4550`),
+  toma el club `0x14bc710` y crea/programa el partido con `0x1579db0`
+  (`0x13f4680`), marcando ronda y tipo en `+4` (`bts edx,0xd`, `0x13f45c1`).
+- `0x13f38ce..0x13f38e5`: epílogo del programador (restaura y devuelve `bl`).
+- `0x14bca80`: registro de club por handle; en modo 2 indexa `tabla[handle & 0x3fff]`
+  y comprueba el id. `0xa73e20`: puntero al nombre (`rec+4`).
+
+## 6. Verificación
+
+```
+python tools/test_season_sum.py
+python tools/test_cupmode.py $FL27_EXE <fl26cupmode.dll> --swiss <fl26swiss.dll> --acle-emit <test_acle_emit.dll>
+python tools/test_first_afc.py
+```
+
+`test_cupmode` comprueba: 32 registros nativos con nombre y marca de usuario, dos
+redibujados idénticos, registro igual a la vista previa, y que el emisor de FL27
+produce 64+64 partidos en ocho jornadas con 4 casa / 4 fuera y separación de
+asociación.

@@ -20,9 +20,7 @@
  * no watermark then. Both are plain reads, found by pattern with the class's RTTI name checked.
  * Nothing of the game's code is patched. When they are not found, nothing is drawn at all. */
 #define WIN32_LEAN_AND_MEAN
-#ifndef COBJMACROS
 #define COBJMACROS
-#endif
 #include <windows.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -32,11 +30,7 @@
 #include <d3d11.h>
 #include "fl26wm_data.h"
 
-#ifdef ACLE_BOARD
-#define WM_OPACITY 1.0f
-#else
 #define WM_OPACITY     0.62f
-#endif
 
 /* ---- the log, read by the loader (fl26_wm_log) ---- */
 static char          g_log[4096];
@@ -230,14 +224,6 @@ static int wm_make(ID3D11Device* dev)
 static int wm_text(ID3D11Device* dev, ID3D11DeviceContext* cx, UINT w, UINT h)
 {
   WM_REL(g_wsrv);
-#ifdef ACLE_BOARD
-  int th = h*4/5, tw = th*8/5;
-  if (tw > (int)w*9/10) { tw=w*9/10; th=tw*5/8; }
-  if (th < 210) return 0;
-  int mx = (w-tw)/2, my = (h-th)/2;
-  uint32_t* pix = board_pixels(tw,th);
-  if (!pix) return 0;
-#else
   int px = wm_font_px(h), mx = wm_margin_x(h), my = wm_margin_y(h), tw = 0, th = 0;
   uint32_t* pix = 0;
   for (;;) {                                         /* a narrow window: smaller text, never off the edge */
@@ -246,7 +232,6 @@ static int wm_text(ID3D11Device* dev, ID3D11DeviceContext* cx, UINT w, UINT h)
     if (tw + 2 * mx <= (int)w || px <= 8) break;
     free(pix); pix = 0; px--;
   }
-#endif
   D3D11_TEXTURE2D_DESC td; memset(&td, 0, sizeof td);
   td.Width = tw; td.Height = th; td.MipLevels = 1; td.ArraySize = 1; td.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
   td.SampleDesc.Count = 1; td.Usage = D3D11_USAGE_IMMUTABLE; td.BindFlags = D3D11_BIND_SHADER_RESOURCE;
@@ -373,16 +358,7 @@ static HRESULT STDMETHODCALLTYPE wm_present(IDXGISwapChain* sc, UINT sync, UINT 
   if (g_wm_tid == tid) return g_wm_real(sc, sync, flags);   /* back to us through a hook we called: on to dxgi */
   g_wm_tid = tid;
   g_wm_seen++;
-#ifdef ACLE_BOARD
-  if (!(flags & DXGI_PRESENT_TEST) && board_visible()) {
-    AcquireSRWLockShared(&lock);
-    if (rendered != revision) g_ww = 0;
-    ReleaseSRWLockShared(&lock);
-    wm_draw(sc);
-  }
-#else
   if (!(flags & DXGI_PRESENT_TEST) && !wm_in_match()) wm_draw(sc);
-#endif
   HRESULT hr = g_wm_next(sc, sync, flags);
   g_wm_tid = 0;
   return hr;
@@ -529,9 +505,7 @@ __declspec(dllexport) int fl26_wm_install(uint64_t exe_base)
   char exe[MAX_PATH]; DWORD en = GetModuleFileNameA(0, exe, sizeof exe);
   const char* nm = exe + en; while (nm > exe && nm[-1] != '\\' && nm[-1] != '/') nm--;
   if (!(en > 0 && en < sizeof exe && !_stricmp(nm, "FL_2027.exe"))) return 1;
-#ifndef ACLE_BOARD
   if (wm_flag_install(exe_base)) { logf("fl26wm: display check 2 -- not drawn"); return 2; }
-#endif
   HANDLE th = CreateThread(0, 0, wm_watch, 0, 0, 0);
   if (!th) return 5;
   CloseHandle(th);

@@ -110,7 +110,7 @@ native = [9, 10, 41, 42, 1033, 8201, 6185, 177] + extra
 ours = [2287, 2288, 3311, 10479]
 before = {r: find(r) for r in native + ours}
 (tmp / "fl26cupmode.txt").write_text(
-    "cup 2287 2288 9 10 8\ncup 2281 2282 41 42 8\ncup 7 7 46 46 0\ncup 23 23 46 46 0\n"
+    "screen 4000\ncup 2287 2288 9 10 8\ncup 2281 2282 41 42 8\ncup 7 7 46 46 0\ncup 23 23 46 46 0\n"
     "cup 272 272 23 23 0\n",
     encoding="ascii",
 )
@@ -344,7 +344,7 @@ def assign_final(reg=7, slots=2, mode=7, picks=(rival, elbasani), user=elbasani)
     struct.pack_into("<I", session, 0x78, 7)
     struct.pack_into("<H", record, 0, reg)
     struct.pack_into("<H", record, 0x76, 0xFFFF)
-    struct.pack_into("<I", record, 0x84, 1 if reg in (126,533,272,31) else 3)
+    struct.pack_into("<I", record, 0x84, 1 if reg in (126, 533, 272, 31) else 3)
     struct.pack_into("<H", record, 0x30A, 0xC000 | slots)
     struct.pack_into("<48I", record, 0x170, rival, elbasani, *([0xFFFFFFFF] * 46))
     ctypes.memset(ctypes.addressof(world) + setup_offset, 0xFF, 0x1A00)
@@ -355,34 +355,46 @@ def assign_final(reg=7, slots=2, mode=7, picks=(rival, elbasani), user=elbasani)
     ctypes.CFUNCTYPE(None, ctypes.c_void_p)(base + 0x126BE60)(ctypes.addressof(session))
     if mode == 7 and reg in (31, 272) and submitted:
         put(0x126F006, bytes.fromhex("5dc3"))
-        ctypes.CFUNCTYPE(None, ctypes.c_void_p)(base + 0x126F000)(ctypes.addressof(session))
+        ctypes.CFUNCTYPE(None, ctypes.c_void_p)(base + 0x126F000)(
+            ctypes.addressof(session)
+        )
         out = (U * 128)()
         assert mod.fl26_cupmode_big_on(reg) == len(submitted)
-        assert mod.fl26_cupmode_big_clubs(reg, 0xffff, out, 128) == len(submitted)
-        assert list(out[:len(submitted)]) == [(x & 0xffffc000) | (12+i) for i,x in enumerate(submitted)]
-        assert mod.fl26_cupmode_big_user(reg) & 0xffffffff == out[0]
+        assert mod.fl26_cupmode_big_clubs(reg, 0xFFFF, out, 128) == len(submitted)
+        assert list(out[: len(submitted)]) == [
+            (x & 0xFFFFC000) | (12 + i) for i, x in enumerate(submitted)
+        ]
+        assert mod.fl26_cupmode_big_user(reg) & 0xFFFFFFFF == out[0]
         records = ctypes.create_string_buffer(0x690 * len(submitted))
         first = ctypes.addressof(records)
         struct.pack_into("<QQ", session, 0, first, first + len(records))
-        for i, h in enumerate(out[:len(submitted)]):
-            struct.pack_into("<I", records, i*0x690, h)
-            records[i*0x690+0x41d] = b"\xff"
+        for i, h in enumerate(out[: len(submitted)]):
+            struct.pack_into("<I", records, i * 0x690, h)
+            records[i * 0x690 + 0x41D] = b"\xff"
 
         @ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, U)
         def team_record(block, handle):
-            index = (handle & 0x3fff) - 12
+            index = (handle & 0x3FFF) - 12
             return first + 0x690 * index if 0 <= index < len(submitted) else None
 
-        put(0x14BCA80, bytes.fromhex("48b8") + struct.pack("<Q", ctypes.cast(team_record, ctypes.c_void_p).value) + bytes.fromhex("ffe0"))
+        put(
+            0x14BCA80,
+            bytes.fromhex("48b8")
+            + struct.pack("<Q", ctypes.cast(team_record, ctypes.c_void_p).value)
+            + bytes.fromhex("ffe0"),
+        )
         put(0x1269090, bytes.fromhex("c3"))
         site = base + 0x126F770
         stub = site + 5 + ctypes.c_int32.from_address(site + 1).value
         before = record.raw
         ctypes.CFUNCTYPE(None, ctypes.c_void_p)(stub)(ctypes.addressof(session))
         put(0x14BCA80, bytes.fromhex("31c0c3"))
-        assert struct.unpack_from("<H", record, 0x30a)[0] == 0xc000
-        assert records.raw[0x41d::0x690] == bytes([0]+[255]*(len(submitted)-1))
-        assert f"{len(submitted)} of {len(submitted)} club(s) found" in (tmp / "fl26cupmode.log").read_text()
+        assert struct.unpack_from("<H", record, 0x30A)[0] == 0xC000
+        assert records.raw[0x41D::0x690] == bytes([0] + [255] * (len(submitted) - 1))
+        assert (
+            f"{len(submitted)} of {len(submitted)} club(s) found"
+            in (tmp / "fl26cupmode.log").read_text()
+        )
         record.raw = before
         print(f"START {reg}: {len(submitted)} season handles, team records and user OK")
     return (
@@ -397,37 +409,124 @@ assert assign_final()[:2] == (0xC000, [])
     "# test\nbig 272 17 10 11 12\nbig 272 79 20 11 21\n", encoding="ascii"
 )
 (tmp / "fl26cupnations.txt").write_text(
-    "".join(f"nations {reg} " + " ".join(map(str, range(1000, 1024))) + "\n" for reg in (33800, 44))
-    + "acle 1040 4\nnations 15 " + " ".join(map(str, range(1000, 1032))) + "\n"
-    + "nations 33790 " + " ".join(map(str, range(1000, 1032))) + "\n"
+    "".join(
+        f"nations {reg} " + " ".join(map(str, range(1000, 1024))) + "\n"
+        for reg in (33800, 44)
+    )
+    + "acle 1040 4\nnations 15 "
+    + " ".join(map(str, range(1000, 1032)))
+    + "\n"
+    + "nations 33790 "
+    + " ".join(map(str, range(1000, 1032)))
+    + "\n"
     + "nations 1 77109 73255 1349 1248 1265 114\nnations 33791 2285 2657\n"
-    + "".join(f"nations {reg} " + " ".join(str(3000+i) for i in range(n)) + "\n" for reg,n in [(126,36),(533,8)]),
+    + "".join(
+        f"nations {reg} " + " ".join(str(3000 + i) for i in range(n)) + "\n"
+        for reg, n in [(126, 36), (533, 8)]
+    ),
     encoding="ascii",
 )
 (tmp / "fl26world.txt").write_text(
-    "".join(f"nationals slot={slot} teams=" + ",".join(map(str, range(1000, 1041))) + "\n" for slot in (1, 4)),
+    "".join(
+        f"nationals slot={slot} teams=" + ",".join(map(str, range(1000, 1041))) + "\n"
+        for slot in (1, 4)
+    ),
     encoding="ascii",
 )
 (tmp / "fl26icclubs.txt").write_text(
-    "".join(f"{77990+code} {code}\n" for code in range(2,8)), encoding="ascii"
+    "".join(f"{77990 + code} {code}\n" for code in range(2, 8)), encoding="ascii"
 )
 big_fixture = (tmp / "fl26cupbig.txt").read_text()
 test_kcup = "--swiss" in sys.argv
 if test_kcup:
-    swiss = ctypes.CDLL(str(Path(sys.argv[sys.argv.index("--swiss")+1]).resolve()))
-    args = [272,17,32,27,3,79,365,366,213,220,231,258,293,349,6,66,216,223,238,265,300,356,13,73]
-    assert swiss.fl26_swiss_kcup((ctypes.c_uint16*len(args))(*args),len(args))==1
-extra_big = "".join("big 272 %d %s\n" % (lg," ".join(map(str, range(start,start+24)))) for lg,start in [(365,45),(366,69)]) if test_kcup else ""
+    swiss = ctypes.CDLL(str(Path(sys.argv[sys.argv.index("--swiss") + 1]).resolve()))
+    args = [
+        272,
+        17,
+        32,
+        27,
+        3,
+        79,
+        365,
+        366,
+        213,
+        220,
+        231,
+        258,
+        293,
+        349,
+        6,
+        66,
+        216,
+        223,
+        238,
+        265,
+        300,
+        356,
+        13,
+        73,
+    ]
+    assert swiss.fl26_swiss_kcup((ctypes.c_uint16 * len(args))(*args), len(args)) == 1
+extra_big = (
+    "".join(
+        "big 272 %d %s\n" % (lg, " ".join(map(str, range(start, start + 24))))
+        for lg, start in [(365, 45), (366, 69)]
+    )
+    if test_kcup
+    else ""
+)
 (tmp / "fl26cupbig.txt").write_text(
-    "big 272 17 " + " ".join(map(str, range(1, 21))) + "\nbig 272 79 " + " ".join(map(str, range(21, 45))) + "\n" + extra_big + (("big 31 29 " + " ".join(map(str, range(101,165))) + "\nbig 31 735 " + " ".join(map(str, range(165,229))) + "\n") if test_kcup else ""),
+    "big 272 17 "
+    + " ".join(map(str, range(1, 21)))
+    + "\nbig 272 79 "
+    + " ".join(map(str, range(21, 45)))
+    + "\n"
+    + extra_big
+    + (
+        (
+            "big 31 29 "
+            + " ".join(map(str, range(101, 165)))
+            + "\nbig 31 735 "
+            + " ".join(map(str, range(165, 229)))
+            + "\n"
+        )
+        if test_kcup
+        else ""
+    ),
     encoding="ascii",
+)
+for site in (
+    0xB30485,
+    0xB307B0,
+    0xB30937,
+    0xB3097A,
+    0xB30A04,
+    0xB308D7,
+    0xB30A57,
+    0xB30AB0,
+    0xB30B1A,
+    0xB308E4,
+    0xB30A64,
+    0xB30AA2,
+    0xB30B2D,
+    0xB303D5,
+    0xB305AE,
+    0xB311A4,
+):
+    put(site, read(site, 5))
+put(0xCA521F, read(0xCA521F, 6))
+put(0x2722888, struct.pack("<Q", base + 0x26DA5C0))
+(tmp / "fl27acleteams.txt").write_text(
+    "".join(f"{i}\tClub de prueba {i}\n" for i in range(1000, 1041)), encoding="utf8"
 )
 mod.fl26_cupmode_draw_at.argtypes = [ctypes.c_uint64, ctypes.c_char_p]
 mod.fl26_cupmode_draw_at(base, (str(tmp) + "\\").encode())
 log = (tmp / "fl26cupmode.log").read_text()
 put(0x157F810, b"\xc3")
 rel = ctypes.c_int32.from_address(base + 0x1350C81).value
-place_dates = ctypes.CFUNCTYPE(None, ctypes.c_ushort, ctypes.c_void_p)(base + 0x1350C85 + rel)
+place_dates = ctypes.CFUNCTYPE(None, ctypes.c_ushort, ctypes.c_void_p)(
+    base + 0x1350C85 + rel
+)
 
 
 def group_dates(reg):
@@ -443,8 +542,8 @@ for master in (33800, 44):
     for group in range(1, 7):
         assert group_dates(master + 1024 * group) == [184, 0, 2, 187, 1, 2, 190, 2, 2]
 for reg in (15, 1039, 2063):
-    assert group_dates(reg) == [v for j in range(8) for v in (62 + 4*j, j, 2)]
-assert group_dates(16) == [95,49,0, 102,49,1, 109,51,2, 114,52,2, 119,53,2]
+    assert group_dates(reg) == [v for j in range(8) for v in (62 + 4 * j, j, 2)]
+assert group_dates(16) == [95, 49, 0, 102, 49, 1, 109, 51, 2, 114, 52, 2, 119, 53, 2]
 assert group_dates(33791) == [62, 53, 0, 69, 53, 1]
 for g in range(9):
     assert group_dates(33790 + g * 1024) == [184, 0, 2, 187, 1, 2, 190, 2, 2]
@@ -457,25 +556,37 @@ assert not group_dates(33790) and not group_dates(41982)
 assert "seeded knockout dispatch status=0" in log
 put(0x13F49F0, bytes.fromhex("8bc2c3"))
 rel = ctypes.c_int32.from_address(base + 0x13AC26A).value
-knockout = ctypes.CFUNCTYPE(ctypes.c_ubyte, ctypes.c_void_p, ctypes.c_ushort)(base + 0x13AC26E + rel)
+knockout = ctypes.CFUNCTYPE(ctypes.c_ubyte, ctypes.c_void_p, ctypes.c_ushort)(
+    base + 0x13AC26E + rel
+)
 assert knockout(None, 23) == 23 and knockout(None, 1) == 1
 put(0x157F810, read(0x157F810, 1))
-print("Fechas AFCON/AFC: 12 grupos, tres jornadas a una vuelta; otras copas y LM intactas")
-assert assign_final(33791, picks=(), user=2285 << 14)[:2] == (0xC002, [2285 << 14, 2657 << 14])
-for reg,n in [(126,36),(533,8)]:
-    field = [(3000+i)<<14 for i in range(n)]
-    assert assign_final(reg,0,picks=(),user=field[-1])[:2] == (0xC000+n,field), (reg,submitted)
+print(
+    "Fechas AFCON/AFC: 12 grupos, tres jornadas a una vuelta; otras copas y LM intactas"
+)
+assert assign_final(33791, picks=(), user=2285 << 14)[:2] == (
+    0xC002,
+    [2285 << 14, 2657 << 14],
+)
+for reg, n in [(126, 36), (533, 8)]:
+    field = [(3000 + i) << 14 for i in range(n)]
+    assert assign_final(reg, 0, picks=(), user=field[-1])[:2] == (0xC000 + n, field), (
+        reg,
+        submitted,
+    )
 print("BetPlay: 36 and 8 clubs from empty type 1 rows OK")
 if test_kcup:
-    slots, clubs, handles = assign_final(272,0,picks=(),user=elbasani)
-    assert slots==0xC05C and len(clubs)==92 and len({x>>14 for x in clubs})==92, (slots,len(clubs))
-    assert clubs[0]>>14==elbasani>>14 and handles[0]&0x3fff==12
+    slots, clubs, handles = assign_final(272, 0, picks=(), user=elbasani)
+    assert (
+        slots == 0xC05C and len(clubs) == 92 and len({x >> 14 for x in clubs}) == 92
+    ), (slots, len(clubs))
+    assert clubs[0] >> 14 == elbasani >> 14 and handles[0] & 0x3FFF == 12
     print("Carabao: ASSIGN 92 clubs from empty type 1 OK")
-    slots, field, handles = assign_final(31,0,picks=(),user=elbasani)
-    assert slots==0xC040 and len(field)==128, (slots,len(field))
-    assert [x>>14 for x in field]==[elbasani>>14]+list(range(101,228))
-    assert handles[0]&0x3fff==12
-    assert assign_final(31,0,mode=9,picks=(),user=elbasani)[1]==[]
+    slots, field, handles = assign_final(31, 0, picks=(), user=elbasani)
+    assert slots == 0xC040 and len(field) == 128, (slots, len(field))
+    assert [x >> 14 for x in field] == [elbasani >> 14] + list(range(101, 228))
+    assert handles[0] & 0x3FFF == 12
+    assert assign_final(31, 0, mode=9, picks=(), user=elbasani)[1] == []
     print("Brasil: 128 distinct registrations, only 64 native slots, LM untouched")
 six = [i << 14 for i in (77109, 73255, 1349, 1248, 1265, 114)]
 assert assign_final(1, 6, picks=six[::-1], user=six[4])[:2] == (0xC006, six)
@@ -493,11 +604,13 @@ for conf, slot in ((5, 0), (7, 1), (3, 2), (4, 3), (6, 4), (2, 5)):
     want = six.copy()
     want[slot] = outside
     assert got == slot and list(field) == want, (conf, got, list(field), want)
-    want[slot] = (77990+conf)<<14
-    assert assign_final(1,6,picks=six[::-1],user=want[slot])[:2] == (0xC006,want)
+    want[slot] = (77990 + conf) << 14
+    assert assign_final(1, 6, picks=six[::-1], user=want[slot])[:2] == (0xC006, want)
 field = (ctypes.c_uint32 * 6)(*six)
 assert mod.fl26_cupmode_ic_place(field, 6, six[5], 0) == 5 and list(field) == six
-print("Intercontinental OK: CAF/OFC abren, AFC entra en la segunda fase, el Derby va a CONMEBOL/CONCACAF y UEFA a la final")
+print(
+    "Intercontinental OK: CAF/OFC abren, AFC entra en la segunda fase, el Derby va a CONMEBOL/CONCACAF y UEFA a la final"
+)
 assert assign_final() == (
     0xC002,
     [rival, elbasani],
@@ -516,16 +629,82 @@ bracket_pick = ctypes.CFUNCTYPE(*([ctypes.c_void_p] * 5))(base + 0xB3355D + pick
 shown = []
 for pos in range(44):
     result = U()
-    bracket_pick(ctypes.addressof(world) + setup_offset, ctypes.byref(result),
-                 ctypes.byref(ctypes.c_ushort(23)), ctypes.byref(U(pos)))
+    bracket_pick(
+        ctypes.addressof(world) + setup_offset,
+        ctypes.byref(result),
+        ctypes.byref(ctypes.c_ushort(23)),
+        ctypes.byref(U(pos)),
+    )
     shown.append(result.value)
 assert len(set(shown)) == 44 and shown.count(replacement) == 1
-assert assign_final(reg=23, slots=44, picks=shown, user=replacement)[:2] == (0xC02C, shown)
-assert assign_final(reg=23, slots=44, picks=shown, user=replacement, mode=9)[:2] == (0xC000, [])
+assert assign_final(reg=23, slots=44, picks=shown, user=replacement)[:2] == (
+    0xC02C,
+    shown,
+)
+assert assign_final(reg=23, slots=44, picks=shown, user=replacement, mode=9)[:2] == (
+    0xC000,
+    [],
+)
 (tmp / "fl26cupbig.txt").write_text(big_fixture, encoding="ascii")
 print("FA Cup: los 44 clubes del cuadro llegan en orden al alta nativa")
 assert assign_final(reg=999)[:2] == (0xC000, [])
 assert assign_final(mode=9)[:2] == (0xC000, [])
+
+
+def call_target(site):
+    return base + site + 5 + ctypes.c_int32.from_address(base + site + 1).value
+
+
+def elite_preview(user):
+    screen = ctypes.create_string_buffer(0x120)
+    views = ctypes.create_string_buffer(8 * 32)
+    ids = (ctypes.c_uint16 * 8)(*(15 + 1024 * i for i in range(1, 9)))
+    teams = (U * 32)()
+    start = ctypes.addressof(ids)
+    page = (ctypes.c_uint64 * 3)(start, start + 16, start + 16)
+    for offset, data in ((0x90, views), (0xA8, page)):
+        addr = ctypes.addressof(data)
+        end = addr + ctypes.sizeof(data)
+        struct.pack_into("<QQQ", screen, offset, addr, end, end)
+    struct.pack_into("<I", screen, 0xC4, 8)
+    for i in range(8):
+        addr = ctypes.addressof(teams) + i * 16
+        struct.pack_into("<H6xQQQ", views, i * 32, ids[i], addr, addr + 16, addr + 16)
+    lookup = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, U)(
+        call_target(0xB311A4)
+    )
+    rendered = []
+
+    @ctypes.CFUNCTYPE(None, ctypes.c_void_p)
+    def draw(ptr):
+        for team in teams:
+            row = lookup(None, team)
+            if row:
+                rendered.append(
+                    (
+                        U.from_address(row).value,
+                        ctypes.string_at(row + 4),
+                        ctypes.c_ubyte.from_address(row + 0x41D).value,
+                    )
+                )
+
+    put(
+        0xB31330,
+        b"\x48\xb8"
+        + struct.pack("<Q", ctypes.cast(draw, ctypes.c_void_p).value)
+        + b"\xff\xe0",
+    )
+    put(0xE3DC90, b"\x31\xc0\xc3")
+    redraw = ctypes.CFUNCTYPE(None, ctypes.c_void_p)(call_target(0xB30485))
+    redraw(ctypes.addressof(screen))
+    redraw(ctypes.addressof(screen))
+    assert len(rendered) == 64 and rendered[:32] == rendered[32:]
+    assert not lookup(None, teams[0])
+    for i, (team, name, marker) in enumerate(rendered[:32]):
+        assert team == teams[i] and team & 0x3FFF == i
+        assert name == f"Club de prueba {team >> 14}".encode()
+        assert marker == (0 if team >> 14 == user >> 14 else 255)
+    return [t >> 14 for t in teams]
 
 
 def assign_groups(master, position, broken=False):
@@ -557,7 +736,11 @@ def assign_groups(master, position, broken=False):
             picks = draw[g * 4 - 4 : g * 4]
             if broken and g == 1:
                 picks = [0, user, user, 68075 << 14]
-            struct.pack_into("<H2x4I", world, row, (9 if count == 32 else 41) + 1024 * g, *picks)
+            struct.pack_into(
+                "<H2x4I", world, row, (9 if count == 32 else 41) + 1024 * g, *picks
+            )
+    if master == 15:
+        preview = elite_preview(user)
     submitted.clear()
     ctypes.CFUNCTYPE(None, ctypes.c_void_p)(base + 0x126BE60)(ctypes.addressof(session))
     if count == 32:
@@ -567,16 +750,22 @@ def assign_groups(master, position, broken=False):
         for off in flags:
             records[off] = b"\x80"
         last = (rows - 1) * 0x314 + 0x170
-        saved = records[last:last+4]
-        records[last:last+4] = records[0x314+0x170:0x314+0x174]
+        saved = records[last : last + 4]
+        records[last : last + 4] = records[0x314 + 0x170 : 0x314 + 0x174]
         start_cup(ctypes.addressof(session))
         assert all(records[off] == b"\x80" for off in flags)
-        records[last:last+4] = saved
+        records[last : last + 4] = saved
         start_cup(ctypes.addressof(session))
         assert all(records[off] == b"\x81" for off in flags)
     assert len(submitted) == len(set(t >> 14 for t in submitted)) == count, submitted
-    assert submitted.count(user) == 1 and set(submitted) <= set(teams + [user, 1039 << 14])
+    assert submitted.count(user) == 1 and set(submitted) <= set(
+        teams + [user, 1039 << 14]
+    )
     if master == 15:
+        assert [t >> 14 for t in submitted] == preview
+        print(
+            "ACLE: 32 native records, user marker, repeat redraw and identical registration OK"
+        )
         assert set(submitted[:16]) == set(teams[:4] + [user] + teams[5:16])
         assert set(submitted[16:]) == set(teams[16:])
     elif not broken:
@@ -612,7 +801,10 @@ print("sorteo OK: la Carabao (cid 4074) abre la pantalla de la FA Cup (cid 36)")
 
 # a cup of more than 48 clubs: START's call of 0x141269090 goes through a stub, and the cup's list is the
 # user's club, the picked ones and the fl26cupbig.txt clubs, each once, in place k, with its league line
-assert f"big: {2 if test_kcup else 1} cup(s) of fl26cupbig.txt can hold up to 102 clubs" in log, log[-800:]
+assert (
+    f"big: {2 if test_kcup else 1} cup(s) of fl26cupbig.txt can hold up to 102 clubs"
+    in log
+), log[-800:]
 stubs = []
 for site in (0x126F770, 0x126F976):
     assert ctypes.string_at(base + site, 1) == b"\xe8"
@@ -807,3 +999,16 @@ print((tmp / "fl26cupmode.log").read_text().splitlines()[-1])
     "cup 7 7 46 46 0 4\ncup 23 23 46 46 0 15\n", encoding="ascii"
 )
 print("OK")
+
+if "--acle-emit" in sys.argv:
+    harness = ctypes.CDLL(
+        str(Path(sys.argv[sys.argv.index("--acle-emit") + 1]).resolve())
+    )
+    put(0x13F38C9, read(0x13F38C9, 5))
+    put(0x13F4430, read(0x13F4430, 0x447))
+    for site in (0x1579EE0, 0x1579DB0):
+        put(site, b"\x31\xc0\xc3")
+    harness.test_acle_emit.argtypes = [ctypes.c_uint64]
+    status = harness.test_acle_emit(base)
+    assert status == 0, status
+    print("ACLE: FL27 emitter produced 64+64 native matches over eight rounds OK")

@@ -496,6 +496,11 @@ static int acle_grid(void* ctx, const uint32_t* order, grid_fn allocate)
   *(uint32_t*)((unsigned char*)ctx + OFF_LEGS) = 1;
   *(uint32_t*)((unsigned char*)ctx + OFF_PADDED) = 16;
   allocate(ctx);
+  for (unsigned i=0; i<16; i++) {
+    cell_t* last = cell_at(ctx,0,i,15);
+    if (!last) return 0;
+    memset(last-15,0xff,16*sizeof *last);
+  }
   for (unsigned d = 0; d < 8; d++) for (unsigned i = 0; i < 8; i++) {
     unsigned x, y;
     acle_pair(d, i, &x, &y);
@@ -20796,6 +20801,33 @@ static int rk_point(uint64_t exe_base, uint32_t site, const unsigned char* to)
   FlushInstructionCache(GetCurrentProcess(), s, 5);
   return 0;
 }
+static void acle_emit(void* ctx, uint16_t reg)
+{
+  if (g_acle && ctx && (reg==1039 || reg==2063)) {
+    unsigned char* p = ctx;
+    vec_t* cl = (vec_t*)(p+OFF_CLUBS);
+    unsigned before = *(uint32_t*)(p+OFF_MATCHDAYS);
+    int count = cl->b && cl->e>=cl->b ? (int)((cl->e-cl->b)/4) : 0;
+    if (count==16 && before!=8) {
+      int ok = acle_schedule(ctx,reg);
+      if (!ok) ok = acle_grid(ctx,(const uint32_t*)cl->b,(grid_fn)(uintptr_t)(g_base+GRID_RVA));
+      logf("ACLE: native emit reg=%u clubs=%d days=%u -> %u grid=%d",reg,count,before,
+           *(uint32_t*)(p+OFF_MATCHDAYS),ok);
+    } else logf("ACLE: native emit reg=%u clubs=%d days=%u",reg,count,before);
+  }
+  ((void (*)(void*,uint16_t))(uintptr_t)(g_base+0x13f4430))(ctx,reg);
+}
+
+static int acle_install_emit(uint64_t base)
+{
+  if (!rk_call_to(base,0x13f38c9,0x13f4430)) return 1;
+  unsigned char* stub = near_alloc(base);
+  if (!stub) return 2;
+  libq_abs_jmp(stub,(uint64_t)(uintptr_t)acle_emit);
+  FlushInstructionCache(GetCurrentProcess(),stub,14);
+  return rk_point(base,0x13f38c9,stub);
+}
+
 /* 0 ok, else the number of call pairs left as they were (a signature that did not match) + 100 * error */
 static int rk_install(uint64_t exe_base)
 {
@@ -27967,6 +27999,7 @@ __declspec(dllexport) int fl26_swiss_install(uint64_t exe_base, const uint16_t* 
     else logf("fl26swiss: split points carry NOT installed (%d)", cr);
   }
   {
+    logf("ACLE: native emitter status=%d",acle_install_emit(exe_base));
     int cr = rk_install(exe_base);
     if (!cr) logf("fl26swiss: splits by competition live (9 phase lookups + the group finder): two splits in one country");
     else logf("fl26swiss: splits by competition NOT fully installed (%d)", cr);

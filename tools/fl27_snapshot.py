@@ -26,10 +26,9 @@ def files(root, modules):
     for name in modules:
         yield root / "modules" / name
     yield from sorted((root / "modules").glob("fl26*.dll"))
-    for name in ("fl27acleboard.dll", "fl27acleteams.txt"):
-        path = root / "modules" / name
-        if path.is_file():
-            yield path
+    names = root / "modules" / "fl27acleteams.txt"
+    if names.is_file():
+        yield names
     for path in sorted((root / FUSION).rglob("*")):
         if path.is_file() and ".bak" not in path.name and path.relative_to(root).as_posix() not in CONFIG:
             yield path
