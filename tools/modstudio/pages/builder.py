@@ -1911,6 +1911,7 @@ class LeagueDialog(Dialog):
         general.addRow(_("Competition type"), self.competition_type)
         self.type_note = hint("")
         general.addRow(self.type_note)
+        youth_panel_row = general.rowCount()
         self.others = QComboBox()
         self.others.addItem(_("(no -- a league)"), None)
         for k, t in others_labels().items():
@@ -2164,7 +2165,7 @@ class LeagueDialog(Dialog):
         youth_row = FlowLayout(youth_fields)
         youth_row.addWidget(row(self.youth, self.age_lo, QLabel(_("to")), self.age_hi, stretch=False))
         self.youth_panel = self.format_panel(
-            self.special_title(_("Ages")),
+            self.special_title(_("Youth league")),
             youth_fields,
             self.pyramid_note(_("an U19 league: 15 to 18. Build makes its squads that young, and at each New "
                                 "Year a player of the squad who is now too old is replaced in his place by a "
@@ -2173,7 +2174,7 @@ class LeagueDialog(Dialog):
         self.youth.toggled.connect(lambda on: (self.age_lo.setEnabled(on), self.age_hi.setEnabled(on)))
         self.age_lo.setEnabled(self.youth.isChecked())
         self.age_hi.setEnabled(self.youth.isChecked())
-        pyramid.addWidget(self.youth_panel)
+        general.insertRow(youth_panel_row, self.youth_panel)
 
         po = L.get("playoff") if isinstance(L.get("playoff"), dict) else {}
         self.promo_kind = QComboBox()
