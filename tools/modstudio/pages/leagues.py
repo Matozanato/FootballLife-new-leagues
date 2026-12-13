@@ -1076,7 +1076,7 @@ class Leagues(BuilderPage):
         if available:
             recipe = self.project.recipe
             if (recipe.get("edits") or {}).get("swaps"):
-                text = _("Legacy swaps are active. Open Exchange clubs to review or revert them.")
+                text = _("Revert existing legacy swaps before using this tool.")
             else:
                 try:
                     movements = (B.membership.config(recipe) or {}).get("movements", [])

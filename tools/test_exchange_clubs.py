@@ -8,7 +8,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import QApplication, QDialog, QDialogButtonBox, QMessageBox, QTreeWidgetItem
+from PySide6.QtWidgets import QApplication, QDialog, QDialogButtonBox, QLabel, QMessageBox, QTreeWidgetItem
 
 import leaguebuilder as B
 import membership
@@ -136,6 +136,11 @@ def main(base, screenshot_dir=None, artwork_source=None):
         ):
             dialog = UI.ExchangeClubsDialog(None, project, "g21", catalog(project, previous), previous)
             dialog.destination.selector.setCurrentIndex(dialog.destination.selector.findData("o" + LOWER))
+            header = dialog.layout()
+            assert header.itemAt(0).widget() is dialog.flag.parentWidget()
+            instruction = header.itemAt(1).widget()
+            assert instruction.text() == "Select an equal number of clubs from both leagues."
+            assert not instruction.wordWrap()
             assert dialog.catalog["g21"]["tier"] == 1 and dialog.catalog["o" + LOWER]["tier"] == 3
             assert all(dialog.catalog[choice.key]["country"] == dialog.catalog["g21"]["country"]
                        for choice in dialog.choices)
@@ -240,6 +245,9 @@ def main(base, screenshot_dir=None, artwork_source=None):
             project.recipe["edits"]["swaps"] = [[2450, 1245]]
             project._forget()
             legacy = UI.LegacySwapsDialog(None, project, previous)
+            warning = next(label for label in legacy.findChildren(QLabel) if label.text().startswith("?"))
+            assert warning.text() == "? Revert existing legacy swaps before using this tool."
+            assert theme.WARN in warning.styleSheet()
             if screenshot_dir:
                 legacy.show()
                 shot(legacy, screenshot_dir, "08-legacy-swaps.png")
@@ -267,18 +275,34 @@ def main(base, screenshot_dir=None, artwork_source=None):
                 {"name": "Regional Brazil", "country": "Brazil", "clubs": 10, "mover": "regional"},
             ])
             restrictions = catalog(project)
-            for name, term in (("Split Brazil", "Split"), ("Brazil Youth", "Youth"),
-                               ("Regional Brazil", "regional")):
-                assert term in restrictions["o" + name]["problem"]
-            blocked = UI.ExchangeClubsDialog(None, project, "oBrazil Youth", restrictions)
-            assert not blocked.review_button.isEnabled() and "Youth" in blocked.source.problem.text()
-            assert all(not (item.flags() & Qt.ItemIsUserCheckable) for item in blocked.source.items())
-            if screenshot_dir:
-                shot(blocked, screenshot_dir, "09-unsupported.png")
-            blocked.reject()
+            for name, message in (
+                ("Split Brazil", "Split leagues are not currently supported by this tool."),
+                ("Brazil Youth", "Youth league exchanges are not currently supported by this tool."),
+                ("Regional Brazil", "Regional league exchanges are not currently supported by this tool."),
+            ):
+                blocked = UI.ExchangeClubsDialog(None, project, "o" + name, restrictions)
+                assert not blocked.review_button.isEnabled()
+                assert blocked.status.text() == f"? {name}: {message}"
+                assert theme.WARN in blocked.status.styleSheet()
+                assert all(not (item.flags() & Qt.ItemIsUserCheckable) for item in blocked.source.items())
+                if screenshot_dir and name == "Brazil Youth":
+                    shot(blocked, screenshot_dir, "09-unsupported.png")
+                blocked.reject()
+            assert UI.endpoint_message("Choose a league without multiple seasonal tournaments.") == (
+                "Leagues with multiple seasonal tournaments are not currently supported by this tool."
+            )
+            ineligible = copy.deepcopy(restrictions)
+            ineligible["g21"]["clubs"][0] = {"ref": None, "replacement": 1245}
+            club_dialog = UI.ExchangeClubsDialog(None, project, "g21", ineligible)
+            row = next(item for item in club_dialog.source.items() if item.text(1) == "?")
+            assert not row.flags() & Qt.ItemIsEnabled
+            assert row.toolTip(0) == "This club is not eligible for exchange."
+            club_dialog.reject()
             project.recipe["country_rules"] = ["argentina"]
             blocked_world = UI.ExchangeClubsDialog(None, project, "g21", catalog(project))
-            assert "Country Rules" in blocked_world.status.text()
+            assert blocked_world.status.text() == (
+                "? Club exchanges are not currently supported in worlds using Country Rules."
+            )
             assert all(not (item.flags() & Qt.ItemIsUserCheckable) for item in blocked_world.source.items())
             blocked_world.reject()
             print("Split, regional, youth and world-wide Country Rules messages and gating passed.")

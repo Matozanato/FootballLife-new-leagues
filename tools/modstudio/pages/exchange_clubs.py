@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QDialog, QDialogButtonBox, QGr
 import leaguebuilder as B
 import membership
 
-from .. import gamecrest
+from .. import gamecrest, theme
 from ..i18n import _, tr
 from ..pickers import ClubChoice, ClubCrests, LeagueChoice, LeaguePicker, search_text
 from ..project import built_team_ids
@@ -27,6 +27,26 @@ def plan_exchange(project, recipe, previous=None, *, catalog=False):
         raise B.BuildError(_("Unpack the game's tables in Settings before exchanging clubs."))
     B.use_game(project.app.game.folder)
     return B.plan(recipe, project.base, previous, exchange_view=catalog)
+
+
+def endpoint_message(problem):
+    # Translate planner diagnostics for display while keeping the planner's decision.
+    messages = {
+        "Choose a league with a single table. Split seasons are outside this release.":
+            _("Split leagues are not currently supported by this tool."),
+        "Choose a league without multiple seasonal tournaments.":
+            _("Leagues with multiple seasonal tournaments are not currently supported by this tool."),
+        "Choose a league outside the regional promotion structure.":
+            _("Regional league exchanges are not currently supported by this tool."),
+        "Choose a senior league. Youth leagues use age-limited squads.":
+            _("Youth league exchanges are not currently supported by this tool."),
+    }
+    return messages[problem] if problem in messages else tr(problem)
+
+
+def show_warning(label, message):
+    label.setStyleSheet(f"color: {theme.WARN};")
+    label.setText("? " + message)
 
 
 class ExchangePicker(LeaguePicker):
@@ -91,9 +111,6 @@ class ExchangePanel(QGroupBox):
         league.addLayout(league_details, 1)
         layout.addLayout(league)
         self.selector.artwork_changed.connect(self.refresh_logo)
-        self.problem = hint("")
-        self.problem.setWordWrap(True)
-        layout.addWidget(self.problem)
         self.search = QLineEdit()
         self.search.setPlaceholderText(_("Find a club..."))
         self.search.setAccessibleName(title + " " + _("club search"))
@@ -183,8 +200,10 @@ class ExchangeClubsDialog(QDialog):
         outer.setSpacing(5)
         self.flag = QLabel("—")
         country_name = country_ids.get(country, "")
-        outer.addWidget(row(self.flag, QLabel(country_name), "stretch",
-                            hint(_("Select an equal number of clubs in both leagues.")), stretch=False))
+        outer.addWidget(row(self.flag, QLabel(country_name), "stretch", stretch=False))
+        instruction = hint(_("Select an equal number of clubs from both leagues."))
+        instruction.setWordWrap(False)
+        outer.addWidget(instruction)
         if country_name:
             game, base, world = project.app.game, project.base, project.recipe.get("world", "")
             from shiboken6 import isValid
@@ -215,6 +234,7 @@ class ExchangeClubsDialog(QDialog):
         pending_layout.addWidget(self.pending)
         outer.addWidget(self.pending_box)
         self.status = hint("")
+        self.status.setTextFormat(Qt.PlainText)
         self.status.setWordWrap(True)
         outer.addWidget(self.status)
         self.validated_moves = None
@@ -333,18 +353,15 @@ class ExchangeClubsDialog(QDialog):
     def fill(self, panel, league, other):
         with QSignalBlocker(panel.list):
             panel.list.clear()
-            panel.problem.clear()
             panel.info.clear()
             if not league:
-                panel.problem.setText(_("No second league is available in this country."))
                 return
             origin = _("GAME") if league["ref"]["kind"] == "game" else _("OURS")
             panel.info.setText(_("Division %d · %s") % (league["tier"], origin))
-            panel.problem.setText(tr(league["problem"] or ""))
-            panel.problem.setVisible(bool(league["problem"]))
             problem = league["problem"] or self.global_problem or (
                 other["problem"] if other else _("No second league is available in this country.")
             )
+            blocked_explanation = endpoint_message(problem) if problem else ""
             clubs = [(self.club_choice(club), club["ref"]) for club in league["clubs"]]
             for choice, ref in sorted(clubs, key=lambda item: search_text(item[0].name)):
                 item = QTreeWidgetItem([choice.name, ""])
@@ -355,9 +372,12 @@ class ExchangeClubsDialog(QDialog):
                     item.setCheckState(0, Qt.Unchecked)
                 else:
                     item.setFlags(item.flags() & ~(Qt.ItemIsEnabled | Qt.ItemIsUserCheckable))
-                    explanation = tr(problem) if problem else _(
-                        "This place is assigned by an existing game-club replacement."
-                    )
+                    if not ref:
+                        explanation = _("This club is not eligible for exchange.")
+                        item.setText(1, "?")
+                        item.setForeground(1, QBrush(QColor(theme.WARN)))
+                    else:
+                        explanation = blocked_explanation
                     item.setToolTip(0, explanation)
                     item.setData(0, Qt.AccessibleDescriptionRole, explanation)
                 panel.list.addTopLevelItem(item)
@@ -388,6 +408,8 @@ class ExchangeClubsDialog(QDialog):
                                                                     size - len(selected) + len(incoming)))
             with QSignalBlocker(panel.list):
                 for item in panel.items():
+                    if not item.flags() & Qt.ItemIsUserCheckable:
+                        continue
                     direction = self.direction(league, other) if other and item.checkState(0) == Qt.Checked else ""
                     item.setText(1, direction)
                     tint(item, direction)
@@ -400,13 +422,20 @@ class ExchangeClubsDialog(QDialog):
                                         + min(count, 4) * self.pending.sizeHintForRow(0)
                                         + 2 * self.pending.frameWidth() + 1)
         self.crest_refresh.start()
-        problem = (first and first["problem"]) or (second and second["problem"])
+        if self.status.styleSheet():
+            self.status.setStyleSheet("")
+        problems = [
+            _("%(league)s: %(warning)s") % {
+                "league": self.labels[key], "warning": endpoint_message(league["problem"]),
+            }
+            for key, league in zip(keys, (first, second)) if league and league["problem"]
+        ]
         if self.global_problem:
-            problem = _("Country Rules are active. Use a world without Country Rules to exchange clubs.")
-        if not problem and not second:
-            problem = _("Add or choose another compatible league in this country.")
-        if problem:
-            self.status.setText(tr(problem))
+            show_warning(self.status, _("Club exchanges are not currently supported in worlds using Country Rules."))
+        elif problems:
+            show_warning(self.status, "\n".join(problems))
+        elif not second:
+            show_warning(self.status, _("Add or choose another compatible league in this country."))
         elif not a and not b:
             self.status.setText(_("No movements selected."))
         elif len(a) != len(b):
@@ -554,9 +583,10 @@ class LegacySwapsDialog(QDialog):
         title = QLabel(_("Existing legacy swaps"))
         title.setObjectName("bigtitle")
         layout.addWidget(title)
-        heading = hint(_("Legacy swaps are active. Reverting them is one Undo/Redo step. Use Build & Install to update the installed world."))
-        heading.setWordWrap(True)
-        layout.addWidget(heading)
+        warning = hint("")
+        show_warning(warning, _("Revert existing legacy swaps before using this tool."))
+        layout.addWidget(warning)
+        layout.addWidget(hint(_("Reverting them is one Undo/Redo step. Use Build & Install to update the installed world.")))
         swaps = QTreeWidget()
         swaps.setRootIsDecorated(False)
         swaps.setHeaderLabels([_("Club"), _("Original league"), _("Swaps with"), _("Original league")])
