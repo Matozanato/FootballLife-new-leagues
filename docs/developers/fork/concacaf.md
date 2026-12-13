@@ -149,7 +149,7 @@ Cups ? Qualification uses the standard source and destination table. Every row s
 
 **Auto-assign qualification places** runs against the current uncommitted Qualification draft. It keeps buildable regional allocations, tries to complete enabled regional cups from eligible league capacity, and replaces Champions Cup domestic access after confirmation when assignments already exist. An available Central American Cup or Caribbean Cup excludes that whole region from the domestic automatic assignment. Leagues Cup never adds editable qualification rows or excludes MLS or Liga MX. The proposal shows shortages and uses the ordinary Apply, Discard, Undo and Redo workflow. Build does not invoke automatic assignment.
 
-The Championships use the existing formats and native screens. Central and Caribbean accept exactly 20 and 10 configured places. They advance through the ranking of the selected league when a duplicate must be skipped. Central supports up to seven selected leagues and uses its existing pot draw where the configured field supports it. If the league concentration exceeds the original grouping cap, four groups of five are still drawn from the same five pots. The new Central contract handles complete round-robin sources, annual sums and tiered phase layouts that can be represented by its existing four-phase limit.
+The Championships use the existing formats and native screens. Central and Caribbean accept exactly 20 and 10 configured places. They advance through the ranking of the selected league when a duplicate must be skipped. Central supports up to seven selected leagues. It seeds five pots of four by live squad strength, breaking ties by ascending TeamID. If any strength is unavailable or invalid, the whole field uses domestic-position order. Each group receives one club from each pot, with at most two clubs per association. Custom fields that cannot satisfy the cap still draw from the same five pots. The Central contract handles complete round-robin sources, annual sums and tiered phase layouts within its four-phase limit.
 
 Champions Cup preserves the 5/22 stage split. Enabled regional cups reserve their existing 3/6/3 places. Vacant configured places block generation, while duplicates can advance within the configured source at run time. The Champions Cup v3, Central American Cup v4 and Caribbean Cup v3 contracts name exact positions, or a cup linked to its domestic league. They reserve exact places and cascade overlaps within that league. Before a first verified cup result, the existing bootstrap window allows the domestic league order as a substitute. Later editions require a verified winner. Legacy contracts remain readable. A January draw before an enabled regional cup's inaugural result is skipped. The next January draw uses verified results if the edition completed. Domestic league entry order is available only through the existing first-season bootstrap check. Outside the first-career bootstrap window, an unfinished domestic cup route waits for its real winner.
 
@@ -371,6 +371,20 @@ Caribbean Cup draw from their respective associations. Keep regional redistribut
 and overlap handling in the shared CONCACAF resolver.
 
 ## Central American Cup validation
+
+### Draw overhaul runtime closeout
+
+The operator reported that all 11 Central American Cup runtime checks passed, including save/reload persistence. The retained FL27 lab log (`out/caribbean-stage1-runtime/FL27/SiderAddons/sider.log`) provides the following direct evidence.
+
+- Lines 4051–4052 record the 2026 sporting result after 58 completed fixtures. Line 5511 records all six places handed over to Champions Cup 2027, with one Round of 16 bye and five Round One berths.
+- Lines 18199–18299 record the fresh 2027 draw with live strength values, five pots of four and four groups of five. Each group has one club from each pot and at most two clubs from any association. The log also records the reset of all nine prior-edition rows and registration of 40 group fixtures.
+- Line 19577 records native knockout registration with eight entrants in 2027.
+
+### Observations outside the draw changes
+
+- The operator observed missing group-stage scorer and assist rankings.
+- The 2027 entrant log records three bootstrap qualifiers from association 222 (TeamIDs 73281, 73284 and 73286).
+- The existing knockout pairing logic permits clubs from the same group to meet again.
 
 | Phase | Live result |
 | --- | --- |

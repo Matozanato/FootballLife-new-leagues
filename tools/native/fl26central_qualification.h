@@ -133,35 +133,89 @@ static int ca_allocate_explicit(const ca_pool pools[CA_ASSOCIATIONS], const uint
 }
 
 static int ca_place_pots(const ca_entry* field, int i, unsigned used,
+                         const unsigned char order[CA_FIELD][4], unsigned limit,
                          unsigned char count[4][CA_ASSOCIATIONS], uint32_t* groups)
 {
   if (i==CA_FIELD) return 1;
   unsigned country=field[i].country;
-  for (int g=0;g<4;g++) {
+  for (int j=0;j<4;j++) {
+    unsigned g=order[i][j];
     unsigned bit=1u<<g;
-    if ((used&bit) || count[g][country]>=2) continue;
+    if ((used&bit) || count[g][country]>=limit) continue;
     count[g][country]++;
     groups[5*g+i/4]=field[i].club;
-    if (ca_place_pots(field,i+1,i%4==3 ? 0 : used|bit,count,groups)) return 1;
+    if (ca_place_pots(field,i+1,i%4==3 ? 0 : used|bit,order,limit,count,groups)) return 1;
     count[g][country]--;
   }
   return 0;
 }
 
-static int ca_draw_groups(const ca_entry field[CA_FIELD], unsigned edition, uint32_t groups[CA_FIELD])
+static int ca_draw_groups(const ca_entry field[CA_FIELD], unsigned edition, int seeded,
+                          unsigned limit, uint32_t groups[CA_FIELD])
 {
   unsigned char count[4][CA_ASSOCIATIONS]={{0}}, total[CA_ASSOCIATIONS]={0};
   for (int i=0;i<CA_FIELD;i++) {
     if (!(field[i].club>>14) || field[i].country>=CA_ASSOCIATIONS ||
-        ca_entry_has(field,i,field[i].club) || ++total[field[i].country]>8) return 0;
+        ca_entry_has(field,i,field[i].club) || ++total[field[i].country]>4*limit) return 0;
   }
-  /* Fix the first pot up to a rotation of interchangeable group labels. */
+  unsigned char order[CA_FIELD][4];
+  uint32_t seed=edition+0x43414301u;
+  for (int i=0;i<CA_FIELD;i++) {
+    for (int j=0;j<4;j++) order[i][j]=j;
+    if (!seeded || (i>0 && i<4)) continue;
+    for (int j=3;j>0;j--) {
+      seed^=seed<<13;
+      seed^=seed>>17;
+      seed^=seed<<5;
+      unsigned k=seed%(j+1);
+      unsigned char group=order[i][j];
+      order[i][j]=order[i][k];
+      order[i][k]=group;
+    }
+  }
+  /* Group labels are interchangeable, so the first pot needs only one permutation. */
   for (unsigned i=0;i<4;i++) {
-    unsigned g=(i+edition)%4;
+    unsigned g=seeded ? order[0][i] : (i+edition)%4;
     groups[5*g]=field[i].club;
     count[g][field[i].country]++;
   }
-  return ca_place_pots(field,4,0,count,groups);
+  return ca_place_pots(field,4,0,order,limit,count,groups);
+}
+
+/* Keep the domestic ordering available for diagnostics and whole-edition fallback. */
+static int ca_seed_pots(const ca_entry field[CA_FIELD], const int strength[CA_FIELD],
+                        ca_entry pots[CA_FIELD])
+{
+  memcpy(pots,field,sizeof(ca_entry)*CA_FIELD);
+  for (int i=0;i<CA_FIELD;i++) if (strength[i]<=0) return 0;
+  int order[CA_FIELD];
+  for (int i=0;i<CA_FIELD;i++) {
+    int j=i;
+    while (j>0) {
+      int prev=order[j-1];
+      if (strength[prev]>strength[i] ||
+          (strength[prev]==strength[i] && (field[prev].club>>14)<(field[i].club>>14))) break;
+      order[j--]=prev;
+    }
+    order[j]=i;
+  }
+  for (int i=0;i<CA_FIELD;i++) pots[i]=field[order[i]];
+  return 1;
+}
+
+enum { CA_DRAW_INFEASIBLE, CA_DRAW_CONSTRAINED, CA_DRAW_UNRESTRICTED };
+
+static int ca_assign_groups(const ca_entry pots[CA_FIELD], unsigned edition, int seeded,
+                            int custom, uint32_t groups[CA_FIELD])
+{
+  if (ca_draw_groups(pots,edition,seeded,2,groups)) return CA_DRAW_CONSTRAINED;
+  if (!custom) return CA_DRAW_INFEASIBLE;
+  if (seeded) {
+    if (!ca_draw_groups(pots,edition,seeded,5,groups)) return CA_DRAW_INFEASIBLE;
+  } else {
+    for (unsigned i=0;i<CA_FIELD;i++) groups[5*((i+edition)%4)+i/4]=pots[i].club;
+  }
+  return CA_DRAW_UNRESTRICTED;
 }
 
 #endif

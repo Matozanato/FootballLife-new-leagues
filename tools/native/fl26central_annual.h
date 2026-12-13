@@ -371,12 +371,27 @@ static int ca_domestic_draw(int gd, int year, uint32_t groups[CA_FIELD])
       if (a.rank<b.rank || (a.rank==b.rank && a.country<b.country)) break;
       field[j]=a; field[j-1]=b;
     }
-    if (!ca_draw_groups(field,year,groups))
-      for (int i=0;i<CA_FIELD;i++) groups[5*((i+year)%4)+i/4]=field[i].club;
-  } else if (!ca_draw_groups(field,year,groups)) {
-    logf("Central American Cup: infeasible five-pot draw with at most two clubs per association per group");
+  }
+  unsigned char* owner=((owner_fn)(uintptr_t)(g_base+OWNER_RVA))();
+  void* block=owner ? *(void**)(owner+0x48) : 0;
+  int strength[CA_FIELD];
+  for (int i=0;i<CA_FIELD;i++) strength[i]=block ? club_strength(block,field[i].club) : 0;
+  ca_entry pots[CA_FIELD];
+  int seeded=ca_seed_pots(field,strength,pots);
+  if (!seeded)
+    logf("Central American Cup %d: missing-strength fallback to domestic positions (%s)",year,
+         block ? "squad strength unavailable or invalid for one or more clubs" : "squad data block unavailable");
+  int result=ca_assign_groups(pots,year,seeded,g_ca_dynamic>=3,groups);
+  if (result==CA_DRAW_INFEASIBLE) {
+    logf("Central American Cup %d: infeasible five-pot draw with at most two clubs per association per group",year);
     return 0;
   }
+  if (result==CA_DRAW_UNRESTRICTED)
+    logf("Central American Cup %d: association-constraint fallback, two-club restriction cannot be enforced (%s pots)",
+         year,seeded ? "squad strength" : "domestic position");
+  else
+    logf("Central American Cup %d: constrained draw successful (%s pots)",
+         year,seeded ? "squad strength" : "domestic position");
   logf("CA qualification begin edition=%d creation=%d:%03d cutoff=%d:%03d",
        year,creation/365,creation%365,draw/365,draw%365);
   for (int i=0;i<CA_ASSOCIATIONS;i++) if (g_ca_sources[i].membership) {
@@ -397,14 +412,15 @@ static int ca_domestic_draw(int gd, int year, uint32_t groups[CA_FIELD])
     int rank=annual ? car_index(annual->club,annual->n,e->club)+1 :
                       car_index(pools[c].league,pools[c].n,e->club)+1;
     int redistributed=g_ca_dynamic!=4 && !cup && ++used[c]>(g_ca_dynamic==3 ? g_ca_access[c] : ca_quota[c]);
-    logf("CA entrant club=%u association=%u rank=%d pot=%d basis=%s place=%s",
+    int slot=car_index(groups,CA_FIELD,e->club);
+    logf("CA entrant club=%u association=%u rank=%d pot=%d basis=%s place=%s edition=%d strength=%d group=%c",
          e->club>>14,g_ca_dynamic>=3 ? g_ca_sources[c].membership : ca_country[c],
-         rank,i/4+1,cup ? "cup" : annual ? "annual" : "bootstrap",
-         redistributed ? "redistributed" : "quota");
+         rank,slot%5+1,cup ? "cup" : annual ? "annual" : "bootstrap",
+         redistributed ? "redistributed" : "quota",year,strength[i],'A'+slot/5);
   }
   for (int p=0;p<5;p++)
-    logf("Central American Cup: pot %d %u %u %u %u",p+1,field[4*p].club>>14,
-         field[4*p+1].club>>14,field[4*p+2].club>>14,field[4*p+3].club>>14);
+    logf("Central American Cup: pot %d %u %u %u %u",p+1,pots[4*p].club>>14,
+         pots[4*p+1].club>>14,pots[4*p+2].club>>14,pots[4*p+3].club>>14);
   for (int g=0;g<4;g++)
     logf("Central American Cup: group %c %u %u %u %u %u", 'A'+g, groups[g*5]>>14,
          groups[g*5+1]>>14,groups[g*5+2]>>14,groups[g*5+3]>>14,groups[g*5+4]>>14);
