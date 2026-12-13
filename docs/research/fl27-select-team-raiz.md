@@ -2,13 +2,11 @@
 
 13/12/2026. Responde a si se pueden crear «slots tipo Europa» para Oceania, No-FIFA, CONIFA,
 WUFA y el menú de Classics, con las mismas características, y cuántos hay.
-Medido sobre `fl26confgroups.dll` y el `confgroups` del mundo instalado (3.014 slots).
+Medido sobre `fl26confgroups.dll` y el `confgroups` del mundo instalado (3.013 slots útiles).
 
 ## Qué es real hoy
 
-La raíz de Select Team no son slots sueltos: son **grupos**. El DLL emite, en este orden,
-las filas de grupo y después las filas del juego (selecciones nacionales, «Otros», Classic
-Teams nativo). Cada grupo se abre en sus países y cada país en sus ligas; el país lleva
+La raíz combina las filas del juego con grupos. Normalmente un grupo se abre en sus países y cada país en sus ligas; el país lleva
 bandera, emblema, recuento y League Info a la derecha. Eso es exactamente «tipo Europa».
 
 Hay **14 grupos** y los cinco pedidos ya existen como fila de raíz:
@@ -23,8 +21,8 @@ Hay **14 grupos** y los cinco pedidos ya existen como fila de raíz:
 | 12 Classics | 12 | 0 | 12 |
 | **Los cinco** | **149** | **44** | **149** |
 
-Otros grupos: CONMEBOL 532, CONCACAF 160, AFC 260, CAF 284, OFC 65, Regionales 14,
-Sub 852, Clubes No-FIFA 52. Total 3.014 slots; 2.879 con país y 248 regiones.
+Otros grupos: CONMEBOL 531, CONCACAF 160, AFC 260, CAF 284, OFC 65, Regionales 14,
+Sub 852, Clubes No-FIFA 52. Total 3.013 sin el centinela 123. El cargador anterior contaba 3.014 y 2.864 con país.
 
 ## Cómo quedan «igual que Europa» (hecho)
 
@@ -44,18 +42,22 @@ escondería los 12 clásicos tras un país inexistente.
 El orden ya no es el número de grupo: `GORD` en `tools/native/fl26confgroups.c` lo fija.
 
     UEFA, CONMEBOL, CONCACAF, AFC, CAF, OFC,
+    Europa, África, Norte y Centroamérica, América del Sur, Asia,
     Oceania, No-FIFA, CONIFA, WUFA, Classics,
-    Regionales, Sub, Clubes No-FIFA,
-    (filas del juego: selecciones, Otros, Classic Teams nativo)
+    Classic Teams nativo (5 y 6 si existen), Otros,
+    Regionales, Sub, Clubes No-FIFA.
 
-Los cinco quedan después de Asia y antes de las filas nativas. El número de grupo del
-`confgroups` no cambia; solo cambia el orden en pantalla. Verificado con
-`test_confgroups.py` (36) y `test_confgroups_dll.py` (70), sin fallos.
+En Fusion, el filtro de copas internas descartaba Classic Teams por el texto de la fila.
+Ahora conserva una fila por slot nativo presente, con nombre y equipos del juego. El grupo 12
+es independiente. No se inventan filas en modos que omiten los clásicos. SPclassics confirma
+0x05. Los equipos 900–910 coinciden byte por byte con Megapack y el pack Classics;
+432 asignaciones en Fusion. Los slots 5, 6 y 123 no admiten mapeo de grupo.
+Pruebas: 112 controles nativos, 70 del cargador y 47 sitios del EXE; 43 controles con la
+base y otros 43 con Fusion (Nueva Zelanda OFC 166, distinguiendo nombres repetidos).
 
 ## Límites medidos
 
 - `NG 14`: añadir más grupos de raíz es código y una línea de nombres; no hay tope de datos.
-- `MAXSLOT 6400` es el tamaño de los vectores del DLL; los slots reales siguen siendo 3.200.
+- `MAXSLOT 6400` es el tamaño de los vectores del DLL; el arranque confirma 6.400 posiciones y 13 bits.
 - `NCTRY 1024` ids de país; `MAXR 8192` filas por lista.
-- Pendiente de ver en partida: orden, recuentos y que Classics/CONIFA se comporten como se
-  decida (por país o una fila por competición).
+- Pendiente tras reiniciar: comprobar en Exhibición el título, entrar en ambos Classics y volver a la raíz.
