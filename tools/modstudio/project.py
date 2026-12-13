@@ -90,6 +90,15 @@ def rename_in(recipe, old, new):
         p["players"] = ["%s/%s" % (new, k.rpartition("/")[2]) if k.rpartition("/")[0] == old else k
                         for k in p.get("players") or []]
 
+    import membership
+    for move in ((recipe.get(membership.FIELD) or {}).get("movements") or []):
+        refs = [move.get("from"), move.get("to")]
+        club = move.get("club")
+        if isinstance(club, dict) and club.get("kind") == "ours":
+            refs.append(club)
+        for ref in refs:
+            if isinstance(ref, dict) and ref.get("kind") == "ours" and ref.get("league") == old:
+                ref["league"] = new
 
 def follow_club_renames(L, before, after):
     """B542 (28.11.2026, rosev0121_80828, editable GigaPack): a club of a group renamed (Serie C
@@ -744,6 +753,20 @@ class Project(QObject):
             self.renamed = getattr(self, "renamed", {})
             self.renamed[old] = new
 
+    def edit_membership(self, movements, version=1):
+        """Replace the production membership batch as one Undoable project change.
+
+        Callers supply explicit club and league identities. This method does not derive them
+        from places or silently migrate legacy edits.swaps.
+        """
+        import membership
+        before = copy.deepcopy(self.recipe.get(membership.FIELD))
+        membership.set_movements(self.recipe, movements, version)
+        after = self.recipe.get(membership.FIELD)
+        if after != before:
+            self.touch()
+        return after
+
     def club_keyed(self):
         """D17 (20.11.2026): the recipe's sections other than the squads that are keyed by a club
         of a new league, "<league>/<n>" (club_money: FL 2027 budget, fame, fans). They stayed by
@@ -909,6 +932,8 @@ class Project(QObject):
             if not lo <= n <= hi:        # translated, then filled in (the page's _(bad) finds no key)
                 return (_("A group of clubs in no league takes %d to %d clubs.") if L.get("others")
                         else _("A league takes %d to %d clubs.")) % (lo, hi)
+        if self._membership_uses_place(A, k):
+            return _("Resolve the club's membership movement before moving it to another league.")
         vals = {key: (list(A.get(key) or []) + [empty] * nA)[k] for key, empty in self.PLACE_LISTS}
         nl_a = list((A.get("newlife") or {}).get("clubs") or [])
         nl_id = nl_a.pop(k) if k < len(nl_a) else None
@@ -955,6 +980,24 @@ class Project(QObject):
         self.touch()
         return None
 
+    def _membership_uses_place(self, league, place):
+        moves = (self.recipe.get("membership") or {}).get("movements") or []
+        if not moves:
+            return False
+        name = league["name"]
+        game_id = next((e["id"] for e in league.get("game_clubs") or []
+                        if int(e.get("at", 0)) == place), None)
+        newlife = (league.get("newlife") or {}).get("clubs") or []
+        newlife_id = newlife[place] if place < len(newlife) else None
+        for move in moves:
+            club = move.get("club") or {}
+            if club.get("kind") == "ours" and club.get("league") == name and int(club["place"]) == place:
+                return True
+            if (club.get("kind") == "game" and game_id and str(club.get("id")) == str(game_id)
+                    or club.get("kind") == "newlife" and newlife_id and str(club.get("id")) == str(newlife_id)):
+                return True
+        return False
+
     def shift_places(self, name, at, delta):
         """insert (delta 1) a new club before place `at` of league `name`, or remove (delta -1)
         the club at place `at`: every list kept per place, the clubs of the game, the player
@@ -968,6 +1011,15 @@ class Project(QObject):
         lo, hi = place_range(L)
         if not lo <= n + delta <= hi or not 0 <= at <= n - (delta < 0):
             return False
+
+        if delta < 0 and self._membership_uses_place(L, at):
+            return False
+        for move in (self.recipe.get("membership") or {}).get("movements") or []:
+            club = move.get("club") or {}
+            if club.get("kind") == "ours" and club.get("league") == name:
+                place = int(club["place"])
+                if place > at or (delta > 0 and place == at):
+                    club["place"] = place + delta
 
         def moved(k):                  # a place's new number, None for the one removed
             if k < at:

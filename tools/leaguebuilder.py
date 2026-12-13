@@ -405,6 +405,7 @@ import fl26world
 import siderdir
 import flpaths
 import worldgame
+import membership
 
 GAME = os.environ.get("FL26_DIR", r"C:\Football Life 2026")
 R_ABOVE = 0x04
@@ -1816,6 +1817,7 @@ def has_edits(r):
                 or r.get("conmebol") or r.get("continental_emblems") or r.get("confederation_logos")
                 or r.get("country_rules")) or "concacaf" in r \
         or league_navigation(r) == "classic" \
+        or bool(r.get(membership.FIELD)) \
         or r.get("uecl") is False or r.get("caf_super_cup") is False or r.get("samerica_super_cup") is False
 
 
@@ -1977,6 +1979,7 @@ RECIPE_SETTINGS = ("zones",          # the regions of each country (zone_problem
                    "id_retire", "pack_version", "id_lineage",    # idledger.py: the ids that may go, the version name
                    "id_not_lineages", "id_ledger",   # id_ledger: absolute (idledger.absolute_ledger), review 3
                    "id_tables",       # the zip of the version shared last, for its rows (rowkeep.prev_rows)
+                   membership.FIELD, # versioned league membership movements
                    "notice",          # the author's words for whoever installs the world's zip (export: NOTICE.txt)
                    "club_world_cup",  # International > Club World Cup of 32 (cwc_config)
                    "country_rules")   # a country's own rules after the build (23.11.2026: ["argentina"], tools/argentina)
@@ -5141,6 +5144,24 @@ def plan(recipe, base, prev=None, *, player_check=None):
             _problem(errs, names, "%s: an exhibition league has no league below it (%s)" % (p["name"], below[0]["name"]))
     # GitHub #98: several leagues under one are groups of one division, moved as one set
     gsets = group_sets(out, regrow, base, errs, names)
+    production_membership = None
+    if membership.FIELD in full:
+        countries = {str(name).casefold(): fid for name, fid in country_ids(base)}
+        try:
+            production_membership = membership.resolve(full, out, base, {
+                rid: countries.get(str(name).casefold(), 0)
+                for rid, name in game_league_countries(base).items()
+            })
+            if production_membership:
+                blocked_game = set(split_regulars(base))
+                blocked_game.update(h for halves in game_season_totals(regrow).values()
+                                    for h in halves)
+                for g in gsets:
+                    blocked_game.update(r for r, *_ in g["ups"] + g["lows"])
+                membership.check_endpoints(production_membership, blocked_game, full)
+        except membership.Error as e:
+            for problem in e.problems:
+                _problem(errs, names, problem)
     for t in zone_border_problems(out):
         _problem(errs, names, t)
     for t in zone_problems(out, zone_lands(cty, recipe.get("zones")), gsets):
@@ -5334,7 +5355,7 @@ def plan(recipe, base, prev=None, *, player_check=None):
     if len(cups) + len(home) > MAX_CCUP:
         raise BuildError("%d continental, league and pre-season cups -- fl26swiss.dll takes %d"
                          % (len(cups) + len(home), MAX_CCUP))
-    return {"world": recipe["world"], "leagues": out, "others": others, "edits": recipe.get("edits") or {},
+    planned = {"world": recipe["world"], "leagues": out, "others": others, "edits": recipe.get("edits") or {},
             "free_ids": free_ids, "players": recipe.get("players") or {}, "uecl": bool(recipe.get("uecl", True)),
             "club_money": dict(recipe.get("club_money") or {}),   # FL 2027: the clubs' money (money_refs)
             "skipped": [t for _pr, t in stale] + fnotes        # what Build leaves out, with why
@@ -5388,6 +5409,9 @@ def plan(recipe, base, prev=None, *, player_check=None):
             "low_cids": low,
             # the recipe's keys kept as they were, for recipe_from_plan (RECIPE_SETTINGS)
             "settings": {k: copy.deepcopy(full[k]) for k in RECIPE_SETTINGS if k in full}}
+    if production_membership is not None:
+        planned[membership.PLAN_FIELD] = production_membership
+    return planned
 
 
 def ff_cid(c):
@@ -8468,7 +8492,7 @@ def money_refs(filled, clubs):
     return out, bad
 
 
-def club_money(new_of, pl, db, log=print, game_of=None, money=None, base=None):
+def club_money(new_of, pl, db, log=print, game_of=None, money=None, base=None, tiers=None):
     """sets the money of the new clubs (new_of: {id: league or group}) in db's Team.bin by their
     squads and divisions, and of the game's clubs in game_of ({id: league}) that have none of
     their own (B298); money ({id: fields}, money_refs) gives a club, new or of the game, the
@@ -8479,6 +8503,7 @@ def club_money(new_of, pl, db, log=print, game_of=None, money=None, base=None):
     lbplayers.SQUAD = SQUAD                # a new club's places: the squads Build makes
     game_of = {t: p for t, p in (game_of or {}).items() if t not in new_of}
     money = money or {}
+    tiers = tiers or {}
     if not new_of and not game_of and not money:
         return []
     path = os.path.join(db, "Team.bin")
@@ -8507,7 +8532,7 @@ def club_money(new_of, pl, db, log=print, game_of=None, money=None, base=None):
                 continue
             ng, game = ng + 1, True
         q = club_strength(squads.squad(tid))
-        tier = 1 if p.get("others") else lbplayers.tier_of(p, mine)
+        tier = tiers.get(tid) or (1 if p.get("others") else lbplayers.tier_of(p, mine))
         a = m.get("budget", money_base(q, tier)) & 0xffffff
         b = m.get("followers", next((v for z, v in MONEY_B if q >= z), 10000) if tier == 1 else 10000)
         x = struct.unpack_from("<I", raw, o + 0x34)[0]
@@ -8976,6 +9001,11 @@ def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=
         # its home stadium: one of the game's (lbgamestadiums), not Selangor FC's Stadio Nazionale
         # for all of them (0.2.5)
         sids = stadium_picks(p)
+        if pl.get(membership.PLAN_FIELD):
+            target_tier = membership.target_tier(pl, p, k)
+            if target_tier is not None and k not in G.fixed_of(pl, p):
+                sids = list(sids)
+                sids[k] = G.league(1, target_tier, p["country"], confed)[0]
         if k < len(sids):
             r[G.T_STADIUM], r[G.T_STADIUM + 1] = sids[k], 0
         added.append(r)
@@ -9081,6 +9111,22 @@ def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=
             log("  %s (%s) and %s (%s) swap leagues: %d and %d place(s)"
                 % (info["clubs"].get(a, (a,))[0], info["league_of"].get(a, "?"),
                    info["clubs"].get(b, (b,))[0], info["league_of"].get(b, "?"), na, nb))
+    active_membership = pl.get(membership.PLAN_FIELD)
+    if active_membership:
+        try:
+            active_membership = membership.bind(active_membership, pl)
+        except membership.Error as e:
+            raise BuildError(str(e)) from e
+    if active_membership:
+        try:
+            membership.apply_entries(active_membership, ents)
+        except membership.Error as e:
+            raise BuildError(str(e)) from e
+        pl[membership.PLAN_FIELD] = active_membership
+        for move in active_membership["movements"]:
+            log("  membership: %s -> %s, team %d%s"
+                % (move["from"]["name"], move["to"]["name"], move["team_id"],
+                   ": " + move["reason"] if move.get("reason") else ""))
     # B65: a club with a league place is in no "Other ..." group, however it got there -- moved
     # (game_places, above), renamed or swapped by the edits, or a place the tables filed there
     gl = game_leagues(base)
@@ -9100,6 +9146,8 @@ def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=
         lineups = {t: mktactics.roles(places) for t, places in shown.items()}
         log("  formations for %d clubs" % len(shown))
     club_order(pl, ents, regs, raw, top_id, log)
+    if active_membership:
+        membership.capture_effective(active_membership, ents)
     with contextlib.redirect_stdout(io.StringIO()):
         M.write_tables(tmp, comp, regs, ents)
     lap("clubs and tables")
@@ -9121,6 +9169,8 @@ def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=
             log("  conmebol squads not made (%s)" % e)
     try:
         filled = dict(clubs, players=lbplayers.fill_newlife(clubs, base, log))   # the plan kept as it was
+        if active_membership:
+            membership.prepare_players(filled, pl, base, active_membership)
         filled["players"] = lbplayers.fill_tiers(filled, base, log)
         filled["players"] = lbplayers.fill_youth(filled, log)
     except lbplayers.Error as e:
@@ -9241,7 +9291,8 @@ def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=
         log("  club_money: the recipe's money for its clubs is for FL 2027, left out")
     for b in bad:
         log("  " + b)
-    fans = club_money(new_of, pl, db, log, game_of, money, base)
+    tiers = membership.tier_overrides(active_membership) if active_membership else None
+    fans = club_money(new_of, pl, db, log, game_of, money, base, tiers)
     if os.path.exists(os.path.join(db, "Player.bin")):   # a world of cups only keeps the game's players
         lbplayers.sign_keepers(db, log)
         lbplayers.line_up(db, base, recipe_ordered(filled, clubs), log)
@@ -9575,6 +9626,8 @@ def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=
             pl["rows_kept"] = dict(keep_rows(db, layout, set(game_row) | set(old["clubs"]), ledger.get("version"), log,
                                              ccup_hold(pl, game_row)),
                                    of={k: ledger.get(k) for k in ("version", "number", "lineage", "digest")})
+            if active_membership:
+                membership.capture_effective(active_membership, M.load(db, "CompetitionEntry.bin"))
     pl.pop("id_ledger", None)             # a path of this PC: not in the world
     # 23.11.2026: a country's own rules, on the tables and the world file just written (tools/argentina: the
     # Argentine pyramid's knockouts, phases and New Year mover, its cups, Competition Info's and Select Team's levels)
@@ -10465,6 +10518,8 @@ def pictures_only(pl, base, game, out, key, log=print, key_nokits=None, key_nost
             if not (key_nonames and last.get("key_nonames") == key_nonames):
                 return full("more than pictures, kits, stadiums and names changed since the last Build (or the "
                             "game, its tables, another mod's kits or Mod Studio)")
+            if pl.get(membership.PLAN_FIELD) or built.get(membership.PLAN_FIELD):
+                return full("names changed in a world with membership movements")
             names = True                   # 07.12.2026: names changed, stadiums and kits maybe too
         stads = True                       # 27.11.2026: stadiums changed, kits maybe too
         kits = not same_kits(pl, built)
@@ -12896,13 +12951,16 @@ def national_cups(pl, root, db, log=print):
         cids, regs = pinned_ids(pl, db, "cup:" + p["name"])
         if not cids or not regs:
             raise out_of_ids(c["name"])
-        teams = list(p["teams"])
+        top = membership.effective_teams(pl, p)
+        teams = list(top)
         if not c["keep_top"] and c["below"]:
-            teams += next(q["teams"] for q in pl["leagues"] if q["rid"] == c["below"])
+            teams += membership.effective_teams(
+                pl, next(q for q in pl["leagues"] if q["rid"] == c["below"]))
         if c.get("third"):                   # request #4: the first clubs of the third division too
-            teams += next(q["teams"] for q in pl["leagues"] if q["rid"] == c["third"])
+            teams += membership.effective_teams(
+                pl, next(q for q in pl["leagues"] if q["rid"] == c["third"]))
         teams = teams[:c["clubs"]]           # a field cut to a size the bracket screen draws (#74)
-        teams = cup_seeding(teams, len(p["teams"]))
+        teams = cup_seeding(teams, len(top))
         c["cid"], c["reg"] = cids[0], regs[0]
         call(mkcup, ["--base", db, "--out", root, "--teams", ",".join(map(str, teams)),
                      "--cid", c["cid"], "--reg", c["reg"], "--region", p["region"], "--name", c["name"],
