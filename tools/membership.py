@@ -485,7 +485,10 @@ def _resolve(recipe, leagues, base, game_countries=None):
     }
 
 
-def check_endpoints(state, blocked_game):
+def check_endpoints(state, blocked_game, recipe):
+    # Country-rule modules rewrite league entries after the generic Build.
+    if recipe.get("country_rules"):
+        raise Error("membership movements are unavailable in worlds with country-rule modules")
     for move in state["movements"]:
         for key in ("from", "to"):
             node = move[key]
@@ -494,59 +497,6 @@ def check_endpoints(state, blocked_game):
                            ("split", "mover", "zones", "club_zones", "zone_clubs", "zone_border"))):
                 raise Error("membership league %s uses an unsupported split, regional or youth format"
                             % node["name"])
-
-
-# Existing shipped records referenced directly even if a database mod relabels their country.
-# Paraguay also consumes the Uruguayan OFI/Copa Nacional winner for San Isidro.
-COUNTRY_RULE_SCOPE = {
-    "argentina": (("argentina",), (30, 59, 92), (22, 49, 79)),
-    "peru": (("peru",), (), ()),
-    "uruguai": (("uruguay",), (), ()),
-    "paraguai": (("paraguay", "uruguay"), (), ()),
-    "venezuela": (("venezuela",), (), ()),
-    "bolivia": (("bolivia",), (), ()),
-    "colombia": (("colombia",), (119, 126, 131, 168, 169), (123, 124)),
-    "equador": (("ecuador",), (), ()),
-    "chile": (("chile",), (67, 68), (23, 56)),
-}
-
-
-def check_country_rules(state, recipe, countries, confederations):
-    # Reject a whole batch if any rule owns an endpoint or a derived domestic cup.
-    rules = recipe.get("country_rules")
-    if not rules:
-        return
-    if not isinstance(rules, list):
-        raise Error("membership cannot resolve country_rules: expected a list of module names")
-    by_id = {fid: name for name, fid in countries.items()}
-    endpoints = {node["regulation"]: (node, move["country"])
-                 for move in state["movements"] for node in (move["from"], move["to"])}
-    cups = state["domestic_cup_rules"]
-    access = recipe.get("game_europe") or {}
-    for rule in rules:
-        if rule == "conmebol":
-            for rid, (node, fid) in endpoints.items():
-                confederation = confederations.get(fid)
-                if node["kind"] == "ours" or not confederation or confederation == 4 \
-                        or str(rid) in access or rid in access:
-                    raise Error("membership overlaps country rule 'conmebol' at %s (regulation %d): "
-                                "shared continental access or generated squads are not supported"
-                                % (node["name"], rid))
-            continue
-        scope = COUNTRY_RULE_SCOPE.get(rule) if isinstance(rule, str) else None
-        if scope is None:
-            raise Error("membership cannot resolve the scope of country rule %r" % rule)
-        nations, regulations, competitions = scope
-        if any(name not in countries for name in nations):
-            raise Error("membership cannot resolve the countries of country rule %r" % rule)
-        for rid, (node, fid) in endpoints.items():
-            if by_id.get(fid) in nations or rid in regulations or node["cid"] in competitions:
-                raise Error("membership overlaps country rule %r at %s (regulation %d)"
-                            % (rule, node["name"], rid))
-        for cup in cups:
-            if cup["cup"] in regulations or cup["competition"] in competitions:
-                raise Error("membership overlaps country rule %r at domestic cup regulation %d"
-                            % (rule, cup["cup"]))
 
 
 def resolve(recipe, leagues, base, game_countries=None):
@@ -851,76 +801,6 @@ def capture_effective(state, ents):
         return _capture_effective(state, ents)
     finally:
         TIMINGS["capture_effective"] = time.perf_counter() - start
-
-
-def protected_tables(state, db):
-    """Snapshot membership-dependent tables at the country-rule boundary."""
-    comp, regs, ents = (M.load(db, name) for name in
-                        ("Competition.bin", "CompetitionRegulation.bin", "CompetitionEntry.bin"))
-    competitions = {M.comp_cid(comp, o): comp[o:o + M.COMP]
-                    for o in range(0, len(comp), M.COMP)}
-    league_ids = {int(cid) for cid in state["effective_membership"]}
-    affected = league_ids | {cup["competition"] for cup in state["domestic_cup_rules"]}
-    if not league_ids <= competitions.keys():
-        raise Error("membership: a final league competition is missing")
-    regions = {M.dec_region(competitions[cid][M.REGION_OFF]) for cid in league_ids}
-    regrows = {}
-    for o in range(0, len(regs), M.REG):
-        cid = M.reg_cid(regs, o)
-        row = regs[o:o + M.REG]
-        regrows.setdefault(cid, []).append(bytes(row))
-        if row[M.R_TYPE] == 3 and cid in competitions \
-                and M.dec_region(competitions[cid][M.REGION_OFF]) in regions:
-            affected.add(cid)
-    for move in state["movements"]:
-        for node in (move["from"], move["to"]):
-            if not any(int.from_bytes(row[M.R_ID:M.R_ID + 2], "little") == node["regulation"]
-                       for row in regrows.get(node["cid"], [])):
-                raise Error("membership: final regulation %d is missing from competition %d"
-                            % (node["regulation"], node["cid"]))
-    moved = {move["team_id"] for move in state["movements"]}
-    entries = {}
-    for o in _rows(ents):
-        cid = M.ent_cid(ents, o)
-        row = bytes(ents[o:o + M.ENT])
-        entries.setdefault(cid, []).append(row)
-        if _team(ents, o) in moved:
-            affected.add(cid)
-    for cid in league_ids:
-        rows = sorted(entries.get(cid, []), key=lambda r: (r[M.E_ORDER], _team(r, 0)))
-        if [_team(row, 0) for row in rows] != state["effective_membership"][str(cid)]:
-            raise Error("membership: final roster of competition %d differs from the effective plan" % cid)
-    return {cid: (competitions.get(cid), regrows.get(cid, []), entries.get(cid, []))
-            for cid in affected}
-
-
-def protected_access(state, world_file):
-    # Country rules can change positional access without changing any stored entry row.
-    rids = {node["regulation"] for move in state["movements"] for node in (move["from"], move["to"])}
-    rids.update(cup["cup"] for cup in state["domestic_cup_rules"])
-    result = []
-    with open(world_file, encoding="utf-8") as source:
-        for line in source:
-            fields = line.split()
-            if len(fields) < 2:
-                continue
-            kind = fields[0]
-            if kind in ("league", "uefa", "lphase"):
-                ids = fields[1:3] if kind == "lphase" else fields[1:2]
-                if kind == "uefa":
-                    ids += fields[4:5]   # fallback source regulation
-                if any(value.isdigit() and int(value) in rids for value in ids):
-                    result.append(tuple(fields))
-            elif kind in ("ccup", "lpre"):
-                for field in fields[2:]:
-                    if field.startswith(("entry=", "alt=")):
-                        key, _, value = field.partition("=")
-                        column = 1 if key == "alt" else 0
-                        for index, entry in enumerate(value.split(",")):
-                            parts = entry.split(":")
-                            if len(parts) > column and parts[column].isdigit() and int(parts[column]) in rids:
-                                result.append((kind, fields[1], key, index, entry))
-    return result
 
 
 def effective_teams(pl, p):

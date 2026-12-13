@@ -5158,10 +5158,7 @@ def plan(recipe, base, prev=None, *, player_check=None):
                                     for h in halves)
                 for g in gsets:
                     blocked_game.update(r for r, *_ in g["ups"] + g["lows"])
-                membership.check_endpoints(production_membership, blocked_game)
-                membership.check_country_rules(
-                    production_membership, full, countries,
-                    confederations(base) if full.get("country_rules") else {})
+                membership.check_endpoints(production_membership, blocked_game, full)
         except membership.Error as e:
             for problem in e.problems:
                 _problem(errs, names, problem)
@@ -9634,27 +9631,11 @@ def build(pl, base, game, replace=False, log=print, before_full=None, on_ledger=
     pl.pop("id_ledger", None)             # a path of this PC: not in the world
     # 23.11.2026: a country's own rules, on the tables and the world file just written (tools/argentina: the
     # Argentine pyramid's knockouts, phases and New Year mover, its cups, Competition Info's and Select Team's levels)
-    country_rules = (pl.get("settings") or {}).get("country_rules") or []
-    try:
-        protected = membership.protected_tables(active_membership, db) if active_membership else None
-        if protected is not None and country_rules:
-            world_file = os.path.join(tmp, MARK)
-            access = membership.protected_access(active_membership, world_file)
-        for rules in country_rules:
-            if rules in COUNTRY_RULES:   # tools/<rules>/__init__.py: apply(pl, root, base, log)
-                importlib.import_module(rules).apply(pl, tmp, base, log)
-            else:
-                raise BuildError("country_rules: %r -- the rules known are %s" % (rules, ", ".join(COUNTRY_RULES)))
-        if protected is not None and country_rules:
-            final = membership.protected_tables(active_membership, db)
-            changed = sorted(cid for cid in protected.keys() | final.keys() if protected.get(cid) != final.get(cid))
-            if changed:
-                raise membership.Error("membership: country rules changed protected competition data for %s"
-                                       % ", ".join(map(str, changed)))
-            if access != membership.protected_access(active_membership, world_file):
-                raise membership.Error("membership: country rules changed protected league or qualification directives")
-    except membership.Error as e:
-        raise BuildError(str(e)) from e
+    for rules in (pl.get("settings") or {}).get("country_rules") or []:
+        if rules in COUNTRY_RULES:   # tools/<rules>/__init__.py: apply(pl, root, base, log)
+            importlib.import_module(rules).apply(pl, tmp, base, log)
+        else:
+            raise BuildError("country_rules: %r -- the rules known are %s" % (rules, ", ".join(COUNTRY_RULES)))
     pl.pop("prev_club_keys", None), pl.pop("id_spent", None)
     # 27.11.2026: without indent, json's C encoder writes it (the Python one took 36 s of the GigaPack's)
     with open(os.path.join(tmp, "leaguebuilder-plan.json"), "w", encoding="utf-8") as f:
