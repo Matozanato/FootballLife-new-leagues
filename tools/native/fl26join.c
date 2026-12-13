@@ -835,6 +835,7 @@ static void count_listed(uint16_t cid)
  * stride are read off 0x1414bb580 (at 0x1414bb5fa), where the runtime patch set moves them. */
 #define TEAMLOOK_SITE 0x14bb5fa
 #define TEAM_STRIDE   0x690
+#include "fl26teamindex.h"
 /* lab 21/11/2026 (from the 0.3.0 lab): a team id's handle as the team array has it (its own row), 0 when no single
    record answers -- the reserve and late lists' clubs are given as ids */
 static uint32_t canon_h(uint32_t h)
@@ -845,11 +846,11 @@ static uint32_t canon_h(uint32_t h)
   if (!blk || c[0] != 0x8b || c[1] != 0x83 || *(const uint32_t*)(c + 16) != TEAM_STRIDE) return 0;
   uint32_t nt = *(const uint32_t*)(blk + *(const int32_t*)(c + 2));
   const unsigned char* arr = blk + *(const int32_t*)(c + 9);
-  if (!nt || nt > 0x3fff) return 0;
+  if (!nt || nt > 64000) return 0;
   uint32_t got = 0; int hits = 0;
   for (uint32_t j = 0; j < nt; j++) {
     uint32_t v = *(const uint32_t*)(arr + (size_t)j * TEAM_STRIDE);
-    if ((v >> 14) == (h >> 14) && (v & 0x3fff) == j) { got = v; hits++; }
+    if ((v >> 14) == (h >> 14) && (v & 0x3fff) == (j & 0x3fff)) { got = v; hits++; }
   }
   return hits == 1 ? got : 0;
 }
@@ -868,15 +869,14 @@ static void canon_listed(uint16_t cid)
   }
   uint32_t nt = *(const uint32_t*)(blk + *(const int32_t*)(c + 2));
   const unsigned char* arr = blk + *(const int32_t*)(c + 9);
-  if (!nt || nt > 0x7fff) return;   /* rows repeat past 16384: fl26teamrows */
+  if (!nt || nt > 64000) return;   /* rows repeat past 16384: fl26teamrows */
   uint32_t* l = (uint32_t*)(rec + 0x170);
   int bad = 0, fixed = 0;
   uint32_t was = 0, now = 0, held = 0, n = 0;
   while (n < 48 && l[n] != 0xffffffffu) n++;
   for (uint32_t i = 0; i < n; i++) {
     uint32_t h = l[i], row = h & 0x3fff;
-    if (!(h >> 14) || (row < nt && *(const uint32_t*)(arr + (size_t)row * TEAM_STRIDE) == h)) continue;
-    if (row + 0x4000 < nt && *(const uint32_t*)(arr + (size_t)(row + 0x4000) * TEAM_STRIDE) == h) continue;
+    if (!(h >> 14) || team_index(arr, nt, h) < nt) continue;
     uint32_t got = 0; int hits = 0;
     for (uint32_t j = 0; j < nt; j++) {
       uint32_t v = *(const uint32_t*)(arr + (size_t)j * TEAM_STRIDE);

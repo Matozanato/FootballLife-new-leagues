@@ -3,7 +3,7 @@
 #include <stdlib.h>
 #include "fl26teamrows.c"
 
-#define N 20200u
+#define N 64000u
 static int fails;
 #define CHECK(c, what) do { if (!(c)) { printf("FAIL %s (line %d)\n", what, __LINE__); fails++; } } while (0)
 
@@ -19,11 +19,12 @@ static unsigned char* fake(const unsigned char* head, size_t n, unsigned char po
   memcpy(f + n, tail, sizeof tail);
   return f;
 }
+static unsigned char* absent(unsigned char* db, uint32_t club) { (void)db; (void)club; return 0; }
 static unsigned char* mark(unsigned char* db, uint32_t club) { (void)club; return db + 7; }
 
 int main(void)
 {
-  g_arr_off = 0x1000; g_count_off = 0; g_mode_off = 4; g_cap = 24000;
+  g_arr_off = 0x1000; g_count_off = 0; g_mode_off = 4; g_cap = N;
   unsigned char* db = calloc(1, g_arr_off + (size_t)g_cap * STRIDE);
   unsigned char* arr = db + g_arr_off;
   *(uint32_t*)db = N;
@@ -38,7 +39,7 @@ int main(void)
   CHECK(fl26_rows_find(arr, at(arr, N), &miss) == at(arr, N), "missing id");
 
   /* career: row = position, repeating after 16384; ids in no order */
-  for (uint32_t i = 0; i < N; i++) put(arr, i, ((200000 - i * 5) << 14) | (i & ROW_MASK));
+  for (uint32_t i = 0; i < N; i++) put(arr, i, ((200000 - i * 3) << 14) | (i & ROW_MASK));
   for (uint32_t i = 0; i < N; i++) {
     uint32_t k = value_at(at(arr, i));
     if (fl26_rows_find(arr, at(arr, N), &k) != at(arr, i)) { CHECK(0, "career find"); break; }
@@ -53,7 +54,15 @@ int main(void)
   CHECK(hook580(db, value_at(at(arr, 100))) == db + 7, "mode 2, low row goes to the game");
   CHECK(hook580(db, value_at(at(arr, 16381))) == at(arr, 16381), "reserved row 3ffd");
   CHECK(hook580(db, value_at(at(arr, 16382))) == at(arr, 16382), "reserved row 3ffe");
-  g_origca80 = (lookup_fn)0;
+  CHECK(hook580(db, value_at(at(arr, 50000))) == at(arr, 50000), "four blocks, row 50000");
+  CHECK(fl26_rows_find(arr, at(arr, N), &(uint32_t){value_at(at(arr, 60000))}) == at(arr, 60000), "find in the fourth block");
+  g_origca80 = absent;
+  for (uint32_t i = ROWS; i < N; i++) {
+    uint32_t h = value_at(at(arr, i));
+    if (hook580(db, h) != at(arr, i) || hookca80(db, h) != at(arr, i)) {
+      CHECK(0, "both lookups through last row"); break;
+    }
+  }
   CHECK(hookca80(db, value_at(at(arr, 16381))) == at(arr, 16381), "ca80 reserved row");
 
   *(uint32_t*)db = 900;   /* a world the size of the game's own: nothing changes */

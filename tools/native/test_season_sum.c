@@ -214,6 +214,19 @@ static int acle_test_winner(const uint32_t* slot,uint32_t* winner,uint16_t reg)
 int main(void)
 {
   {
+    g_test_nteams = 64000;
+    g_test_teams = calloc(g_test_nteams, TEAM_STRIDE);
+    if (!g_test_teams) return 1;
+    for (uint32_t i = 0; i < 64000; i++)
+      *(uint32_t*)(g_test_teams + i * TEAM_STRIDE) = ((i+1) << 14) | (i & 0x3fff);
+    uint32_t last = team_at(g_test_teams, 63999);
+    expect(team_index(g_test_teams,64000,last)==63999 && real_club(last) &&
+           canon_club(last ^ 1)==last && !real_club(last ^ 1), "64k: last club, repeated row and stale handle");
+    free(g_test_teams);
+    g_test_teams = NULL;
+    g_test_nteams = 0;
+  }
+  {
     int valid = 1, varied = 0;
     for (unsigned seed=0; seed<256; seed++) {
       uint32_t order[32];

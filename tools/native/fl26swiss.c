@@ -1437,13 +1437,14 @@ static unsigned char* team_array(uint32_t* n)
   if (!*n || *n > 0x10000) return 0;   /* >0x3fff teams: rows repeat modulo 16384 (fl26teamrows) */
   return blk + *(const int32_t*)(c + 9);
 }
+#include "fl26teamindex.h"
 static uint32_t team_at(const unsigned char* a, uint32_t i) { return *(const uint32_t*)(a + (size_t)i * TEAM_STRIDE); }
 static uint32_t canon_club(uint32_t h)
 {
-  uint32_t n, row = h & 0x3fff, got = 0;
+  uint32_t n, got = 0;
   unsigned char* a;
   if (!(h >> 14) || !(a = team_array(&n))) return h;
-  if (row < n && team_at(a, row) == h) return h;
+  if (team_index(a, n, h) < n) return h;
   int hits = 0;
   for (uint32_t i = 0; i < n; i++) {
     uint32_t v = team_at(a, i);
@@ -1478,7 +1479,7 @@ static const char* club_note(uint32_t h, char* buf, size_t cap)
   unsigned char* a = team_array(&n);
   if (!a) snprintf(buf, cap, "?");
   else if (row >= n) snprintf(buf, cap, "row %u past %u", row, n);
-  else if (team_at(a, row) == h) snprintf(buf, cap, "ok");
+  else if (team_index(a, n, h) < n) snprintf(buf, cap, "ok");
   else snprintf(buf, cap, "row %u holds %08x", row, team_at(a, row));
   return buf;
 }
@@ -2613,7 +2614,7 @@ static final_t* assoc_seed(uint16_t source)
   int country = assoc_country(source);
   for (uint32_t i = 0; i < na && n < FINAL_MAX; i++) {
     uint32_t v = team_at(a, i);
-    if (v == 0xffffffffu || !(v >> 14) || (v >> 14) == 0x3ffff || (v & 0x3fff) != i) continue;
+    if (v == 0xffffffffu || !(v >> 14) || (v >> 14) == 0x3ffff || (v & 0x3fff) != (i & 0x3fff)) continue;
     v = canon_club(v);
     unsigned char* t = ((teamget_fn)(uintptr_t)(g_base + TEAMGET_RVA))(blk, v);
     if (!t || *(uint32_t*)t >> 14 != v >> 14) continue;
@@ -6758,7 +6759,7 @@ static uint32_t conmebol_fallback(void* blk, const uint32_t* taken, unsigned nt)
   unsigned nlow = lower_clubs(low, sizeof low / sizeof low[0]);
   for (uint32_t i = 0; i < na; i++) {
     uint32_t c = team_at(a, i);
-    if (c == 0xffffffffu || !(c >> 14) || (c >> 14) == 0x3ffff || (c & 0x3fff) != i) continue;
+    if (c == 0xffffffffu || !(c >> 14) || (c >> 14) == 0x3ffff || (c & 0x3fff) != (i & 0x3fff)) continue;
     c = canon_club(c);
     if (uc && same_club(c, uc)) continue;
     if (has_club(taken, nt, c)) continue;
@@ -8551,7 +8552,7 @@ __declspec(dllexport) int fl26_swiss_concacaf_participants(int page, char* out, 
   const unsigned char* teams=team_array(&count);
   int used=0;
   for (int i=first;i<end;i++) {
-    uint32_t club=field[i], row=club&0x3fff;
+    uint32_t club=field[i], row=teams ? team_index(teams,count,club) : count;
     const char* name=teams && row<count && team_at(teams,row)==club
                      ? (const char*)(teams+(size_t)row*TEAM_STRIDE+4) : "Club";
     int n=snprintf(out+used,(size_t)(cap-used),"%.56s [%u]\n",name,club>>14);
@@ -10762,8 +10763,7 @@ static int real_club(uint32_t v)
   if ((v & KO_TBD) == KO_TBD || !(v >> 14)) return 0;
   unsigned char* ta = team_array(&n);
   if (!ta) return 0;
-  for (uint32_t i = v & 0x3fff; i < n; i += 0x4000) if (team_at(ta, i) == v) return 1;
-  return 0;
+  return team_index(ta, n, v) < n;
 }
 static int ko_sync_all(const char* why)
 {
@@ -16374,7 +16374,7 @@ static void nt_keep_user(void)
   if (!a || !blk) return;
   uint32_t user = *(const uint32_t*)(blk + USER_CLUB_OFF), nt = *(const uint32_t*)(blk + USER_NT_OFF);
   if (!(user >> 14) || user == 0xffffffffu || !(nt >> 14) || nt == 0xffffffffu || nt == user) return;
-  uint32_t ur = user & 0x3fff, nr = nt & 0x3fff;
+  uint32_t ur = team_index(a, n, user), nr = team_index(a, n, nt);
   if (ur >= n || nr >= n || team_at(a, ur) != user || team_at(a, nr) != nt) return;
   if (a[(size_t)ur * TEAM_STRIDE + CTL_OFF] != 0) return;
   unsigned char* ctl = a + (size_t)nr * TEAM_STRIDE + CTL_OFF;
@@ -23940,7 +23940,7 @@ static int state_clubs_known(const state_rec_t* r)
     uint32_t c = r->club[i];
     if (!c || c == 0xffffffffu || !(c >> 14)) continue;
     c = canon_club(c);
-    if ((c & 0x3fff) >= n || team_at(a, c & 0x3fff) != c) return 0;
+    if (team_index(a, n, c) == n) return 0;
   }
   return 1;
 }
