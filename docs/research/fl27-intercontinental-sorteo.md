@@ -55,3 +55,15 @@ La guarda es el hash del campo, así que mover el cursor no re-sortea. Solo cid 
 AFC (cid 8) sale antes por `acle_boxes` y no pasa por aquí. El tercer puesto también
 se quita al abrir la Tabla del torneo (`third place removed at the tournament table`).
 Verificado offline: test_cupmode completo, recurso AFC intacto (378BC8B0750E1EB7).
+## Siembra y cruces al abrir la Tabla (13/12, 18:20)
+
+`build_knockout` para la regulación 1 ya no depende de que la copa se haya
+inicializado en START: al abrir la Tabla del torneo lee los seis clubes de la
+regulación, aplica `ic_place` (UEFA -> plaza 5, final; CONMEBOL -> 3; CONCACAF ->
+4; AFC -> 2; CAF -> 0; OFC -> 1), los escribe de vuelta, borra el bit 28 (tercer
+puesto) y pide al kcup los cinco cruces. Sirve también para partidas cargadas.
+
+El panel sigue siendo el nativo `tournament.bin` (4 plazas visibles + Final +
+tercer puesto). Para reproducir el camino de la imagen hace falta un AP2 propio
+con cinco cruces; el texto de cada cruce lo pone el juego desde las rondas, no el
+recurso, así que el trabajo pendiente es el enlace de datos, no solo el dibujo.

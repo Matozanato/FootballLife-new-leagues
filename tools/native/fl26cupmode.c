@@ -1571,6 +1571,30 @@ static char build_knockout(void* ctx, uint16_t reg)
     for (int i = 0; i < g_ncups; i++)
       if (g_cups[i].master == 15 && g_cups[i].cid == 8 && g_nnat[i] == 32) return 1;
   }
+  if (reg == 1 && cup_mode() && intercontinental_tick()) {
+    uintptr_t owner0 = *(uintptr_t*)(g_base + OWNER_RVA);
+    unsigned char* blk0 = owner0 ? *(unsigned char**)(owner0 + 0x48) : NULL;
+    unsigned char* r0 = blk0 ? ((void* (*)(void*, uint64_t))(g_base + 0x14bb000u))(blk0, 1) : NULL;
+    if (r0 && *(uint16_t*)r0 == 1 && slots_of(r0) == 6) {
+      uint32_t field[6];
+      int ok = 1;
+      for (int k = 0; k < 6; k++) {
+        field[k] = *(uint32_t*)(r0 + TEAMS_OFF + 4 * k);
+        if (!(field[k] >> 14) || (field[k] >> 14) == 0x3ffff) ok = 0;
+      }
+      uint32_t user = cup_user();
+      if (ok) {
+        int conf = ic_user_confed(user);
+        int slot = ic_place(field, 6, user, conf);
+        for (int k = 0; k < 6; k++) *(uint32_t*)(r0 + TEAMS_OFF + 4 * k) = field[k];
+        ic_clear_third();
+        intercontinental_tick()(field, user);
+        logf_("Intercontinental: field seeded by confederation, user slot %d, five ties requested", slot);
+        return 1;
+      }
+      logf_("Intercontinental: the six places are not filled; native bracket kept");
+    }
+  }
   if (reg == 1 && g_big_live == 1 && g_ic_ready && g_big_n == 6 && cup_mode() && intercontinental_tick()) {
     ic_clear_third();
     intercontinental_tick()(g_big_h,g_big_user);
