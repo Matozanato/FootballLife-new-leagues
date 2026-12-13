@@ -119,18 +119,27 @@ Pruebas: `test_chain_groups`, `test_chain_cupfit`, `test_e9_chain`,
 `test_confgroups_dll` (70), `test_cupmode --swiss`, `test_season_sum`,
 `test_fl27_big_rounds`. Respaldo: `D:\FL27-backups\limites-4096-1797180500792`.
 
-### Techos reales, no duplicables sin otra obra
+### Techos: qué se pudo duplicar y qué no
 
-- **Equipos 32.000.** El índice de fila va en 15 bits (teamwide15); el generador rechaza
-  más de 0x7FFC. 64.000 exige un handle de 16 bits y revisar todos los empaquetados.
-- **Slots 4.096.** La región fija (0x5a25e) da 17 entradas por slot; 6.400 dejaría 9 y
-  el generador la rechaza. 4.096 genera 35 parches, 90.202 dwords, 89.882 usados.
-  Instalar 4.096 obliga a carrera nueva; hoy 3.200 con 186 libres.
-- **Partidos 600.000.** 1.200.000 es posible en 32 bits, pero el registro rec596 son
-  596 bytes: +357 MB sobre un bloque que ya mide 0x6d4c1d68. No se instala sin medir
-  memoria y guardado.
-- **Rondas 32.000.** El índice de ronda viaja como palabra con signo; el generador corta
-  en 32.767. 64.000 no es viable por esa vía.
-- **Entrenadores 40.000.** Suficiente para 32.000 equipos; 80.000 solo tiene sentido si
-  antes crecen los equipos. La generación con 80.000 no llegó a completarse.
-- **Jugadores 3.598.865.** Ya cubre el doble del uso (1.382.270).
+**Slots: 6.400 hecho.** La región fija no da 16 por slot, pero sí 9 con capacidad variable y
+`--need` por liga. `mkslots.py 6400 --min-per 4 --need` genera 35 parches, 89.050 dwords,
+85.111 usados; 9 por slot ordinario y 2.600 para 79/80. Instalados `fl26slots250.lua` (6400),
+`fl26slot7.lua` (13 bits), `NSLOTS = 6400` en `fl26comptab` y `fl26editlist`, y
+`fl26contrank` con la lectura de 13 bits. `fl26layout` lee el número de bits del stub.
+Respaldo: `D:\FL27-backups\slots6400-1797182048811`. **Exige carrera nueva.**
+
+**Equipos: 64.000 no.** El generador corta en 0x7FFC (índice de fila de 15 bits). Un handle de
+16 bits obliga a revisar todos los empaquetados; no se hizo.
+
+**Partidos: 1.200.000 no.** El bloque pasaría de 2 GB y el generador aborta con
+`1414b8ac6: 82e88070 does not fit in the 32-bit field`. Es un muro de desplazamiento de 32 bits,
+no un número arbitrario.
+
+**Rondas: 64.000 no.** El generador rechaza más de 32.767: *"a round's index may travel as a
+signed word"*. No se localizaron y ensancharon esos sitios.
+
+**Entrenadores: 80.000 no.** El pase de capacidades sube 24 sitios, pero la copia B (Copa/Liga
+Máster) aborta: `copy B grow: 80000 coaches do not fit mov di, imm16`. Su arreglo no se mueve y
+el contador es de 16 bits.
+
+**Jugadores: 3.598.865**, ya cubren el doble del uso.

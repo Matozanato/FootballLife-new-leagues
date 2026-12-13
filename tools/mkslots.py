@@ -70,7 +70,7 @@ CODE = PAGE                   # stubs
 OFF_TAB = PAGE + 0x800        # N dwords: first dword of each slot's list
 CAP_TAB = PAGE + 0xc00        # N dwords: capacity of each slot (both lower past 256 slots, main())
 PAGE_SIZE = 0x1000            # what the module allocates at PAGE: more past 416 slots (tables_at)
-NMAX = 4096                   # the fixed region (0x5a25e bytes) at 17+ per slot; 6400 needs it moved
+NMAX = 6400                   # the fixed region (0x5a25e bytes): 4096 at 17+ per slot, 6400 at 9+ with per-slot --need
 MIN_PER = 64                  # an ordinary slot holds one competition's clubs: a regulation lists at
                               # most 48 (fl26clubs.c MAX_CLUBS, the game's own cap), so 64 is room to spare
 
