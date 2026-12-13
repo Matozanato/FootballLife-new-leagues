@@ -258,3 +258,13 @@ Respaldo D:/FL27-backups/standings-1797200006229. Pendiente de prueba visual en 
 El sorteo de Conference (36 en un grupo) usa el camino nativo de 9 cajas de cuatro
 (4-4-1); un solo panel de 36 filas no cabe en el área de dibujo. Si la pantalla
 sigue sin dibujar, hay que localizar sus llamadas de dibujo, no el recurso.
+
+## Vista de un solo grupo con 36 (13/12, 18:00)
+
+`conference36.bin` (fl27acle) amplía la fila de grupo a `c_team_0..35`; con ese
+recurso y `league_panel` la pantalla de sorteo se dibuja como **un solo grupo** de
+36, sin cortar en nueve cajas de cuatro. Aplica a cid 2 (Champions), 3 (Europa) y
+174 (Conference) en Modo Copa; AFC (cid 8) sigue por `acle_boxes`. El cargador
+devuelve `conference36.bin` cuando la export devuelve 36 y la DLL cae en la vista
+de nueve cajas si el recurso no está. El tercer puesto del Intercontinental se borra
+en cada parada (`ic_clear_third`), no solo al inicializar la copa.

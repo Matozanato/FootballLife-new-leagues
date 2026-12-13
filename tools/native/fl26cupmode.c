@@ -1552,6 +1552,18 @@ typedef int (*co_tick_fn)(uint16_t,const uint32_t*,int,int);
 static co_tick_fn co_tick;
 static uint16_t co_active;
 
+static void ic_clear_third(void)
+{
+  uintptr_t owner = *(uintptr_t*)(g_base + OWNER_RVA);
+  unsigned char* blk = owner ? *(unsigned char**)(owner + 0x48) : NULL;
+  unsigned char* r = blk ? ((void* (*)(void*, uint64_t))(g_base + 0x14bb000u))(blk, 1) : NULL;
+  if (r && *(uint16_t*)r == 1 && (*(uint32_t*)(r + 0x308) & (1u << 28))) {
+    *(uint32_t*)(r + 0x308) &= ~(1u << 28);
+    static int said;
+    if (!said++) logf_("Intercontinental: third place removed");
+  }
+}
+
 static char build_knockout(void* ctx, uint16_t reg)
 {
   if (co_active && reg==co_active && cup_mode()) return 1;
@@ -1560,13 +1572,7 @@ static char build_knockout(void* ctx, uint16_t reg)
       if (g_cups[i].master == 15 && g_cups[i].cid == 8 && g_nnat[i] == 32) return 1;
   }
   if (reg == 1 && g_big_live == 1 && g_ic_ready && g_big_n == 6 && cup_mode() && intercontinental_tick()) {
-    uintptr_t owner = *(uintptr_t*)(g_base + OWNER_RVA);
-    unsigned char* blk = owner ? *(unsigned char**)(owner + 0x48) : NULL;
-    unsigned char* icr = blk ? ((void* (*)(void*, uint64_t))(g_base + 0x14bb000u))(blk, 1) : NULL;
-    if (icr && *(uint16_t*)icr == 1 && (*(uint32_t*)(icr + 0x308) & (1u << 28))) {
-      *(uint32_t*)(icr + 0x308) &= ~(1u << 28);
-      logf_("Intercontinental: third place removed at the tournament table");
-    }
+    ic_clear_third();
     intercontinental_tick()(g_big_h,g_big_user);
     logf_("FIFA: reg 1 reserved for the five seeded ties, native bracket skipped");
     return 1;
@@ -1577,6 +1583,7 @@ static char build_knockout(void* ctx, uint16_t reg)
 static void on_stop_mark(void* obj)
 {
   (void)obj;
+  if (cup_mode()) ic_clear_third();
   if (g_acle_live && cup_mode()) {
     static void (*tick)(void);
     if (!tick) {
@@ -2037,12 +2044,12 @@ static volatile unsigned g_draw_cid;
 
 __declspec(dllexport) int fl26_cupmode_acle_layout(void)
 {
-  return g_draw_cid == 8;
+  return g_draw_cid == 8 ? 1 : g_draw_cid == 36 ? 36 : 0;
 }
 
 static unsigned __stdcall type_cid(unsigned cid)
 {
-  g_draw_cid = cid == 8 && cup_mode() ? cid : 0;
+  g_draw_cid = !cup_mode() ? 0 : cid == 8 ? 8 : (cid == 2 || cid == 3 || cid == 174) ? 36 : 0;
   static unsigned said;
   for (int i = 0; i < g_ncups; i++) {
     unsigned to = g_cups[i].cid == cid ? like_screen(&g_cups[i]) : 0;
@@ -2707,6 +2714,19 @@ static int elite_columns(unsigned char* screen)
   return 1;
 }
 
+/* One group of 36 in a single panel: the private conference36.bin carries c_team_0..35. */
+static int league_panel(unsigned char* screen)
+{
+  int cid = *(int*)(screen + 0xc4);
+  if ((cid != 2 && cid != 3 && cid != 174) || !cup_mode()) return 0;
+  char path[MAX_PATH];
+  snprintf(path, sizeof path, "%sfl27acle\\conference36.bin", g_dir);
+  if (GetFileAttributesA(path) == INVALID_FILE_ATTRIBUTES) return 0;
+  void* root = ((root_t)(g_base + ROOT_FN))(screen);
+  void* panel = root ? child_of(root, "p_team_0") : NULL;
+  return panel && child_of(panel, "c_team_35") ? 1 : 0;
+}
+
 static void title_boxes(unsigned char* screen, int boxes, int clubs)
 {
   void* root = ((root_t)(g_base + ROOT_FN))(screen);
@@ -2719,6 +2739,7 @@ static void title_boxes(unsigned char* screen, int boxes, int clubs)
     struct { char buf[16]; uint64_t size, cap; } text = { { 0 }, 0, 15 };
     int last = (k + 1) * BOX_ROWS;
     snprintf(text.buf, sizeof text.buf, "Fase Liga %d-%d", k * BOX_ROWS + 1, last < clubs ? last : clubs);
+    if (clubs == 36 && boxes == 1) snprintf(text.buf, sizeof text.buf, "Fase Liga (36)");
     int acle = acle_config();
     if (acle >= 0 && *(int*)(screen + 0xc4) == (int)g_cups[acle].cid) {
       if (boxes == 2 && clubs == 32 && g_cups[acle].cid == 8) {
@@ -2860,6 +2881,13 @@ static void league_redraw(unsigned char* screen)
   static uint16_t ids[BOXES_MAX];
   static page_t page;
   int clubs = elite ? 32 : (int)(g->e - g->b);
+  if (g && clubs == 36 && league_panel(screen)) {
+    draw_groups(screen, 0);
+    title_boxes(screen, 1, clubs);
+    static int once;
+    if (!once++) logf_("draw: one league group, 36 clubs in a single panel");
+    return;
+  }
   int boxes = (clubs + BOX_ROWS - 1) / BOX_ROWS;
   span_t* groups = (span_t*)(screen + 0x90);
   span_t* pages = (span_t*)(screen + 0xa8);
@@ -2906,6 +2934,7 @@ static page_t* elite_quartets(unsigned char* screen)
 
 static unsigned league_focus_group(unsigned char* screen)
 {
+  if (league_panel(screen)) return ((page_t*)((span_t*)(screen + 0xa8))->b)[0].b[0];
   view_t* zones[2];
   if (elite_view(screen, zones)) {
     int box = ((screeni_t)(g_base + FOCUSBOX_FN))(screen);
@@ -2925,6 +2954,7 @@ static unsigned league_focus_group(unsigned char* screen)
 static int league_focus_row(unsigned char* screen)
 {
   int row = ((screeni_t)(g_base + FOCUSROW_FN))(screen);
+  if (league_panel(screen)) return row;
   if ((unsigned)row < 16 && elite_quartets(screen)) return row % 4;
   view_t* g = league_group(screen);
   view_t* zones[2];
@@ -2942,7 +2972,8 @@ static int league_focus_row(unsigned char* screen)
 static void league_set_focus(unsigned char* screen, int box, int row, char now, float a, float b)
 {
   view_t* zones[2];
-  if ((unsigned)box < 8 && (unsigned)row < 4 && elite_quartets(screen)) {
+  if (league_panel(screen)) { box = 0; }
+  else if ((unsigned)box < 8 && (unsigned)row < 4 && elite_quartets(screen)) {
     row += (box % 4) * 4;
     box /= 4;
   } else if (box >= 0 && box < 2 && row >= 0 && row < 16 && elite_view(screen, zones) && !elite_columns(screen)) {
@@ -3032,6 +3063,7 @@ static int league_hide_from(unsigned char* screen)
   int e0 = *(int*)(screen + 0xe0);
   int cup = cup_mode();
   int ret = (cup && (cid == 2 || cid == 3 || cid == 174)) ? 9 : e0;
+  if (cup && league_panel(screen)) ret = 1;
   int acle = acle_config();
   if (cup && acle >= 0 && cid == (int)g_cups[acle].cid) {
     ret = elite_columns(screen) ? 2 : g_acle_count / 4;
