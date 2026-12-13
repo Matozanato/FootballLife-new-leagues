@@ -216,3 +216,24 @@ de grupo ni el límite de clubes de toda la copa. Ver [cuadros](fl27-cuadros-64-
    recorrer todos los puestos en ambos sentidos, comprobar la primera y última
    jornada y contar partidos. Para LM comprobar otra temporada. Ninguna de estas
    pruebas visuales se deduce de la sonda offline.
+
+## Sorteo nativo AFC Elite en Copa (cid 8)
+
+`python tools/fl27_cup_draw.py <juego> <salida>` reconstruye exclusivamente
+`groupLeagueTable.bin` desde dt11. Instalar el resultado en modules/fl27acle,
+escribir `draw` en mode.txt allí y cargar fl27acle.lua después de fl26cupmode.lua.
+La DLL de Copa debe exportar fl26_cupmode_acle_layout. Sider no ofrece next
+en el entorno de módulos. El cargador registra solo livecpk_get_filepath.
+
+Los dos paneles Oeste y Este muestran 16 clubes cada uno (dos columnas de
+ocho, orden vertical). Se fijan los tamaños del escudo, texto y marcador
+en los fotogramas de la fila para que una transición no duplique la altura.
+La posición del botón queda debajo de ambas zonas. La prueba relee el AP2,
+comprueba profundidad, fotogramas y las 32 posiciones. test_cupmode comprueba
+el foco de ida y vuelta sobre páginas originales 8×4 y 2×16 con widgets simulados.
+Si falta c_team_15 se conserva la ruta de cuatro por caja.
+
+Verificar en el juego: `ACLE layouts armed: draw`, `ACLE layout ...: 16`,
+`ACLE: 2 boxes for 32 clubs` y `native rows rendered=32/32`. Revisar el
+marcador, selección 8→9 y 16, sustitución, regreso y entrada en otra copa.
+La sonda fl27_probe_group_views mide el camino original sin el AP2 privado.

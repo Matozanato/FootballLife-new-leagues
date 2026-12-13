@@ -705,6 +705,7 @@ def elite_preview(user):
         call_target(0xB311A4)
     )
     rendered = []
+    sizes = []
 
     @ctypes.CFUNCTYPE(None, ctypes.c_void_p)
     def draw(ptr):
@@ -713,6 +714,7 @@ def elite_preview(user):
             view = vec[0] + 32 * k
             b = ctypes.c_uint64.from_address(view + 8).value
             e = ctypes.c_uint64.from_address(view + 16).value
+            sizes.append((e - b) // 4)
             for i in range((e - b) // 4):
                 row = lookup(None, U.from_address(b + 4 * i).value)
                 if row:
@@ -733,7 +735,52 @@ def elite_preview(user):
     put(0xE3DC90, b"\x31\xc0\xc3")
     redraw = ctypes.CFUNCTYPE(None, ctypes.c_void_p)(call_target(0xB30485))
     redraw(ctypes.addressof(screen))
+    assert sizes == [4] * 8
+    sizes.clear()
+    widget = ctypes.create_string_buffer(0x110)
+
+    @ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_char_p)
+    def child(_, name):
+        if name in (b"p_team_0", b"p_team_1", b"c_team_15"):
+            return ctypes.addressof(widget)
+
+    vt = (ctypes.c_uint64 * 2)(0, ctypes.cast(child, ctypes.c_void_p).value)
+    struct.pack_into("<Q", widget, 0x98, ctypes.addressof(vt))
+    put(0xE3DC90, b"\x48\xb8" + struct.pack("<Q", ctypes.addressof(widget)) + b"\xc3")
     redraw(ctypes.addressof(screen))
+    assert mod.fl26_cupmode_type_cid(8) == 8
+    assert mod.fl26_cupmode_acle_layout() == 1
+    mod.fl26_cupmode_type_cid(15)
+    assert mod.fl26_cupmode_acle_layout() == 0
+    focus = []
+
+    @ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_int, ctypes.c_int)
+    def capture(_, box, row):
+        focus.append((box, row))
+
+    put(0xE411F0, b"\x48\xb8" + struct.pack("<Q", ctypes.cast(capture, ctypes.c_void_p).value) + b"\xff\xe0")
+    get = ctypes.CFUNCTYPE(U, ctypes.c_void_p)
+    group_at, row_at = get(call_target(0xB308D7)), get(call_target(0xB308E4))
+    set_at = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_int, ctypes.c_int,
+                             ctypes.c_byte, ctypes.c_float, ctypes.c_float)(call_target(0xB303D5))
+    for groups in (8, 2):
+        per = 32 // groups
+        page[1] = page[2] = start + groups * 2
+        end = ctypes.addressof(views) + groups * 32
+        struct.pack_into("<QQ", screen, 0x98, end, end)
+        for i in range(groups):
+            addr = ctypes.addressof(teams) + i * per * 4
+            struct.pack_into("<H6xQQQ", views, i * 32, ids[i], addr, addr + 4 * per, addr + 4 * per)
+        for i in range(32):
+            zone, row = divmod(i, 16)
+            for address, value in ((0xE3D130, zone), (0xE3D120, row)):
+                put(address, b"\xb8" + struct.pack("<I", value) + b"\xc3")
+            assert group_at(screen) == ids[i // per]
+            assert row_at(screen) == i % per
+            set_at(screen, i // per, i % per, 1, 0, 0)
+            assert focus[-1] == (zone, row)
+    put(0xE3DC90, b"\x31\xc0\xc3")
+    assert sizes == [16, 16], sizes
     assert len(rendered) == 64 and rendered[:32] == rendered[32:], (
         len(rendered),
         rendered[:1],

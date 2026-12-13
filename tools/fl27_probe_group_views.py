@@ -129,7 +129,7 @@ static void inspect_draw(void* s) {
 #define draw_groups(s,e) inspect_draw(s)
 #define title_boxes(...)
 """
-    code += section(cup, "static void league_redraw(", "static unsigned league_focus_group(")
+    code += section(cup, "static void league_redraw(", "static page_t* elite_quartets(")
     code += r"""
 #undef g_base
 static void* mock_root(void* s) { return s; }

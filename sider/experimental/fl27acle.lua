@@ -13,10 +13,11 @@ local function add(root, dll, symbol, name)
   routes["common/menu/general/" .. name:lower()] = {
     active = ffi.cast("acle_active_fn", ptr), path = path
   }
+  return true
 end
 
 function m.get_filepath(ctx, filename)
-  if type(filename) ~= "string" or #filename < 20 or filename:sub(-4):lower() ~= ".bin" then return end
+  if not filename or #filename < 20 or filename:sub(-4):lower() ~= ".bin" then return end
   local route = routes[filename:gsub("\\", "/"):lower()]
   if not route then return end
   local enabled = route.active() == 1
@@ -38,13 +39,14 @@ function m.init(ctx)
     void* acle_proc(void*, const char*) __asm__("GetProcAddress");
     typedef int (*acle_active_fn)(void);
   ]])
+  local enabled
   if mode ~= "table" then
-    add(root, "fl26cupmode.dll", "fl26_cupmode_acle_layout", "groupLeagueTable.bin")
+    enabled = add(root, "fl26cupmode.dll", "fl26_cupmode_acle_layout", "groupLeagueTable.bin")
   end
   if mode ~= "draw" then
-    add(root, "fl26swiss.dll", "fl26_swiss_acle_layout", "rankingGroupLeaguePes.bin")
+    enabled = add(root, "fl26swiss.dll", "fl26_swiss_acle_layout", "rankingGroupLeaguePes.bin") or enabled
   end
-  if next(routes) then
+  if enabled then
     ctx.register("livecpk_get_filepath", m.get_filepath)
     log("ACLE layouts armed: " .. mode)
   end

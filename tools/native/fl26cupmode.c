@@ -528,8 +528,6 @@ static int acle_config(void)
   for (int i = 0; i < g_ncups; i++)
     if (acle_master(g_cups[i].master)) {
       int ok = acle_shape(i);
-      logf_("ACLE: shape cup %u groups=%u nat=%d held=%d -> %d", g_cups[i].master,
-            g_cups[i].groups, g_nnat[i], g_nheld[i], ok);
       if (ok) return i;
     }
   return -1;
@@ -2024,8 +2022,16 @@ static unsigned like_screen(const cup_t* c)
   return like_cid(like);
 }
 
+static volatile unsigned g_draw_cid;
+
+__declspec(dllexport) int fl26_cupmode_acle_layout(void)
+{
+  return g_draw_cid == 8;
+}
+
 static unsigned __stdcall type_cid(unsigned cid)
 {
+  g_draw_cid = cid == 8 && cup_mode() ? cid : 0;
   static unsigned said;
   for (int i = 0; i < g_ncups; i++) {
     unsigned to = g_cups[i].cid == cid ? like_screen(&g_cups[i]) : 0;
@@ -2679,6 +2685,17 @@ static void* child_of(void* widget, const char* name)
   return ((child_t)(*(void***)list)[1])(list, name);
 }
 
+static int elite_columns(unsigned char* screen)
+{
+  if (*(int*)(screen + 0xc4) != 8) return 0;
+  void* root = ((root_t)(g_base + ROOT_FN))(screen);
+  if (!root) return 0;
+  void* west = child_of(root, "p_team_0");
+  void* east = child_of(root, "p_team_1");
+  if (!west || !east || !child_of(west, "c_team_15") || !child_of(east, "c_team_15")) return 0;
+  return 1;
+}
+
 static void title_boxes(unsigned char* screen, int boxes, int clubs)
 {
   void* root = ((root_t)(g_base + ROOT_FN))(screen);
@@ -2693,7 +2710,9 @@ static void title_boxes(unsigned char* screen, int boxes, int clubs)
     snprintf(text.buf, sizeof text.buf, "Fase Liga %d-%d", k * BOX_ROWS + 1, last < clubs ? last : clubs);
     int acle = acle_config();
     if (acle >= 0 && *(int*)(screen + 0xc4) == (int)g_cups[acle].cid) {
-      if (g_acle_groups == 2) {
+      if (boxes == 2 && clubs == 32 && g_cups[acle].cid == 8) {
+        snprintf(text.buf, sizeof text.buf, "Zona %s (16)", k ? "Este" : "Oeste");
+      } else if (g_acle_groups == 2) {
         int per_box = g_acle_per / 4;
         int zone = per_box ? k / per_box : 0;
         snprintf(text.buf, sizeof text.buf, "%c - %s %d", 'A'+k, zone ? "Este" : "Oeste",
@@ -2753,7 +2772,8 @@ static int acle_boxes(unsigned char* screen)
   if (!cup_mode()) return 0;
   int config = acle_config();
   if (config < 0 || *(int*)(screen + 0xc4) != (int)g_cups[config].cid) return 0;
-  int boxes = g_acle_count / 4;
+  int width = g_acle_count == 32 && g_acle_groups == 2 && elite_columns(screen) ? 16 : 4;
+  int boxes = g_acle_count / width;
   if (boxes < 1 || boxes > BOXES_MAX) return 0;
   if (acle_field_changed(config)) acle_preview(config);
   static view_t views[BOXES_MAX];
@@ -2771,9 +2791,9 @@ static int acle_boxes(unsigned char* screen)
   for (int k = 0; k < boxes; k++) {
     ids[k] = k ? (uint16_t)(0xff00 + k) : real;
     views[k].id = ids[k];
-    for (int i = 0; i < 4; i++) g_acle_box_ids[4*k+i] = *(uint32_t*)g_acle_rows[4*k+i];
-    views[k].b = &g_acle_box_ids[4*k];
-    views[k].e = views[k].cap = views[k].b + 4;
+    for (int i = 0; i < width; i++) g_acle_box_ids[width*k+i] = *(uint32_t*)g_acle_rows[width*k+i];
+    views[k].b = &g_acle_box_ids[width*k];
+    views[k].e = views[k].cap = views[k].b + width;
   }
   page.b = ids; page.e = page.cap = ids + boxes;
   span_t keep_groups = *groups, keep_pages = *pages;
@@ -2784,8 +2804,9 @@ static int acle_boxes(unsigned char* screen)
   title_boxes(screen, boxes, g_acle_count);
   *groups = keep_groups; *pages = keep_pages;
   *(uint32_t*)(screen + 0xe8) = cur;
-  static int said;
-  if (!said++) logf_("ACLE: %d boxes for %d clubs in %d group(s)", boxes, g_acle_count, g_acle_groups);
+  static int last_boxes;
+  if (last_boxes != boxes) logf_("ACLE: %d boxes for %d clubs in %d group(s)", boxes, g_acle_count, g_acle_groups);
+  last_boxes = boxes;
   return boxes;
 }
 
@@ -2830,12 +2851,33 @@ static void league_redraw(unsigned char* screen)
   if (!said++) logf_("draw: the league phase of %d clubs shown in %d boxes", clubs, boxes);
 }
 
+static page_t* elite_quartets(unsigned char* screen)
+{
+  if (*(int*)(screen + 0xc4) != 8 || !cup_mode()) return NULL;
+  span_t* groups = (span_t*)(screen + 0x90);
+  span_t* pages = (span_t*)(screen + 0xa8);
+  view_t* g = groups->b;
+  page_t* page = pages->b;
+  if (!g || (view_t*)groups->e - g != 8 || !page || (page_t*)pages->e - page != 1 ||
+      !page->b || page->e - page->b != 8 || !elite_columns(screen)) return NULL;
+  for (int i = 0; i < 8; i++)
+    if (!g[i].b || g[i].e - g[i].b != 4) return NULL;
+  return page;
+}
+
 static unsigned league_focus_group(unsigned char* screen)
 {
   view_t* zones[2];
   if (elite_view(screen, zones)) {
     int box = ((screeni_t)(g_base + FOCUSBOX_FN))(screen);
+    if (box >= 0 && box < 2 && elite_columns(screen)) return zones[box]->id;
     if (box >= 0 && box < 8) return zones[box/4]->id;
+  }
+  page_t* page = elite_quartets(screen);
+  if (page) {
+    int zone = ((screeni_t)(g_base + FOCUSBOX_FN))(screen);
+    int row = ((screeni_t)(g_base + FOCUSROW_FN))(screen);
+    if ((unsigned)zone < 2 && (unsigned)row < 16) return page->b[zone * 4 + row / 4];
   }
   if (!league_group(screen)) return ((screenu_t)(g_base + FOCUSGRP_FN))(screen);
   return ((page_t*)((span_t*)(screen + 0xa8))->b)[*(uint32_t*)(screen + 0xe8)].b[0];
@@ -2844,10 +2886,12 @@ static unsigned league_focus_group(unsigned char* screen)
 static int league_focus_row(unsigned char* screen)
 {
   int row = ((screeni_t)(g_base + FOCUSROW_FN))(screen);
+  if ((unsigned)row < 16 && elite_quartets(screen)) return row % 4;
   view_t* g = league_group(screen);
   view_t* zones[2];
   if (row >= 0 && elite_view(screen, zones)) {
     int box = ((screeni_t)(g_base + FOCUSBOX_FN))(screen);
+    if (elite_columns(screen)) return row;
     if (box >= 0 && box < 8) return (box%4)*4 + row;
   }
   int box = g ? ((screeni_t)(g_base + FOCUSBOX_FN))(screen) : -1;
@@ -2859,7 +2903,10 @@ static int league_focus_row(unsigned char* screen)
 static void league_set_focus(unsigned char* screen, int box, int row, char now, float a, float b)
 {
   view_t* zones[2];
-  if (box >= 0 && box < 2 && row >= 0 && row < 16 && elite_view(screen, zones)) {
+  if ((unsigned)box < 8 && (unsigned)row < 4 && elite_quartets(screen)) {
+    row += (box % 4) * 4;
+    box /= 4;
+  } else if (box >= 0 && box < 2 && row >= 0 && row < 16 && elite_view(screen, zones) && !elite_columns(screen)) {
     box = box*4 + row/4; row %= 4;
   } else if (row >= 0 && league_group(screen)) { box = row / BOX_ROWS; row %= BOX_ROWS; }
   ((focus_t)(g_base + SETFOCUS_FN))(screen, box, row, now, a, b);
@@ -2946,12 +2993,9 @@ static int league_hide_from(unsigned char* screen)
   int e0 = *(int*)(screen + 0xe0);
   int cup = cup_mode();
   int ret = (cup && (cid == 2 || cid == 3 || cid == 174)) ? 9 : e0;
-  view_t* zones[2];
   int acle = acle_config();
   if (cup && acle >= 0 && cid == (int)g_cups[acle].cid) {
-    int per = elite_view(screen, zones) ? 16 : 0;
-    (void)per;
-    ret = g_acle_visible ? g_acle_count / 4 : 8;
+    ret = elite_columns(screen) ? 2 : g_acle_count / 4;
   }
   /* A national cup's Select Team fixes the mode's user team; the screen's own draw
      (0x140b302b0) runs on entry only while that field still holds the empty sentinel

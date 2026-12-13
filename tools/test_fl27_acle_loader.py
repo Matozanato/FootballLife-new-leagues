@@ -7,6 +7,7 @@ source = Path(__file__).resolve().parents[1] / "sider/experimental/fl27acle.lua"
 lua = LuaRuntime()
 lua.globals().loader = lua.execute(source.read_text(encoding="utf-8"))
 lua.execute(r"""
+next = nil
 local mode, missing, registered, active, calls
 local draw = "groupLeagueTable.bin"
 local standings = "rankingGroupLeaguePes.bin"
