@@ -522,6 +522,8 @@ put(0x2722888, struct.pack("<Q", base + 0x26DA5C0))
 mod.fl26_cupmode_draw_at.argtypes = [ctypes.c_uint64, ctypes.c_char_p]
 mod.fl26_cupmode_draw_at(base, (str(tmp) + "\\").encode())
 log = (tmp / "fl26cupmode.log").read_text()
+assert "two-table screen" in log, log[-400:]
+
 put(0x157F810, b"\xc3")
 rel = ctypes.c_int32.from_address(base + 0x1350C81).value
 place_dates = ctypes.CFUNCTYPE(None, ctypes.c_ushort, ctypes.c_void_p)(
