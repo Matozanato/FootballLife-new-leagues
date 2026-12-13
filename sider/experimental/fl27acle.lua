@@ -1,0 +1,53 @@
+local m = {}
+local routes = {}
+
+local function add(root, dll, symbol, name)
+  local path = root .. name
+  local file = io.open(path, "rb")
+  if not file then log("ACLE: missing " .. name); return end
+  file:close()
+  local handle = ffi.C.acle_module(dll)
+  if handle == nil then log("ACLE: not loaded " .. dll); return end
+  local ptr = ffi.C.acle_proc(handle, symbol)
+  if ptr == nil then log("ACLE: missing " .. symbol); return end
+  routes["common/menu/general/" .. name:lower()] = {
+    active = ffi.cast("acle_active_fn", ptr), path = path
+  }
+end
+
+function m.get_filepath(ctx, filename)
+  if type(filename) ~= "string" or #filename < 20 or filename:sub(-4):lower() ~= ".bin" then return end
+  local route = routes[filename:gsub("\\", "/"):lower()]
+  if not route then return end
+  local enabled = route.active() == 1
+  log("ACLE layout " .. filename .. (enabled and ": 16" or ": stock"))
+  if enabled then return route.path end
+end
+
+function m.init(ctx)
+  routes = {}
+  if not ffi then return end
+  local root = ctx.sider_dir:gsub("[/\\]+$", "") .. "\\modules\\fl27acle\\"
+  local config = io.open(root .. "mode.txt", "r")
+  if not config then return end
+  local mode = config:read("*l")
+  config:close()
+  if mode ~= "draw" and mode ~= "table" and mode ~= "both" then return end
+  ffi.cdef([[
+    void* acle_module(const char*) __asm__("GetModuleHandleA");
+    void* acle_proc(void*, const char*) __asm__("GetProcAddress");
+    typedef int (*acle_active_fn)(void);
+  ]])
+  if mode ~= "table" then
+    add(root, "fl26cupmode.dll", "fl26_cupmode_acle_layout", "groupLeagueTable.bin")
+  end
+  if mode ~= "draw" then
+    add(root, "fl26swiss.dll", "fl26_swiss_acle_layout", "rankingGroupLeaguePes.bin")
+  end
+  if next(routes) then
+    ctx.register("livecpk_get_filepath", m.get_filepath)
+    log("ACLE layouts armed: " .. mode)
+  end
+end
+
+return m
