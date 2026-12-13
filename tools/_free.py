@@ -45,17 +45,31 @@ def main():
     g = ap.parse_args().game
     c = caps(g)
     _, leagues = fl26world.read_world(g / WORLD)
-    used_slots = {l["slot"] for l in leagues if "slot" in l}
+    total = slots(g)
+    text = (g / WORLD).read_text(encoding="utf8")
+    used_slots = {league["slot"] for league in leagues if "slot" in league} - {123}
+    mapped = {int(pair.split(":")[0])
+              for line in text.splitlines() if line.startswith("confgroups ")
+              for field in line.split() if field.startswith("slots=")
+              for pair in field[6:].split(",") if pair} - {123}
+    served = {int(s) for s in re.findall(r"(?m)^serveslot\s+(\d+)", text)}
+    occupied = used_slots | mapped | served
+    if occupied & {5, 6}:
+        raise SystemExit("Classic Teams: conflicto con los slots nativos 5/6")
+    first = max(occupied | {123, 257}) + 1
+    if first > total:
+        raise SystemExit("Slot fuera de la capacidad instalada")
     rows = [
         ("Equipos", records(g, "Team"), c["teams"]),
-        ("Slots de Select Team", len(used_slots), slots(g)),
         ("Regulaciones", records(g, "CompetitionRegulation"), c["regulations"]),
         ("Jugadores", records(g, "Player"), c["players"]),
     ]
     print(f"{'Recurso':24}{'Uso':>9}{'Tope':>9}{'Libre':>9}{'Uso %':>8}")
     for name, used, cap in rows:
         print(f"{name:24}{used:9}{cap:9}{cap-used:9}{100*used/cap:7.1f}%")
-    print(f"Slots: maximo usado {max(used_slots)}, ligas {len(leagues)}")
+    print(f"Slots: {len(used_slots)} distintos en ligas, {len(mapped)} mapeados, 123 reservado")
+    if first < total:
+        print(f"Tramo libre continuo: {first}..{total-1} ({total-first} slots); no incluye huecos anteriores")
     print("Solo capacidad. Partidos, rondas y tablas de fase no se miden sin una temporada.")
 
 

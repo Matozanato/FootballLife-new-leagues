@@ -111,7 +111,7 @@ Instalado y verificado sin el juego:
 | fl26clubs: guarda de slots | 6.400 | instalado |
 | fl26confgroups: filas y slots | 8.192 / 6.400 | instalado |
 | Guarda de partidos en cadena, join, swiss, clubs, Brasil | 1.200.000 | compilado |
-| fl26layout: bits del slot leídos del stub | 7–16 | compilado |
+| fl26layout: bits del slot leídos del stub | 7, 8, 9 o 13 | compilado |
 
 Pruebas: `test_chain_groups`, `test_chain_cupfit`, `test_e9_chain`,
 `test_league_groups`, `test_league_cup_chain`, `test_b494_colombia_chain`,
@@ -122,7 +122,7 @@ Pruebas: `test_chain_groups`, `test_chain_cupfit`, `test_e9_chain`,
 ### Techos: qué se pudo duplicar y qué no
 
 **Slots: 6.400 hecho.** La región fija no da 16 por slot, pero sí 9 con capacidad variable y
-`--need` por liga. `mkslots.py 6400 --min-per 4 --need` genera 35 parches, 89.050 dwords,
+`--need` por liga. `mkslots.py 6400 --big 2600 --min-per 4 --need` genera 35 parches, 89.050 dwords,
 85.111 usados; 9 por slot ordinario y 2.600 para 79/80. Instalados `fl26slots250.lua` (6400),
 `fl26slot7.lua` (13 bits), `NSLOTS = 6400` en `fl26comptab` y `fl26editlist`, y
 `fl26contrank` con la lectura de 13 bits. `fl26layout` lee el número de bits del stub.
@@ -134,7 +134,7 @@ desambigua y las tres búsquedas recorren todos los bloques. La prueba nativa se
 64.000 registros (cuatro bloques) y pasa entera, incluidas las filas 50.000 y 60.000.
 Generado con `FL26_TEAMS64=1` y `--caps teams=64000,coaches=40000,regulations=10400`:
 bloque 0x70806d68, 8.032 parches; instalado con respaldo
-`D:\FL27-backups\teams64000-1797187584916`. `fl26teamrows` leerá el cap 64.000.
+`D:\FL27-backups\teams64000-1797187584916`. `sider.log` confirma cap 64.000.
 El mundo actual tiene 25.585 equipos: el arranque no toca las filas nuevas. La prueba que
 falta es un mundo con más de 32.764 equipos.
 
@@ -159,11 +159,11 @@ instalados y el mundo; no abre el juego.
 | Recurso | Uso | Tope | Libre |
 |---|---:|---:|---:|
 | Equipos | 25.585 | 64.000 | **38.415** |
-| Slots de Select Team | 2.987 | 6.400 | **3.413** |
+| Slots de Select Team | 3.013 mapeados | 6.400 posiciones | **3.301 consecutivos** |
 | Regulaciones | 4.700 | 10.400 | **5.700** |
 | Jugadores | 691.135 | 3.598.865 | **2.907.730** |
 
-Slots: 3.014 asignados, máximo usado 3.098, 2.991 ligas. Los slots 3.099–6.399 están libres.
+Slots: 2.986 distintos en 2.991 líneas de liga excluyendo 123. Los huecos inferiores pueden estar reservados. Los slots 3.099–6.399 están libres.
 
 **Cómo se ve en el juego.** No hay filas vacías: Edit > Teams crea la fila de un slot solo
 cuando ese slot tiene clubes (0x140c93780 salta el slot sin clubes), y Select Team muestra
@@ -171,12 +171,23 @@ ligas, no huecos. El espacio libre es capacidad: al asignar una liga nueva a un 
 la fila aparece con sus clubes. Lo que sí se ve al arrancar es el estado en `sider.log`:
 
 ```text
-fl26caps: set '...teams64000...' / Caps: teams=64000 ...
+fl26caps: applied all 8032 patches -- block 0x1877068 -> 0x70806d68
 fl26slots: applied all 35 patches -- competition slots 123 -> 6400
 fl26slot7: applied all 93 patches ... 13 bits
 fl26teamrows: ok -- ... cap 64000
 ```
 
 **Antes de usar un slot nuevo:** su capacidad ordinaria es 9 clubes. Una liga de más clubes
-necesita regenerar el módulo con `mkslots.py 6400 --min-per 4 --need fl26world.txt`, que
+necesita regenerar el módulo con `mkslots.py 6400 --big 2600 --min-per 4 --need fl26world.txt`, que
 reparte capacidad según las ligas del mundo. Sin eso, la lista de la liga se rechaza entera.
+
+## Auditoría de Fusion · 13/12/2026
+
+1. Arranque previo: Sider confirma 8.032 parches, 64.000 equipos, 600.000 partidos, 3.598.865 jugadores, 35 parches de slots y 93 de 13 bits. Topes de perfil: 10.400 regulaciones, 32.000 rondas y 40.000 entrenadores. No se alcanzaron los demás objetivos ×2.
+2. Espacio: `slotsemu.py` con 6400 --big 2600 --min-per 4 --need y el mundo instalado pasa. Dos escritores de temporada y el lector del parche slot7 pasan 12.800 recorridos en Unicorn conservando bandera y byte vecino. Todas las ligas con slot útil caben por separado.
+3. Equipos: corregidas guardas 0x3fff/0x7fff de join y lecturas directas en swiss (control, reservas, recarga). Pruebas con 64.000 registros incluyendo la última fila; el mundo real solo tiene 25.585.
+4. Select Team: ver [raíz](fl27-select-team-raiz.md). El filtro ya no depende del idioma.
+5. AFC Elite Copa: 32 clubes distintos con plantilla y entrada en Fusion. Registro 15, zonas 1039/2063, KO 16. Prueba del salto parcheado con emisor simulado: 64+64 partidos en ocho fechas. Repetición del sorteo y registro comprobados.
+6. AFC Elite LM: 256 sorteos, ocho rivales y cuatro localías, cambio de año, ocho clasificados por zona y cuadro hasta la final en pruebas nativas. Eliminatorias y agenda revisan todos los bloques de 65.536 partidos, rechazan ambigüedades y prueban el id 599.999. No demuestra guardado, carga, segunda temporada ni avance real. El log previo avisa de un fallback de tabla UEFA y firmas de Leagues Cup; no acredita un fallo en AFC.
+
+Respaldo: `D:/FL27-backups/audit-classics-1797189188687/rollback.zip`. Reiniciar con `FL 2027 start.exe` y comenzar carrera nueva. Probar en Copa y LM las ocho jornadas, guardado y recarga, octavos regionales a ida y vuelta y final. Las DLL sustituidas en disco no actualizan un proceso ya abierto.
