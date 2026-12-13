@@ -1,5 +1,9 @@
 # Pantallas de sorteo y plantillas de copa (FL27)
 
+**Revisión del 13/12:** [mapa de ventanas y prueba de 4, 5, 16, 32, 36 y 48](fl27-ventanas-grupos-y-tablas.md).
+La prueba diferencia cajas, altas y clasificación. La ruta de varias zonas recorta
+las tablas largas y la fuente `nations` admite 48 participantes en total.
+
 Revisión del 12 de diciembre de 2026, con el ejecutable `FL_2027.exe` desensamblado.
 Responde a: cómo se crea una pantalla de sorteo nueva y una plantilla de copa nueva
 para el menú de Modo Copa, sin depender de un overlay externo.
@@ -161,7 +165,7 @@ La pantalla de dos tablas ya no está fija en 32: toma el tamaño de la copa
 | 32 | 1 | 8 | Fase Liga 1-32 |
 | 32 | 2 | 8 | A-D Oeste / E-H Este (AFC) |
 | 64 | 1 | -- | no: una lista de regulación admite 48 |
-| 64 | 2 | 16 | A-H Oeste / I-P Este |
+| 64 | 2 | 16 | Diseño teórico: la lista de entrada se corta en 48 |
 
 Cada grupo debe ser múltiplo de cuatro y no pasar de 32 clubes (el alta por
 fila admite 48). Se solicita el diseño de fase de liga. Falta confirmar el desplazamiento
