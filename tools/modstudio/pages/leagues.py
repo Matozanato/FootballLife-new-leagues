@@ -506,6 +506,8 @@ class Leagues(BuilderPage):
         super().__init__(app)
         self.action("Add league", self.add, "primary")
         self.action("Remove leagues", self.remove_leagues, "danger")
+        self.exchange_button = self.action("Exchange clubs...", self.exchange_clubs)
+        self.exchange_button.setEnabled(False)
         more = QToolButton()
         more.setText(_("More") + "  ▾")
         more.setPopupMode(QToolButton.InstantPopup)
@@ -662,6 +664,10 @@ class Leagues(BuilderPage):
         split.addWidget(self.right)
         split.setSizes([340, 900])
         split.setStretchFactor(1, 1)
+        self.exchange_status = hint("")
+        self.exchange_status.setWordWrap(True)
+        self.exchange_status.hide()
+        self.outer.addWidget(self.exchange_status)
         self.outer.addWidget(split, 1)
         self.project.changed.connect(self.on_change(self.fill))
         self._countries = (None, None, {})        # (tables, {game league's regulation id: country})
@@ -1049,7 +1055,44 @@ class Leagues(BuilderPage):
             anim.cover(self.right)
         self.right.setCurrentWidget(w)
 
+    def exchange_clubs(self):
+        from .exchange_clubs import open_exchange
+        selected = self.current()
+        if selected:
+            open_exchange(self, selected[0])
+
+    def update_exchange(self, selected):
+        available = bool(selected and selected[3] != "group" and self.project.base)
+        if available and selected[3] == "ours":
+            available = not self.project.recipe["leagues"][selected[4]].get("others")
+        self.exchange_button.setEnabled(available)
+        text = ""
+        if available:
+            recipe = self.project.recipe
+            if (recipe.get("edits") or {}).get("swaps"):
+                text = _("Legacy swaps are active. Open Exchange clubs to review or revert them.")
+            else:
+                try:
+                    movements = (B.membership.config(recipe) or {}).get("movements", [])
+                except B.membership.Error:
+                    movements = []
+                key = selected[0]
+
+                def touches(ref):
+                    if not isinstance(ref, dict):
+                        return False
+                    return key == ("g%s" % ref.get("competition") if ref.get("kind") == "game"
+                                   else "o%s" % ref.get("league"))
+
+                incoming = sum(touches(move.get("to")) for move in movements if isinstance(move, dict))
+                outgoing = sum(touches(move.get("from")) for move in movements if isinstance(move, dict))
+                if incoming or outgoing:
+                    text = _("Membership batch: %d entering and %d leaving. Open Exchange clubs to see the effective roster.") % (incoming, outgoing)
+        self.exchange_status.setText(text)
+        self.exchange_status.setVisible(bool(text))
+
     def show_current(self):
+        self.update_exchange(self.current())
         if self.b_places.isChecked():
             self.owed_places()                  # pressed before its turn came (fill())
             self._right(self.places)

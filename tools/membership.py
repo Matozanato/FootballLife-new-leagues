@@ -485,18 +485,105 @@ def _resolve(recipe, leagues, base, game_countries=None):
     }
 
 
-def check_endpoints(state, blocked_game, recipe):
-    # Country-rule modules rewrite league entries after the generic Build.
+def world_problem(recipe):
     if recipe.get("country_rules"):
-        raise Error("membership movements are unavailable in worlds with country-rule modules")
+        return "membership movements are unavailable in worlds with country-rule modules"
+    return None
+
+
+def endpoint_problem(node, blocked):
+    """Explain the same endpoint restriction in planning and the exchange selector."""
+    if node["regulation"] in blocked:
+        return blocked[node["regulation"]]
+    if node.get("age_limit") is not None:
+        return "Choose a senior league. Youth leagues use age-limited squads."
+    if node.get("split"):
+        return "Choose a league with a single table. Split seasons are outside this release."
+    if any(node.get(field) for field in ("mover", "zones", "club_zones", "zone_clubs", "zone_border")):
+        return "Choose a league outside the regional promotion structure."
+    return None
+
+
+def check_endpoints(state, blocked, recipe):
+    problem = world_problem(recipe)
+    if problem:
+        raise Error(problem)
     for move in state["movements"]:
-        for key in ("from", "to"):
-            node = move[key]
-            if (node["regulation"] in blocked_game or node.get("age_limit") is not None
-                    or any(node.get(field) for field in
-                           ("split", "mover", "zones", "club_zones", "zone_clubs", "zone_border"))):
-                raise Error("membership league %s uses an unsupported split, regional or youth format"
-                            % node["name"])
+        for side in ("from", "to"):
+            node = move[side]
+            problem = endpoint_problem(node, blocked)
+            if problem:
+                raise Error("membership league %s uses an unsupported split, regional or youth format: %s"
+                            % (node["name"], problem))
+
+
+def exchange_rosters(game, leagues, state):
+    """A recipe-level projection of the clubs to list before real TeamIDs are allocated."""
+    rosters = {}
+    imports = {}
+    for p in leagues:
+        for entry in (p.get("game_clubs") or {}).values():
+            imports[int(entry["id"])] = entry.get("swap")
+    for p in game:
+        ref = p["ref"]
+        clubs = []
+        for tid in p["teams"]:
+            if tid not in imports:
+                clubs.append({"ref": {"kind": "game", "id": tid}})
+            elif isinstance(imports[tid], int):
+                clubs.append({"ref": None, "replacement": imports[tid]})
+            elif isinstance(imports[tid], dict):
+                clubs.append({"ref": None, "replacement": imports[tid].get("name")})
+        rosters[_node_key(ref)] = clubs
+    for p in leagues:
+        clubs = []
+        places = p.get("game_clubs") or {}
+        ids = (p.get("newlife") or {}).get("clubs") or []
+        for place in range(p["clubs"]):
+            nid = ids[place] if place < len(ids) else None
+            if nid:
+                ref = {"kind": "newlife", "id": int(nid)}
+            elif place in places:
+                ref = {"kind": "game", "id": int(places[place]["id"])}
+            else:
+                ref = {"kind": "ours", "league": p["name"], "place": place}
+            clubs.append({"ref": ref, "league": p["name"], "place": place})
+        rosters[("ours", p["name"])] = clubs
+    pending = []
+    for move in (state or {}).get("movements", []):
+        source, target = (_node_key(move[side]) for side in ("from", "to"))
+        if source not in rosters or target not in rosters:
+            raise Error("A pending movement references a league unavailable in Exchange clubs.")
+        club = next((c for c in rosters[source]
+                     if c["ref"] and _club_key(c["ref"]) == _club_key(move["club"])), None)
+        if club is None:
+            raise Error("A pending movement conflicts with an existing game-club placement. Resolve that placement first.")
+        rosters[source].remove(club)
+        pending.append((target, club))
+    for target, club in pending:
+        rosters[target].append(club)
+    return rosters
+
+
+def combine_exchange(recipe, source, destination, outgoing, returning):
+    """Compose an exchange against effective rosters as final movements from recipe origins."""
+    if not outgoing or len(outgoing) != len(returning):
+        raise Error("Select the same nonzero number of clubs in both leagues.")
+    previous = (config(recipe) or {}).get("movements", [])
+    movements = {_club_key(move["club"]): copy.deepcopy(move) for move in previous}
+    for a, b, clubs in ((source, destination, outgoing), (destination, source, returning)):
+        for club in clubs:
+            key = _club_key(club)
+            old = movements.get(key)
+            if old and _node_key(old["to"]) != _node_key(a):
+                raise Error("A selected club changed leagues. Reopen Exchange clubs and select it again.")
+            origin = old["from"] if old else a
+            if _node_key(origin) == _node_key(b):
+                movements.pop(key, None)
+            else:
+                move = dict(old or {}, club=club, **{"from": origin, "to": b})
+                movements[key] = move
+    return list(movements.values())
 
 
 def resolve(recipe, leagues, base, game_countries=None):

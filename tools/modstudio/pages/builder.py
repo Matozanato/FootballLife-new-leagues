@@ -8644,6 +8644,9 @@ class GameLeagues(BuilderPage):
             e.pop("swaps", None)
 
     def swap_club(self):
+        if self.project.recipe.get(B.membership.FIELD):
+            error(self, "Swap leagues", _("Use Exchange clubs in Leagues while a membership batch is active."))
+            return
         tid, it = self.selected_tid()
         if tid is None:
             return

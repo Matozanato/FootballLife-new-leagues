@@ -4407,7 +4407,7 @@ def group_world_lines(pl, log=None):
     return fl26world.group_lines([(g["ups"], [(r, n, a) for r, n, a in g["lows"]]) for g in sets],
                                  homes, poff_lines(pl), zone_borders(pl))
 
-def plan(recipe, base, prev=None, *, player_check=None):
+def plan(recipe, base, prev=None, *, player_check=None, exchange_view=False):
     """the plan of `recipe`; `prev` is the plan of the world's last Build, whose ids the
     leagues built then keep (prev_pins)"""
     check_newlife_runtime(recipe, base)
@@ -5145,19 +5145,23 @@ def plan(recipe, base, prev=None, *, player_check=None):
     # GitHub #98: several leagues under one are groups of one division, moved as one set
     gsets = group_sets(out, regrow, base, errs, names)
     production_membership = None
-    if membership.FIELD in full:
+    if membership.FIELD in full or exchange_view:
         countries = {str(name).casefold(): fid for name, fid in country_ids(base)}
+        country_by_reg = {rid: countries.get(str(name).casefold(), 0)
+                          for rid, name in game_league_countries(base).items()}
+        split = "Choose a league with a single table. Split seasons are outside this release."
+        split_regs = split_regulars(base)
+        blocked_game = dict.fromkeys(split_regs, split)
+        if exchange_view:
+            blocked_game.update(dict.fromkeys(split_regs.values(), split))
+        for halves in game_season_totals(regrow).values():
+            blocked_game.update(dict.fromkeys(halves, "Choose a league without multiple seasonal tournaments."))
+        for g in gsets:
+            for r, *_ in g["ups"] + g["lows"]:
+                blocked_game.setdefault(r, "Choose a league outside the grouped promotion structure.")
         try:
-            production_membership = membership.resolve(full, out, base, {
-                rid: countries.get(str(name).casefold(), 0)
-                for rid, name in game_league_countries(base).items()
-            })
+            production_membership = membership.resolve(full, out, base, country_by_reg)
             if production_membership:
-                blocked_game = set(split_regulars(base))
-                blocked_game.update(h for halves in game_season_totals(regrow).values()
-                                    for h in halves)
-                for g in gsets:
-                    blocked_game.update(r for r, *_ in g["ups"] + g["lows"])
                 membership.check_endpoints(production_membership, blocked_game, full)
         except membership.Error as e:
             for problem in e.problems:
@@ -5411,6 +5415,32 @@ def plan(recipe, base, prev=None, *, player_check=None):
             "settings": {k: copy.deepcopy(full[k]) for k in RECIPE_SETTINGS if k in full}}
     if production_membership is not None:
         planned[membership.PLAN_FIELD] = production_membership
+    if exchange_view:
+        available = membership._game_leagues(base)
+        valid_refs = {(row["competition"], row["regulation"]) for row in available}
+        friendly = game_info(base)["friendly_cids"]
+        choices, stock = {}, []
+        for rid, cid, name, teams in game_leagues(base):
+            if cid in friendly:
+                continue
+            ref = {"kind": "game", "competition": cid, "regulation": rid}
+            country = country_by_reg.get(rid)
+            problem = membership.endpoint_problem(ref, blocked_game)
+            if not problem and ((cid, rid) not in valid_refs or not country):
+                problem = "The base tables do not identify a supported league roster or country."
+            row = {"ref": ref, "teams": teams, "name": name, "country": country,
+                   "tier": M.get_tier(regrow[rid]), "cid": cid, "problem": problem}
+            choices["g%d" % cid] = row
+            stock.append(row)
+        for p in out:
+            ref = {"kind": "ours", "league": p["name"]}
+            choices["o" + p["name"]] = dict(ref=ref, name=p["name"], country=p["country"],
+                                          tier=p["tier"], cid=p["cid"],
+                                          problem=membership.endpoint_problem(dict(p, regulation=p["rid"]), blocked_game))
+        rosters = membership.exchange_rosters(stock, out, production_membership)
+        for row in choices.values():
+            row["clubs"] = rosters[membership._node_key(row["ref"])]
+        planned["exchange_view"] = choices
     return planned
 
 
