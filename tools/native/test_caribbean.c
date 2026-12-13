@@ -5,8 +5,48 @@
 
 #define CLUB(i) ((uint32_t)(i)<<14)
 
+static void test_group_draw(void)
+{
+  const uint32_t clubs[]={CLUB(8),CLUB(5),CLUB(3),CLUB(10),CLUB(1),
+                          CLUB(9),CLUB(2),CLUB(6),CLUB(7),CLUB(4)};
+  int strength[]={30,60,80,10,100,20,80,50,40,80};
+  const uint32_t ranked[]={CLUB(1),CLUB(2),CLUB(3),CLUB(4),CLUB(5),
+                           CLUB(6),CLUB(7),CLUB(8),CLUB(9),CLUB(10)};
+  int groups[10], repeat[10];
+  assert(car_group_draw(clubs,strength,2027,groups));
+  assert(car_group_draw(clubs,strength,2027,repeat));
+  assert(!memcmp(groups,repeat,sizeof groups));
+  assert(car_group_draw(clubs,strength,2028,repeat));
+  assert(memcmp(groups,repeat,sizeof groups));
+
+  uint32_t drawn[10];
+  for (int i=0;i<10;i++) drawn[i]=clubs[groups[i]];
+  assert(cq_unique(drawn,10));
+  for (int pot=0;pot<5;pot++) {
+    uint32_t a=drawn[pot], b=drawn[pot+5];
+    assert((a==ranked[2*pot] && b==ranked[2*pot+1]) ||
+           (b==ranked[2*pot] && a==ranked[2*pot+1]));
+  }
+
+  strength[2]=0;
+  assert(!car_group_draw(clubs,strength,2027,groups));
+  for (int pot=0;pot<5;pot++) {
+    assert(groups[pot]==2*pot);
+    assert(groups[pot+5]==2*pot+1);
+  }
+
+  /* A saved ten-club draw bypasses creation even if current strengths change. */
+  int saved=2027*365+CAR_FILL;
+  assert(car_keep_group_snapshot(saved,saved,10));
+  assert(car_keep_group_snapshot(saved,saved+150,10));
+  assert(!car_keep_group_snapshot(saved,saved+365,10));
+  assert(!car_keep_group_snapshot(saved,saved+1,9));
+  assert(!car_keep_group_snapshot(-1,saved,0));
+}
+
 int main(void)
 {
+  test_group_draw();
   car_config config;
   uint16_t contract[]={1,400,401,3,20,20,2,0,21,21,1,0,22,23,1,0};
   assert(car_parse(&config,contract,sizeof contract/sizeof *contract));

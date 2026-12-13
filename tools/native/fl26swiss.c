@@ -15498,7 +15498,7 @@ static void car_tick_with_context(void* ctx)
   if (gm<0 || ga<0 || gb<0 || km<0) return;
   final_t* draw=final_of(CAR_GROUP_SNAPSHOT);
   int saved=draw ? gd-(abs_day()-draw->day) : -1;
-  if (!draw || !car_draw_current(saved,gd) || draw->n!=10) {
+  if (!car_keep_group_snapshot(saved,gd,draw ? draw->n : 0)) {
     if (day>=CAR_GROUP_FIRST || (failed==year && failed_timeline==g_timeline)) return;
     int old=gm || ga || gb || km;
     if (!car_can_replace(gd,saved,old,ctx!=0,old && ctx && car_completed_native(gd,draw))) return;
@@ -15522,11 +15522,24 @@ static void car_tick_with_context(void* ctx)
       gm=ga=gb=km=0;
       logf("fl26swiss: Caribbean Cup %d previous edition cleared: four season markers reset, zero fixtures",year);
     }
+    unsigned char* o=(unsigned char*)((owner_fn)(uintptr_t)(g_base+OWNER_RVA))();
+    void* blk=o ? *(void**)(o+0x48) : 0;
+    int strength[10], groups[10];
+    for (int i=0;i<10;i++) strength[i]=blk ? club_strength(blk,clubs[i]) : 0;
+    int seeded=car_group_draw(clubs,strength,(uint32_t)year,groups);
     if (!draw) draw=final_new(CAR_GROUP_SNAPSHOT);
     if (!draw) return;
     draw->reg=CAR_GROUP_SNAPSHOT; draw->day=abs_day(); draw->n=10;
-    for (int i=0;i<10;i++) draw->club[(i%2)*5+i/2]=clubs[i];
+    for (int i=0;i<10;i++) draw->club[i]=clubs[groups[i]];
     state_store();
+    if (!seeded)
+      logf("fl26swiss: Caribbean Cup %d qualification-order fallback: %s",year,
+           blk ? "squad strength unavailable for one or more clubs" : "squad data block unavailable");
+    for (int i=0;i<10;i++) {
+      int q=groups[i];
+      logf("fl26swiss: Caribbean Cup %d draw TeamID=%u strength=%d pot=%d group=%c",
+           year,clubs[q]>>14,strength[q],i%5+1,'A'+i/5);
+    }
     logf("fl26swiss: Caribbean Cup %d field retained, two groups of five",year);
     logf("fl26swiss: Caribbean Cup %d career start %d/%d (year/day), field %u %u %u %u %u %u %u %u %u %u",
          year,creation/365,creation%365,clubs[0]>>14,clubs[1]>>14,clubs[2]>>14,clubs[3]>>14,

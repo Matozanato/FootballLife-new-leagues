@@ -93,6 +93,45 @@ static int car_draw_current(int drawn, int today)
          drawn%365>=CAR_FILL && drawn%365<CAR_GROUP_FIRST;
 }
 
+static int car_keep_group_snapshot(int drawn, int today, int count)
+{
+  return count==10 && car_draw_current(drawn,today);
+}
+
+/* Return qualification indices in group-major order, with each group ordered by pot.
+ * Missing strength for any club keeps the original alternating distribution. */
+static int car_group_draw(const uint32_t clubs[10], const int strength[10],
+                          uint32_t edition, int groups[10])
+{
+  int order[10], seeded=1;
+  for (int i=0;i<10;i++) {
+    order[i]=i;
+    if (strength[i]<=0) seeded=0;
+  }
+  if (seeded) {
+    for (int i=1;i<10;i++) {
+      int j=i;
+      while (j>0) {
+        int prev=order[j-1];
+        if (strength[prev]>strength[i] ||
+            (strength[prev]==strength[i] && (clubs[prev]>>14)<(clubs[i]>>14))) break;
+        order[j--]=prev;
+      }
+      order[j]=i;
+    }
+  }
+  uint32_t seed=edition+0x43415201u;
+  for (int pot=0;pot<5;pot++) {
+    seed^=seed<<13;
+    seed^=seed>>17;
+    seed^=seed<<5;
+    int swap=seeded && (seed&1u);
+    groups[pot]=order[2*pot+swap];
+    groups[pot+5]=order[2*pot+1-swap];
+  }
+  return seeded;
+}
+
 static int car_can_replace(int today, int drawn, int old_matches,
                            int day_context, int old_complete)
 {
