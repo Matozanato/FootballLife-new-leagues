@@ -52,7 +52,7 @@ __declspec(dllexport) int test_acle_emit(uint64_t base)
     *(uint32_t*)(ctx+OFF_PADDED) = 16;
     acle_test_allocate(ctx);
     int before = emitted;
-    acle_emit(ctx, reg);
+    ((void (*)(void*,uint16_t))(uintptr_t)(base + 0x13f38ce + rel))(ctx, reg);
     if (emitted - before != 1 || *(uint32_t*)(ctx+OFF_MATCHDAYS) != 8) return 2;
     unsigned used[8] = {0}, home[16] = {0}, played[16] = {0}, pairs = 0;
     for (unsigned i = 0; i < 16; i++) for (unsigned j = 0; j < 16; j++) {

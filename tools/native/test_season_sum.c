@@ -214,6 +214,26 @@ static int acle_test_winner(const uint32_t* slot,uint32_t* winner,uint16_t reg)
 int main(void)
 {
   {
+    uint32_t cap = 600000, last_id = cap-1, low = last_id & 0xffff;
+    unsigned char* table = VirtualAlloc(NULL, (size_t)cap* MATCH_STRIDE, MEM_RESERVE|MEM_COMMIT, PAGE_READWRITE);
+    if (!table) return 1;
+    unsigned char* high = table + (size_t)last_id * MATCH_STRIDE;
+    unsigned char* other = table + (size_t)low * MATCH_STRIDE;
+    *(uint32_t*)high = last_id;
+    *(uint16_t*)(high+4) = 16;
+    *(uint32_t*)(high+0x14) = CLUB(80001);
+    *(uint32_t*)other = low;
+    *(uint16_t*)(other+4) = 1039;
+    *(uint32_t*)(other+0x14) = CLUB(9);
+    *(uint32_t*)(other+0x18) = CLUB(10);
+    expect(match_by_word(table,cap,low,16,0)==high && match_by_word(table,cap-1,low,16,0)==NULL,
+           "ACLE: match 599999 and regulation collision");
+    *(uint16_t*)(other+4) = 16;
+    expect(!match_by_word(table,cap,low,16,0) && match_by_word(table,cap,low,16,CLUB(80001))==high,
+           "ACLE: ambiguous tie refused, schedule uses full club identity");
+    VirtualFree(table,0,MEM_RELEASE);
+  }
+  {
     g_test_nteams = 64000;
     g_test_teams = calloc(g_test_nteams, TEAM_STRIDE);
     if (!g_test_teams) return 1;

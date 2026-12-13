@@ -10530,11 +10530,37 @@ static unsigned char* ko_round(uint16_t reg, uint32_t kind)
 {
   return ((fixfind_fn)(uintptr_t)(g_base + FIXFIND_RVA))(&reg, &kind);
 }
-/* A slot keeps its match ids as words. With fl26match's u32 ids (limits branch, past 65535
-   matches) the word L is the record L or L + 65536: the one of this regulation (+4) is the tie's.
-   Record +0 is the id as a dword there, and +2 is 0 under the game's own 16-bit table. */
+static unsigned char* wide_match_table(void* blk, uint32_t* cap)
+{
+  if (!blk || !g_base || lay_day_elem() != 4) return NULL;
+  const unsigned char* bs = (const unsigned char*)(g_base + MATCH_BASE_SITE);
+  const unsigned char* cs = (const unsigned char*)(g_base + MATCH_CAP_SITE);
+  if (memcmp(bs,"\x48\x8d\x88",3) || memcmp(cs,"\x81\xff",2)) return NULL;
+  *cap = *(const uint32_t*)(cs+2);
+  if (*cap <= 0x20000 || *cap > LAY_MATCH_LIMIT) return NULL;
+  return (unsigned char*)blk + *(const uint32_t*)(bs+3);
+}
+
+static unsigned char* match_by_word(unsigned char* table, uint32_t cap, uint16_t lo, uint16_t reg, uint32_t club)
+{
+  unsigned char* found = NULL;
+  if (lo == 0xffff) return NULL;
+  for (uint32_t id = lo; id < cap; id += 0x10000) {
+    unsigned char* m = table + (size_t)id * MATCH_STRIDE;
+    if (*(uint32_t*)m != id || *(uint16_t*)(m+4) != reg) continue;
+    if (club && (*(uint32_t*)(m+0x14) >> 14) != (club >> 14) &&
+        (*(uint32_t*)(m+0x18) >> 14) != (club >> 14)) continue;
+    if (found) return NULL;
+    found = m;
+  }
+  return found;
+}
+
 static unsigned char* match_of_reg(void* blk, uint32_t lo, uint16_t reg)
 {
+  uint32_t cap;
+  unsigned char* table = wide_match_table(blk, &cap);
+  if (table) return match_by_word(table, cap, lo, reg, 0);
   for (uint32_t h = 1; h <= 1; h--) {
     uint32_t id = lo | h << 16;
     unsigned char* m = ((match_fn)(uintptr_t)(g_base + MATCH_RVA))(blk, id);
@@ -24429,7 +24455,7 @@ static void q_fill(int p)
 #define CAL_IDCAP  lay_day_ids()
 #define CAL_COUNT  lay_day_count()
 #define CAL_BASE   lay_calendar()
-#define CAL_IDS    (1u << 20)     /* ids past this (none yet: 65000 records) are not deduplicated */
+#define CAL_IDS    LAY_MATCH_LIMIT
 #define MREC_RVA   0x14bb280      /* (blk, id) -> the match record, the scheduler's own lookup */
 typedef unsigned char* (*mrec_fn)(void* blk, uint64_t id);
 static int16_t g_cal_first[CAL_IDS];
@@ -24535,6 +24561,12 @@ static uint32_t sched_id(unsigned char* blk, const unsigned char* e)
 {
   uint32_t id = *(const uint16_t*)e, c = *(const uint32_t*)(e + 12) & 0x3fff;
   if (lay_day_elem() != 4) return id;
+  uint32_t cap;
+  unsigned char* table = wide_match_table(blk, &cap);
+  if (table) {
+    unsigned char* m = match_by_word(table, cap, id, *(const uint16_t*)(e+2), *(const uint32_t*)(e+12));
+    return m ? *(uint32_t*)m : UINT32_MAX;
+  }
   for (int k = 0; k < 2; k++) {
     uint32_t v = id + (k ? 0x10000u : 0);
     unsigned char* m = ((mrec_fn)(uintptr_t)(g_base + MREC_RVA))(blk, v);
@@ -24569,7 +24601,7 @@ static void sched_days(void)
   for (int d = 0; d < 365; d++) {                      /* out of their days */
     unsigned char* e = s + (size_t)d * 16;
     for (int i = 0; i < n; i++)
-      if (*(uint16_t*)e == *(uint16_t*)out[i] && *(uint32_t*)(e + 12) == user) { memcpy(e, none, 16); break; }
+      if (!memcmp(e, out[i], 16)) { memcpy(e, none, 16); break; }
   }
   int moved = 0, lost = 0, ex = 0;
   char exs[160]; size_t el = 0; exs[0] = 0;

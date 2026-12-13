@@ -1054,4 +1054,4 @@ if "--acle-emit" in sys.argv:
     harness.test_acle_emit.argtypes = [ctypes.c_uint64]
     status = harness.test_acle_emit(base)
     assert status == 0, status
-    print("ACLE: FL27 emitter produced 64+64 native matches over eight rounds OK")
+    print("ACLE: patched call, 64+64 fixtures over eight dates, mock emitter OK")
