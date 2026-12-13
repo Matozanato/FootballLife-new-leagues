@@ -1560,6 +1560,13 @@ static char build_knockout(void* ctx, uint16_t reg)
       if (g_cups[i].master == 15 && g_cups[i].cid == 8 && g_nnat[i] == 32) return 1;
   }
   if (reg == 1 && g_big_live == 1 && g_ic_ready && g_big_n == 6 && cup_mode() && intercontinental_tick()) {
+    uintptr_t owner = *(uintptr_t*)(g_base + OWNER_RVA);
+    unsigned char* blk = owner ? *(unsigned char**)(owner + 0x48) : NULL;
+    unsigned char* icr = blk ? ((void* (*)(void*, uint64_t))(g_base + 0x14bb000u))(blk, 1) : NULL;
+    if (icr && *(uint16_t*)icr == 1 && (*(uint32_t*)(icr + 0x308) & (1u << 28))) {
+      *(uint32_t*)(icr + 0x308) &= ~(1u << 28);
+      logf_("Intercontinental: third place removed at the tournament table");
+    }
     intercontinental_tick()(g_big_h,g_big_user);
     logf_("FIFA: reg 1 reserved for the five seeded ties, native bracket skipped");
     return 1;
@@ -2814,6 +2821,33 @@ static int acle_boxes(unsigned char* screen)
   return boxes;
 }
 
+/* Champions and Europa League, Cup mode: the game opens their league-phase draw but never
+   asks for the fold; the 36 clubs of the native league row are shown as they came. Draw them
+   here, once per field, by writing the same permutation back into the row the screen reads. */
+static void league_sort(unsigned char* screen, view_t* g, int cid)
+{
+  size_t n = (size_t)(g->e - g->b);
+  if ((cid != 2 && cid != 3) || n != 36) return;
+  int k = cid == 2 ? 0 : 1;
+  static uint32_t drawn[2], hash[2];
+  uint32_t h = 2166136261u;
+  for (size_t i = 0; i < n; i++) h = (h ^ (g->b[i] >> 14)) * 16777619u;
+  if (drawn[k] && hash[k] == h) return;
+  uint32_t rows[64], seed = GetTickCount() * 2654435761u + (uint32_t)cid;
+  memcpy(rows, g->b, n * sizeof rows[0]);
+  for (size_t i = n - 1; i > 0; i--) {
+    seed = seed * 1664525u + 1013904223u;
+    size_t j = (size_t)((seed >> 8) % (i + 1));
+    uint32_t t = rows[i]; rows[i] = rows[j]; rows[j] = t;
+  }
+  memcpy(g->b, rows, n * sizeof rows[0]);
+  h = 2166136261u;
+  for (size_t i = 0; i < n; i++) h = (h ^ (g->b[i] >> 14)) * 16777619u;
+  drawn[k] = 1;
+  hash[k] = h;
+  logf_("draw: %s League phase sorted, 36 clubs (Cup mode)", cid == 2 ? "Champions" : "Europa");
+}
+
 static void league_redraw(unsigned char* screen)
 {
   if (acle_boxes(screen) > 0) return;
@@ -2821,6 +2855,7 @@ static void league_redraw(unsigned char* screen)
   int elite = elite_view(screen, zones);
   view_t* g = league_group(screen);
   if (!g && !elite) { ((screen_t)(g_base + DRAW_FN))(screen); return; }
+  if (g) league_sort(screen, g, *(int*)(screen + 0xc4));
   static view_t views[BOXES_MAX];
   static uint16_t ids[BOXES_MAX];
   static page_t page;

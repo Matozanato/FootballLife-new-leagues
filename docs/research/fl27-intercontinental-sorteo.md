@@ -46,3 +46,12 @@ El cuadro nativo (`tournament.bin`, "Tabla del torneo") muestra los seis clubes 
 las cajas de Final/Tercer puesto. Para que las cinco eliminatorias aparezcan hace
 falta que el kcup cree sus rondas al abrir la pantalla; el diagnóstico dirá si el
 tick se salta por el día o por la regulación.
+
+## Sorteo propio de Champions y Europa en Modo Copa (13/12, 17:46)
+
+`league_sort` (fl26cupmode.c) reordena una sola vez los 36 clubes de la fila nativa
+(1027/1029) que la pantalla ya lee, con Fisher-Yates y semilla de `GetTickCount`.
+La guarda es el hash del campo, así que mover el cursor no re-sortea. Solo cid 2 y 3;
+AFC (cid 8) sale antes por `acle_boxes` y no pasa por aquí. El tercer puesto también
+se quita al abrir la Tabla del torneo (`third place removed at the tournament table`).
+Verificado offline: test_cupmode completo, recurso AFC intacto (378BC8B0750E1EB7).
