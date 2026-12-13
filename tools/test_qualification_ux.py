@@ -13,7 +13,8 @@ import test_qualification as T
 from test_cups_layout import rect, settle
 from modstudio.pages import qualification_presentation as P
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QDialog, QDialogButtonBox
+from PySide6.QtGui import QPixmap
+from PySide6.QtWidgets import QDialog, QDialogButtonBox, QTreeWidgetItem
 
 Q, UI, qa = T.Q, T.UI, T.qa
 N = 0
@@ -32,6 +33,31 @@ def text_items(tree):
         for i in range(item.childCount()):
             yield from walk(item.child(i))
     return [it for i in range(tree.topLevelItemCount()) for it in walk(tree.topLevelItem(i))]
+
+
+def native_season_artwork():
+    app, page, _editor, q = T.page_for(conf=6)
+    annual = Q.Source("game", "0900", "Annual table", "USA", 6, 24, season_halves=(901, 902))
+    other = Q.Source("game", "903", "Other league", "Mexico", 6, 18)
+    app.project.game_lgs = [(901, 71, "First tournament", []), (903, 72, "Other league", [])]
+    annual_item, other_item = QTreeWidgetItem(), QTreeWidgetItem()
+    annual_logo, other_logo = QPixmap(20, 20), QPixmap(20, 20)
+    annual_logo.fill(Qt.red)
+    other_logo.fill(Qt.blue)
+    logos = {71: annual_logo, 72: other_logo}
+    with patch.object(UI.league_artwork, "for_game") as for_game:
+        stock = for_game.return_value
+        stock.preview.side_effect = lambda cid, _size: logos.get(cid)
+        q.load_sidebar_artwork([(annual, annual_item), (other, other_item)])
+        ok("the annual sidebar icon uses the first tournament's league artwork",
+           not annual_item.icon(0).isNull() and stock.preview.call_args_list[0].args == (71, 20))
+        ok("an ordinary native source still uses its own league artwork",
+           not other_item.icon(0).isNull() and stock.preview.call_args_list[1].args == (72, 20))
+        q.source_artwork(annual)
+        ok("the annual detail logo uses the same competition and preserves the annual source key",
+           q.source_logo.isVisible() and stock.preview.call_args.args == (71, 30)
+           and q.art_request[0] == ("qualification", "game", "0900"))
+    page.close()
 
 
 def removed_sources():
@@ -281,6 +307,7 @@ if __name__ == "__main__":
             patch.object(T.C.B, "game_competitions", side_effect=lambda base: T.NATIVE if base else []), \
             patch.object(T.C.B, "game_tops", return_value=[(1, "Original cup league", False)]), \
             patch.object(UI, "run_job", side_effect=T.inline):
+        native_season_artwork()
         removed_sources()
         readable_preview()
         counters_and_states()

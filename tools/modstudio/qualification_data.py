@@ -214,11 +214,7 @@ def metadata(base):
         regrow = {int.from_bytes(regs[i + M.R_ID:i + M.R_ID + 2], "little"): regs[i:i + M.REG] for i in range(0, len(regs), M.REG)}
         regions = {comp[i + M.CID_OFF]: M.dec_region(comp[i + M.REGION_OFF]) for i in range(0, len(comp), M.COMP)}
         native = []
-        # B414 (Vicentico 10.11.2026): Colombia's league and the MLS are seasons of two tournaments, and
-        # the season as a whole (leaguebuilder.game_season_totals: 119, 51) is a league a place can be
-        # given to. It has no clubs entered of its own, so game_league_countries has no country for it
-        # and this list left it out: only "Liga BetPlay DIMAYOR I" and "MLS First Round" were offered,
-        # and places went by the first tournament alone. Its country and cup are its first half's
+        # A native season total borrows its country and cup from the first tournament.
         totals = B.game_season_totals(regrow)
         halves = B.game_season_halves(base) if totals else {}
         for rid, name, clubs, shipped in B.game_europe_tops(base):
@@ -247,6 +243,7 @@ def metadata(base):
 
 
 def sources(recipe, base, fallback_confeds=None):
+    recipe = B.clean_qualification_sources(recipe, base)
     native, associations, confeds = metadata(base)
     confeds = dict(fallback_confeds or {}, **confeds)
     result = []
@@ -455,8 +452,7 @@ def inherited_text(source, recipe):
     if source.whole:
         # the old places dialog's words (pages/builder.py whose): leaguebuilder.game_season_totals
         return _("The whole season: its places go by the tables of %s added together, "
-                 "counted when the last one ends (until then, by the first). Give places "
-                 "here or to one of the tournaments, not both.") % " + ".join(source.whole)
+                 "counted when the last one ends (until then, by the first).") % " + ".join(source.whole)
     sam = {r: (l, q) for r, l, q in W.SAM_GAME}
     rid = B.qualification_regulation_id(source.key)
     if state(recipe, source.draft_key)[0][0]:

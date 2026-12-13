@@ -268,11 +268,9 @@ which league sits above -- and nothing about ids:
               competition], ...]}, competitions as europe above plus, with "conmebol" below, the
               modern CONMEBOL ones: 16 Libertadores phase 1, 17 phase 2 and 19 Sudamericana first
               stage (18, phase 3, is filled by the eight phase-2 winners, never by a league).
-              Colombia (Liga BetPlay DIMAYOR) and the MLS are seasons of two tournaments with a
-              table each: a place given to the first tournament (168, 166) goes by its table, one
-              given to the season as a whole (119, 51: game_season_totals) by both tables added
-              together, counted when the last one ends -- the world file's `seasonsum <total>
-              parts=<half>,<half>` line (fl26swiss ssum_keep); not both
+              A native season of two tournaments assigns places to its whole-season regulation
+              (game_season_totals). The world file's `seasonsum <total> parts=<half>,<half>`
+              registers the combined standings, used once both tournaments have finished.
   conmebol    (the recipe, not a league) "modern": the modern CONMEBOL competitions (PR #146,
               vmardonesdev): Libertadores qualifying in three phases, a Copa Sudamericana of 32
               group clubs with a first stage and a play-off, and the Recopa Sudamericana. Mod
@@ -1857,8 +1855,8 @@ def game_season_totals(regrow):
     """{total: [halves, first first]} of the game's seasons of two tournaments -- Colombia's
     Liga BetPlay DIMAYOR (119 = 168 + 169) and the MLS (51 = 166 + 167): a regulation of type 5
     whose halves (type 4, format 7 and 8) name it at +0x06. game_leagues lists only the first
-    half of each (one per competition); a place given to the total goes by the whole season's
-    table (the world file's seasonsum line), one given to a half by that half's table alone"""
+    half of each (one per competition); continental places use the total's whole-season table
+    (the world file's seasonsum line)."""
     halves = {}
     for r, g in sorted(regrow.items()):
         if g[M.R_TYPE] == 4 and fl26world.fmt(g) in fl26world.F_SEASON_HALVES:
@@ -1877,10 +1875,83 @@ def game_season_halves(base):
             for t, hs in game_season_totals(regrow).items()}
 
 
+def qualification_phase_ids(regrow):
+    """Native tournament regulations represented by a whole-season source."""
+    return {h for halves in game_season_totals(regrow).values() for h in halves}
+
+
+def game_qualification_season_totals(base):
+    """Read the native aggregate-to-phase map from the selected game's tables."""
+    if not base:
+        return {}
+    from modstudio import filecache
+
+    path = os.path.join(base, "CompetitionRegulation.bin")
+
+    def load():
+        if not os.path.isfile(path):
+            return {}
+        regs = M.load(base, "CompetitionRegulation.bin")
+        regrow = {u16(regs, i + M.R_ID): regs[i:i + M.REG] for i in range(0, len(regs), M.REG)}
+        return game_season_totals(regrow)
+
+    return filecache.by_files("native-qualification-totals", [path], load)
+
+
+def clean_qualification_sources(recipe, base, *, regrow=None):
+    """Drop obsolete native assignments, copying only the affected recipe branches."""
+    totals = game_qualification_season_totals(base) if regrow is None else game_season_totals(regrow)
+    phases = {h for halves in totals.values() for h in halves}
+    if not phases:
+        return recipe
+    out = recipe
+    ge = recipe.get("game_europe")
+    if isinstance(ge, dict):
+        kept = {key: rows for key, rows in ge.items() if qualification_regulation_id(key) not in phases}
+        if len(kept) != len(ge):
+            out = dict(out)
+            if kept:
+                out["game_europe"] = kept
+            else:
+                out.pop("game_europe")
+    config = recipe.get("concacaf")
+    if isinstance(config, dict):
+        cleaned = config
+        for field in ("champions_access", "regional_access"):
+            branch = config.get(field)
+            if not isinstance(branch, dict):
+                continue
+            updated = dict(branch)
+            for stage, rows in branch.items():
+                if isinstance(rows, list):
+                    updated[stage] = [row for row in rows if not (
+                        isinstance(row, dict) and
+                        qualification_regulation_id(str(row.get("source")).removeprefix("cup:")) in phases)]
+            if updated != branch:
+                cleaned = dict(cleaned, **{field: updated})
+        if cleaned is not config:
+            out = dict(out, concacaf=cleaned)
+    def phase_rank_key(key):
+        return (isinstance(key, str) and key.startswith("g") and
+                qualification_regulation_id(key[1:]) in phases)
+
+    for field in ("uefa_rank", "uefa_off", "uefa_suppressed", "uefa_replaced", "uefa_seed"):
+        rows = recipe.get(field)
+        if not isinstance(rows, list):
+            continue
+        if field == "uefa_seed":
+            kept = [row for row in rows if not (isinstance(row, (list, tuple)) and row and phase_rank_key(row[0]))]
+        else:
+            kept = [row for row in rows if not phase_rank_key(row)]
+        if len(kept) != len(rows):
+            out = dict(out, **{field: kept})
+    return out
+
+
 def game_place_leagues(base, regrow):
-    """{reg id: name} of the leagues of the game a continental place can be given to: game_leagues'
-    and the seasons of two tournaments as a whole (game_season_totals)"""
-    tops = {r: n for r, _c, n, _t in game_leagues(base)}
+    """{reg id: name} of the native leagues eligible for continental places."""
+    phases = qualification_phase_ids(regrow)
+    tops = {r: n for r, _c, n, _t in game_leagues(base) if r not in phases}
     for t in game_season_totals(regrow):
         tops[t] = text(regrow[t][M.R_NAME:M.R_NAME + M.NAME_SLOT])
     return tops
@@ -2475,7 +2546,7 @@ def recipe_from_plan(pl, base):
     nlt = previous_newlife_pins(pl)
     if nlt:
         rec["newlife_ids"] = dict(nlt, **(rec.get("newlife_ids") or {}))
-    return rec
+    return clean_qualification_sources(rec, base)
 
 
 def game_access_regs(base):
@@ -4421,10 +4492,6 @@ def plan(recipe, base, prev=None, *, player_check=None):
     if want in worldgame.GAMES and want != ("fl27" if FL27 else "fl26"):
         raise BuildError("%s is a recipe for %s -- choose %s's game folder (Game) and Build there"
                          % (recipe.get("world") or "this world", worldgame.TITLE[want], worldgame.TITLE[want]))
-    if recipe.get("conmebol_days"):
-        if not recipe_has_modern_conmebol(recipe):
-            raise BuildError("conmebol_days are the days of the modern CONMEBOL competitions (conmebol: modern)")
-        conmebol_days(recipe)
     pins = prev_pins(prev)
     # 17.11.2026 (idledger.py, review 1/2): with an id ledger, no league or cup takes a regulation or
     # competition id any version of the world gave -- a league that replaced another took its ids
@@ -4440,6 +4507,11 @@ def plan(recipe, base, prev=None, *, player_check=None):
                      for i in range(len(comp) // M.COMP)}
     used_cid = set(region_of_cid)
     used_region = set(region_of_cid.values())
+    recipe = clean_qualification_sources(recipe, base, regrow=regrow)
+    if recipe.get("conmebol_days"):
+        if not recipe_has_modern_conmebol(recipe):
+            raise BuildError("conmebol_days are the days of the modern CONMEBOL competitions (conmebol: modern)")
+        conmebol_days(recipe)
 
     names = [L.get("name", "").strip() for L in recipe["leagues"]]
     if not all(names) or len(set(n.lower() for n in names)) != len(names):
@@ -5212,7 +5284,8 @@ def plan(recipe, base, prev=None, *, player_check=None):
     ge, gr, gn, gcc = game_europe(access_recipe, regrow, region_of_cid, base)
     gstaged = game_stage_places(access_recipe, regrow, region_of_cid, base)
     ssums = season_sums(access_recipe, regrow)
-    cup_sums = {h: e[0] for e in ssums for h in e[1:]}
+    native_totals = game_season_totals(regrow)
+    cup_sums = {h: total for total, halves in native_totals.items() for h in halves}
     aaccess, accup, astaged, arows, arecipe = conmebol_association_places(
         access_recipe, base, out
     )
@@ -5275,7 +5348,7 @@ def plan(recipe, base, prev=None, *, player_check=None):
             continental_places = [p for p in continental_places if p[2] != concacaf.TARGET]
             existing_totals = {e[0] for e in ssums}
             qualified_sources = {str(s["id"]) for s in sources}
-            ssums.extend([t] + halves for t, halves in game_season_totals(regrow).items()
+            ssums.extend([t] + halves for t, halves in native_totals.items()
                          if str(t) in qualified_sources and t not in existing_totals)
         except concacaf.QualificationError as e:
             raise BuildError(str(e)) from e
@@ -5283,6 +5356,13 @@ def plan(recipe, base, prev=None, *, player_check=None):
                  for p in out for e in p.get("europe_pre") or [] if [e[0], e[1]] in p["europe"]}
     cups, notes = ccup_plan(continental_places, room, cup_sums,
                             modern_conmebol=modern_conmebol, pre=pre_marks)
+    # Shipped fallback entries may use an annual table even without a recipe override.
+    # The modern Sudamericana field is replaced by prepare_sudamericana_first.
+    cup_sources = {entry_league(e) for c in cups if not (suda_first and c["number"] == SUDAM)
+                   for e in ccup_all_entries(c)}
+    registered = {e[0] for e in ssums}
+    ssums.extend([t] + halves for t, halves in native_totals.items()
+                 if t in cup_sources and t not in registered)
     for c in cups:            # "ccup_pre": {"<cup number>": {"fill": day, "day": day}} moves a preliminary round
         q = (recipe.get("ccup_pre") or {}).get(str(c["number"])) or {}
         if c.get("pre") and q:
@@ -6000,7 +6080,7 @@ def access_reg(rid, regrow, region_of_cid):
     """the regulation the access list names for top division rid: itself, or for a league the
     game splits (Scotland, Belgium, Denmark) the phase of the same region the list names"""
     shipped = {e[0] for e in fl26world.SHIPPED_ACCESS if e[0] < 1024}
-    if rid in shipped:
+    if rid in shipped or regrow[rid][M.R_TYPE] == fl26world.SEASON_TOTAL:
         return rid
     reg = region_of_cid.get(M.reg_cid(regrow[rid]))
     return next((r for r in sorted(shipped) if r in regrow
@@ -6146,35 +6226,14 @@ def drop_modern_conmebol(recipe):
 
 
 def modern_libertadores_recipe(recipe, base):
-    """Return the effective South-American access recipe.
+    """Select the access mode after discarding obsolete tournament assignments.
 
-    Vanilla mode leaves FL26's Libertadores untouched.
-    Custom mode replaces all shipped South-American domestic access first,
-    then uses only the places explicitly configured by the user. This prevents
-    hidden vanilla Libertadores/qualifying berths from surviving beside the
-    modern allocation.
+    Modern mode uses the validated direct field and the generated Phase 2 feeder
+    for native Phase 3. Empty domestic overrides emit no access or replacement rows.
     """
-    out = dict(recipe)
-    custom = recipe_has_modern_conmebol(recipe)
-    out["_modern_libertadores_access"] = "custom" if custom else "vanilla"
-
-    if custom:
-        raw_game = recipe.get("game_europe") or {}
-        game = {str(k): [list(e) for e in (v or [])]
-                for k, v in raw_game.items()}
-        available = {r for r, _n, _clubs, _shipped in game_europe_tops(base)}
-
-        # Empty game_europe means: replace the game's shipped access with none.
-        # Explicit user rows remain untouched.
-        for rid, _lib, _libq in fl26world.SAM_GAME:
-            if rid not in available:
-                continue
-            key = next((k for k in game if qualification_regulation_id(k) == rid), str(rid))
-            game.setdefault(key, [])
-
-        out["game_europe"] = game
-
-    return out
+    recipe = clean_qualification_sources(recipe, base)
+    mode = "custom" if recipe_has_modern_conmebol(recipe) else "vanilla"
+    return dict(recipe, _modern_libertadores_access=mode)
 
 
 def validate_modern_conmebol_access(leagues, game_access, association_access, stages, continental_places):
@@ -6386,7 +6445,7 @@ def game_europe(recipe, regrow, region_of_cid, base):
     The function keeps the existing four-value return contract:
     (normal access, shipped regulations replaced, names, League-Builder cups).
     """
-    ge = recipe.get("game_europe") or {}
+    ge = clean_qualification_sources(recipe, base, regrow=regrow).get("game_europe") or {}
 
     if not ge:
         return [], [], {}, []
@@ -6396,15 +6455,6 @@ def game_europe(recipe, regrow, region_of_cid, base):
     logical = set(fl26world.CONMEBOL_STAGE_IDS)
 
     places, replace, names, cc = [], [], {}, []
-    given = {qualification_regulation_id(k) for k, rows in ge.items() if rows}
-    for t, halves in game_season_totals(regrow).items():
-        both = [h for h in halves if h in given]
-        if t in given and both:
-            raise BuildError(
-                "European places: %s is given places as a whole season and %s as a tournament of "
-                "its own -- one or the other" % (tops[t], ", ".join(tops.get(h) or text(
-                    regrow[h][M.R_NAME:M.R_NAME + M.NAME_SLOT]) for h in both)))
-
     for key, europe in sorted(ge.items(), key=lambda kv: str(kv[0])):
         try:
             rid = int(key)
@@ -6573,17 +6623,17 @@ def game_europe_tops(base):
     out = []
     totals = game_season_totals(regrow)
     first = {h[0]: t for t, h in totals.items()}
+    phases = qualification_phase_ids(regrow)
+    shipped = fl26world.shipped_access(access_alias(regrow))
     for r, c, n, _t in game_leagues(base):
-        if M.get_tier(regrow[r]) != 1:
-            continue
-        a = access_reg(r, regrow, region_of_cid)
-        out.append((r, n, entries_of(base, c),
-                    sorted([e[1], e[2]] for e in fl26world.shipped_access(access_alias(regrow)) if e[0] == a)))
         if r in first:
-            # the whole season, after its first tournament (game_season_totals)
             t = first[r]
             out.append((t, text(regrow[t][M.R_NAME:M.R_NAME + M.NAME_SLOT]), entries_of(base, c),
-                        sorted([e[1], e[2]] for e in fl26world.shipped_access(access_alias(regrow)) if e[0] == t)))
+                        sorted([e[1], e[2]] for e in shipped if e[0] == t)))
+        elif r not in phases and M.get_tier(regrow[r]) == 1:
+            a = access_reg(r, regrow, region_of_cid)
+            out.append((r, n, entries_of(base, c),
+                        sorted([e[1], e[2]] for e in shipped if e[0] == a)))
     return out
 
 
@@ -7409,7 +7459,7 @@ def concacaf_sources(recipe, base, leagues, regrow, region_of_cid):
     Use actual table countries, not hardcoded MLS regulation 51: FL27 and database mods
     move it. National-cup references stay symbolic until the ordinary cup allocator runs.
     """
-    config = concacaf.integration_draft(recipe)
+    config = concacaf.integration_draft(clean_qualification_sources(recipe, base, regrow=regrow))
     totals = game_season_totals(regrow)
     total_of = {h: t for t, halves in totals.items() for h in halves}
     game = game_leagues(base)
@@ -7451,7 +7501,6 @@ def concacaf_sources(recipe, base, leagues, regrow, region_of_cid):
                 rows[str(total)]["central_annual_supported"] = central_phase_kind(phases, shapes) is not None
             if total != rid:
                 rows[str(total)]["membership_reg"] = rid
-                aliases.update({str(h): str(total) for h in totals[total]})
     import mkflags
     cty = mkflags.countries(mkflags.table("Country", [base]))
     cconf = confederations(base)
@@ -7586,8 +7635,7 @@ def ccup_plan(own, clubs=None, sums=None, *, modern_conmebol=False, pre=None, co
     come -- every league's best place in pot 1, then the next ... -- so two clubs of a league do
     not start in the same pot. 8 or more clubs play groups of four, then a knockout of the first
     two; 4 play a knockout. A cup short of four is helped first (ccup_short). sums: {half: total}
-    of the seasons of two tournaments given places as a whole (season_sums) -- a shipped place
-    of such a half fills from the whole season's table too. Returns
+    for native seasons: shipped fallback positions use the whole season's table. Returns
     ([{number, name, code, conf, groups, entry}], notes). pre: {(league, position, cup): seed} of
     the places that enter their cup through a preliminary round ("europe_pre", ccup_pre_plan)."""
     cups, notes = [], []
@@ -7767,7 +7815,7 @@ def game_stage_places(recipe, regrow, region_of_cid, base):
     Cup-winner rows carry the national cup as their source and the league as their
     same-source cascade fallback; ordinary rows use the league source directly.
     """
-    ge = recipe.get("game_europe") or {}
+    ge = clean_qualification_sources(recipe, base, regrow=regrow).get("game_europe") or {}
     out = []
     tops = game_place_leagues(base, regrow)
 

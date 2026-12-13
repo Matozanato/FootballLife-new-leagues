@@ -97,8 +97,10 @@ def generate(recipe, base):
     """Return patches for the existing draft and the resulting builder access report."""
     if not base:
         raise B.BuildError(_("The game's tables must be available to verify qualification sources."))
-    before = C.integration_draft(recipe)
-    proposed = dict(recipe, concacaf=deepcopy(before))
+    original = recipe
+    before = C.integration_draft(original)
+    recipe = B.clean_qualification_sources(recipe, base)
+    proposed = dict(recipe, concacaf=C.integration_draft(recipe))
 
     def integrate():
         plan = B.plan(proposed, base)
@@ -129,7 +131,7 @@ def generate(recipe, base):
     config["champions_access"] = {stage: recipe_refs(rows) for stage, rows in champions.items()}
     final, _report = integrate()
 
-    changes = {}
+    changes = {key: (False, None) for key in Q.keys(original) - Q.keys(recipe) if key[1] == "game"}
     for key, branch in Q.CONCACAF_ACCESS.items():
         rows = config[branch].get(key) or []
         if rows != (before[branch].get(key) or []):

@@ -2,19 +2,17 @@ r"""python tools/test_season_places.py <folder with the game's tables> [--keep]
 
 Colombia's places by the whole season (Vicentico, 04.11.2026: "the continental places of the
 DIMAYOR count only the Apertura"). The game plays Colombia's Liga BetPlay DIMAYOR (reg 119) as two
-tournaments with a table each, 168 (I) and 169 (II), and the MLS (51) as 166 and 167. A place
-given to the first tournament goes by its table alone; the European places dialog now also lists
-the whole season (game_europe_tops), and a place given to it goes by both tables added together
+tournaments with a table each, 168 (I) and 169 (II), and the MLS (51) as 166 and 167.
+Qualification only lists the whole season, whose places use both tables added together
 (fl26swiss: the world file's seasonsum line, test_season_sum.py).
 
 Here, without the game:
   - game_season_totals finds both seasons in the game's tables, halves in order;
-  - game_europe_tops lists the whole season right after its first tournament, with its clubs;
+  - game_europe_tops lists the whole season with its clubs and excludes both halves;
   - a recipe with places on 119 plans: the access list names 119, the Copa Sudamericana's place
     of 119 is the cup's, and its shipped fill of Colombia's comes from 119 too (no club of
     Colombia twice from two tables), Check the plan shows Colombia's share;
-  - a recipe with places on 168 plans and builds exactly as before: no seasonsum line;
-  - places on 119 and on 168 together are refused, with both names;
+  - legacy places on 168 are ignored, including when 119 has its own places;
   - the world built offline has `seasonsum 119 parts=168,169` and the access line of 119;
   - the MLS: places on 51 (the CONCACAF Champions Cup) give `seasonsum 51 parts=166,167`.
 The worlds are built into a temporary game folder; --keep leaves it.
@@ -72,13 +70,14 @@ def main(base, keep=False):
        tot.get(COL) == [COL_I, COL_II] and tot.get(MLS) == [MLS_I, MLS_II])
     tops = B.game_europe_tops(base)
     ids = [t[0] for t in tops]
-    ok("the places dialog lists the whole season right after its first tournament",
-       COL in ids and ids.index(COL) == ids.index(COL_I) + 1 and ids.index(MLS) == ids.index(MLS_I) + 1)
+    ok("the places dialog lists the whole season and neither tournament",
+       {COL, MLS} <= set(ids) and not ({COL_I, COL_II, MLS_I, MLS_II} & set(ids)))
     by = {t[0]: t for t in tops}
+    domestic = {r: len(teams) for r, _cid, _name, teams in B.game_leagues(base)}
     ok("... under the league's own name, with its clubs",
-       by[COL][1] == "Liga BetPlay DIMAYOR" and by[COL][2] == by[COL_I][2] >= 18)
+       by[COL][1] == "Liga BetPlay DIMAYOR" and by[COL][2] == domestic[COL_I] >= 18)
 
-    whole = recipe("_TestSeasonWhole", {str(COL): [[1, 3], [2, 3], [3, 4], [4, 9], [5, 9]]})
+    whole = recipe("_FL26TestSeasonWhole", {str(COL): [[1, 3], [2, 3], [3, 4], [4, 9], [5, 9]]})
     pl = B.plan(whole, base)
     ok("places on 119: the plan's seasonsum entry", pl["season_sums"] == [[COL, COL_I, COL_II]])
     ok("... the access list names 119 itself",
@@ -92,36 +91,58 @@ def main(base, keep=False):
     ok("... Check the plan counts them as Colombia's share",
        any("Liga BetPlay (Colombia)" in l and "Copa Sudamericana %d clubs" % len(col) in l for l in lines))
 
-    half = recipe("_TestSeasonHalf", {str(COL_I): [[1, 3], [2, 3], [3, 4], [4, 9], [5, 9]]})
+    half = recipe("_FL26TestSeasonHalf", {str(COL_I): [[1, 3], [2, 3], [3, 4], [4, 9], [20, 9]]})
+    half["leagues"].append({"name": "SP Canada", "country": "Canada", "clubs": 12,
+                            "legs": 2, "europe": [[1, 13], [2, 13], [3, 13], [4, 13]]})
+    half["game_europe"][str(MLS_I)] = [[25, 13]]
     ph = B.plan(half, base)
-    ok("places on 168: no seasonsum, the places of 168 as before",
-       ph["season_sums"] == [] and all(e[0] == COL_I for e in ph["game_europe"]))
-    sudh = next(c for c in ph["ccups"] if c["number"] == 9)
-    ok("... the Sudamericana fills from 168 as before",
-       all(e[0] != COL for e in sudh["entry"]) and (COL_I, 4) in [tuple(e) for e in sudh["entry"]])
+    clean = {key: value for key, value in half.items() if key != "game_europe"}
+    ok("obsolete assignments make no difference to the plan",
+       ph == B.plan(clean, base) and not ph["game_europe"] and not ph["settings"].get("game_europe"))
+    ok("classic fallback registers the annual tables without recipe overrides",
+       {tuple(e) for e in ph["season_sums"]} == {(COL, COL_I, COL_II), (MLS, MLS_I, MLS_II)})
+    classic_cups = {c["number"]: c for c in ph["ccups"]}
+    col_fallback = {pos for source, pos in classic_cups[9]["entry"] if source == COL}
+    mls_fallback = {pos for source, pos in classic_cups[13]["entry"] if source == MLS}
+    ok("classic Sudamericana retains its shipped Colombian positions",
+       col_fallback and min(col_fallback) == 3 and 20 not in col_fallback
+       and all(e[0] not in (COL_I, COL_II) for e in classic_cups[9]["entry"]))
+    ok("legacy CONCACAF retains its twelve built-in MLS places and sixteen-club field",
+       mls_fallback == set(range(1, 13)) and len(classic_cups[13]["entry"]) == 16)
+    combined = recipe(whole["world"], dict(whole["game_europe"], **{"0168": [[2, 3]], "169": [[8, 9]]}))
+    ok("obsolete and aggregate rows can coexist on disk; the aggregate plan is identical",
+       B.plan(combined, base) == pl)
+    ok("plan recovery does not restore obsolete rows",
+       B.recipe_from_plan(dict(pl, settings={"game_europe": combined["game_europe"]}), base)["game_europe"]
+       == whole["game_europe"])
 
-    both = recipe("_TestSeasonBoth", {str(COL): [[1, 3]], str(COL_I): [[2, 3]]})
-    try:
-        B.plan(both, base)
-        refused = ""
-    except B.BuildError as e:
-        refused = str(e)
-    ok("places on 119 and 168 together: refused, both named",
-       "Liga BetPlay DIMAYOR I" in refused and "whole season" in refused)
-    empty = recipe("_TestSeasonEmpty", {str(COL): [[1, 3]], str(COL_I): []})
-    ok("... an empty list on 168 (the modern competitions' default) is not a place", B.plan(empty, base)["season_sums"])
+    explicit = dict(whole, concacaf={"version": 3, "champions_access": {"round_one": [
+        {"source": "166", "rank": 11}, {"source": "cup:167", "rank": 1}, {"source": "51", "rank": 1}]}})
+    legacy = dict(whole, concacaf={}, game_europe={"166": [[11, 13]], "51": [[1, 13]]})
+    for configured in (explicit, legacy):
+        data = B.plan(configured, base)["concacaf_integration"]
+        ok("CONCACAF Build sees only the explicitly retained annual berth",
+           data["configuration"]["champions_access"]["round_one"] == [{"source": "51", "rank": 1}]
+           and not {"166", "167"} & data["aliases"].keys())
 
     game = tempfile.mkdtemp(prefix="fl26-seasonsum-")
     try:
-        w = build(base, game, whole)
+        w = build(base, game, combined)
         ok("the world file: seasonsum 119 parts=168,169", "seasonsum 119 parts=168,169" in w.splitlines())
         ok("... the access list's places of 119", {"uefa 119 1 3 0", "uefa 119 2 3 0", "uefa 119 3 4 0"}
            <= set(w.splitlines()) and not re.search(r"^uefa 16[89] ", w, re.M))
         sud = next(l for l in w.splitlines() if l.startswith("ccup ") and "name=Copa Sudamericana" in l)
         ok("... the Copa Sudamericana's entries of Colombia all 119", "119:4" in sud and not re.search(r"\b16[89]:", sud))
         wh = build(base, game, half)
-        ok("a world with places on 168: no seasonsum line", "seasonsum" not in wh)
-        mls = recipe("_TestSeasonMls", {str(MLS): [[1, 13], [2, 13], [3, 13], [4, 13]]})
+        ok("classic world emits seasonsum lines for both shipped fallback sources",
+           {"seasonsum 119 parts=168,169", "seasonsum 51 parts=166,167"} <= set(wh.splitlines()))
+        ok("classic world writes annual entries for both built-in fields",
+           any(line.startswith("ccup ") and "119:3" in line and "name=Copa Sudamericana" in line
+               for line in wh.splitlines())
+           and any(line.startswith("ccup ") and "51:12" in line and "name=CONCACAF Champions Cup" in line
+                   for line in wh.splitlines())
+           and not re.search(r"^uefa (166|167|168|169) ", wh, re.M))
+        mls = recipe("_FL26TestSeasonMls", {str(MLS): [[1, 13], [2, 13], [3, 13], [4, 13]]})
         mls["leagues"][0]["europe"] = [[1, 3], [2, 4]]
         wm = build(base, game, mls)
         ok("the MLS: seasonsum 51 parts=166,167", "seasonsum 51 parts=166,167" in wm.splitlines())

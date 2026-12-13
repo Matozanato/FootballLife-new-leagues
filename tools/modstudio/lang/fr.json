@@ -1893,7 +1893,7 @@
   "The game's own places, shown for reference. Tick the box above to change them.": "Les places du jeu lui-même, pour référence. Cochez la case ci-dessus pour les modifier.",
   "World built": "Monde construit",
   "Your places: they replace the game's for this league.": "Vos places : elles remplacent celles du jeu pour cette ligue.",
-  "The whole season: its places go by the tables of %s added together, counted when the last one ends (until then, by the first). Give places here or to one of the tournaments, not both.": "La saison entière : ses places suivent les classements de %s additionnés, comptés à la fin du dernier (jusque-là, d'après le premier). Donnez des places ici ou à l'un des tournois, pas aux deux.",
+  "The whole season: its places go by the tables of %s added together, counted when the last one ends (until then, by the first).": "La saison entière : ses places suivent les classements de %s additionnés, comptés à la fin du dernier (jusque-là, d'après le premier).",
   "a world with just the new European format and the game's own leagues and clubs: no new leagues": "un monde avec seulement le nouveau format européen et les ligues et clubs du jeu : aucune nouvelle ligue",
   "built %s": "construit %s",
   "changed": "modifié",
