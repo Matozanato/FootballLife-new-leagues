@@ -140,9 +140,14 @@ cajas de cuatro filas en una columna que se desplaza. La tabla 1 son las cajas A
 `league_count` (16) y `league_hide_from` deja visibles las ocho cajas. Sin el
 layout 3 el cid 8 usa su rejilla nativa de ocho grupos de cuatro, que no desplaza.
 
-Para una segunda plantilla basta `screen <master>` y su línea `cup`; el mismo
-constructor de pantalla sirve. Una competición nueva completa necesita además su
-bloque de 32 plazas (ver §4).
+## 8. Generador de plantillas
+
+`python tools/fl27_draw_template_add.py list` enumera los presets.
+`python tools/fl27_draw_template_add.py add 4000 two16 --out stage-acle`
+genera un borrador. Revisar cid único, regulaciones de fase y KO, plazas,
+catálogo y calendario antes de instalar. La configuración visual no crea
+la competición. El selector actual toma la primera pantalla compatible;
+la convivencia de dos copas independientes no está validada.
 
 ## 9. 16, 32 o 64 clubes en una o dos tablas (13/12)
 
@@ -159,6 +164,15 @@ La pantalla de dos tablas ya no está fija en 32: toma el tamaño de la copa
 | 64 | 2 | 16 | A-H Oeste / I-P Este |
 
 Cada grupo debe ser múltiplo de cuatro y no pasar de 32 clubes (el alta por
-fila admite 48). El desplazamiento es el de la fase de liga; el número de
-cajas visibles se ajusta al total. Se declara con la línea `screen <master>` y
+fila admite 48). Se solicita el diseño de fase de liga. Falta confirmar el desplazamiento
+en partida; la prueba de dibujo cubre AFC 2×16 con cajas de cuatro. Se declara con la línea `screen <master>` y
 el `cup ... <grupos>` correspondiente; los clubes, en `fl26cupnations.txt`.
+
+## 10. Propuesta de 189 selecciones (sin instalar)
+
+29 grupos de seis y tres de cinco suman 189. A una vuelta son 465 partidos
+(29×15 + 3×10) en cinco jornadas, con un descanso por selección en los grupos
+de cinco. A dos vueltas son 930 en diez jornadas. Si pasan los primeros,
+quedan 32 y se necesitan 31 cruces más. Pendientes formato de clasificación,
+bombos y restricciones. Requiere superar MAX_GROUPS=16, validar ids y
+capacidad de inscripción y diseñar páginas para 32 grupos de tamaños distintos.
