@@ -506,8 +506,6 @@ class Leagues(BuilderPage):
         super().__init__(app)
         self.action("Add league", self.add, "primary")
         self.action("Remove leagues", self.remove_leagues, "danger")
-        self.exchange_button = self.action("Exchange clubs...", self.exchange_clubs)
-        self.exchange_button.setEnabled(False)
         more = QToolButton()
         more.setText(_("More") + "  ▾")
         more.setPopupMode(QToolButton.InstantPopup)
@@ -620,7 +618,10 @@ class Leagues(BuilderPage):
         b_rm = QPushButton(_("Remove"))
         b_rm.setObjectName("danger")
         b_rm.clicked.connect(lambda: self.on_ours("remove"))
-        ov.addWidget(row(b_edit, b_low, b_clubs, b_pl, "stretch", b_rm))
+        self.ours_exchange = QPushButton(_("Exchange clubs..."))
+        self.ours_exchange.setEnabled(False)
+        self.ours_exchange.clicked.connect(self.exchange_clubs)
+        ov.addWidget(row(b_edit, b_low, b_clubs, b_pl, self.ours_exchange, "stretch", b_rm))
         ov.addStretch(1)
         # 0.2.4: in a scroll area of its own: at 1280x720 the rows (wrapped labels) were squeezed
         # into each other; now they keep their height and the panel scrolls
@@ -633,6 +634,10 @@ class Leagues(BuilderPage):
         self.right.addWidget(o_sa)
         # a league of the game: the game's leagues panel, without its own list
         self.game = GameLeagues(app)
+        self.game_exchange = QPushButton(_("Exchange clubs..."))
+        self.game_exchange.setEnabled(False)
+        self.game_exchange.clicked.connect(self.exchange_clubs)
+        self.game.club_actions.layout().insertWidget(2, self.game_exchange)
         self.game.list.parentWidget().hide()
         self.game.outer.setContentsMargins(10, 0, 0, 0)
         for i in range(self.game.actions.count()):
@@ -1065,7 +1070,8 @@ class Leagues(BuilderPage):
         available = bool(selected and selected[3] != "group" and self.project.base)
         if available and selected[3] == "ours":
             available = not self.project.recipe["leagues"][selected[4]].get("others")
-        self.exchange_button.setEnabled(available)
+        self.game_exchange.setEnabled(available and selected[3] != "ours")
+        self.ours_exchange.setEnabled(available and selected[3] == "ours")
         text = ""
         if available:
             recipe = self.project.recipe

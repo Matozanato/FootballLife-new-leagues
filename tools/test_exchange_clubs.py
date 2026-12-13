@@ -60,15 +60,15 @@ def names(panel):
 
 def accept_review(app):
     review = app.activeModalWidget()
-    assert review.windowTitle() == "Review club exchange"
+    assert review.windowTitle() == "Review Changes"
     buttons = review.findChild(QDialogButtonBox)
-    next(b for b in buttons.buttons() if b.text() == "Apply exchange").click()
+    next(b for b in buttons.buttons() if b.text() == "Apply Movements").click()
 
 
 def workspace_action(project):
     project.app.project = project
     page = Leagues(project.app)
-    assert not page.exchange_button.isEnabled()
+    assert page.current() is None
     rows = (("g21", 4, "Brasileirão", "game", (29, 21, "Brasileirão", [])),
             ("o" + LOWER, 4, LOWER, "ours", 0))
     with patch.object(page, "show_ours"), patch.object(UI, "open_exchange") as opened:
@@ -77,8 +77,9 @@ def workspace_action(project):
             item.setData(0, Qt.UserRole, entry)
             page.tree.addTopLevelItem(item)
             page.tree.setCurrentItem(item)
-            assert page.exchange_button.isEnabled()
-            page.exchange_button.click()
+            button = page.ours_exchange if entry[3] == "ours" else page.game_exchange
+            assert button.isEnabled()
+            button.click()
             opened.assert_called_with(page, entry[0])
     return page
 
@@ -112,6 +113,7 @@ def main(base, screenshot_dir=None, artwork_source=None):
             cache = str(root / "crests")
             native_crest = gamecrest.crest
             native_logos = gamecrest.league_logos
+            native_flags = gamecrest.country_flags
 
             # Use only the verified installation's source assets and a temporary cache.
             def crest(game, tid):
@@ -119,10 +121,19 @@ def main(base, screenshot_dir=None, artwork_source=None):
 
             def logos(game, cids):
                 return native_logos(stock_art, cids, cache=str(root / "logos"))
+
+            def flags(game, base, countries, world="", custom=None, **kwargs):
+                return native_flags(stock_art, base, countries, world, custom,
+                                    cache=str(root / "flags"), **kwargs)
         else:
             crest = gamecrest.crest
             logos = gamecrest.league_logos
-        with patch.object(gamecrest, "crest", crest), patch.object(gamecrest, "league_logos", logos):
+            flags = gamecrest.country_flags
+        with (
+            patch.object(gamecrest, "crest", crest),
+            patch.object(gamecrest, "league_logos", logos),
+            patch.object(gamecrest, "country_flags", flags),
+        ):
             dialog = UI.ExchangeClubsDialog(None, project, "g21", catalog(project, previous), previous)
             dialog.destination.selector.setCurrentIndex(dialog.destination.selector.findData("o" + LOWER))
             assert dialog.catalog["g21"]["tier"] == 1 and dialog.catalog["o" + LOWER]["tier"] == 3
@@ -139,6 +150,7 @@ def main(base, screenshot_dir=None, artwork_source=None):
             choose(dialog, dialog.source, game_clubs[1])
             choose(dialog, dialog.destination, authored)
             choose(dialog, dialog.destination, newlife)
+            dialog.validate_selection()
             assert dialog.review_button.isEnabled()
             dialog.source.search.setText("name absent from the list")
             assert len(dialog.source.selected()) == 2
@@ -150,7 +162,15 @@ def main(base, screenshot_dir=None, artwork_source=None):
                 wait_for_art(app, dialog)
                 assert any(not item.icon(0).isNull() for item in dialog.source.items())
                 assert any(not item.icon(0).isNull() for item in dialog.destination.items())
-                shot(dialog, screenshot_dir, "01-exchange-selection.png")
+                shot(dialog, screenshot_dir, "05-balanced.png")
+                dialog.clear()
+                shot(dialog, screenshot_dir, "04-exchange.png")
+                choose(dialog, dialog.source, game_clubs[0])
+                shot(dialog, screenshot_dir, "06-unbalanced.png")
+                choose(dialog, dialog.source, game_clubs[1])
+                choose(dialog, dialog.destination, authored)
+                choose(dialog, dialog.destination, newlife)
+                dialog.validate_selection()
             moves = dialog.draft()
             assert {m["club"]["kind"] for m in moves} == {"game", "ours", "newlife"}
             assert project.recipe == original and not project.can_undo()
@@ -158,7 +178,7 @@ def main(base, screenshot_dir=None, artwork_source=None):
             def back():
                 review = app.activeModalWidget()
                 if screenshot_dir:
-                    shot(review, screenshot_dir, "02-exchange-review.png")
+                    shot(review, screenshot_dir, "07-review.png")
                 review.reject()
 
             QTimer.singleShot(25, back)
@@ -206,7 +226,13 @@ def main(base, screenshot_dir=None, artwork_source=None):
             legacy = UI.LegacySwapsDialog(None, project, previous)
             if screenshot_dir:
                 legacy.show()
-                shot(legacy, screenshot_dir, "03-legacy-swaps.png")
+                shot(legacy, screenshot_dir, "08-legacy-swaps.png")
+                def cancel_confirmation():
+                    box = app.activeModalWidget()
+                    shot(box, screenshot_dir, "08-legacy-confirmation.png")
+                    box.button(QMessageBox.Cancel).click()
+                QTimer.singleShot(25, cancel_confirmation)
+                legacy.revert()
             with patch.object(QMessageBox, "question", return_value=QMessageBox.Cancel):
                 legacy.revert()
             assert UI.legacy_pairs(project) and not project.can_undo()
@@ -231,6 +257,8 @@ def main(base, screenshot_dir=None, artwork_source=None):
             blocked = UI.ExchangeClubsDialog(None, project, "oBrazil Youth", restrictions)
             assert not blocked.review_button.isEnabled() and "Youth" in blocked.source.problem.text()
             assert all(not (item.flags() & Qt.ItemIsUserCheckable) for item in blocked.source.items())
+            if screenshot_dir:
+                shot(blocked, screenshot_dir, "09-unsupported.png")
             blocked.reject()
             project.recipe["country_rules"] = ["argentina"]
             blocked_world = UI.ExchangeClubsDialog(None, project, "g21", catalog(project))
@@ -254,10 +282,11 @@ def wait_for_art(app, dialog):
     while time.monotonic() < deadline:
         app.processEvents()
         if (not dialog.crests.running and not dialog.crests.pending
-                and not dialog.source.selector.itemIcon(dialog.source.selector.currentIndex()).isNull()):
+                and not dialog.source.selector.itemIcon(dialog.source.selector.currentIndex()).isNull()
+                and not dialog.flag.pixmap().isNull()):
             return
         time.sleep(0.025)
-    raise AssertionError("Crest loading timed out")
+    raise AssertionError("Country flag, league logo or crest loading timed out")
 
 
 def shot(widget, folder, name):

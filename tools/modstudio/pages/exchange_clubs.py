@@ -1,10 +1,11 @@
 """Recipe-driven exchanges from the released Leagues workspace."""
 import os
 
-from PySide6.QtCore import QSignalBlocker, QSize, Qt
+from PySide6.QtCore import QSignalBlocker, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QBrush, QColor, QIcon, QPixmap
 from PySide6.QtWidgets import (QAbstractItemView, QDialog, QDialogButtonBox, QGroupBox, QHeaderView, QHBoxLayout,
-                               QLabel, QLineEdit, QMessageBox, QPlainTextEdit,
-                               QTreeWidget, QTreeWidgetItem, QVBoxLayout)
+                               QLabel, QLineEdit, QMessageBox, QPushButton,
+                               QStyledItemDelegate, QTreeWidget, QTreeWidgetItem, QVBoxLayout)
 
 import leaguebuilder as B
 import membership
@@ -13,8 +14,8 @@ from .. import gamecrest
 from ..i18n import _, tr
 from ..pickers import ClubChoice, ClubCrests, LeagueChoice, LeaguePicker, search_text
 from ..project import built_team_ids
-from ..ui import error, hint
-from .builder import built_league_index, built_plan, find_built_league, world_crest, world_dir
+from ..ui import error, hint, row, run_job
+from .builder import built_league_index, built_plan, find_built_league, pixmap, world_crest, world_dir
 
 
 def legacy_pairs(project):
@@ -28,14 +29,52 @@ def plan_exchange(project, recipe, previous=None, *, catalog=False):
     return B.plan(recipe, project.base, previous, exchange_view=catalog)
 
 
+class ExchangePicker(LeaguePicker):
+    artwork_changed = Signal()
+
+    def refresh_logos(self, *args):
+        super().refresh_logos(*args)
+        self.artwork_changed.emit()
+
+
+def tint(item, direction):
+    colours = {_("↑ Promotion"): ("#20372d", "#8bd4a5"),
+               _("↓ Relegation"): ("#39282c", "#f0a0a8")}.get(direction)
+    for column in range(item.columnCount()):
+        item.setData(column, Qt.UserRole + 2, colours[0] if colours else None)
+        item.setForeground(column, QBrush(QColor(colours[1])) if colours else QBrush())
+
+
+class MovementDelegate(QStyledItemDelegate):
+    def paint(self, painter, option, index):
+        super().paint(painter, option, index)
+        colour = index.data(Qt.UserRole + 2)
+        if colour:
+            shade = QColor(colour)
+            shade.setAlpha(85)
+            painter.fillRect(option.rect, shade)
+
+
 class ExchangePanel(QGroupBox):
     def __init__(self, title, on_league, on_selection):
         super().__init__(title)
         layout = QVBoxLayout(self)
-        self.selector = LeaguePicker(self)
+        self.selector = ExchangePicker(self)
         self.selector.setAccessibleName(title)
         self.selector.currentIndexChanged.connect(on_league)
-        layout.addLayout(self.selector.navigation_layout())
+        self.logo = QLabel()
+        self.logo.setFixedSize(40, 40)
+        self.logo.setAlignment(Qt.AlignCenter)
+        self.selector.previous.hide()
+        self.selector.following.hide()
+        font = self.selector.font()
+        font.setBold(True)
+        self.selector.setFont(font)
+        league = QHBoxLayout()
+        league.addWidget(self.logo)
+        league.addWidget(self.selector, 1)
+        layout.addLayout(league)
+        self.selector.artwork_changed.connect(self.refresh_logo)
         self.info = hint("")
         layout.addWidget(self.info)
         self.problem = hint("")
@@ -55,12 +94,21 @@ class ExchangePanel(QGroupBox):
         self.list.setRootIsDecorated(False)
         self.list.setIconSize(QSize(24, 24))
         self.list.setAlternatingRowColors(True)
+        self.list.setSelectionMode(QAbstractItemView.NoSelection)
+        self.list.setItemDelegate(MovementDelegate(self.list))
         self.list.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.list.setAccessibleName(title + " " + _("clubs"))
         self.list.itemChanged.connect(on_selection)
         layout.addWidget(self.list, 1)
         self.count = QLabel("")
         layout.addWidget(self.count)
+
+    def refresh_logo(self):
+        icon = self.selector.itemIcon(self.selector.currentIndex())
+        if icon.isNull():
+            self.logo.setText("—")
+        else:
+            self.logo.setPixmap(icon.pixmap(36, 36))
 
     def items(self):
         return [self.list.topLevelItem(i) for i in range(self.list.topLevelItemCount())]
@@ -86,9 +134,10 @@ class ExchangeClubsDialog(QDialog):
         self.project, self.catalog = project, catalog
         self.previous = previous
         self.generation = getattr(project, "_gen", 0)
-        self.setWindowTitle(_("Exchange clubs"))
-        self.resize(860, 650)
-        self.setMinimumSize(700, 520)
+        self.setObjectName("adddialog")
+        self.setWindowTitle(_("Exchange Clubs"))
+        self.resize(1000, 820)
+        self.setMinimumSize(760, 665)
         self.artwork = {}
         self.crests = ClubCrests(self)
         self.world = world_dir(project.app.game, project.recipe.get("world"))
@@ -98,7 +147,7 @@ class ExchangeClubsDialog(QDialog):
                         for n, tid in (p.get("newlife_tid") or {}).items()}
         self.stock_names = B.game_info(project.base)["clubs"]
         self.global_problem = membership.world_problem(project.recipe)
-        country_ids = dict(B.country_ids(project.base))
+        country_ids = {fid: name for name, fid in B.country_ids(project.base)}
         country = catalog[key]["country"]
         self.choices = []
         for k, league in catalog.items():
@@ -113,9 +162,25 @@ class ExchangeClubsDialog(QDialog):
                                              logo=edit.get("logo"), division=league["tier"]))
         self.labels = {c.key: c.name for c in self.choices}
         outer = QVBoxLayout(self)
-        message = hint(_("Select the same number of clubs in both leagues. Review the complete exchange before applying it."))
-        message.setWordWrap(True)
-        outer.addWidget(message)
+        heading = QLabel(_("Exchange Clubs"))
+        heading.setObjectName("bigtitle")
+        outer.addWidget(heading)
+        self.flag = QLabel("—")
+        country_name = country_ids.get(country, "")
+        outer.addWidget(row(self.flag, QLabel(country_name), "stretch"))
+        outer.addWidget(hint(_("Select an equal number of clubs in both leagues, then review the exchange.")))
+        if country_name:
+            game, base, world = project.app.game, project.base, project.recipe.get("world", "")
+            from shiboken6 import isValid
+
+            def ready(images):
+                if isValid(self) and images.get(country_name):
+                    flag = QPixmap()
+                    if flag.loadFromData(images[country_name]):
+                        self.flag.setPixmap(flag.scaled(26, 18, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+
+            run_job(lambda _progress: gamecrest.country_flags(game, base, {country_name: country}, world),
+                    ready, lambda _trace: None)
         self.warning = hint("")
         self.warning.setWordWrap(True)
         outer.addWidget(self.warning)
@@ -125,19 +190,35 @@ class ExchangeClubsDialog(QDialog):
         for panel in (self.source, self.destination):
             panels.addWidget(panel, 1)
         outer.addLayout(panels, 1)
-        self.summary = QLabel("")
-        self.summary.setTextFormat(Qt.PlainText)
-        self.summary.setWordWrap(True)
-        self.summary.setMaximumHeight(64)
-        outer.addWidget(self.summary)
+        self.pending_box = QGroupBox(_("Pending movements"))
+        pending_layout = QVBoxLayout(self.pending_box)
+        self.pending = self.movement_table()
+        self.pending.setMaximumHeight(132)
+        pending_layout.addWidget(self.pending)
+        outer.addWidget(self.pending_box)
+        impact = QGroupBox(_("Impact summary"))
+        impact_layout = QVBoxLayout(impact)
+        impact_row, self.impact_cells = self.league_impact()
+        impact_layout.addLayout(impact_row)
+        self.status = hint("")
+        self.status.setWordWrap(True)
+        impact_layout.addWidget(self.status)
+        self.preservation = hint(_("Club identities and TeamIDs, squads, kits, crests and league formats are preserved."))
+        self.preservation.setWordWrap(True)
+        impact_layout.addWidget(self.preservation)
+        outer.addWidget(impact)
+        self.validation = QTimer(self, singleShot=True, interval=350)
+        self.validation.timeout.connect(self.validate_selection)
+        self.source.selector.artwork_changed.connect(self.update_impact)
+        self.destination.selector.artwork_changed.connect(self.update_impact)
         buttons = QDialogButtonBox(QDialogButtonBox.Cancel)
         buttons.rejected.connect(self.reject)
-        self.clear_button = buttons.addButton(_("Clear selection"), QDialogButtonBox.ResetRole)
+        self.clear_button = QPushButton(_("Clear selection"))
         self.clear_button.clicked.connect(self.clear)
         self.review_button = buttons.addButton(_("Review changes"), QDialogButtonBox.ActionRole)
         self.review_button.setObjectName("primary")
         self.review_button.clicked.connect(self.review)
-        outer.addWidget(buttons)
+        outer.addWidget(row(self.clear_button, "stretch", buttons, stretch=False))
         with QSignalBlocker(self.source.selector):
             self.source.selector.set_choices(self.choices, key)
         self.source.selector.set_flag_source(project.app.game, project, self.choices)
@@ -229,6 +310,7 @@ class ExchangeClubsDialog(QDialog):
             with QSignalBlocker(panel.list):
                 for item in panel.items():
                     item.setIcon(0, self.crests.icon(item.data(0, Qt.UserRole + 1), self.paint_crests))
+        self.fill_movements(self.pending)
 
     def fill(self, panel, league, other):
         with QSignalBlocker(panel.list):
@@ -242,19 +324,24 @@ class ExchangeClubsDialog(QDialog):
             panel.info.setText(_("Division %d · %s") % (league["tier"], origin))
             panel.problem.setText(tr(league["problem"] or ""))
             panel.problem.setVisible(bool(league["problem"]))
-            available = not (league["problem"] or self.global_problem or not other or other["problem"])
+            problem = league["problem"] or self.global_problem or (
+                other["problem"] if other else _("No second league is available in this country.")
+            )
             clubs = [(self.club_choice(club), club["ref"]) for club in league["clubs"]]
             for choice, ref in sorted(clubs, key=lambda item: search_text(item[0].name)):
                 item = QTreeWidgetItem([choice.name, ""])
                 item.setData(0, Qt.UserRole, ref)
                 item.setData(0, Qt.UserRole + 1, choice)
-                if available and ref:
+                if not problem and ref:
                     item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
                     item.setCheckState(0, Qt.Unchecked)
                 else:
-                    item.setFlags(item.flags() & ~Qt.ItemIsUserCheckable)
-                    if not ref:
-                        item.setToolTip(0, _("This place is assigned by an existing game-club replacement."))
+                    item.setFlags(item.flags() & ~(Qt.ItemIsEnabled | Qt.ItemIsUserCheckable))
+                    explanation = tr(problem) if problem else _(
+                        "This place is assigned by an existing game-club replacement."
+                    )
+                    item.setToolTip(0, explanation)
+                    item.setData(0, Qt.AccessibleDescriptionRole, explanation)
                 panel.list.addTopLevelItem(item)
             panel.filter(panel.search.text())
         self.paint_crests()
@@ -271,8 +358,12 @@ class ExchangeClubsDialog(QDialog):
         a, b = self.selection()
         keys = self.source.selector.currentData(), self.destination.selector.currentData()
         first, second = (self.catalog.get(k) for k in keys)
-        self.review_button.setEnabled(bool(first and second and a and len(a) == len(b)
-                                           and not (first["problem"] or second["problem"] or self.global_problem)))
+        eligible = bool(first and second and a and len(a) == len(b)
+                        and not (first["problem"] or second["problem"] or self.global_problem))
+        self.validation.stop()
+        self.review_button.setEnabled(False)
+        self.preservation.hide()
+        self.update_impact()
         if self.global_problem:
             self.warning.setText(_("Country Rules are active. Use a world without Country Rules to exchange clubs."))
         elif not second:
@@ -287,21 +378,88 @@ class ExchangeClubsDialog(QDialog):
                                                                     size - len(selected) + len(incoming)))
             with QSignalBlocker(panel.list):
                 for item in panel.items():
-                    item.setText(1, self.direction(league, other)
-                                 if other and item.checkState(0) == Qt.Checked else "")
-        summary = _("Pending movements: %d") % (len(a) + len(b))
-        if len(a) != len(b):
-            summary += " · " + _("Select the same number in both leagues.")
-        if a or b:
-            sections = []
-            for selected, target in ((a, keys[1]), (b, keys[0])):
-                if selected:
-                    names = ", ".join(item.text(0) for item in selected[:3])
-                    if len(selected) > 3:
-                        names += _(" and %d more") % (len(selected) - 3)
-                    sections.append("%s → %s" % (names, self.labels[target]))
-            summary += "\n" + "\n".join(sections)
-        self.summary.setText(summary)
+                    direction = self.direction(league, other) if other and item.checkState(0) == Qt.Checked else ""
+                    item.setText(1, direction)
+                    tint(item, direction)
+        self.pending_box.setTitle(_("Pending movements · %d") % (len(a) + len(b)))
+        self.fill_movements(self.pending)
+        problem = self.warning.text() or (first and first["problem"]) or (second and second["problem"])
+        if problem:
+            self.status.setText(tr(problem))
+        elif not a and not b:
+            self.status.setText(_("No movements selected."))
+        elif len(a) != len(b):
+            self.status.setText(_("Unbalanced selection."))
+        elif eligible:
+            self.status.setText(_("Checking league sizes and movements…"))
+            self.validation.start()
+
+    def validate_selection(self):
+        try:
+            self.draft()
+        except (B.BuildError, membership.Error, OSError, ValueError) as exc:
+            self.status.setText(tr(str(exc)))
+            self.review_button.setEnabled(False)
+            return
+        self.status.setText(_("Valid exchange — ready to review. Both league sizes are preserved."))
+        self.preservation.show()
+        self.review_button.setEnabled(True)
+
+    def league_impact(self):
+        layout = QHBoxLayout()
+        cells = []
+        for _index in range(2):
+            icon, text = QLabel(), QLabel()
+            icon.setFixedSize(32, 32)
+            text.setWordWrap(True)
+            text.setTextFormat(Qt.PlainText)
+            layout.addWidget(row(icon, text), 1)
+            cells.append((icon, text))
+        return layout, cells
+
+    def update_impact(self, cells=None):
+        a, b = self.selection()
+        for panel, cell, leaving, entering in zip((self.source, self.destination),
+                                                 cells or self.impact_cells, (a, b), (b, a)):
+            icon, text = cell
+            key = panel.selector.currentData()
+            size = len(self.catalog[key]["clubs"]) if key else 0
+            logo = panel.selector.itemIcon(panel.selector.currentIndex())
+            if logo.isNull():
+                icon.setText("—")
+            else:
+                icon.setPixmap(logo.pixmap(30, 30))
+            text.setText(_("%s · %d → %d clubs") % (self.labels[key], size, size - len(leaving) + len(entering))
+                         if key else "—")
+
+    @staticmethod
+    def movement_table():
+        table = QTreeWidget()
+        table.setRootIsDecorated(False)
+        table.setSelectionMode(QAbstractItemView.NoSelection)
+        table.setIconSize(QSize(24, 24))
+        table.setItemDelegate(MovementDelegate(table))
+        table.setHeaderLabels([_("Club"), _("Movement"), _("From → To")])
+        table.header().setStretchLastSection(False)
+        table.header().setSectionResizeMode(0, QHeaderView.Stretch)
+        table.header().setSectionResizeMode(1, QHeaderView.ResizeToContents)
+        table.header().setSectionResizeMode(2, QHeaderView.Stretch)
+        return table
+
+    def fill_movements(self, table):
+        table.clear()
+        first, second = (panel.selector.currentData() for panel in (self.source, self.destination))
+        for origin, target, selected in zip((first, second), (second, first), self.selection()):
+            if not origin or not target:
+                continue
+            a, b = self.catalog[origin], self.catalog[target]
+            direction = self.direction(a, b)
+            route = _("%s (D%d) → %s (D%d)") % (self.labels[origin], a["tier"], self.labels[target], b["tier"])
+            for club in selected:
+                item = QTreeWidgetItem([club.text(0), direction, route])
+                item.setIcon(0, club.icon(0))
+                tint(item, direction)
+                table.addTopLevelItem(item)
 
     def draft(self):
         a, b = self.selection()
@@ -324,31 +482,27 @@ class ExchangeClubsDialog(QDialog):
             error(self, "Exchange clubs", tr(str(exc)))
             return
         review = QDialog(self)
-        review.setWindowTitle(_("Review club exchange"))
-        review.resize(680, 470)
+        review.setObjectName("adddialog")
+        review.setWindowTitle(_("Review Changes"))
+        review.resize(900, 460)
         layout = QVBoxLayout(review)
-        layout.addWidget(hint(_("Review the clubs and their destinations.")))
-        display = QPlainTextEdit()
-        display.setReadOnly(True)
-        display.setAccessibleName(_("Movements and league sizes"))
-        a, b = self.selection()
-        first, second = self.source.selector.currentData(), self.destination.selector.currentData()
-        sections = []
-        for source, target, items in ((first, second, a), (second, first, b)):
-            initial = len(self.catalog[source]["clubs"])
-            sections.append(_("%s · Clubs: %d → %d") % (self.labels[source], initial, initial))
-            direction = self.direction(self.catalog[source], self.catalog[target])
-            sections.extend("%s · %s → %s" % (item.text(0), direction, self.labels[target]) for item in items)
-            sections.append("")
-        display.setPlainText("\n".join(sections))
+        title = QLabel(_("Review Changes"))
+        title.setObjectName("bigtitle")
+        layout.addWidget(title)
+        pair, cells = self.league_impact()
+        self.update_impact(cells)
+        layout.addLayout(pair)
+        display = self.movement_table()
+        self.fill_movements(display)
         layout.addWidget(display, 1)
-        note = hint(_("The clubs keep their identities, squads, crests and kits. Use Build & Install, then start a new Master League to play the changed world."))
+        layout.addWidget(hint(_("Validated exchange · Both league sizes are preserved.")))
+        note = hint(_("The clubs keep their identities, squads, crests and kits and league formats. Use Build & Install, then start a new Master League to play the changed world."))
         note.setWordWrap(True)
         layout.addWidget(note)
         buttons = QDialogButtonBox()
         back = buttons.addButton(_("Back"), QDialogButtonBox.RejectRole)
         back.clicked.connect(review.reject)
-        apply = buttons.addButton(_("Apply exchange"), QDialogButtonBox.AcceptRole)
+        apply = buttons.addButton(_("Apply Movements"), QDialogButtonBox.AcceptRole)
         apply.setObjectName("primary")
         apply.clicked.connect(review.accept)
         layout.addWidget(buttons)
@@ -366,10 +520,14 @@ class LegacySwapsDialog(QDialog):
     def __init__(self, parent, project, previous):
         super().__init__(parent)
         self.project, self.previous = project, previous
+        self.setObjectName("adddialog")
         self.setWindowTitle(_("Existing legacy swaps"))
         self.resize(770, 430)
         layout = QVBoxLayout(self)
-        heading = hint(_("This world has legacy swaps. Revert them all before using Exchange clubs."))
+        title = QLabel(_("Existing legacy swaps"))
+        title.setObjectName("bigtitle")
+        layout.addWidget(title)
+        heading = hint(_("Legacy swaps are active. Reverting them is one Undo/Redo step. Use Build & Install to update the installed world."))
         heading.setWordWrap(True)
         layout.addWidget(heading)
         swaps = QTreeWidget()
@@ -389,7 +547,17 @@ class LegacySwapsDialog(QDialog):
                 values = [*club(a), *club(b)]
             except (TypeError, ValueError):
                 values = [str(pair), "—", "—", "—"]
-            swaps.addTopLevelItem(QTreeWidgetItem(values))
+            item = QTreeWidgetItem(values)
+            swaps.addTopLevelItem(item)
+            if len(values) == 4 and values[2] != "—":
+                for column, tid in ((0, int(a)), (2, int(b))):
+                    edit = edits.get(str(tid), {})
+                    try:
+                        image = pixmap(edit.get("crest"), 24) or pixmap(gamecrest.crest(project.app.game, tid), 24)
+                    except (OSError, ValueError):
+                        image = None
+                    if image:
+                        item.setIcon(column, QIcon(image))
         for column in range(4):
             swaps.header().setSectionResizeMode(column, QHeaderView.Stretch)
         layout.addWidget(swaps, 1)
