@@ -150,3 +150,33 @@ Máster) aborta: `copy B grow: 80000 coaches do not fit mov di, imm16`. Su arreg
 el contador es de 16 bits.
 
 **Jugadores: 3.598.865**, ya cubren el doble del uso.
+
+## Espacio libre instalado (13/12)
+
+`python tools/_free.py --game "D:/SP Football Life 2027 - copia (2)"` lee los módulos
+instalados y el mundo; no abre el juego.
+
+| Recurso | Uso | Tope | Libre |
+|---|---:|---:|---:|
+| Equipos | 25.585 | 64.000 | **38.415** |
+| Slots de Select Team | 2.987 | 6.400 | **3.413** |
+| Regulaciones | 4.700 | 10.400 | **5.700** |
+| Jugadores | 691.135 | 3.598.865 | **2.907.730** |
+
+Slots: 3.014 asignados, máximo usado 3.098, 2.991 ligas. Los slots 3.099–6.399 están libres.
+
+**Cómo se ve en el juego.** No hay filas vacías: Edit > Teams crea la fila de un slot solo
+cuando ese slot tiene clubes (0x140c93780 salta el slot sin clubes), y Select Team muestra
+ligas, no huecos. El espacio libre es capacidad: al asignar una liga nueva a un slot libre,
+la fila aparece con sus clubes. Lo que sí se ve al arrancar es el estado en `sider.log`:
+
+```text
+fl26caps: set '...teams64000...' / Caps: teams=64000 ...
+fl26slots: applied all 35 patches -- competition slots 123 -> 6400
+fl26slot7: applied all 93 patches ... 13 bits
+fl26teamrows: ok -- ... cap 64000
+```
+
+**Antes de usar un slot nuevo:** su capacidad ordinaria es 9 clubes. Una liga de más clubes
+necesita regenerar el módulo con `mkslots.py 6400 --min-per 4 --need fl26world.txt`, que
+reparte capacidad según las ligas del mundo. Sin eso, la lista de la liga se rechaza entera.
