@@ -602,6 +602,7 @@ class FilterPicker(PopupPicker):
 
 
 class LeaguePicker(PopupPicker):
+    selected_logo_size = 20
     def __init__(self, parent=None):
         super().__init__(LeagueResults(), "League", 375, 340, parent)
         self.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
@@ -694,7 +695,7 @@ class LeaguePicker(PopupPicker):
         selected = self.choices_by_key.get(self.currentData())
         directory = world_dir(game, world) if hasattr(game, "ok") else ""
         selected_league = project.league(selected.name) if selected and not selected.original else None
-        local_preview = pixmap(selected_league.get("logo"), 20) if selected_league else None
+        local_preview = pixmap(selected_league.get("logo"), self.selected_logo_size) if selected_league else None
         plan = None
         if directory and (opened or selected_league and not local_preview):
             plan = built_plan(game, world, then=self.refresh_logos)
@@ -703,29 +704,32 @@ class LeaguePicker(PopupPicker):
         stock = league_artwork.for_game(game)
         missing = set()
 
-        def logo_for(entry):
+        def logo_for(entry, size=20):
             if entry.special:
                 return QIcon()
             if entry.original:
                 cid = entry.competition_id
                 if cid is None:
                     return QIcon()
-                preview = pixmap(entry.logo, 20) or pixmap(world_logo(directory, cid), 20)
+                preview = pixmap(entry.logo, size) or pixmap(world_logo(directory, cid), size)
                 if not preview and stock:
-                    preview = stock.preview(cid, 20)
+                    preview = stock.preview(cid, size)
                     if not preview:
                         missing.add(cid)
             else:
                 league = leagues.get(entry.name) if opened else selected_league
-                preview = league_logo_preview(league, 20, directory, index) if league else None
+                preview = league_logo_preview(league, size, directory, index) if league else None
             return QIcon(preview) if preview else QIcon()
 
         if opened:
             self.panel.set_logos(logo_for)
         if selected is not None:
-            self.setItemIcon(self.currentIndex(), logo_for(selected))
+            self.set_selected_logo(logo_for(selected, self.selected_logo_size))
         if missing:
             stock.request(game, missing, self, self.refresh_logos)
+
+    def set_selected_logo(self, icon):
+        self.setItemIcon(self.currentIndex(), icon)
 
     def showPopup(self):
         super().showPopup()

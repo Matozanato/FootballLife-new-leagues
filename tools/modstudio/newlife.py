@@ -10,7 +10,7 @@ anywhere but the recipe the person builds -- and the crests and league logos a r
 carry (crests/<club id>.png, logos/*.png named in newlife.json's league_logos, 1.2 on), which
 are unpacked to %APPDATA%\\FL26ModStudio\\newlife\\<version> for the recipe to point at.
 """
-import collections, contextlib, csv, glob, io, json, os, re, zipfile
+import collections, contextlib, copy, csv, glob, io, json, os, re, zipfile
 
 import crestmatch
 import newlife_catalog as Catalog
@@ -1299,7 +1299,46 @@ def _keep_by_hand(c, mine):
             ed[m].update(hand)
 
 
+def _movement_update_conflicts(recipe, league, old_game, new_game, new_nl):
+    """Movement endpoints removed by a NewLife update must be repointed, never retargeted."""
+    import membership
+    out = []
+    for n, move in enumerate((recipe.get(membership.FIELD) or {}).get("movements") or [], 1):
+        source = move.get("from") or {}
+        if source.get("kind") != "ours" or source.get("league") != league:
+            continue
+        club = move.get("club") or {}
+        if club.get("kind") == "game" and int(club.get("id", -1)) in old_game - new_game:
+            out.append("membership movement %d: game club %s is no longer in %s after the NewLife "
+                       "Update; repoint the movement before updating"
+                       % (n, club.get("id"), league))
+        elif club.get("kind") == "newlife" and str(club.get("id")) not in new_nl:
+            out.append("membership movement %d: NewLife club %s is no longer in %s after the "
+                       "NewLife Update; repoint the movement before updating"
+                       % (n, club.get("id"), league))
+    return out
+
+
 def update_league(recipe, rel, x, rows, info=None, keep=None):
+    if not (recipe.get("membership") or {}).get("movements"):
+        return _update_league(recipe, rel, x, rows, info, keep)
+    # Stage an active batch's update. Keep other league objects stable for the caller's update list.
+    idx = recipe["leagues"].index(x)
+    work = copy.deepcopy({k: v for k, v in recipe.items() if k != "leagues"})
+    work["leagues"] = list(recipe["leagues"])
+    work["leagues"][idx] = copy.deepcopy(x)
+    try:
+        result = _update_league(work, rel, work["leagues"][idx], rows, info, keep)
+    except Exception:
+        rel.use_recipe(recipe)
+        raise
+    recipe.clear()
+    recipe.update(work)
+    rel.use_recipe(recipe)
+    return result
+
+
+def _update_league(recipe, rel, x, rows, info, keep):
     """bring league x of the recipe (added from another NewLife version) to release rel, in its
     place: the release's clubs and squads for it -- the clubs the league has in rel, or x's own
     line-up when keep (see lineup) -- and everything else of the league as it was: its name,
@@ -1318,7 +1357,9 @@ def update_league(recipe, rel, x, rows, info=None, keep=None):
     notes = []
     _L, E = lineup(rel, x, rows, keep)
     rel.require_runtime([*E["clubs"], *E.get("in_game", ())], _L["name"])
-    rel.apply_requirements(recipe)
+    active_membership = bool((recipe.get("membership") or {}).get("movements"))
+    if not active_membership:
+        rel.apply_requirements(recipe)
     keep = keeps_lineup(x) if keep is None else keep
     others = {str(i) for y in recipe["leagues"] if y is not x for i in (y.get("newlife") or {}).get("clubs") or []}
     others |= {str(e["id"]) for y in recipe["leagues"] if y is not x for e in y.get("game_clubs") or []}
@@ -1329,6 +1370,13 @@ def update_league(recipe, rel, x, rows, info=None, keep=None):
         E["clubs"] = [i for i in E["clubs"] if i not in clash]
         E["in_game"] = [i for i in E["in_game"] if i not in clash]
 
+    incoming_game = game_clubs(E, info)
+    conflicts = _movement_update_conflicts(
+        recipe, name, {int(i) for i in gc_old}, set(incoming_game),
+        {str(i) for i in E["clubs"]})
+    if conflicts:
+        raise Error("\n".join(conflicts))
+
     # by club: ("n", NewLife id), ("g", the game's id) or ("o", place) for a club of the
     # builder's own the person put in the league, which stays as it is
     who = {}
@@ -1338,10 +1386,31 @@ def update_league(recipe, rel, x, rows, info=None, keep=None):
         is_nl = i in rel.clubs or B.newlife_key_kind(i) in ("catalog", "swap")
         who[j] = ("g", g) if g else ("n", i) if is_nl else ("o", j)
     own = [j for j in range(old_n) if who[j][0] == "o"]
-    total = len(E["clubs"]) + len(game_clubs(E, info)) + len(own)
+    total = len(E["clubs"]) + len(incoming_game) + len(own)
     if not B.clubs_min(E) <= total <= B.CLUBS_MAX:
         raise Error("%s would have %d clubs with NewLife %s; a league takes %d to %d" % (
             name, total, rel.meta.get("version", ""), B.clubs_min(E), B.CLUBS_MAX))
+    future = ({("n", str(i)) for i in E["clubs"]}
+              | {("o", j) for j in own} | {("g", str(i)) for i in incoming_game})
+
+    def club_ref(r):                 # "league/place" of this league -> who, else r as it is
+        lg, _s, j = r.rpartition("/") if isinstance(r, str) else ("", "", "")
+        return who.get(int(j)) if lg == name and j.isdigit() else r
+    cups = [(c, [club_ref(r) for r in c.get("clubs") or []]) for c in recipe.get("preseason_cups") or []]
+    first_refs = []
+    explicit = recipe.get("europe_first") if active_membership else None
+    for key, refs in (explicit or {}).items():
+        mapped = []
+        for ref in refs or []:
+            w = club_ref(ref)
+            if isinstance(w, tuple) and w not in future:
+                raise Error("%s: first-season club %r is no longer available after NewLife %s; "
+                            "repoint or remove it before updating"
+                            % (name, ref, rel.meta.get("version", "")))
+            mapped.append(w)
+        first_refs.append((key, mapped))
+    if active_membership:
+        rel.apply_requirements(recipe)
     pl = recipe.setdefault("players", {})
     own_vals = {j: {key: (list(x.get(key) or []) + [e] * old_n)[j] for key, e in PLACE_LISTS} for j in own}
     own_pl = {j: pl.get(P.new_key(name, j)) for j in own}
@@ -1360,10 +1429,6 @@ def update_league(recipe, rel, x, rows, info=None, keep=None):
         if mine:
             by_hand[w] = mine
 
-    def club_ref(r):                 # "league/place" of this league -> who, else r as it is
-        lg, _s, j = r.rpartition("/") if isinstance(r, str) else ("", "", "")
-        return who.get(int(j)) if lg == name and j.isdigit() else r
-    cups = [(c, [club_ref(r) for r in c.get("clubs") or []]) for c in recipe.get("preseason_cups") or []]
     for key in [key for key in pl if key.rpartition("/")[0] == name]:
         del pl[key]
     for g in gc_old:                 # the release's squads of its clubs of the game: add_league gives them again
@@ -1414,6 +1479,16 @@ def update_league(recipe, rel, x, rows, info=None, keep=None):
     place = dict(place)
     place.update({("n", str(i)): j for j, i in enumerate(z["newlife"]["clubs"])})
     place.update({("g", str(e["id"])): int(e["at"]) for e in z.get("game_clubs") or []})
+    import membership
+    for move in ((recipe.get(membership.FIELD) or {}).get("movements") or []):
+        club = move.get("club")
+        if not (isinstance(club, dict) and club.get("kind") == "ours" and club.get("league") == name):
+            continue
+        w = who.get(int(club.get("place", -1)))
+        if w and w[0] == "o" and w in place:
+            club["place"] = place[w]
+        # A game or NewLife club referenced as "ours" is left unchanged so planning reports the
+        # wrong identity; Update never silently changes it to another club.
     for w, d in kept.items():
         j = place.get(w)
         if j is None:
@@ -1432,6 +1507,12 @@ def update_league(recipe, rel, x, rows, info=None, keep=None):
     for c, refs in cups:
         c["clubs"] = [r if not isinstance(r, tuple) else "%s/%d" % (got, place[r])
                       for r in refs if r is not None and (not isinstance(r, tuple) or r in place)]
+    if first_refs:
+        first = dict(recipe.get("europe_first") or {})
+        for key, refs in first_refs:
+            first[key] = [r if not isinstance(r, tuple) else "%s/%d" % (got, place[r])
+                          for r in refs if r is not None and (not isinstance(r, tuple) or r in place)]
+        recipe["europe_first"] = first
     if n != old_n:
         sp = z.get("split")
         if sp and z.get("apertura"):
@@ -1590,7 +1671,8 @@ def _game_league_plan(recipe, rel, info):
     return out
 
 
-BRING_KEYS = ("edits", "players", "newlife_game", "newlife_requirements", "newlife_safety")      # what Bring the game's leagues changes in a recipe
+BRING_RESULT_KEYS = ("edits", "players", "newlife_game", "newlife_requirements", "newlife_safety")
+BRING_KEYS = (*BRING_RESULT_KEYS, "membership")      # inputs to the background Bring copy
 
 
 def bring_start(recipe):
@@ -1606,7 +1688,7 @@ def take_bring(recipe, work, start):
     league added on the NewLife page meanwhile kept its place, but its squads went with the copy
     (B260, gianito9 27.10.: four NewLife leagues of a Modpack world with only FL P players). What
     was put in the recipe after bring_start (start) and that Bring did not set itself stays."""
-    for k in BRING_KEYS:
+    for k in BRING_RESULT_KEYS:
         cur, new = recipe.get(k), work.get(k)
         if k == "newlife_safety" and cur:
             new = cur if new is None else {
@@ -1671,7 +1753,57 @@ def undo_game_leagues(recipe):
     return True
 
 
+def _refresh_membership_conflicts(recipe, plan, rel, previous=None):
+    """Reject a game-league refresh that would invalidate identity-bound membership moves."""
+    import membership
+    moves = (recipe.get(membership.FIELD) or {}).get("movements") or []
+    if not moves:
+        return []
+    out = []
+    if any(p.get("swaps") for p in plan):
+        out.append("NewLife Update would add legacy edits.swaps while membership movements are "
+                   "active; resolve the membership/legacy-swap conflict before updating")
+    wanted = {int(move.get("club", {}).get("id", -1)) for move in moves
+              if move.get("club", {}).get("kind") == "game"}
+    if previous is None:
+        previous = _refresh_record(recipe)["replaced"]
+    replacement_ids = {int(tid) for p in plan for tid, _club in p.get("replace") or []}
+    for tid in sorted(wanted.intersection(previous) - replacement_ids):
+        out.append("NewLife Bring would restore game club %d while a membership movement still "
+                   "names its current identity; repoint the movement before updating" % tid)
+    for p in plan:
+        for tid, club in p.get("replace") or []:
+            if int(tid) not in wanted:
+                continue
+            was = (previous.get(int(tid)) or {}).get("name")
+            now = rel.clubs[club]["name"]
+            if not was or not P.same_name(was, now):
+                out.append("NewLife Update would replace game club %d with %s while a membership "
+                           "movement still names that identity; repoint the movement before updating"
+                           % (int(tid), now))
+    return out
+
+
 def refresh_game_leagues(recipe, rel, info, cids, new_players=True):
+    if not (recipe.get("membership") or {}).get("movements"):
+        return _refresh_game_leagues(recipe, rel, info, cids, new_players)
+    work = dict(recipe)
+    work.update({k: copy.deepcopy(recipe[k]) for k in BRING_RESULT_KEYS if k in recipe})
+    try:
+        result = _refresh_game_leagues(work, rel, info, cids, new_players)
+    except Exception:
+        rel.use_recipe(recipe)
+        raise
+    for key in BRING_RESULT_KEYS:
+        if key in work:
+            recipe[key] = work[key]
+        else:
+            recipe.pop(key, None)
+    rel.use_recipe(recipe)
+    return result
+
+
+def _refresh_game_leagues(recipe, rel, info, cids, new_players):
     """bring the game's leagues cids (competition ids, from game_league_plan) to the release's
     season (see above); what an earlier refresh did goes first. Returns counts {"swaps",
     "replaced", "clubs", "join", "add", "remove", "stayed", "hand_lost"}.
@@ -1685,6 +1817,8 @@ def refresh_game_leagues(recipe, rel, info, cids, new_players=True):
     other club's crest (the Worldpack's 44 crests of B126). The change is kept aside, the place
     planned as the game's, and the change put back when the same club comes into it again."""
     selected = set(cids)
+    membership_before = (recipe.get("membership") or {}).get("movements")
+    previous = _refresh_record(recipe)["replaced"] if membership_before else None
     for cid, league in _game_targets(rel, info)[0].items():
         if cid in selected:
             rel.require_runtime([*league["clubs"], *league["in_game"]], league["name"])
@@ -1709,6 +1843,10 @@ def refresh_game_leagues(recipe, rel, info, cids, new_players=True):
     if "clubs" in (recipe.get("edits") or {}) and not recipe["edits"]["clubs"]:
         recipe["edits"].pop("clubs")
     plan = [p for p in game_league_plan(recipe, rel, info) if p["cid"] in selected]
+    if membership_before:
+        conflicts = _refresh_membership_conflicts(recipe, plan, rel, previous)
+        if conflicts:
+            raise Error("\n".join(conflicts))
     ed = recipe.setdefault("edits", {})
     rec = {"version": str(rel.meta.get("version", "")), "swaps": [], "replaced": {}, "clubs": []}
     for p in plan:

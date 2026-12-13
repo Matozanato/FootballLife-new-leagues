@@ -618,7 +618,10 @@ class Leagues(BuilderPage):
         b_rm = QPushButton(_("Remove"))
         b_rm.setObjectName("danger")
         b_rm.clicked.connect(lambda: self.on_ours("remove"))
-        ov.addWidget(row(b_edit, b_low, b_clubs, b_pl, "stretch", b_rm))
+        self.ours_exchange = QPushButton(_("Exchange clubs..."))
+        self.ours_exchange.setEnabled(False)
+        self.ours_exchange.clicked.connect(self.exchange_clubs)
+        ov.addWidget(row(b_edit, b_low, b_clubs, b_pl, self.ours_exchange, "stretch", b_rm))
         ov.addStretch(1)
         # 0.2.4: in a scroll area of its own: at 1280x720 the rows (wrapped labels) were squeezed
         # into each other; now they keep their height and the panel scrolls
@@ -631,6 +634,10 @@ class Leagues(BuilderPage):
         self.right.addWidget(o_sa)
         # a league of the game: the game's leagues panel, without its own list
         self.game = GameLeagues(app)
+        self.game_exchange = QPushButton(_("Exchange clubs..."))
+        self.game_exchange.setEnabled(False)
+        self.game_exchange.clicked.connect(self.exchange_clubs)
+        self.game.club_actions.layout().insertWidget(2, self.game_exchange)
         self.game.list.parentWidget().hide()
         self.game.outer.setContentsMargins(10, 0, 0, 0)
         for i in range(self.game.actions.count()):
@@ -662,6 +669,10 @@ class Leagues(BuilderPage):
         split.addWidget(self.right)
         split.setSizes([340, 900])
         split.setStretchFactor(1, 1)
+        self.exchange_status = hint("")
+        self.exchange_status.setWordWrap(True)
+        self.exchange_status.hide()
+        self.outer.addWidget(self.exchange_status)
         self.outer.addWidget(split, 1)
         self.project.changed.connect(self.on_change(self.fill))
         self._countries = (None, None, {})        # (tables, {game league's regulation id: country})
@@ -1049,7 +1060,45 @@ class Leagues(BuilderPage):
             anim.cover(self.right)
         self.right.setCurrentWidget(w)
 
+    def exchange_clubs(self):
+        from .exchange_clubs import open_exchange
+        selected = self.current()
+        if selected:
+            open_exchange(self, selected[0])
+
+    def update_exchange(self, selected):
+        available = bool(selected and selected[3] != "group" and self.project.base)
+        if available and selected[3] == "ours":
+            available = not self.project.recipe["leagues"][selected[4]].get("others")
+        self.game_exchange.setEnabled(available and selected[3] != "ours")
+        self.ours_exchange.setEnabled(available and selected[3] == "ours")
+        text = ""
+        if available:
+            recipe = self.project.recipe
+            if (recipe.get("edits") or {}).get("swaps"):
+                text = _("Revert existing legacy swaps before using this tool.")
+            else:
+                try:
+                    movements = (B.membership.config(recipe) or {}).get("movements", [])
+                except B.membership.Error:
+                    movements = []
+                key = selected[0]
+
+                def touches(ref):
+                    if not isinstance(ref, dict):
+                        return False
+                    return key == ("g%s" % ref.get("competition") if ref.get("kind") == "game"
+                                   else "o%s" % ref.get("league"))
+
+                incoming = sum(touches(move.get("to")) for move in movements if isinstance(move, dict))
+                outgoing = sum(touches(move.get("from")) for move in movements if isinstance(move, dict))
+                if incoming or outgoing:
+                    text = _("Membership batch: %d entering and %d leaving. Open Exchange clubs to see the effective roster.") % (incoming, outgoing)
+        self.exchange_status.setText(text)
+        self.exchange_status.setVisible(bool(text))
+
     def show_current(self):
+        self.update_exchange(self.current())
         if self.b_places.isChecked():
             self.owed_places()                  # pressed before its turn came (fill())
             self._right(self.places)
