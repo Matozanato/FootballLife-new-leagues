@@ -2762,12 +2762,20 @@ static void league_set_focus(unsigned char* screen, int box, int row, char now, 
 static int league_layout(unsigned char* screen)
 {
   int c = *(int*)(screen + 0xc4);
-  return (c == 2 || c == 174) && cup_mode() ? 3 : c;
+  if (!cup_mode()) return c;
+  int acle = acle_config();
+  /* the two-table cups use the league phase's layout: one column of boxes of four that scrolls,
+     as the Champions League's 36 do, so all 16 of each table can be reached */
+  if (acle >= 0 && c == (int)g_cups[acle].cid) return 3;
+  return (c == 2 || c == 174) ? 3 : c;
 }
 
 static unsigned league_count(unsigned char* screen)
 {
-  if (*(int*)(screen + 0xc4) == 174 && cup_mode()) return 36;
+  if (!cup_mode()) return ((screenu_t)(g_base + COUNT_FN))(screen);
+  int acle = acle_config();
+  if (acle >= 0 && *(int*)(screen + 0xc4) == (int)g_cups[acle].cid) return 16;
+  if (*(int*)(screen + 0xc4) == 174) return 36;
   return ((screenu_t)(g_base + COUNT_FN))(screen);
 }
 

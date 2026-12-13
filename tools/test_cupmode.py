@@ -413,7 +413,9 @@ assert assign_final()[:2] == (0xC000, [])
         f"nations {reg} " + " ".join(map(str, range(1000, 1024))) + "\n"
         for reg in (33800, 44)
     )
-    + "acle 1040 4\nnations 15 "
+    + "acle 1040 4\nscreen 4000\nnations 4000 "
+    + " ".join(map(str, range(2000, 2032)))
+    + "\nnations 15 "
     + " ".join(map(str, range(1000, 1032)))
     + "\n"
     + "nations 33790 "
@@ -710,8 +712,8 @@ def elite_preview(user):
 
 
 def assign_groups(master, position, broken=False):
-    count = 32 if master in (15, 33790) else 24
-    per = 16 if master == 15 else 4
+    count = 32 if master in (15, 33790, 4000) else 24
+    per = 16 if master in (15, 4000) else 4
     rows = count // per + 1
     tables(7)
     session = ctypes.create_string_buffer(0x200)
@@ -741,7 +743,7 @@ def assign_groups(master, position, broken=False):
             struct.pack_into(
                 "<H2x4I", world, row, (9 if count == 32 else 41) + 1024 * g, *picks
             )
-    if master == 15:
+    if master in (15, 4000):
         preview = elite_preview(user)
     submitted.clear()
     ctypes.CFUNCTYPE(None, ctypes.c_void_p)(base + 0x126BE60)(ctypes.addressof(session))
@@ -768,6 +770,7 @@ def assign_groups(master, position, broken=False):
         print(
             "ACLE: 32 native records, user marker, repeat redraw and identical registration OK"
         )
+        assert len(submitted) == 32
         assert set(submitted[:16]) == set(teams[:4] + [user] + teams[5:16])
         assert set(submitted[16:]) == set(teams[16:])
     elif not broken:

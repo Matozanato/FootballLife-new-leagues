@@ -130,3 +130,16 @@ python tools/test_first_afc.py
 redibujados idénticos, registro igual a la vista previa, y que el emisor de FL27
 produce 64+64 partidos en ocho jornadas con 4 casa / 4 fuera y separación de
 asociación.
+
+## 7. Dos tablas de 16 con desplazamiento (12/12)
+
+Las copas de dos tablas usan el layout de la fase de liga (el del Champions de 36):
+cajas de cuatro filas en una columna que se desplaza. La tabla 1 son las cajas A-D
+(16 clubes) y la tabla 2 las E-H (16). El cierre del layout se hace en
+`league_layout` (cid de la copa → 3), el número de clubes por tabla en
+`league_count` (16) y `league_hide_from` deja visibles las ocho cajas. Sin el
+layout 3 el cid 8 usa su rejilla nativa de ocho grupos de cuatro, que no desplaza.
+
+Para una segunda plantilla basta `screen <master>` y su línea `cup`; el mismo
+constructor de pantalla sirve. Una competición nueva completa necesita además su
+bloque de 32 plazas (ver §4).
