@@ -101,3 +101,25 @@ PSG y otro campeón UEFA elegido por el usuario.
 - La caja 2 se titula «2 Africa-Asia-Oceania» (cadena larga por puntero).
 - Los conectores llevan color propio (multiplicar a cero, sumar blanco).
   Sin confirmar en partida, igual que el avance. Empezar una Copa nueva.
+
+
+## Reserva de las cinco fechas e Info por fases (14/12)
+
+El avance provisional del usuario crea su final con un rival supuesto para que
+el hub tenga un partido al que avanzar. Para que el resto de la llave se simule
+de verdad, cada tick del dia reserva las cinco plazas desde el dia 0 con el club
+vacio del juego: asi existen los partidos del 62, 69, 76 y 83 aunque el usuario
+este sembrado en la final. Al terminar cada ronda, ic_play escribe el ganador
+real en el partido aun no jugado (sustituye el rival provisional o el hueco);
+nunca toca un partido jugado. Diagnostico: «IC tick day ... advance=... final=1»
+y «Intercontinental stage ... opponent set». El periodo de pruebas cubre
+ic_advance, el respaldo de fechas y el rechazo a reemplazar un partido jugado en
+test_season_sum; el registro real debe confirmar los cinco partidos creados y la
+simulacion de la Challenger antes de la final.
+
+En Informacion del torneo, para la regulacion 1 en Modo Copa, kolist_test
+responde lista en vez del arbol nativo y kct_handler rotula las rondas:
+«Fase 1», «Fase 2 y 3», «Fase 4» y «Final». ic_pages usa cuatro paginas (1, 2, 1
+y 1 cruces) y kcpg_break agrupa los dos partidos del dia 69 en la pagina de las
+fases 2 y 3. Se conserva el overlay F para el resumen de fases. Falta verlo en
+partida.

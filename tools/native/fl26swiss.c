@@ -11328,6 +11328,21 @@ static int ic_provisional(int i, const uint32_t* clubs, const uint32_t* winners,
   return (same_club(user,pair[0]) || same_club(user,pair[1])) && !same_club(pair[0],pair[1]);
 }
 
+static void ic_reserve(const uint32_t* clubs,uint32_t empty,ic_play_fn play)
+{
+  static const unsigned order[]={0,2,1,3,4};
+  uint32_t field[4]={empty,empty,empty,empty};
+  for(int j=0;j<5;j++) {
+    unsigned i=order[j];
+    uint32_t* pair=field+2*ic_tie(i);
+    for(int k=0;k<2;k++) {
+      unsigned ref=ic_path[i][k];
+      pair[k]=ref<6?clubs[ref]:empty;
+    }
+    play(i,field,NULL);
+  }
+}
+
 static int ic_advance(const uint32_t* clubs,uint32_t user,ic_play_fn play)
 {
   int debut=ic_debut(clubs,user);
@@ -11371,6 +11386,7 @@ static int ic_play(int i,uint32_t* field,uint32_t* winner)
          i+1,day,kc_mid(m),pair[0]>>14,pair[1]>>14);
   }
   uint32_t* slot=ko_slot(rnd,tie);
+  if(!winner) return 1;
   if(!same_club(slot[0],pair[0]) || !same_club(slot[1],pair[1])) {
     unsigned char* m=ko_match((uint16_t)slot[2],1);
     if(!m || (m[7]&0x40)) return 0;
@@ -11397,7 +11413,13 @@ __declspec(dllexport) void fl26_swiss_ic_user_tick(const uint32_t* clubs,uint32_
     return;
   }
   busy=1;
-  ic_advance(clubs,user,ic_play);
+  int made=ic_advance(clubs,user,ic_play);
+  ic_reserve(clubs,*(uint32_t*)(g_base+0x351ae44u),ic_play);
+  static int said_day=-1, said_made=-1;
+  if(day!=said_day || made!=said_made) {
+    said_day=day; said_made=made;
+    logf("fl26swiss: IC tick day %d advance=%d final=%d",day,made,ko_slots(ko_round(1,0x35))?1:0);
+  }
   busy=0;
 }
 
@@ -21884,6 +21906,7 @@ static uint32_t g_kolist_n = 0;
 uint64_t kolist_test(uint64_t reg)
 {
   uint16_t id = (uint16_t)reg;
+  if (kc_cup_mode() && id == 1) return 1;
   if (lc_bracket_active()) return 1;
   /* The native four-club bracket includes the Caribbean third-place tie. */
   if (!(g_car_enabled && id == g_car.ko) && !(g_ca_ko && id==g_ca_ko) &&
@@ -22719,6 +22742,12 @@ uint64_t kct_handler(void* out, void* info, uint64_t a3, uint64_t a4, uint64_t a
       char* d = cap >= 16 ? *(char**)o : (char*)o;
       memcpy(d, nm, len); d[len] = 0; *(uint64_t*)(o + 0x10) = len;
     }
+  }
+  if (info && out && *(uint16_t*)info==1 && kc_cup_mode()) {
+    uint32_t kind=*(const uint16_t*)((const unsigned char*)info+4);
+    const char* name=kind==0x2e?"Fase 1":kind==0x33?"Fase 2 y 3":kind==0x34?"Fase 4":kind==0x35?"Final":NULL;
+    if(name) ((ltab_sassign_fn)(uintptr_t)(g_base+LTAB_SASSIGN))(out,name,strlen(name));
+    return r;
   }
   if (!info || !out) return r;
   if (kc_on() && *(uint16_t*)info==g_kc.reg) return r;
@@ -26836,8 +26865,22 @@ static void honours_fix(void)
 }
 
 
+static void ic_calendar_tick(void)
+{
+  if(!kc_cup_mode()) return;
+  HMODULE h=GetModuleHandleA("fl26cupmode.dll");
+  if(!h) return;
+  kc_bigclubs_fn list=(kc_bigclubs_fn)(void*)GetProcAddress(h,"fl26_cupmode_big_clubs");
+  typedef uint32_t (*user_fn)(uint16_t);
+  user_fn user=(user_fn)(void*)GetProcAddress(h,"fl26_cupmode_big_user");
+  uint32_t field[6];
+  if(list && user && list(1,0xffff,field,6)==6)
+    fl26_swiss_ic_user_tick(field,user(1));
+}
+
 char daychk_handler(void* ctx)
 {
+  ic_calendar_tick();
   table_pool_old_slots("day");        /* B211: before the game's day, which may draw a cup's groups */
   /* 07.11.: the loader's tick (fl26_swiss_ko_tick) comes every few dozen file opens, and under Fast
      Forward a whole week can pass without one -- the slots stayed stale from the draw to the match.
@@ -26846,6 +26889,7 @@ char daychk_handler(void* ctx)
   ko_sync_all("day");
   season_end_keep(0);
   char r = ((daychk_fn)(uintptr_t)g_tramp_daychk)(ctx);
+  ic_calendar_tick();
   season_end_keep(1);
   if (g_td_fresh) { g_td_fresh = 0; ccup_fill_ahead(0, "the July teardown", 0); }
   uel_ko_reset_days();                             /* B470b: reg 6 after the season close */
