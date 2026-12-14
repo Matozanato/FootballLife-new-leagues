@@ -10,7 +10,7 @@ local function add(root, dll, symbol, name)
   if handle == nil then log("ACLE: not loaded " .. dll); return end
   local ptr = ffi.C.acle_proc(handle, symbol)
   if ptr == nil then log("ACLE: missing " .. symbol); return end
-  local conference, festival, groups, intercontinental, tree
+  local conference, festival, groups, intercontinental, tree, acl2
   if name == "groupLeagueTable.bin" then
     local extra = io.open(root .. "conference36.bin", "rb")
     if extra then extra:close(); conference = root .. "conference36.bin" end
@@ -22,9 +22,11 @@ local function add(root, dll, symbol, name)
     if ic then ic:close(); intercontinental = root .. "fl27ic.bin" end
     local bracket = io.open(root .. "fl27tree.bin", "rb")
     if bracket then bracket:close(); tree = root .. "fl27tree.bin" end
+    local two = io.open(root .. "fl27acl2.bin", "rb")
+    if two then two:close(); acl2 = root .. "fl27acl2.bin" end
   end
   routes["common/menu/general/" .. name:lower()] = {
-    active = ffi.cast("acle_active_fn", ptr), path = path, conference = conference, festival = festival, groups = groups, intercontinental = intercontinental, tree = tree
+    active = ffi.cast("acle_active_fn", ptr), path = path, conference = conference, festival = festival, groups = groups, intercontinental = intercontinental, tree = tree, acl2 = acl2
   }
   return true
 end
@@ -49,6 +51,10 @@ function m.get_filepath(ctx, filename)
   if variant == 3175 and route.tree then
     log("Tree layout " .. filename .. ": 4-2-1")
     return route.tree
+  end
+  if variant == 3176 and route.acl2 then
+    log("AFC Two layout " .. filename .. ": 4x8")
+    return route.acl2
   end
   if variant == 36 and route.conference then
     log("ACLE layout " .. filename .. ": 36")

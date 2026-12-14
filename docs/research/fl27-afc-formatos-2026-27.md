@@ -50,3 +50,13 @@ La Copa Challenge abre la plantilla de ocho grupos (cid 5) y el juego dibujaba l
 ocho cajas aunque la competición solo tiene cinco grupos sorteados. league_hide_from
 oculta desde la caja 5 en cid 1810, de modo que el sorteo muestra A-E y no las tres
 cajas vacías. Es presentación: no cambia grupos, altas ni calendario.
+
+
+## AFC Champions League Two en el panel del Elite (14/12)
+
+La Two sigue con sus ocho grupos de cuatro, pero el sorteo usa ahora la misma
+película privada del Elite (fl27acl2.bin, derivada de la de Elite) y la misma
+familia de dibujo: ocho cajas de cuatro clubes en cuatro columnas y dos filas.
+Cada caja se titula Grupo A-H. La variante de pantalla es 3176; la ruta de la
+copa no cambia ni sus grupos. acl2_boxes oculta las filas 4-15 de cada panel y
+solo dibuja los 32 clubes del sorteo. El Elite conserva su propia variante.

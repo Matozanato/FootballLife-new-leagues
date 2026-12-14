@@ -540,6 +540,22 @@ static int acle_config(void)
   return -1;
 }
 
+/* The AFC Champions League Two (2285) uses the Elite's private movie, but its
+   eight groups of four are laid out eight boxes on two rows. */
+static int acl2_config(void)
+{
+  for (int i = 0; i < g_ncups; i++) {
+    if (g_cups[i].master != 2285 || g_cups[i].groups != 8) continue;
+    int count = g_nnat[i] ? g_nnat[i] : g_nheld[i];
+    if (count != 32) continue;
+    g_acle_count = count;
+    g_acle_groups = 8;
+    g_acle_per = 4;
+    return i;
+  }
+  return -1;
+}
+
 /* The order the screen shows is the one registered: it is made once per field and kept, so a
    redraw (the cursor moving over the boxes) neither re-sorts nor changes what the user saw. */
 static uint32_t g_preview_pool[ACLE_MAX], g_preview_user;
@@ -2176,13 +2192,14 @@ __declspec(dllexport) int fl26_cupmode_acle_layout(void)
   if (g_draw_cid==3173) return 3173;
   if (g_draw_cid==3174) return 3174;
   if (g_draw_cid==3175) return 3175;
+  if (g_draw_cid==1806) return 3176;
   return g_draw_cid == 8 ? 1 : g_draw_cid == 36 ? 36 : 0;
 }
 
 static unsigned __stdcall type_cid(unsigned cid)
 {
   if (cid == 1 && cup_mode()) { g_draw_cid=3174; g_current_reg=1; return 5; }
-  g_draw_cid = !cup_mode() ? 0 : cid == 3172 ? 3172 : domestic_reg(cid) ? (tree_cup(domestic_reg(cid)) ? 3175 : 3173) : cid == 8 ? 8 : (cid == 2 || cid == 3 || cid == 174) ? 36 : 0;
+  g_draw_cid = !cup_mode() ? 0 : cid == 3172 ? 3172 : domestic_reg(cid) ? (tree_cup(domestic_reg(cid)) ? 3175 : 3173) : cid == 1806 ? 1806 : cid == 8 ? 8 : (cid == 2 || cid == 3 || cid == 174) ? 36 : 0;
   static unsigned said;
   for (int i = 0; i < g_ncups; i++) {
     unsigned to = g_cups[i].cid == cid ? like_screen(&g_cups[i]) : 0;
@@ -2895,6 +2912,10 @@ static void title_boxes(unsigned char* screen, int boxes, int clubs)
     int last = (k + 1) * BOX_ROWS;
     snprintf(text.buf, sizeof text.buf, "Fase Liga %d-%d", k * BOX_ROWS + 1, last < clubs ? last : clubs);
     if (clubs == 36 && boxes == 1) snprintf(text.buf, sizeof text.buf, "Fase Liga (36)");
+    int acl2 = acl2_config();
+    if (acl2 >= 0 && *(int*)(screen + 0xc4) == (int)g_cups[acl2].cid) {
+      snprintf(text.buf, sizeof text.buf, "Grupo %c", 'A' + k);
+    } else {
     int acle = acle_config();
     if (acle >= 0 && *(int*)(screen + 0xc4) == (int)g_cups[acle].cid) {
       if (boxes == 2 && clubs == 32 && g_cups[acle].cid == 8) {
@@ -2909,6 +2930,7 @@ static void title_boxes(unsigned char* screen, int boxes, int clubs)
         snprintf(text.buf, sizeof text.buf, "Fase Liga %d-%d", k * BOX_ROWS + 1,
                  last < clubs ? last : clubs);
       }
+    }
     }
     if (domestic.render) snprintf(text.buf,sizeof text.buf,"%s",domestic.title[k]);
     if (ic_render) {
@@ -3304,6 +3326,40 @@ static int acle_boxes(unsigned char* screen)
   return boxes;
 }
 
+static int acl2_boxes(unsigned char* screen)
+{
+  if (!cup_mode()) return 0;
+  int config = acl2_config();
+  if (config < 0 || *(int*)(screen + 0xc4) != (int)g_cups[config].cid) return 0;
+  if (acle_field_changed(config)) acle_preview(config);
+  static view_t views[8];
+  static uint16_t ids[8];
+  static page_t page;
+  for (int k = 0; k < 8; k++) {
+    ids[k] = k ? (uint16_t)(0xff00 + k) : 15;
+    views[k].id = ids[k];
+    for (int i = 0; i < 4; i++) g_acle_box_ids[4*k+i] = *(uint32_t*)g_acle_rows[4*k+i];
+    views[k].b = &g_acle_box_ids[4*k];
+    views[k].e = views[k].cap = views[k].b + 4;
+  }
+  page.b = ids; page.e = page.cap = ids + 8;
+  span_t* groups = (span_t*)(screen + 0x90);
+  span_t* pages = (span_t*)(screen + 0xa8);
+  uint32_t cur = *(uint32_t*)(screen + 0xe8);
+  span_t keep_groups = *groups, keep_pages = *pages;
+  groups->b = views; groups->e = groups->cap = views + 8;
+  pages->b = &page; pages->e = pages->cap = &page + 1;
+  *(uint32_t*)(screen + 0xe8) = 0;
+  draw_groups(screen, 1);
+  draw_rows(screen, views, 8, 16);
+  title_boxes(screen, 8, 32);
+  *groups = keep_groups; *pages = keep_pages;
+  *(uint32_t*)(screen + 0xe8) = cur;
+  static int said;
+  if (!said++) logf_("AFC Two: eight groups of four in the Elite layout");
+  return 8;
+}
+
 /* Champions and Europa League, Cup mode: the game opens their league-phase draw but never
    asks for the fold; the 36 clubs of the native league row are shown as they came. Draw them
    here, once per field, by writing the same permutation back into the row the screen reads. */
@@ -3347,6 +3403,7 @@ static void league_redraw(unsigned char* screen)
 {
   if (u15_preview(screen) || domestic_preview(screen) || ic_preview(screen) || pair_preview(screen)) return;
   if (acle_boxes(screen) > 0) return;
+  if (acl2_boxes(screen) > 0) return;
   view_t* zones[2];
   int elite = elite_view(screen, zones);
   view_t* g = league_group(screen);
