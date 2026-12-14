@@ -1,0 +1,81 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fusion · Caminos de copa</title>
+<style>
+*{box-sizing:border-box}body{background:radial-gradient(ellipse at top right,#163953,#091425 65%);color:#f0f5ff;font:16px system-ui;margin:auto;padding:3vw;max-width:1550px;min-height:100vh}header,nav,footer{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:18px}header{justify-content:space-between}b,small{color:#70ead0;letter-spacing:.08em}h1{margin:0;font-size:clamp(23px,3vw,40px)}button,select,article{background:#162940;color:inherit;border:1px solid #36516e;border-radius:10px;padding:10px;font:inherit}button,select{cursor:pointer}button:hover,button.on,:focus-visible{color:#0b2332;background:#70ead0}button:disabled{opacity:.45}section{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:14px 0}article{padding:14px;min-width:0}article button{width:100%;text-align:left;margin-top:5px}p{color:#b4c7db}aside{padding:7px 0;border-bottom:1px solid #ffffff14}aside span{float:right;color:#70ead0}.tree{grid-template-rows:auto auto;align-items:center}.tree article:nth-child(3){grid-area:2/2}.tree article:nth-child(4){grid-area:1/3/3}.tree article:nth-child(5){grid-area:1/4/3;border-color:#f4cd77}strong{color:#f4cd77}footer{color:#9fb6cc;font-size:14px} @media(max-width:950px){section{grid-template-columns:repeat(2,minmax(0,1fr))}.tree{display:block}.tree article{margin-bottom:12px}}
+</style>
+<header><div><small>FUSION　 /　 PROPUESTA DE PANTALLA</small><h1 id="title"></h1></div><nav id="tabs"></nav></header>
+<nav id="bar"></nav><main></main><footer>Simulación local · No lee resultados de partidas ni modifica el juego.</footer>
+<script>
+const data=__DATA__,keys=Object.keys(data.groups),$=s=>document.querySelector(s)
+const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+let tab=0,page=0,group=0,cat=0,branch=0,results=[],groups=structuredClone(data.groups),rounds=data.rounds
+const btn=(label,action,on=false,off=false)=>`<button class="${on?'on':''}" onclick="${action}" ${off?'disabled':''}>${esc(label)}</button>`
+const select=(list,n,action)=>`<select onchange="${action}">${list.map((v,i)=>`<option value="${i}" ${n===i?'selected':''}>${esc(v)}</option>`).join('')}</select>`
+function go(i){tab=i;draw()}
+function jump(i){group=i;page=i>>3;draw()}
+function shuffle(){
+ const pool=Object.values(groups).flat()
+ for(let i=pool.length-1;i;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}
+ rounds={}
+ for(const k of keys){
+  const r=groups[k]=pool.splice(0,groups[k].length),ring=r.slice()
+  if(ring.length%2)ring.push(null)
+  rounds[k]=Array.from({length:5},()=>{
+   const pairs=ring.slice(0,3).map((a,i)=>[a,ring[5-i]]).filter(p=>p.every(Boolean))
+   ring.splice(1,0,ring.pop());return pairs
+  })
+ }
+ draw()
+}
+function choose(i,j){results[i]=j;if(i===0)results[1]=null;if(i<3)results[3]=null;if(i<4)results[4]=null;draw()}
+function draw(){
+ const names=['Intercontinental','Sorteo Sub-15','Información','Caminos']
+ $('#title').textContent=names[tab]
+ $('#tabs').innerHTML=names.map((n,i)=>btn(n,`go(${i})`,tab===i)).join('')
+ let bar='',html=''
+ if(!tab){
+  const slots=data.clubs.map((c,i)=>['CAF','OFC','AFC','CONMEBOL','CONCACAF','UEFA'][i]+' · '+c)
+  bar=btn('Reiniciar','results=[];draw()')+'Elige al ganador de cada partido para avanzar.'
+  html='<section class="tree">'
+  ;[[2,1],[0,6],[3,4],[7,8],[9,5]].forEach(([a,b],i)=>{
+   const ready=slots[a]&&slots[b]
+   html+=`<article><small>${i+1}　${['APERTURA','ÁFRICA · ASIA · PACÍFICO','DERBI AMERICANO','CHALLENGER','FINAL'][i]}</small>`+
+    [a,b].map((x,j)=>btn(slots[x]||`Ganador ${x-5}`,`choose(${i},${j})`,results[i]===j,!ready)).join('')+
+    `<p>${['→ Partido 2','→ Partido 4','→ Partido 4','→ Final','UEFA entra en la final'][i]}</p></article>`
+   slots.push(ready?slots[[a,b][results[i]]]:null)
+  })
+  html+='</section>'+(slots[10]?`<strong>Campeón · ${esc(slots[10])}</strong>`:'')
+ }else if(tab<3){
+  const k=keys[group],teams=Object.values(groups).flat().sort((a,b)=>a.localeCompare(b,'es'))
+  bar=select(keys.map(l=>'Grupo '+l),group,'jump(+this.value)')+select(['Buscar selección',...teams],0,'if(+this.value)jump(keys.findIndex(k=>groups[k].includes(this.selectedOptions[0].textContent)))')
+  if(tab===1){
+   bar+=Array.from({length:4},(_,i)=>btn(keys[8*i]+' – '+keys[8*i+7],`jump(${8*i})`,page===i)).join('')+btn('Simular sorteo','shuffle()')
+   html='<section>'+keys.slice(page*8,page*8+8).map(l=>`<article><b>GRUPO ${l}</b>${groups[l].map(t=>`<aside>${esc(t)}</aside>`).join('')}${groups[l].length===5?'<aside>Descanso rotativo</aside>':''}${btn('Ver jornadas',`jump(${keys.indexOf(l)});go(2)`,l===k)}</article>`).join('')+'</section>'
+  }else{
+   bar+=btn('←','jump(group-1)',false,!group)+btn('→','jump(group+1)',false,group===31)+btn('Último · AF','jump(31)')
+   html=`<h2>Grupo ${k} · ${group+1} / 32</h2><section><article><b>Antes de jugar</b>${groups[k].map(t=>`<aside>${esc(t)}<span>0 pts</span></aside>`).join('')}</article>`+
+    rounds[k].map((pairs,i)=>`<article><b>JORNADA ${i+1}</b>${pairs.map(p=>`<aside>${esc(p.join(' — '))}</aside>`).join('')}${groups[k].length===5?`<p>Descansa: ${esc(groups[k].find(t=>!pairs.flat().includes(t)))}</p>`:''}</article>`).join('')+'</section>'
+  }
+  html+=`<p>189 plazas · 465 partidos · Duplicado de origen: ${esc(data.issues.join(', '))}. La segunda plaza queda pendiente.</p>`
+ }else{
+  const letter='ABCDEF'[cat],root=764+cat
+  bar=Array.from('ABCDEF',(l,i)=>btn(`${i+1}.º → ${l}`,`cat=${i};branch=0;draw()`,cat===i)).join('')
+  const routes=[[root,null,null,32]]
+  for(const r of data.paths)if(routes.some(p=>p[0]===r[1]))routes.push(r)
+  const ranges=['1–32','5–8','7–8','9–16','11–12','13–16','15–16','17–32','17–24','19–20','21–24','23–24','25–32','27–28','29–32','31–32']
+  if(cat===5){
+   routes.pop()
+   for(let i=0;i<ranges.length;i++)ranges[i]=ranges[i].replace('–32','–29')
+   ranges[14]='29.º'
+  }
+  html=`<h2>Categoría ${letter} · ${cat===5?'29 sextos y 3 pases directos propuestos':'32 selecciones'}</h2><section>`+
+   routes.map(([id,parent,result,n],i)=>`<article><b>${letter} · ${ranges[i]}</b><p>${i?`${result==='w'?'Ganadores':'Perdedores'} de ${ranges[routes.findIndex(r=>r[0]===parent)]}`:`${cat+1}.º de cada grupo`}</p>${btn('Seguir camino',`branch=${i};draw()`,branch===i)}</article>`).join('')+'</section>'
+  let path=[]
+  for(let i=branch;i>=0;i=routes.findIndex(r=>r[0]===routes[i][1]))path.unshift(ranges[i])
+  html+=`<strong>${letter}　${path.join(' → ')}</strong>${cat===5?'<p>Los puestos 30–32 de F no se disputan.</p>':''}`
+ }
+ $('#bar').innerHTML=bar;$('main').innerHTML=html
+}
+onkeydown=e=>{if(e.target.tagName==='SELECT'||![1,2].includes(tab))return;const d=tab===1?8:1;if(e.key==='ArrowRight')jump(Math.min(31,group+d));if(e.key==='ArrowLeft')jump(Math.max(0,group-d))}
+draw()
+</script></html>
