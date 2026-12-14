@@ -30,6 +30,15 @@ FL27_EXE = os.environ.get("CONCACAF_TEST_FL27_EXE")
 
 
 class ContractTests(unittest.TestCase):
+    @unittest.skipUnless(os.name == "nt" and shutil.which("gcc"), "Windows GCC draw adapter harness")
+    def test_native_draw_adapter(self):
+        with tempfile.TemporaryDirectory(prefix="concacaf-draw-") as root:
+            for flags in ([], ["-DFL26_CQ_JOURNAL_TEST"]):
+                exe = Path(root)/"draw_adapter.exe"
+                subprocess.run([shutil.which("gcc"), "-O2", "-fno-builtin-logf", *flags, "-o", str(exe),
+                                str(REPO/"tools/native/test_concacaf_adapter.c")], check=True)
+                subprocess.run([str(exe), str(root)] if flags else [str(exe)], check=True)
+
     @unittest.skipUnless(os.name == "nt" and shutil.which("gcc"), "Windows GCC qualification harness")
     def test_eight_native_feeder_contracts(self):
         from test_concacaf import sources
@@ -215,14 +224,14 @@ class DatabaseTests(unittest.TestCase):
         self.assertIn("concacaf 3 data=",world)
         self.assertTrue(first["concacaf_integration"]["access"]["champions_cup"]["ready"])
         restored = B.recipe_from_plan(first,BASE)
-        second, _ = build(restored,first)
+        second, second_world = build(restored,first)
         for key in (primary,helper): self.assertEqual(first["cup_ids"][key],second["cup_ids"][key])
         restored["concacaf"]["champions_access"]["round_one"].pop()
-        third, world = build(restored, second)
-        self.assertNotIn("concacaf 3 data=", world)
-        self.assertFalse(third["concacaf_integration"]["access"]["champions_cup"]["ready"])
-        for key in (primary, helper):
-            self.assertEqual(first["cup_ids"][key], third["cup_ids"][key])
+        with self.assertRaisesRegex(B.BuildError, "21 in Round One.*need 22 in Round One"):
+            build(restored, second)
+        path = Path(B.siderdir.find(game))/"livecpk"/self.recipe["world"]
+        self.assertEqual(second_world, (path/"fl26world.txt").read_text(encoding="utf-8"))
+        self.assertEqual(second, json.loads((path/"leaguebuilder-plan.json").read_text(encoding="utf-8")))
 
     @unittest.skipUnless(DLL, "set CONCACAF_TEST_DLL")
     def test_compatibility_guard_before_writes(self):
