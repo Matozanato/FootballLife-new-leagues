@@ -51,3 +51,23 @@ CompetitionEntry, Competition, CompetitionRegulation y los dos fl26world.txt).
     python tools/test_native_nationals.py
     python tools/test_country_xx.py
     python tools/test_classic_clubs7.py
+
+## 2026-12-14: paneles de vuelta (fl27_national_panels.py)
+
+Decisión del usuario: las selecciones creadas (Oceanía, No-FIFA, CONIFA, Regionales y Country
+Classics Siglo XX) conservan su jerarquía y su panel en Select Team. No van dentro de Europa, Asia ni
+el resto de continentes, pero tienen que jugar como las nativas.
+
+`tools/fl27_national_panels.py GAME BACKUP OUT` toma la copia `native-nationals-<stamp>` de antes del
+cambio (los dos mundos y CompetitionEntry.bin) y hace esto:
+
+- Marca `exhibition=1` en las 151 ligas de un equipo de esas selecciones. Siguen siendo su panel en
+  Select Team, pero ninguna se registra en una temporada de LM (fl26joindll), igual que una nativa,
+  que no tiene liga. Las copas las inscriben por id. Ninguna `ccup` toma plazas de esas ligas.
+- Conserva de fl27_native_nationals.py la confederación de Country.bin (119 países) y los 12
+  clásicos con `exhibition=1`.
+- Deja las listas `nationals` como estaban (200 selecciones FIFA de las cinco listas nativas) y
+  quita las ligas duplicadas de China Taipéi y Sudán del Sur (32785/32786) con sus entradas.
+
+Instalado. La copia de antes está en `D:/FL27-backups/national-panels-20261214-131057`.
+`tools/test_native_nationals.py` comprueba el estado anterior y ya no aplica.
