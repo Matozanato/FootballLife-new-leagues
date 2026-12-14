@@ -727,16 +727,16 @@ static void prepare_group_rows(unsigned char* session, int i)
 }
 
 /* The Intercontinental's six seeded places, in the order fl26swiss's ic_pair plays them:
- * 0 CAF vs 1 OFC, 2 AFC against that winner, 3 CONMEBOL vs 4 CONCACAF in the Derby of the
+ * 2 AFC vs 1 OFC, 0 CAF against that winner, 3 CONMEBOL vs 4 CONCACAF in the Derby of the
  * Americas, then the Challenger Cup, and 5 UEFA straight into the final. The user's club
  * takes its own confederation's place; with no confederation read it keeps a seeded place
  * it already holds, else the old first place. */
 static int ic_slot_for_confed(int conf)
 {
   switch (conf) {
-    case 5: return 0;   /* CAF: the opening tie */
+    case 5: return 0;   /* CAF */
     case 7: return 1;   /* OFC: the opening tie */
-    case 3: return 2;   /* AFC: against the opening winner */
+    case 3: return 2;   /* AFC */
     case 4: return 3;   /* CONMEBOL: the Derby of the Americas */
     case 6: return 4;   /* CONCACAF: the Derby of the Americas */
     case 2: return 5;   /* UEFA: straight into the final */
@@ -747,9 +747,9 @@ static int ic_slot_for_confed(int conf)
 static const char* ic_stage_for_slot(int slot)
 {
   switch (slot) {
-    case 0:
+    case 2:
     case 1: return "opening tie";
-    case 2: return "African-Asian-Pacific Cup";
+    case 0: return "African-Asian-Pacific Cup";
     case 3:
     case 4: return "Derby of the Americas";
     case 5: return "final";
@@ -1552,16 +1552,19 @@ typedef int (*co_tick_fn)(uint16_t,const uint32_t*,int,int);
 static co_tick_fn co_tick;
 static uint16_t co_active;
 
-static void ic_clear_third(void)
+static int ic_registered_field(uint32_t* field, uint32_t user)
 {
-  uintptr_t owner = *(uintptr_t*)(g_base + OWNER_RVA);
-  unsigned char* blk = owner ? *(unsigned char**)(owner + 0x48) : NULL;
-  unsigned char* r = blk ? ((void* (*)(void*, uint64_t))(g_base + 0x14bb000u))(blk, 1) : NULL;
-  if (r && *(uint16_t*)r == 1 && (*(uint32_t*)(r + 0x308) & (1u << 28))) {
-    *(uint32_t*)(r + 0x308) &= ~(1u << 28);
-    static int said;
-    if (!said++) logf_("Intercontinental: third place removed");
+  uint32_t seeds[6] = {0};
+  for (int k = 0; k < 6; k++) {
+    int conf = ic_user_confed(field[k]);
+    if (conf < 2 || conf > 7) return -1;
+    int slot = ic_slot_for_confed(conf);
+    if (seeds[slot]) return -1;
+    seeds[slot] = field[k];
   }
+  int slot = club_at(seeds, 6, user);
+  if (slot >= 0) memcpy(field, seeds, sizeof seeds);
+  return slot;
 }
 
 static char build_knockout(void* ctx, uint16_t reg)
@@ -1583,20 +1586,16 @@ static char build_knockout(void* ctx, uint16_t reg)
         if (!(field[k] >> 14) || (field[k] >> 14) == 0x3ffff) ok = 0;
       }
       uint32_t user = cup_user();
-      if (ok) {
-        int conf = ic_user_confed(user);
-        int slot = ic_place(field, 6, user, conf);
-        for (int k = 0; k < 6; k++) *(uint32_t*)(r0 + TEAMS_OFF + 4 * k) = field[k];
-        ic_clear_third();
-        intercontinental_tick()(field, user);
+      int slot = ok ? ic_registered_field(field, user) : -1;
+      if (slot >= 0) {
+        intercontinental_tick()(field, field[slot]);
         logf_("Intercontinental: field seeded by confederation, user slot %d, five ties requested", slot);
         return 1;
       }
-      logf_("Intercontinental: the six places are not filled; native bracket kept");
+      logf_("Intercontinental: six distinct confederations and registered user required");
     }
   }
   if (reg == 1 && g_big_live == 1 && g_ic_ready && g_big_n == 6 && cup_mode() && intercontinental_tick()) {
-    ic_clear_third();
     intercontinental_tick()(g_big_h,g_big_user);
     logf_("FIFA: reg 1 reserved for the five seeded ties, native bracket skipped");
     return 1;
@@ -1607,7 +1606,6 @@ static char build_knockout(void* ctx, uint16_t reg)
 static void on_stop_mark(void* obj)
 {
   (void)obj;
-  if (cup_mode()) ic_clear_third();
   if (g_acle_live && cup_mode()) {
     static void (*tick)(void);
     if (!tick) {
@@ -1734,14 +1732,10 @@ static void on_teams(unsigned char* session)
   if (r) {
     uint16_t* sl = (uint16_t*)(r + SLOTS_OFF);
     *sl = (uint16_t)(*sl & ~0x7fu);
-    if (g_big_live == 1 && (*(uint32_t*)(r + 0x308) & (1u << 28))) {
-      *(uint32_t*)(r + 0x308) &= ~(1u << 28);
-      logf_("Intercontinental: third place removed (reg 1)");
-    }
   }
   if (g_big_live == 1) {
     int debut=ic_debut(g_big_h,g_big_user);
-    g_ic_ready=ok==6 && debut>=0;
+    g_ic_ready=ok==6 && debut>=0 && ic_registered_field(g_big_h,g_big_user)>=0;
     logf_("Intercontinental: user %u debut stage %d, ready=%d",g_big_user>>14,debut+1,g_ic_ready);
   }
   logf_("big: cup %u: %d of %d club(s) found in the season's team table%s%s; its regulation %s",

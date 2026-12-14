@@ -82,7 +82,7 @@ static unsigned char* ic_test_round(uint16_t reg,uint32_t kind)
 
 static void test_ic_debut(const uint32_t* clubs)
 {
-  int first[]={0,0,1,2,2,4};
+  int first[]={1,0,0,2,2,4};
   expect(ic_day(0)==62 && ic_day(1)==69 && ic_day(2)==69 && ic_day(3)==76 && ic_day(4)==83,
          "Intercontinental fixed calendar for every entrant");
   for(int slot=0;slot<6;slot++) {
@@ -381,7 +381,8 @@ int main(void)
       int ok = !ic_pair(4, clubs, winners, pair);
       for (int i = 0; i < 5; i++) {
         ok &= ic_pair(i, clubs, winners, pair);
-        if (i == 1) ok &= pair[0] == clubs[2] && pair[1] == winners[0];
+        if (i == 0) ok &= pair[0] == clubs[2] && pair[1] == clubs[1];
+        if (i == 1) ok &= pair[0] == clubs[0] && pair[1] == winners[0];
         if (i == 2) ok &= pair[0] == clubs[3] && pair[1] == clubs[4];
         if (i == 3) ok &= pair[0] == winners[1] && pair[1] == winners[2];
         if (i == 4) ok &= pair[0] == winners[3] && pair[1] == clubs[5];

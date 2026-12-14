@@ -34,36 +34,20 @@
 - Verificar en Copa nueva: usuario UEFA en la final, cinco cruces, sin tercer puesto,
   avance de día y segunda temporada.
 
-## Correcciones aplicadas (13/12, 17:35)
+## Revisión de Fusion (13/12)
 
-- **Tercer puesto**: la marca es el bit 28 de `rec+0x308` de la regulación
-  (`docs/research/research-findings.md`). `on_teams` lo quita en la regulación 1
-  en Modo Copa y lo registra como `third place removed (reg 1)`.
-- **Diagnóstico del kcup**: `fl26_swiss_ic_user_tick` ahora registra por qué no
-  crea los cruces (regulación 1 ausente o día fuera de 0..83).
+El registro de CupSelect muestra que se abre cid 1 como cid 36 y se toman
+55 slots del filtro. Es una vista previa anterior a ASSIGN. El calendario
+de cinco cruces no controla esas cajas. No hay evidencia de que el bit 28
+de +0x308 quite el tercer puesto; se retiraron las escrituras especulativas.
 
-El cuadro nativo (`tournament.bin`, "Tabla del torneo") muestra los seis clubes y
-las cajas de Final/Tercer puesto. Para que las cinco eliminatorias aparezcan hace
-falta que el kcup cree sus rondas al abrir la pantalla; el diagnóstico dirá si el
-tick se salta por el día o por la regulación.
+La lista conserva sus índices originales para no intercambiar confederaciones:
+CAF, OFC, AFC, CONMEBOL, CONCACAF y UEFA. Para nuevas ediciones la primera
+pareja es 2 contra 1, después 0 contra el ganador. El otro lado empieza en
+3 contra 4. Ambos ganadores juegan Challenger y el vencedor recibe a 5.
+Se valida una plaza por confederación y la presencia del usuario antes de
+pedir el calendario. No se reescribe la regulación al consultar una partida.
+No migrar cuadros en curso que ya enfrentaron a CAF y OFC.
 
-## Sorteo propio de Champions y Europa en Modo Copa (13/12, 17:46)
-
-`league_sort` (fl26cupmode.c) reordena una sola vez los 36 clubes de la fila nativa
-(1027/1029) que la pantalla ya lee, con Fisher-Yates y semilla de `GetTickCount`.
-La guarda es el hash del campo, así que mover el cursor no re-sortea. Solo cid 2 y 3;
-AFC (cid 8) sale antes por `acle_boxes` y no pasa por aquí. El tercer puesto también
-se quita al abrir la Tabla del torneo (`third place removed at the tournament table`).
-Verificado offline: test_cupmode completo, recurso AFC intacto (378BC8B0750E1EB7).
-## Siembra y cruces al abrir la Tabla (13/12, 18:20)
-
-`build_knockout` para la regulación 1 ya no depende de que la copa se haya
-inicializado en START: al abrir la Tabla del torneo lee los seis clubes de la
-regulación, aplica `ic_place` (UEFA -> plaza 5, final; CONMEBOL -> 3; CONCACAF ->
-4; AFC -> 2; CAF -> 0; OFC -> 1), los escribe de vuelta, borra el bit 28 (tercer
-puesto) y pide al kcup los cinco cruces. Sirve también para partidas cargadas.
-
-El panel sigue siendo el nativo `tournament.bin` (4 plazas visibles + Final +
-tercer puesto). Para reproducir el camino de la imagen hace falta un AP2 propio
-con cinco cruces; el texto de cada cruce lo pone el juego desde las rondas, no el
-recurso, así que el trabajo pendiente es el enlace de datos, no solo el dibujo.
+La maqueta de tools/fl27_festival.py permite comprobar los cruces antes
+de conectar el controlador nativo CompeKnockout. No reemplaza tournament.bin.

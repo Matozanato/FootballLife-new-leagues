@@ -640,7 +640,7 @@ for conf, slot in ((5, 0), (7, 1), (3, 2), (4, 3), (6, 4), (2, 5)):
 field = (ctypes.c_uint32 * 6)(*six)
 assert mod.fl26_cupmode_ic_place(field, 6, six[5], 0) == 5 and list(field) == six
 print(
-    "Intercontinental OK: CAF/OFC abren, AFC entra en la segunda fase, el Derby va a CONMEBOL/CONCACAF y UEFA a la final"
+    "Intercontinental OK: AFC/OFC abren, CAF entra en la segunda fase, el Derby va a CONMEBOL/CONCACAF y UEFA a la final"
 )
 assert assign_final() == (
     0xC002,
