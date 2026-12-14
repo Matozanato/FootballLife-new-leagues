@@ -241,6 +241,14 @@ affected: it keeps the same set. (Thanks magronegro_)
 
 ## New
 
+- **Group cups played once, with groups of three to seven, in the Master League.** A world file's
+  `ccup` line takes `legs=1` (with `gdays=`, as many days as the groups have matchdays): each group
+  is played once by the circle method, a club resting each day in an odd group, on those days.
+  Three groups send their winners and the best runner-up to the semi-finals (the best runner-up
+  meets a winner of another group). A team invited by name (`clubs=`) that no league of the season
+  holds -- a national team -- is now taken from the game's team table instead of leaving its cup
+  unplayed (`fl26_swiss_ccup_legs`). FL 2027 uses it for Asia's regional championships (EAFF, AFF,
+  SAFF, CAFA, WAFF, the Mekong and Shopee club cups, `tools/fl27_asia_regional.py`).
 - **Play the original game, or take only your world out, in one click.** Players asked how to
   play without the world or without the modules, and the old *safe mode* left Mod Studio's modules
   on when Mod Studio first saw a game that already had them. **Game → Play the original game (no

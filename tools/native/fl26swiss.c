@@ -516,12 +516,14 @@ static int acle_grid(void* ctx, const uint32_t* order, grid_fn allocate)
 static int acle_schedule(void* ctx, uint16_t reg);
 static int acgl_schedule(void* ctx, uint16_t reg);
 static void acgl_deal(const uint32_t* field, uint32_t grp[5][4]);
+static int once_schedule(void* ctx, uint16_t reg);
 
 char gen_handler(void* ctx, uint64_t reg, uint64_t flag)
 {
   if (ctx && g_acle && ((uint16_t)reg == 1039 || (uint16_t)reg == 2063))
     return (char)acle_schedule(ctx, (uint16_t)reg);
   if (ctx && acgl_schedule(ctx, (uint16_t)reg)) return 1;
+  if (ctx && once_schedule(ctx, (uint16_t)reg)) return 1;
   if (ctx && classic_grid(ctx, (uint16_t)reg, (grid_fn)(uintptr_t)(g_base + GRID_RVA))) return 1;
   g_stat[0]++;
   uint16_t id = (uint16_t)reg;
@@ -634,6 +636,7 @@ char group_handler(void* ctx)
   size_t nclubs = (clubs && clubs->b && clubs->e >= clubs->b) ? (size_t)(clubs->e - clubs->b) / 4 : 0;
   if (g_acle && nclubs == 16 && acle_schedule(ctx, 0)) return 1;
   if (nclubs == 4 && acgl_schedule(ctx, 0)) return 1;
+  if (nclubs >= 3 && nclubs <= 7 && once_schedule(ctx, 0)) return 1;
   if (nclubs < FL26_SWISS_MIN_CLUBS)
     return ((group_fn)(uintptr_t)g_tramp_group)(ctx);
   logf("fl26swiss: group builder asked for %u clubs -- passed on to the league-phase draw",
@@ -1455,6 +1458,20 @@ static uint32_t canon_club(uint32_t h)
     if ((v >> 14) == (h >> 14) && (v & 0x3fff) == (i & 0x3fff)) { got = v; hits++; }
   }
   return hits == 1 ? got : h;
+}
+/* A team no league of the season holds -- a national team invited to a regional cup (FL27, the
+ * EAFF, AFF, SAFF, CAFA and WAFF championships): its value is the one of its own record in the team
+ * array, the record whose row is its place there; 0 when there is none. */
+static uint32_t team_by_id(uint32_t id)
+{
+  uint32_t n;
+  unsigned char* a = id ? team_array(&n) : 0;
+  if (!a) return 0;
+  for (uint32_t i = 0; i < n; i++) {
+    uint32_t v = team_at(a, i);
+    if ((v >> 14) == id && (v & 0x3fff) == (i & 0x3fff)) return v;
+  }
+  return 0;
 }
 /* B312 (03.11., FL27 Europack, new career with Anderlecht, 4 of 4): the Champions League's second
  * qualifying round put Azerbaijan's champion in as 043982e5 -- team 4326 at row 741, the value the
@@ -5785,6 +5802,7 @@ typedef struct { uint16_t reg, ko, groups, n; uint16_t ereg[CCUP_MAX_ENTRY]; uin
                  uint16_t first[CCUP_MAX_ENTRY]; /* optional first-season winner fallbacks (Recopa) */
                  uint8_t adv, gnd;   /* the league play-off: advancers a group, own group days given */
                  uint16_t thirds;    /* best third-placed clubs that also go through, 0 none */
+                 uint8_t once;       /* legs=1: each group is played once, on its own group days */
                  uint16_t gdays[CCUP_MAX_DAYS]; /* gnd: the group matchdays */
                  uint16_t kolike;    /* the shipped cup whose calendar dates the knockout, 0 = none */
                  uint16_t src[2];    /* 0.2.5: a final of two cups -- their knockout regs, 0 = none */
@@ -6006,7 +6024,7 @@ static int ccup_register_rows(const uint16_t* v, int n, const car_config* car, i
     ccup_t* c = &g_ccup[g_nccup];
     c->reg = v[p]; c->ko = v[p + 1]; c->groups = v[p + 2]; unsigned ne = v[p + 3]; p += 4;
     c->n = 0; c->fill = c->national = c->nd = c->nc = 0; c->filled_year = -1; c->why_year = -1; c->like = 0; c->cal = 0;
-    c->adv = 0; c->gnd = 0; c->kolike = 0;
+    c->adv = 0; c->gnd = 0; c->kolike = 0; c->once = 0; c->thirds = 0;
     c->src[0] = c->src[1] = 0;
     memset(c->ealt, 0, sizeof c->ealt);
     memset(c->efrom, 0, sizeof c->efrom);
@@ -6198,6 +6216,36 @@ __declspec(dllexport) int fl26_swiss_ccup_thirds(const uint16_t* v, int n)
     c->thirds = nb;
     logf("fl26swiss: cup %u -- the two first of each group and its %u best third(s) go through (knockout of %u)",
          (unsigned)ko, (unsigned)nb, (unsigned)(2 * c->groups + nb));
+    got++;
+  }
+  return got;
+}
+
+/* legs=1 (FL27, the Asian regional cups): a group of 3 to 7 is played once, by the circle method,
+   one club resting each day in an odd group, on the cup's own group days -- as many as it has
+   matchdays. Called after fl26_swiss_ccup_gdays. */
+static int once_matchdays(unsigned per) { return (int)(per & 1 ? per : per - 1); }
+__declspec(dllexport) int fl26_swiss_ccup_legs(const uint16_t* v, int n)
+{
+  int got = 0;
+  for (int i = 0; v && i < n; i++) {
+    uint16_t ko = v[2 * i], legs = v[2 * i + 1];
+    ccup_t* c = 0;
+    for (int k = 0; k < g_nccup; k++) if (g_ccup[k].ko == ko) c = &g_ccup[k];
+    unsigned per = c && c->groups ? c->n / c->groups : 0;
+    if (!c || legs != 1 || per < 3 || per > 7) {
+      logf("fl26swiss: cup %u -- legs=%u for a cup that is not a group cup of 3 to 7 a group; left out",
+           (unsigned)ko, (unsigned)legs);
+      continue;
+    }
+    if (c->gnd < once_matchdays(per)) {
+      logf("fl26swiss: cup %u -- groups of %u played once need %d group day(s), it has %u; left out",
+           (unsigned)ko, per, once_matchdays(per), (unsigned)c->gnd);
+      continue;
+    }
+    c->once = 1;
+    logf("fl26swiss: cup %u -- groups of %u played once, %d matchday(s) on its own group days", (unsigned)ko, per,
+         once_matchdays(per));
     got++;
   }
   return got;
@@ -9233,11 +9281,12 @@ static int ccup_fill_one(int k, void* started)
     const char* how = ""; uint32_t club = 0;
     if (c->nc) {                                   /* invited by name */
       club = canon_club(full_club(c->clubs[i]));
+      if (!club) club = team_by_id(c->clubs[i]), how = " from the team table";
       if (club && !has_club(g_ccup_field[k], n, club)) {
         g_ccup_field[k][n++] = club; g_ccup_nf[k] = n;
-        logf("fl26swiss:   cup %u entry %2u: team %u -> %08x (invited)", (unsigned)c->reg, n, (unsigned)c->clubs[i], club);
+        logf("fl26swiss:   cup %u entry %2u: team %u -> %08x (invited%s)", (unsigned)c->reg, n, (unsigned)c->clubs[i], club, how);
       } else {
-        logf("fl26swiss:   cup %u entry: team %u is not in any league of this season", (unsigned)c->reg, (unsigned)c->clubs[i]);
+        logf("fl26swiss:   cup %u entry: team %u is not in any league of this season nor in the team table", (unsigned)c->reg, (unsigned)c->clubs[i]);
         gaps++;
       }
       continue;
@@ -9924,6 +9973,7 @@ static int ccup_progress_owner(uint16_t id, int* ko)
 static int ccup_round16(const unsigned char* const tables[6], uint32_t* out);
 static int acgl_round8(const unsigned char* const tables[5], uint32_t* out);
 static int world_round16(const unsigned char* const tables[8], uint32_t* out);
+static int ccup_semis3(const unsigned char* const tables[3], unsigned per, int mp, uint32_t* out);
 static int ccup_progress(int k, uint16_t r, void* started)
 {
   const ccup_t* c = &g_ccup[k];
@@ -9945,7 +9995,9 @@ static int ccup_progress(int k, uint16_t r, void* started)
       if (m > 0) played += m;
       if (u > 0) unplayed += u;
     }
-    if (played >= (c->reg == 33790 ? 6 : 12) * (int)c->groups && unplayed == 0) {
+    int per = c->groups ? (int)(c->n / c->groups) : 4;
+    int full = c->reg == 33790 ? 6 : c->once ? per * (per - 1) / 2 : per * (per - 1);
+    if (played >= full * (int)c->groups && unplayed == 0) {
       g_ccup_done[k] = all;
       logf("fl26swiss: cup %u -- all %d group match(es) are played on day %d although the progression named %02x; "
            "the groups are taken as over", (unsigned)c->reg, played, today(), seen);
@@ -10006,6 +10058,14 @@ static int ccup_progress(int k, uint16_t r, void* started)
     nk = acgl_round8(tables, buf);
     if (!nk) {
       logf("fl26swiss: cup %u -- five complete group tables required for the quarter-finals", (unsigned)c->reg);
+      return 0;
+    }
+  } else if (c->groups == 3 && !c->thirds) {
+    const unsigned char* tables[3];
+    for (int g = 0; g < 3; g++) tables[g] = ccup_group_table(c, g);
+    nk = ccup_semis3(tables, c->n / 3, (int)(c->n / 3 - 1) * (c->once ? 1 : 2), buf);
+    if (!nk) {
+      logf("fl26swiss: cup %u -- three complete group tables required for the semi-finals", (unsigned)c->reg);
       return 0;
     }
   } else if (c->thirds) {
@@ -10233,6 +10293,17 @@ static uint64_t ccup_dates(int k, int ko, uint16_t id, uint64_t reg, void* vec)
     int n = cq_ko_dates(cc, r, capacity);
     if (v->b) v->e = v->b + n * sizeof(date_t);
     if (!n) logf("fl26swiss: CONCACAF ERROR: cannot supply seven keyed knockout dates (capacity %u)", (unsigned)capacity);
+    return rv;
+  }
+  if (!ko && cc->once && cc->gnd) {
+    int md = once_matchdays(cc->n / cc->groups);
+    if (have < (size_t)md || (size_t)md > cc->gnd) {
+      logf("fl26swiss: cup reg %u -- %u borrowed record(s) for %d single-leg matchday(s); left as it is",
+           (unsigned)id, (unsigned)have, md);
+      return rv;
+    }
+    for (int j = 0; j < md; j++) { r[j].day = cc->gdays[j]; r[j].round = (uint32_t)j; r[j].kind = 2; }
+    v->e = v->b + (size_t)md * sizeof(date_t);
     return rv;
   }
   /* a league play-off's groups have their own days (gdays); the others keep six */
@@ -24721,6 +24792,100 @@ static int acgl_round8(const unsigned char* const tables[5], uint32_t* out)
                              first[3], runner[4], first[4], runner[3] };
   memcpy(out, ties, sizeof ties);
   return 8;
+}
+
+/* A row of a group table (tools/leaguetable.py): its points, goal difference and goals scored. */
+static void row_score(const unsigned char* r, int* pts, int* gd, int* gf)
+{
+  uint64_t v = 0;
+  for (int b = 0; b < 6; b++) v |= (uint64_t)r[9 + b] << (8 * b);
+  int f = (int)(((v >> 24) & 63) | (((v >> 30) & 63) << 6)), a = (int)(((v >> 36) & 63) | (((v >> 42) & 63) << 6));
+  *pts = r[8]; *gd = f - a; *gf = f;
+}
+/* Three groups (WAFF U-23, ASEAN U-23): the three winners and the best runner-up play the
+   semi-finals, the best runner-up against a winner of another group. The game's tables are in
+   order and every club has played mp matches; the runners-up are compared by points, goal difference, goals (the lower group on a tie). */
+static int ccup_semis3(const unsigned char* const tables[3], unsigned per, int mp, uint32_t* out)
+{
+  uint32_t first[3], second[3], seen[24];
+  int best = -1, bp = 0, bd = 0, bf = 0;
+  if (per < 2 || per > 8) return 0;
+  for (int g = 0; g < 3; g++) {
+    const unsigned char* t = tables[g];
+    if (!t || *(const uint32_t*)(t + 0x3c0) != per) return 0;
+    for (unsigned k = 0; k < per; k++) {
+      uint32_t club = *(const uint32_t*)(t + 20 * k);
+      if (!mp || t[20 * k + 0x0f] != mp || !(club >> 14) || (club >> 14) == 0x3ffff || has_club(seen, per * g + k, club))
+        return 0;
+      seen[per * g + k] = club;
+    }
+    first[g] = *(const uint32_t*)t;
+    second[g] = *(const uint32_t*)(t + 20);
+    int p, d, f;
+    row_score(t + 20, &p, &d, &f);
+    if (best < 0 || p > bp || (p == bp && (d > bd || (d == bd && f > bf)))) { best = g; bp = p; bd = d; bf = f; }
+  }
+  int rival = best ? 0 : 1, a = -1, b = -1;
+  for (int g = 0; g < 3; g++)
+    if (g != rival) { if (a < 0) a = g; else b = g; }
+  out[0] = first[rival]; out[1] = second[best]; out[2] = first[a]; out[3] = first[b];
+  return 4;
+}
+
+/* the pairs of a single round robin of n (3..8) by the circle method, a resting club's pair left
+   out: md, home, away for each; answers how many */
+static int once_pairs(int n, int* out)
+{
+  int m = n + (n & 1), rr[8 * 7], k = 0;
+  if (n < 3 || n > 8) return 0;
+  classic_rr_pairs(m, rr);
+  for (int r = 0; r < m - 1; r++)
+    for (int i = 0; i < m / 2; i++) {
+      int h = rr[2 * (r * (m / 2) + i)], a = rr[2 * (r * (m / 2) + i) + 1];
+      if (h >= n || a >= n) continue;
+      out[3 * k] = r; out[3 * k + 1] = h; out[3 * k + 2] = a; k++;
+    }
+  return k;
+}
+/* A group of a legs=1 cup is played once. reg 0: the group builder, which only has the clubs. */
+static int once_schedule(void* ctx, uint16_t reg)
+{
+  vec_t* cl = (vec_t*)((unsigned char*)ctx + OFF_CLUBS);
+  if (!cl->b || cl->e <= cl->b) return 0;
+  unsigned n = (unsigned)((cl->e - cl->b) / sizeof(uint32_t));
+  const uint32_t* clubs = (const uint32_t*)cl->b;
+  int found = 0;
+  for (int i = 0; i < g_nccup && !found; i++) {
+    const ccup_t* c = &g_ccup[i];
+    if (!c->once || c->n != n * c->groups) continue;
+    for (int g = 0; g < c->groups && !found; g++) {
+      uint16_t rep = ccup_rep(c, g);
+      if (reg) { found = reg == rep; continue; }
+      unsigned char* r = get_rec(rep);
+      if (!r || rec_count(r) != n) continue;
+      unsigned same = 0;
+      for (unsigned a = 0; a < n; a++)
+        for (unsigned b = 0; b < n; b++) same += (rec_clubs(r)[a] >> 14) == (clubs[b] >> 14);
+      found = same == n;
+    }
+  }
+  if (!found) return 0;
+  int pairs[3 * 28], np = once_pairs((int)n, pairs);
+  if (!np) return 0;
+  *(uint32_t*)((unsigned char*)ctx + OFF_LEGS) = 1;
+  ((grid_fn)(uintptr_t)(g_base + GRID_RVA))(ctx);
+  for (int k = 0; k < np; k++) {
+    cell_t* h = cell_at(ctx, 0, (uint32_t)pairs[3 * k + 1], (uint32_t)pairs[3 * k + 2]);
+    cell_t* a = cell_at(ctx, 0, (uint32_t)pairs[3 * k + 2], (uint32_t)pairs[3 * k + 1]);
+    if (!h || !a) return 0;
+    h->md = a->md = (uint32_t)pairs[3 * k];
+    h->side = 0;
+    a->side = 1;
+  }
+  *(uint32_t*)((unsigned char*)ctx + OFF_MATCHDAYS) = (uint32_t)once_matchdays(n);
+  logf("fl26swiss: reg %u -- a group of %u played once: %d matches, %d matchdays", (unsigned)reg, n, np,
+       once_matchdays(n));
+  return 1;
 }
 
 /* The Challenge League's twelve western entries (by pots) go to A-C and its eight eastern ones to D-E. */

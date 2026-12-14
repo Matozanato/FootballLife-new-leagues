@@ -446,6 +446,7 @@ local function read_world(ctx)
       if #gdays > 0 then c.gdays = gdays end
       c.adv = tonumber(body:match("%sadv=(%d+)") or "")
       c.thirds = tonumber(body:match("%sthirds=(%d+)") or "")
+      c.legs = tonumber(body:match("%slegs=(%d+)") or "")
       c.kolike = tonumber(body:match("%skolike=(%d+)") or "")
       -- src=<ko1>,<ko2>: a final of two cups (0.2.5): its field is the two champions, or none when
       -- they are the same club (the title is theirs and the match is not played)
@@ -1254,11 +1255,12 @@ function m.init(ctx)
           -- the league play-off (0.2.5): its own group days, its advancers and the shipped cup
           -- whose calendar dates its knockout. The three setters name their cup by the knockout id,
           -- so they are called after fl26_swiss_ccup, like the options above.
-          local gd, gadv, gkl, gthird = {}, {}, {}, {}
+          local gd, gadv, gkl, gthird, glegs = {}, {}, {}, {}, {}
           for _, c in ipairs(ccups) do
             if c.gdays then gd[#gd + 1] = c end
             if c.adv then gadv[#gadv + 1] = c end
             if c.thirds then gthird[#gthird + 1] = c end
+            if c.legs then glegs[#glegs + 1] = c end
             if c.kolike then gkl[#gkl + 1] = c end
           end
           if #gd > 0 then
@@ -1297,6 +1299,17 @@ function m.init(ctx)
               for i, c in ipairs(gthird) do tbuf[2 * i - 2], tbuf[2 * i - 1] = c[2], c.thirds end
               local m = tonumber(ffi.cast("fl26_swiss_access_t", pt)(tbuf, #gthird))
               log(string.format("fl26swiss: world file -- %d cup(s) with best thirds, %d matched", #gthird, m))
+            end
+          end
+          if #glegs > 0 then
+            local pl = ffi.C.GetProcAddress(h, "fl26_swiss_ccup_legs")
+            if pl == nil then
+              log("fl26swiss: this fl26swiss.dll has no single-leg groups (fl26_swiss_ccup_legs); those cups play home and away")
+            else
+              local lbuf = ffi.new("uint16_t[?]", 2 * #glegs)
+              for i, c in ipairs(glegs) do lbuf[2 * i - 2], lbuf[2 * i - 1] = c[2], c.legs end
+              local m = tonumber(ffi.cast("fl26_swiss_access_t", pl)(lbuf, #glegs))
+              log(string.format("fl26swiss: world file -- %d cup(s) with single-leg groups, %d matched", #glegs, m))
             end
           end
           if #gkl > 0 then

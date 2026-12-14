@@ -586,6 +586,52 @@ int main(void)
       expect(ok && pairs == 6 && home[0] && home[1] && home[2] && home[3],
              "challenge group: one round, everyone meets once and plays at home");
     }
+    for (int n = 3; n <= 8; n++) {
+      int pairs[3 * 28], np = once_pairs(n, pairs), ok = np == n * (n - 1) / 2;
+      unsigned met[8] = {0}, day[8] = {0};
+      int md = n & 1 ? n : n - 1;
+      for (int k = 0; ok && k < np; k++) {
+        int d = pairs[3 * k], h = pairs[3 * k + 1], a = pairs[3 * k + 2];
+        ok = d >= 0 && d < md && h != a && h < n && a < n && !(met[h] & (1u << a)) && !(day[d] & ((1u << h) | (1u << a)));
+        met[h] |= 1u << a; met[a] |= 1u << h; day[d] |= (1u << h) | (1u << a);
+      }
+      for (int c = 0; ok && c < n; c++) ok = met[c] == (((1u << n) - 1) & ~(1u << c));
+      char what[80];
+      snprintf(what, sizeof what, "legs=1: a group of %d meets once in %d matchdays", n, md);
+      expect(ok, what);
+    }
+    for (int per = 3; per <= 4; per++)
+      for (int best = 0; best < 3; best++) {
+        static unsigned char t3[3][0x400];
+        const unsigned char* three[3];
+        for (int g = 0; g < 3; g++) {
+          memset(t3[g], 0, sizeof t3[g]);
+          for (int k = 0; k < per; k++) row(t3[g], k, 10 * g + k + 1, 9 - 3 * k, 4 - k, 2, per - 1);
+          if (g == best) row(t3[g], 1, 10 * g + 2, 6, 5, 2, per - 1);
+          *(uint32_t*)(t3[g] + 0x3c0) = (uint32_t)per;
+          three[g] = t3[g];
+        }
+        uint32_t out[4];
+        int ok = ccup_semis3(three, (unsigned)per, per - 1, out) == 4 && out[1] == CLUB(10 * best + 2)
+                 && (out[0] >> 14) / 10 != (unsigned)best;
+        unsigned firsts = 0;
+        for (int j = 0; j < 4; j++) if (j != 1) firsts |= 1u << ((out[j] >> 14) / 10);
+        char what[80];
+        snprintf(what, sizeof what, "three groups of %d: winners and the best runner-up (%c) in the semi-finals", per, 'A' + best);
+        expect(ok && firsts == 7, what);
+      }
+    {
+      static unsigned char t3[3][0x400];
+      const unsigned char* three[3];
+      for (int g = 0; g < 3; g++) {
+        memset(t3[g], 0, sizeof t3[g]);
+        for (int k = 0; k < 3; k++) row(t3[g], k, 10 * g + k + 1, 6 - 3 * k, 3, 2, g == 2 ? 1 : 2);
+        *(uint32_t*)(t3[g] + 0x3c0) = 3;
+        three[g] = t3[g];
+      }
+      uint32_t out[4];
+      expect(!ccup_semis3(three, 3, 2, out), "three groups: a group under way sends nobody");
+    }
     {
       uint16_t high[6 + 4] = { 2277, 0, 36, 40, 40, 4, 67, 1, 67, 4 };
       high[4] = 40;
