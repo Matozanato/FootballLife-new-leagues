@@ -514,11 +514,14 @@ static int acle_grid(void* ctx, const uint32_t* order, grid_fn allocate)
 }
 
 static int acle_schedule(void* ctx, uint16_t reg);
+static int acgl_schedule(void* ctx, uint16_t reg);
+static void acgl_deal(const uint32_t* field, uint32_t grp[5][4]);
 
 char gen_handler(void* ctx, uint64_t reg, uint64_t flag)
 {
   if (ctx && g_acle && ((uint16_t)reg == 1039 || (uint16_t)reg == 2063))
     return (char)acle_schedule(ctx, (uint16_t)reg);
+  if (ctx && acgl_schedule(ctx, (uint16_t)reg)) return 1;
   if (ctx && classic_grid(ctx, (uint16_t)reg, (grid_fn)(uintptr_t)(g_base + GRID_RVA))) return 1;
   g_stat[0]++;
   uint16_t id = (uint16_t)reg;
@@ -630,6 +633,7 @@ char group_handler(void* ctx)
   vec_t* clubs = ctx ? (vec_t*)((unsigned char*)ctx + OFF_CLUBS) : 0;
   size_t nclubs = (clubs && clubs->b && clubs->e >= clubs->b) ? (size_t)(clubs->e - clubs->b) / 4 : 0;
   if (g_acle && nclubs == 16 && acle_schedule(ctx, 0)) return 1;
+  if (nclubs == 4 && acgl_schedule(ctx, 0)) return 1;
   if (nclubs < FL26_SWISS_MIN_CLUBS)
     return ((group_fn)(uintptr_t)g_tramp_group)(ctx);
   logf("fl26swiss: group builder asked for %u clubs -- passed on to the league-phase draw",
@@ -9496,6 +9500,15 @@ field_ready:
     } else
       logf("fl26swiss: cup %u -- %u entries do not deal into %u group(s); left as drawn", (unsigned)c->reg,
            n, (unsigned)c->groups);
+  }
+  if (c->groups == 5 && n == 20) {
+    uint32_t grp[5][4];
+    acgl_deal(g_ccup_field[k], grp);
+    for (int g = 0; g < 5; g++) {
+      u32vec gv = { grp[g], grp[g] + 4, grp[g] + 4 };
+      ((setcl_fn)(uintptr_t)(g_base + SETCL_RVA))(ccup_rep(c, g), &gv, 1);
+      run_flush();
+    }
   }
   char line[96]; int p = 0;
   uint16_t reps[CCUP_MAX_GROUPS];
@@ -24707,6 +24720,61 @@ static int acgl_round8(const unsigned char* const tables[5], uint32_t* out)
                              first[3], runner[4], first[4], runner[3] };
   memcpy(out, ties, sizeof ties);
   return 8;
+}
+
+/* The Challenge League's twelve western entries (by pots) go to A-C and its eight eastern ones to D-E. */
+static void acgl_deal(const uint32_t* field, uint32_t grp[5][4])
+{
+  for (int k = 0; k < 4; k++) {
+    for (int g = 0; g < 3; g++) grp[g][k] = field[3 * k + g];
+    for (int g = 0; g < 2; g++) grp[3 + g][k] = field[12 + 2 * k + g];
+  }
+}
+
+/* single round robin of four: day, game -> home, away */
+static void acgl_pair(unsigned day, unsigned game, unsigned* home, unsigned* away)
+{
+  static const unsigned char t[3][2][2] = { { {0,3}, {1,2} }, { {2,0}, {3,1} }, { {0,1}, {2,3} } };
+  *home = t[day][game][0];
+  *away = t[day][game][1];
+}
+
+/* A group of a five-group cup is played once. reg 0: the group builder, which only has the clubs. */
+static int acgl_schedule(void* ctx, uint16_t reg)
+{
+  vec_t* cl = (vec_t*)((unsigned char*)ctx + OFF_CLUBS);
+  if (!cl->b || cl->e - cl->b != 4 * sizeof(uint32_t)) return 0;
+  const uint32_t* clubs = (const uint32_t*)cl->b;
+  int found = 0;
+  for (int i = 0; i < g_nccup && !found; i++) {
+    const ccup_t* c = &g_ccup[i];
+    if (c->groups != 5) continue;
+    for (int g = 0; g < 5 && !found; g++) {
+      uint16_t rep = ccup_rep(c, g);
+      if (reg) { found = reg == rep; continue; }
+      unsigned char* r = get_rec(rep);
+      if (!r || rec_count(r) != 4) continue;
+      int same = 0;
+      for (int a = 0; a < 4; a++)
+        for (int b = 0; b < 4; b++) same += (rec_clubs(r)[a] >> 14) == (clubs[b] >> 14);
+      found = same == 4;
+    }
+  }
+  if (!found) return 0;
+  *(uint32_t*)((unsigned char*)ctx + OFF_LEGS) = 1;
+  ((grid_fn)(uintptr_t)(g_base + GRID_RVA))(ctx);
+  for (unsigned day = 0; day < 3; day++)
+    for (unsigned game = 0; game < 2; game++) {
+      unsigned home, away;
+      acgl_pair(day, game, &home, &away);
+      cell_t* h = cell_at(ctx, 0, home, away), *a = cell_at(ctx, 0, away, home);
+      if (!h || !a) return 0;
+      h->md = a->md = day;
+      h->side = 0;
+      a->side = 1;
+    }
+  *(uint32_t*)((unsigned char*)ctx + OFF_MATCHDAYS) = 3;
+  return 1;
 }
 
 /* Looked at once a day from the day loop and before every teardown (teardown_pre): when the

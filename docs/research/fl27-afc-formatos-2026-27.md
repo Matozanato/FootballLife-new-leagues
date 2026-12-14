@@ -25,12 +25,18 @@ antes de cargar altas.
   C Al-Qadsia, Fortis, Goa, Regar-TadAZ · D Borneo, Tainan City, Yangon United, One Taguig (retirado) ·
   E Manila Digger, Shan United, Kasuka, Hang Yuan.
 
-## Challenge: estado
+## Challenge: preparada, sin instalar
 
-Hecho: `acgl_round8` (fl26swiss.c) da los cuartos cuando la copa de grupos tiene 5 grupos:
-tres primeros del Oeste y su mejor segundo; primeros y segundos del Este; sin cruzar
-regiones. Queda inerte hasta cambiar los datos.
+`python tools/fl27_afc_challenge.py JUEGO SALIDA` deja en SALIDA la base (2292 con 20
+clubes y 5 grupos, 2293 con 8), los dos fl26world.txt y fl26cupmode.txt. Van con las DLL
+(`acgl_*`: vuelta única y, en LM, 12 del Oeste a A-C y 8 del Este a D-E). Copia en
+`D:\FL27-work\afc-20261214`. En Modo Copa sortea el juego, sin separar zonas.
+Solo vale para carreras nuevas. Sin ver en partida: sorteo de 5 grupos, calendario y cuartos.
 
-Falta: regulación de grupos a 20 clubes y eliminatoria a 8, `groups=5` y a una vuelta en
-fl26world.txt y fl26cupmode.txt, pantalla del sorteo de 5 grupos, y comprobar que las semis
-respetan el orden de los cuartos.
+## Previas: bloqueadas
+
+`lpre` exige regulación menor de 1024 y en este mundo ningún id bajo tiene libres los
+de sus cruces. El registro muestra las 7 previas ya escritas como rechazadas
+("7 pre-round(s), 0 taken"), incluidas las de CONMEBOL. Hace falta ampliar el motor
+(`lpre_of`, `lpre_register`) a ids altos; toca también Libertadores y Sudamericana.
+La Elite arma su campo al empezar la temporada: su previa necesita además rehacerlo.

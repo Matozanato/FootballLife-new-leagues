@@ -556,6 +556,36 @@ int main(void)
       expect(ok && out[4] == CLUB(13) && out[5] == CLUB(18) && out[6] == CLUB(17) && out[7] == CLUB(14),
              "challenge quarter-finals: best western runner-up, regions apart");
     }
+    {
+      uint32_t field[20], grp[5][4];
+      for (int i = 0; i < 20; i++) field[i] = CLUB(i + 1);
+      acgl_deal(field, grp);
+      unsigned seen = 0;
+      int ok = 1;
+      for (int g = 0; g < 5; g++) for (int k = 0; k < 4; k++) {
+        int id = (int)(grp[g][k] >> 14) - 1;
+        ok &= (g < 3) == (id < 12);
+        seen |= 1u << id;
+      }
+      expect(ok && seen == 0xfffffu, "challenge deal: twelve western clubs in A-C, eight eastern in D-E");
+      unsigned met = 0, home[4] = {0};
+      ok = 1;
+      for (unsigned day = 0; day < 3; day++) {
+        unsigned today_mask = 0;
+        for (unsigned game = 0; game < 2; game++) {
+          unsigned h, a;
+          acgl_pair(day, game, &h, &a);
+          today_mask |= (1u << h) | (1u << a);
+          met |= 1u << (h < a ? 4 * h + a : 4 * a + h);
+          home[h]++;
+        }
+        ok &= today_mask == 15;
+      }
+      int pairs = 0;
+      for (unsigned m = met; m; m &= m - 1) pairs++;
+      expect(ok && pairs == 6 && home[0] && home[1] && home[2] && home[3],
+             "challenge group: one round, everyone meets once and plays at home");
+    }
     g_nccup = 2;
     for (int i = 0; i < 2; i++) {
       g_ccup[i].reg = i ? 44 : 33800;
