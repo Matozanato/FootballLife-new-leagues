@@ -779,6 +779,30 @@ def elite_preview(user, festival=False, domestic=None):
         (tmp / "fl27u15.txt").write_text(
             "".join(f"{i} Team {i}\n" for i in range(82000, 82189)), encoding="ascii"
         )
+        widget = ctypes.create_string_buffer(0x110)
+        hidden = []
+        headers = []
+
+        @ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_char_p)
+        def panel(_, name):
+            if name.startswith(b"p_team_") or name == b"groupName":
+                return ctypes.addressof(widget)
+
+        @ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_int, ctypes.c_int)
+        def visible(ptr, flag, mode):
+            if ptr <= 4 and not flag:
+                hidden.append(ptr)
+
+        @ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p, U, U)
+        def title(_, text, *args):
+            headers.append(ctypes.string_at(text).decode())
+
+        vt = (ctypes.c_uint64 * 2)(0, ctypes.cast(panel, ctypes.c_void_p).value)
+        struct.pack_into("<Q", widget, 0x98, ctypes.addressof(vt))
+        put(0xE3DC90, b"\x48\xb8" + struct.pack("<Q", ctypes.addressof(widget)) + b"\xc3")
+        put(0xE5A790, bytes.fromhex("8d4201c3"))
+        for addr, callback in ((0xE4C240, visible), (0xE48BF0, title)):
+            put(addr, b"\x48\xb8" + struct.pack("<Q", ctypes.cast(callback, ctypes.c_void_p).value) + b"\xff\xe0")
         original = screen.raw
         for page_index in range(8):
             if page_index:
@@ -791,7 +815,18 @@ def elite_preview(user, festival=False, domestic=None):
         assert [team >> 14 for team, _, m in rendered if m == 0] == [user >> 14]
         assert sizes.count(3) == 61 and sizes.count(2) == 3
         assert all(name == f"Team {team >> 14}".encode() for team, name, _ in rendered)
-        return [team >> 14 for team, _, _ in rendered]
+        assert hidden.count(4) == 64 and hidden.count(3) == 3
+        assert len(headers) == 64
+        for j in range(64):
+            if j%8 < 4:
+                assert headers[j].split()[1] == headers[j+4].split()[0]
+        before = [team >> 14 for team, _, _ in rendered]
+        again = ctypes.CFUNCTYPE(None, ctypes.c_void_p)(call_target(0xB30A04))
+        again(screen)
+        assert headers[64:72] == headers[48:56]
+        assert turn(screen, -1) and headers[72:80] == headers[56:64]
+        put(0xE3DC90, b"\\x31\\xc0\\xc3")
+        return before
     redraw(ctypes.addressof(screen))
     assert sizes == [4] * 8
     sizes.clear()

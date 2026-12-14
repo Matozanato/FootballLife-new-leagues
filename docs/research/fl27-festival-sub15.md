@@ -67,3 +67,14 @@ La página ya no depende de cambios en los clubes de la pantalla genérica.
 L/R del teclado o LB/RB de XInput recorren las ocho páginas en ambos sentidos
 sin reasignar equipos. El título indica grupo, mitad y página. El último registro
 anterior al cambio mostró la página 8/8 con 24 consultas de equipos.
+
+### Revisión con captura de 8/8 (13/12)
+
+La primera vista mostraba AC y AD partidos en horizontal y mandos sin equipo.
+Ahora cada columna lleva el mismo grupo arriba y abajo; draw_rows limita las
+filas visibles a las que se dibujan (67 vacías en las ocho páginas). Se consulta
+el adaptador XInput 1.3 del juego antes del de Windows, los cuatro puertos y
+dos callbacks de pantalla. Entradas: L/R, izquierda/derecha, RePág/AvPág,
+LB/RB, gatillos o cruceta. En Sub-15 repetir sorteo avanza sin alterar clubes.
+Diagnóstico: draw input ... frame=60, direction y rendered; la mera instalación
+de los punteros no prueba que se haya recibido un botón.

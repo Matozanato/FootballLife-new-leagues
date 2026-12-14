@@ -2884,8 +2884,9 @@ static void title_boxes(unsigned char* screen, int boxes, int clubs)
     }
     if (domestic.render) snprintf(text.buf,sizeof text.buf,"%s",domestic.title[k]);
     if (u15_render) {
-      int j=u15_first+k/2;
-      snprintf(text.buf,sizeof text.buf,"%s%c %d/2 L/R %d/8",j<26?"":"A",'A'+j%26,1+k%2,1+u15_first/4);
+      int j=u15_first+k%4;
+      if (k<4) snprintf(text.buf,sizeof text.buf,"Grupo %s%c  %d/8",j<26?"":"A",'A'+j%26,1+u15_first/4);
+      else snprintf(text.buf,sizeof text.buf,"%s%c  4-%d   L/R",j<26?"":"A",'A'+j%26,j==8 || j==21 || j==26?5:6);
     }
     text.size = strlen(text.buf);
     ((text_t)(g_base + SETTEXT_FN))(title, &text, 0, 0);
@@ -2910,6 +2911,26 @@ static int elite_view(unsigned char* screen, view_t** zones)
 
 static unsigned char u15_records[189][0x690];
 static uint32_t u15_handles[189];
+
+static void draw_rows(unsigned char* screen,const view_t* views,int n)
+{
+  typedef void* (*row_fn)(void*,int);
+  typedef void (*visible_fn)(void*,char,int);
+  void* root=((root_t)(g_base+ROOT_FN))(screen);
+  if (!root) return;
+  for (int k=0;k<8;k++) {
+    char name[16];
+    snprintf(name,sizeof name,"p_team_%d",k);
+    void* box=child_of(root,name);
+    if (!box) continue;
+    int count=k<n?(int)(views[k].e-views[k].b):0;
+    ((visible_fn)(g_base+0xe4c240))(box,count>0,2);
+    for (int i=0;i<4;i++) {
+      void* row=((row_fn)(g_base+0xe5a790))(box,i);
+      if (row) ((visible_fn)(g_base+0xe4c240))(row,i<count,2);
+    }
+  }
+}
 
 static int u15_preview(unsigned char* screen)
 {
@@ -2960,12 +2981,12 @@ static int u15_preview(unsigned char* screen)
   view_t views[8]={0};
   uint16_t ids[8];
   for (int k=0;k<8;k++) {
-    int g=order[u15_first+k/2];
+    int g=order[u15_first+k%4];
     int start=g<29?6*g:174+5*(g-29);
     ids[k]=k?(uint16_t)(0xff00+k):original->b[0];
     views[k].id=ids[k];
-    views[k].b=u15_handles+start+3*(k%2);
-    views[k].cap=views[k].e=views[k].b+((g>=29 && k%2)?2:3);
+    views[k].b=u15_handles+start+3*(k/4);
+    views[k].cap=views[k].e=views[k].b+((g>=29 && k>=4)?2:3);
   }
   page_t page={ids,ids+8,ids+8};
   span_t keep=*groups,old=*pages;
@@ -2974,6 +2995,7 @@ static int u15_preview(unsigned char* screen)
   *(uint32_t*)(screen+0xe8)=0;
   u15_render=1;
   ((screen_t)(g_base+DRAW_FN))(screen);
+  draw_rows(screen,views,8);
   title_boxes(screen,8,189);
   logf_("U15: page %d/8, %d team lookups, user %u",1+u15_first/4,u15_render-1,user>>14);
   u15_render=0;
@@ -3029,6 +3051,7 @@ static int domestic_preview(unsigned char* screen)
   *(uint32_t*)(screen+0xe8)=0;
   domestic.render=1;
   ((screen_t)(g_base+DRAW_FN))(screen);
+  draw_rows(screen,views,boxes);
   title_boxes(screen,boxes,domestic.n);
   logf_("draw plan: reg %d page %d/%d rows=%d",reg,page+1,domestic.pages,domestic.render-1);
   domestic.render=0;
@@ -3050,49 +3073,89 @@ __declspec(dllexport) int fl26_cupmode_draw_turn(unsigned char* screen,int step)
   return domestic_preview(screen);
 }
 
-static int draw_update(unsigned char* screen)
+static int draw_keys(void)
 {
-  int state=((screeni_t)(g_base+0xb317e0))(screen);
-  int cid=*(int*)(screen+0xc4);
-  if (state || (cid!=3172 && !domestic_reg(cid)) || *(void**)(screen+0xd0) || !cup_mode()) return state;
   typedef SHORT (WINAPI *key_fn)(int);
   typedef DWORD (WINAPI *pad_fn)(DWORD,void*);
   static key_fn key;
   static pad_fn pad;
-  static int checked,prev;
+  static int checked;
+  static unsigned connected;
+  static ULONGLONG rescan;
   if (!checked) {
     checked=1;
     HMODULE u=GetModuleHandleA("user32.dll");
     if (u) key=(key_fn)(void*)GetProcAddress(u,"GetAsyncKeyState");
-    const char* names[]={"xinput1_4.dll","xinput1_3.dll","xinput9_1_0.dll"};
+    const char* names[]={"xinput1_3.dll","xinput1_4.dll","xinput9_1_0.dll"};
     for (int i=0;i<3 && !pad;i++) {
       HMODULE h=GetModuleHandleA(names[i]);
       if (h) pad=(pad_fn)(void*)GetProcAddress(h,"XInputGetState");
     }
-    logf_("draw controls: cid=%d keyboard=%d pad=%d",cid,key!=NULL,pad!=NULL);
+    logf_("draw input: keyboard=%d xinput=%d",key!=NULL,pad!=NULL);
   }
-  int keys=key?((key('L')&0x8000)?1:0)|((key('R')&0x8000)?2:0):0;
-  uint32_t data[4]={0};
-  if (pad && !pad(0,data)) keys|=(data[1]>>8)&3;
+  int keys=0;
+  if (key) {
+    if ((key('L')|key(VK_PRIOR)|key(VK_LEFT))&0x8000) keys|=1;
+    if ((key('R')|key(VK_NEXT)|key(VK_RIGHT))&0x8000) keys|=2;
+  }
+  ULONGLONG now=GetTickCount64();
+  int scan=now>=rescan;
+  if (scan) rescan=now+3000;
+  unsigned before=connected;
+  for (unsigned i=0;pad && i<4;i++) {
+    if (!scan && !(connected&(1u<<i))) continue;
+    uint32_t data[4]={0};
+    if (pad(i,data)) { connected&=~(1u<<i); continue; }
+    connected|=1u<<i;
+    if ((data[1]&0x104) || ((data[1]>>16)&255)>160) keys|=1;
+    if ((data[1]&0x208) || (data[1]>>24)>160) keys|=2;
+  }
+  if (before!=connected) logf_("draw input: connected pads mask=%u",connected);
+  return keys;
+}
+
+static void draw_poll(unsigned char* screen,int source)
+{
+  static int prev, seen[2];
+  int cid=*(int*)(screen+0xc4);
+  if ((cid!=3172 && !domestic_reg(cid)) || screen[0xc8] || !cup_mode()) return;
+  if (!seen[source] || seen[source]==60) logf_("draw input: cid=%d source=%d frame=%d",cid,source,seen[source]);
+  if (seen[source]<61) seen[source]++;
+  int keys=draw_keys();
   int edge=keys&~prev;
   prev=keys;
-  if (edge==1 || edge==2) fl26_cupmode_draw_turn(screen,edge==1?-1:1);
+  if (edge==1 || edge==2) {
+    int ok=fl26_cupmode_draw_turn(screen,edge==1?-1:1);
+    logf_("draw input: cid=%d direction=%d rendered=%d",cid,edge,ok);
+  }
+}
+
+static int draw_update(unsigned char* screen)
+{
+  int state=((screeni_t)(g_base+0xb317e0))(screen);
+  if (!state) draw_poll(screen,0);
   return state;
+}
+
+static void draw_frame(unsigned char* screen)
+{
+  ((screen_t)(g_base+0xb2ee30))(screen);
+  draw_poll(screen,1);
 }
 
 static void draw_controls(void)
 {
   static const uint32_t slots[]={0x269a688,0x2722760,0x27229f0,0x2729948};
   int count=0;
-  for (int i=0;i<4;i++) {
-    uintptr_t* slot=(uintptr_t*)(g_base+slots[i]);
+  for (int i=0;i<4;i++) for (int j=0;j<2;j++) {
+    uintptr_t* slot=(uintptr_t*)(g_base+slots[i]-(j?0x18:0));
     DWORD old;
-    if (*slot!=g_base+0xb317e0 || !VirtualProtect(slot,8,PAGE_READWRITE,&old)) continue;
-    *slot=(uintptr_t)draw_update;
+    if (*slot!=g_base+(j?0xb2ee30:0xb317e0) || !VirtualProtect(slot,8,PAGE_READWRITE,&old)) continue;
+    *slot=j?(uintptr_t)draw_frame:(uintptr_t)draw_update;
     VirtualProtect(slot,8,old,&old);
     count++;
   }
-  logf_("draw controls: L/R on %d/4 group screens",count);
+  logf_("draw controls: %d/8 frame and update slots",count);
 }
 
 static unsigned char* acle_draw_record(void* block, uint32_t handle)
@@ -3202,6 +3265,7 @@ static void league_sort(unsigned char* screen, view_t* g, int cid)
 static void league_redraw(unsigned char* screen);
 static void draw_again(unsigned char* screen)
 {
+  if (*(int*)(screen+0xc4)==3172 && fl26_cupmode_draw_turn(screen,1)) return;
   if (domestic_reg(*(int*)(screen+0xc4)) && cup_mode()) {
     domestic.reg=0;
     if (domestic_preview(screen)) return;
