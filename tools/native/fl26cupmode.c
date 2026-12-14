@@ -2167,11 +2167,13 @@ __declspec(dllexport) int fl26_cupmode_acle_layout(void)
 {
   if (g_draw_cid==3172) return 3172;
   if (g_draw_cid==3173) return 3173;
+  if (g_draw_cid==3174) return 3174;
   return g_draw_cid == 8 ? 1 : g_draw_cid == 36 ? 36 : 0;
 }
 
 static unsigned __stdcall type_cid(unsigned cid)
 {
+  if (cid == 1) { g_draw_cid=3174; g_current_reg=1; return 5; }
   g_draw_cid = !cup_mode() ? 0 : cid == 3172 ? 3172 : domestic_reg(cid) ? 3173 : cid == 8 ? 8 : (cid == 2 || cid == 3 || cid == 174) ? 36 : 0;
   static unsigned said;
   for (int i = 0; i < g_ncups; i++) {
@@ -2862,6 +2864,10 @@ static int league_panel(unsigned char* screen)
 }
 
 static int u15_render, u15_first;
+static int ic_render;
+static char ic_title[5][24];
+static unsigned char ic_records[4][0x690];
+
 static void title_boxes(unsigned char* screen, int boxes, int clubs)
 {
   void* root = ((root_t)(g_base + ROOT_FN))(screen);
@@ -2891,6 +2897,7 @@ static void title_boxes(unsigned char* screen, int boxes, int clubs)
       }
     }
     if (domestic.render) snprintf(text.buf,sizeof text.buf,"%s",domestic.title[k]);
+    if (ic_render) snprintf(text.buf,sizeof text.buf,"%s",ic_title[k]);
     if (u15_render) {
       int j=u15_first+k%4;
       if (k<4) snprintf(text.buf,sizeof text.buf,"Grupo %s%c  %d/8",j<26?"":"A",'A'+j%26,1+u15_first/4);
@@ -3135,7 +3142,7 @@ static void draw_poll(unsigned char* screen,int source)
 {
   static int prev, seen[2];
   int cid=*(int*)(screen+0xc4);
-  if ((cid!=3172 && !domestic_reg(cid)) || screen[0xc8] || !cup_mode()) return;
+  if ((cid!=3172 && cid!=1 && !domestic_reg(cid)) || screen[0xc8] || !cup_mode()) return;
   if (!seen[source] || seen[source]==60) logf_("draw input: cid=%d source=%d frame=%d",cid,source,seen[source]);
   if (seen[source]<61) seen[source]++;
   int keys=draw_keys();
@@ -3175,8 +3182,17 @@ static void draw_controls(void)
   logf_("draw controls: %d/8 frame and update slots",count);
 }
 
+#include "fl27icdraw.h"
+
 static unsigned char* acle_draw_record(void* block, uint32_t handle)
 {
+  if (ic_render) {
+    unsigned id=handle>>14;
+    if (id>=0x3ff0 && id<0x3ff4) {
+      ic_render++;
+      return ic_records[id-0x3ff0];
+    }
+  }
   if (domestic.render) {
     unsigned i=handle&0x3fff;
     if (i<(unsigned)domestic.n && domestic.clubs[i]==handle) {
@@ -3283,6 +3299,7 @@ static void league_redraw(unsigned char* screen);
 static void draw_again(unsigned char* screen)
 {
   if (*(int*)(screen+0xc4)==3172 && fl26_cupmode_draw_turn(screen,1)) return;
+  if (*(int*)(screen+0xc4)==1 && cup_mode() && ic_preview(screen)) return;
   if (domestic_reg(*(int*)(screen+0xc4)) && cup_mode()) {
     domestic.reg=0;
     if (domestic_preview(screen)) return;
@@ -3292,7 +3309,7 @@ static void draw_again(unsigned char* screen)
 
 static void league_redraw(unsigned char* screen)
 {
-  if (u15_preview(screen) || domestic_preview(screen)) return;
+  if (u15_preview(screen) || domestic_preview(screen) || ic_preview(screen)) return;
   if (acle_boxes(screen) > 0) return;
   view_t* zones[2];
   int elite = elite_view(screen, zones);
@@ -3486,6 +3503,7 @@ static int league_hide_from(unsigned char* screen)
   int e0 = *(int*)(screen + 0xe0);
   int cup = cup_mode();
   int ret = (cup && (cid == 2 || cid == 3 || cid == 174)) ? 9 : e0;
+  if (cup && cid==1) ret=5;
   if (cup && domestic_reg(cid)) { domestic.reg=0; ret=4; }
   if (cup && league_panel(screen)) ret = 1;
   int acle = acle_config();

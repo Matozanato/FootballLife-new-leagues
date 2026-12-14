@@ -730,7 +730,7 @@ def call_target(site):
     return base + site + 5 + ctypes.c_int32.from_address(base + site + 1).value
 
 
-def elite_preview(user, festival=False, domestic=None):
+def elite_preview(user, festival=False, domestic=None, intercontinental=False):
     screen = ctypes.create_string_buffer(0x120)
     views = ctypes.create_string_buffer(8 * 32)
     ids = (ctypes.c_uint16 * 8)(*(15 + 1024 * i for i in range(1, 9)))
@@ -780,6 +780,19 @@ def elite_preview(user, festival=False, domestic=None):
     redraw = ctypes.CFUNCTYPE(None, ctypes.c_void_p)(call_target(0xB30485))
     turn = mod.fl26_cupmode_draw_turn
     turn.argtypes = [ctypes.c_void_p, ctypes.c_int]
+    if intercontinental:
+        assert mod.fl26_cupmode_type_cid(1) == 5
+        assert mod.fl26_cupmode_acle_layout() == 3174
+        struct.pack_into("<I", screen, 0xC4, 1)
+        redraw(screen)
+        assert sizes == [2] * 5, sizes
+        assert len(rendered) == 4, rendered
+        names = [name for _, name, _ in rendered]
+        assert names == [b"Ganador 1", b"Ganador 2", b"Ganador 3", b"Ganador 4"], names
+        print(
+            "Intercontinental: five panels, four placeholders and the European seed OK"
+        )
+        return
     if domestic:
         cid, reg, n, pages = domestic
         assert mod.fl26_cupmode_type_cid(cid) == 5
@@ -1112,6 +1125,9 @@ if test_kcup:
         user = team << 14
         struct.pack_into("<I", world, setup_offset + 0x8C, user)
         elite_preview(user, domestic=spec)
+    user = 114 << 14
+    struct.pack_into("<I", world, setup_offset + 0x8C, user)
+    elite_preview(user, intercontinental=True)
 for position in range(32):
     assign_groups(33790, position)
 

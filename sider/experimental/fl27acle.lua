@@ -10,7 +10,7 @@ local function add(root, dll, symbol, name)
   if handle == nil then log("ACLE: not loaded " .. dll); return end
   local ptr = ffi.C.acle_proc(handle, symbol)
   if ptr == nil then log("ACLE: missing " .. symbol); return end
-  local conference, festival, groups
+  local conference, festival, groups, intercontinental
   if name == "groupLeagueTable.bin" then
     local extra = io.open(root .. "conference36.bin", "rb")
     if extra then extra:close(); conference = root .. "conference36.bin" end
@@ -18,9 +18,11 @@ local function add(root, dll, symbol, name)
     if six then six:close(); festival = root .. "fl27u15.bin" end
     local eight = io.open(root .. "fl27cups.bin", "rb")
     if eight then eight:close(); groups = root .. "fl27cups.bin" end
+    local ic = io.open(root .. "fl27ic.bin", "rb")
+    if ic then ic:close(); intercontinental = root .. "fl27ic.bin" end
   end
   routes["common/menu/general/" .. name:lower()] = {
-    active = ffi.cast("acle_active_fn", ptr), path = path, conference = conference, festival = festival, groups = groups
+    active = ffi.cast("acle_active_fn", ptr), path = path, conference = conference, festival = festival, groups = groups, intercontinental = intercontinental
   }
   return true
 end
@@ -37,6 +39,10 @@ function m.get_filepath(ctx, filename)
   if variant == 3173 and route.groups then
     log("Cups layout " .. filename .. ": 4x8")
     return route.groups
+  end
+  if variant == 3174 and route.intercontinental then
+    log("Intercontinental layout " .. filename .. ": 5x2")
+    return route.intercontinental
   end
   if variant == 36 and route.conference then
     log("ACLE layout " .. filename .. ": 36")

@@ -49,5 +49,29 @@ Se valida una plaza por confederación y la presencia del usuario antes de
 pedir el calendario. No se reescribe la regulación al consultar una partida.
 No migrar cuadros en curso que ya enfrentaron a CAF y OFC.
 
+## Cuadro fijo en el sorteo (13/12)
+
+La Intercontinental ya no abre la pantalla de grupos de la AFCON (cid 36). El
+cid 1 se desvía a la familia de sorteo 5 y a la variante 3174, que carga
+fl27ic.bin: cinco cajas de dos filas.
+
+- Caja 1: AFC - OFC (camino 2-1).
+- Caja 2: CAF - Ganador 1 (camino 0-6).
+- Caja 3: CONMEBOL - CONCACAF (camino 3-4).
+- Caja 4: Ganador 2 - Ganador 3 (Challenger, 7-8).
+- Caja 5: Ganador 4 - UEFA (final, 9-5).
+
+Los seis clubes salen de nations 1 y se colocan con ic_place según su
+confederación: CAF 0, OFC 1, AFC 2, CONMEBOL 3, CONCACAF 4, UEFA 5. Los cuatro
+puestos de ganador son registros sintéticos "Ganador 1..4" (ids 0x3ff0-0x3ff3)
+que devuelve acle_draw_record. No hay sorteo aleatorio: el cuadro lo fija el
+camino y lo crea ic_play; el OK solo confirma. Una página, sin L/R. La tecla F
+del overlay muestra las cinco fases con los resultados.
+
+Generar el panel con python tools/fl27_ic_draw.py GAME staging/modules/fl27acle.
+Instalar fl26cupmode.dll, fl27acle.lua y fl27acle/fl27ic.bin. Respaldo
+D:/FL27-backups/icdraw-1797221192842. Prueba: test_cupmode.py dibuja cinco
+paneles de dos filas y los cuatro "Ganador"; el motor ya probaba el camino.
+
 La maqueta de tools/fl27_festival.py permite comprobar los cruces antes
 de conectar el controlador nativo CompeKnockout. No reemplaza tournament.bin.
