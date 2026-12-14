@@ -82,7 +82,6 @@ static void cq_tick(void* started, const char* route);
 static void cq_capture(int teardown);
 static int calyear(uint16_t id);
 static void cq_keep_champion(void);
-static int cq_completed_native(int today, int edition, const uint32_t* clubs);
 static const unsigned char* car_matches(uint32_t* cap);
 
 #define GEN_RVA   0x13f3e00    /* bool build_generic_schedule(ctx, u16 reg id, u8 flag) */
@@ -7791,8 +7790,13 @@ static void poko_ko(int i, void* started)
  * Snapshot in the existing checksummed, save/user/date-scoped state journal.
  * Synthetic result key is not a game regulation, nor a championship history. */
 #define CQ_SNAPSHOT 0xfffdu
+#define CQ_DRAW_KEY 0xfffau
+#define CQ_DRAW_SCHEMA 0x43514401u
+#define CQ_DRAW_TAG 27
 #define CQ_RESULT(reg) ((uint16_t)(0xf000u | (reg)))
 #define CQ_NATIVE_REGS 13
+static int cq_completed_native(int today, int edition, const final_t* qualification);
+static void cq_trace_knockout(int edition, int complete);
 
 static int cq_native_regs(uint16_t ids[CQ_NATIVE_REGS])
 {
@@ -8062,6 +8066,86 @@ static int cq_central_field(const final_t* field, int edition, int gd, int creat
   return 1;
 }
 
+enum cq_draw_state { CQ_DRAW_LEGACY, CQ_DRAW_COMMITTED, CQ_DRAW_UNAVAILABLE };
+
+#ifdef FL26_CQ_DRAW_TEST
+enum cq_draw_state cq_test_load_draw(const uint32_t* field, int edition, cq_draw_plan* plan);
+#endif
+static enum cq_draw_state cq_load_draw(const final_t* qualification, int edition, int durable,
+                                       cq_draw_plan* plan);
+/* Recover returns -1 when storage is blocked, 0 for a fresh edition, 1 on recovery. */
+static int cq_recover_draw(int edition, final_t** snapshot);
+static int cq_commit_new_draw(const uint32_t* field, int edition, final_t** snapshot);
+
+/* New editions only. The journal commits the result before registration.
+ * A retry or reload uses the original transaction. */
+static inline int cq_prepare_new_draw(const uint32_t* field, int edition, int gd,
+                                      int pm, int km, cq_draw_plan* plan)
+{
+  if (!cq_can_register(gd,edition,g_cq.days[0],pm,km) || !cq_draw_prepare(field,0,0,plan)) return 0;
+  unsigned char* owner=((owner_fn)(uintptr_t)(g_base+OWNER_RVA))();
+  void* block=owner ? *(void**)(owner+0x48) : 0;
+  if (!block) return 1;
+  int strength[CQ_PLACES];
+  for (int i=0;i<CQ_PLACES;i++) {
+    strength[i]=club_strength(block,field[i]);
+    if (strength[i]<=0) {
+      logf("fl26swiss: CONCACAF draw %d unreadable squad for TeamID %u",edition/365,field[i]>>14);
+      return 1;
+    }
+  }
+  for (int i=0;i<CQ_PLACES;i++)
+    logf("fl26swiss: CONCACAF draw %d strength %s TeamID %u value %d",
+         edition/365,i<5 ? "direct" : "Round One",field[i]>>14,strength[i]);
+  return cq_draw_prepare(field,strength,(uint32_t)(edition/365),plan);
+}
+
+static int cq_draw_matches_field(const uint32_t* field, const cq_draw_plan* plan)
+{
+  if (plan->seeded!=0 && plan->seeded!=1) return 0;
+  if (!plan->seeded)
+    return !memcmp(plan->direct,field,sizeof plan->direct) &&
+           !memcmp(plan->round_one,field+5,sizeof plan->round_one);
+  if (!cq_unique(plan->direct,5) || !cq_unique(plan->round_one,22)) return 0;
+  for (int i=0;i<5;i++) {
+    int j=0; while (j<5 && plan->direct[i]!=field[j]) j++;
+    if (j==5) return 0;
+  }
+  for (int i=0;i<22;i++) {
+    int j=5; while (j<27 && plan->round_one[i]!=field[j]) j++;
+    if (j==27) return 0;
+  }
+  return 1;
+}
+
+static int cq_edition_draw(const final_t* qualification, int edition, int durable, cq_draw_plan* plan)
+{
+#ifdef FL26_CQ_DRAW_TEST
+  enum cq_draw_state state=cq_test_load_draw(qualification->club,edition,plan);
+  (void)durable;
+#else
+  enum cq_draw_state state=cq_load_draw(qualification,edition,durable,plan);
+#endif
+  if (state==CQ_DRAW_LEGACY) return cq_draw_prepare(qualification->club,0,0,plan);
+  return state==CQ_DRAW_COMMITTED && cq_draw_matches_field(qualification->club,plan);
+}
+
+static int cq_ordered_roster(unsigned char* rec, const uint32_t* expected, unsigned n)
+{
+  if (!rec || rec_count(rec)!=n) return 0;
+  const uint32_t* actual=rec_clubs(rec);
+  for (unsigned i=0;i<n;i++) if (!same_club(actual[i],expected[i])) return 0;
+  return 1;
+}
+
+/* Registration may consume either the master vector or the individual lists. */
+static int cq_registered_lists(const lpre_t* l, const cq_draw_plan* plan)
+{
+  if (!cq_ordered_roster(get_rec(l->reg),plan->round_one,22)) return 0;
+  for (int j=0;j<11;j++) if (!cq_ordered_roster(get_rec(lpre_tie(l,j)),plan->round_one+2*j,2)) return 0;
+  return 1;
+}
+
 static void cq_tick(void* started, const char* route)
 {
   if (!g_cq_enabled) return;
@@ -8103,6 +8187,7 @@ static void cq_tick(void* started, const char* route)
     return;
   }
   lpre_t* l=&g_lpre[li];
+  static int blocked_edition=-1, blocked_timeline=-1;
   final_t* snapshot=final_of(CQ_SNAPSHOT);
   int ad=abs_day(), saved_date=snapshot ? gd-(ad-snapshot->day) : -1;
   if (g_cq.fill!=CQ_JANUARY_FILL && snapshot && built>=0 && cq_edition_fill(saved_date,g_cq.fill)<built) {
@@ -8137,90 +8222,125 @@ static void cq_tick(void* started, const char* route)
       }
       return;
     }
-    cq_capture(0);
-    uint32_t field[27];
-    int first=cq_first_edition(built,edition);
-    static int attempt=-1;
-    if (attempt!=year) {
-      attempt=year;
-      if (snapshot && saved_date>=0 && saved_date<edition)
-        logf("fl26swiss: CONCACAF previous edition has zero Round One and knockout fixtures before qualification");
-      logf("fl26swiss: CONCACAF qualification check: pre %u and knockout %u live, matches %d/%d, career built %d/%d, prior snapshot %d, first edition %d",
-           g_cq.pre,g_cq.ko,pm,km,built<0 ? -1 : built/365,built<0 ? -1 : built%365,snapshot!=0,first);
+    int journalled=g_cq.fill==CQ_JANUARY_FILL;
+    int recovered=journalled ? cq_recover_draw(edition,&snapshot) : 0;
+    if (recovered<0) goto draw_unavailable;
+    if (recovered && !cq_central_field(snapshot,edition,gd,built)) return;
+    if (!recovered) {
+      cq_capture(0);
+      uint32_t field[27];
+      int first=cq_first_edition(built,edition);
+      static int attempt=-1;
+      if (attempt!=year) {
+        attempt=year;
+        if (snapshot && saved_date>=0 && saved_date<edition)
+          logf("fl26swiss: CONCACAF previous edition has zero Round One and knockout fixtures before qualification");
+        logf("fl26swiss: CONCACAF qualification check: pre %u and knockout %u live, matches %d/%d, career built %d/%d, prior snapshot %d, first edition %d",
+             g_cq.pre,g_cq.ko,pm,km,built<0 ? -1 : built/365,built<0 ? -1 : built%365,snapshot!=0,first);
+      }
+      int ok=cq_pools(first,edition,gd,built,built) ? cq_resolve(&g_cq,field) : 0;
+      if (ok!=1) {
+        static int said=-1;
+        if (said!=year) { said=year; logf("fl26swiss: CONCACAF qualification %s: no exact field installed; fresh completed domestic results required",
+                                                          ok<0 ? "PENDING" : "ERROR"); }
+        return;
+      }
+      if (journalled) {
+        if (!cq_commit_new_draw(field,edition,&snapshot)) goto draw_unavailable;
+      } else {
+        if (!snapshot) { snapshot=final_new(CQ_SNAPSHOT); if (!snapshot) return; }
+        snapshot->reg=CQ_SNAPSHOT; snapshot->n=CQ_PLACES; snapshot->day=abs_day();
+        memset(snapshot->club,0,sizeof snapshot->club);
+        memcpy(snapshot->club,field,sizeof field);
+        state_store();
+      }
+      logf("fl26swiss: CONCACAF season %d: 27 unique qualifiers retained, 5 direct + 22 Round One (edition %d)",year,
+           cq_edition_day(edition,g_cq.days[0])/365);
+      for (int i=0;i<g_cq.ns;i++) if (g_cq.source[i].kind==CQ_CENTRAL)
+        logf("fl26swiss: Central American Cup handover into Champions Cup %d: %s",edition/365,
+             g_cq.source[i].n ? "prior edition verified, one bye and five Round One berths" : "first-edition reallocation");
+      for (int i=0;i<27;i++) logf("fl26swiss: CONCACAF qualifier %d %08x %s",i+1,field[i],i<5 ? "direct" : "Round One");
     }
-    int ok=cq_pools(first,edition,gd,built,built) ? cq_resolve(&g_cq,field) : 0;
-    if (ok!=1) {
-      static int said=-1;
-      if (said!=year) { said=year; logf("fl26swiss: CONCACAF qualification %s: no exact field installed; fresh completed domestic results required",
-                                                        ok<0 ? "PENDING" : "ERROR"); }
-      return;
-    }
-    if (!snapshot) { snapshot=final_new(CQ_SNAPSHOT); if (!snapshot) return; snapshot->reg=CQ_SNAPSHOT; }
-    snapshot->n=27; snapshot->day=abs_day(); memcpy(snapshot->club,field,sizeof field);
-    state_store();
-    logf("fl26swiss: CONCACAF season %d: 27 unique qualifiers retained, 5 direct + 22 Round One (edition %d)",year,
-         cq_edition_day(edition,g_cq.days[0])/365);
-    for (int i=0;i<g_cq.ns;i++) if (g_cq.source[i].kind==CQ_CENTRAL)
-      logf("fl26swiss: Central American Cup handover into Champions Cup %d: %s",edition/365,
-           g_cq.source[i].n ? "prior edition verified, one bye and five Round One berths" : "first-edition reallocation");
-    for (int i=0;i<27;i++) logf("fl26swiss: CONCACAF qualifier %d %08x %s",i+1,field[i],i<5 ? "direct" : "Round One");
     saved=1;
   }
   if (!saved) return;
   memcpy(g_ccup_field[ci],snapshot->club,27*sizeof(uint32_t)); g_ccup_nf[ci]=27;
+  if (km>0 && snapshot->club[CQ_DRAW_TAG]) cq_trace_knockout(edition,0);
+  int register_round_one=cq_can_register(gd,edition,g_cq.days[0],pm,km);
+  if (km>0 || (!register_round_one && (!pm || gd<cq_edition_day(edition,g_cq.days[1])))) return;
+  cq_draw_plan plan;
+  if (!cq_edition_draw(snapshot,edition,1,&plan)) goto draw_unavailable;
   /* Match state is authoritative after a reload; never rely on an in-memory year flag. */
-  if (cq_can_register(gd,edition,g_cq.days[0],pm,km)) {
-    uint32_t* field=snapshot->club;
-    u32vec v={field+5,field+27,field+27};
+  if (register_round_one) {
+    uint32_t pairs[22];
+    memcpy(pairs,plan.round_one,sizeof pairs);
+    u32vec v={pairs,pairs+22,pairs+22};
     for (int j=0;j<11;j++) ((freetab_fn)(uintptr_t)(g_base+FREETAB_RVA))(0,lpre_tie(l,j));
     ((setclr_fn)(uintptr_t)g_tramp_setcl)(l->reg,&v,1);
     for (int j=0;j<11;j++) {
-      u32vec t={field+5+2*j,field+7+2*j,field+7+2*j};
+      u32vec t={pairs+2*j,pairs+2*j+2,pairs+2*j+2};
       ((setclr_fn)(uintptr_t)g_tramp_setcl)(lpre_tie(l,j),&t,1);
     }
-    memcpy(l->club,field+5,22*sizeof(uint32_t)); l->nclub=22; l->filled_year=year;
+    if (snapshot->club[CQ_DRAW_TAG] && !cq_registered_lists(l,&plan)) {
+      logf("fl26swiss: CONCACAF draw %d native Round One lists differ from committed plan; registration blocked",edition/365);
+      return;
+    }
+    memcpy(l->club,plan.round_one,sizeof plan.round_one); l->nclub=22; l->filled_year=year;
     start_stage(0,l->reg);
     uint16_t id=l->reg;
     struct { uint16_t* b; uint16_t* e; uint16_t* c; } regs={&id,&id+1,&id+1};
     ((regall_fn)(uintptr_t)(g_base+REGALL_RVA))(0,&regs); run_flush();
-    if (lpre_matches(l)==0) {
+    int fallback=lpre_matches(l)==0;
+    if (fallback) {
+      if (snapshot->club[CQ_DRAW_TAG] && !cq_registered_lists(l,&plan)) {
+        logf("fl26swiss: CONCACAF draw %d native Round One lists changed on master start; fallback blocked",edition/365);
+        return;
+      }
       uint16_t ids[11]; for (int j=0;j<11;j++) ids[j]=lpre_tie(l,j);
       regs.b=ids; regs.e=regs.c=ids+11;
       ((regall_fn)(uintptr_t)(g_base+REGALL_RVA))(0,&regs); run_flush();
+    }
+    if (snapshot->club[CQ_DRAW_TAG]) {
+      logf("fl26swiss: CONCACAF draw %d Round One route %s",edition/365,fallback ? "replica fallback" : "master");
+      for (int j=0;j<11;j++)
+        logf("fl26swiss: CONCACAF draw %d Round One tie %d regulation %u A=%u B=%u",edition/365,
+             j+1,lpre_tie(l,j),plan.round_one[2*j]>>14,plan.round_one[2*j+1]>>14);
     }
     int first_leg=cq_edition_day(edition,g_cq.days[0]), second_leg=cq_edition_day(edition,g_cq.days[1]);
     logf("fl26swiss: CONCACAF Round One registered: 11 two-leg ties, %d match records; expected dates %d/%d and %d/%d (year/day)",
          lpre_matches(l),first_leg/365,first_leg%365,second_leg/365,second_leg%365);
   }
-  if (km>0 || gd<cq_edition_day(edition,g_cq.days[1])) return;
-  uint32_t winners[11], clubs[22], bracket[16]; int matches[11]={0}, left[11]={0};
+  if (gd<cq_edition_day(edition,g_cq.days[1])) return;
+  uint32_t winners[11], bracket[16]; int matches[11]={0}, left[11]={0};
   unsigned legs[11]={0}, dates[11]={0};
   const unsigned char* scores[11][2]={{0}};
   for (int j=0;j<11;j++) {
     uint16_t id=lpre_tie(l,j); unsigned char* t=get_rec(id);
     if (!t || rec_count(t)!=2) return;
-    memcpy(clubs+2*j,rec_clubs(t),2*sizeof(uint32_t));
-    if (!cq_has(snapshot->club+5,22,clubs[2*j]) || !cq_has(snapshot->club+5,22,clubs[2*j+1])) return;
+    const uint32_t* clubs=rec_clubs(t);
+    if (plan.seeded) {
+      if (same_club(clubs[0],clubs[1]) || !cq_has(plan.round_one+2*j,2,clubs[0]) ||
+          !cq_has(plan.round_one+2*j,2,clubs[1])) return;
+    } else {
+      if (!cq_has(snapshot->club+5,22,clubs[0]) || !cq_has(snapshot->club+5,22,clubs[1])) return;
+      memcpy(plan.round_one+2*j,clubs,2*sizeof *clubs);
+    }
   }
-  const unsigned char* bs=(const unsigned char*)(g_base+MATCH_BASE_SITE);
-  const unsigned char* cs=(const unsigned char*)(g_base+MATCH_CAP_SITE);
-  if (bs[0]!=0x48 || bs[1]!=0x8d || bs[2]!=0x88 || cs[0]!=0x81 || cs[1]!=0xff) return;
-  uint32_t base=*(const uint32_t*)(bs+3), cap=*(const uint32_t*)(cs+2);
-  unsigned char* owner=(unsigned char*)((owner_fn)(uintptr_t)(g_base+OWNER_RVA))();
-  unsigned char* blk=owner ? *(unsigned char**)(owner+0x48) : 0;
-  if (!blk || !cap || cap>200000) return;
+  if (!cq_unique(plan.round_one,22)) return;
+  uint32_t cap;
+  const unsigned char* table=car_matches(&cap);
+  if (!table) return;
   for (uint32_t i=0;i<cap;i++) {
-    const unsigned char* m=blk+base+(size_t)i*MATCH_STRIDE;
+    const unsigned char* m=table+(size_t)i*MATCH_STRIDE;
     if (*(const uint16_t*)m==0xffff) continue;
     uint16_t reg=*(const uint16_t*)(m+4); int tie=-1;
     if (reg!=l->reg && lpre_of(reg,&tie)!=li) continue;
     unsigned date_leg=(unsigned)cq_match_in_edition(ko_mdate(m),edition,g_cq.days[0],g_cq.days[1],gd);
-    if (!cq_count_match(clubs,*(const uint32_t*)(m+0x14),*(const uint32_t*)(m+0x18),
-                        (m[7]&0x40)!=0,date_leg,matches,left,legs,dates)) return;
-    for (int j=0;j<11;j++) {
-      uint32_t home=*(const uint32_t*)(m+0x14), away=*(const uint32_t*)(m+0x18);
-      if (cq_has(clubs+2*j,2,home) && cq_has(clubs+2*j,2,away)) scores[j][date_leg-1]=m;
-    }
+    int slot=cq_count_round_one(plan.round_one,plan.seeded ? tie : -1,
+                                *(const uint32_t*)(m+0x14),*(const uint32_t*)(m+0x18),
+                                (m[7]&0x40)!=0,date_leg,matches,left,legs,dates);
+    if (!slot) return;
+    scores[slot-1][date_leg-1]=m;
   }
   for (int j=0;j<11;j++) {
     if (matches[j]!=2 || left[j]!=0) return;
@@ -8237,15 +8357,23 @@ static void cq_tick(void* started, const char* route)
            (unsigned)id,winner,winners[j]);
     winners[j]=winner;
   }
-  if (!cq_handover(snapshot->club,clubs,matches,left,winners,bracket)) {
+  if (!cq_draw_handover(&plan,matches,left,winners,bracket)) {
     logf("fl26swiss: CONCACAF ERROR: invalid completed tie winners or duplicate Round-of-16 entrants"); return;
   }
   if (g_ccup[ci].nd!=7 || gd>=cq_edition_day(edition,g_ccup[ci].days[0])) {
     logf("fl26swiss: CONCACAF ERROR: round-of-16 calendar missing or first date already passed; not starting retroactive fixtures"); return;
   }
-  u32vec v={bracket,bracket+16,bracket+16};
+  if (snapshot->club[CQ_DRAW_TAG]) for (int j=0;j<8;j++)
+    logf("fl26swiss: CONCACAF draw %d R16 input tie %d TeamIDs %u %u",edition/365,j+1,bracket[2*j]>>14,bracket[2*j+1]>>14);
+  uint32_t entries[16];
+  memcpy(entries,bracket,sizeof entries);
+  u32vec v={entries,entries+16,entries+16};
   ((setclr_fn)(uintptr_t)g_tramp_setcl)(g_cq.ko,&v,1); run_flush();
   if (rec_count(ko)!=16) return;
+  if (snapshot->club[CQ_DRAW_TAG] && !cq_ordered_roster(ko,bracket,16)) {
+    logf("fl26swiss: CONCACAF draw %d native R16 roster differs from committed handover; registration blocked",edition/365);
+    return;
+  }
   start_stage(started,g_cq.ko);
   if (!started) {
     uint16_t id=g_cq.ko;
@@ -8254,6 +8382,13 @@ static void cq_tick(void* started, const char* route)
   }
   l->ko_year=year;
   logf("fl26swiss: CONCACAF Round of 16: ALL 22 preliminary matches complete; 11 actual winners + 5 direct, 16 unique; %d fixtures",ccup_matches(g_cq.ko));
+  return;
+
+draw_unavailable:
+  if (blocked_edition!=edition || blocked_timeline!=g_timeline) {
+    blocked_edition=edition; blocked_timeline=g_timeline;
+    logf("fl26swiss: CONCACAF edition %d registration or handover waiting for a verified durable draw",edition/365);
+  }
 }
 
 /* The confirmed field is a separate view. Keep the knockout's club list
@@ -8273,7 +8408,7 @@ static int cq_view_field(uint32_t* field)
       if (!cq_central_field(&f,edition,gd,concacaf_career_start(gd))) return 0;
     } else if (!cq_completed_view_window(edition,gd) ||
                !cq_snapshot_valid(f.club,f.n,date,date,edition,g_cq.days[0]) ||
-               !cq_completed_native(gd,edition,f.club)) return 0;
+               !cq_completed_native(gd,edition,&f)) return 0;
     memcpy(field,f.club,27*sizeof *field);
     return 1;
   }
@@ -10197,6 +10332,8 @@ static char prog_handler_inner(void* ctx, uint64_t id, void* started)
       int drawn=field ? gd-(abs_day()-field->day) : -1;
       if (!field || !cq_snapshot_valid(field->club,field->n,drawn,gd,edition,g_cq.days[0]) ||
           !cq_central_field(field,edition,gd,concacaf_career_start(gd))) return 0;
+      cq_draw_plan plan;
+      if (field->club[CQ_DRAW_TAG] && !cq_edition_draw(field,edition,1,&plan)) return 0;
     }
   }
   if (g_car_enabled) for (int i=0;i<g_car.n;i++) if (cq_source_feeds(g_car.sources[i].reg,r) ||
@@ -14773,12 +14910,52 @@ static const ccup_t* cq_native_cup(void)
   return 0;
 }
 
-static int cq_completed_native(int today, int edition, const uint32_t* clubs)
+/* The roster, links and fixture IDs are observations only. Keep one R16
+ * read-back per timeline and a separate full read-back at completion. */
+static void cq_trace_knockout(int edition, int complete)
 {
+  static int seen[2][2]={{-1,-1},{-1,-1}};
+  if (seen[complete][0]==edition && seen[complete][1]==g_timeline) return;
+  const ccup_t* cup=cq_native_cup();
+  if (!cup) return;
+  const unsigned kinds[]={46,51,52,53};
+  const unsigned dates[]={0,2,4,6};
+  unsigned char* r16=ko_round(g_cq.ko,kinds[0]);
+  if (!r16 || *(uint16_t*)r16!=g_cq.ko || ko_slots(r16)!=8) return;
+  uint32_t* first=ko_slot(r16,0);
+  const uint16_t* first_ids=(const uint16_t*)(first+2);
+  const unsigned char* match=ko_match(first_ids[0],g_cq.ko);
+  if (!match || ko_mdate(match)!=cq_edition_day(edition,cup->days[0])) return;
+  seen[complete][0]=edition; seen[complete][1]=g_timeline;
+  for (int r=0;r<(complete ? 4 : 1);r++) {
+    unsigned char* round=r ? ko_round(g_cq.ko,kinds[r]) : r16;
+    int n=ko_slots(round);
+    if (!round || *(uint16_t*)round!=g_cq.ko || n!=(8>>r)) {
+      logf("fl26swiss: CONCACAF draw %d native stage %u read-back missing",edition/365,kinds[r]);
+      continue;
+    }
+    for (int i=0;i<n;i++) {
+      uint32_t* slot=ko_slot(round,i), winner=0;
+      const uint16_t* ids=(const uint16_t*)(slot+2);
+      const unsigned char* leg1=ko_match(ids[0],g_cq.ko), *leg2=ko_match(ids[1],g_cq.ko);
+      if (!leg1 || ko_mdate(leg1)!=cq_edition_day(edition,cup->days[dates[r]])) continue;
+      ko_winner(slot,&winner,g_cq.ko);
+      logf("fl26swiss: CONCACAF draw %d native stage %u tie %d clubs %u %u matches %u %u key %08x incoming %08x %08x outgoing %08x winner %u",
+           edition/365,kinds[r],i+1,slot[0]>>14,slot[1]>>14,*(const uint32_t*)leg1,
+           leg2 ? *(const uint32_t*)leg2 : UINT32_MAX,slot[3],slot[6],slot[7],slot[4],winner>>14);
+    }
+  }
+}
+
+static int cq_completed_native(int today, int edition, const final_t* qualification)
+{
+  const uint32_t* clubs=qualification->club;
   const ccup_t* cup=cq_native_cup();
   if (!cup || !cq_unique(clubs,27)) return 0;
   int final_day=cq_edition_day(edition,cup->days[6]);
   if (today<final_day || !cq_played_champion(today,final_day,clubs)) return 0;
+  cq_draw_plan plan;
+  if (!cq_edition_draw(qualification,edition,0,&plan)) return 0;
   uint16_t ids[CQ_NATIVE_REGS];
   int n=cq_native_regs(ids);
   uint32_t cap;
@@ -14798,7 +14975,9 @@ static int cq_completed_native(int today, int edition, const uint32_t* clubs)
         !cq_has(clubs,27,home) || !cq_has(clubs,27,away)) return 0;
     if (reg!=g_cq.ko) {
       unsigned leg=cq_match_in_edition(date,edition,g_cq.days[0],g_cq.days[1],today);
-      if (!cq_count_match(clubs+5,home,away,1,leg,ties,unplayed,legs,dates)) return 0;
+      int replica=-1;
+      if (plan.seeded && reg!=g_cq.pre) lpre_of(reg,&replica);
+      if (!cq_count_round_one(plan.round_one,replica,home,away,1,leg,ties,unplayed,legs,dates)) return 0;
       continue;
     }
     int round=0;
@@ -14807,7 +14986,18 @@ static int cq_completed_native(int today, int edition, const uint32_t* clubs)
   }
   for (int i=0;i<7;i++) if (count[i]!=expected[i]) return 0;
   for (int i=0;i<11;i++) if (ties[i]!=2) return 0;
+  if (qualification->club[CQ_DRAW_TAG]) cq_trace_knockout(edition,1);
   return 1;
+}
+
+static int cq_july_keep(int gd, uint16_t ids[CQ_NATIVE_REGS])
+{
+  int edition=cq_edition_fill(gd,g_cq.fill);
+  final_t* field=final_of(CQ_SNAPSHOT);
+  int drawn=field ? gd-(abs_day()-field->day) : -1;
+  if (!field || !cq_snapshot_valid(field->club,field->n,drawn,drawn,edition,g_cq.days[0]) ||
+      !cq_completed_native(gd,edition,field)) return 0;
+  return cq_native_regs(ids);
 }
 
 /* A partially missing old table after a reload must not prevent cleanup.
@@ -14844,6 +15034,8 @@ static void cq_keep_champion(void)
   cupwin_t* old=cupwin_of(g_cq.ko);
   int completion=ad-(gd-final_day);
   if (old && old->day==completion) return;
+  cq_draw_plan plan;
+  if (field->club[CQ_DRAW_TAG] && !cq_edition_draw(field,edition,0,&plan)) return;
   uint32_t winner=cq_played_champion(gd,final_day,field->club);
   if (!winner) return;
   if (!old) {
@@ -23389,6 +23581,7 @@ typedef struct {
    the user's trophy cabinet, by regulation and calendar year (game_date / 365), kept in the file so
    a reload never adds it twice and a later season's is added again. Older DLLs pass these over (kind > 4). */
 #define STATE_TITLE 5      /* PR #155 had 4: since 0.4.0 that is STATE_Q1 */
+#define STATE_CQ_DRAW 6    /* Dedicated Champions Cup reader; never a final table. */
 #define TMARK_N 64
 typedef struct { uint16_t reg; int year; } titlemark_t;
 static titlemark_t g_tmark[TMARK_N]; static int g_ntmark = 0;
@@ -23508,6 +23701,7 @@ static void state_store(void)
   uint32_t u = state_user();
   for (int i = 0; i < g_nfinal + g_ncupwin; i++) {
     int fin = i < g_nfinal, age = an - (fin ? g_final[i].day : g_cupwin[i - g_nfinal].day);
+    if (fin && g_final[i].reg==CQ_SNAPSHOT && g_final[i].club[CQ_DRAW_TAG]) continue;
     unsigned n = fin ? g_final[i].n : 1;
     if (age < 0 || age > STATE_AGE || !n || n > FINAL_MAX || nw >= STATE_MAXREC) continue;
     state_rec_t* r = &want[nw++];
@@ -23641,6 +23835,8 @@ static int state_clubs_known(const state_rec_t* r)
   }
   return 1;
 }
+#include "fl26cq_journal.h"
+
 static void state_sync(void);
 /* yongmiss 26.11.2026 (UCL first qualifying round, FL27 1.2): leg two skipped and lost 0-3, the
    result kept the next day (q1_keep), the save of before the leg loaded, leg two played and won
@@ -23714,6 +23910,9 @@ static void state_sync(void)
         r.kind > STATE_TITLE || !r.n || r.n > FINAL_MAX ||
         ((r.kind == 1 || r.kind == STATE_BUILT) && r.n != 1)) continue;
     if (r.kind == STATE_TITLE) { tmark_add(r.reg, (int)r.club[0]); continue; }   /* every one, not the newest */
+    if (!r.kind && r.reg==CQ_SNAPSHOT && r.club[CQ_DRAW_TAG] &&
+        (!g_cq_enabled || !cq_bound_row(&r,CQ_SNAPSHOT,0,u,creation,
+                         cq_edition_fill(r.gdate,g_cq.fill),gn))) continue;
     if (!r.kind && (r.reg&0xfc00u)==CQ_CENTRAL_KEEP(0) &&
         (!g_ca_dynamic || r.reg!=CQ_CENTRAL_KEEP(g_ca_ko) ||
          !cq_central_result(r.gdate/365,r.gdate,gn,r.club,r.n))) continue;
@@ -23792,7 +23991,8 @@ static void state_sync(void)
       f->reg = best[k].reg; f->n = best[k].n; f->day = day;
       memcpy(f->club, best[k].club, sizeof f->club);
       nf++;
-      if ((best[k].reg&0xfffeu)!=LC_PLAN_KEY(0) && (best[k].reg&0xfffeu)!=LC_STOP_KEY(0) &&
+      if (!(best[k].reg==CQ_SNAPSHOT && best[k].club[CQ_DRAW_TAG]) &&
+          (best[k].reg&0xfffeu)!=LC_PLAN_KEY(0) && (best[k].reg&0xfffeu)!=LC_STOP_KEY(0) &&
           an - day < 120 && !(built >= 0 && best[k].gdate >= built))
         g_st_read_back = 1;                        /* last season's: not a career's first summer */
     } else {
@@ -26087,14 +26287,8 @@ vec16_t* teardown_pre(uint64_t ctx, vec16_t* in)
   int gd=game_date(), d=today();
   int july=euro && d>=SECOND_HALF-7 && d<BUILD_DAY;
   int newyear=!euro && libq && (d>=NEWYEAR_FROM || (d>=0 && d<=NEWYEAR_TO));
-  if (g_cq_enabled && g_cq.fill==CQ_JANUARY_FILL && gd>=0 && july) {
-    int edition=cq_edition_fill(gd,g_cq.fill);
-    final_t* field=final_of(CQ_SNAPSHOT);
-    int drawn=field ? gd-(abs_day()-field->day) : -1;
-    if (field && cq_snapshot_valid(field->club,field->n,drawn,drawn,edition,g_cq.days[0]) &&
-        cq_completed_native(gd,edition,field->club))
-      ncq=cq_native_regs(cq_ids);
-  }
+  if (g_cq_enabled && g_cq.fill==CQ_JANUARY_FILL && gd>=0 && july)
+    ncq=cq_july_keep(gd,cq_ids);
   if (g_cq_enabled && g_cq.fill==CQ_JANUARY_FILL && gd>=0 && newyear) {
     int incoming=(gd/365+(d>=NEWYEAR_FROM))*365;
     ncq=cq_native_regs(cq_ids);
