@@ -61,3 +61,42 @@ fl27-crash-diagnosis, lo que no cabe se descarta sin aviso. Nadie ha medido una
 temporada de LM con más de 2 048 ligas: subir `--standings-header` exige regenerar los
 caps, y las copias B/S de guardado no crecen igual. Pendiente también en partida: el
 primer cierre de temporada con intercambios por debajo del nivel 7.
+
+### 2026-12-14 (tarde) — Cabecera de temporada y calendario ampliados
+
+Dos topes instalados se quedaban cortos con este mundo, y ya antes de las pirámides:
+
+| Recurso | Pide el mundo | Antes de hoy (pedía) | Instalado antes | Instalado ahora |
+|---|---:|---:|---:|---:|
+| Cabecera de temporada (competiciones por temporada) | ~4 800 (4 695 ligas registrables + copas nativas) | ~3 000 | 2 048 | 8 192 |
+| Partidos por día de calendario | media 1 483 con reparto perfecto en 365 días; ~3 200 en las jornadas punta | media 793 | 812 | 8 204 |
+| Tablas de fase | ~1 por regulación con tabla | — | 7 200 | 10 400 (= tope de regulaciones) |
+
+El calendario era el límite más grave: 812 partidos × 365 días son 296 380 partidos al año,
+y solo la liga regular pide ahora 541 314. El planificador descarta sin aviso lo que no
+cabe en el día, así que la liga juega menos jornadas de las que debe.
+
+**Generado** con el generador de `11564959` (rama fl27/share-2026-12; el de beta-0.5.0 es
+anterior) más dos cambios de una línea (`D:\FL27-backups\cabecera-calendario-20261214-150344\generador-11564959.diff`):
+`FL26_TEAMS64` permite 64 000 equipos, y `standings.check` admite una cabecera de hasta 8 192.
+Control: el mismo comando con `--standings-tables 7200 --standings-header 2048` y sin
+`--calendar-ids` reproduce byte a byte el `fl26caps.lua` instalado (SHA-256 4bd3ea37…).
+
+    FL26_TEAMS64=1 python tools/patchset.py teams-coaches-regs-players-dates-matches-upper-mlcopy-fixtures-calendar-pk32-standings-cidwide-regions --fl27 --calendar-elem4 --teamwide --caps teams=64000,coaches=40000,regulations=10400 --match-cap 600000 --fixture-cap 32000 --standings-tables 10400 --standings-header 8192 --calendar-ids 8192 --install-copy
+
+Resultado:
+- 8 032 parches en las mismas direcciones que el set anterior; solo cambian los valores.
+- El bloque pasa de 0x70806d68 a 0x71251ae8, todavía por debajo del muro de 2 GB.
+- El día tiene ahora un paso de 0x80c4, y la unidad del calendario ocupa 11,7 MB.
+- Las copias B y S (modo Liga/Copa) se quedan en 367 tablas detrás de la cabecera.
+
+Ningún módulo ni DLL instalado lleva fijas las direcciones que se mueven: fl26join,
+fl26chain, fl26swiss, fl26ctlguard y fl26regfast las leen del código parcheado
+(`fl26layout.h`). `calaudit.py` no sirve con este exe: da `KeyError` también con el
+set anterior.
+
+**Exige carrera nueva**, porque cambia el formato del guardado. Respaldo y vuelta atrás: copiar
+`rollback\fl26caps.lua` de esa carpeta en `SiderAddons\modules`.
+
+**Sin probar en el juego:** el arranque, la creación de la Liga Máster y la primera
+temporada. El tiempo de simular días con miles de partidos tampoco está medido.
