@@ -72,3 +72,36 @@ CAFA U-17/U-23, Gulf Club Champions League (AGCFF) y Arab Club Champions Cup (UA
 
 Pendiente de decidir: las de selecciones solo tienen camino probado en Modo Copa; en la LM el
 motor no juega grupos de selecciones a una vuelta ni lee las claves de Fusion.
+
+## Torneos de Asia creados (instalado, sin ver en partida)
+
+`tools/fl27_asia_regional.py GAME OUT` crea 14 copas (cids 188-201, regulaciones 3237-3264 y sus
+réplicas). Motor LM: `legs=1` en `ccup` (grupos a una vuelta de 3 a 7, en sus `gdays`), semifinales
+con tres grupos (tres primeros y mejor segundo) y selecciones invitadas tomadas de la tabla de
+equipos cuando ninguna liga las tiene. Eliminatorias de 4 u 8 a doble partido con final única
+(fila de la Europa League, 7 días); finales solas con `adv=1 kolike=7` (fila de supercopa).
+
+| Copa | Formato | Modo copa |
+|---|---|---|
+| Campeonato EAFF E-1 | 1 grupo de 4 + final 1.º-2.º | no |
+| Campeonato Sub-15 de la EAFF | 2x4 + semifinales | sí (44/45) |
+| Campeonato de la AFF | 2x5 + semifinales | no |
+| Campeonato de la SAFF | 2x4 + semifinales (grupos de 2023) | sí (44/45) |
+| Copa de Naciones de la CAFA | 2x4 + final de primeros | no |
+| Campeonato de la WAFF | 2x4 + semifinales | sí (44/45) |
+| Campeonato Sub-23 de la WAFF | 3x3 + semifinales | no |
+| Campeonato Sub-20 de la WAFF | 3x4 + semifinales (12 en vez de 11) | no |
+| Campeonato Sub-17 de la WAFF | 2x4 + semifinales | sí (44/45) |
+| Campeonato Sub-20 de la CAFA | 2x3 + final de primeros | no |
+| Campeonato de Clubes del Mekong | eliminatoria de 4 (campeones VN, TH, KH, LA) | sí (46/46) |
+| Campeonato de Clubes de la SAFF | eliminatoria de 8 | sí (46/46) |
+| Copa Silk Way de la CAFA | 2x4 + semifinales | sí (9/10) |
+| Copa Shopee | 2x6 + semifinales (clubes de la ASEAN) | no |
+
+Fuera del modo copa quedan los grupos de 3, 5 o 6 y las finales solas: el modo copa no tiene
+plantilla de esa forma. Las líneas antiguas de Shopee (33757) y ASEAN Hyundai (33758) salen del
+mundo y de los menús; sus filas siguen en la base, sin uso. Copia: `D:/FL27-backups/asia-regional-20261214-094141`.
+
+Posibles torneos que faltan (no creados): Copa del Golfo, ASEAN Sub-23/Sub-19/Sub-16, SAFF
+Sub-20/Sub-17, CAFA Sub-17/Sub-23, Liga de Campeones de Clubes del Golfo y Copa de Campeones
+Árabe de clubes.
