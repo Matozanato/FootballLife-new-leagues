@@ -93,9 +93,19 @@ static int vector_size(const cup_vector* v, size_t* size, size_t* capacity)
   if (!b && !e && !c) { *size = *capacity = 0; return 1; }
   if (!b || e < b || c < e || (e - b) % sizeof(cup_item) ||
       (c - b) % sizeof(cup_item) || c - b > MAX_CUPS * sizeof(cup_item)) return 0;
+  for (uintptr_t p = b; p < e; ) {
+    MEMORY_BASIC_INFORMATION info;
+    if (!VirtualQuery((void*)p, &info, sizeof info) || info.State != MEM_COMMIT ||
+        (info.Protect & (PAGE_NOACCESS | PAGE_GUARD)) ||
+        !(info.Protect & (PAGE_READWRITE | PAGE_WRITECOPY | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY))) return 0;
+    uintptr_t next = (uintptr_t)info.BaseAddress + info.RegionSize;
+    if (next <= p) return 0;
+    p = next;
+  }
   *size = (e - b) / sizeof(cup_item);
   *capacity = (c - b) / sizeof(cup_item);
-  return readable(v->begin, c - b);
+  if (!readable(v->begin, c - b)) *capacity = *size;
+  return 1;
 }
 
 static int append_cups(cup_vector* v)
@@ -235,7 +245,10 @@ static char cup_handler(void* self, uint64_t a, uint64_t b, uint64_t c)
   if (!readable(self, 0xa8)) return g_init(self, a, b, c);
   cup_vector* v = (cup_vector*)((unsigned char*)self + 0x90);
   size_t before = 0, capacity = 0;
-  vector_size(v, &before, &capacity);
+  if (!vector_size(v, &before, &capacity)) {
+    log_line("menu: invalid live rows begin=%p end=%p cap=%p", v->begin, v->end, v->cap);
+    return g_init(self, a, b, c);
+  }
   /* Same repair before the native init: its rows come with no regulation and the init keeps them
      that way, so the values are put in first and checked again after it. */
   for (size_t i = 0; i < before; i++) {
