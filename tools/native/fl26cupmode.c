@@ -2864,7 +2864,9 @@ static int league_panel(unsigned char* screen)
 }
 
 static int u15_render, u15_first;
-static int ic_render;
+static int pair_preview(unsigned char* screen);
+static int pair_cup(int cid);
+static int ic_render, title_final;
 static unsigned ic_seen;
 static const char* const ic_title[5]={"1 Previa","2 Africa-Asia","3 Las Americas","4 Challenger","5 Final"};
 static unsigned char ic_records[10][0x690];
@@ -2899,6 +2901,7 @@ static void title_boxes(unsigned char* screen, int boxes, int clubs)
     }
     if (domestic.render) snprintf(text.buf,sizeof text.buf,"%s",domestic.title[k]);
     if (ic_render) snprintf(text.buf,sizeof text.buf,"%s",ic_title[k]);
+    if (title_final) snprintf(text.buf,sizeof text.buf,"Final");
     if (u15_render) {
       int j=u15_first+k%4;
       if (k<4) snprintf(text.buf,sizeof text.buf,"Grupo %s%c  %d/8",j<26?"":"A",'A'+j%26,1+u15_first/4);
@@ -3168,8 +3171,9 @@ static void draw_frame(unsigned char* screen)
 {
   ((screen_t)(g_base+0xb2ee30))(screen);
   static unsigned char* drawn;
-  if (*(int*)(screen+0xc4)!=1 || screen[0xc8] || !cup_mode()) drawn=NULL;
-  else if (screen!=drawn && ic_preview(screen)) drawn=screen;
+  int cid=*(int*)(screen+0xc4);
+  if (screen[0xc8] || !cup_mode() || (cid!=1 && pair_cup(cid)<0)) drawn=NULL;
+  else if (screen!=drawn && (cid==1 ? ic_preview(screen) : pair_preview(screen))) drawn=screen;
   draw_poll(screen,1);
 }
 
@@ -3196,6 +3200,10 @@ static unsigned char* acle_draw_record(void* block, uint32_t handle)
       ic_seen|=1u<<k;
       return ic_records[k];
     }
+  }
+  if (pair_render) {
+    unsigned k=handle&0x3fff;
+    if (k<2 && pair_handles[k]==handle) return pair_records[k];
   }
   if (domestic.render) {
     unsigned i=handle&0x3fff;
@@ -3313,7 +3321,7 @@ static void draw_again(unsigned char* screen)
 
 static void league_redraw(unsigned char* screen)
 {
-  if (u15_preview(screen) || domestic_preview(screen) || ic_preview(screen)) return;
+  if (u15_preview(screen) || domestic_preview(screen) || ic_preview(screen) || pair_preview(screen)) return;
   if (acle_boxes(screen) > 0) return;
   view_t* zones[2];
   int elite = elite_view(screen, zones);
@@ -3508,6 +3516,7 @@ static int league_hide_from(unsigned char* screen)
   int cup = cup_mode();
   int ret = (cup && (cid == 2 || cid == 3 || cid == 174)) ? 9 : e0;
   if (cup && cid==1) ret=5;
+  if (cup && pair_cup(cid)>=0) ret=1;
   if (cup && domestic_reg(cid)) { domestic.reg=0; ret=4; }
   if (cup && league_panel(screen)) ret = 1;
   int acle = acle_config();

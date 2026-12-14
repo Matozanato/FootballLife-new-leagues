@@ -269,7 +269,7 @@ print("eliminatoria OK: incluir al usuario no aumenta el numero de participantes
 put(0x157F810, read(0x157F810, 0xA00))
 put(0x15801EC, read(0x15801EC, 0x200))
 (tmp / "fl26cupmode.txt").write_text(
-    "cup 2287 2288 9 10 8\ncup 7 7 46 46 0\ncup 23 23 46 46 0 15\ncup 31 31 46 46 0 24\n"
+    "cup 2287 2288 9 10 8\ncup 7 7 46 46 0 4\ncup 23 23 46 46 0 15\ncup 31 31 46 46 0 24\n"
     "cup 272 272 23 23 0 4074\ncup 33800 46 41 42 6 36\ncup 44 45 41 42 6 35\n"
     "cup 15 16 15 16 2 8\ncup 33790 748 9 10 8 3161\ncup 33791 33791 7 7 0 1184\ncup 1 1 46 46 0 1\ncup 126 126 46 46 0 123\ncup 533 533 46 46 0 1961\n"
     + "".join(
@@ -730,7 +730,7 @@ def call_target(site):
     return base + site + 5 + ctypes.c_int32.from_address(base + site + 1).value
 
 
-def elite_preview(user, festival=False, domestic=None, intercontinental=False):
+def elite_preview(user, festival=False, domestic=None, intercontinental=False, pair=False):
     screen = ctypes.create_string_buffer(0x120)
     views = ctypes.create_string_buffer(8 * 32)
     ids = (ctypes.c_uint16 * 8)(*(15 + 1024 * i for i in range(1, 9)))
@@ -780,6 +780,22 @@ def elite_preview(user, festival=False, domestic=None, intercontinental=False):
     redraw = ctypes.CFUNCTYPE(None, ctypes.c_void_p)(call_target(0xB30485))
     turn = mod.fl26_cupmode_draw_turn
     turn.argtypes = [ctypes.c_void_p, ctypes.c_int]
+    if pair:
+        struct.pack_into("<I", screen, 0xC4, 4)
+        struct.pack_into("<QQQ", screen, 0x90, 0, 0, 0)
+        original = screen.raw
+        (tmp / "fl27pairs.txt").write_text("7 114 107\n", encoding="ascii")
+        (tmp / "fl27icteams.txt").write_text(
+            "114 Team 114\n107 Team 107\n77992 Team 77992\n", encoding="ascii"
+        )
+        redraw(screen)
+        assert screen.raw == original
+        assert sizes == [2], sizes
+        field = [114, 107 if user >> 14 == 114 else user >> 14]
+        assert [name.decode() for _, name, _ in rendered] == [f"Team {x}" for x in field], rendered
+        assert [mark for _, _, mark in rendered] == [0 if x == user >> 14 else 0xFF for x in field]
+        print("Super Cup: empty groups, two clubs, user in second place OK")
+        return
     if intercontinental:
         assert mod.fl26_cupmode_type_cid(1) == 5
         assert mod.fl26_cupmode_acle_layout() == 3174
@@ -1142,6 +1158,7 @@ if test_kcup:
         user = seed << 14
         struct.pack_into("<I", world, setup_offset + 0x8C, user)
         elite_preview(user, intercontinental=True)
+        elite_preview(user, pair=True)
 for position in range(32):
     assign_groups(33790, position)
 

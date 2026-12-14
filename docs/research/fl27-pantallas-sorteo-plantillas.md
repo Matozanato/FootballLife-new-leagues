@@ -180,3 +180,15 @@ de cinco. A dos vueltas son 930 en diez jornadas. Si pasan los primeros,
 quedan 32 y se necesitan 31 cruces más. Pendientes formato de clasificación,
 bombos y restricciones. Requiere superar MAX_GROUPS=16, validar ids y
 capacidad de inscripción y diseñar páginas para 32 grupos de tamaños distintos.
+
+## 11. Copas de partido único (14/12)
+
+La Supercopa de Europa (reg 7, cid 4) abría la pantalla de grupos sin ningún
+grupo ni página, así que no se veía ningún club. `pair_preview` (`fl27icdraw.h`)
+presta un cuadro «Final» con los dos clubes: las dos entradas de la competición,
+con el club del usuario en el segundo puesto si no es ninguno de ellos (la misma
+pareja que registra ASSIGN).
+
+`python tools/fl27_pairs.py GAME` escribe `modules/fl27pairs.txt` (271 copas de
+partido único). Los nombres salen de `fl27icteams.txt`. Sin la línea se usan los
+dos clubes de `nations`. Probado con `test_cupmode.py`; falta verlo en partida.
