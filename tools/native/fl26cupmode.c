@@ -230,7 +230,10 @@ __declspec(dllexport) int fl26_cupmode_install_at(uintptr_t base, const char* di
     int elite = c->master == 15 && c->cid == 8 && c->groups == 2 && tgroups == 8;
     int challenge = c->groups == 5 && c->cid == 1810 && tgroups == 8;
     int caf = c->groups == 4 && (c->cid == 1804 || c->cid == 1805) && tgroups == 8;
-    if (!tm || !tk || (!ko_tpl && (!tm[PLAY_OFF] || !tk[PLAY_OFF])) || (tgroups != c->groups && !elite && !festival && !challenge && !caf)) {
+    /* Asia's regional championships (tools/fl27_asia_regional.py, cids 188-201): two or three groups
+       of four on the Asian Cup's (nations) or the Libertadores' (clubs) template */
+    int asia = c->cid >= 188 && c->cid <= 201 && c->groups && c->groups < tgroups;
+    if (!tm || !tk || (!ko_tpl && (!tm[PLAY_OFF] || !tk[PLAY_OFF])) || (tgroups != c->groups && !elite && !festival && !challenge && !caf && !asia)) {
       logf_("cup %u skipped: template %u/%u is not a playable cup with %u groups",
             c->master, c->like_master, c->like_ko, c->groups);
       continue;

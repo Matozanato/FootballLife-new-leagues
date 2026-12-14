@@ -108,11 +108,12 @@ if "--sin-comptab" not in sys.argv:
     comptab()
 extra = [] if "--sin-comptab" in sys.argv else [3001, 3003]
 native = [9, 10, 41, 42, 1033, 8201, 6185, 177] + extra
-ours = [2287, 2288, 3311, 10479, 2283, 2284, 3307, 6379, 7403]
+ours = [2287, 2288, 3311, 10479, 2283, 2284, 3307, 6379, 7403, 3243, 3244, 4267, 5291, 6315, 3259, 3262, 3258]
 before = {r: find(r) for r in native + ours}
 (tmp / "fl26cupmode.txt").write_text(
     "screen 4000\ncup 2287 2288 9 10 8\ncup 2281 2282 41 42 8\ncup 7 7 46 46 0\ncup 23 23 46 46 0\n"
-    "cup 272 272 23 23 0\ncup 2283 2284 9 10 4 1805\n",
+    "cup 272 272 23 23 0\ncup 2283 2284 9 10 4 1805\n"
+    "cup 3243 3244 44 45 2 191\ncup 3259 3262 9 10 2 200\ncup 3258 3258 46 46 0 199\n",
     encoding="ascii",
 )
 mod = ctypes.CDLL(dll)
@@ -133,6 +134,10 @@ assert find(2281) is None, "la plantilla con otra forma tenia que rechazarse"
 assert after[2283] and after[2284] and after[3307] and after[6379], "la CAF de 4 grupos no se instalo"
 assert after[7403] is None, "la CAF de 4 grupos no tiene quinto grupo"
 print("CAF OK: Confederation Cup con 4 grupos sobre la plantilla de 8")
+assert after[3243] and after[3244] and after[4267] and after[5291], "la SAFF de 2 grupos no se instalo"
+assert after[6315] is None, "la SAFF no tiene tercer grupo"
+assert after[3259] and after[3262] and after[3258], "la Silk Way o la SAFF de clubes no se instalaron"
+print("Asia OK: SAFF y Silk Way con 2 grupos, SAFF de clubes eliminatoria")
 
 P, U = ctypes.POINTER(ctypes.c_ubyte), ctypes.c_uint32
 
@@ -184,8 +189,9 @@ assert mine and mine[0x28] == 1 and mine[0x38:0x40] == b"\xff" * 8, (
 assert mine[2:0x38] == tmpl[2:0x38] and mine[0x4C:] == tmpl[0x4C:]
 print("ficha OK: la Carabao (272) con las rondas de la FA Cup y la marca del Modo Copa")
 (n, ev), (n0, ev0), now, cup_at, game_at = tables(7)
-assert n == 251 + 11 + 6, n
+assert n == 251 + 11 + 6 + 9, n
 assert all(ev[r] for r in (2283, 2284, 3307, 6379)) and 7403 not in ev
+assert all(ev[r] for r in (3243, 3244, 4267, 5291, 3259, 3262, 3258)) and 6315 not in ev
 for reg, like in [(2287, 9), (2288, 10)] + [
     (2287 + 1024 * k, 1033) for k in range(1, 9)
 ]:
