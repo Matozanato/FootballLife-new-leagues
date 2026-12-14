@@ -21,7 +21,7 @@ liga nueva.
 - Nombre: **Clubes Clásicos 7/7** (se renombran las seis anteriores a 1/7..6/7).
 - Competición: cid **4260**, código FL_CLASSIC_CLUBS_7.
 - Regulación: **36093**, tipo liga, 31 equipos, grupo 12.
-- Slot de menú: **3149** (confgroups ... 3149:12), después de los slots de
+- Slot de menú: **762** (confgroups ... 762:12), primera fila del grupo 12.
   las otras ligas clásicas y fuera de los slots que usan las copas.
 - Equipos nuevos: **93295..93325**.
 
@@ -60,5 +60,14 @@ fl26world.txt). La 7/7 se verifica con:
 
 También arranca FL27 con Sider: fl26joindll registra 2992 ligas y 18 solo de
 exhibición (una más que antes), fl26confgroups pasa a 3014 slots y
-fl26comptab mapea 36093 -> row ... slot 3149. Hay que reiniciar el juego para
+fl26comptab mapea 36093 -> row ... slot 762. Hay que reiniciar el juego para
 que Sider recargue el mundo y los escudos.
+
+## Visibilidad (14/12 tarde)
+
+Otra sesión reconstruyó el mundo (4877 ligas) y la liga 7/7 seguía existiendo
+(cid 4260, 31 entradas) pero su fila quedaba al final de Classics. Se movió la
+línea league 36093 antes de Clubes Clásicos 1/7 y su slot a 762; ahora es la
+primera fila del grupo 12 (fila 2238 en fl26comptab, antes que la 2239 de 1/7).
+La reconstrucción también revirtió la conversión nativa de selecciones y el
+Country Classics Siglo XX volvió a ser liga (slot 1418) en el mundo actual.
