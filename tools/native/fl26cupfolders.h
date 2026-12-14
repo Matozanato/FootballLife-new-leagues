@@ -1,12 +1,49 @@
+/* fl26cupfolders.txt: folder <key>|...|<key>|<kind>|<cid>|<reg>|<name>. The keys are the folders, one
+   level each (Nacional|UEFA|Rumanía|Mayores: four; Selecciones|UEFA|Mayores: three), <kind> (Copa,
+   Supercopa ...) is not shown. A line's depth is its own, so folders of different depths mix. */
+#define MAXKEY 6
+
 typedef struct {
   cup_item item;
-  char key[3][96];
+  char key[MAXKEY][96];
+  int nkey;
   char name[256];
 } folder_entry;
 
 static folder_entry entries[MAX_CUPS];
 static unsigned folder_count[MAX_CUPS];
-static int total, level, visible, path_index[3], view[MAX_CUPS], folders_ready;
+static int total, level, visible, path_index[MAXKEY], view[MAX_CUPS], folders_ready;
+
+/* one line's keys, cid, reg and name; 0 when it is not a folder line */
+static int parse_folder(char* line, folder_entry* e, unsigned* cid, unsigned* reg)
+{
+  if (strncmp(line, "folder ", 7)) return 0;
+  line[strcspn(line, "\r\n")] = 0;
+  char* field[MAXKEY + 4];
+  int n = 0;
+  for (char* p = line + 7; n < MAXKEY + 4; ) {
+    field[n++] = p;
+    char* bar = strchr(p, '|');
+    if (!bar) break;
+    *bar = 0;
+    p = bar + 1;
+  }
+  if (n < 5 || n > MAXKEY + 4 || strchr(field[n - 1], '|')) return 0;
+  char* end;
+  unsigned long c = strtoul(field[n - 3], &end, 10);
+  if (end == field[n - 3] || *end) return 0;
+  unsigned long r = strtoul(field[n - 2], &end, 10);
+  if (end == field[n - 2] || *end) return 0;
+  e->nkey = n - 4;
+  for (int k = 0; k < e->nkey; k++) {
+    if (!field[k][0] || strlen(field[k]) >= sizeof e->key[k]) return 0;
+    strcpy(e->key[k], field[k]);
+  }
+  snprintf(e->name, sizeof e->name, "%s", field[n - 1]);
+  *cid = (unsigned)c;
+  *reg = (unsigned)r;
+  return 1;
+}
 static void* folder_menu;
 
 static int load_folders(const char* file, const cup_vector* v)
@@ -21,9 +58,8 @@ static int load_folders(const char* file, const cup_vector* v)
     if (total >= MAX_CUPS) goto invalid;
     folder_entry* e = &entries[total];
     unsigned cid, reg;
-    if (sscanf(line, "folder %95[^|]|%95[^|]|%95[^|]|%*[^|]|%u|%u|%255[^\r\n]",
-               e->key[0], e->key[1], e->key[2], &cid, &reg, e->name) != 6 ||
-        cid > 65535 || index[cid] >= 0 || reg >= 65535) goto invalid;
+    memset(e, 0, sizeof *e);
+    if (!parse_folder(line, e, &cid, &reg) || cid > 65535 || index[cid] >= 0 || reg >= 65535) goto invalid;
     e->item = (cup_item){cid, (uint16_t)reg};
     index[cid] = total++;
   }
@@ -55,8 +91,12 @@ static int compare_view(const void* a, const void* b)
 {
   const folder_entry* x = &entries[*(const int*)a];
   const folder_entry* y = &entries[*(const int*)b];
-  if (level == 3) return strcmp(x->name, y->name);
-  if (level == 2 && x->key[2][0] == y->key[2][0]) return strcmp(y->key[2], x->key[2]);
+  int xf = level < x->nkey, yf = level < y->nkey;
+  if (xf != yf) return yf - xf;                      /* folders before cups */
+  if (!xf) return strcmp(x->name, y->name);
+  /* the age level, a line's last folder: Mayores, then Sub 23, Sub 20 ... (one letter, reversed) */
+  if (level == x->nkey - 1 && level == y->nkey - 1 && x->key[level][0] == y->key[level][0])
+    return strcmp(y->key[level], x->key[level]);
   return strcmp(x->key[level], y->key[level]);
 }
 
@@ -72,7 +112,7 @@ static void build_view(cup_vector* v)
     int j = 0;
     while (j < level && !strcmp(entries[i].key[j], entries[path_index[j]].key[j])) j++;
     if (j != level) continue;
-    if (level < 3) {
+    if (level < entries[i].nkey) {
       int k = 0;
       while (k < visible && strcmp(entries[i].key[level], entries[view[k]].key[level])) k++;
       if (k < visible) {
@@ -91,7 +131,7 @@ static void build_view(cup_vector* v)
 
 static int is_cup_folder(unsigned i)
 {
-  return level < 3 && entries[view[i]].item.cid != 37;
+  return level < entries[view[i]].nkey && entries[view[i]].item.cid != 37;
 }
 
 static void* folder_label(void* out, const char* text, void* menu, unsigned i)
@@ -147,6 +187,7 @@ static uint64_t folder_decide(void* self, uint64_t a, uint64_t b, uint64_t c)
     if (i < 0 || i >= visible) return 0;
     if (is_cup_folder(i)) {
       log_line("folders: enter %s", entries[view[i]].key[level]);
+      if (level >= MAXKEY) return 0;
       path_index[level++] = view[i];
       redraw_folders(self);
       return 0;

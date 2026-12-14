@@ -13,7 +13,7 @@ static void walk(cup_vector* v)
     int key = view[i];
     if (!is_cup_folder(i)) {
       unsigned cid = v->begin[i].cid;
-      CHECK(level == (cid == 37 ? 0 : 3));
+      CHECK(level == (cid == 37 ? 0 : entries[key].nkey));
       if (visited[cid]++ || cid != entries[key].item.cid) abort();
       leaves++;
       continue;
@@ -64,9 +64,12 @@ int main(int argc, char** argv)
   CHECK(leaves == g_count + 1 && visited[37]);
   for (int i = 0; i < total; i++) {
     const folder_entry* e = entries + i;
-    if (e->item.cid == 1184) CHECK(!strcmp(e->key[1], "Colombia"));
-    if (e->item.cid == 4074) CHECK(!strcmp(e->key[1], "Inglaterra"));
-    if (e->item.cid == 24 || e->item.cid == 3148) CHECK(!strcmp(e->key[1], "Brasil"));
+    /* a national cup: Nacional | confederation | country | age */
+    int c = strcmp(e->key[0], "Nacional") ? 1 : 2;
+    if (c == 2) CHECK(e->nkey == 4);
+    if (e->item.cid == 1184) CHECK(!strcmp(e->key[c], "Colombia") && (c == 1 || !strcmp(e->key[1], "CONMEBOL")));
+    if (e->item.cid == 4074) CHECK(!strcmp(e->key[c], "Inglaterra") && (c == 1 || !strcmp(e->key[1], "UEFA")));
+    if (e->item.cid == 24 || e->item.cid == 3148) CHECK(!strcmp(e->key[c], "Brasil"));
     if (e->item.cid == 1 || e->item.cid == 3161)
       CHECK(!strcmp(e->key[0], "Clubes") && !strcmp(e->key[1], "Global"));
   }

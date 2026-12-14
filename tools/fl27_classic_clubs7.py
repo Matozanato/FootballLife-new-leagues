@@ -285,8 +285,8 @@ def used_resources(worlds):
             ).splitlines():
                 if name == "fl26cupfolders.txt":
                     parts = line.split("|")
-                    if len(parts) > 4 and parts[4].isdigit():
-                        slots.add(int(parts[4]))
+                    if len(parts) > 4 and parts[-3].isdigit():
+                        slots.add(int(parts[-3]))
                     continue
                 m = re.match(r"\s*(?:cup\s+)?(\d+)(?:\s+(\d+))?", line)
                 if m:
