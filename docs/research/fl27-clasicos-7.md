@@ -71,3 +71,28 @@ línea league 36093 antes de Clubes Clásicos 1/7 y su slot a 762; ahora es la
 primera fila del grupo 12 (fila 2238 en fl26comptab, antes que la 2239 de 1/7).
 La reconstrucción también revirtió la conversión nativa de selecciones y el
 Country Classics Siglo XX volvió a ser liga (slot 1418) en el mundo actual.
+
+## Causa real de la invisibilidad (14/12 noche)
+
+`fl26slots250.lua` (6400 slots) tenía la tabla de capacidades generada con un mundo
+anterior y **sin `--need` actualizado**: la mayoría de slots, incluido el 762, tenían
+capacidad **9**. El constructor de listas de clubs por slot (0x1414f6e20) llama a
+`setcount` (0x1414d6360), que **rechaza el recuento entero si n > capacidad**; la 7/7
+tiene 31 equipos, así que el slot 762 quedaba con 0 clubs y la función que añade la
+fila a Select Team (0x140c93780) la saltaba. No era el orden de filas, el slot ni
+`exhibition=1`.
+
+El mismo fallo ocultaba **1725 ligas más** del mundo (las añadidas después de generar
+el módulo: pirámides de 12 países, ligas regionales UEFA/AFC, sub-20, etc.), todas con
+más clubs que la capacidad 9 de su slot. Solo quedaban fuera además las 3 ligas en el
+slot centinela 123 (ocultas a propósito).
+
+Solución: regenerar el módulo con las necesidades del mundo actual:
+
+    python tools/mkslots.py 6400 --big 2600 --min-per 8 \
+        --need ".../modules/fl26world.txt" --native-min 40 \
+        --out fl26slots250.lua
+
+Resultado: 35 parches, 89.050 dwords (87.972 usados), capacidad 762 = 31, 1475 = 20,
+0..122 >= 40. Respaldo del módulo anterior: `D:/FL27-backups/slots-cap-20261214`.
+Prueba: `python tools/test_slots_capacity.py`.
