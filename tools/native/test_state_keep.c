@@ -558,7 +558,7 @@ int main(int argc, char** argv)
     }
     ca_entry field[CA_FIELD];
     expect(ca_allocate(pool,field) &&
-           ca_draw_groups(field,2027,reload ? replay : expected),"20 clubs drawn from retained rankings");
+           ca_draw_groups(field,2027,0,2,reload ? replay : expected),"20 clubs drawn from retained rankings");
   }
   expect(!memcmp(expected,replay,sizeof expected),"identical draw after reloading the domestic result cache");
   expect(!ca_annual_result(0,game_date(),abs_day(),2026*365,2027*365+169),

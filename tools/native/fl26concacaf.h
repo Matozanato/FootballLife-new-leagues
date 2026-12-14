@@ -170,10 +170,13 @@ static int cq_view_page(int page, int* first, int* end)
 
 /* Match ownership varies between master and replica across engine versions.
  * Count by the actual tie's two clubs, once per live match record. */
-static int cq_count_match(const uint32_t* clubs, uint32_t a, uint32_t b, int played, unsigned date_leg,
-                           int* scheduled, int* unplayed, unsigned* legs, unsigned* dates)
+static int cq_count_round_one(const uint32_t* clubs, int replica, uint32_t a, uint32_t b,
+                               int played, unsigned date_leg, int* scheduled, int* unplayed,
+                               unsigned* legs, unsigned* dates)
 {
-  for (int i=0;i<11;i++) if (cq_has(clubs+2*i,2,a) && cq_has(clubs+2*i,2,b)
+  if (replica>=11) return 0;
+  int first=replica<0 ? 0 : replica, end=replica<0 ? 11 : replica+1;
+  for (int i=first;i<end;i++) if (cq_has(clubs+2*i,2,a) && cq_has(clubs+2*i,2,b)
                             && (a>>14)!=(b>>14)) {
     unsigned leg = cq_has(clubs+2*i,1,a) ? 1u : 2u;
     if (!date_leg || (legs[i] & leg) || (dates[i] & date_leg)) return 0;
@@ -181,9 +184,15 @@ static int cq_count_match(const uint32_t* clubs, uint32_t a, uint32_t b, int pla
     dates[i] |= date_leg;
     scheduled[i]++;
     unplayed[i] += !played;
-    return 1;
+    return i+1;
   }
   return 0;
+}
+static inline int cq_count_match(const uint32_t* clubs, uint32_t a, uint32_t b, int played,
+                                 unsigned date_leg, int* scheduled, int* unplayed,
+                                 unsigned* legs, unsigned* dates)
+{
+  return cq_count_round_one(clubs,-1,a,b,played,date_leg,scheduled,unplayed,legs,dates)!=0;
 }
 /* Promotion/relegation: retain the completed eligible order, then append new
  * members in domestic entry order. Never qualify a departed/deleted club. */
@@ -384,9 +393,8 @@ static int cq_resolve(const cq_config* c, uint32_t* out)
 }
 /* Strict per-tie proof: exactly two scheduled matches, both played, a real
  * winner belonging to that tie. No aggregate/first-leg/seeded guess. */
-static int cq_handover(const uint32_t* direct, const uint32_t* clubs,
-                       const int* scheduled, const int* unplayed, const uint32_t* winners,
-                       uint32_t* out)
+static int cq_handover_valid(const uint32_t* direct, const uint32_t* clubs,
+                             const int* scheduled, const int* unplayed, const uint32_t* winners)
 {
   if (!cq_unique(direct,5) || !cq_unique(clubs,22)) return 0;
   for (int i=0;i<5;i++) if (cq_has(clubs,22,direct[i])) return 0;
@@ -394,9 +402,105 @@ static int cq_handover(const uint32_t* direct, const uint32_t* clubs,
     if (scheduled[i]!=2 || unplayed[i]!=0 || !(winners[i]>>14)
         || !cq_has(clubs+2*i,2,winners[i])) return 0;
   }
+  return 1;
+}
+
+static int cq_handover(const uint32_t* direct, const uint32_t* clubs,
+                       const int* scheduled, const int* unplayed, const uint32_t* winners,
+                       uint32_t* out)
+{
+  if (!cq_handover_valid(direct,clubs,scheduled,unplayed,winners)) return 0;
   /* Five bye/winner ties, then three winner/winner ties. */
   for (int i=0;i<5;i++) { out[2*i]=winners[i]; out[2*i+1]=direct[i]; }
   for (int i=5;i<11;i++) out[i+5]=winners[i];
   return cq_unique(out,16);
+}
+
+typedef struct {
+  uint32_t direct[5];  /* Seeded: R16 byes in matchup order (1, 2, 4, 5, 8). */
+  uint32_t round_one[22]; /* Consecutive pairs in matchup order: A1/B1 through A11/B11. */
+  int seeded;
+} cq_draw_plan;
+
+static void cq_draw_rank(const uint32_t* clubs, const int* strength, int n, uint32_t* ranked)
+{
+  int order[22];
+  for (int i=0;i<n;i++) {
+    int j=i;
+    while (j>0) {
+      int prev=order[j-1];
+      if (strength[prev]>strength[i] ||
+          (strength[prev]==strength[i] && (clubs[prev]>>14)<(clubs[i]>>14))) break;
+      order[j--]=prev;
+    }
+    order[j]=i;
+  }
+  for (int i=0;i<n;i++) ranked[i]=clubs[order[i]];
+}
+
+static void cq_draw_shuffle(uint32_t* clubs, unsigned n, uint32_t* seed)
+{
+  for (unsigned i=n;i>1;i--) {
+    /* The nonzero xorshift cycle has UINT32_MAX values. Reject its remainder. */
+    uint32_t limit=UINT32_MAX-UINT32_MAX%i;
+    do {
+      *seed^=*seed<<13;
+      *seed^=*seed>>17;
+      *seed^=*seed<<5;
+    } while (*seed>limit);
+    unsigned j=(*seed-1)%i;
+    uint32_t club=clubs[i-1];
+    clubs[i-1]=clubs[j];
+    clubs[j]=club;
+  }
+}
+
+/* Strengths correspond to qualification order. Missing strength retains that order
+ * for both categories and selects the legacy handover for the whole edition. */
+static inline int cq_draw_prepare(const uint32_t field[CQ_PLACES], const int strength[CQ_PLACES],
+                                   uint32_t edition, cq_draw_plan* plan)
+{
+  if (!field || !plan || !cq_unique(field,CQ_PLACES)) return 0;
+  for (int i=0;i<CQ_PLACES;i++) if (field[i]==UINT32_MAX) return 0;
+  memcpy(plan->direct,field,sizeof plan->direct);
+  memcpy(plan->round_one,field+5,sizeof plan->round_one);
+  plan->seeded=0;
+  if (!strength) return 1;
+  for (int i=0;i<CQ_PLACES;i++) if (strength[i]<=0) return 1;
+
+  uint32_t direct[5], round_one[22];
+  cq_draw_rank(field,strength,5,direct);
+  cq_draw_rank(field+5,strength+5,22,round_one);
+  static const unsigned bye_rank[]={0,4,3,1,2};
+  for (int i=0;i<5;i++) plan->direct[i]=direct[bye_rank[i]];
+
+  plan->round_one[2*(3-1)]=round_one[0];
+  plan->round_one[2*(9-1)]=round_one[1];
+  plan->round_one[2*(7-1)]=round_one[2];
+  static const unsigned open_a[]={1,2,4,5,6,8,10,11};
+  uint32_t seed=edition+0x43514301u;
+  if (!seed) seed=1;
+  cq_draw_shuffle(round_one+3,8,&seed);
+  cq_draw_shuffle(round_one+11,11,&seed);
+  for (int i=0;i<8;i++) plan->round_one[2*(open_a[i]-1)]=round_one[3+i];
+  for (int i=0;i<11;i++) plan->round_one[2*i+1]=round_one[11+i];
+  plan->seeded=1;
+  return 1;
+}
+
+/* Consecutive pairs are native R16 slots. Winners are indexed by Round One matchup. */
+static inline int cq_draw_handover(const cq_draw_plan* plan, const int scheduled[11],
+                                    const int unplayed[11], const uint32_t winners[11],
+                                    uint32_t out[16])
+{
+  if (!plan || !scheduled || !unplayed || !winners || !out) return 0;
+  const uint32_t* d=plan->direct;
+  if (!plan->seeded) return cq_handover(d,plan->round_one,scheduled,unplayed,winners,out);
+  if (!cq_handover_valid(d,plan->round_one,scheduled,unplayed,winners)) return 0;
+  const uint32_t bracket[]={winners[0],d[0], winners[1],d[1], winners[2],winners[3],
+                            winners[4],d[2], winners[5],d[3], winners[6],winners[7],
+                            winners[8],winners[9], winners[10],d[4]};
+  memcpy(out,bracket,sizeof bracket);
+  return 1;
 }
 #endif

@@ -2,8 +2,91 @@
 #include <stdio.h>
 #include "fl26concacaf.h"
 #define CLUB(n) ((uint32_t)(n)<<14)
+
+static void test_strength_draw(void)
+{
+  uint32_t field[27], original[27];
+  int strength[27];
+  for (int i=0;i<27;i++) {
+    /* Reverse input order within each category, with strength ties throughout. */
+    unsigned id=i<5 ? 5-i : 32-i;
+    field[i]=CLUB(id)|i;
+    strength[i]=900-(id-1)/3;
+  }
+  memcpy(original,field,sizeof field);
+  cq_draw_plan plan, repeat, next;
+  assert(cq_draw_prepare(field,strength,2027,&plan) && plan.seeded);
+  assert(cq_draw_prepare(field,strength,2027,&repeat) && repeat.seeded);
+  assert(!memcmp(plan.direct,repeat.direct,sizeof plan.direct));
+  assert(!memcmp(plan.round_one,repeat.round_one,sizeof plan.round_one));
+  assert(cq_draw_prepare(field,strength,2028,&next) && next.seeded);
+  assert(memcmp(plan.round_one,next.round_one,sizeof plan.round_one));
+  assert(!memcmp(field,original,sizeof field));
+
+  const unsigned byes[]={1,5,4,2,3};
+  for (int i=0;i<5;i++) assert(plan.direct[i]>>14==byes[i]);
+  assert(plan.round_one[4]>>14==6);  /* A3 */
+  assert(plan.round_one[16]>>14==7); /* A9 */
+  assert(plan.round_one[12]>>14==8); /* A7 */
+  assert(cq_unique(plan.round_one,22));
+  for (int i=0;i<11;i++) {
+    unsigned a=plan.round_one[2*i]>>14, b=plan.round_one[2*i+1]>>14;
+    if (i!=2 && i!=8 && i!=6) assert(a>=9 && a<=16);
+    assert(b>=17 && b<=27);
+  }
+  /* Change actual strengths too, so the test distinguishes ranking from TeamID order. */
+  strength[0]=1000; strength[5]=1000;
+  assert(cq_draw_prepare(field,strength,2027,&repeat));
+  assert(repeat.direct[0]>>14==5 && repeat.round_one[4]>>14==27);
+
+  uint32_t winners[11], bracket[16], legacy[16];
+  int scheduled[11], unplayed[11]={0};
+  for (int i=0;i<11;i++) {
+    winners[i]=plan.round_one[2*i+(i%2)];
+    scheduled[i]=2;
+  }
+  assert(cq_draw_handover(&plan,scheduled,unplayed,winners,bracket));
+  const uint32_t expected[]={winners[0],field[4], winners[1],field[0], winners[2],winners[3],
+                             winners[4],field[1], winners[5],field[3], winners[6],winners[7],
+                             winners[8],winners[9], winners[10],field[2]};
+  assert(!memcmp(bracket,expected,sizeof bracket) && cq_unique(bracket,16));
+  uint32_t winner=winners[0];
+  winners[0]=winners[1];
+  assert(!cq_draw_handover(&plan,scheduled,unplayed,winners,bracket));
+  winners[0]=winner;
+  unplayed[10]=1;
+  assert(!cq_draw_handover(&plan,scheduled,unplayed,winners,bracket));
+  unplayed[10]=0;
+  scheduled[10]=1;
+  assert(!cq_draw_handover(&plan,scheduled,unplayed,winners,bracket));
+  assert(!memcmp(bracket,expected,sizeof bracket));
+  scheduled[10]=2;
+
+  strength[5]=0;
+  assert(cq_draw_prepare(field,strength,2027,&plan) && !plan.seeded);
+  assert(!memcmp(plan.direct,field,sizeof plan.direct));
+  assert(!memcmp(plan.round_one,field+5,sizeof plan.round_one));
+  strength[5]=1000; strength[0]=-1;
+  assert(cq_draw_prepare(field,strength,2027,&repeat) && !repeat.seeded);
+  assert(cq_draw_prepare(field,NULL,2027,&repeat) && !repeat.seeded);
+  for (int i=0;i<11;i++) winners[i]=plan.round_one[2*i];
+  assert(cq_handover(field,field+5,scheduled,unplayed,winners,legacy));
+  assert(cq_draw_handover(&plan,scheduled,unplayed,winners,bracket));
+  assert(!memcmp(bracket,legacy,sizeof legacy));
+
+  field[26]=field[0]^1; /* Same TeamID even with a different native row. */
+  assert(!cq_draw_prepare(field,strength,2027,&plan));
+  field[26]=0;
+  assert(!cq_draw_prepare(field,strength,2027,&plan));
+  field[26]=UINT32_MAX;
+  assert(!cq_draw_prepare(field,NULL,2027,&plan));
+  assert(!cq_draw_prepare(NULL,strength,2027,&plan));
+  assert(!cq_draw_prepare(original,strength,2027,NULL));
+}
+
 int main(int argc, char** argv)
 {
+  test_strength_draw();
   /* Bytes are home regulation/ET/penalties, then away regulation/ET/penalties. */
   const unsigned char first[]={2,0,0,1,0,0};
   const unsigned char races[][6]={

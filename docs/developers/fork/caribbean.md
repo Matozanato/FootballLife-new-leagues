@@ -87,3 +87,9 @@ redistribution is available when the career had no opportunity to play the
 preceding Caribbean edition.
 
 [Official 2026 Caribbean Cup regulations, §§5 and 12](https://images.concacaf.com/image/private/fl_attachment/prd/voeb37ionr3hxr8wgpvm.pdf)
+
+## Draw overhaul runtime closeout
+
+The retained FL27 lab log (`out/caribbean-stage1-runtime/FL27/SiderAddons/sider.log`) records the completed 2026 podium at line 4037. Lines 18346–18359 record the prior-edition reset and the fresh 2027 draw, including live squad strengths and pot and group assignments for all ten clubs.
+
+The operator confirmed second-season functionality and the Champions Cup 2027 destinations for the 2026 qualifiers. Atlético Pantoja advanced directly to the Round of 16. Chapelton Maroons and Atlántico FC entered Round One.

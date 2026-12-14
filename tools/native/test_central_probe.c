@@ -98,6 +98,15 @@ static void test_same_day_retry(void)
 static date_t date_rows[8];
 static unsigned char mock_round[0x208], mock_semi[0x208], mock_final[0x208], mock_stage54[0x208];
 static unsigned char mock_qf[14][MATCH_STRIDE], mock_owner[0x50];
+static unsigned char mock_group_regs[4][0x310];
+
+static void* mock_group_rec(void* block, uint64_t id)
+{
+  (void)block;
+  for (int g=0;g<4;g++) if (id==g_ca_ids[g+1]) return mock_group_regs[g];
+  assert(0 && "registered edition must not read domestic records");
+  return 0;
+}
 static unsigned char* mock_find(const uint16_t* reg, const uint32_t* stage)
 {
   if (*reg!=g_ca_ko) return 0;
@@ -146,6 +155,38 @@ static void match(unsigned char* m, int index, uint16_t reg, unsigned stage, uns
   m[11]=(unsigned char)(day-MONTH0[month-1]+1);
   *(uint32_t*)(m+0x14)=h;
   *(uint32_t*)(m+0x18)=a;
+}
+
+static void test_registered_draw(const uint32_t clubs[CA_FIELD])
+{
+  unsigned char fixtures[40][MATCH_STRIDE];
+  memcpy((void*)(g_base+MATCH_BASE_SITE),"\x48\x8d\x88\0\0\0\0",7);
+  memcpy((void*)(g_base+MATCH_CAP_SITE),"\x81\xff\x28\0\0\0",6);
+  install_mock(GETREC_RVA,(uintptr_t)mock_group_rec);
+  *(void**)(mock_owner+0x48)=fixtures;
+  for (int g=0;g<4;g++) {
+    unsigned char* rec=mock_group_regs[g];
+    *(uint16_t*)rec=g_ca_ids[g+1];
+    *(uint32_t*)(rec+0x308)=5u<<16;
+    memcpy(rec_clubs(rec),clubs+5*g,5*sizeof *clubs);
+    for (int d=0;d<5;d++) for (int p=1;p<=2;p++) {
+      unsigned home,away;
+      car_pair(d,p,&home,&away);
+      int i=g*10+d*2+p-1;
+      match(fixtures[i],i,g_ca_ids[g+1],d,0,ca_group_days[d],
+            clubs[5*g+home],clubs[5*g+away]);
+    }
+  }
+  int completed=0;
+  g_ca_dynamic=4;
+  g_ca_sources[0].membership=42;
+  ca_drive(0,2026,CA_DRAW,&completed);
+  assert(completed==1);
+  uint32_t reused[CA_FIELD];
+  assert(ca_field(reused) && !memcmp(reused,clubs,sizeof reused));
+  g_ca_sources[0].membership=0;
+  g_ca_dynamic=0;
+  *(void**)(mock_owner+0x48)=mock_qf;
 }
 
 static void test_august_27(void)
@@ -361,9 +402,9 @@ static void test_domestic_qualification(void)
       total+=country==0;
     }
     uint32_t groups[CA_FIELD], reload[CA_FIELD];
-    assert(ca_draw_groups(field,2027,groups)==(total<=8));
+    assert(ca_draw_groups(field,2027,0,2,groups)==(total<=8));
     if (total>8) continue;
-    assert(ca_draw_groups(field,2027,reload) && !memcmp(groups,reload,sizeof groups));
+    assert(ca_draw_groups(field,2027,0,2,reload) && !memcmp(groups,reload,sizeof groups));
     assert(cq_unique(groups,CA_FIELD));
     for (int g=0;g<4;g++) {
       unsigned country_count[CA_ASSOCIATIONS]={0};
@@ -375,13 +416,74 @@ static void test_domestic_qualification(void)
   }
   field[1].club=field[0].club;
   uint32_t invalid[CA_FIELD];
-  assert(!ca_draw_groups(field,2027,invalid));
+  assert(!ca_draw_groups(field,2027,0,2,invalid));
   puts("Central American Cup annual proof, cutoffs, split/halves, membership, cup berths, redistribution and 3125 draw patterns passed");
+}
+
+static void check_draw(const ca_entry pots[CA_FIELD], const uint32_t groups[CA_FIELD], int limit)
+{
+  assert(cq_unique(groups,CA_FIELD));
+  for (int g=0;g<4;g++) {
+    int counts[CA_ASSOCIATIONS]={0};
+    for (int p=0;p<5;p++) {
+      int i=4*p;
+      while (i<4*p+4 && pots[i].club!=groups[5*g+p]) i++;
+      assert(i<4*p+4 && ++counts[pots[i].country]<=limit);
+    }
+  }
+}
+
+static void test_strength_draw(void)
+{
+  const unsigned char countries[]={0,0,2,2, 2,1,0,0, 1,1,1,1, 0,1,1,0, 2,0,1,0};
+  ca_entry field[CA_FIELD], pots[CA_FIELD];
+  int strength[CA_FIELD];
+  for (int i=0;i<CA_FIELD;i++) {
+    unsigned id=CA_FIELD-i;
+    field[i]=(ca_entry){(id<<14)|i,countries[id-1],i};
+    strength[i]=100-(id-1)/3;
+  }
+  assert(ca_seed_pots(field,strength,pots));
+  for (int i=0;i<CA_FIELD;i++) {
+    assert(pots[i].club==field[CA_FIELD-1-i].club && pots[i].club>>14==i+1);
+    assert(pots[i].rank==CA_FIELD-1-i && pots[i].country==countries[i]);
+  }
+  uint32_t groups[CA_FIELD], repeat[CA_FIELD];
+  assert(ca_assign_groups(pots,2026,1,0,groups)==CA_DRAW_CONSTRAINED);
+  check_draw(pots,groups,2);
+  /* Club 5 can initially join group C, its first choice. That entire branch
+     dead-ends, so a complete search must move it to another group. */
+  assert(groups[10]==pots[2].club && groups[1]==pots[4].club);
+  assert(ca_assign_groups(pots,2026,1,0,repeat)==CA_DRAW_CONSTRAINED);
+  assert(!memcmp(groups,repeat,sizeof groups));
+  assert(ca_assign_groups(pots,2027,1,0,repeat)==CA_DRAW_CONSTRAINED);
+  check_draw(pots,repeat,2);
+  int changed_opponents=0;
+  for (int g=0;g<4;g++) for (int h=0;h<4;h++)
+    if (groups[5*g]==repeat[5*h] && memcmp(groups+5*g,repeat+5*h,5*sizeof *groups))
+      changed_opponents=1;
+  assert(changed_opponents);
+
+  strength[9]=0;
+  assert(!ca_seed_pots(field,strength,pots) && !memcmp(field,pots,sizeof field));
+  assert(ca_assign_groups(pots,2026,0,0,groups)==CA_DRAW_CONSTRAINED);
+  const unsigned legacy_ids[]={18,16,12,6,4, 17,15,11,8,2,
+                               20,14,10,7,3, 19,13,9,5,1};
+  for (int i=0;i<CA_FIELD;i++) assert(groups[i]>>14==legacy_ids[i]);
+
+  for (int i=0;i<9;i++) pots[i].country=3;
+  assert(ca_assign_groups(pots,2026,1,0,groups)==CA_DRAW_INFEASIBLE);
+  assert(ca_assign_groups(pots,2026,1,1,groups)==CA_DRAW_UNRESTRICTED);
+  check_draw(pots,groups,5);
+  assert(ca_assign_groups(pots,2026,0,1,groups)==CA_DRAW_UNRESTRICTED);
+  for (unsigned i=0;i<CA_FIELD;i++) assert(groups[5*((i+2026)%4)+i/4]==pots[i].club);
+  puts("Central American Cup strength pots, backtracking, edition variation and fallbacks passed");
 }
 
 int main(void)
 {
   test_domestic_qualification();
+  test_strength_draw();
   test_initialization();
   test_same_day_retry();
   uint32_t v[31]={1,700,701,702};
@@ -451,6 +553,7 @@ int main(void)
   install_mock(FIXFIND_RVA,(uintptr_t)mock_find);
   install_mock(OWNER_RVA,(uintptr_t)mock_get_owner);
   install_mock(MATCH_RVA,(uintptr_t)mock_match);
+  test_registered_draw(clubs);
   *(uint16_t*)mock_round=g_ca_ko;
   *(uint32_t*)(mock_round+0x204)=((uint32_t)CA_QF<<26)|4;
   for (int t=0;t<4;t++) {
