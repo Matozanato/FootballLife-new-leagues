@@ -391,3 +391,20 @@ Una sola liga del mundo para varias de la lista (habría que partirla): 2492 ←
 | Wales | 3 | Ardal Leagues SW | 16 | GENÉRICA | Ardal Leagues SW (2551, 12 clubes, 12 genéricos) | 0/16 | 0 |
 
 Aviso: el emparejamiento por nombre puede fallar con gentilicios (p. ej. "Kuwaiti Division One" figura como FALTA, pero existe "Primera división de Kuwait", reg t2). Revisar los FALTA de nivel 1-2 antes de crear.
+
+## Aplicado (2026-12-14)
+
+Con `tools/fl27_listas_reales.py` (cruce, especificación y plan), `tools/fl27_listas_fusion.py` (ligas
+existentes) y `tools/fl27_ligas_newlife.py --custom` (ligas nuevas):
+
+- **Ligas existentes (204)**: 1458 equipos genéricos renombrados con los clubes reales y 383 equipos
+  nuevos (57 con su plantilla de NewLife; el resto con jugadores inventados de NewLife del país). Salen de
+  sus ligas 200 genéricos sobrantes. Cinco ligas sin dividir pasan a ser el primer grupo: Segunda
+  división de Jordania (grupo 1), Primera división de Siria (grupo 1), Segunda y Tercera de Vietnam
+  (grupo A) y Segunda liga de Kazajistán (grupo A).
+- **Ligas nuevas (142)**: 1257 clubes y 27.649 jugadores. Regulaciones 5097, equipos 27.264.
+- **Después**: las 346 competiciones de las listas están en el mundo con clubes reales, sin genéricos.
+  Quedan sin colocar 24 clubes cuyo nombre ya es de un club de otra liga (Cardiff City australiano, filiales B o II, etc.).
+- **Duplicadas genéricas sin tocar**, que repiten una liga real: I-Liga 2 (cid 3525) = I-League;
+  Segunda división FFA de Bélgica (cid 3435) = Belgian Division 2 ACFF; Ettan Södra (cid 3485) = Ettan.
+- Copias: `D:/FL27-backups/listas-fusion-20261214-133327` y `D:/FL27-backups/ligas-newlife-20261214-133736`.
