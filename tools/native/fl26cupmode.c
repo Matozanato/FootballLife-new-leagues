@@ -2145,9 +2145,10 @@ static unsigned like_cid(unsigned like_master)
 
 /* the template whose draw screen a cup opens: its own, or, for a cup copied from a cup of the list (the
    Carabao Cup from the FA Cup), that cup's (the FA Cup's: the Africana's, cid 36) */
+static int pair_screen(unsigned cid);
 static unsigned like_screen(const cup_t* c)
 {
-  if (domestic_reg(c->cid)==c->master) return 5;
+  if (domestic_reg(c->cid)==c->master || pair_screen(c->cid)) return 5;
   unsigned like = c->like_master;
   for (int hop = 0; hop < 2 && !like_cid(like); hop++) {
     int j = 0;
@@ -3533,7 +3534,7 @@ static int league_hide_from(unsigned char* screen)
   int cup = cup_mode();
   int ret = (cup && (cid == 2 || cid == 3 || cid == 174)) ? 9 : e0;
   if (cup && cid==1) ret=5;
-  if (cup && pair_cup(cid)>=0) ret=1;
+  if (cup && pair_screen(cid)) ret=1;
   if (cup && domestic_reg(cid)) { domestic.reg=0; ret=tree_cup(domestic_reg(cid)) ? 8 : 4; }
   if (cup && league_panel(screen)) ret = 1;
   int acle = acle_config();

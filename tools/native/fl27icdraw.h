@@ -119,6 +119,14 @@ static int pair_field(int i, uint32_t* field)
   return found;
 }
 
+/* a single-match cup opens the group draw screen: its own knockout screen shows empty crests */
+static int pair_screen(unsigned cid)
+{
+  uint32_t field[2];
+  int i=pair_cup((int)cid);
+  return i>=0 && pair_field(i,field);
+}
+
 static void club_labels(const uint32_t* field, int n, unsigned char (*records)[0x690])
 {
   for (int k=0;k<n;k++) snprintf((char*)records[k]+4,72,"Club %u",field[k]>>14);

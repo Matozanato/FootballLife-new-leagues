@@ -192,3 +192,10 @@ pareja que registra ASSIGN).
 `python tools/fl27_pairs.py GAME` escribe `modules/fl27pairs.txt` (271 copas de
 partido único). Los nombres salen de `fl27icteams.txt`. Sin la línea se usan los
 dos clubes de `nations`. Probado con `test_cupmode.py`; falta verlo en partida.
+
+### Corrección (14/12): las copas de partido único no abrían el sorteo
+
+En partida la Supercopa (cid 4) iba a la pantalla nativa «Tabla del torneo»
+(tipo 36), con los escudos vacíos, y `pair_preview` nunca corría (ninguna línea
+`pair:` en el registro). Las copas con sus dos clubes en `fl27pairs.txt` usan
+ahora el tipo 5 (sorteo), como la Intercontinental. Falta verlo en partida.

@@ -788,6 +788,11 @@ def elite_preview(user, festival=False, domestic=None, intercontinental=False, p
         (tmp / "fl27icteams.txt").write_text(
             "114 Team 114\n107 Team 107\n77992 Team 77992\n", encoding="ascii"
         )
+        assert mod.fl26_cupmode_type_cid(4) == 5
+        assert mod.fl26_cupmode_acle_layout() == 0
+        (tmp / "fl27pairs.txt").rename(tmp / "pairs.off")
+        assert mod.fl26_cupmode_type_cid(4) != 5
+        (tmp / "pairs.off").rename(tmp / "fl27pairs.txt")
         redraw(screen)
         assert screen.raw == original
         assert sizes == [2], sizes
