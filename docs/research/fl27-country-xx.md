@@ -58,3 +58,10 @@ fl26world.txt).
 FL27 arranca con Sider: fl26joindll pasa a 2993 ligas y 19 solo de exhibición,
 fl26confgroups a 3015 slots y fl26comptab mapea 36094 -> row ... slot 3150.
 Reiniciar el juego para recargar el mundo y los escudos.
+
+
+## Actualización 14/12/2026 (selecciones nativas)
+
+Las ocho selecciones se pasaron a las líneas nationals de Europa (5) y
+América del Sur (3) y se eliminó su liga (cid 4261): ahora se comportan como
+selecciones nativas y no tienen liga. Ver docs/research/fl27-native-nationals.md.
