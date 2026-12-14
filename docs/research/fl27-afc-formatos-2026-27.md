@@ -25,11 +25,11 @@ antes de cargar altas.
   C Al-Qadsia, Fortis, Goa, Regar-TadAZ · D Borneo, Tainan City, Yangon United, One Taguig (retirado) ·
   E Manila Digger, Shan United, Kasuka, Hang Yuan.
 
-## Challenge: preparada, sin instalar
+## Challenge: instalada el 14/12, sin ver en partida
 
 `python tools/fl27_afc_challenge.py JUEGO SALIDA` deja en SALIDA la base (2292 con 20
 clubes y 5 grupos, 2293 con 8), los dos fl26world.txt y fl26cupmode.txt. Van con las DLL
-(`acgl_*`: vuelta única y, en LM, 12 del Oeste a A-C y 8 del Este a D-E). Copia en
+(`acgl_*`: vuelta única y, en LM, 12 del Oeste a A-C y 8 del Este a D-E). Respaldo `D:\FL27-backups\afc-challenge-20261214-085421`; copia en
 `D:\FL27-work\afc-20261214`. En Modo Copa sortea el juego, sin separar zonas.
 Solo vale para carreras nuevas. Sin ver en partida: sorteo de 5 grupos, calendario y cuartos.
 
