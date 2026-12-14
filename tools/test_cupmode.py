@@ -955,7 +955,7 @@ def elite_preview(
         elif reg == 31:
             assert sizes == [8] * 16, sizes
         else:
-            assert sizes.count(5) == 4 and sizes.count(8) == 2, sizes
+            assert sizes.count(5) == 4 and sizes.count(4) == 4, sizes
             assert set(ordered[:20]) == set(range(3008, 3020)) | set(range(3028, 3036))
         rendered.clear()
         assert turn(screen, 1) and rendered == initial
@@ -1257,7 +1257,7 @@ if test_kcup:
     for spec, team in [
         ((4074, 272, 92, 3), 75),
         ((24, 31, 128, 4), 215),
-        ((123, 126, 36, 3), 3015),
+        ((123, 126, 36, 2), 3015),
     ]:
         user = team << 14
         struct.pack_into("<I", world, setup_offset + 0x8C, user)

@@ -56,9 +56,9 @@ function m.get_filepath(ctx, filename)
     log("AFC Two layout " .. filename .. ": 4x8")
     return route.acl2
   end
-  if variant == 3177 and filename:lower():find("groupleaguetable", 1, true) then
-    log("BetPlay layout " .. filename .. ": 2x5")
-    return route.path
+  if variant == 3177 and route.acl2 and filename:lower():find("groupleaguetable", 1, true) then
+    log("BetPlay layout " .. filename .. ": 4x5")
+    return route.acl2
   end
   if variant == 36 and route.conference then
     log("ACLE layout " .. filename .. ": 36")

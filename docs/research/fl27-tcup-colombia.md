@@ -229,3 +229,10 @@ cada grupo completo en una columna; la copa completa añade una tercera página
 con las ocho llaves de los 16 clasificados. La variante es 3177 y L/R recorre
 las páginas. El sorteo se recalcula con Sortear mediante domestic_preview; el
 orden sigue siendo el de fl26_cupmode_draw_order para Swiss.
+
+
+### Ajuste de una página (14/12)
+
+El sorteo de BetPlay muestra los cuatro grupos A-D completos en una sola
+página, cada uno con sus cinco equipos. La copa completa conserva una segunda
+página para las ocho llaves. Usa la variante 3177 con fl27acl2.bin.

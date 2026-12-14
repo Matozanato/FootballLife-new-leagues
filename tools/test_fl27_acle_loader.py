@@ -54,7 +54,7 @@ for _, option in ipairs({"draw", "table", "both"}) do
     active = state
     local d = registered(ctx, "COMMON\\menu\\general\\"..draw)
     local t = registered(ctx, "common/menu/general/"..standings)
-    local layouts = {[1]=draw, [36]="conference36.bin", [3172]="fl27u15.bin", [3173]="fl27cups.bin", [3174]="fl27ic.bin", [3175]="fl27tree.bin", [3176]="fl27acl2.bin", [3177]=draw}
+    local layouts = {[1]=draw, [36]="conference36.bin", [3172]="fl27u15.bin", [3173]="fl27cups.bin", [3174]="fl27ic.bin", [3175]="fl27tree.bin", [3176]="fl27acl2.bin", [3177]="fl27acl2.bin"}
     assert(d == (option ~= "table" and layouts[state] and root..layouts[state] or nil))
     assert(t == (state == 1 and option ~= "draw" and root..standings or nil))
   end

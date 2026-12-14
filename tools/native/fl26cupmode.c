@@ -3089,21 +3089,21 @@ static int domestic_preview(unsigned char* screen)
   int grouping=reg==31 || reg==272;
   int rows=grouping?8:4;
   int betplay=reg==126 || reg==539;
-  int knockout=reg==126 && page==2;
-  for (int k=0;k<(betplay?2:grouping?4:8);k++) {
+  int knockout=reg==126 && page==1;
+  for (int k=0;k<(betplay?4:grouping?4:8);k++) {
     int first,count;
     char* label=domestic.title[k];
     if (betplay) {
       if (knockout) {
-        first=20+8*k;
-        count=8;
-        snprintf(label,16,"Llave %d-%d",1+4*k,4+4*k);
+        first=20+4*k;
+        count=4;
+        snprintf(label,16,"Llave %d-%d",1+2*k,2+2*k);
       } else {
-        first=(page*2+k)*5;
+        first=5*k;
         count=5;
-        snprintf(label,16,"Grupo %c",'A'+page*2+k);
+        snprintf(label,16,"Grupo %c",'A'+k);
       }
-      capacity=knockout?8:5;
+      capacity=knockout?4:5;
     } else {
       first=page*32+rows*k;
       count=first<domestic.n?(domestic.n-first<rows?domestic.n-first:rows):0;
