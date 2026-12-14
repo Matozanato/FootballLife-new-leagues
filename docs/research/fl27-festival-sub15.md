@@ -60,3 +60,10 @@ del sorteo nativo. Se conserva el reparto publicado, no se vuelve a barajar.
 El test de dibujo usa un renderer simulado. Validar en una Copa nueva con
 fl26cupmode.log: U15: page, single draw y START; en sider.log buscar la lista
 de la temporada. Las partidas anteriores no se reconstruyen.
+
+### Navegación L/R (13/12)
+
+La página ya no depende de cambios en los clubes de la pantalla genérica.
+L/R del teclado o LB/RB de XInput recorren las ocho páginas en ambos sentidos
+sin reasignar equipos. El título indica grupo, mitad y página. El último registro
+anterior al cambio mostró la página 8/8 con 24 consultas de equipos.

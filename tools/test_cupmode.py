@@ -269,7 +269,7 @@ print("eliminatoria OK: incluir al usuario no aumenta el numero de participantes
 put(0x157F810, read(0x157F810, 0xA00))
 put(0x15801EC, read(0x15801EC, 0x200))
 (tmp / "fl26cupmode.txt").write_text(
-    "cup 2287 2288 9 10 8\ncup 7 7 46 46 0\ncup 23 23 46 46 0 15\ncup 31 31 46 46 0\n"
+    "cup 2287 2288 9 10 8\ncup 7 7 46 46 0\ncup 23 23 46 46 0 15\ncup 31 31 46 46 0 24\n"
     "cup 272 272 23 23 0 4074\ncup 33800 46 41 42 6 36\ncup 44 45 41 42 6 35\n"
     "cup 15 16 15 16 2 8\ncup 33790 748 9 10 8 3161\ncup 33791 33791 7 7 0 1184\ncup 1 1 46 46 0 1\ncup 126 126 46 46 0 123\ncup 533 533 46 46 0 1961\n"
     + "".join(f"cup {3831+i} {764+i} 9 10 {n} {3172+i}\n" for i,n in enumerate((8,8,8,5,3))),
@@ -690,7 +690,7 @@ def call_target(site):
     return base + site + 5 + ctypes.c_int32.from_address(base + site + 1).value
 
 
-def elite_preview(user, festival=False):
+def elite_preview(user, festival=False, domestic=None):
     screen = ctypes.create_string_buffer(0x120)
     views = ctypes.create_string_buffer(8 * 32)
     ids = (ctypes.c_uint16 * 8)(*(15 + 1024 * i for i in range(1, 9)))
@@ -738,6 +738,42 @@ def elite_preview(user, festival=False):
     )
     put(0xE3DC90, b"\x31\xc0\xc3")
     redraw = ctypes.CFUNCTYPE(None, ctypes.c_void_p)(call_target(0xB30485))
+    turn = mod.fl26_cupmode_draw_turn
+    turn.argtypes = [ctypes.c_void_p, ctypes.c_int]
+    if domestic:
+        cid, reg, n, pages = domestic
+        assert mod.fl26_cupmode_type_cid(cid) == 5
+        struct.pack_into("<I", screen, 0xC4, cid)
+        original = screen.raw
+        redraw(screen)
+        initial = rendered.copy()
+        assert any(not mark for _, _, mark in initial)
+        for page in range(1, pages):
+            assert turn(screen, 1)
+            assert screen.raw == original
+        assert len(rendered) == n and len({x >> 14 for x, _, _ in rendered}) == n
+        ordered = [team >> 14 for team, _, _ in sorted(rendered, key=lambda row: row[0] & 0x3FFF)]
+        if reg == 272:
+            assert sizes.count(1) == 36 and sizes.count(2) == 28
+            assert ordered.index(user >> 14) < 56
+        elif reg == 31:
+            assert sizes == [2] * 64
+        else:
+            assert sizes.count(3) == 4 and sizes.count(2) == 12
+            assert set(ordered[:20]) == set(range(3008, 3020)) | set(range(3028, 3036))
+        rendered.clear()
+        assert turn(screen, 1) and rendered == initial
+        assert turn(screen, -1)
+        registered = (U*n)(*((x<<14) | (42+i) for i,x in enumerate(reversed(ordered))))
+        order = mod.fl26_cupmode_draw_order
+        order.argtypes = [ctypes.c_int, ctypes.POINTER(U), ctypes.c_int]
+        assert order(reg, registered, n)
+        assert [team >> 14 for team in registered] == ordered
+        assert [team & 0x3FFF for team in registered] == list(reversed(range(42, 42+n)))
+        registered[0] = 0
+        assert not order(reg, registered, n)
+        print(f"Domestic {reg}: {n} teams, {pages} pages, order, user and byes OK")
+        return
     if festival:
         struct.pack_into("<I", screen, 0xC4, 3172)
         (tmp / "fl27u15.txt").write_text(
@@ -745,8 +781,10 @@ def elite_preview(user, festival=False):
         )
         original = screen.raw
         for page_index in range(8):
-            teams[0] = page_index + 1
-            redraw(ctypes.addressof(screen))
+            if page_index:
+                assert turn(screen, -1)
+            else:
+                redraw(screen)
             assert screen.raw == original
         assert len(rendered) == 189, len(rendered)
         assert sorted(team >> 14 for team, _, _ in rendered) == list(range(82000, 82189))
@@ -926,6 +964,11 @@ def assign_festival():
 
 
 assign_festival()
+if test_kcup:
+    for spec, team in [((4074,272,92,9),75), ((24,31,128,8),215), ((123,126,36,2),3015)]:
+        user = team << 14
+        struct.pack_into("<I", world, setup_offset+0x8C, user)
+        elite_preview(user, domestic=spec)
 for position in range(32):
     assign_groups(33790, position)
 
@@ -946,8 +989,8 @@ assert (
     mod.fl26_cupmode_type_cid(4074),
     mod.fl26_cupmode_type_cid(15),
     mod.fl26_cupmode_type_cid(999),
-) == (36, 36, 999)
-print("sorteo OK: la Carabao (cid 4074) abre la pantalla de la FA Cup (cid 36)")
+) == (5, 36, 999)
+print("sorteo OK: la Carabao (cid 4074) abre el sorteo paginado (cid 5)")
 
 # a cup of more than 48 clubs: START's call of 0x141269090 goes through a stub, and the cup's list is the
 # user's club, the picked ones and the fl26cupbig.txt clubs, each once, in place k, with its league line

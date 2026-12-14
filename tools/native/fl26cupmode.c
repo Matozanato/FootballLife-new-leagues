@@ -1422,6 +1422,8 @@ static void reset_draw_slots(unsigned char* reg, unsigned count)
 }
 
 /* START, a big cup of a Cup mode season: its regulation gets its clubs (1 when it did) */
+#include "fl27domdraw.h"
+
 static int big_fill(unsigned char* session, const cup_t* c, int i, uint32_t empty)
 {
   big_t* b = big_of(c->master);
@@ -1436,6 +1438,7 @@ static int big_fill(unsigned char* session, const cup_t* c, int i, uint32_t empt
   uint32_t user = cup_user();
   int limit=c->master==31 ? BIG_FIELD : b->capacity ? b->capacity : 92;
   if (!g_wide_ready || b->capacity<0 || (limit>WIDE_SLOTS && !g_register_extra)) return 0;
+  if (domestic.reg==c->master && (domestic.user>>14)==(user>>14)) np=0;
   int n = big_list(g_big_h, g_big_lg, limit, b, picked, np, empty, user);
   if (n!=limit) return 0;
   unsigned slots=TEAM_MAX;
@@ -2142,6 +2145,7 @@ static unsigned like_cid(unsigned like_master)
    Carabao Cup from the FA Cup), that cup's (the FA Cup's: the Africana's, cid 36) */
 static unsigned like_screen(const cup_t* c)
 {
+  if (domestic_reg(c->cid)==c->master) return 5;
   unsigned like = c->like_master;
   for (int hop = 0; hop < 2 && !like_cid(like); hop++) {
     int j = 0;
@@ -2717,12 +2721,22 @@ typedef void (*phase_t)(void*, const int*, int);
    Euro's cid so it lists six groups instead of the native knockout's pages */
 static void page_groups(void* out, const int* cid, int phase)
 {
+  if (cup_mode() && domestic_reg(*cid)) {
+    int ref=5;
+    ((phase_t)(g_base+PHASE_FN))(out,&ref,phase);
+    return;
+  }
   if (cup_mode() && *cid == 36) { int c33 = 33; ((phase_t)(g_base + PHASE_FN))(out, &c33, phase); return; }
   ((phase_t)(g_base + PHASE_FN))(out, cid, phase);
 }
 
 static void first_page(void* out, const int* cid, int phase)
 {
+  if (cup_mode() && domestic_reg(*cid)) {
+    int ref=5;
+    ((phase_t)(g_base+PHASE_FN))(out,&ref,phase);
+    return;
+  }
   if (cup_mode() && *cid == 36) { int c33 = 33; ((phase_t)(g_base + PHASE_FN))(out, &c33, phase); return; }
   if (cup_mode() && (*cid == 3 || *cid == 174)) {
     logf_("draw: competition %d draws its league phase only", *cid);
@@ -2868,9 +2882,10 @@ static void title_boxes(unsigned char* screen, int boxes, int clubs)
                  last < clubs ? last : clubs);
       }
     }
+    if (domestic.render) snprintf(text.buf,sizeof text.buf,"%s",domestic.title[k]);
     if (u15_render) {
       int j=u15_first+k/2;
-      snprintf(text.buf,sizeof text.buf,"%s%c %d/2  %d/8",j<26?"":"A",'A'+j%26,1+k%2,1+u15_first/4);
+      snprintf(text.buf,sizeof text.buf,"%s%c %d/2 L/R %d/8",j<26?"":"A",'A'+j%26,1+k%2,1+u15_first/4);
     }
     text.size = strlen(text.buf);
     ((text_t)(g_base + SETTEXT_FN))(title, &text, 0, 0);
@@ -2934,26 +2949,14 @@ static int u15_preview(unsigned char* screen)
   }
   int at=club_at(u15_handles,189,user);
   for (int i=0;i<189;i++) u15_records[i][0x41d]=i==at?0:0xff;
-  static uint32_t last_user, last_hash;
-  static unsigned last_cur;
+  static uint32_t last_user;
   static uintptr_t last_screen;
-  uint32_t hash=0;
-  view_t* actual=groups->b;
-  if (actual && (view_t*)groups->e-actual<=32) {
-    for (;actual<(view_t*)groups->e;actual++)
-      if (actual->b && actual->e>actual->b && actual->e-actual->b<=48)
-        for (uint32_t* h=actual->b;h<actual->e;h++) hash=hash*16777619u+*h;
-  }
-  if (last_user!=user || last_screen!=(uintptr_t)screen || !last_hash) {
+  if (last_user!=user || last_screen!=(uintptr_t)screen) {
     int g=at<0?0:at<174?at/6:29+(at-174)/5;
     for (int j=0;j<32;j++) if (order[j]==g) u15_first=j&~3;
-  } else if (cur!=last_cur || (hash && hash!=last_hash)) {
-    u15_first=(u15_first+(cur<last_cur?28:4))%32;
   }
-  last_cur=cur;
   last_user=user;
   last_screen=(uintptr_t)screen;
-  last_hash=hash;
   view_t views[8]={0};
   uint16_t ids[8];
   for (int k=0;k<8;k++) {
@@ -2980,8 +2983,127 @@ static int u15_preview(unsigned char* screen)
   return 1;
 }
 
+static int domestic_preview(unsigned char* screen)
+{
+  int reg=domestic_reg(*(int*)(screen+0xc4));
+  if (!reg || !cup_mode() || !domestic_plan(reg,cup_user())) return 0;
+  span_t* groups=(span_t*)(screen+0x90);
+  span_t* pages=(span_t*)(screen+0xa8);
+  unsigned cur=*(uint32_t*)(screen+0xe8);
+  if (!pages->b || cur>=(size_t)((page_t*)pages->e-(page_t*)pages->b)) return 0;
+  page_t* p=(page_t*)pages->b+cur;
+  if (!p->b || p->e<=p->b) return 0;
+  view_t views[8]={0};
+  uint16_t ids[8];
+  int page=domestic.page,boxes=0;
+  for (int k=0;k<8;k++) {
+    int first,count;
+    char* label=domestic.title[k];
+    if ((reg==126 || reg==539) && !page) {
+      first=5*(k/2)+3*(k%2);
+      count=k%2?2:3;
+      snprintf(label,16,"Grupo %c %d/2",'A'+k/2,1+k%2);
+    } else if (reg==272 && page>=4) {
+      first=56+(page-4)*8+k;
+      count=1;
+      snprintf(label,16,"Pase R2 %d/9",page+1);
+    } else {
+      int tie=reg==126?k:page*8+k;
+      first=reg==126?20+2*k:2*tie;
+      count=2;
+      if (reg==272 && first>=56) break;
+      snprintf(label,16,"#%02d L/R %d/%d",tie+1,page+1,domestic.pages);
+    }
+    if (first+count>domestic.n) break;
+    ids[k]=k?(uint16_t)(0xff00+k):p->b[0];
+    views[k].id=ids[k];
+    views[k].b=domestic.clubs+first;
+    views[k].cap=views[k].e=views[k].b+count;
+    boxes++;
+  }
+  if (!boxes) return 0;
+  page_t current={ids,ids+boxes,ids+boxes};
+  span_t oldg=*groups,oldp=*pages;
+  *groups=(span_t){views,views+boxes,views+boxes};
+  *pages=(span_t){&current,&current+1,&current+1};
+  *(uint32_t*)(screen+0xe8)=0;
+  domestic.render=1;
+  ((screen_t)(g_base+DRAW_FN))(screen);
+  title_boxes(screen,boxes,domestic.n);
+  logf_("draw plan: reg %d page %d/%d rows=%d",reg,page+1,domestic.pages,domestic.render-1);
+  domestic.render=0;
+  *groups=oldg; *pages=oldp;
+  *(uint32_t*)(screen+0xe8)=cur;
+  return 1;
+}
+__declspec(dllexport) int fl26_cupmode_draw_turn(unsigned char* screen,int step)
+{
+  int cid=*(int*)(screen+0xc4);
+  if (!cup_mode() || (step!=1 && step!=-1)) return 0;
+  if (cid==3172) {
+    u15_first=(u15_first+32+4*step)%32;
+    return u15_preview(screen);
+  }
+  int reg=domestic_reg(cid);
+  if (!reg || reg!=domestic.reg || domestic.pages<2) return 0;
+  domestic.page=(domestic.page+domestic.pages+step)%domestic.pages;
+  return domestic_preview(screen);
+}
+
+static int draw_update(unsigned char* screen)
+{
+  int state=((screeni_t)(g_base+0xb317e0))(screen);
+  int cid=*(int*)(screen+0xc4);
+  if (state || (cid!=3172 && !domestic_reg(cid)) || *(void**)(screen+0xd0) || !cup_mode()) return state;
+  typedef SHORT (WINAPI *key_fn)(int);
+  typedef DWORD (WINAPI *pad_fn)(DWORD,void*);
+  static key_fn key;
+  static pad_fn pad;
+  static int checked,prev;
+  if (!checked) {
+    checked=1;
+    HMODULE u=GetModuleHandleA("user32.dll");
+    if (u) key=(key_fn)(void*)GetProcAddress(u,"GetAsyncKeyState");
+    const char* names[]={"xinput1_4.dll","xinput1_3.dll","xinput9_1_0.dll"};
+    for (int i=0;i<3 && !pad;i++) {
+      HMODULE h=GetModuleHandleA(names[i]);
+      if (h) pad=(pad_fn)(void*)GetProcAddress(h,"XInputGetState");
+    }
+    logf_("draw controls: cid=%d keyboard=%d pad=%d",cid,key!=NULL,pad!=NULL);
+  }
+  int keys=key?((key('L')&0x8000)?1:0)|((key('R')&0x8000)?2:0):0;
+  uint32_t data[4]={0};
+  if (pad && !pad(0,data)) keys|=(data[1]>>8)&3;
+  int edge=keys&~prev;
+  prev=keys;
+  if (edge==1 || edge==2) fl26_cupmode_draw_turn(screen,edge==1?-1:1);
+  return state;
+}
+
+static void draw_controls(void)
+{
+  static const uint32_t slots[]={0x269a688,0x2722760,0x27229f0,0x2729948};
+  int count=0;
+  for (int i=0;i<4;i++) {
+    uintptr_t* slot=(uintptr_t*)(g_base+slots[i]);
+    DWORD old;
+    if (*slot!=g_base+0xb317e0 || !VirtualProtect(slot,8,PAGE_READWRITE,&old)) continue;
+    *slot=(uintptr_t)draw_update;
+    VirtualProtect(slot,8,old,&old);
+    count++;
+  }
+  logf_("draw controls: L/R on %d/4 group screens",count);
+}
+
 static unsigned char* acle_draw_record(void* block, uint32_t handle)
 {
+  if (domestic.render) {
+    unsigned i=handle&0x3fff;
+    if (i<(unsigned)domestic.n && domestic.clubs[i]==handle) {
+      domestic.render++;
+      return domestic.records[i];
+    }
+  }
   if (u15_render) {
     unsigned i=handle&0x3fff;
     if (i<189 && u15_handles[i]==handle) { u15_render++; return u15_records[i]; }
@@ -3077,9 +3199,19 @@ static void league_sort(unsigned char* screen, view_t* g, int cid)
   logf_("draw: %s League phase sorted, 36 clubs (Cup mode)", cid == 2 ? "Champions" : "Europa");
 }
 
+static void league_redraw(unsigned char* screen);
+static void draw_again(unsigned char* screen)
+{
+  if (domestic_reg(*(int*)(screen+0xc4)) && cup_mode()) {
+    domestic.reg=0;
+    if (domestic_preview(screen)) return;
+  }
+  league_redraw(screen);
+}
+
 static void league_redraw(unsigned char* screen)
 {
-  if (u15_preview(screen)) return;
+  if (u15_preview(screen) || domestic_preview(screen)) return;
   if (acle_boxes(screen) > 0) return;
   view_t* zones[2];
   int elite = elite_view(screen, zones);
@@ -3195,6 +3327,7 @@ static int league_layout(unsigned char* screen)
 {
   int c = *(int*)(screen + 0xc4);
   if (!cup_mode()) return c;
+  if (domestic_reg(c)) return 5;
   int acle = acle_config();
   /* the two-table cups use the league phase's layout: one column of boxes of four that scrolls,
      as the Champions League's 36 do, so all 16 of each table can be reached */
@@ -3217,7 +3350,7 @@ static int put_league_view(void)
   static const struct { uint32_t site, fn; void* ours; } CALLS[] = {
     { 0xb30485, DRAW_FN, (void*)league_redraw }, { 0xb307b0, DRAW_FN, (void*)league_redraw },
     { 0xb30937, DRAW_FN, (void*)league_redraw }, { 0xb3097a, DRAW_FN, (void*)league_redraw },
-    { 0xb30a04, DRAW_FN, (void*)league_redraw },
+    { 0xb30a04, DRAW_FN, (void*)draw_again },
     { 0xb308d7, FOCUSGRP_FN, (void*)league_focus_group }, { 0xb30a57, FOCUSGRP_FN, (void*)league_focus_group },
     { 0xb30ab0, FOCUSGRP_FN, (void*)league_focus_group }, { 0xb30b1a, FOCUSGRP_FN, (void*)league_focus_group },
     { 0xb308e4, FOCUSROW_FN, (void*)league_focus_row }, { 0xb30a64, FOCUSROW_FN, (void*)league_focus_row },
@@ -3272,6 +3405,7 @@ static int league_hide_from(unsigned char* screen)
   int e0 = *(int*)(screen + 0xe0);
   int cup = cup_mode();
   int ret = (cup && (cid == 2 || cid == 3 || cid == 174)) ? 9 : e0;
+  if (cup && domestic_reg(cid)) { domestic.reg=0; ret=8; }
   if (cup && league_panel(screen)) ret = 1;
   int acle = acle_config();
   if (cup && acle >= 0 && cid == (int)g_cups[acle].cid) {
@@ -3737,6 +3871,7 @@ static void install_draw(uintptr_t base)
   static const unsigned char lookup[] = {0xe8,0xd7,0xb8,0x98,0x00};
   logf_("ACLE: native row lookup status=%d", put_call(0xb311a4, lookup, (void*)acle_draw_record));
   int viewed = put_league_view();
+  if (!viewed) draw_controls();
   if (viewed) logf_("draw: the screen is not as expected (%d); the league phase shows one box", viewed);
   else logf_("draw: the league phase shows all its clubs in Cup mode");
   int fsz = put_field_sizes();

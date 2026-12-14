@@ -58,6 +58,7 @@ __declspec(dllexport) int fl26_swiss_co_tick(uint16_t reg,const uint32_t* clubs,
   if (!g_base || co_reading || !kc_cup_mode()) return 0;
   if (reset) {
     g_gd[6].cyear=0;
+    co_frozen=0;
     memset(&co_cup,0,sizeof co_cup);
     if (!clubs || n!=co_plan(reg,&co_cup) || !n) return 0;
     memset(co_field,0,sizeof co_field);
@@ -65,6 +66,10 @@ __declspec(dllexport) int fl26_swiss_co_tick(uint16_t reg,const uint32_t* clubs,
       if (!(clubs[i]>>14) || clubs[i]>>14==0x3ffff || has_club(clubs,i,clubs[i])) return 0;
       int at=reg==539?(i<12?8+i:28+i-12):i;
       co_field[at]=clubs[i];
+    }
+    if (reg==126 || reg==539) {
+      memcpy(co_draw,clubs,n*sizeof *clubs);
+      co_frozen=cup_draw_order(reg,co_draw,n);
     }
     return 1;
   }

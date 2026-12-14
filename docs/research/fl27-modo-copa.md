@@ -995,3 +995,24 @@ Después de jugar, comprobar el quinto marcador y las estadísticas acumuladas.
 No sumar tandas a goles ni exigir asistencia en cada gol. En sider.log buscar
 `Intercontinental calendar stage` (cinco ids), `Intercontinental results pages=4`
 y `Intercontinental menu` (scorers y providers cuentan filas, no goles).
+
+### 2026-12-13 — Sorteos paginados de Carabao, Brasil y BetPlay
+
+La ruta anterior terminaba en el switch 36 (knockout); no había una previa para
+los cruces de kcup ni para los grupos de Colombia. Para 4074/272, 24/31, 123/126
+y 1967/539 se pide la familia de pantalla 5 y sus páginas de referencia. La vista
+temporal usa hasta ocho paneles. L/R o LB/RB para cambiar de página. Carabao:
+28 cruces y 36 exentos; Brasil: 64 cruces; BetPlay: cuatro grupos de cinco y ocho
+cruces entre los 16 que ingresan después. La 735 es una entrada previa distinta.
+
+fl27domdraw.h conserva el reparto por id, y fl26_cupmode_draw_order lo traduce
+a handles de temporada solo si coincide el conjunto completo. Swiss evita las dos
+mezclas de la primera ronda al recuperar el reparto; BetPlay utiliza las posiciones
+del sorteo 6 en la copa independiente. Generar nombres y catálogos privados con
+python tools/fl27_draw_names.py SiderAddons staging. Instalar con ambas DLL.
+
+test_cupmode.py: render simulado, navegación circular, identidad de participantes,
+exentos y rechazo de un campo distinto. test_betplay.c: 10 temporadas simuladas,
+alternando el sorteo inicial y el del calendario. Validación en pantalla: comprobar
+draw controls, draw plan: reg ... page y matched ... season handles, y los cruces
+efectivos al confirmar. No inferir la navegación física de la prueba del renderer.

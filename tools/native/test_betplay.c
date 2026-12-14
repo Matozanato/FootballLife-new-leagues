@@ -48,6 +48,12 @@ static void season(int reg,int year,int expected)
   assert(n==(reg==126?36:8));
   co_reading=1;
   for(int i=0;i<n;i++) co_field[i]=((i+1)<<14)|i;
+  co_frozen=reg==126 && year%2;
+  if (co_frozen) for (int i=0;i<20;i++) {
+    int pos=(i*7)%20;
+    co_draw[i]=co_field[pos<12?8+pos:16+pos];
+    assert(gd_member(&co_cup,6,i,year)==co_draw[i]);
+  }
   int games[37]={0};
   for(int r=0;r<co_cup.nr;r++) {
     uint32_t used[36]; int nu=0;

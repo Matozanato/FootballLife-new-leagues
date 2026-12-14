@@ -11503,6 +11503,14 @@ static unsigned kc_lower(uint32_t* out)
 }
 
 /* Cup mode: start in the 64- or 128-club bracket. The user's club plays the opening round. */
+static int cup_draw_order(int reg,uint32_t* clubs,int n)
+{
+  typedef int (*order_fn)(int,uint32_t*,int);
+  HMODULE h=GetModuleHandleA("fl26cupmode.dll");
+  order_fn order=h?(order_fn)(void*)GetProcAddress(h,"fl26_cupmode_draw_order"):NULL;
+  return order && order(reg,clubs,n);
+}
+
 static void kcup_cup_rounds(int year)
 {
   uint32_t all[STC_MAXCL];
@@ -11519,9 +11527,10 @@ static void kcup_cup_rounds(int year)
     if (kc_ties(r) > 0) { g_kc.year_made[r] = year; continue; }
     uint32_t cl[STC_MAXCL], w[STC_MAXCL], part[STC_MAXCL];
     unsigned cnt = 0, nw = 0;
+    int frozen=r==first && cup_draw_order(g_kc.reg,all,n);
     if (r == first) {
       unsigned p = 2 * n - bracket;
-      stc_shuffle(all, n);
+      if (!frozen) stc_shuffle(all, n);
       unsigned char* o_ = (unsigned char*)((owner_fn)(uintptr_t)(g_base + OWNER_RVA))();
       unsigned char* blk_ = o_ ? *(unsigned char**)(o_ + 0x48) : 0;
       uint32_t user = kc_user(blk_, all, n);
@@ -11548,7 +11557,7 @@ static void kcup_cup_rounds(int year)
       g_kc.year_made[r] = year;
       continue;
     }
-    stc_shuffle(cl, cnt);
+    if (!frozen) stc_shuffle(cl, cnt);
     kc_make(r, cl, cnt, 0, 0);
   }
 }
@@ -12811,7 +12820,8 @@ static void tc_ly_keep(int d, int ad)
 }
 static tcup_t co_cup;
 static int co_reading;
-static uint32_t co_field[36];
+static uint32_t co_field[36],co_draw[36];
+static int co_frozen;
 static int tc_fresh(const tcup_t* c, int r, int year) { return ic_fresh(c->reg, ko_round(c->reg, tc_kind(c, r)), year); }
 /* tie k's slot as made this year (or last: the New Year asks after the year turned) */
 static int tc_tie_slot(const tcup_t* c, int k, int year, uint32_t** sl_out)
@@ -13346,6 +13356,7 @@ static uint64_t gd_mix(uint64_t x) { x += 0x9e3779b97f4a7c15ull; x = (x ^ (x >> 
 static uint32_t gd_member(const tcup_t* c, int id, int idx, int year)
 {
   if (id < 0 || id >= GD_MAX || !g_gd[id].used || idx < 0 || idx >= GD_N) return 0;
+  if (id==6 && c==&co_cup && co_frozen && idx<20) return co_draw[idx];
   gdraw_t* d = &g_gd[id];
   int g = idx / d->sz, j = idx % d->sz;
   if (g >= d->ng) return 0;
@@ -13434,6 +13445,7 @@ static int tc_pending(const tcup_t* c, uint32_t s, int year, int depth)
   if (p == 0xE0000000u && ((s >> 16) & 0xff) == 2) {
     int id = (int)((s >> 8) & 0xff);
     if (id < 0 || id >= GD_MAX || !g_gd[id].used) return 0;
+    if (id==6 && c==&co_cup && co_frozen) return 0;
     gd_member(c, id, 0, year);                          /* makes the draw when its field is complete */
     return !(g_gd[id].cyear == year || g_gd[id].ryear == year);
   }
