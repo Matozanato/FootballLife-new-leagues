@@ -388,20 +388,21 @@ end
 -- game's own leagues do. Only the builder's register changes: the runtime links stay what they
 -- were, so no club moves differently.
 --   A  0  movzx r9d,word [r10+0x7c] ; cmp r9w,-1 ; jne done      (r10 = the league's record)
---     12  movzx eax,word [r10] ; cmp eax,0x3ff ; ja done         (its regulation id)
+--     12  movzx eax,word [r10] ; cmp eax,0xffff ; ja done         (its regulation id)
 --     23  lea rcx,[tbl] ; movzx eax,word [rcx+rax*2] ; cmp ax,-1 ; je done
 --     40  xor edx,edx ; loop: cmp edx,[r15+0xd0bcf4] ; jae done ; imul rcx,rdx,0x314 ; inc edx
 --         cmp word [rcx+r15+0xc12f18],-1 ; je loop                (a record's +0x7c, the game's walk)
 --     72  mov r9d,eax ; done: mov edx,r12d ; ret                  (the second replaced instruction)
 --   B  the same on +0x7e into edx, r9d counting, ending in test r8d,r8d (the second replaced one)
 -- rax, rcx and (in B) r9 are dead at the sites, loaded again before their next read.
-local LINKS_MAX, LINKS_TBL = 1023, 96
+local LINKS_MAX, LINKS_TBL = 65535, 96
+local LINKS_STRIDE = 0x21000   -- each stub: its code, then a word for every regulation id 0..0xffff
 local LINKS = {
   { 0x140c6d0fd, "450fb74a7c418bd4", 30,     -- movzx r9d,word [r10+0x7c] ; mov edx,r12d
-    "450fb74a7c664183f9ff753f410fb7023dff0300007734488d0d",
+    "450fb74a7c664183f9ff753f410fb7023dffff00007734488d0d",
     "0fb704416683f8ff742331d2413b97f4bcd00073184869ca14030000ffc2664283bc39182fc100ff74e24189c1418bd4c3" },
   { 0x140c6d148, "410fb7527e4585c0", 29,     -- movzx edx,word [r10+0x7e] ; test r8d,r8d
-    "410fb7527e6683faff7540410fb7023dff0300007735488d0d",
+    "410fb7527e6683faff7540410fb7023dffff00007735488d0d",
     "0fb704416683f8ff74244531c9453b8ff4bcd00073184969c91403000041ffc1664283bc39182fc100ff74e189c24585c0c3" },
 }
 -- "Lower League" of a league in the middle (B420, 11.11.2026: the National League showed itself as its lower
@@ -409,7 +410,7 @@ local LINKS = {
 -- has one above (0x140c6d12e) it writes that one as the higher league and the league ITSELF as the lower one
 -- (mov ebx,r14d ; jmp 0x140c6d188) and never looks below. Those five bytes become a jump to a third stub:
 --    0  mov ebx,r14d ; mov rax,[rbp-0x19] ; movzx edx,word [rax+0x7e] ; cmp dx,-1 ; jne have
---   17  movzx eax,word [rax] ; cmp eax,0x3ff ; ja done ; lea rcx,[tbl] ; movzx edx,word [rcx+rax*2]
+--   17  movzx eax,word [rax] ; cmp eax,0xffff ; ja done ; lea rcx,[tbl] ; movzx edx,word [rcx+rax*2]
 --   38  cmp dx,-1 ; je done                                        (the world's league below, as stub B)
 --   44  have: mov ebx,edx ; mov rcx,r15 ; mov rax,0x1414bb000 ; call rax     (the game's record of an id)
 --   61  cmp [rax],bx ; mov ebx,r14d ; jne done ; mov ebx,[rax+0x80]           (found: its competition id)
@@ -446,7 +447,7 @@ local function install_lower(stub, down)
   end
   local into = rel32(LOWER_SITE + 5, stub)
   if not into then log("fl26catlist: lower-league stub out of jump range -- League Info's lower league left alone"); return end
-  local code = hex2bin("418bde488b45e70fb7507e6683faff751b0fb7003dff0300007730488d0d") .. u32le(LINKS_TBL - 34)
+  local code = hex2bin("418bde488b45e70fb7507e6683faff751b0fb7003dffff00007730488d0d") .. u32le(LINKS_TBL - 34)
             .. hex2bin("0fb714416683faff741f8bda498bcf48b8") .. u64le(LOOKUP)
             .. hex2bin("ffd0663918418bde75068b988000000048b8") .. u64le(LOWER_BACK) .. hex2bin("ffe0")
   assert(#code == 87)
@@ -510,13 +511,13 @@ local function install_links(world)
   end
   local stub
   for _, pref in ipairs({ 0x15eb00000, 0x15fb00000, 0x161b00000, 0x162b00000, 0x171b00000 }) do
-    local p = ffi.C.VirtualAlloc(ffi.cast("void*", pref), 0x3000, 0x3000, 0x40)  -- PAGE_EXECUTE_READWRITE
+    local p = ffi.C.VirtualAlloc(ffi.cast("void*", pref), 3 * LINKS_STRIDE, 0x3000, 0x40)  -- PAGE_EXECUTE_READWRITE
     if p ~= nil then stub = tonumber(ffi.cast("uint64_t", p)); break end
   end
   if not stub then log("fl26catlist: VirtualAlloc for the links stubs failed -- League Info promotion left alone"); return end
   local into = {}
   for k, s in ipairs(LINKS) do
-    into[k] = rel32(s[1] + 5, stub + 0x1000 * (k - 1))
+    into[k] = rel32(s[1] + 5, stub + LINKS_STRIDE * (k - 1))
     if not into[k] then log("fl26catlist: links stub out of call range -- League Info promotion left alone"); return end
   end
   for k, s in ipairs(LINKS) do
@@ -529,7 +530,7 @@ local function install_links(world)
       tbl[#tbl + 1] = string.char(v % 256, math.floor(v / 256))
     end
     local body = code .. table.concat(tbl)
-    ffi.copy(ffi.cast("void*", stub + 0x1000 * (k - 1)), body, #body)
+    ffi.copy(ffi.cast("void*", stub + LINKS_STRIDE * (k - 1)), body, #body)
   end
   for k, s in ipairs(LINKS) do
     memory.write(s[1], "\232" .. into[k] .. "\144\144\144")   -- call stub ; three nops
@@ -538,7 +539,7 @@ local function install_links(world)
   for _ in pairs(down) do nd = nd + 1 end
   log(string.format("fl26catlist: League Info promotion -- stubs at 0x%x, %d leagues with one above, %d with one below",
                     stub, n, nd))
-  install_lower(stub + 0x2000, down)
+  install_lower(stub + 2 * LINKS_STRIDE, down)
 end
 
 local ORDER = nil   -- the world file's `order` line: region ids in the order the lists show them

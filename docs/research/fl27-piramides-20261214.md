@@ -125,3 +125,15 @@ Ahora `MAX_ROWS = 8192` en el módulo instalado, con una tabla de 2,1 MB. Respal
 
 Queda, cosmético: en `fl26catlist`, la línea «liga inferior» de League Info solo cubre
 regulaciones de id ≤ 4 095 (`LINKS_MAX`). Las copas siguen limitadas a cid ≤ 4 095.
+
+### 2026-12-14 (15:37) — Liga inferior en League Info para todas las ids
+
+El `fl26catlist.lua` activo (no el `.wide`) solo enlazaba regulaciones de id ≤ 1 023
+(`LINKS_MAX`, y `cmp eax,0x3ff` en los tres stubs). En este mundo, 4 460 ligas quedaban fuera:
+las más altas llegan a la id 36 094. Ahora:
+- `LINKS_MAX = 65535`, con el `cmp eax,0xffff` del mismo largo.
+- Cada stub va en un bloque propio de `LINKS_STRIDE = 0x21000` (su código más una word por
+  id), y la reserva es de 3 × 0x21000.
+
+`test_catlist_lower.py` (unicorn) da las 95 comprobaciones, incluida una liga en la id
+65 535. Respaldo: `D:\FL27-backups\catlist-ids16-20261214-153645`. Sin probar todavía en el juego.
