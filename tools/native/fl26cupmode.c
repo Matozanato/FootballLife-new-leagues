@@ -3540,6 +3540,7 @@ static int league_hide_from(unsigned char* screen)
   int cup = cup_mode();
   int ret = (cup && (cid == 2 || cid == 3 || cid == 174)) ? 9 : e0;
   if (cup && cid==1) ret=5;
+  if (cup && cid==1810) ret=5;   /* AFC Challenge League: only its five groups are drawn */
   if (cup && pair_screen(cid)) ret=1;
   if (cup && domestic_reg(cid)) { domestic.reg=0; ret=tree_cup(domestic_reg(cid)) ? 8 : 4; }
   if (cup && league_panel(screen)) ret = 1;

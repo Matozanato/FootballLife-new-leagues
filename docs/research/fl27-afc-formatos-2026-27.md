@@ -42,3 +42,11 @@ Solo vale para carreras nuevas. Sin ver en partida: sorteo de 5 grupos, calendar
 Con el mismo cambio quedan activas las previas ya escritas de Sudamericana, CAF y
 Libertadores. Fuera: la de reg 2280, que apunta a la copa 2289, inexistente en el mundo.
 La Elite sigue sin previa: arma su campo al empezar la temporada.
+
+
+## Panel de sorteo (14/12)
+
+La Copa Challenge abre la plantilla de ocho grupos (cid 5) y el juego dibujaba las
+ocho cajas aunque la competición solo tiene cinco grupos sorteados. league_hide_from
+oculta desde la caja 5 en cid 1810, de modo que el sorteo muestra A-E y no las tres
+cajas vacías. Es presentación: no cambia grupos, altas ni calendario.
