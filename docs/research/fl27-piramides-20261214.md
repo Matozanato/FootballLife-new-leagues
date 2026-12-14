@@ -113,3 +113,15 @@ Se regeneró el set con `coaches=64000`, con el resto igual. Se aceptó la copia
 (80 000 no cabría en su `imm16`), y el bloque llega a 0x7200d4e8. El set anterior está en
 `D:\FL27-backups\cabecera-calendario-20261214-150344\fl26caps-coaches40000.lua`.
 **Regla: entrenadores ≥ equipos.** Pasar de 64 000 equipos no es posible con este diseño.
+
+### 2026-12-14 (15:35) — Arranca pero no se ve el mundo completo
+
+`fl26comptab` (las ligas en Select Team / Liga Máster / Kick Off) abortaba: "5024 rows, more
+than 4096". Ese 4 096 era solo una protección del propio módulo, de cuando la clave tenía
+12 bits. Con `fl26entrysort` se ordena por la id entera, y la búsqueda por id compara un
+word. Al abortar no se instalaba ninguna fila nueva, y `fl26editlist` daba "no row for id(s)".
+Ahora `MAX_ROWS = 8192` en el módulo instalado, con una tabla de 2,1 MB. Respaldo:
+`D:\FL27-backups\comptab-8192-20261214-153420`.
+
+Queda, cosmético: en `fl26catlist`, la línea «liga inferior» de League Info solo cubre
+regulaciones de id ≤ 4 095 (`LINKS_MAX`). Las copas siguen limitadas a cid ≤ 4 095.
