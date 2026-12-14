@@ -11328,16 +11328,16 @@ static int ic_provisional(int i, const uint32_t* clubs, const uint32_t* winners,
   return (same_club(user,pair[0]) || same_club(user,pair[1])) && !same_club(pair[0],pair[1]);
 }
 
-static void ic_reserve(const uint32_t* clubs,uint32_t empty,ic_play_fn play)
+static void ic_reserve(const uint32_t* clubs,ic_play_fn play)
 {
   static const unsigned order[]={0,2,1,3,4};
-  uint32_t field[4]={empty,empty,empty,empty};
+  uint32_t field[4]={0};
   for(int j=0;j<5;j++) {
     unsigned i=order[j];
     uint32_t* pair=field+2*ic_tie(i);
     for(int k=0;k<2;k++) {
       unsigned ref=ic_path[i][k];
-      pair[k]=ref<6?clubs[ref]:empty;
+      pair[k]=ref<6?clubs[ref]:ic_guess(ref,clubs);
     }
     play(i,field,NULL);
   }
@@ -11414,7 +11414,7 @@ __declspec(dllexport) void fl26_swiss_ic_user_tick(const uint32_t* clubs,uint32_
   }
   busy=1;
   int made=ic_advance(clubs,user,ic_play);
-  ic_reserve(clubs,*(uint32_t*)(g_base+0x351ae44u),ic_play);
+  ic_reserve(clubs,ic_play);
   static int said_day=-1, said_made=-1;
   if(day!=said_day || made!=said_made) {
     said_day=day; said_made=made;

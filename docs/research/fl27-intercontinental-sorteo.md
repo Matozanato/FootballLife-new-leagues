@@ -123,3 +123,19 @@ responde lista en vez del arbol nativo y kct_handler rotula las rondas:
 y 1 cruces) y kcpg_break agrupa los dos partidos del dia 69 en la pagina de las
 fases 2 y 3. Se conserva el overlay F para el resumen de fases. Falta verlo en
 partida.
+
+
+## Corrección de conectores y programa con rivales provisionales (14/12 bis)
+
+Los 12 conectores usaban el símbolo de la plate de sprite 17 (id 14) insertado
+en sprite 22, donde ese símbolo no existe; por eso no se dibujaban aunque el
+color y los flags estuvieran presentes. Ahora copian el símbolo local de la
+celda rect de sprite 22 (id 3) y llevan flag 0x652e con nombre propio icline_i y
+color gris claro e6e6e6, como una plate coloreada de entryMemberList.bin.
+
+La reserva con el club vacío 0xffffffff en la Challenger hacía fallar la creación
+del partido del día 76 y dejaba la confirmación del sorteo sin avanzar. Ahora
+ic_reserve rellena los puestos futuros con ic_guess (clubes reales de la ruta);
+todos los partidos se crean con equipos válidos y, al conocerse los ganadores
+reales, ic_play los sustituye en el partido no jugado. El diagnóstico sigue
+siendo «IC tick day ... advance=... final=...» y «Intercontinental stage ... opponent set».

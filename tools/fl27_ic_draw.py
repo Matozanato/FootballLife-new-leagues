@@ -13,7 +13,7 @@ from fl27_cup_draw import move, places
 
 SPOTS = ((-17900, -4550), (-8800, -4100), (-8800, 450), (300, -1800), (9400, -1350))
 FEEDS = ((0, 1, 1), (1, 3, 0), (2, 3, 1), (3, 4, 0))
-LINK_FLAGS = 0x650E
+LINK_FLAGS = 0x652E
 LINK_COLOUR = bytes([0xFF, 0, 0, 0, 0, 0xE6, 0xE6, 0xE6])
 
 
@@ -34,24 +34,39 @@ def connectors(movie, spots=SPOTS, feeds=FEEDS):
     tag, sub = movie.sprite(22)
     frames = movie.frames(sub)
     insertion = next(p for p, c in places(movie, 22) if c.get("name") == "rect")
-    plate = next(p for p, c in places(movie, 17) if c.get("name") == "plate")
-    symbol = struct.unpack_from("<H", movie.D, plate + 12)[0]
+    symbol = struct.unpack_from("<H", movie.D, insertion + 12)[0]
     block, swaps = bytearray(), []
     segments = list(paths(spots, feeds))
     for i, (x, y, width, height) in enumerate(segments):
         swaps.extend((len(block) + off, n) for off, n in movie.swaps_in(insertion, 32))
-        # the bare plate has no colour of its own: 0x8 turns the colour on, 0x2000 multiplies and 0x4000
-        # adds, each A,R,G,B (entryMemberList.bin paints its plates the same way)
-        block.extend(struct.pack("<IIHHHHiiii", 0x1fc00024, LINK_FLAGS, 765+i, 21,
-                                 symbol, 0, width//2, height//2, x, y))
+        name = movie.name_offset(f"icline_{i}")
+        block.extend(
+            struct.pack(
+                "<IIHHHHiiii",
+                0x1FC00024,
+                LINK_FLAGS,
+                765 + i,
+                21,
+                symbol,
+                name,
+                width // 2,
+                height // 2,
+                x,
+                y,
+            )
+        )
         block.extend(LINK_COLOUR)
         swaps.extend((len(block) - 8 + off, 4) for off in (0, 4))
-    struct.pack_into("<H", movie.D, insertion+8, 765+len(segments))
+    struct.pack_into("<H", movie.D, insertion + 8, 765 + len(segments))
     movie.insert(insertion, block, swaps)
-    for offset, extra in [(tag, len(block)), (sub+8, len(segments))]:
-        struct.pack_into("<I", movie.D, offset, struct.unpack_from("<I", movie.D, offset)[0]+extra)
+    for offset, extra in [(tag, len(block)), (sub + 8, len(segments))]:
+        struct.pack_into(
+            "<I", movie.D, offset, struct.unpack_from("<I", movie.D, offset)[0] + extra
+        )
     for i, (pos, value) in enumerate(frames):
-        struct.pack_into("<I", movie.D, pos, value+(len(segments) if i else len(segments)<<20))
+        struct.pack_into(
+            "<I", movie.D, pos, value + (len(segments) if i else len(segments) << 20)
+        )
 
 
 def boxes(movie, spots, feeds):
@@ -60,11 +75,11 @@ def boxes(movie, spots, feeds):
         ref = compact.setdefault(cell["depth"], cell)
         for key in ("a", "tx"):
             if key in cell and key in ref:
-                movie.D[cell[key]:cell[key]+8] = movie.D[ref[key]:ref[key]+8]
+                movie.D[cell[key] : cell[key] + 8] = movie.D[ref[key] : ref[key] + 8]
     for _, cell in places(movie, 17):
         d = cell["depth"]
         if d in (5, 15, 25, 35):
-            move(movie, cell, 0, 900*(1+(d-5)//10) if d < 25 else 50000)
+            move(movie, cell, 0, 900 * (1 + (d - 5) // 10) if d < 25 else 50000)
         elif d == 3:
             move(movie, cell, 720, 180)
         if d in (1, 3, 45) and "a" in cell:
@@ -73,7 +88,7 @@ def boxes(movie, spots, feeds):
     for _, cell in places(movie, 22):
         d = cell["depth"]
         if 5 <= d < 741:
-            index = (d-5)//46
+            index = (d - 5) // 46
             move(movie, cell, *(spots[index] if index < len(spots) else (50000, 0)))
         elif d in (741, 748):
             move(movie, cell, 50000, 0)
@@ -113,7 +128,7 @@ def verify(movie):
             if cell["flags"] != LINK_FLAGS:
                 raise mkmpcol.Unknown("connector without colour")
             a, b, x, y = struct.unpack_from("<iiii", movie.D, cell["a"])
-            links.append((x, y, a*2, b*2))
+            links.append((x, y, a * 2, b * 2))
     if links != list(paths()) or len(links) != 12:
         raise mkmpcol.Unknown("connectors")
     if [struct.unpack_from("<ii", movie.D, p["tx"]) for p in panels[:5]] != list(SPOTS):
@@ -146,11 +161,21 @@ def build(game, out):
     out.mkdir(exist_ok=True, parents=True)
     (out / "fl27ic.bin").write_bytes(result)
     import pesdb
+
     modules = game / "SiderAddons/modules"
-    teams = pesdb.team_rows(pesdb.load("Team", game / "SiderAddons/livecpk/_FL26Fusion/common/etc/pesdb"))
-    ids = {int(line.split()[0]) for line in (modules / "fl26icclubs.txt").read_text().splitlines() if line.strip()}
-    seeds = next(line.split()[2:] for line in (modules / "fl26cupnations.txt").read_text().splitlines()
-                 if line.startswith("nations 1 "))
+    teams = pesdb.team_rows(
+        pesdb.load("Team", game / "SiderAddons/livecpk/_FL26Fusion/common/etc/pesdb")
+    )
+    ids = {
+        int(line.split()[0])
+        for line in (modules / "fl26icclubs.txt").read_text().splitlines()
+        if line.strip()
+    }
+    seeds = next(
+        line.split()[2:]
+        for line in (modules / "fl26cupnations.txt").read_text().splitlines()
+        if line.startswith("nations 1 ")
+    )
     if len(set(seeds)) != 6 or not set(map(int, seeds)) <= ids & teams.keys():
         raise ValueError("Missing continental champions")
     labels = "".join(f"{i} {teams[i]['name']}\n" for i in sorted(ids & teams.keys()))
