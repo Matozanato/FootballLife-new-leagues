@@ -91,8 +91,9 @@ static int domestic_plan(int reg,uint32_t user)
       field[20+2*j]=pool[27-j];
       field[21+2*j]=pool[j];
     }
-    domestic.pages=reg==126?2:1;
-    domestic.page=club_at(field,n,user)>=20;
+    domestic.pages=reg==126?3:2;
+    int spot=club_at(field,n,user);
+    domestic.page=reg==126 && spot>=20 ? 2 : spot/10;
   }
   for (int i=0;i<n;i++) {
     if (!(field[i]>>14) || club_at(field,i,field[i])>=0) return 0;

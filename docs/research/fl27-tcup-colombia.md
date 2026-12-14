@@ -219,3 +219,13 @@ En juego queda por verificar: iniciar 126 con usuario de grupos y de 1B, avanzar
 a octavos y final; comprobar los dos cortes de 2011, los resultados de 537/538 y
 las líneas BetPlay: ready/applied al pasar de diciembre a enero; reabrir la partida
 y comparar las listas con los clasificados. No se da por probado el descenso en vivo.
+
+
+## Panel de sorteo de grupos (14/12)
+
+La Copa BetPlay (126) y su fase de grupos (539) se dibujan ahora con el panel
+privado de dos columnas del Elite: dos grupos de cinco por página (A/B y C/D),
+cada grupo completo en una columna; la copa completa añade una tercera página
+con las ocho llaves de los 16 clasificados. La variante es 3177 y L/R recorre
+las páginas. El sorteo se recalcula con Sortear mediante domestic_preview; el
+orden sigue siendo el de fl26_cupmode_draw_order para Swiss.

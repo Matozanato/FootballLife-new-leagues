@@ -2193,13 +2193,14 @@ __declspec(dllexport) int fl26_cupmode_acle_layout(void)
   if (g_draw_cid==3174) return 3174;
   if (g_draw_cid==3175) return 3175;
   if (g_draw_cid==1806) return 3176;
+  if (g_draw_cid==3177) return 3177;
   return g_draw_cid == 8 ? 1 : g_draw_cid == 36 ? 36 : 0;
 }
 
 static unsigned __stdcall type_cid(unsigned cid)
 {
   if (cid == 1 && cup_mode()) { g_draw_cid=3174; g_current_reg=1; return 5; }
-  g_draw_cid = !cup_mode() ? 0 : cid == 3172 ? 3172 : domestic_reg(cid) ? (tree_cup(domestic_reg(cid)) ? 3175 : 3173) : cid == 1806 ? 1806 : cid == 8 ? 8 : (cid == 2 || cid == 3 || cid == 174) ? 36 : 0;
+  g_draw_cid = !cup_mode() ? 0 : cid == 3172 ? 3172 : domestic_reg(cid) ? (domestic_reg(cid)==126 || domestic_reg(cid)==539 ? 3177 : tree_cup(domestic_reg(cid)) ? 3175 : 3173) : cid == 1806 ? 1806 : cid == 8 ? 8 : (cid == 2 || cid == 3 || cid == 174) ? 36 : 0;
   static unsigned said;
   for (int i = 0; i < g_ncups; i++) {
     unsigned to = g_cups[i].cid == cid ? like_screen(&g_cups[i]) : 0;
@@ -3084,22 +3085,25 @@ static int domestic_preview(unsigned char* screen)
   if (tree_cup(reg)) return tree_preview(screen);
   view_t views[8]={0};
   uint16_t ids[8];
-  int page=domestic.page,boxes=0;
+  int page=domestic.page,boxes=0,capacity=8;
   int grouping=reg==31 || reg==272;
   int rows=grouping?8:4;
-  for (int k=0;k<(grouping?4:8);k++) {
+  int betplay=reg==126 || reg==539;
+  int knockout=reg==126 && page==2;
+  for (int k=0;k<(betplay?2:grouping?4:8);k++) {
     int first,count;
     char* label=domestic.title[k];
-    if (reg==126 || reg==539) {
-      if (!page) {
-        first=5*(k/2)+3*(k%2);
-        count=k%2?2:3;
-        snprintf(label,16,"Grupo %c %d/2",'A'+k/2,1+k%2);
+    if (betplay) {
+      if (knockout) {
+        first=20+8*k;
+        count=8;
+        snprintf(label,16,"Llave %d-%d",1+4*k,4+4*k);
       } else {
-        first=20+2*k;
-        count=2;
-        snprintf(label,16,"#%02d L/R %d/%d",k+1,page+1,domestic.pages);
+        first=(page*2+k)*5;
+        count=5;
+        snprintf(label,16,"Grupo %c",'A'+page*2+k);
       }
+      capacity=knockout?8:5;
     } else {
       first=page*32+rows*k;
       count=first<domestic.n?(domestic.n-first<rows?domestic.n-first:rows):0;
@@ -3120,7 +3124,7 @@ static int domestic_preview(unsigned char* screen)
   *(uint32_t*)(screen+0xe8)=0;
   domestic.render=1;
   ((screen_t)(g_base+DRAW_FN))(screen);
-  draw_rows(screen,views,boxes,8);
+  draw_rows(screen,views,boxes,capacity);
   title_boxes(screen,boxes,domestic.n);
   logf_("draw plan: reg %d page %d/%d rows=%d",reg,page+1,domestic.pages,domestic.render-1);
   domestic.render=0;

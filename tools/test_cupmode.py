@@ -108,7 +108,35 @@ if "--sin-comptab" not in sys.argv:
     comptab()
 extra = [] if "--sin-comptab" in sys.argv else [3001, 3003]
 native = [9, 10, 41, 42, 1033, 8201, 6185, 177] + extra
-ours = [2287, 2288, 3311, 10479, 2283, 2284, 3307, 6379, 7403, 3243, 3244, 4267, 5291, 6315, 3259, 3262, 3258, 3295, 3296, 4319, 5343, 3267, 3268, 4291, 5315, 6339, 7363]
+ours = [
+    2287,
+    2288,
+    3311,
+    10479,
+    2283,
+    2284,
+    3307,
+    6379,
+    7403,
+    3243,
+    3244,
+    4267,
+    5291,
+    6315,
+    3259,
+    3262,
+    3258,
+    3295,
+    3296,
+    4319,
+    5343,
+    3267,
+    3268,
+    4291,
+    5315,
+    6339,
+    7363,
+]
 before = {r: find(r) for r in native + ours}
 (tmp / "fl26cupmode.txt").write_text(
     "screen 4000\ncup 2287 2288 9 10 8\ncup 2281 2282 41 42 8\ncup 7 7 46 46 0\ncup 23 23 46 46 0\n"
@@ -132,16 +160,30 @@ assert all(before[r] is None for r in ours)
 assert after[2287] == (2287, 1) and after[2288] == (2288, 1)
 assert after[3311] and after[10479], "los grupos de la copa nueva no resuelven"
 assert find(2281) is None, "la plantilla con otra forma tenia que rechazarse"
-assert after[2283] and after[2284] and after[3307] and after[6379], "la CAF de 4 grupos no se instalo"
+assert after[2283] and after[2284] and after[3307] and after[6379], (
+    "la CAF de 4 grupos no se instalo"
+)
 assert after[7403] is None, "la CAF de 4 grupos no tiene quinto grupo"
 print("CAF OK: Confederation Cup con 4 grupos sobre la plantilla de 8")
-assert after[3243] and after[3244] and after[4267] and after[5291], "la SAFF de 2 grupos no se instalo"
+assert after[3243] and after[3244] and after[4267] and after[5291], (
+    "la SAFF de 2 grupos no se instalo"
+)
 assert after[6315] is None, "la SAFF no tiene tercer grupo"
-assert after[3259] and after[3262] and after[3258], "la Silk Way o la SAFF de clubes no se instalaron"
+assert after[3259] and after[3262] and after[3258], (
+    "la Silk Way o la SAFF de clubes no se instalaron"
+)
 print("Asia OK: SAFF y Silk Way con 2 grupos, SAFF de clubes eliminatoria")
-assert after[3295] and after[3296] and after[4319] and after[5343] is None, "la UNAF de un grupo no se instalo"
-assert after[3267] and after[3268] and after[4291] and after[5315] and after[6339] and after[7363] is None, (
-    "la ASEAN Sub-23 de 3 grupos no se instalo")
+assert after[3295] and after[3296] and after[4319] and after[5343] is None, (
+    "la UNAF de un grupo no se instalo"
+)
+assert (
+    after[3267]
+    and after[3268]
+    and after[4291]
+    and after[5315]
+    and after[6339]
+    and after[7363] is None
+), "la ASEAN Sub-23 de 3 grupos no se instalo"
 print("regionales OK: UNAF con un grupo (3/4), ASEAN Sub-23 con 3 grupos (44/45)")
 
 P, U = ctypes.POINTER(ctypes.c_ubyte), ctypes.c_uint32
@@ -745,7 +787,9 @@ def call_target(site):
     return base + site + 5 + ctypes.c_int32.from_address(base + site + 1).value
 
 
-def elite_preview(user, festival=False, domestic=None, intercontinental=False, pair=False, tree=None):
+def elite_preview(
+    user, festival=False, domestic=None, intercontinental=False, pair=False, tree=None
+):
     screen = ctypes.create_string_buffer(0x120)
     views = ctypes.create_string_buffer(8 * 32)
     ids = (ctypes.c_uint16 * 8)(*(15 + 1024 * i for i in range(1, 9)))
@@ -812,8 +856,12 @@ def elite_preview(user, festival=False, domestic=None, intercontinental=False, p
         assert screen.raw == original
         assert sizes == [2], sizes
         field = [114, 107 if user >> 14 == 114 else user >> 14]
-        assert [name.decode() for _, name, _ in rendered] == [f"Team {x}" for x in field], rendered
-        assert [mark for _, _, mark in rendered] == [0 if x == user >> 14 else 0xFF for x in field]
+        assert [name.decode() for _, name, _ in rendered] == [
+            f"Team {x}" for x in field
+        ], rendered
+        assert [mark for _, _, mark in rendered] == [
+            0 if x == user >> 14 else 0xFF for x in field
+        ]
         print("Super Cup: empty groups, two clubs, user in second place OK")
         return
     if intercontinental:
@@ -824,22 +872,35 @@ def elite_preview(user, festival=False, domestic=None, intercontinental=False, p
         struct.pack_into("<QQQ", page, 0, 0, 0, 0)
         original = screen.raw
         (tmp / "fl27icteams.txt").write_text(
-            "".join(f"{id} Team {id}\n" for id in [77109, 73255, 1349, 1248, 1265, 114, 77992]),
+            "".join(
+                f"{id} Team {id}\n"
+                for id in [77109, 73255, 1349, 1248, 1265, 114, 77992]
+            ),
             encoding="ascii",
         )
         redraw(screen)
         assert screen.raw == original
         assert sizes == [2] * 5, sizes
         seed = user >> 14
-        expected = [1349, 73255, 77109, "Ganador 1", 1248, 1265,
-                    "Ganador 2", "Ganador 3", "Ganador 4", seed]
+        expected = [
+            1349,
+            73255,
+            77109,
+            "Ganador 1",
+            1248,
+            1265,
+            "Ganador 2",
+            "Ganador 3",
+            "Ganador 4",
+            seed,
+        ]
         assert [name.decode() for _, name, _ in rendered] == [
             f"Team {x}" if isinstance(x, int) else x for x in expected
         ], rendered
         assert [i for i, (_, _, mark) in enumerate(rendered) if mark == 0] == [9]
-        assert [h >> 14 for h, _, _ in rendered if not (0x3FF0 <= h >> 14 < 0x3FF4)] == [
-            x for x in expected if isinstance(x, int)
-        ]
+        assert [
+            h >> 14 for h, _, _ in rendered if not (0x3FF0 <= h >> 14 < 0x3FF4)
+        ] == [x for x in expected if isinstance(x, int)]
         print("Intercontinental: empty groups, 10 rows, final seed", seed, "OK")
         return
     if tree:
@@ -861,7 +922,10 @@ def elite_preview(user, festival=False, domestic=None, intercontinental=False, p
             for _, name, mark in rendered[start:]:
                 seen[name.decode()] = mark
         clubs = [name for name in seen if name.startswith("Club ")]
-        assert len(clubs) == n and sum(not seen[name] for name in clubs) == 1, (len(clubs), pages)
+        assert len(clubs) == n and sum(not seen[name] for name in clubs) == 1, (
+            len(clubs),
+            pages,
+        )
         assert "Ganador B 1" in seen and ("Ganador P 28" in seen) == (n == 92)
         (tmp / "fl27tree.txt").unlink()
         print(f"Tree {reg}: {n} teams on {pages} pages OK")
@@ -882,7 +946,7 @@ def elite_preview(user, festival=False, domestic=None, intercontinental=False, p
             team >> 14
             for team, _, _ in sorted(rendered, key=lambda row: row[0] & 0x3FFF)
         ]
-        assert mod.fl26_cupmode_acle_layout() == 3173
+        assert mod.fl26_cupmode_acle_layout() == (3177 if reg in (126, 539) else 3173)
         if reg == 272:
             assert len(sizes) == 12 and sizes.count(8) == 11 and sizes.count(4) == 1, (
                 sizes
@@ -891,7 +955,7 @@ def elite_preview(user, festival=False, domestic=None, intercontinental=False, p
         elif reg == 31:
             assert sizes == [8] * 16, sizes
         else:
-            assert sizes.count(3) == 4 and sizes.count(2) == 12
+            assert sizes.count(5) == 4 and sizes.count(8) == 2, sizes
             assert set(ordered[:20]) == set(range(3008, 3020)) | set(range(3028, 3036))
         rendered.clear()
         assert turn(screen, 1) and rendered == initial
@@ -1193,13 +1257,15 @@ if test_kcup:
     for spec, team in [
         ((4074, 272, 92, 3), 75),
         ((24, 31, 128, 4), 215),
-        ((123, 126, 36, 2), 3015),
+        ((123, 126, 36, 3), 3015),
     ]:
         user = team << 14
         struct.pack_into("<I", world, setup_offset + 0x8C, user)
         elite_preview(user, domestic=spec)
         if spec[1] in (31, 272):
-            elite_preview(user, tree=(spec[0], spec[1], spec[2], 19 if spec[1] == 31 else 16))
+            elite_preview(
+                user, tree=(spec[0], spec[1], spec[2], 19 if spec[1] == 31 else 16)
+            )
     for seed in (114, 77992):
         user = seed << 14
         struct.pack_into("<I", world, setup_offset + 0x8C, user)
