@@ -241,6 +241,11 @@ affected: it keeps the same set. (Thanks magronegro_)
 
 ## New
 
+- **Every regional championship of the world file in Cup mode, of any shape.** Cup mode installs
+  the cups of competition ids 188-255 with one group (on the one-group template) or with up to the
+  template's groups, so groups of three, five or six and finals after one group appear there too.
+  FL 2027 adds 31 regional championships of Asia, Africa, Oceania and Central America and the
+  Caribbean, and its Intercontinental takes Oceania's club from the OFC Pro League's champion.
 - **Group cups played once, with groups of three to seven, in the Master League.** A world file's
   `ccup` line takes `legs=1` (with `gdays=`, as many days as the groups have matchdays): each group
   is played once by the circle method, a club resting each day in an odd group, on those days.
