@@ -28,3 +28,19 @@ Arranque del 13/12: Swiss acepta los cinco bloques y las cinco fechas de cada
 uno, y las categorías A–E. La 769 sigue fuera porque 29 no es potencia de dos.
 El arranque no demuestra que Información permita recorrer los 32 grupos ni
 que las 465 fechas de partido se hayan jugado. Validar en una edición nueva.
+
+## Entrada única de Modo Copa (13/12)
+
+Sobre la instalación migrada, ejecutar `python tools/fl27_u15_menu.py SiderAddons staging`.
+El catálogo y las carpetas exponen solo 3172/3831, en Selecciones → Global → Sub 15.
+Las otras fases son internas. Desplegar también fl26cupmode, fl26confgroups,
+fl26swiss y su Lua. Iniciar una edición nueva. Los 32 grupos siguen el orden
+publicado; el equipo elegido conserva su plaza. En el módulo de Sider fl26swiss,
+U abre la consulta, flechas cambian grupo o bloque, Fin muestra AF y C alterna
+entre grupos y categorías. Es una consulta de Sider, no la pantalla nativa de Información.
+
+Swiss espera 189 filas distintas con los partidos de grupo completados. La llave
+se reconstruye desde los resultados; fl27festival.h determina los cruces y los
+destinos de ganadores y perdedores. F recibe 29 sextos: T, G y F pasan directamente.
+Las pruebas simulan resultados y registro. En el arranque real se cargaron los
+cinco bloques y la 769 con 29 participantes. Falta evidencia de una partida completa.

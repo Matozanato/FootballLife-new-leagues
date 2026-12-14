@@ -226,8 +226,9 @@ __declspec(dllexport) int fl26_cupmode_install_at(uintptr_t base, const char* di
     for (int j = 0; j < ncups && c->groups == 0 && c->master > 177; j++)
       ko_tpl |= cups[j].groups == 0 && cups[j].master == c->like_master && c->like_master == c->like_ko &&
                 c->like_master <= 175;
+    int festival = c->master>=3831 && c->master<=3835 && c->cid==c->master-659 && tgroups==8;
     int elite = c->master == 15 && c->cid == 8 && c->groups == 2 && tgroups == 8;
-    if (!tm || !tk || (!ko_tpl && (!tm[PLAY_OFF] || !tk[PLAY_OFF])) || (tgroups != c->groups && !elite)) {
+    if (!tm || !tk || (!ko_tpl && (!tm[PLAY_OFF] || !tk[PLAY_OFF])) || (tgroups != c->groups && !elite && !festival)) {
       logf_("cup %u skipped: template %u/%u is not a playable cup with %u groups",
             c->master, c->like_master, c->like_ko, c->groups);
       continue;
@@ -848,12 +849,91 @@ static int big_has(unsigned reg);
 static int big_fill(unsigned char* session, const cup_t* c, int i, uint32_t empty);
 static int kcup_takes(unsigned reg);
 
+static int u15_active;
+static int u15_group(unsigned reg)
+{
+  if (reg < 3831) return -1;
+  unsigned block=(reg-3831)%1024, row=(reg-3831)/1024;
+  if (block>=5 || !row || row>(block<3?8:block==3?5:3)) return -1;
+  return (int)(block==4?29:block*8)+row-1;
+}
+
+static int u15_prepare(unsigned char* session)
+{
+  if (!find_reg(session,3831)) return 0;
+  unsigned char* rows=setup_rows();
+  uint32_t field[189], user=cup_user();
+  unsigned char* regs[32];
+  int n=0, group=0;
+  if (!rows) return 0;
+  for (int b=0;b<5;b++) {
+    int i=0, count=b<3?48:b==3?30:15, per=b==4?5:6;
+    while (i<g_ncups && g_cups[i].master!=3831u+b) i++;
+    if (i==g_ncups || g_nnat[i]!=count) return 0;
+    for (int j=0;j<count;j++) {
+      uint32_t h=g_nat[i][j];
+      if (!h || club_at(field,n,h)>=0) return 0;
+      field[n++]=(h>>14)==(user>>14)?user:h;
+      if (j%per) continue;
+      unsigned char* r=find_reg(session,3831+b+1024*(1+j/per));
+      if (!r || *(uint16_t*)(r+0x76)!=3831+b) {
+        logf_("U15: session missing group %d of block %d",1+j/per,b+1);
+        return 0;
+      }
+      regs[group++]=r;
+    }
+  }
+  if (n!=189 || group!=32 || club_at(field,n,user)<0) return 0;
+  for (int b=0;b<5;b++) {
+    unsigned char* r=find_reg(session,3831+b);
+    if (r) *(uint16_t*)(r+SLOTS_OFF)&=~0x7fu;
+  }
+  for (int g=0,k=0;g<32;g++) {
+    int per=g<29?6:5;
+    unsigned char* row=rows+g*SETUP_ROW;
+    memset(row,0xff,SETUP_ROW);
+    *(uint16_t*)row=*(uint16_t*)regs[g];
+    memcpy(row+4,field+k,per*sizeof *field);
+    k+=per;
+    uint16_t* count=(uint16_t*)(regs[g]+SLOTS_OFF);
+    *count=(*count&~0x7fu)|per;
+  }
+  logf_("U15: single draw, 32 groups, 189 teams, user=%u",user>>14);
+  return 1;
+}
+
+static int u15_start(unsigned char* session)
+{
+  uint32_t field[189];
+  int count=0;
+  for (int b=0;b<5;b++) {
+    int per=b==4?5:6;
+    for (int j=1;j<=(b<3?8:b==3?5:3);j++) {
+      unsigned char* r=find_reg(session,3831+b+1024*j);
+      if (!r || slots_of(r)!=(unsigned)per) return 0;
+      for (int i=0;i<per;i++) {
+        uint32_t h=*(uint32_t*)(r+TEAMS_OFF+4*i);
+        if (!(h>>14) || (h>>14)==0x3ffff || club_at(field,count,h)>=0) return 0;
+        field[count++]=h;
+      }
+    }
+  }
+  if (count!=189 || club_at(field,count,cup_user())<0) return 0;
+  for (int b=0;b<5;b++)
+    for (int j=1;j<=(b<3?8:b==3?5:3);j++)
+      find_reg(session,3831+b+1024*j)[0x305]|=1;
+  logf_("U15: START 189 distinct teams, 32 groups active");
+  return 1;
+}
+
 static unsigned g_big_pending;
 static void on_assign(unsigned char* session)
 {
   if (!cup_mode()) return;
   uint32_t empty = *(uint32_t*)(g_base + EMPTY_RVA) & 0xffffc000u;
   g_big_pending=0;
+  u15_active=u15_prepare(session);
+  if (u15_active) return;
   for (int i = 0; i < g_ncups; i++) {
     unsigned char* m = find_reg(session, g_cups[i].master);
     g_nheld[i] = 0;
@@ -1569,6 +1649,7 @@ static int ic_registered_field(uint32_t* field, uint32_t user)
 
 static char build_knockout(void* ctx, uint16_t reg)
 {
+  if (u15_active && reg>=764 && reg<=769 && cup_mode()) return 1;
   if (co_active && reg==co_active && cup_mode()) return 1;
   if (reg == 16 && cup_mode()) {
     for (int i = 0; i < g_ncups; i++)
@@ -1606,6 +1687,14 @@ static char build_knockout(void* ctx, uint16_t reg)
 static void on_stop_mark(void* obj)
 {
   (void)obj;
+  if (u15_active && cup_mode()) {
+    static void (*festival)(void);
+    if (!festival) {
+      HMODULE h=GetModuleHandleA("fl26swiss.dll");
+      if (h) festival=(void (*)(void))(void*)GetProcAddress(h,"fl26_swiss_u15_tick");
+    }
+    if (festival) festival();
+  }
   if (g_acle_live && cup_mode()) {
     static void (*tick)(void);
     if (!tick) {
@@ -1838,6 +1927,11 @@ static void on_start(unsigned char* session)
   g_start_user = cup_user();
   g_marked_done = 0;
   g_euro_scanned = 0;
+  if (u15_active && find_reg(session,3831)) {
+    u15_active=u15_start(session);
+    if (!u15_active) logf_("U15: START rejected incomplete field");
+    return;
+  }
   for (int i = 0; i < g_ncups; i++) {
     const cup_t* c = &g_cups[i];
     unsigned groups = c->groups, n = (unsigned)g_nheld[i];
@@ -2133,7 +2227,7 @@ static int put_type(unsigned char* stub)
 #define MODE_FN      0x149a470u        /* () -> the mode */
 #define MODE_ID_FN   0x149f4f0u        /* (mode) -> 7 in Cup mode */
 #define MAX_CONF     2048     /* fl26cupconf.txt: one line per cup of fl26cupmode.txt (957 with every cup) */
-#define MAX_CSLOTS   128      /* the UEFA filter of a national cup lists up to 115 leagues */
+#define MAX_CSLOTS   192
 typedef unsigned char* (*regbyid_t)(void*, uint64_t);
 typedef void* (*push_u32_t)(void*, const uint32_t*);
 typedef struct { uint32_t cid; int n; uint16_t slot[MAX_CSLOTS]; int said; } conf_t;
@@ -3162,6 +3256,13 @@ static int put_boxes(void)
 
 static void place_group_dates(uint16_t reg, void* vec)
 {
+  if (((reg>=3831 && reg<=3835) || u15_group(reg)>=0) && cup_mode()) {
+    for (int j=0;j<5;j++) {
+      uint32_t record[3]={62+3*j,j,2};
+      ((void (*)(void*,const uint32_t*))(g_base+PUSH_DATE_FN))(vec,record);
+    }
+    return;
+  }
   if (reg==1 && cup_mode() && intercontinental_tick()) {
     for(int i=0;i<5;i++) {
       if(i==2) continue;

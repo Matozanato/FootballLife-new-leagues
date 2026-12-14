@@ -270,7 +270,8 @@ put(0x15801EC, read(0x15801EC, 0x200))
 (tmp / "fl26cupmode.txt").write_text(
     "cup 2287 2288 9 10 8\ncup 7 7 46 46 0\ncup 23 23 46 46 0 15\ncup 31 31 46 46 0\n"
     "cup 272 272 23 23 0 4074\ncup 33800 46 41 42 6 36\ncup 44 45 41 42 6 35\n"
-    "cup 15 16 15 16 2 8\ncup 33790 748 9 10 8 3161\ncup 33791 33791 7 7 0 1184\ncup 1 1 46 46 0 1\ncup 126 126 46 46 0 123\ncup 533 533 46 46 0 1961\n",
+    "cup 15 16 15 16 2 8\ncup 33790 748 9 10 8 3161\ncup 33791 33791 7 7 0 1184\ncup 1 1 46 46 0 1\ncup 126 126 46 46 0 123\ncup 533 533 46 46 0 1961\n"
+    + "".join(f"cup {3831+i} {764+i} 9 10 {n} {3172+i}\n" for i,n in enumerate((8,8,8,5,3))),
     encoding="ascii",
 )
 put(0x126F976, read(0x126F976, 5))
@@ -418,6 +419,8 @@ assert assign_final()[:2] == (0xC000, [])
         f"nations {reg} " + " ".join(map(str, range(1000, 1024))) + "\n"
         for reg in (33800, 44)
     )
+    + "".join(f"nations {3831+i} " + " ".join(map(str,range(82000+lo,82000+hi))) + "\n"
+              for i,(lo,hi) in enumerate(((0,48),(48,96),(96,144),(144,174),(174,189))))
     + "acle 1040 4\nscreen 4000\nnations 4000 "
     + " ".join(map(str, range(2000, 2032)))
     + "\nnations 15 "
@@ -866,6 +869,34 @@ def assign_groups(master, position, broken=False):
 
 
 assign_groups(15, 3)
+
+def assign_festival():
+    tables(7)
+    session = ctypes.create_string_buffer(0x200)
+    ids = [3831 + b + 1024*j for b, groups in enumerate((8, 8, 8, 5, 3))
+           for j in range(groups+1)]
+    records = ctypes.create_string_buffer(len(ids)*0x314)
+    start = ctypes.addressof(records)
+    struct.pack_into("<QQ", session, 0x48, start, start + len(records))
+    struct.pack_into("<I", session, 0x78, 7)
+    for i, reg in enumerate(ids):
+        assert group_dates(reg)==[v for j in range(5) for v in (62+3*j,j,2)]
+        struct.pack_into("<H", records, i*0x314, reg)
+        struct.pack_into("<H", records, i*0x314+0x76, 3831+(reg-3831)%1024)
+    for index in (0, 48, 96, 144, 174, 188):
+        ctypes.memset(ctypes.addressof(world) + setup_offset, 0xFF, 0x1A00)
+        user = ((82000+index)<<14) | 8
+        struct.pack_into("<I", world, setup_offset+0x8C, user)
+        submitted.clear()
+        ctypes.CFUNCTYPE(None, ctypes.c_void_p)(base+0x126BE60)(ctypes.addressof(session))
+        assert len(submitted)==189 and submitted.count(user)==1, (index,len(submitted))
+        assert {t>>14 for t in submitted} == set(range(82000,82189))
+        ctypes.CFUNCTYPE(None, ctypes.c_void_p)(base+0x126F000)(ctypes.addressof(session))
+        assert sum(bool(records.raw[i*0x314+0x305]&1) for i in range(len(ids)))==32
+    print("U15: 189 registered, 32 active groups, user from each block and last slot OK")
+
+
+assign_festival()
 for position in range(32):
     assign_groups(33790, position)
 

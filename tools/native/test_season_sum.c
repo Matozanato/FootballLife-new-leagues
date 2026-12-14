@@ -211,8 +211,52 @@ static int acle_test_winner(const uint32_t* slot,uint32_t* winner,uint16_t reg)
   return reg==16;
 }
 
+static int festival_games[5], festival_mask;
+static int festival_mock(int tier,int round,int start,uint32_t* field,int n,uint32_t* winners)
+{
+  if (n%2 || n>32 || n<2) return 0;
+  festival_games[round]+=n/2;
+  for (int i=0;i<n;i+=2) {
+    if (!field[i] || !field[i+1] || field[i]==field[i+1]) return 0;
+    winners[i/2]=field[i+((festival_mask>>round)&1)];
+  }
+  return 1;
+}
+
+static void test_festival(void)
+{
+  int ok=1;
+  for (int tier=0;tier<6;tier++) {
+    for (festival_mask=0;festival_mask<32;festival_mask++) {
+      uint32_t clubs[32], next[32];
+      unsigned seen=0;
+      memset(festival_games,0,sizeof festival_games);
+      for (int j=0;j<32;j++) {
+        int g=festival_path[tier][j];
+        clubs[j]=g==255?0:CLUB(g+1);
+      }
+      for (int round=0;round<5;round++) {
+        ok &= festival_round(tier,round,clubs,next,festival_mock);
+        if (tier==5 && !round)
+          ok &= next[0]==CLUB(20) && next[4]==CLUB(7) && next[8]==CLUB(6);
+        memcpy(clubs,next,sizeof next);
+      }
+      for (int j=0;j<32;j++) {
+        if (j>28 && tier==5) { ok &= clubs[j]==0; continue; }
+        int g=(clubs[j]>>14)-1;
+        if (g<0 || g>=32 || (seen&(1u<<g))) { ok=0; break; }
+        seen|=1u<<g;
+      }
+      ok &= seen==(tier==5 ? ~(1u<<8 | 1u<<21 | 1u<<26) : 0xffffffffu);
+      ok &= festival_games[0]==(tier==5?13:16);
+    }
+  }
+  expect(ok,"U15: all 189 places, 6 brackets, three byes, 32 outcome paths per tier");
+}
+
 int main(void)
 {
+  test_festival();
   {
     uint32_t cap = 600000, last_id = cap-1, low = last_id & 0xffff;
     unsigned char* table = VirtualAlloc(NULL, (size_t)cap* MATCH_STRIDE, MEM_RESERVE|MEM_COMMIT, PAGE_READWRITE);

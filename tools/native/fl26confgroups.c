@@ -347,7 +347,7 @@ static fn2_t t_insert, t_pick, t_jump, t_row;
 #define MAXCUPCONF   2048     /* one fl26cupconf.txt line per cup of fl26cupmode.txt (957 with every cup) */
 static uint32_t g_cupconf_cid[MAXCUPCONF];
 static int8_t g_cupconf_g[MAXCUPCONF];
-#define MAXCUPSLOTS  128      /* the UEFA filter of a national cup lists up to 115 leagues */
+#define MAXCUPSLOTS  192
 static uint16_t g_cupconf_slots[MAXCUPCONF][MAXCUPSLOTS];
 static int g_cupconf_nslots[MAXCUPCONF];
 static int g_cup_now = -1;

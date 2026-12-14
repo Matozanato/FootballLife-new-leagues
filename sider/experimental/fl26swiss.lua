@@ -104,6 +104,81 @@ function m.display_frame(ctx)
   if cq_frames % 120 == 0 then drain(nil) end
 end
 
+local u15 = {page=0, names={}, groups={}, labels={}, view=nil}
+local function init_u15(ctx,h)
+  local proc = ffi.C.GetProcAddress(h,"fl26_swiss_u15_view")
+  if proc == nil then return end
+  local root = ctx.sider_dir:gsub("[/\\]+$", "") .. "\\modules\\"
+  local f = io.open(root.."fl27u15.txt","r")
+  if not f then return end
+  local teams = {}
+  for line in f:lines() do
+    local id,name = line:match("^(%d+) (.+)")
+    if id then
+      teams[#teams+1] = tonumber(id)
+      u15.names[tonumber(id)] = name
+    end
+  end
+  f:close()
+  if #teams ~= 189 then return end
+  local order = "A B C D E F G H J K L M N O P Q R S T U W X Y Z AB AC AD AE AF AA I V"
+  local pos = 1
+  for name in order:gmatch("%S+") do
+    local n = (name=="AA" or name=="I" or name=="V") and 5 or 6
+    local group = {}
+    for i=1,n do group[i]=teams[pos]; pos=pos+1 end
+    u15.groups[name]=group
+  end
+  for i=1,32 do u15.labels[i]=i<=26 and string.char(64+i) or "A"..string.char(38+i) end
+  u15.view=ffi.cast("int (*)(int,int*,int)",proc)
+  u15.buf=ffi.new("int[33]")
+  log("Mundial Sub-15: 189 equipos, 32 grupos, 6 caminos | U")
+end
+
+local function festival_page()
+  local p=u15.page
+  local buf=u15.buf
+  local n=tonumber(u15.view(p-1,buf,33))
+  local lines={}
+  if p<=32 then
+    local label=u15.labels[p]
+    local seeds=u15.groups[label]
+    lines[1]="MUNDIAL SUB-15   |   Grupo "..label.."   •   "..p.."/32   |   "..(n>0 and "Clasificación" or "Sorteo")
+    for i=1,#seeds do
+      local j=4*(i-1)
+      local id=n>0 and tonumber(buf[j]) or seeds[i]
+      local result=n>0 and string.format("    PJ %d    DG %+d    %d pts",tonumber(buf[j+1]),tonumber(buf[j+3]),tonumber(buf[j+2])) or ""
+      lines[#lines+1]=i..". "..(u15.names[id] or tostring(id))..result.."    → "..string.char(64+i)
+    end
+    if #seeds==5 then lines[#lines+1]="Un descanso por selección" end
+  else
+    local tier=p-32
+    local letter=string.char(64+tier)
+    lines[1]="MUNDIAL SUB-15   |   Categoría "..letter.."   •   "..tier.."/6"
+    local step=n>0 and tonumber(buf[32]) or 0
+    local count=tier==6 and 29 or 32
+    if n==0 then
+      lines[2]="Se clasifican los equipos que terminen en la posición "..tier.." de cada grupo."
+      if tier==6 then lines[3]="Pase directo: sextos de T, G y F." end
+    else
+      local width=32
+      for i=1,step do width=width/2 end
+      local first=u15.slice*8
+      for j=first,first+7 do
+        local id=tonumber(buf[j])
+        local start=j-j%width
+        local endpos=start+width
+        if endpos>count then endpos=count end
+        if id~=0 then
+          local range=step==5 and tostring(j+1) or (start+1) .. "–" .. endpos
+          lines[#lines+1]=range.."   "..(u15.names[id] or tostring(id))..(step<5 and tonumber(buf[j%2==0 and j+1 or j-1])==0 and "   • Pase directo" or "")
+        end
+      end
+    end
+  end
+  lines[#lines+1]="←/→ Grupo   ↑/↓ Bloque   Inicio/Fin A/AF   C Categorías   U Volver"
+  return table.concat(lines,"\n")
+end
 local co_view, co_page, co_text = nil, 0, ""
 local function show_betplay(page)
   co_page = page
@@ -117,8 +192,9 @@ local function show_betplay(page)
 end
 
 function m.overlay_on(ctx)
+  if u15.page>0 then return festival_page() end
   if co_page > 0 then return co_text end
-  local title = "CONCACAF Champions Cup | B: BetPlay"
+  local title = "CONCACAF Champions Cup | B: BetPlay | U: Mundial Sub-15"
   if not cq_participants then return title .. "\nF8: qualification diagnostics" end
   local n = tonumber(cq_participants(cq_page, cq_buf, 2048))
   if n <= 0 then return title .. "\nNo confirmed field for this edition.\nF8: qualification diagnostics" end
@@ -128,6 +204,25 @@ function m.overlay_on(ctx)
 end
 
 function m.key_down(ctx, vkey)
+  if u15.view and vkey==0x55 then
+    u15.page=u15.page==0 and 1 or 0
+    u15.slice=0
+    return
+  end
+  if u15.page>0 then
+    local p=u15.page
+    if vkey==0x43 then u15.page=p>32 and 1 or 33; u15.slice=0
+    elseif vkey==0x24 then u15.page=1
+    elseif vkey==0x23 then u15.page=32
+    elseif vkey==0x25 or vkey==0x27 then
+      local d=vkey==0x25 and -1 or 1
+      u15.page=p<=32 and 1+(p-1+d)%32 or 33+(p-33+d)%6
+    elseif vkey==0x26 or vkey==0x28 then
+      local d=vkey==0x26 and -1 or 1
+      if p<=32 then u15.page=1+(p-1+8*d)%32 else u15.slice=(u15.slice+d)%4 end
+    end
+    return
+  end
   if co_view and vkey==0x42 then show_betplay(co_page==0 and 1 or 0); return end
   if co_page>0 and (vkey==0x25 or vkey==0x27) then
     show_betplay(1+(co_page-1+(vkey==0x25 and 9 or 1))%10)
@@ -1754,9 +1849,10 @@ function m.init(ctx)
       -- Fast Forward can go months without enough file opens to drain the DLL.
       ctx.register("display_frame", m.display_frame)
     end
+    init_u15(ctx,h)
     local co = ffi.C.GetProcAddress(h, "fl26_swiss_co_page")
     if co ~= nil then co_view = ffi.cast("int (*)(int, char*, int)", co) end
-    if cq or co_view then
+    if cq or co_view or u15.view then
       local view = ffi.C.GetProcAddress(h, "fl26_swiss_concacaf_participants")
       if view ~= nil then
         cq_participants = ffi.cast("int (*)(int, char*, int)", view)

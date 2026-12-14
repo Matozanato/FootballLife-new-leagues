@@ -5918,6 +5918,13 @@ static uint32_t ccup_day(const ccup_t* c, int ko, int j)
   int cr = ccup_region((ccup_t*)c);
   return ko ? CCUP_KO_DAYS[cr][ccup_tier(c)][j] : CCUP_GROUP_DAYS[cr][ccup_tier(c)][j];
 }
+static int festival_enabled;
+static void festival_tick(void);
+static int festival_stage(unsigned id)
+{
+  return festival_enabled && ((id>=764 && id<=781) || (id>=787 && id<=864));
+}
+
 static int ccup_world(const ccup_t* c)
 {
   if (!c->groups) return get_rec(c->ko) != 0;
@@ -5989,6 +5996,7 @@ static int ccup_register_rows(const uint16_t* v, int n, const car_config* car, i
     g_cq_blocked = 0;
   }
   g_ccup_gen++;
+  festival_enabled=0;
   size_t p = 0;
   for (int i = 0; i < n && g_nccup < MAX_CCUP; i++) {
     ccup_t* c = &g_ccup[g_nccup];
@@ -6002,6 +6010,7 @@ static int ccup_register_rows(const uint16_t* v, int n, const car_config* car, i
     g_ccup_gday0[g_nccup] = 0;
     for (unsigned e = 0; e < ne; e++, p += 2)
       if (c->n < CCUP_MAX_ENTRY) { c->ereg[c->n] = v[p]; c->erank[c->n] = (uint8_t)v[p + 1]; c->n++; }
+    if (c->reg==3831 && c->ko==3831 && c->groups==8 && ne==48) festival_enabled=1;
     if (!c->groups) {
       c->reg = c->ko;
       c->like = clike_of(c->ko);
@@ -6016,7 +6025,7 @@ static int ccup_register_rows(const uint16_t* v, int n, const car_config* car, i
         g_nccup++;
         continue;
       }
-      if (c->n != 2 && c->n != 4 && c->n != 8 && c->n != 16 && c->n != 32) {
+      if (c->n != 2 && c->n != 4 && c->n != 8 && c->n != 16 && c->n != 32 && !(festival_enabled && c->reg==769 && c->n==29)) {
         logf("fl26swiss: cup %u -- a knockout of %u clubs is not 2, 4, 8, 16 or 32; left out", (unsigned)c->ko,
              (unsigned)c->n);
         continue;
@@ -9136,6 +9145,7 @@ static uint32_t ccup_src_winner(uint16_t reg)
 }
 static int ccup_fill_one(int k, void* started)
 {
+  if (festival_stage(g_ccup[k].reg)) return 0;
   const ccup_t* c = &g_ccup[k];
   if (g_ca_ko && c->ko==g_ca_ko) return 0;
   if ((g_cq_enabled || g_cq_blocked) && c->ko==g_cq.ko) return 0;
@@ -9672,6 +9682,7 @@ static void champ_note(const char* when)
 static int season_ord(int d) { return d >= 182 ? d - 182 : d + 183; }
 static void ccup_fill_days(void)
 {
+  festival_tick();
   int d = today(), year = (abs_day() + 183) / 365;             /* the season, not the calendar year */
   if (d < 0) return;                                            /* day 0 (1 January) is a day: -1 is none */
   for (int k = 0; k < g_nccup; k++) {
@@ -10148,6 +10159,16 @@ static uint64_t ccup_dates(int k, int ko, uint16_t id, uint64_t reg, void* vec)
       char a[32], b[32];
       logf("fl26swiss: cup reg %u -- the Recopa in two legs, %s and %s", (unsigned)id, dstr(r[0].day, a, sizeof a), dstr(r[1].day, b, sizeof b));
     }
+    return rv;
+  }
+  if (festival_enabled && cc->reg>=3831 && cc->reg<=3835 && !ko && have>=5) {
+    int cup=kc_cup_mode();
+    for (int j=0;j<5;j++) {
+      r[j].day=cup?62+3*j:cc->gdays[j];
+      r[j].round=j;
+      r[j].kind=2;
+    }
+    v->e=v->b+5*sizeof *r;
     return rv;
   }
   if (cc->reg == 33790 && cc->ko == 748) {
@@ -12159,6 +12180,149 @@ static void ic_new_edition(uint16_t reg, int year, int force)   /* force: see rc
     emptied++;
   }
   if (emptied) logf("fl26swiss: icup -- a new edition: %d round record(s) of reg %u emptied", emptied, (unsigned)reg);
+}
+#include "fl27festival.h"
+
+static int festival_busy, festival_day;
+static uint32_t festival_data[32][6][4];
+static uint32_t festival_places[6][32];
+static int festival_done[6];
+
+static int festival_play(int tier,int round,int start,uint32_t* field,int n,uint32_t* winners)
+{
+  static const uint8_t kinds[5]={0x2e,0x30,0x33,0x34,0x35};
+  uint16_t reg=festival_reg(tier,round,start);
+  unsigned char* rec=get_rec(reg);
+  if (!rec) return 0;
+  int kind=start==2?0x36:kinds[round];
+  unsigned char* rnd=ko_round(reg,kind);
+  int year=game_date()/365;
+  if (year>=1990 && ko_slots(rnd) && !ic_fresh(reg,rnd,year)) {
+    unsigned char* old=ko_match((uint16_t)ko_slot(rnd,0)[2],reg);
+    if (!old || *(uint16_t*)(old+8)>=year) return 0;
+    if (kind==0x36) {
+      if (ko_slots(rnd)!=1) return 0;
+      memset(ko_slot(rnd,0),0xff,32);
+      *(uint32_t*)(rnd+0x204)&=~0x3ffffffu;
+    } else ic_new_edition(reg,year,0);
+    rnd=ko_round(reg,kind);
+  }
+  if (!ko_slots(rnd)) {
+    if (round==0 || (start!=2 && ((start/(32>>round))%2 || (round==2 && start==16)))) {
+      uint32_t entrants[32];
+      int count=0;
+      for (int j=0;j<(32>>round);j++) {
+        uint32_t h=festival_places[tier][start+j];
+        if (h) entrants[count++]=h;
+      }
+      if (!count || count>32) return 0;
+      u32vec v={entrants,entrants+count,entrants+count};
+      ((setclr_fn)(uintptr_t)g_tramp_setcl)(reg,&v,1);
+      if (rec_count(rec)!=(unsigned)count) return 0;
+    }
+    unsigned day=festival_day+3*round;
+    if (day<=(unsigned)today()) day=today()+1;
+    int made=make_cup_kind(reg,day,0,round+3,kind,field,n);
+    logf("U15: tier %c places %d..%d reg=%u day=%u ties=%d/%d",'A'+tier,start+1,start+(32>>round),reg,day,made,n/2);
+    return 0;
+  }
+  if (ko_slots(rnd)!=n/2) return 0;
+  unsigned seen=0;
+  for (int i=0;i<n/2;i++) {
+    uint32_t* slot=ko_slot(rnd,i);
+    unsigned index=(slot[3]>>22)&31;
+    if (index>=(unsigned)n/2 || (seen&(1u<<index)) || !same_club(slot[0],field[2*index]) ||
+        !same_club(slot[1],field[2*index+1])) return 0;
+    uint32_t winner;
+    if (!ko_winner(slot,&winner,reg)) return 0;
+    if (same_club(winner,slot[0])) winners[index]=field[2*index];
+    else if (same_club(winner,slot[1])) winners[index]=field[2*index+1];
+    else return 0;
+    seen|=1u<<index;
+  }
+  return 1;
+}
+
+static void festival_tick(void)
+{
+  static int last=-1, timeline=-1;
+  static ULONGLONG refreshed;
+  if (!festival_enabled || festival_busy || !g_base) return;
+  int d=today();
+  ULONGLONG now=GetTickCount64();
+  if (d<0 || (last==d && timeline==g_timeline && now-refreshed<1500)) return;
+  refreshed=now;
+  last=d;
+  timeline=g_timeline;
+  memset(festival_data,0,sizeof festival_data);
+  memset(festival_done,0,sizeof festival_done);
+  memset(festival_places,0,sizeof festival_places);
+  int cup=kc_cup_mode();
+  if ((!cup && d<260) || !get_rec(3831)) return;
+  int complete=1, count=0;
+  uint32_t field[189];
+  for (int g=0;g<32;g++) {
+    uint16_t reg=festival_group(g);
+    unsigned char* r=get_rec(reg);
+    int n=(g==8 || g==21 || g==26)?5:6;
+    if (!r || rec_count(r)!=(unsigned)n) { complete=0; continue; }
+    unsigned char* table=((table_fn)(uintptr_t)(g_base+TABLE_RVA))(reg);
+    if (!table || *(uint32_t*)(table+0x3c0)!=(unsigned)n || !table_of_clubs(table,n,rec_clubs(r),n)) {
+      complete=0;
+      continue;
+    }
+    for (int j=0;j<n;j++) {
+      unsigned char* row=table+20*j;
+      uint32_t h=*(uint32_t*)row;
+      if (!(h>>14) || (h>>14)==0x3ffff || has_club(field,count,h)) return;
+      field[count++]=h;
+      if (row[15]!=n-1) complete=0;
+      uint32_t* dest=festival_data[g][j];
+      dest[0]=h; dest[1]=row[15]; dest[2]=row[8];
+      unsigned goals=row[12]|row[13]<<8|row[14]<<16;
+      dest[3]=(goals&4095)-(goals>>12);
+    }
+  }
+  if (!complete || count!=189 || !g_tramp_setcl || d>350) return;
+  festival_busy=1;
+  festival_day=cup?78:297;
+  for (int tier=0;tier<6;tier++) {
+    uint32_t* in=festival_places[tier];
+    for (int i=0;i<32;i++) {
+      unsigned g=festival_path[tier][i];
+      in[i]=g==255?0:festival_data[g][tier][0];
+    }
+    for (int round=0;round<5;round++) {
+      uint32_t next[32];
+      if (!festival_round(tier,round,in,next,festival_play)) break;
+      memcpy(in,next,sizeof next);
+      festival_done[tier]=round+1;
+    }
+  }
+  festival_busy=0;
+}
+
+__declspec(dllexport) void fl26_swiss_u15_tick(void)
+{
+  if (g_base && kc_cup_mode()) festival_tick();
+}
+
+__declspec(dllexport) int fl26_swiss_u15_view(int page,int* out,int cap)
+{
+  if (!festival_enabled || !out || cap<33 || page<0 || page>=38) return 0;
+  if (page<32) {
+    if (!festival_data[page][0][0]) return 0;
+    for (int i=0;i<6;i++) {
+      memcpy(out+4*i,festival_data[page][i],16);
+      out[4*i]>>=14;
+    }
+    return out[20]?6:5;
+  }
+  int tier=page-32;
+  if (!festival_data[0][0][0] || !festival_places[tier][0]) return 0;
+  for (int i=0;i<32;i++) out[i]=festival_places[tier][i]>>14;
+  out[32]=festival_done[tier];
+  return 32;
 }
 /* ties of one kind of reg on day: cl holds them, home first; the reg's list gets the clubs (the user's first) */
 static int ic_make_kind(uint16_t reg, uint8_t kind, uint32_t* cl, unsigned n, uint16_t day, int round_no)
