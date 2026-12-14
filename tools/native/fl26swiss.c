@@ -9908,6 +9908,7 @@ static int ccup_progress_owner(uint16_t id, int* ko)
 }
 
 static int ccup_round16(const unsigned char* const tables[6], uint32_t* out);
+static int acgl_round8(const unsigned char* const tables[5], uint32_t* out);
 static int world_round16(const unsigned char* const tables[8], uint32_t* out);
 static int ccup_progress(int k, uint16_t r, void* started)
 {
@@ -9985,6 +9986,14 @@ static int ccup_progress(int k, uint16_t r, void* started)
     const unsigned char* tables[8];
     for (int g = 0; g < 8; g++) tables[g] = ccup_group_table(c, g);
     if (!world_round16(tables, buf)) return 0;
+  } else if (c->groups == 5 && !c->thirds) {
+    const unsigned char* tables[5];
+    for (int g = 0; g < 5; g++) tables[g] = ccup_group_table(c, g);
+    nk = acgl_round8(tables, buf);
+    if (!nk) {
+      logf("fl26swiss: cup %u -- five complete group tables required for the quarter-finals", (unsigned)c->reg);
+      return 0;
+    }
   } else if (c->thirds) {
     if (c->groups != 6 || c->thirds != 4) return 0;
     const unsigned char* tables[6];
@@ -24664,6 +24673,42 @@ static int ccup_round16(const unsigned char* const tables[6], uint32_t* out)
   for (int k = 0; k < 16; k++) out[k] = teams[slots[k]];
   return 16;
 }
+/* Five groups of four, A-C West and D-E East (the AFC Challenge League): the West sends its three
+   winners and best runner-up, the East its two winners and two runners-up. The first two ties are
+   the West's and the last two the East's; the best runner-up does not meet its own group winner. */
+static int acgl_round8(const unsigned char* const tables[5], uint32_t* out)
+{
+  ssum_tab_t second = {0};
+  uint32_t first[5], runner[5], seen[20];
+  for (int g = 0; g < 5; g++) {
+    ssum_tab_t group = {0};
+    if (!tables[g] || *(const uint32_t*)(tables[g] + 0x3c0) != 4) return 0;
+    if (ssum_rows(tables[g], 4, &group) <= 0 || group.n != 4) return 0;
+    for (int k = 0; k < 4; k++) {
+      uint32_t club = group.club[k];
+      if (!(club >> 14) || (club >> 14) == 0x3ffff || has_club(seen, 4 * g + k, club)) return 0;
+      seen[4 * g + k] = club;
+    }
+    first[g] = group.club[0];
+    runner[g] = group.club[1];
+    if (g < 3) {
+      second.club[g] = g;
+      second.pts[g] = group.pts[1];
+      second.gd[g] = group.gd[1];
+      second.gf[g] = group.gf[1];
+      second.n++;
+    }
+  }
+  ssum_order(&second);
+  int best = (int)second.club[0], rival = best ? 0 : 1, a = -1, b = -1;
+  for (int g = 0; g < 3; g++)
+    if (g != rival) { if (a < 0) a = g; else b = g; }
+  const uint32_t ties[8] = { first[rival], runner[best], first[a], first[b],
+                             first[3], runner[4], first[4], runner[3] };
+  memcpy(out, ties, sizeof ties);
+  return 8;
+}
+
 /* Looked at once a day from the day loop and before every teardown (teardown_pre): when the
  * season's last half has every match played (season_played) and a complete table, the tables of
  * the halves are added together and kept as the total's final table, once a season (a table kept

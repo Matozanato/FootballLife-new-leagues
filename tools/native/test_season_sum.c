@@ -538,6 +538,24 @@ int main(void)
     expect(ok, "thirds break equal points by goal difference then goals scored");
     rows[5][15] = 2;
     expect(!ccup_round16(tables, out), "incomplete group cannot advance");
+    for (int best = 0; best < 3; best++) {
+      for (int g = 0; g < 5; g++) {
+        for (int k = 0; k < 4; k++) row(rows[g], k, 4 * g + k + 1, 7 - k * 2, 3, 3, 3);
+      }
+      row(rows[best], 1, 4 * best + 2, 6, 3, 3, 3);
+      static unsigned char wide[5][0x400];
+      const unsigned char* five[5];
+      for (int g = 0; g < 5; g++) {
+        memset(wide[g], 0, sizeof wide[g]);
+        memcpy(wide[g], rows[g], 80);
+        *(uint32_t*)(wide[g] + 0x3c0) = 4;
+        five[g] = wide[g];
+      }
+      int ok = acgl_round8(five, out) == 8 && out[1] == CLUB(4 * best + 2) && out[0] >> 14 != 4 * best + 1;
+      for (int j = 0; ok && j < 8; j++) ok = (j < 4) == ((int)(out[j] >> 14) <= 12);
+      expect(ok && out[4] == CLUB(13) && out[5] == CLUB(18) && out[6] == CLUB(17) && out[7] == CLUB(14),
+             "challenge quarter-finals: best western runner-up, regions apart");
+    }
     g_nccup = 2;
     for (int i = 0; i < 2; i++) {
       g_ccup[i].reg = i ? 44 : 33800;
