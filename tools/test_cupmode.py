@@ -272,7 +272,10 @@ put(0x15801EC, read(0x15801EC, 0x200))
     "cup 2287 2288 9 10 8\ncup 7 7 46 46 0\ncup 23 23 46 46 0 15\ncup 31 31 46 46 0 24\n"
     "cup 272 272 23 23 0 4074\ncup 33800 46 41 42 6 36\ncup 44 45 41 42 6 35\n"
     "cup 15 16 15 16 2 8\ncup 33790 748 9 10 8 3161\ncup 33791 33791 7 7 0 1184\ncup 1 1 46 46 0 1\ncup 126 126 46 46 0 123\ncup 533 533 46 46 0 1961\n"
-    + "".join(f"cup {3831+i} {764+i} 9 10 {n} {3172+i}\n" for i,n in enumerate((8,8,8,5,3))),
+    + "".join(
+        f"cup {3831 + i} {764 + i} 9 10 {n} {3172 + i}\n"
+        for i, n in enumerate((8, 8, 8, 5, 3))
+    ),
     encoding="ascii",
 )
 put(0x126F976, read(0x126F976, 5))
@@ -420,8 +423,14 @@ assert assign_final()[:2] == (0xC000, [])
         f"nations {reg} " + " ".join(map(str, range(1000, 1024))) + "\n"
         for reg in (33800, 44)
     )
-    + "".join(f"nations {3831+i} " + " ".join(map(str,range(82000+lo,82000+hi))) + "\n"
-              for i,(lo,hi) in enumerate(((0,48),(48,96),(96,144),(144,174),(174,189))))
+    + "".join(
+        f"nations {3831 + i} "
+        + " ".join(map(str, range(82000 + lo, 82000 + hi)))
+        + "\n"
+        for i, (lo, hi) in enumerate(
+            ((0, 48), (48, 96), (96, 144), (144, 174), (174, 189))
+        )
+    )
     + "acle 1040 4\nscreen 4000\nnations 4000 "
     + " ".join(map(str, range(2000, 2032)))
     + "\nnations 15 "
@@ -606,13 +615,35 @@ if test_kcup:
     big_file = tmp / "fl26cupbig.txt"
     old_big = big_file.read_text()
     reload_big = mod.fl26_cupmode_big_list_at
-    reload_big.argtypes = [ctypes.c_char_p, U, ctypes.c_void_p, ctypes.c_void_p,
-                           ctypes.c_int, ctypes.c_void_p, ctypes.c_int, U, U]
+    reload_big.argtypes = [
+        ctypes.c_char_p,
+        U,
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+        ctypes.c_int,
+        ctypes.c_void_p,
+        ctypes.c_int,
+        U,
+        U,
+    ]
     for limit in (48, 49, 64, 65, 96, 97):
-        big_file.write_text(f"capacity 272 {limit}\n" +
-                            "big 272 17 " + " ".join(map(str, range(1, 98))) + "\n")
-        reload_big((str(tmp) + "\\").encode(), 272, (U * 1)(), (ctypes.c_ushort * 1)(),
-                   1, None, 0, 0xFFFFFFFF, 0xFFFFFFFF)
+        big_file.write_text(
+            f"capacity 272 {limit}\n"
+            + "big 272 17 "
+            + " ".join(map(str, range(1, 98)))
+            + "\n"
+        )
+        reload_big(
+            (str(tmp) + "\\").encode(),
+            272,
+            (U * 1)(),
+            (ctypes.c_ushort * 1)(),
+            1,
+            None,
+            0,
+            0xFFFFFFFF,
+            0xFFFFFFFF,
+        )
         slots, field, _ = assign_final(272, 0, picks=(), user=elbasani)
         if limit in (48, 97):
             assert not field
@@ -620,8 +651,17 @@ if test_kcup:
             assert slots == 0xC030 and len(field) == limit
             assert [x >> 14 for x in field] == [elbasani >> 14] + list(range(1, limit))
     big_file.write_text(old_big)
-    reload_big((str(tmp) + "\\").encode(), 272, (U * 1)(), (ctypes.c_ushort * 1)(),
-               1, None, 0, 0xFFFFFFFF, 0xFFFFFFFF)
+    reload_big(
+        (str(tmp) + "\\").encode(),
+        272,
+        (U * 1)(),
+        (ctypes.c_ushort * 1)(),
+        1,
+        None,
+        0,
+        0xFFFFFFFF,
+        0xFFFFFFFF,
+    )
     print("Wide: 49/64/65/96 registered, 48/97 refused, adjacent data intact")
 six = [i << 14 for i in (77109, 73255, 1349, 1248, 1265, 114)]
 assert assign_final(1, 6, picks=six[::-1], user=six[4])[:2] == (0xC006, six)
@@ -752,24 +792,34 @@ def elite_preview(user, festival=False, domestic=None):
             assert turn(screen, 1)
             assert screen.raw == original
         assert len(rendered) == n and len({x >> 14 for x, _, _ in rendered}) == n
-        ordered = [team >> 14 for team, _, _ in sorted(rendered, key=lambda row: row[0] & 0x3FFF)]
+        ordered = [
+            team >> 14
+            for team, _, _ in sorted(rendered, key=lambda row: row[0] & 0x3FFF)
+        ]
+        assert mod.fl26_cupmode_acle_layout() == 3173
         if reg == 272:
-            assert sizes.count(1) == 36 and sizes.count(2) == 28
+            assert len(sizes) == 12 and sizes.count(8) == 11 and sizes.count(4) == 1, (
+                sizes
+            )
             assert ordered.index(user >> 14) < 56
         elif reg == 31:
-            assert sizes == [2] * 64
+            assert sizes == [8] * 16, sizes
         else:
             assert sizes.count(3) == 4 and sizes.count(2) == 12
             assert set(ordered[:20]) == set(range(3008, 3020)) | set(range(3028, 3036))
         rendered.clear()
         assert turn(screen, 1) and rendered == initial
         assert turn(screen, -1)
-        registered = (U*n)(*((x<<14) | (42+i) for i,x in enumerate(reversed(ordered))))
+        registered = (U * n)(
+            *((x << 14) | (42 + i) for i, x in enumerate(reversed(ordered)))
+        )
         order = mod.fl26_cupmode_draw_order
         order.argtypes = [ctypes.c_int, ctypes.POINTER(U), ctypes.c_int]
         assert order(reg, registered, n)
         assert [team >> 14 for team in registered] == ordered
-        assert [team & 0x3FFF for team in registered] == list(reversed(range(42, 42+n)))
+        assert [team & 0x3FFF for team in registered] == list(
+            reversed(range(42, 42 + n))
+        )
         registered[0] = 0
         assert not order(reg, registered, n)
         print(f"Domestic {reg}: {n} teams, {pages} pages, order, user and byes OK")
@@ -801,10 +851,18 @@ def elite_preview(user, festival=False, domestic=None):
 
         vt = (ctypes.c_uint64 * 2)(0, ctypes.cast(panel, ctypes.c_void_p).value)
         struct.pack_into("<Q", widget, 0x98, ctypes.addressof(vt))
-        put(0xE3DC90, b"\x48\xb8" + struct.pack("<Q", ctypes.addressof(widget)) + b"\xc3")
+        put(
+            0xE3DC90,
+            b"\x48\xb8" + struct.pack("<Q", ctypes.addressof(widget)) + b"\xc3",
+        )
         put(0xE5A790, bytes.fromhex("8d4201c3"))
         for addr, callback in ((0xE4C240, visible), (0xE48BF0, title)):
-            put(addr, b"\x48\xb8" + struct.pack("<Q", ctypes.cast(callback, ctypes.c_void_p).value) + b"\xff\xe0")
+            put(
+                addr,
+                b"\x48\xb8"
+                + struct.pack("<Q", ctypes.cast(callback, ctypes.c_void_p).value)
+                + b"\xff\xe0",
+            )
         original = screen.raw
         for page_index in range(8):
             if page_index:
@@ -813,15 +871,19 @@ def elite_preview(user, festival=False, domestic=None):
                 redraw(screen)
             assert screen.raw == original
         assert len(rendered) == 189, len(rendered)
-        assert sorted(team >> 14 for team, _, _ in rendered) == list(range(82000, 82189))
+        assert sorted(team >> 14 for team, _, _ in rendered) == list(
+            range(82000, 82189)
+        )
         assert [team >> 14 for team, _, m in rendered if m == 0] == [user >> 14]
         assert sizes.count(6) == 29 and sizes.count(5) == 3
         assert all(name == f"Team {team >> 14}".encode() for team, name, _ in rendered)
         assert hidden == [6, 6, 6]
         assert len(headers) == 32
         labels = [title.split()[1] for title in headers]
-        assert set(labels) == set("ABCDEFGHIJKLMNOPQRSTUVWXYZ") | {"A"+c for c in "ABCDEF"}
-        assert {label for label,n in zip(labels,sizes) if n==5} == {"I","V","AA"}
+        assert set(labels) == set("ABCDEFGHIJKLMNOPQRSTUVWXYZ") | {
+            "A" + c for c in "ABCDEF"
+        }
+        assert {label for label, n in zip(labels, sizes) if n == 5} == {"I", "V", "AA"}
         before = [team >> 14 for team, _, _ in rendered]
         again = ctypes.CFUNCTYPE(None, ctypes.c_void_p)(call_target(0xB30A04))
         again(screen)
@@ -853,11 +915,23 @@ def elite_preview(user, festival=False, domestic=None):
     def capture(_, box, row):
         focus.append((box, row))
 
-    put(0xE411F0, b"\x48\xb8" + struct.pack("<Q", ctypes.cast(capture, ctypes.c_void_p).value) + b"\xff\xe0")
+    put(
+        0xE411F0,
+        b"\x48\xb8"
+        + struct.pack("<Q", ctypes.cast(capture, ctypes.c_void_p).value)
+        + b"\xff\xe0",
+    )
     get = ctypes.CFUNCTYPE(U, ctypes.c_void_p)
     group_at, row_at = get(call_target(0xB308D7)), get(call_target(0xB308E4))
-    set_at = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_int, ctypes.c_int,
-                             ctypes.c_byte, ctypes.c_float, ctypes.c_float)(call_target(0xB303D5))
+    set_at = ctypes.CFUNCTYPE(
+        None,
+        ctypes.c_void_p,
+        ctypes.c_int,
+        ctypes.c_int,
+        ctypes.c_byte,
+        ctypes.c_float,
+        ctypes.c_float,
+    )(call_target(0xB303D5))
     for groups in (8, 2):
         per = 32 // groups
         page[1] = page[2] = start + groups * 2
@@ -865,7 +939,9 @@ def elite_preview(user, festival=False, domestic=None):
         struct.pack_into("<QQ", screen, 0x98, end, end)
         for i in range(groups):
             addr = ctypes.addressof(teams) + i * per * 4
-            struct.pack_into("<H6xQQQ", views, i * 32, ids[i], addr, addr + 4 * per, addr + 4 * per)
+            struct.pack_into(
+                "<H6xQQQ", views, i * 32, ids[i], addr, addr + 4 * per, addr + 4 * per
+            )
         for i in range(32):
             zone, row = divmod(i, 16)
             for address, value in ((0xE3D130, zone), (0xE3D120, row)):
@@ -962,49 +1038,79 @@ def assign_groups(master, position, broken=False):
 
 assign_groups(15, 3)
 
+
 def assign_festival():
     tables(7)
     session = ctypes.create_string_buffer(0x200)
-    ids = [3831 + b + 1024*j for b, groups in enumerate((8, 8, 8, 5, 3))
-           for j in range(groups+1)]
+    ids = [
+        3831 + b + 1024 * j
+        for b, groups in enumerate((8, 8, 8, 5, 3))
+        for j in range(groups + 1)
+    ]
     if table := os.getenv("FL27_U15_REGULATIONS"):
         import mkleague
         import pesdb
 
         raw = pesdb.wesys_unpack(Path(table).read_bytes())
-        selected = [row for row in pesdb.rows(raw, mkleague.REG)
-                    if mkleague.reg_cid(row) == 3172]
+        selected = [
+            row
+            for row in pesdb.rows(raw, mkleague.REG)
+            if mkleague.reg_cid(row) == 3172
+        ]
         filtered = [struct.unpack_from("<H", row, 2)[0] for row in selected]
-        assert sorted(filtered) == sorted(ids), ("U15 session", len(filtered), "expected 37")
+        assert sorted(filtered) == sorted(ids), (
+            "U15 session",
+            len(filtered),
+            "expected 37",
+        )
         ids = filtered
-    records = ctypes.create_string_buffer(len(ids)*0x314)
+    records = ctypes.create_string_buffer(len(ids) * 0x314)
     start = ctypes.addressof(records)
     struct.pack_into("<QQ", session, 0x48, start, start + len(records))
     struct.pack_into("<I", session, 0x78, 7)
     for i, reg in enumerate(ids):
-        assert group_dates(reg)==[v for j in range(5) for v in (62+3*j,j,2)]
-        struct.pack_into("<H", records, i*0x314, reg)
-        parent = struct.unpack_from("<H", selected[i], 6)[0] if table else 3831+(reg-3831)%1024
-        struct.pack_into("<H", records, i*0x314+0x76, parent)
+        assert group_dates(reg) == [v for j in range(5) for v in (62 + 3 * j, j, 2)]
+        struct.pack_into("<H", records, i * 0x314, reg)
+        parent = (
+            struct.unpack_from("<H", selected[i], 6)[0]
+            if table
+            else 3831 + (reg - 3831) % 1024
+        )
+        struct.pack_into("<H", records, i * 0x314 + 0x76, parent)
     for index in (0, 48, 96, 144, 174, 188):
         ctypes.memset(ctypes.addressof(world) + setup_offset, 0xFF, 0x1A00)
-        user = ((82000+index)<<14) | 8
-        struct.pack_into("<I", world, setup_offset+0x8C, user)
+        user = ((82000 + index) << 14) | 8
+        struct.pack_into("<I", world, setup_offset + 0x8C, user)
         shown = elite_preview(user, festival=True)
         submitted.clear()
-        ctypes.CFUNCTYPE(None, ctypes.c_void_p)(base+0x126BE60)(ctypes.addressof(session))
-        assert len(submitted)==189 and submitted.count(user)==1, (index,len(submitted))
-        assert {t>>14 for t in submitted} == set(shown)
-        ctypes.CFUNCTYPE(None, ctypes.c_void_p)(base+0x126F000)(ctypes.addressof(session))
-        assert sum(bool(records.raw[i*0x314+0x305]&1) for i in range(len(ids)))==32
-    print("U15: 189 registered, 32 active groups, user from each block and last slot OK")
+        ctypes.CFUNCTYPE(None, ctypes.c_void_p)(base + 0x126BE60)(
+            ctypes.addressof(session)
+        )
+        assert len(submitted) == 189 and submitted.count(user) == 1, (
+            index,
+            len(submitted),
+        )
+        assert {t >> 14 for t in submitted} == set(shown)
+        ctypes.CFUNCTYPE(None, ctypes.c_void_p)(base + 0x126F000)(
+            ctypes.addressof(session)
+        )
+        assert (
+            sum(bool(records.raw[i * 0x314 + 0x305] & 1) for i in range(len(ids))) == 32
+        )
+    print(
+        "U15: 189 registered, 32 active groups, user from each block and last slot OK"
+    )
 
 
 assign_festival()
 if test_kcup:
-    for spec, team in [((4074,272,92,9),75), ((24,31,128,8),215), ((123,126,36,2),3015)]:
+    for spec, team in [
+        ((4074, 272, 92, 3), 75),
+        ((24, 31, 128, 4), 215),
+        ((123, 126, 36, 2), 3015),
+    ]:
         user = team << 14
-        struct.pack_into("<I", world, setup_offset+0x8C, user)
+        struct.pack_into("<I", world, setup_offset + 0x8C, user)
         elite_preview(user, domestic=spec)
 for position in range(32):
     assign_groups(33790, position)

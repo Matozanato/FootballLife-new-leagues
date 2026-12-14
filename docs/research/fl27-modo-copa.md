@@ -996,6 +996,32 @@ No sumar tandas a goles ni exigir asistencia en cada gol. En sider.log buscar
 `Intercontinental calendar stage` (cinco ids), `Intercontinental results pages=4`
 y `Intercontinental menu` (scorers y providers cuentan filas, no goles).
 
+### 2026-12-13 — Grupos de 8 en Brasil y Carabao
+
+La copa de Brasil (128) y la Carabao (92) se muestran ahora como grupos de
+ocho clubes, cuatro grupos por página: 4 páginas y 3 páginas. El recurso
+privado fl27cups.bin amplía el panel nativo a c_team_0..7; la variante de
+pantalla 3173 lo selecciona. El orden de los grupos es el de los cruces: cada
+panel contiene cuatro emparejamientos consecutivos, de modo que el cuadro no
+cambia al paginar.
+
+**Por qué no arrancaban.** El alta ancha de 128 clubes escribía el número de
+plazas 128 en el campo de 7 bits de +0x30a: se truncaba a 0 y el bucle de ASSIGN
+se detenía tras 48 altas. Ahora escribe 96 (WIDE_SLOTS), el club 96 dispara las
+32 altas restantes y el último store deja 48 plazas marcadas. En el registro:
+«wide: reg 31 ASSIGN 96/96». Si una copa no llega, el nuevo diagnóstico
+«wide: reg ... not ready» indica plazas y altas.
+
+**Fases tardías.** kcup solo fabricaba una ronda dentro de su ventana previa al
+día. Si la partida avanzaba más allá, la copa quedaba vacía. En Modo Copa, una
+ronda sin cruces y con su día pasado se crea en today()+1 y se registra como
+«kcup -- ... late».
+
+**Panel de fases.** fl26_swiss_cup_view/fl26_swiss_cup_pages listan la
+competición elegida: resumen de rondas con jugados y una página por ronda con
+los cruces y el marcador. En el overlay, tecla F; izquierda/derecha cambia de
+fase; F o B vuelve. El Sub-15 conserva sus 32 grupos y sus seis categorías.
+
 ### 2026-12-13 — Sorteos paginados de Carabao, Brasil y BetPlay
 
 La ruta anterior terminaba en el switch 36 (knockout); no había una previa para

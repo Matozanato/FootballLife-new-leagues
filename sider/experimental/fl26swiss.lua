@@ -105,6 +105,7 @@ function m.display_frame(ctx)
 end
 
 local u15 = {page=0, names={}, groups={}, labels={}, view=nil}
+local cup_info = {page=0, view=nil, pages=nil, buf=nil, text=""}
 local function init_u15(ctx,h)
   local proc = ffi.C.GetProcAddress(h,"fl26_swiss_u15_view")
   if proc == nil then return end
@@ -191,8 +192,17 @@ local function show_betplay(page)
     .. "Izq/Der: grupo | B: volver"
 end
 
+local function show_cup(page)
+  cup_info.page=page
+  if page==0 then return end
+  local n=tonumber(cup_info.view(page-1,cup_info.buf,2048))
+  cup_info.text = "Fases de la competicion\n" .. (n>0 and ffi.string(cup_info.buf,n) or "Sin fases registradas.\n")
+    .. "Izq/Der: fase | F/B: volver"
+end
+
 function m.overlay_on(ctx)
   if u15.page>0 then return festival_page() end
+  if cup_info.page>0 then return cup_info.text end
   if co_page > 0 then return co_text end
   local title = "CONCACAF Champions Cup | B: BetPlay | U: Mundial Sub-15"
   if not cq_participants then return title .. "\nF8: qualification diagnostics" end
@@ -220,6 +230,21 @@ function m.key_down(ctx, vkey)
     elseif vkey==0x26 or vkey==0x28 then
       local d=vkey==0x26 and -1 or 1
       if p<=32 then u15.page=1+(p-1+8*d)%32 else u15.slice=(u15.slice+d)%4 end
+    end
+    return
+  end
+  if cup_info.view and vkey==0x46 and u15.view then
+    local pages=tonumber(cup_info.pages())
+    if pages>0 then show_cup(cup_info.page==0 and 1 or 0) end
+    return
+  end
+  if cup_info.page>0 then
+    local pages=tonumber(cup_info.pages())
+    if vkey==0x42 or vkey==0x46 then show_cup(0); return end
+    if vkey==0x25 or vkey==0x27 then
+      local d=vkey==0x25 and -1 or 1
+      local p=cup_info.page
+      if pages>0 then show_cup(1+(p-1+d+pages-1)%pages) end
     end
     return
   end
@@ -1850,9 +1875,16 @@ function m.init(ctx)
       ctx.register("display_frame", m.display_frame)
     end
     init_u15(ctx,h)
+    local cv = ffi.C.GetProcAddress(h, "fl26_swiss_cup_view")
+    local cp = ffi.C.GetProcAddress(h, "fl26_swiss_cup_pages")
+    if cv ~= nil and cp ~= nil then
+      cup_info.view=ffi.cast("int (*)(int, char*, int)", cv)
+      cup_info.pages=ffi.cast("int (*)(void)", cp)
+      cup_info.buf=ffi.new("char[2048]")
+    end
     local co = ffi.C.GetProcAddress(h, "fl26_swiss_co_page")
     if co ~= nil then co_view = ffi.cast("int (*)(int, char*, int)", co) end
-    if cq or co_view or u15.view then
+    if cq or co_view or u15.view or cup_info.view then
       local view = ffi.C.GetProcAddress(h, "fl26_swiss_concacaf_participants")
       if view ~= nil then
         cq_participants = ffi.cast("int (*)(int, char*, int)", view)

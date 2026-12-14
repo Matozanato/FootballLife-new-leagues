@@ -38,8 +38,8 @@ static int domestic_plan(int reg,uint32_t user)
     if (reg==272 && at>=56) {
       uint32_t temp=field[55]; field[55]=field[at]; field[at]=temp;
     }
-    domestic.pages=reg==272?9:8;
-    domestic.page=club_at(field,n,user)/16;
+    domestic.pages=(n+31)/32;
+    domestic.page=club_at(field,n,user)/32;
   } else {
     int i=0;
     while (i<g_ncups && g_cups[i].master!=reg) i++;

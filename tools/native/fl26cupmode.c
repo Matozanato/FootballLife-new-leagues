@@ -1345,8 +1345,8 @@ static void assign_store(unsigned char* reg, unsigned index, uint32_t handle)
   store(g_wide_record,index,handle);
   if (index<TEAM_MAX) store(reg,index,handle);
   g_wide_written++;
-  if (g_wide_written==TEAM_MAX) *slots=(*slots & ~0x7fu) | limit;
-  if (g_wide_written==limit) *slots=(*slots & ~0x7fu) | TEAM_MAX;
+  if (g_wide_written==TEAM_MAX) *slots=(*slots & ~0x7fu) | (limit>WIDE_SLOTS?WIDE_SLOTS:limit);
+  if (g_wide_written==big_slots()) *slots=(*slots & ~0x7fu) | TEAM_MAX;
 }
 
 static int put_assign_pick(void* target)
@@ -1991,8 +1991,10 @@ static void on_start(unsigned char* session)
           reset_fn reset=sw?(reset_fn)(void*)GetProcAddress(sw,"fl26_swiss_kcup_start"):NULL;
           if (reset) reset(g_big_live);
           if (g_big_user) g_big_user=g_big_h[0];
-        }
-      }
+        } else
+          logf_("wide: reg %u not ready: %d of %d handles matched",c->master,k,(int)big_slots());
+      } else if (r)
+        logf_("wide: reg %u not ready: slots=%u written=%u of %d, extra=%d",c->master,slots_of(r),g_wide_written,(int)big_slots(),g_extra_ok);
       g_big_pending=0;
       continue;
     }
@@ -2157,19 +2159,24 @@ static unsigned like_screen(const cup_t* c)
 }
 
 static volatile unsigned g_draw_cid;
+static uint16_t g_current_reg;
+
+__declspec(dllexport) unsigned fl26_cupmode_current(void) { return g_current_reg; }
 
 __declspec(dllexport) int fl26_cupmode_acle_layout(void)
 {
   if (g_draw_cid==3172) return 3172;
+  if (g_draw_cid==3173) return 3173;
   return g_draw_cid == 8 ? 1 : g_draw_cid == 36 ? 36 : 0;
 }
 
 static unsigned __stdcall type_cid(unsigned cid)
 {
-  g_draw_cid = !cup_mode() ? 0 : cid == 3172 ? 3172 : cid == 8 ? 8 : (cid == 2 || cid == 3 || cid == 174) ? 36 : 0;
+  g_draw_cid = !cup_mode() ? 0 : cid == 3172 ? 3172 : domestic_reg(cid) ? 3173 : cid == 8 ? 8 : (cid == 2 || cid == 3 || cid == 174) ? 36 : 0;
   static unsigned said;
   for (int i = 0; i < g_ncups; i++) {
     unsigned to = g_cups[i].cid == cid ? like_screen(&g_cups[i]) : 0;
+    if (g_cups[i].cid == cid) g_current_reg = (uint16_t)g_cups[i].master;
     if (to) {
       if (said != cid) logf_("draw: cup %u (cid %u) goes to the draw screen as cid %u", g_cups[i].master, cid, to);
       said = cid;
@@ -3016,6 +3023,7 @@ static int domestic_preview(unsigned char* screen)
 {
   int reg=domestic_reg(*(int*)(screen+0xc4));
   if (!reg || !cup_mode() || !domestic_plan(reg,cup_user())) return 0;
+  g_current_reg=(uint16_t)reg;
   span_t* groups=(span_t*)(screen+0x90);
   span_t* pages=(span_t*)(screen+0xa8);
   unsigned cur=*(uint32_t*)(screen+0xe8);
@@ -3025,25 +3033,27 @@ static int domestic_preview(unsigned char* screen)
   view_t views[8]={0};
   uint16_t ids[8];
   int page=domestic.page,boxes=0;
-  for (int k=0;k<8;k++) {
+  int grouping=reg==31 || reg==272;
+  int rows=grouping?8:4;
+  for (int k=0;k<(grouping?4:8);k++) {
     int first,count;
     char* label=domestic.title[k];
-    if ((reg==126 || reg==539) && !page) {
-      first=5*(k/2)+3*(k%2);
-      count=k%2?2:3;
-      snprintf(label,16,"Grupo %c %d/2",'A'+k/2,1+k%2);
-    } else if (reg==272 && page>=4) {
-      first=56+(page-4)*8+k;
-      count=1;
-      snprintf(label,16,"Pase R2 %d/9",page+1);
+    if (reg==126 || reg==539) {
+      if (!page) {
+        first=5*(k/2)+3*(k%2);
+        count=k%2?2:3;
+        snprintf(label,16,"Grupo %c %d/2",'A'+k/2,1+k%2);
+      } else {
+        first=20+2*k;
+        count=2;
+        snprintf(label,16,"#%02d L/R %d/%d",k+1,page+1,domestic.pages);
+      }
     } else {
-      int tie=reg==126?k:page*8+k;
-      first=reg==126?20+2*k:2*tie;
-      count=2;
-      if (reg==272 && first>=56) break;
-      snprintf(label,16,"#%02d L/R %d/%d",tie+1,page+1,domestic.pages);
+      first=page*32+rows*k;
+      count=first<domestic.n?(domestic.n-first<rows?domestic.n-first:rows):0;
+      snprintf(label,16,"Grupo %d %d/%d",page*4+k+1,page+1,domestic.pages);
     }
-    if (first+count>domestic.n) break;
+    if (!count || first+count>domestic.n) break;
     ids[k]=k?(uint16_t)(0xff00+k):p->b[0];
     views[k].id=ids[k];
     views[k].b=domestic.clubs+first;
@@ -3058,7 +3068,7 @@ static int domestic_preview(unsigned char* screen)
   *(uint32_t*)(screen+0xe8)=0;
   domestic.render=1;
   ((screen_t)(g_base+DRAW_FN))(screen);
-  draw_rows(screen,views,boxes,4);
+  draw_rows(screen,views,boxes,8);
   title_boxes(screen,boxes,domestic.n);
   logf_("draw plan: reg %d page %d/%d rows=%d",reg,page+1,domestic.pages,domestic.render-1);
   domestic.render=0;
@@ -3476,7 +3486,7 @@ static int league_hide_from(unsigned char* screen)
   int e0 = *(int*)(screen + 0xe0);
   int cup = cup_mode();
   int ret = (cup && (cid == 2 || cid == 3 || cid == 174)) ? 9 : e0;
-  if (cup && domestic_reg(cid)) { domestic.reg=0; ret=8; }
+  if (cup && domestic_reg(cid)) { domestic.reg=0; ret=4; }
   if (cup && league_panel(screen)) ret = 1;
   int acle = acle_config();
   if (cup && acle >= 0 && cid == (int)g_cups[acle].cid) {

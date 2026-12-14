@@ -10988,6 +10988,7 @@ typedef struct {
   uint32_t euro[24]; unsigned neuro; uint32_t champ;
 } kcup_t;
 static kcup_t g_kc_lm,g_kc_cup;
+static unsigned g_kc_late;
 static kcup_t* kc_current(void)
 {
   return g_kc_cup.on && g_base && kc_cup_mode() ? &g_kc_cup : &g_kc_lm;
@@ -11330,7 +11331,7 @@ static int make_cup_kind(uint16_t reg, unsigned day, unsigned second, int r, uin
 }
 static int kc_make_kind(int r, uint8_t kind, uint32_t* cl, unsigned n)
 {
-  return make_cup_kind(g_kc.reg, kc_day(r), r == 6 ? kc_sf2() : 0, r, kind, cl, n);
+  return make_cup_kind(g_kc.reg, g_kc_late ? g_kc_late : kc_day(r), r == 6 ? kc_sf2() : 0, r, kind, cl, n);
 }
 
 __declspec(dllexport) void fl26_swiss_acle_tick(void)
@@ -11523,8 +11524,14 @@ static void kcup_cup_rounds(int year)
   int first = n <= 64 ? 2 : 1;
   unsigned bracket = 128u >> (first - 1);
   for (int r = first; r < KC_ROUNDS; r++) {
-    if (g_kc.year_made[r] == year || !kc_window(r)) continue;
-    if (kc_ties(r) > 0) { g_kc.year_made[r] = year; continue; }
+    g_kc_late=0;
+    if (g_kc.year_made[r] == year) continue;
+    if (!kc_window(r)) {
+      if (!kc_cup_mode() || kc_ties(r) > 0) continue;
+      g_kc_late = (unsigned)today() + 1;
+      logf("fl26swiss: kcup -- %s late: its day %u is past, made on day %u", KC_NAME[r], kc_day(r), g_kc_late);
+    }
+    if (kc_ties(r) > 0) { g_kc.year_made[r] = year; g_kc_late=0; continue; }
     uint32_t cl[STC_MAXCL], w[STC_MAXCL], part[STC_MAXCL];
     unsigned cnt = 0, nw = 0;
     int frozen=r==first && cup_draw_order(g_kc.reg,all,n);
@@ -12314,6 +12321,82 @@ static void festival_tick(void)
 __declspec(dllexport) void fl26_swiss_u15_tick(void)
 {
   if (g_base && kc_cup_mode()) festival_tick();
+}
+
+static const char* cup_club_name(uint32_t club,char* buf,size_t cap)
+{
+  uint32_t count=0;
+  const unsigned char* teams=team_array(&count);
+  uint32_t row=teams?team_index(teams,count,club):count;
+  if (teams && row<count && team_at(teams,row)==club)
+    return (const char*)(teams+(size_t)row*TEAM_STRIDE+4);
+  snprintf(buf,cap,"Club %u",club>>14);
+  return buf;
+}
+
+static unsigned cup_info_reg(void)
+{
+  typedef unsigned (*cur_fn)(void);
+  HMODULE h=GetModuleHandleA("fl26cupmode.dll");
+  cur_fn cur=h?(cur_fn)(void*)GetProcAddress(h,"fl26_cupmode_current"):NULL;
+  return cur?cur():0u;
+}
+
+static int cup_info_rounds(uint16_t reg,unsigned char** rounds,int* kinds)
+{
+  int n=0;
+  for (unsigned k=0;k<64 && n<16;k++) {
+    unsigned char* r=ko_round(reg,k);
+    if (!r || *(uint16_t*)r!=reg || ko_slots(r)<1) continue;
+    rounds[n]=r;
+    kinds[n]=(int)k;
+    n++;
+  }
+  return n;
+}
+
+__declspec(dllexport) int fl26_swiss_cup_pages(void)
+{
+  uint16_t reg=(uint16_t)cup_info_reg();
+  unsigned char* rounds[16];
+  int kinds[16];
+  if (!reg || !g_base) return 0;
+  int n=cup_info_rounds(reg,rounds,kinds);
+  return n?n+1:0;
+}
+
+__declspec(dllexport) int fl26_swiss_cup_view(int page,char* out,int cap)
+{
+  uint16_t reg=(uint16_t)cup_info_reg();
+  if (!reg || !out || cap<64 || !g_base) return 0;
+  unsigned char* rounds[16];
+  int kinds[16];
+  int nr=cup_info_rounds(reg,rounds,kinds);
+  if (!nr || page<0 || page>=nr+1) return 0;
+  int len=0;
+  char name[80], name2[80];
+  if (page==0) {
+    len=snprintf(out,cap,"Competicion %u | %d fase(s) | dia %d\n",(unsigned)reg,nr,today());
+    for (int i=0;i<nr && len<cap-80;i++) {
+      int ties=ko_slots(rounds[i]), played=0;
+      for (int s=0;s<ties;s++) { uint32_t w=0; if (ko_winner(ko_slot(rounds[i],s),&w,reg)) played++; }
+      len+=snprintf(out+len,(size_t)(cap-len),"Ronda %d: %d/%d jugados\n",i+1,played,ties);
+    }
+    return len;
+  }
+  int idx=page-1, kind=kinds[idx], ties=ko_slots(rounds[idx]);
+  len=snprintf(out,cap,"Fase %d | tipo %#x | %d cruce(s)\n",idx+1,kind,ties);
+  for (int s=0;s<ties && len<cap-160;s++) {
+    uint32_t* sl=ko_slot(rounds[idx],s);
+    uint32_t w=0;
+    int done=ko_winner(sl,&w,reg);
+    const unsigned char* m=ko_match(((const uint16_t*)(sl+2))[0],reg);
+    int gh=m?ko_goals(m,0):0, ga=m?ko_goals(m,1):0;
+    len+=snprintf(out+len,(size_t)(cap-len),"%d. %s %d-%d %s%s\n",s+1,
+                  cup_club_name(sl[0],name,sizeof name),gh,ga,
+                  cup_club_name(sl[1],name2,sizeof name2),done?" (decidido)":"");
+  }
+  return len;
 }
 
 __declspec(dllexport) int fl26_swiss_u15_view(int page,int* out,int cap)
