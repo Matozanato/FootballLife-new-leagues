@@ -405,6 +405,7 @@ existentes) y `tools/fl27_ligas_newlife.py --custom` (ligas nuevas):
 - **Ligas nuevas (142)**: 1257 clubes y 27.649 jugadores. Regulaciones 5097, equipos 27.264.
 - **Después**: las 346 competiciones de las listas están en el mundo con clubes reales, sin genéricos.
   Quedan sin colocar 24 clubes cuyo nombre ya es de un club de otra liga (Cardiff City australiano, filiales B o II, etc.).
-- **Duplicadas genéricas sin tocar**, que repiten una liga real: I-Liga 2 (cid 3525) = I-League;
+- **Duplicadas genéricas quitadas** (liga, filas de Competition/Regulation/Entry, slot en confgroups/confsub y
+  en 11 filtros de `fl26cupconf.txt`; copia `D:/FL27-backups/duplicadas-20261214-134324`), que repetían una liga real: I-Liga 2 (cid 3525) = I-League;
   Segunda división FFA de Bélgica (cid 3435) = Belgian Division 2 ACFF; Ettan Södra (cid 3485) = Ettan.
 - Copias: `D:/FL27-backups/listas-fusion-20261214-133327` y `D:/FL27-backups/ligas-newlife-20261214-133736`.
