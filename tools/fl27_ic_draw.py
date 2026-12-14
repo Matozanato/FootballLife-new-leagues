@@ -13,6 +13,8 @@ from fl27_cup_draw import move, places
 
 SPOTS = ((-17900, -4550), (-8800, -4100), (-8800, 450), (300, -1800), (9400, -1350))
 FEEDS = ((0, 1, 1), (1, 3, 0), (2, 3, 1), (3, 4, 0))
+LINK_FLAGS = 0x650E
+LINK_COLOUR = bytes([0xFF, 0, 0, 0, 0, 0xE6, 0xE6, 0xE6])
 
 
 def paths(spots=SPOTS, feeds=FEEDS):
@@ -38,10 +40,11 @@ def connectors(movie, spots=SPOTS, feeds=FEEDS):
     segments = list(paths(spots, feeds))
     for i, (x, y, width, height) in enumerate(segments):
         swaps.extend((len(block) + off, n) for off, n in movie.swaps_in(insertion, 32))
-        # multiply to nothing, add opaque white: the bare plate has no colour of its own
-        block.extend(struct.pack("<IIHHHHiiii", 0x1fc00024, 0x6506, 765+i, 21,
+        # the bare plate has no colour of its own: 0x8 turns the colour on, 0x2000 multiplies and 0x4000
+        # adds, each A,R,G,B (entryMemberList.bin paints its plates the same way)
+        block.extend(struct.pack("<IIHHHHiiii", 0x1fc00024, LINK_FLAGS, 765+i, 21,
                                  symbol, 0, width//2, height//2, x, y))
-        block.extend(bytes([0xff, 0, 0, 0, 0xff, 0xff, 0xff, 0xff]))
+        block.extend(LINK_COLOUR)
         swaps.extend((len(block) - 8 + off, 4) for off in (0, 4))
     struct.pack_into("<H", movie.D, insertion+8, 765+len(segments))
     movie.insert(insertion, block, swaps)
@@ -107,6 +110,8 @@ def verify(movie):
     links = []
     for _, cell in places(movie, 22):
         if 765 <= cell["depth"] < 777:
+            if cell["flags"] != LINK_FLAGS:
+                raise mkmpcol.Unknown("connector without colour")
             a, b, x, y = struct.unpack_from("<iiii", movie.D, cell["a"])
             links.append((x, y, a*2, b*2))
     if links != list(paths()) or len(links) != 12:
