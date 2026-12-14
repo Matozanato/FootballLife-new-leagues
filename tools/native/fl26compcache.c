@@ -305,6 +305,7 @@ static int lot_install(uint64_t exe_base, unsigned char* stub)
 typedef uint8_t* (*reg_fn_t)(uint8_t*, uint64_t);
 static reg_fn_t g_reg_game;             /* the game's 0x1414bb000, past our jump */
 static uint16_t g_rix[65536];           /* id -> index + 1; 0 not known */
+static uint8_t* volatile g_rcache[65536];  /* id -> the record the game's own walk gave, checked on use */
 static uint8_t* volatile g_rix_base;
 static volatile LONG g_rix_count = -1, g_rix_ok, g_rix_lock;
 static volatile LONG64 g_reg_calls, g_reg_hits, g_kind_calls, g_kind_hits, g_rix_resets;
@@ -316,6 +317,7 @@ static void rix_look(uint8_t* base, uint8_t* regs, uint32_t count)
   if (InterlockedCompareExchange(&g_rix_lock, 1, 0) != 0) return;     /* another thread is at it */
   InterlockedExchange(&g_rix_ok, 0);
   memset(g_rix, 0, sizeof g_rix);
+  memset((void*)g_rcache, 0, sizeof g_rcache);
   int ok = 1;
   int32_t last = -1;
   for (uint32_t i = 0; i < count; i++) {
@@ -331,24 +333,41 @@ static void rix_look(uint8_t* base, uint8_t* regs, uint32_t count)
 }
 
 /* the record of the index kept for id, when it may be used; else 0 */
+static inline int rcache_ok(uint8_t* regs, uint32_t count, uint32_t limit, uint16_t id, uint8_t* r)
+{
+  if (!r) return 0;
+  uintptr_t rp = (uintptr_t)r, rb = (uintptr_t)regs;
+  if (rp < rb || rp >= rb + (uint64_t)count * REC || (rp - rb) % REC) return 0;
+  if ((uint64_t)(rp - rb) / REC >= limit) return 0;
+  return *(uint16_t*)r == id;
+}
+
 static inline uint8_t* rix_hit(uint8_t* base, uint8_t* regs, uint32_t count, uint32_t limit, uint16_t id)
 {
   if (g_rix_base != base || (uint32_t)g_rix_count != count) { rix_look(base, regs, count); return 0; }
-  if (!g_rix_ok || g_rix_lock) return 0;
-  uint32_t k = g_rix[id];
-  if (!k || k > count || k > limit) return 0;
-  uint8_t* r = regs + (uint64_t)(k - 1) * REC;
-  if (*(uint16_t*)r != id) return 0;
-  if (k > 1 && *(uint16_t*)(r - REC) >= id) return 0;            /* its neighbours still in order */
-  if (k < count && *(uint16_t*)(r + REC) <= id) return 0;
-  return r;
+  if (g_rix_ok && !g_rix_lock) {
+    uint32_t k = g_rix[id];
+    if (k && k <= count && k <= limit) {
+      uint8_t* r = regs + (uint64_t)(k - 1) * REC;
+      if (*(uint16_t*)r == id &&
+          !(k > 1 && *(uint16_t*)(r - REC) >= id) &&
+          !(k < count && *(uint16_t*)(r + REC) <= id)) return r;
+    }
+  }
+  uint8_t* c = g_rcache[id];
+  if (rcache_ok(regs, count, limit, id, c)) return c;
+  return 0;
 }
 
 static inline void rix_keep(uint8_t* base, uint8_t* regs, uint32_t count, uint16_t id, uint8_t* r)
 {
+  if (!r) return;
+  uintptr_t rp = (uintptr_t)r, rb = (uintptr_t)regs;
+  if (rp < rb || rp >= rb + (uint64_t)count * REC || (rp - rb) % REC) return;
+  if (*(uint16_t*)r != id) return;
+  g_rcache[id] = r;
   if (!g_rix_ok || g_rix_lock || g_rix_base != base || (uint32_t)g_rix_count != count) return;
-  if (r < regs || r >= regs + (uint64_t)count * REC || (uint64_t)(r - regs) % REC) return;
-  if (*(uint16_t*)r == id) g_rix[id] = (uint16_t)((uint64_t)(r - regs) / REC + 1);
+  g_rix[id] = (uint16_t)((uint64_t)(r - regs) / REC + 1);
 }
 
 static volatile LONG64 g_reg_said;
@@ -1563,8 +1582,8 @@ static rs_fn_t g_rs_game;
 static uint64_t g_rs_sig;
 static int64_t g_rs_at, g_rs_tick;
 static DWORD g_rs_tid;
-static int32_t g_rs_val[256];
-static uint8_t g_rs_has[256];
+static int32_t g_rs_val[65536];
+static uint8_t g_rs_has[65536];
 static volatile LONG g_rs_lock, g_rs_off;
 static volatile LONG64 g_rs_calls, g_rs_hits, g_rs_checks, g_rs_flush, g_rs_said;
 
@@ -1609,7 +1628,7 @@ static int32_t rs_cached(int32_t* key)
 {
   InterlockedIncrement64(&g_rs_calls);
   uint32_t k = (uint32_t)*key;
-  if (k > 255 || g_rs_off || InterlockedCompareExchange(&g_rs_lock, 1, 0) != 0) return g_rs_game(key);
+  if (k > 65535 || g_rs_off || InterlockedCompareExchange(&g_rs_lock, 1, 0) != 0) return g_rs_game(key);
   LARGE_INTEGER now;
   QueryPerformanceCounter(&now);
   DWORD tid = GetCurrentThreadId();
