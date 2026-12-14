@@ -5,8 +5,27 @@ from pathlib import Path
 
 import mkleague
 import pesdb
-from fl27_fix_u15 import CATALOG, FUSION, MASTERS, WORLDS, require
+from fl27_fix_u15 import CATALOG, FUSION, MASTERS, TABLE, WORLDS, groups, require, word
 
+
+def session_table(blob):
+    rows = [bytearray(r) for r in pesdb.rows(pesdb.wesys_unpack(blob), mkleague.REG)]
+    parents = {master: 0 for master in MASTERS}
+    parents.update({rid: master for _, _, rid, master, *_ in groups()})
+    found = set()
+    for row in rows:
+        reg = word(row, 2)
+        cid = mkleague.reg_cid(row)
+        if reg not in parents:
+            require(cid != 3172, f"Foreign phase in U15: {reg}")
+            continue
+        master = parents[reg] or reg
+        require(reg not in found and word(row, 6) == parents[reg], reg)
+        require(cid in (3172, 3172 + master - 3831), f"Incorrect competition: {reg}")
+        row[mkleague.R_CID] = 3172 & 255
+        found.add(reg)
+    require(found == set(parents), "Missing U15 session phases")
+    return pesdb.wesys_pack(b"".join(rows), blob[:3])
 
 def build(sider, stage):
     world = (sider / WORLDS[0]).read_text(encoding="utf8")
@@ -29,6 +48,8 @@ def build(sider, stage):
     internal = {int(line.split()[1]) for line in world.splitlines()
                 if line.startswith("ccup ") and "Mundial Sub-15" in line}
     require(len(internal) == 101, "Unexpected U15 program")
+    (stage / TABLE).parent.mkdir(parents=True, exist_ok=True)
+    (stage / TABLE).write_bytes(session_table((sider / TABLE).read_bytes()))
     files = {}
     for path in CATALOG:
         rows = (sider / path).read_text(encoding="utf8").splitlines()

@@ -44,3 +44,19 @@ se reconstruye desde los resultados; fl27festival.h determina los cruces y los
 destinos de ganadores y perdedores. F recibe 29 sextos: T, G y F pasan directamente.
 Las pruebas simulan resultados y registro. En el arranque real se cargaron los
 cinco bloques y la 769 con 29 participantes. Falta evidencia de una partida completa.
+
+## Sesión incompleta al confirmar (13/12)
+
+El primer intento real de 3172 cargó 3831 y ocho hijos. La selección de equipos
+filtraba 189 plazas, pero ASSIGN no encontró el primer grupo del segundo bloque
+y la ruta genérica registró 8×4. Los cinco padres y sus 32 hijos deben compartir
+el cid 3172 en CompetitionRegulation.bin; se mantienen los ids de regulación.
+fl27_u15_menu.py genera también esta tabla. FL27_U15_REGULATIONS apunta a la tabla
+WESYS para que test_cupmode.py filtre la sesión por cid: 9 filas antes, 37 después.
+
+La vista temporal usa ocho paneles por página (dos mitades de cada grupo),
+empieza en el bloque del usuario y cambia al cambiar la página o la composición
+del sorteo nativo. Se conserva el reparto publicado, no se vuelve a barajar.
+El test de dibujo usa un renderer simulado. Validar en una Copa nueva con
+fl26cupmode.log: U15: page, single draw y START; en sider.log buscar la lista
+de la temporada. Las partidas anteriores no se reconstruyen.

@@ -2839,6 +2839,7 @@ static int league_panel(unsigned char* screen)
   return panel && child_of(panel, "c_team_35") ? 1 : 0;
 }
 
+static int u15_render, u15_first;
 static void title_boxes(unsigned char* screen, int boxes, int clubs)
 {
   void* root = ((root_t)(g_base + ROOT_FN))(screen);
@@ -2867,6 +2868,10 @@ static void title_boxes(unsigned char* screen, int boxes, int clubs)
                  last < clubs ? last : clubs);
       }
     }
+    if (u15_render) {
+      int j=u15_first+k/2;
+      snprintf(text.buf,sizeof text.buf,"%s%c %d/2  %d/8",j<26?"":"A",'A'+j%26,1+k%2,1+u15_first/4);
+    }
     text.size = strlen(text.buf);
     ((text_t)(g_base + SETTEXT_FN))(title, &text, 0, 0);
   }
@@ -2888,8 +2893,99 @@ static int elite_view(unsigned char* screen, view_t** zones)
   return zones[0] != zones[1];
 }
 
+static unsigned char u15_records[189][0x690];
+static uint32_t u15_handles[189];
+
+static int u15_preview(unsigned char* screen)
+{
+  if (*(int*)(screen+0xc4)!=3172 || !cup_mode()) return 0;
+  static const uint8_t order[32]={0,1,2,3,4,5,6,7,30,8,9,10,11,12,13,14,15,16,17,18,19,31,20,21,22,23,29,24,25,26,27,28};
+  span_t* groups=(span_t*)(screen+0x90);
+  span_t* pages=(span_t*)(screen+0xa8);
+  unsigned cur=*(uint32_t*)(screen+0xe8);
+  if (!pages->b || cur>=(size_t)((page_t*)pages->e-(page_t*)pages->b)) return 0;
+  page_t* original=(page_t*)pages->b+cur;
+  if (!original->b || original->e<=original->b) return 0;
+  uint32_t user=cup_user();
+  if (!u15_handles[0]) {
+    char path[MAX_PATH+32],line[256];
+    snprintf(path,sizeof path,"%sfl27u15.txt",g_dir);
+    FILE* f=fopen(path,"rb");
+    if (!f) return 0;
+    int n=0;
+    while (n<189 && fgets(line,sizeof line,f)) {
+      unsigned id;
+      int used=0;
+      if (sscanf(line,"%u %n",&id,&used)!=1 || !used || !id || id>=0x3ffff) break;
+      int b=n<144?n/48:n<174?3:4;
+      int i=0;
+      while (i<g_ncups && g_cups[i].master!=3831u+b) i++;
+      int pos=n-(b==4?174:b*48);
+      if (i==g_ncups || pos>=g_nnat[i] || g_nat[i][pos]!=(id<<14)) break;
+      uint32_t h=(id<<14)|n;
+      u15_handles[n]=h;
+      *(uint32_t*)u15_records[n]=h;
+      line[strcspn(line,"\r\n")]=0;
+      snprintf((char*)u15_records[n]+4,72,"%.71s",line+used);
+      n++;
+    }
+    fclose(f);
+    if (n!=189) { u15_handles[0]=0; return 0; }
+  }
+  int at=club_at(u15_handles,189,user);
+  for (int i=0;i<189;i++) u15_records[i][0x41d]=i==at?0:0xff;
+  static uint32_t last_user, last_hash;
+  static unsigned last_cur;
+  static uintptr_t last_screen;
+  uint32_t hash=0;
+  view_t* actual=groups->b;
+  if (actual && (view_t*)groups->e-actual<=32) {
+    for (;actual<(view_t*)groups->e;actual++)
+      if (actual->b && actual->e>actual->b && actual->e-actual->b<=48)
+        for (uint32_t* h=actual->b;h<actual->e;h++) hash=hash*16777619u+*h;
+  }
+  if (last_user!=user || last_screen!=(uintptr_t)screen || !last_hash) {
+    int g=at<0?0:at<174?at/6:29+(at-174)/5;
+    for (int j=0;j<32;j++) if (order[j]==g) u15_first=j&~3;
+  } else if (cur!=last_cur || (hash && hash!=last_hash)) {
+    u15_first=(u15_first+(cur<last_cur?28:4))%32;
+  }
+  last_cur=cur;
+  last_user=user;
+  last_screen=(uintptr_t)screen;
+  last_hash=hash;
+  view_t views[8]={0};
+  uint16_t ids[8];
+  for (int k=0;k<8;k++) {
+    int g=order[u15_first+k/2];
+    int start=g<29?6*g:174+5*(g-29);
+    ids[k]=k?(uint16_t)(0xff00+k):original->b[0];
+    views[k].id=ids[k];
+    views[k].b=u15_handles+start+3*(k%2);
+    views[k].cap=views[k].e=views[k].b+((g>=29 && k%2)?2:3);
+  }
+  page_t page={ids,ids+8,ids+8};
+  span_t keep=*groups,old=*pages;
+  *groups=(span_t){views,views+8,views+8};
+  *pages=(span_t){&page,&page+1,&page+1};
+  *(uint32_t*)(screen+0xe8)=0;
+  u15_render=1;
+  ((screen_t)(g_base+DRAW_FN))(screen);
+  title_boxes(screen,8,189);
+  logf_("U15: page %d/8, %d team lookups, user %u",1+u15_first/4,u15_render-1,user>>14);
+  u15_render=0;
+  *groups=keep;
+  *pages=old;
+  *(uint32_t*)(screen+0xe8)=cur;
+  return 1;
+}
+
 static unsigned char* acle_draw_record(void* block, uint32_t handle)
 {
+  if (u15_render) {
+    unsigned i=handle&0x3fff;
+    if (i<189 && u15_handles[i]==handle) { u15_render++; return u15_records[i]; }
+  }
   if (g_acle_render) {
     int i = club_at(g_acle_preview,32,handle);
     if (i>=0) {
@@ -2983,6 +3079,7 @@ static void league_sort(unsigned char* screen, view_t* g, int cid)
 
 static void league_redraw(unsigned char* screen)
 {
+  if (u15_preview(screen)) return;
   if (acle_boxes(screen) > 0) return;
   view_t* zones[2];
   int elite = elite_view(screen, zones);
