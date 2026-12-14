@@ -108,12 +108,13 @@ if "--sin-comptab" not in sys.argv:
     comptab()
 extra = [] if "--sin-comptab" in sys.argv else [3001, 3003]
 native = [9, 10, 41, 42, 1033, 8201, 6185, 177] + extra
-ours = [2287, 2288, 3311, 10479, 2283, 2284, 3307, 6379, 7403, 3243, 3244, 4267, 5291, 6315, 3259, 3262, 3258]
+ours = [2287, 2288, 3311, 10479, 2283, 2284, 3307, 6379, 7403, 3243, 3244, 4267, 5291, 6315, 3259, 3262, 3258, 3295, 3296, 4319, 5343, 3267, 3268, 4291, 5315, 6339, 7363]
 before = {r: find(r) for r in native + ours}
 (tmp / "fl26cupmode.txt").write_text(
     "screen 4000\ncup 2287 2288 9 10 8\ncup 2281 2282 41 42 8\ncup 7 7 46 46 0\ncup 23 23 46 46 0\n"
     "cup 272 272 23 23 0\ncup 2283 2284 9 10 4 1805\n"
-    "cup 3243 3244 44 45 2 191\ncup 3259 3262 9 10 2 200\ncup 3258 3258 46 46 0 199\n",
+    "cup 3243 3244 44 45 2 191\ncup 3259 3262 9 10 2 200\ncup 3258 3258 46 46 0 199\n"
+    "cup 3295 3296 3 4 1 217\ncup 3267 3268 44 45 3 203\n",
     encoding="ascii",
 )
 mod = ctypes.CDLL(dll)
@@ -138,6 +139,10 @@ assert after[3243] and after[3244] and after[4267] and after[5291], "la SAFF de 
 assert after[6315] is None, "la SAFF no tiene tercer grupo"
 assert after[3259] and after[3262] and after[3258], "la Silk Way o la SAFF de clubes no se instalaron"
 print("Asia OK: SAFF y Silk Way con 2 grupos, SAFF de clubes eliminatoria")
+assert after[3295] and after[3296] and after[4319] and after[5343] is None, "la UNAF de un grupo no se instalo"
+assert after[3267] and after[3268] and after[4291] and after[5315] and after[6339] and after[7363] is None, (
+    "la ASEAN Sub-23 de 3 grupos no se instalo")
+print("regionales OK: UNAF con un grupo (3/4), ASEAN Sub-23 con 3 grupos (44/45)")
 
 P, U = ctypes.POINTER(ctypes.c_ubyte), ctypes.c_uint32
 
@@ -189,7 +194,7 @@ assert mine and mine[0x28] == 1 and mine[0x38:0x40] == b"\xff" * 8, (
 assert mine[2:0x38] == tmpl[2:0x38] and mine[0x4C:] == tmpl[0x4C:]
 print("ficha OK: la Carabao (272) con las rondas de la FA Cup y la marca del Modo Copa")
 (n, ev), (n0, ev0), now, cup_at, game_at = tables(7)
-assert n == 251 + 11 + 6 + 9, n
+assert n == 251 + 11 + 6 + 9 + 8, n
 assert all(ev[r] for r in (2283, 2284, 3307, 6379)) and 7403 not in ev
 assert all(ev[r] for r in (3243, 3244, 4267, 5291, 3259, 3262, 3258)) and 6315 not in ev
 for reg, like in [(2287, 9), (2288, 10)] + [
