@@ -29,3 +29,9 @@ placeholders. tools/fl27_reunion_art.py GAME genera:
 
 Respaldo D:/FL27-backups/reunion-art-20261214-113612. Requiere reiniciar Sider y
 el juego para releer el mundo y las texturas.
+
+
+La selección de Reunión en No-FIFA (equipo 81924, competición 2087) también
+tenía el escudo y emblema con la bandera francesa. El mismo script copia la
+tarjeta de flag_302 a e_081924_r/_l/_ll y a emb_2087_*; respaldo
+D:/FL27-backups/reunion-sel-1797266341398.

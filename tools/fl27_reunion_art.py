@@ -132,6 +132,25 @@ def build(game):
                 flagdir / f"e_{tid:06d}_r{suffix}.png"
             )
 
+    # National team in No-FIFA (Reunión, team 81924, competition 2087): its crests
+    # and competition emblem were the French flag card; use Réunion's flag card.
+    cards = {
+        128: (flagdir / "flag_302.png").read_bytes(),
+        256: (flagdir / "flag_302_l.png").read_bytes(),
+        512: (flagdir / "flag_302_ll.png").read_bytes(),
+    }
+    for suffix, size in (("", 128), ("_l", 256), ("_ll", 512)):
+        (flagdir / f"e_081924_r{suffix}.png").write_bytes(cards[size])
+    for suffix, size in (
+        ("_l", 256),
+        ("_ll", 512),
+        ("_b_l", 256),
+        ("_b_ll", 512),
+        ("_w_l", 256),
+        ("_w_ll", 512),
+    ):
+        (emb / f"emb_2087{suffix}.png").write_bytes(cards[size])
+
     # Make the country row use the Réunion shield instead of the flag of its
     # first league (the folder icon reads confctryemb).
     worlds = (
