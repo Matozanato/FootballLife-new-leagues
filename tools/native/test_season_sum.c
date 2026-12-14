@@ -586,6 +586,21 @@ int main(void)
       expect(ok && pairs == 6 && home[0] && home[1] && home[2] && home[3],
              "challenge group: one round, everyone meets once and plays at home");
     }
+    {
+      uint16_t high[6 + 4] = { 2277, 0, 36, 40, 40, 4, 67, 1, 67, 4 };
+      high[4] = 40;
+      int was = g_nlpre, k = -9;
+      expect(fl26_swiss_lpre(high, 1) == 1, "a preliminary round above reg 1023 is taken");
+      expect(lpre_of(2277, &k) == 0 && k == -1, "its own regulation");
+      expect(lpre_of(2277 + 1024, &k) == 0 && k == 0 && lpre_of(2277 + 2048, &k) == 0 && k == 1,
+             "its two ties, 1024 apart");
+      expect(lpre_of(2277 + 9 * 1024, &k) < 0 && lpre_of(229 + 1024, &k) < 0, "nothing past its rows, nothing of reg 229");
+      high[0] = 63000;
+      expect(fl26_swiss_lpre(high, 1) == 1, "the last tie still fits 16 bits");
+      high[0] = 65000;
+      expect(fl26_swiss_lpre(high, 1) == 0, "a tie past 16 bits is refused");
+      g_nlpre = was;
+    }
     g_nccup = 2;
     for (int i = 0; i < 2; i++) {
       g_ccup[i].reg = i ? 44 : 33800;

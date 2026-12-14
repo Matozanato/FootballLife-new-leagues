@@ -33,10 +33,12 @@ clubes y 5 grupos, 2293 con 8), los dos fl26world.txt y fl26cupmode.txt. Van con
 `D:\FL27-work\afc-20261214`. En Modo Copa sortea el juego, sin separar zonas.
 Solo vale para carreras nuevas. Sin ver en partida: sorteo de 5 grupos, calendario y cuartos.
 
-## Previas: bloqueadas
+## Previas en Liga Master (14/12, sin ver en partida)
 
-`lpre` exige regulación menor de 1024 y en este mundo ningún id bajo tiene libres los
-de sus cruces. El registro muestra las 7 previas ya escritas como rechazadas
-("7 pre-round(s), 0 taken"), incluidas las de CONMEBOL. Hace falta ampliar el motor
-(`lpre_of`, `lpre_register`) a ids altos; toca también Libertadores y Sudamericana.
-La Elite arma su campo al empezar la temporada: su previa necesita además rehacerlo.
+`lpre` ya admite regulaciones de 1024 o más mientras sus cruces quepan en 16 bits.
+`tools/fl27_afc_prelims.py` añade las de Two (reg 3233, 3 cruces) y Challenge (reg 3234,
+9 cruces): un partido, día 225; la fase de grupos se rellena el día 227.
+
+Con el mismo cambio quedan activas las previas ya escritas de Sudamericana, CAF y
+Libertadores. Fuera: la de reg 2280, que apunta a la copa 2289, inexistente en el mundo.
+La Elite sigue sin previa: arma su campo al empezar la temporada.

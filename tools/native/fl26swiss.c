@@ -6416,7 +6416,8 @@ static int lpre_of(uint16_t id, int* tie)
 {
   for (int i = 0; i < g_nlpre; i++) {
     if (id == g_lpre[i].reg) { *tie = -1; return i; }
-    if (id > 1024 && (id & 0x3ff) == g_lpre[i].reg && (id >> 10) <= lpre_rows(&g_lpre[i])) { *tie = (id >> 10) - 1; return i; }
+    int k = id > g_lpre[i].reg && !((id - g_lpre[i].reg) & 0x3ff) ? (id - g_lpre[i].reg) >> 10 : 0;
+    if (k && k <= lpre_rows(&g_lpre[i])) { *tie = k - 1; return i; }
   }
   return -1;
 }
@@ -6468,7 +6469,7 @@ static int lpre_register(const uint16_t* v, int n, int append)
     for (int j = 0; j < g_nccup; j++) if (ko && g_ccup[j].ko == ko) k = j;
     /* cup=0 is a standalone Libertadores qualifying phase. A group-stage cup may
        also have a first-stage pre-round (modern Sudamericana). */
-    if (g_nlpre >= MAX_LPRE || (ko && k < 0) || ne < 2 || ne > 2 * LPRE_MAX || ne % 2 || reg <= 2 || reg > 1023
+    if (g_nlpre >= MAX_LPRE || (ko && k < 0) || ne < 2 || ne > 2 * LPRE_MAX || ne % 2 || reg <= 2 || reg + 1024u * (ne / 2) > 0xfffeu
         || !fill || fill > 365 || !d1 || d1 > 365 || !d2 || d2 > 365) {
       logf("fl26swiss: pre-round %u of cup %u (%u entries) -- not one this module can run; left out",
            (unsigned)reg, (unsigned)ko, ne);
