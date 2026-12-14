@@ -28,7 +28,7 @@ def load(sider):
             cups[int(line.split()[1])] = dict(re.findall(r"(\w+)=([^ ]+)", line))
     groups, seen, issues = {}, {}, []
     for reg, labels in enumerate(BLOCKS, 759):
-        cup = cups[reg]
+        cup = cups[reg if reg in cups else reg + 3072]
         size = int(cup["group_size"])
         ids = list(map(int, cup["clubs"].split(",")))
         if len(ids) != len(labels)*size or int(cup["groups"]) != len(labels):

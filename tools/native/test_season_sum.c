@@ -355,6 +355,16 @@ int main(void)
     const unsigned char* tables[8];
     uint32_t out[16];
     g_nccup = 1;
+    for (int i = 0; i < 5; i++) {
+      int ko, master = 3831+i, count = i < 3 ? 8 : i == 3 ? 5 : 3;
+      g_ccup[0].reg = g_ccup[0].ko = master;
+      g_ccup[0].groups = count;
+      for (int j = 0; j <= count; j++)
+        expect(ccup_of(master+1024*j, &ko)==0 && !ko, "Sub-15 group dispatch");
+      expect(ccup_of(master-1024, &ko)<0 && ccup_of(master+1024*(count+1), &ko)<0,
+             "Sub-15 leaves unrelated leagues alone");
+      expect(!ccup_progress(0, master, NULL), "Sub-15 has no local knockout");
+    }
     g_ccup[0].reg = 33790;
     g_ccup[0].ko = 748;
     g_ccup[0].groups = 8;

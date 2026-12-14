@@ -8,8 +8,23 @@ El sorteo aleatorio es una simulación; los cinco bloques de origen se conservan
   en orden A–AF, con I/V/AA de cinco. 465 encuentros en cinco jornadas.
 - 764–769: un puesto por categoría. A–E: 32; F: 29. Tres pases directos
   propuestos para F. 90 dependencias de puestos en el fichero original.
-- Bahamas 82403 repetida en K y W. La maqueta marca la segunda plaza como pendiente.
-- En la instalación del 13/12 no hay filas con padre 759–763. Las referencias
-  de clasificación siguen usando 11135, 12159, etc. del mundo previo. No sumar
-  1024 a ciegas: 1783 ya es Paraense A2. Requiere reservar filas y remapear
-  las fuentes de las seis categorías, además de integrar Información y el sorteo nativo.
+- Referencia: [Wikipedia, 2026 FIFA U-15 World Cup & Festival, revisión 1388632385](https://en.wikipedia.org/w/index.php?oldid=1388632385), grupos K y W. Baréin (82019) ocupa K4; Bahamas (82403) permanece en W6. Los 32 grupos de la fuente suman 189 participantes distintos.
+
+## Parche posterior al ZIP del 12/12
+
+Ejecutar `python tools/fl27_fix_u15.py "<SiderAddons original>" "<salida vacía>"`.
+El manifiesto y los ficheros de worlds/fl27-20261212 son la instantánea anterior.
+El generador prepara dos fl26world.txt, fl26cups.txt, fl26cupfolders.txt y
+CompetitionRegulation.bin. Instalar juntos con fl26swiss.dll de esta revisión.
+
+Los masters 759–763 pasan a 3831–3835 para dejar intactas las ligas 1783–1787
+y 2807–2811. Las 32 filas usan master + 1024 × (índice + 1), con padre e índice
+explícitos. ko=master en esas cinco fases permite al cargador identificar
+invitados y fechas sin avanzar a una eliminatoria local. A–F apuntan a las
+regulaciones 764–769 y sus 189 entradas usan las nuevas filas, no los antiguos
+ids de otro mundo. No se migran partidas iniciadas con los ids anteriores.
+
+Arranque del 13/12: Swiss acepta los cinco bloques y las cinco fechas de cada
+uno, y las categorías A–E. La 769 sigue fuera porque 29 no es potencia de dos.
+El arranque no demuestra que Información permita recorrer los 32 grupos ni
+que las 465 fechas de partido se hayan jugado. Validar en una edición nueva.

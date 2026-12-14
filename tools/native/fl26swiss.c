@@ -5928,11 +5928,10 @@ static int ccup_of(uint16_t id, int* ko)
 {
   for (int k = 0; k < g_nccup; k++) {
     const ccup_t* c = &g_ccup[k];
-    *ko = id == c->ko;
+    *ko = id == c->ko && (!c->groups || c->ko != c->reg);
     if (id == c->reg || id == c->ko) return k;
-    if (c->reg == 33790 && c->ko == 748 && id > c->reg && (id - c->reg) % 1024 == 0 &&
+    if (c->groups && id > c->reg && (id - c->reg) % 1024 == 0 &&
         id <= ccup_rep(c, c->groups - 1)) return k;
-    if (c->groups && id > 1024 && (id & 0x3ff) == c->reg && id <= ccup_rep(c, c->groups - 1)) return k;
   }
   return -1;
 }
@@ -9902,6 +9901,7 @@ static int world_round16(const unsigned char* const tables[8], uint32_t* out);
 static int ccup_progress(int k, uint16_t r, void* started)
 {
   const ccup_t* c = &g_ccup[k];
+  if (c->groups && c->reg == c->ko) return 0;
   if (g_ca_ko && c->ko==g_ca_ko) return 0;
   if (g_car_enabled && c->ko==g_car.ko) { car_tick(); return 0; }
   unsigned all = (1u << c->groups) - 1;

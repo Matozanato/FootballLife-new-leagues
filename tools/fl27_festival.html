@@ -56,7 +56,7 @@ function draw(){
    html=`<h2>Grupo ${k} · ${group+1} / 32</h2><section><article><b>Antes de jugar</b>${groups[k].map(t=>`<aside>${esc(t)}<span>0 pts</span></aside>`).join('')}</article>`+
     rounds[k].map((pairs,i)=>`<article><b>JORNADA ${i+1}</b>${pairs.map(p=>`<aside>${esc(p.join(' — '))}</aside>`).join('')}${groups[k].length===5?`<p>Descansa: ${esc(groups[k].find(t=>!pairs.flat().includes(t)))}</p>`:''}</article>`).join('')+'</section>'
   }
-  html+=`<p>189 plazas · 465 partidos · Duplicado de origen: ${esc(data.issues.join(', '))}. La segunda plaza queda pendiente.</p>`
+  html+=`<p>189 plazas · 465 partidos · ${data.issues.length?'Revisar: '+esc(data.issues.join(', ')):'189 selecciones distintas'}.</p>`
  }else{
   const letter='ABCDEF'[cat],root=764+cat
   bar=Array.from('ABCDEF',(l,i)=>btn(`${i+1}.º → ${l}`,`cat=${i};branch=0;draw()`,cat===i)).join('')
