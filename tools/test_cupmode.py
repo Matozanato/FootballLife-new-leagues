@@ -784,14 +784,27 @@ def elite_preview(user, festival=False, domestic=None, intercontinental=False):
         assert mod.fl26_cupmode_type_cid(1) == 5
         assert mod.fl26_cupmode_acle_layout() == 3174
         struct.pack_into("<I", screen, 0xC4, 1)
-        redraw(screen)
-        assert sizes == [2] * 5, sizes
-        assert len(rendered) == 4, rendered
-        names = [name for _, name, _ in rendered]
-        assert names == [b"Ganador 1", b"Ganador 2", b"Ganador 3", b"Ganador 4"], names
-        print(
-            "Intercontinental: five panels, four placeholders and the European seed OK"
+        struct.pack_into("<QQQ", screen, 0x90, 0, 0, 0)
+        struct.pack_into("<QQQ", page, 0, 0, 0, 0)
+        original = screen.raw
+        (tmp / "fl27icteams.txt").write_text(
+            "".join(f"{id} Team {id}\n" for id in [77109, 73255, 1349, 1248, 1265, 114, 77992]),
+            encoding="ascii",
         )
+        redraw(screen)
+        assert screen.raw == original
+        assert sizes == [2] * 5, sizes
+        seed = user >> 14
+        expected = [1349, 73255, 77109, "Ganador 1", 1248, 1265,
+                    "Ganador 2", "Ganador 3", "Ganador 4", seed]
+        assert [name.decode() for _, name, _ in rendered] == [
+            f"Team {x}" if isinstance(x, int) else x for x in expected
+        ], rendered
+        assert [i for i, (_, _, mark) in enumerate(rendered) if mark == 0] == [9]
+        assert [h >> 14 for h, _, _ in rendered if not (0x3FF0 <= h >> 14 < 0x3FF4)] == [
+            x for x in expected if isinstance(x, int)
+        ]
+        print("Intercontinental: empty groups, 10 rows, final seed", seed, "OK")
         return
     if domestic:
         cid, reg, n, pages = domestic
@@ -1125,9 +1138,10 @@ if test_kcup:
         user = team << 14
         struct.pack_into("<I", world, setup_offset + 0x8C, user)
         elite_preview(user, domestic=spec)
-    user = 114 << 14
-    struct.pack_into("<I", world, setup_offset + 0x8C, user)
-    elite_preview(user, intercontinental=True)
+    for seed in (114, 77992):
+        user = seed << 14
+        struct.pack_into("<I", world, setup_offset + 0x8C, user)
+        elite_preview(user, intercontinental=True)
 for position in range(32):
     assign_groups(33790, position)
 

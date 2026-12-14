@@ -65,13 +65,27 @@ Los seis clubes salen de nations 1 y se colocan con ic_place según su
 confederación: CAF 0, OFC 1, AFC 2, CONMEBOL 3, CONCACAF 4, UEFA 5. Los cuatro
 puestos de ganador son registros sintéticos "Ganador 1..4" (ids 0x3ff0-0x3ff3)
 que devuelve acle_draw_record. No hay sorteo aleatorio: el cuadro lo fija el
-camino y lo crea ic_play; el OK solo confirma. Una página, sin L/R. La tecla F
-del overlay muestra las cinco fases con los resultados.
+camino y lo crea ic_play; el OK solo confirma. Una página, sin L/R. El resumen F consulta las rondas ya creadas.
 
 Generar el panel con python tools/fl27_ic_draw.py GAME staging/modules/fl27acle.
-Instalar fl26cupmode.dll, fl27acle.lua y fl27acle/fl27ic.bin. Respaldo
+Instalar fl26cupmode.dll, fl27acle.lua, fl27icteams.txt y fl27acle/fl27ic.bin. Respaldo
 D:/FL27-backups/icdraw-1797221192842. Prueba: test_cupmode.py dibuja cinco
 paneles de dos filas y los cuatro "Ganador"; el motor ya probaba el camino.
 
 La maqueta de tools/fl27_festival.py permite comprobar los cruces antes
 de conectar el controlador nativo CompeKnockout. No reemplaza tournament.bin.
+
+## Llave completa antes de jugar (14/12)
+
+El registro «IC: no page id» con groups=NULL corresponde al sorteo real sin
+grupos. La variante 3174 presta al dibujante cinco cruces y una página temporal
+y restaura los vectores originales. fl27icpath.h es la ruta compartida con
+Swiss. El AP2 une los cinco cruces con cuatro conectores de tres tramos.
+Las diez filas se resuelven antes del alta de temporada: seis nombres del
+Team.bin instalado y cuatro referencias a vencedores. Solo el usuario lleva mando.
+
+Entrar por Copa Intercontinental FIFA (1), no por Final Intercontinental FIFA
+(54, solo dos clubes). Comprobar «Intercontinental layout ... 5x2» en Sider y
+«IC: bracket rows=3ff» en CupMode; la máscara acredita diez consultas, no la
+visibilidad ni el color de las líneas. La prueba simula la página vacía,
+PSG y otro campeón UEFA elegido por el usuario.

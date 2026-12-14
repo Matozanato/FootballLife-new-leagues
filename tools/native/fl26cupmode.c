@@ -2173,7 +2173,7 @@ __declspec(dllexport) int fl26_cupmode_acle_layout(void)
 
 static unsigned __stdcall type_cid(unsigned cid)
 {
-  if (cid == 1) { g_draw_cid=3174; g_current_reg=1; return 5; }
+  if (cid == 1 && cup_mode()) { g_draw_cid=3174; g_current_reg=1; return 5; }
   g_draw_cid = !cup_mode() ? 0 : cid == 3172 ? 3172 : domestic_reg(cid) ? 3173 : cid == 8 ? 8 : (cid == 2 || cid == 3 || cid == 174) ? 36 : 0;
   static unsigned said;
   for (int i = 0; i < g_ncups; i++) {
@@ -2865,8 +2865,9 @@ static int league_panel(unsigned char* screen)
 
 static int u15_render, u15_first;
 static int ic_render;
-static char ic_title[5][24];
-static unsigned char ic_records[4][0x690];
+static unsigned ic_seen;
+static const char* const ic_title[5]={"1 Previa","2 Africa-Asia","3 Las Americas","4 Challenger","5 Final"};
+static unsigned char ic_records[10][0x690];
 
 static void title_boxes(unsigned char* screen, int boxes, int clubs)
 {
@@ -3142,7 +3143,7 @@ static void draw_poll(unsigned char* screen,int source)
 {
   static int prev, seen[2];
   int cid=*(int*)(screen+0xc4);
-  if ((cid!=3172 && cid!=1 && !domestic_reg(cid)) || screen[0xc8] || !cup_mode()) return;
+  if ((cid!=3172 && !domestic_reg(cid)) || screen[0xc8] || !cup_mode()) return;
   if (!seen[source] || seen[source]==60) logf_("draw input: cid=%d source=%d frame=%d",cid,source,seen[source]);
   if (seen[source]<61) seen[source]++;
   int keys=draw_keys();
@@ -3161,9 +3162,14 @@ static int draw_update(unsigned char* screen)
   return state;
 }
 
+#include "fl27icdraw.h"
+
 static void draw_frame(unsigned char* screen)
 {
   ((screen_t)(g_base+0xb2ee30))(screen);
+  static unsigned char* drawn;
+  if (*(int*)(screen+0xc4)!=1 || screen[0xc8] || !cup_mode()) drawn=NULL;
+  else if (screen!=drawn && ic_preview(screen)) drawn=screen;
   draw_poll(screen,1);
 }
 
@@ -3182,15 +3188,13 @@ static void draw_controls(void)
   logf_("draw controls: %d/8 frame and update slots",count);
 }
 
-#include "fl27icdraw.h"
-
 static unsigned char* acle_draw_record(void* block, uint32_t handle)
 {
   if (ic_render) {
-    unsigned id=handle>>14;
-    if (id>=0x3ff0 && id<0x3ff4) {
-      ic_render++;
-      return ic_records[id-0x3ff0];
+    unsigned k=handle&0x3fff;
+    if (k<10 && *(uint32_t*)ic_records[k]==handle) {
+      ic_seen|=1u<<k;
+      return ic_records[k];
     }
   }
   if (domestic.render) {
@@ -3425,7 +3429,7 @@ static int league_layout(unsigned char* screen)
 {
   int c = *(int*)(screen + 0xc4);
   if (!cup_mode()) return c;
-  if (domestic_reg(c)) return 5;
+  if (c==1 || domestic_reg(c)) return 5;
   int acle = acle_config();
   /* the two-table cups use the league phase's layout: one column of boxes of four that scrolls,
      as the Champions League's 36 do, so all 16 of each table can be reached */

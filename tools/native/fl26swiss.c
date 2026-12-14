@@ -11194,11 +11194,12 @@ static void kc_register(void)
        today(), ccup_matches(g_kc.reg));
 }
 /* the matches of the n/2 ties of cl (home first) under kind, one match each (two legs for the semi-finals) */
+#include "fl27icpath.h"
+
 static int ic_pair(int stage, const uint32_t* clubs, const uint32_t* winners, uint32_t* pair)
 {
-  static const int path[5][2] = {{2,1},{0,6},{3,4},{7,8},{9,5}};
   for (int i = 0; i < 2; i++) {
-    int ref = path[stage][i];
+    int ref = ic_path[stage][i];
     pair[i] = ref < 6 ? clubs[ref] : winners[ref - 6];
     if (!(pair[i] >> 14) || (pair[i] >> 14) == 0x3ffff) return 0;
   }
