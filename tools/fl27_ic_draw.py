@@ -38,8 +38,11 @@ def connectors(movie):
     segments = list(paths())
     for i, (x, y, width, height) in enumerate(segments):
         swaps.extend((len(block) + off, n) for off, n in movie.swaps_in(insertion, 32))
-        block.extend(struct.pack("<IIHHHHiiii", 0x1fc0001c, 0x506, 765+i, 21,
+        # multiply to nothing, add opaque white: the bare plate has no colour of its own
+        block.extend(struct.pack("<IIHHHHiiii", 0x1fc00024, 0x6506, 765+i, 21,
                                  symbol, 0, width//2, height//2, x, y))
+        block.extend(bytes([0xff, 0, 0, 0, 0xff, 0xff, 0xff, 0xff]))
+        swaps.extend((len(block) - 8 + off, 4) for off in (0, 4))
     struct.pack_into("<H", movie.D, insertion+8, 765+len(segments))
     movie.insert(insertion, block, swaps)
     for offset, extra in [(tag, len(block)), (sub+8, len(segments))]:

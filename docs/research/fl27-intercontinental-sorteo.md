@@ -89,3 +89,15 @@ Entrar por Copa Intercontinental FIFA (1), no por Final Intercontinental FIFA
 «IC: bracket rows=3ff» en CupMode; la máscara acredita diez consultas, no la
 visibilidad ni el color de las líneas. La prueba simula la página vacía,
 PSG y otro campeón UEFA elegido por el usuario.
+
+## Avance, título y conectores (14/12, tarde)
+
+- Con el usuario en la final no había partido suyo en la agenda hasta acabar el
+  Challenger, y el hub no avanzaba (hipótesis por los registros: días 62 y 69
+  creados, 76 y 83 nunca). `ic_advance` crea ahora al empezar el cruce de
+  entrada del usuario con un rival provisional (primer club de la otra rama);
+  `ic_play` escribe el ganador real en el partido no jugado. Hasta entonces el
+  calendario y Fase eliminatoria muestran el rival provisional.
+- La caja 2 se titula «2 Africa-Asia-Oceania» (cadena larga por puntero).
+- Los conectores llevan color propio (multiplicar a cero, sumar blanco).
+  Sin confirmar en partida, igual que el avance. Empezar una Copa nueva.

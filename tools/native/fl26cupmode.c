@@ -2868,7 +2868,7 @@ static int pair_preview(unsigned char* screen);
 static int pair_cup(int cid);
 static int ic_render, title_final;
 static unsigned ic_seen;
-static const char* const ic_title[5]={"1 Previa","2 Africa-Asia","3 Las Americas","4 Challenger","5 Final"};
+static const char* const ic_title[5]={"1 Previa","2 Africa-Asia-Oceania","3 Las Americas","4 Challenger","5 Final"};
 static unsigned char ic_records[10][0x690];
 
 static void title_boxes(unsigned char* screen, int boxes, int clubs)
@@ -2881,6 +2881,7 @@ static void title_boxes(unsigned char* screen, int boxes, int clubs)
     void* title = box ? child_of(box, "groupName") : NULL;
     if (!title) continue;
     struct { char buf[16]; uint64_t size, cap; } text = { { 0 }, 0, 15 };
+    const char* longer = NULL;   /* more than the string holds inline: it points at the text */
     int last = (k + 1) * BOX_ROWS;
     snprintf(text.buf, sizeof text.buf, "Fase Liga %d-%d", k * BOX_ROWS + 1, last < clubs ? last : clubs);
     if (clubs == 36 && boxes == 1) snprintf(text.buf, sizeof text.buf, "Fase Liga (36)");
@@ -2900,14 +2901,21 @@ static void title_boxes(unsigned char* screen, int boxes, int clubs)
       }
     }
     if (domestic.render) snprintf(text.buf,sizeof text.buf,"%s",domestic.title[k]);
-    if (ic_render) snprintf(text.buf,sizeof text.buf,"%s",ic_title[k]);
+    if (ic_render) {
+      if (strlen(ic_title[k]) < sizeof text.buf) snprintf(text.buf,sizeof text.buf,"%s",ic_title[k]);
+      else longer = ic_title[k];
+    }
     if (title_final) snprintf(text.buf,sizeof text.buf,"Final");
     if (u15_render) {
       int j=u15_first+k%4;
       if (k<4) snprintf(text.buf,sizeof text.buf,"Grupo %s%c  %d/8",j<26?"":"A",'A'+j%26,1+u15_first/4);
       else snprintf(text.buf,sizeof text.buf,"%s%c  4-%d   L/R",j<26?"":"A",'A'+j%26,j==8 || j==21 || j==26?5:6);
     }
-    text.size = strlen(text.buf);
+    text.size = strlen(longer ? longer : text.buf);
+    if (longer) {
+      memcpy(text.buf, &longer, sizeof longer);
+      text.cap = text.size;
+    }
     ((text_t)(g_base + SETTEXT_FN))(title, &text, 0, 0);
   }
 }

@@ -54,13 +54,13 @@ static void expect(int ok, const char* what)
 #define CLUB(i) ((uint32_t)(i) << 14 | 0x1000)
 static const uint32_t USER_A = CLUB(9001);
 
-static int ic_done,ic_mask,ic_seen,ic_bad;
+static int ic_done,ic_mask,ic_seen,ic_bad,ic_early;
 static uint32_t ic_records[5][2];
 
 static int ic_test_play(int i,uint32_t* field,uint32_t* winner)
 {
   uint32_t* p=field+2*ic_tie(i);
-  if(ic_seen&(1<<i)) ic_bad|=memcmp(ic_records[i],p,sizeof ic_records[i])!=0;
+  if((ic_seen&(1<<i)) && i!=ic_early) ic_bad|=memcmp(ic_records[i],p,sizeof ic_records[i])!=0;
   memcpy(ic_records[i],p,sizeof ic_records[i]);
   ic_seen|=1<<i;
   if(ic_done&(1<<i)) *winner=p[(ic_mask>>i)&1];
@@ -88,6 +88,7 @@ static void test_ic_debut(const uint32_t* clubs)
   for(int slot=0;slot<6;slot++) {
     uint32_t user=clubs[slot]|5;
     ic_bad=ic_debut(clubs,user)!=first[slot];
+    ic_early=first[slot] ? first[slot] : -1;
     for(ic_mask=0;ic_mask<32;ic_mask++) {
       ic_seen=0;
       int done[]={0,1,3,7,15,31}, seen[]={5,7,7,15,31,31};
@@ -95,7 +96,7 @@ static void test_ic_debut(const uint32_t* clubs)
         ic_done=done[step];
         for(int pass=0;pass<2;pass++) {
           ic_advance(clubs,user,ic_test_play);
-          ic_bad|=ic_seen!=seen[step];
+          ic_bad|=ic_seen!=(seen[step]|(first[slot] ? 1<<first[slot] : 0));
         }
         for(int i=0;i<first[slot];i++) if(ic_seen&(1<<i))
           ic_bad|=same_club(user,ic_records[i][0]) || same_club(user,ic_records[i][1]);

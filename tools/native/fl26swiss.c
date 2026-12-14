@@ -11212,6 +11212,23 @@ typedef int (*ic_play_fn)(int,uint32_t*,uint32_t*);
 
 static unsigned ic_tie(int i) { return i==1; }
 
+/* The hub advances only towards a match of the user's. A club that comes in after the opening gets
+   its tie at once, against the first club of the other path, and ic_play writes the real winner in. */
+static uint32_t ic_guess(int ref, const uint32_t* clubs)
+{
+  while(ref>=6) ref=ic_path[ref-6][0];
+  return clubs[ref];
+}
+
+static int ic_provisional(int i, const uint32_t* clubs, const uint32_t* winners, uint32_t user, uint32_t* pair)
+{
+  for(int j=0;j<2;j++) {
+    int ref=ic_path[i][j];
+    pair[j]=ref<6 ? clubs[ref] : (winners[ref-6]>>14) ? winners[ref-6] : ic_guess(ref,clubs);
+  }
+  return (same_club(user,pair[0]) || same_club(user,pair[1])) && !same_club(pair[0],pair[1]);
+}
+
 static int ic_advance(const uint32_t* clubs,uint32_t user,ic_play_fn play)
 {
   int debut=ic_debut(clubs,user);
@@ -11223,7 +11240,8 @@ static int ic_advance(const uint32_t* clubs,uint32_t user,ic_play_fn play)
   for(int step=0;step<5;step++) {
     int i=(step==1 || step==2) ? 3-step : step;
     uint32_t* pair=field+2*ic_tie(i);
-    if(!ic_pair(i,clubs,winners,pair)) continue;
+    if(!ic_pair(i,clubs,winners,pair) && (!debut || i!=debut || !ic_provisional(i,clubs,winners,user,pair)))
+      continue;
     if(i<debut && (same_club(user,pair[0]) || same_club(user,pair[1]))) return 0;
     if(play(i,field,winners+i)) made++;
   }
@@ -11254,7 +11272,13 @@ static int ic_play(int i,uint32_t* field,uint32_t* winner)
          i+1,day,kc_mid(m),pair[0]>>14,pair[1]>>14);
   }
   uint32_t* slot=ko_slot(rnd,tie);
-  if(!same_club(slot[0],pair[0]) || !same_club(slot[1],pair[1])) return 0;
+  if(!same_club(slot[0],pair[0]) || !same_club(slot[1],pair[1])) {
+    unsigned char* m=ko_match((uint16_t)slot[2],1);
+    if(!m || (m[7]&0x40)) return 0;
+    *(uint32_t*)(m+0x14)=slot[0]=pair[0];
+    *(uint32_t*)(m+0x18)=slot[1]=pair[1];
+    logf("fl26swiss: Intercontinental stage %d opponent set: %u v %u",i+1,pair[0]>>14,pair[1]>>14);
+  }
   ko_winner(slot,winner,1);
   return 1;
 }
