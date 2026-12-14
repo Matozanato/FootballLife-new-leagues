@@ -13,3 +13,19 @@ render/symbol/flag. Se cambió en la instalación activa; hay que reiniciar el j
 para que Sider recargue las texturas. El respaldo previo se reconstruye desde
 flag_208*.png, que es la bandera francesa original. No se tocaron otros países ni
 las banderas de clubes.
+
+
+## Carpeta, liga y escudos (14/12, segunda corrección)
+
+La bandera pequeña ya era correcta, pero la carpeta de país seguía usando la
+bandera de su primera liga y el logo de la liga y los escudos de los clubes eran
+placeholders. tools/fl27_reunion_art.py GAME genera:
+
+- emb_9919_*: escudo de país con la bandera de Reunión; se enlaza con
+  confctryemb 302:9919 en ambos fl26world.txt.
+- emb_1395_*: logo del Championnat de La Réunion con la bandera y LIGUE RÉUNION.
+- e_<id>_r/_l/_ll para los 57 equipos de Reunión de fl27icteams.txt, con la
+  bandera y el número de club.
+
+Respaldo D:/FL27-backups/reunion-art-20261214-113612. Requiere reiniciar Sider y
+el juego para releer el mundo y las texturas.
