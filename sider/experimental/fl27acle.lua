@@ -10,13 +10,15 @@ local function add(root, dll, symbol, name)
   if handle == nil then log("ACLE: not loaded " .. dll); return end
   local ptr = ffi.C.acle_proc(handle, symbol)
   if ptr == nil then log("ACLE: missing " .. symbol); return end
-  local conference
+  local conference, festival
   if name == "groupLeagueTable.bin" then
     local extra = io.open(root .. "conference36.bin", "rb")
     if extra then extra:close(); conference = root .. "conference36.bin" end
+    local six = io.open(root .. "fl27u15.bin", "rb")
+    if six then six:close(); festival = root .. "fl27u15.bin" end
   end
   routes["common/menu/general/" .. name:lower()] = {
-    active = ffi.cast("acle_active_fn", ptr), path = path, conference = conference
+    active = ffi.cast("acle_active_fn", ptr), path = path, conference = conference, festival = festival
   }
   return true
 end
@@ -26,6 +28,10 @@ function m.get_filepath(ctx, filename)
   local route = routes[filename:gsub("\\", "/"):lower()]
   if not route then return end
   local variant = route.active()
+  if variant == 3172 and route.festival then
+    log("U15 layout " .. filename .. ": 4x6")
+    return route.festival
+  end
   if variant == 36 and route.conference then
     log("ACLE layout " .. filename .. ": 36")
     return route.conference

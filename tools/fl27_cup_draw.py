@@ -21,7 +21,7 @@ def move(movie, cell, x, y):
         struct.pack_into("<ii", movie.D, cell["tx"], x, y)
 
 
-def extend(movie, sprite, prefix, count, step, origin, position):
+def extend(movie, sprite, prefix, count, step, origin, position, target=16):
     tag, sub = movie.sprite(sprite)
     frames = movie.frames(sub)
     cells = list(places(movie, sprite))
@@ -30,7 +30,7 @@ def extend(movie, sprite, prefix, count, step, origin, position):
     if len(template) != 24 or movie.place_info(source)["name_field"] != source + 14:
         raise mkmpcol.Unknown("unexpected row format")
     swaps = movie.swaps_in(source, len(template))
-    delta = 16 - count
+    delta = target - count
     end = origin + count * step
     for p, cell in cells:
         d = cell["depth"]
@@ -40,7 +40,7 @@ def extend(movie, sprite, prefix, count, step, origin, position):
             move(movie, cell, *position((d - origin) // step))
     insertion = next(p for p, c in cells if c["depth"] == end)
     block, rel = bytearray(), []
-    for i in range(count, 16):
+    for i in range(count, target):
         row = template.copy()
         struct.pack_into("<H", row, 8, origin + i * step)
         struct.pack_into("<Hii", row, 14, movie.name_offset(prefix + str(i)), *position(i))

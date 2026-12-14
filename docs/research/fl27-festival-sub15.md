@@ -78,3 +78,17 @@ dos callbacks de pantalla. Entradas: L/R, izquierda/derecha, RePág/AvPág,
 LB/RB, gatillos o cruceta. En Sub-15 repetir sorteo avanza sin alterar clubes.
 Diagnóstico: draw input ... frame=60, direction y rendered; la mera instalación
 de los punteros no prueba que se haya recibido un botón.
+
+### Una tabla por grupo (13/12)
+
+Referencia: [Wikipedia en español](https://es.wikipedia.org/wiki/Copa_Mundial_y_Festival_de_F%C3%BAtbol_Sub-15_de_2026).
+Las tablas A–AF suman 189: 29 de seis e I, V y AA de cinco. La sesión anterior
+confirmó START con 189 selecciones y 32 grupos activos; aquí cambia la presentación.
+
+Generar el recurso privado con python tools/fl27_u15_draw.py GAME staging/modules/fl27acle.
+La variante 3172 carga fl27u15.bin con cuatro paneles visibles y seis filas
+c_team_0..5 por panel. Se dibujan cuatro grupos por página, del A al AF. Si no
+existe la sexta fila se conserva el modo compatible con dos paneles por grupo.
+Comprobar en sider.log «U15 layout ... 4x6» y en fl26cupmode.log «4 panels».
+Se verificaron AP2 recompuesto, selección Lua, 32 encabezados y tres huecos
+ocultos con el renderer de prueba. No se importan resultados al sorteo.

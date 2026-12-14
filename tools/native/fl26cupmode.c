@@ -2160,12 +2160,13 @@ static volatile unsigned g_draw_cid;
 
 __declspec(dllexport) int fl26_cupmode_acle_layout(void)
 {
+  if (g_draw_cid==3172) return 3172;
   return g_draw_cid == 8 ? 1 : g_draw_cid == 36 ? 36 : 0;
 }
 
 static unsigned __stdcall type_cid(unsigned cid)
 {
-  g_draw_cid = !cup_mode() ? 0 : cid == 8 ? 8 : (cid == 2 || cid == 3 || cid == 174) ? 36 : 0;
+  g_draw_cid = !cup_mode() ? 0 : cid == 3172 ? 3172 : cid == 8 ? 8 : (cid == 2 || cid == 3 || cid == 174) ? 36 : 0;
   static unsigned said;
   for (int i = 0; i < g_ncups; i++) {
     unsigned to = g_cups[i].cid == cid ? like_screen(&g_cups[i]) : 0;
@@ -2912,7 +2913,7 @@ static int elite_view(unsigned char* screen, view_t** zones)
 static unsigned char u15_records[189][0x690];
 static uint32_t u15_handles[189];
 
-static void draw_rows(unsigned char* screen,const view_t* views,int n)
+static void draw_rows(unsigned char* screen,const view_t* views,int n,int capacity)
 {
   typedef void* (*row_fn)(void*,int);
   typedef void (*visible_fn)(void*,char,int);
@@ -2925,7 +2926,8 @@ static void draw_rows(unsigned char* screen,const view_t* views,int n)
     if (!box) continue;
     int count=k<n?(int)(views[k].e-views[k].b):0;
     ((visible_fn)(g_base+0xe4c240))(box,count>0,2);
-    for (int i=0;i<4;i++) {
+    if (!count) continue;
+    for (int i=0;i<capacity;i++) {
       void* row=((row_fn)(g_base+0xe5a790))(box,i);
       if (row) ((visible_fn)(g_base+0xe4c240))(row,i<count,2);
     }
@@ -2978,26 +2980,31 @@ static int u15_preview(unsigned char* screen)
   }
   last_user=user;
   last_screen=(uintptr_t)screen;
+  void* root=((root_t)(g_base+ROOT_FN))(screen);
+  void* panel=root?child_of(root,"p_team_0"):NULL;
+  int six=panel && child_of(panel,"c_team_5");
+  int boxes=six?4:8;
   view_t views[8]={0};
   uint16_t ids[8];
-  for (int k=0;k<8;k++) {
+  for (int k=0;k<boxes;k++) {
     int g=order[u15_first+k%4];
     int start=g<29?6*g:174+5*(g-29);
     ids[k]=k?(uint16_t)(0xff00+k):original->b[0];
     views[k].id=ids[k];
     views[k].b=u15_handles+start+3*(k/4);
-    views[k].cap=views[k].e=views[k].b+((g>=29 && k>=4)?2:3);
+    int count=six?(g>=29?5:6):((g>=29 && k>=4)?2:3);
+    views[k].cap=views[k].e=views[k].b+count;
   }
-  page_t page={ids,ids+8,ids+8};
+  page_t page={ids,ids+boxes,ids+boxes};
   span_t keep=*groups,old=*pages;
-  *groups=(span_t){views,views+8,views+8};
+  *groups=(span_t){views,views+boxes,views+boxes};
   *pages=(span_t){&page,&page+1,&page+1};
   *(uint32_t*)(screen+0xe8)=0;
   u15_render=1;
   ((screen_t)(g_base+DRAW_FN))(screen);
-  draw_rows(screen,views,8);
-  title_boxes(screen,8,189);
-  logf_("U15: page %d/8, %d team lookups, user %u",1+u15_first/4,u15_render-1,user>>14);
+  draw_rows(screen,views,boxes,six?6:4);
+  title_boxes(screen,boxes,189);
+  logf_("U15: page %d/8, %d team lookups, user %u, %d panels",1+u15_first/4,u15_render-1,user>>14,boxes);
   u15_render=0;
   *groups=keep;
   *pages=old;
@@ -3051,7 +3058,7 @@ static int domestic_preview(unsigned char* screen)
   *(uint32_t*)(screen+0xe8)=0;
   domestic.render=1;
   ((screen_t)(g_base+DRAW_FN))(screen);
-  draw_rows(screen,views,boxes);
+  draw_rows(screen,views,boxes,4);
   title_boxes(screen,boxes,domestic.n);
   logf_("draw plan: reg %d page %d/%d rows=%d",reg,page+1,domestic.pages,domestic.render-1);
   domestic.render=0;

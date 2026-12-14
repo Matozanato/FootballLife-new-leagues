@@ -775,6 +775,8 @@ def elite_preview(user, festival=False, domestic=None):
         print(f"Domestic {reg}: {n} teams, {pages} pages, order, user and byes OK")
         return
     if festival:
+        assert mod.fl26_cupmode_type_cid(3172) == 5
+        assert mod.fl26_cupmode_acle_layout() == 3172
         struct.pack_into("<I", screen, 0xC4, 3172)
         (tmp / "fl27u15.txt").write_text(
             "".join(f"{i} Team {i}\n" for i in range(82000, 82189)), encoding="ascii"
@@ -785,12 +787,12 @@ def elite_preview(user, festival=False, domestic=None):
 
         @ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_char_p)
         def panel(_, name):
-            if name.startswith(b"p_team_") or name == b"groupName":
+            if name.startswith(b"p_team_") or name in (b"groupName", b"c_team_5"):
                 return ctypes.addressof(widget)
 
         @ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_int, ctypes.c_int)
         def visible(ptr, flag, mode):
-            if ptr <= 4 and not flag:
+            if ptr <= 6 and not flag:
                 hidden.append(ptr)
 
         @ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p, U, U)
@@ -813,18 +815,18 @@ def elite_preview(user, festival=False, domestic=None):
         assert len(rendered) == 189, len(rendered)
         assert sorted(team >> 14 for team, _, _ in rendered) == list(range(82000, 82189))
         assert [team >> 14 for team, _, m in rendered if m == 0] == [user >> 14]
-        assert sizes.count(3) == 61 and sizes.count(2) == 3
+        assert sizes.count(6) == 29 and sizes.count(5) == 3
         assert all(name == f"Team {team >> 14}".encode() for team, name, _ in rendered)
-        assert hidden.count(4) == 64 and hidden.count(3) == 3
-        assert len(headers) == 64
-        for j in range(64):
-            if j%8 < 4:
-                assert headers[j].split()[1] == headers[j+4].split()[0]
+        assert hidden == [6, 6, 6]
+        assert len(headers) == 32
+        labels = [title.split()[1] for title in headers]
+        assert set(labels) == set("ABCDEFGHIJKLMNOPQRSTUVWXYZ") | {"A"+c for c in "ABCDEF"}
+        assert {label for label,n in zip(labels,sizes) if n==5} == {"I","V","AA"}
         before = [team >> 14 for team, _, _ in rendered]
         again = ctypes.CFUNCTYPE(None, ctypes.c_void_p)(call_target(0xB30A04))
         again(screen)
-        assert headers[64:72] == headers[48:56]
-        assert turn(screen, -1) and headers[72:80] == headers[56:64]
+        assert headers[32:36] == headers[24:28]
+        assert turn(screen, -1) and headers[36:40] == headers[28:32]
         put(0xE3DC90, b"\\x31\\xc0\\xc3")
         return before
     redraw(ctypes.addressof(screen))
