@@ -94,7 +94,7 @@ LEAGUES = [
 MIN_CLUBS, MAX_CLUBS = 8, 28
 SQUAD_MIN, SQUAD_MAX = 20, 30
 SLOT_FIRST, SLOT_END = 2225, 6400
-CID_FIRST, CID_END = 256, 6000
+CID_FIRST, CID_END = 256, 16000
 RID_FIRST = 2423
 T_COACH, T_ID, T_STAFF, T_ES, T_EN, T_ABBR = 0x00, 0x08, 0x0C, 0x9E, 0x170, 0x372
 NAME_LEN = 70
@@ -513,7 +513,7 @@ def main():
     nreg = len(regs) // M.REG
     nteam = len(team) // E.T_REC
     print(dict(totals), "| regulaciones %d, equipos %d, jugadores totales %d" % (nreg, nteam, len(player) // E.P_REC))
-    if nreg > 5200 or nteam > 32000:
+    if nreg > 10400 or nteam > 64000:
         raise SystemExit("pasa de los topes instalados")
     if not a.apply:
         print("ensayo: no se ha escrito nada")
