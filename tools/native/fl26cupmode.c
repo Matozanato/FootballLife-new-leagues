@@ -229,7 +229,8 @@ __declspec(dllexport) int fl26_cupmode_install_at(uintptr_t base, const char* di
     int festival = c->master>=3831 && c->master<=3835 && c->cid==c->master-659 && tgroups==8;
     int elite = c->master == 15 && c->cid == 8 && c->groups == 2 && tgroups == 8;
     int challenge = c->groups == 5 && c->cid == 1810 && tgroups == 8;
-    if (!tm || !tk || (!ko_tpl && (!tm[PLAY_OFF] || !tk[PLAY_OFF])) || (tgroups != c->groups && !elite && !festival && !challenge)) {
+    int caf = c->groups == 4 && (c->cid == 1804 || c->cid == 1805) && tgroups == 8;
+    if (!tm || !tk || (!ko_tpl && (!tm[PLAY_OFF] || !tk[PLAY_OFF])) || (tgroups != c->groups && !elite && !festival && !challenge && !caf)) {
       logf_("cup %u skipped: template %u/%u is not a playable cup with %u groups",
             c->master, c->like_master, c->like_ko, c->groups);
       continue;

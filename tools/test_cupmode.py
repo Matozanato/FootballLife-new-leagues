@@ -108,11 +108,11 @@ if "--sin-comptab" not in sys.argv:
     comptab()
 extra = [] if "--sin-comptab" in sys.argv else [3001, 3003]
 native = [9, 10, 41, 42, 1033, 8201, 6185, 177] + extra
-ours = [2287, 2288, 3311, 10479]
+ours = [2287, 2288, 3311, 10479, 2283, 2284, 3307, 6379, 7403]
 before = {r: find(r) for r in native + ours}
 (tmp / "fl26cupmode.txt").write_text(
     "screen 4000\ncup 2287 2288 9 10 8\ncup 2281 2282 41 42 8\ncup 7 7 46 46 0\ncup 23 23 46 46 0\n"
-    "cup 272 272 23 23 0\n",
+    "cup 272 272 23 23 0\ncup 2283 2284 9 10 4 1805\n",
     encoding="ascii",
 )
 mod = ctypes.CDLL(dll)
@@ -130,6 +130,9 @@ assert all(before[r] is None for r in ours)
 assert after[2287] == (2287, 1) and after[2288] == (2288, 1)
 assert after[3311] and after[10479], "los grupos de la copa nueva no resuelven"
 assert find(2281) is None, "la plantilla con otra forma tenia que rechazarse"
+assert after[2283] and after[2284] and after[3307] and after[6379], "la CAF de 4 grupos no se instalo"
+assert after[7403] is None, "la CAF de 4 grupos no tiene quinto grupo"
+print("CAF OK: Confederation Cup con 4 grupos sobre la plantilla de 8")
 
 P, U = ctypes.POINTER(ctypes.c_ubyte), ctypes.c_uint32
 
@@ -181,7 +184,8 @@ assert mine and mine[0x28] == 1 and mine[0x38:0x40] == b"\xff" * 8, (
 assert mine[2:0x38] == tmpl[2:0x38] and mine[0x4C:] == tmpl[0x4C:]
 print("ficha OK: la Carabao (272) con las rondas de la FA Cup y la marca del Modo Copa")
 (n, ev), (n0, ev0), now, cup_at, game_at = tables(7)
-assert n == 251 + 11, n
+assert n == 251 + 11 + 6, n
+assert all(ev[r] for r in (2283, 2284, 3307, 6379)) and 7403 not in ev
 for reg, like in [(2287, 9), (2288, 10)] + [
     (2287 + 1024 * k, 1033) for k in range(1, 9)
 ]:
