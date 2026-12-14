@@ -938,6 +938,10 @@ def elite_preview(
         redraw(screen)
         initial = rendered.copy()
         assert any(not mark for _, _, mark in initial)
+        if reg == 126:
+            grouped = (user >> 14) in set(range(3008, 3020)) | set(range(3028, 3036))
+            assert len(initial) == (20 if grouped else 16), (user >> 14, len(initial))
+            print(f"BetPlay opens on the {'groups' if grouped else '1B ties'} for club {user >> 14} OK")
         for page in range(1, pages):
             assert turn(screen, 1)
             assert screen.raw == original
@@ -1258,6 +1262,8 @@ if test_kcup:
         ((4074, 272, 92, 3), 75),
         ((24, 31, 128, 4), 215),
         ((123, 126, 36, 2), 3015),
+        ((123, 126, 36, 2), 3000),
+        ((123, 126, 36, 2), 3027),
     ]:
         user = team << 14
         struct.pack_into("<I", world, setup_offset + 0x8C, user)
