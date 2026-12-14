@@ -100,3 +100,16 @@ set anterior.
 
 **Sin probar en el juego:** el arranque, la creación de la Liga Máster y la primera
 temporada. El tiempo de simular días con miles de partidos tampoco está medido.
+
+### 2026-12-14 (15:15) — El arranque se colgaba: entrenadores < equipos
+
+El primer arranque tras las pirámides se quedó en el bucle de alineaciones (0x141502460,
+llamado desde el recorrido de equipos 0x141504d10; lo localizó `fl26watch.log`). Es la
+regla ya conocida de `fl27-ampliar-limites-20261209.md`: al cargar Team.bin el juego crea un
+entrenador por equipo, y el mundo tiene 48 193 equipos frente a un tope de 40 000
+entrenadores. No lo causó el calendario.
+
+Se regeneró el set con `coaches=64000`, con el resto igual. Se aceptó la copia B
+(80 000 no cabría en su `imm16`), y el bloque llega a 0x7200d4e8. El set anterior está en
+`D:\FL27-backups\cabecera-calendario-20261214-150344\fl26caps-coaches40000.lua`.
+**Regla: entrenadores ≥ equipos.** Pasar de 64 000 equipos no es posible con este diseño.
