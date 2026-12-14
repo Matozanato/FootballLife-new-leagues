@@ -17535,8 +17535,8 @@ const char* txtget_handler(void* table, uint64_t index)
   if (g_cq_enabled && (uint16_t)index == (uint16_t)CQ_R1_TEXT) return "Round One";
   if ((uint16_t)index == (uint16_t)FINAL_TEXT) return "Final";
   if ((uint16_t)index == (uint16_t)KCI_TEXT) return "Fase inicial";
-  if ((uint16_t)index == (uint16_t)KCE_TEXT) return "Fase eliminat\xc3\xb3ria";
-  if ((uint16_t)index == (uint16_t)KCT_TEXT) return "Time do torneio";
+  if ((uint16_t)index == (uint16_t)KCE_TEXT) return "Fase eliminatoria";
+  if ((uint16_t)index == (uint16_t)KCT_TEXT) return "Equipos del torneo";
   return ((txtget_fn)(uintptr_t)g_tramp_txtget)(table, index);
 }
 
