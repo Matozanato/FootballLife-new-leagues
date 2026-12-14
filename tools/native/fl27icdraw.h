@@ -31,7 +31,7 @@ static int ic_preview(unsigned char* screen)
     {h[7],h[8]},
     {h[9],h[5]}
   };
-  static const char* names[5]={"1  AFC - OFC","2  CAF - G1","3  CONMEBOL - CONCACAF","4  Challenger","5  Final"};
+  static const char* names[5]={"1 Previa  AFC-OFC","2 Ronda1 CAF-G1","3 Ronda1 CON-CON","4 Challenger","5 Final G4-UEFA"};
   for (int k=0;k<5;k++) snprintf(ic_title[k],sizeof ic_title[k],"%s",names[k]);
   view_t views[5];
   uint16_t ids[5];

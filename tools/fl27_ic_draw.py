@@ -17,7 +17,15 @@ def five_ties(movie):
         d = cell["depth"]
         if 5 <= d < 300:
             index = (d - 5) // 46
-            move(movie, cell, -17100 + 6900 * index if index < 5 else 50000, -1400)
+            spots = [
+                (-17100, -2600),
+                (-8550, -5000),
+                (-8550, -1000),
+                (0, -2600),
+                (8550, -2600),
+            ]
+            x, y = spots[index] if index < 5 else (50000, 0)
+            move(movie, cell, x, y)
         elif d >= 741:
             if d in (741, 748):
                 move(movie, cell, 50000, 0)
