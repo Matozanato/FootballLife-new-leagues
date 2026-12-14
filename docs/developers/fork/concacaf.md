@@ -275,6 +275,134 @@ the DLL; Switch on checks the installed DLL and Lua before changing the world or
 Required exports: `fl26_swiss_concacaf`, `fl26_swiss_concacaf_version`,
 `fl26_swiss_concacaf_abi` (value 1). Old world files without this directive retain old behavior.
 
+## Champions Cup draw overhaul
+
+### Implemented functionality
+
+The Caribbean Cup and Central American Cup now seed their groups from live squad strengths and persist each group draw. A missing or invalid strength for any club keeps the relevant cup's existing domestic-position placement behavior. The Champions Cup uses the same live-strength source for its independent direct and Round One rankings, commits the chosen draw before native registration, validates the native master and replica lists, and uses the eleven actual Round One winners in the fixed official Round of 16 handover.
+
+#### Native bracket contract
+
+The Stage 3A.1 operator run verified 11 Round One replica pairs, 22 fixtures and zero unexpected pairings through master registration. At the Round of 16, consecutive pairs of the submitted 16-club vector mapped directly to native ties 1 through 8. Across save/reload, all 15 knockout slots and 29 fixture IDs remained stable. The 14 reciprocal links routed adjacent R16 winners to the quarterfinals, adjacent quarterfinal winners to the semifinals, and the two semifinal winners to the final. The 2027 edition completed and retained its champion. The operator saw no unexpected bracket changes. The replica-fallback registration route still needs runtime coverage.
+
+The operator identified `sider(20261213-223316).log` for reload and `sider(20261213-224521).log` for progression and the final. The available lab log is archived at `out/cq-bracket-poc/evidence/lab-sider.log`. It records 11 verified Round One pairs, the reloaded R16 using the registered club list, the reciprocal winner links and the retained champion at line 4470. The report of identity against the original submitted vector and the cross-checkpoint comparison are operator-confirmed.
+
+#### Pure draw algorithm
+
+The pure native helper ranks the five direct entrants and 22 Round One entrants separately. It uses descending squad strength and ascending TeamID, with edition-seeded shuffles within the two Round One pots. The handover uses the eleven actual winners and the fixed R16 layout below. An unreadable strength anywhere in the field selects qualification-order pairs and the existing legacy handover for the whole edition.
+
+| R16 matchup | Participants |
+|---|---|
+| 1 | Direct rank 1 and Round One winner 1 |
+| 2 | Direct rank 5 and Round One winner 2 |
+| 3 | Round One winners 3 and 4 |
+| 4 | Direct rank 4 and Round One winner 5 |
+| 5 | Direct rank 2 and Round One winner 6 |
+| 6 | Round One winners 7 and 8 |
+| 7 | Round One winners 9 and 10 |
+| 8 | Direct rank 3 and Round One winner 11 |
+
+#### Native adapter and persistence boundary
+
+`cq_prepare_new_draw` reads live squads through `club_strength` only for a fresh edition, with the registration window open and zero Round One and knockout fixtures. Existing qualification snapshots retain their original order. A retry uses the staged or committed plan, including the original choice of seeded or fallback mode.
+
+The adapter writes the same ordered 22-club vector into the master and the 11 two-club replicas before trying native master registration. The replica fallback registers those same replicas. A committed draw checks the stored native list order by TeamID before starting Round One, before attempting the replica fallback, and before starting the R16. Seeded handover verifies both legs against the assigned pairs. Fixtures owned by a replica must match that replica's position. Master-owned fixtures are matched by their two clubs. The scored winners are indexed by Round One matchup and passed to the pure R16 builder. Legacy handover continues to use the actual replica rosters and legacy R16 ordering.
+
+`cq_completed_native` uses the edition plan to validate Round One pairs. Completed-edition presentation and July retention use that proof. Active participants and Central feeder verification continue to use qualification order. Champion retention still proves the played final and checks its clubs against the qualification field. New Year cleanup continues to use native fixture dates.
+
+##### Journal schema
+
+The existing `FL26SST1` journal header and 176-byte record format are used. Both records have `n=27`, a user club handle and the original draw's game date. Words below are zero-based 32-bit little-endian entries in `club[40]`.
+
+| Field | Qualification record | Draw record |
+|---|---|---|
+| Kind and key | Kind 0, `CQ_SNAPSHOT` (`0xfffd`) | Kind 6, `CQ_DRAW_KEY` (`0xfffa`) |
+| Words 0–26 | Original qualification order | For seeded editions, five direct handles in R16 matchup order 1, 2, 4, 5, 8, then 11 consecutive A/B pairs. For fallback, original qualification order. |
+| Words 27–31 | Schema `0x43514401`, career creation date, edition opening date, packed family `pre << 16 \| ko`, mode (0 fallback, 1 seeded) | Same |
+| Word 32 | FNV-1a record checksum of the draw with word 32 zero | Qualification record checksum |
+| Words 33–39 | Zero on write | Zero on write |
+| Record checksum | Existing FNV-1a over the first 172 bytes | Same |
+
+The key audit covered native masters and replicas, Central result keys at `0xa000`, Leagues Cup keys at `0xb400–0xb407`, domestic result and runner-up keys at `0xf000 | master`, the qualifying-round loser flag `0x8000`, and the neighboring Caribbean, Champions Cup and Libertadores keys at `0xfffb–0xfffe`. A high native replica can have the same numeric value as `0xfffa`, so the draw reader requires **both** kind 6 and key `0xfffa`. It bypasses the generic final-table cache and its capacity. The tagged qualification row uses the existing snapshot slot. Generic state writes skip that row, preserving its binding metadata.
+
+##### Commit and recovery
+
+1. Hold the journal's writer handle and stage the exact draw record followed by the tagged qualification record in a sibling file named `fl26swiss-state.bin.cq-<user>-<creation>-<edition>-<family>.pending`. Flush this 352-byte copy before appending to the journal.
+2. Append and flush the draw record, then append and flush the tagged qualification record. The matching, checksummed pair is the commit. Read-back before native mutation verifies the pair and calls `FlushFileBuffers` on the main journal.
+3. Keep the staged pair for recovery. A complete copy can resume a missing or torn append for the same edition. A partial staged record can be repaired only by the same process holding the exact candidate and only if its prefix agrees. A cold process with an incomplete stage blocks the draw. A tagged qualification with a missing or corrupt journal draw, conflicting rows, or incompatible binding blocks use. Native fixture counts and the qualification window still gate registration.
+
+| Save state | Behavior |
+|---|---|
+| Genuine untagged legacy snapshot, before or after Round One registration | Keeps legacy registration, handover and completion. |
+| Fresh eligible January edition | Chooses one plan from current qualifiers and squads and commits it before registration. Historic non-January contracts continue on the legacy path. |
+| Committed seeded or fallback edition | Reuses the stored mode and order. Completed-edition presentation and July retention use that plan. |
+| Pending or invalid required state | Resumes only from matching staged data when the journal has a recoverable prefix. Otherwise registration and handover are blocked. |
+| Following edition | Uses its own dated records and staging file. New Year cleanup remains based on native fixture dates. |
+| Older DLL loaded with a new-format save | The older reader may load the qualification row and skip kind 6. An active seeded edition can then receive legacy handover or fail completed-edition checks. Downgrade is unsupported. |
+
+The binding uses the save directory, user club handle, career creation date, regulation family, edition and exact qualification order and handles. The game exposes no unique career identifier here. Two careers with identical inputs in the same save directory, or an externally copied save and companion files, can remain indistinguishable. File checksums detect accidental damage and do not authenticate data. The gate verifies successful Win32 flushes. It cannot establish that a device or filesystem honors those flushes across power loss or that independently restored save and journal files are consistent. A crash before any staged bytes survive leaves no recoverable choice. Once an incomplete stage is observable, a cold process leaves that edition blocked.
+
+The candidate logs squad strengths, committed direct slots, Round One pairs and registration route, and the submitted R16 vector. Read-back records include native slot participants, fixture IDs, winners and progression links at R16 observation and completed-edition verification. The offline adapter exercises the replica fallback. The candidate allows that route only when native master registration actually creates zero fixtures.
+
+### Validation status
+
+#### Offline validation
+
+The Stage 3E audit ran the configured CONCACAF, Caribbean, Central American and supporting integration suites. The focused native harnesses cover the pure draw, both registration routes, journal staging and recovery, native slot verification, official handover, completed-edition verification, July retention and legacy fallback. The replica-registration fallback is covered offline only. A compiler- or DLL-dependent test that is skipped does not count as runtime or compatibility validation.
+
+#### Confirmed runtime validation
+
+Legacy 2027 completed successfully. Its native bracket, save/reload behavior, official progression, champion retention and July retention were exercised without changing its qualification or handover to the new seeded path.
+
+The seeded 2028 Champions Cup completed qualification, committed its draw, registered all 22 Round One fixtures, handed the eleven actual winners and five direct entrants to the official Round of 16, remained stable across save/reload, progressed through the knockout bracket, retained its champion, and retained the completed edition through July. Caribbean Cup 2028 completed and supplied its podium. Central American Cup 2028 completed all 58 fixtures and supplied its six finishers. Leagues Cup 2028 completed all 62 fixtures.
+
+The runtime used the native-master Round One registration route. The replica fallback was not observed in this runtime scenario.
+
+#### Runtime scenarios not validated
+
+- Stage 3F is **partially validated and blocked in January 2029**. The seeded 2028 edition completed, but no 2029 Champions Cup field was installed.
+- The overall overhaul has not been validated across a complete second multi-season cycle.
+- Replica registration was validated offline but was not observed in runtime.
+- Legacy compatibility was validated only in the tested 2027 scenario, not for every historical snapshot and fixture state.
+- Runtime power-loss durability and independently restored save/journal pairs remain untested.
+- Concurrent careers that share the same user club, career date and save directory remain indistinguishable under the existing journal identity model.
+- Loading a new-format save with an older DLL is unsupported and was not validated.
+
+### Inherited split-season blocker
+
+January 2029 qualification failed before a draw could be committed:
+
+```text
+CONCACAF previous edition has zero Round One and knockout fixtures before qualification
+CONCACAF qualification check: pre 787 and knockout 623 live, matches 0/0, career built 2026/181, prior snapshot 1, first edition 0
+CONCACAF qualification PENDING: no exact field installed; fresh completed domestic results required
+```
+
+The missing source is Liga MX regulation `221`. Its source-specific qualification result, `CQ_RESULT(221)`, was not refreshed for the completed 2028 pair, leaving only a stale 2027 result. The generic persisted final was not a safe replacement. It recorded 459 matches although the configured two-phase Liga MX season contains 306 regular-season fixtures.
+
+Investigation of the shared no-carry split-final path found the same multi-edition aggregation in all six affected leagues:
+
+| League | Clubs | Rounds per phase | Fixtures per phase | Correct two-phase total |
+| --- | ---: | ---: | ---: | ---: |
+| Costa Rica `217` | 10 | 18 | 90 | 180 |
+| Guatemala `218` | 12 | 22 | 132 | 264 |
+| Honduras `219` | 10 | 18 | 90 | 180 |
+| Liga MX `221` | 18 | 17 | 153 | 306 |
+| El Salvador `327` | 12 | 22 | 132 | 264 |
+| Nicaragua `330` | 10 | 18 | 90 | 180 |
+
+At the 2028 completion, each persisted aggregate contained one additional retained phase. Liga MX therefore reported `459 = 306 + 153`. Playoff regulations do not explain the excess: the Apertura and Clausura playoffs use regulations `748` and `749`, while the aggregate reads only `865` and `866`.
+
+This is an inherited defect in the shared split-season final aggregation and qualification capture. The Champions Cup changes did not introduce it. The contaminated final must not be used for qualification, and the January 2029 career must not be represented as successfully validated.
+
+### Proposed future correction
+
+The following is a technical recommendation only. It is not implemented in this work.
+
+A future CONCACAF-specific capture should select one sporting edition of the split pair, validate the actual round-derived fixture count and pair coverage, and persist the existing `CQ_RESULT(221)` representation from those fixtures. This would preserve the existing 27-place contract and freshness requirements without accepting the contaminated generic final or injecting qualifiers. The shared split-final aggregation should be treated as an independent upstream defect affecting generic standings and other consumers.
+
+If a future approved correction can validate fixtures still present in the career, the proposed recovery path is to start from a complete save/journal checkpoint rather than editing the blocked January 2029 journal. The February 2028 checkpoint `ML00000001` loaded at day 46 of 2028. The manifest-pinned `out/cq-stage3e/profile-seed` copy contains that slot, its `.fl26cwc` sidecar and a matching early `fl26swiss-state.bin`. The current `ML00000001` was later overwritten, and the current journal contains later records. A future replay must use the complete matching checkpoint set in an isolated profile; the current save must not be paired with the current journal or the seed journal independently.
+
 ## Calendar and FL27 validation
 
 The engine uses a fixed 365-day calendar. Qualification opens on January 2 (day 1)
