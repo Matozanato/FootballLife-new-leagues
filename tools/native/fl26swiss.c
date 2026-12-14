@@ -11125,17 +11125,22 @@ static void kc_new_edition(void)
                     emptied, (unsigned)g_kc.reg);
 }
 /* the winners of round r (all its kinds), 1 when every tie is decided */
+static int g_kc_tree;   /* the cup draws a tree: its winners go on in bracket order */
 static int kc_winners(int r, uint32_t* out, unsigned* n)
 {
   int any = 0;
   for (int c = 0; c < KC_CHUNKS && KC_KIND[r][c]; c++) {
     unsigned char* rnd = kc_rnd(KC_KIND[r][c]);
     int k = ko_slots(rnd);
+    uint32_t tie[32] = { 0 };
     for (int s = 0; s < k; s++) {
       uint32_t w = 0;
       if (!ko_winner(ko_slot(rnd, s), &w, g_kc.reg) || !(w >> 14)) return 0;
-      out[(*n)++] = canon_club(w); any = 1;
+      unsigned t = g_kc_tree ? (ko_slot(rnd, s)[3] >> 22) & 0x1f : (unsigned)s;
+      if (t >= (unsigned)k || tie[t]) return 0;
+      tie[t] = canon_club(w);
     }
+    for (int t = 0; t < k; t++) { out[(*n)++] = tie[t]; any = 1; }
   }
   return any;
 }
@@ -11537,6 +11542,14 @@ static int cup_draw_order(int reg,uint32_t* clubs,int n)
   return order && order(reg,clubs,n);
 }
 
+static int cup_tree(int reg)
+{
+  typedef int (*tree_fn)(int);
+  HMODULE h=GetModuleHandleA("fl26cupmode.dll");
+  tree_fn tree=h?(tree_fn)(void*)GetProcAddress(h,"fl26_cupmode_tree"):NULL;
+  return tree && tree(reg);
+}
+
 static void kcup_cup_rounds(int year)
 {
   uint32_t all[STC_MAXCL];
@@ -11547,6 +11560,7 @@ static void kcup_cup_rounds(int year)
     return;
   }
   int first = n <= 64 ? 2 : 1;
+  g_kc_tree = cup_tree(g_kc.reg);
   unsigned bracket = 128u >> (first - 1);
   for (int r = first; r < KC_ROUNDS; r++) {
     g_kc_late=0;
@@ -11559,7 +11573,7 @@ static void kcup_cup_rounds(int year)
     if (kc_ties(r) > 0) { g_kc.year_made[r] = year; g_kc_late=0; continue; }
     uint32_t cl[STC_MAXCL], w[STC_MAXCL], part[STC_MAXCL];
     unsigned cnt = 0, nw = 0;
-    int frozen=r==first && cup_draw_order(g_kc.reg,all,n);
+    int frozen=(r==first || (g_kc_tree && r==first+1)) && cup_draw_order(g_kc.reg,all,n);
     if (r == first) {
       unsigned p = 2 * n - bracket;
       if (!frozen) stc_shuffle(all, n);
@@ -11589,7 +11603,7 @@ static void kcup_cup_rounds(int year)
       g_kc.year_made[r] = year;
       continue;
     }
-    if (!frozen) stc_shuffle(cl, cnt);
+    if (!(r==first ? frozen : g_kc_tree)) stc_shuffle(cl, cnt);
     kc_make(r, cl, cnt, 0, 0);
   }
 }

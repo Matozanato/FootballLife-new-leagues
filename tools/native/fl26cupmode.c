@@ -2168,13 +2168,14 @@ __declspec(dllexport) int fl26_cupmode_acle_layout(void)
   if (g_draw_cid==3172) return 3172;
   if (g_draw_cid==3173) return 3173;
   if (g_draw_cid==3174) return 3174;
+  if (g_draw_cid==3175) return 3175;
   return g_draw_cid == 8 ? 1 : g_draw_cid == 36 ? 36 : 0;
 }
 
 static unsigned __stdcall type_cid(unsigned cid)
 {
   if (cid == 1 && cup_mode()) { g_draw_cid=3174; g_current_reg=1; return 5; }
-  g_draw_cid = !cup_mode() ? 0 : cid == 3172 ? 3172 : domestic_reg(cid) ? 3173 : cid == 8 ? 8 : (cid == 2 || cid == 3 || cid == 174) ? 36 : 0;
+  g_draw_cid = !cup_mode() ? 0 : cid == 3172 ? 3172 : domestic_reg(cid) ? (tree_cup(domestic_reg(cid)) ? 3175 : 3173) : cid == 8 ? 8 : (cid == 2 || cid == 3 || cid == 174) ? 36 : 0;
   static unsigned said;
   for (int i = 0; i < g_ncups; i++) {
     unsigned to = g_cups[i].cid == cid ? like_screen(&g_cups[i]) : 0;
@@ -2865,6 +2866,8 @@ static int league_panel(unsigned char* screen)
 
 static int u15_render, u15_first;
 static int pair_preview(unsigned char* screen);
+static int tree_preview(unsigned char* screen);
+static unsigned char* tree_record(uint32_t handle);
 static int pair_cup(int cid);
 static int ic_render, title_final;
 static unsigned ic_seen;
@@ -3049,6 +3052,7 @@ static int domestic_preview(unsigned char* screen)
   if (!pages->b || cur>=(size_t)((page_t*)pages->e-(page_t*)pages->b)) return 0;
   page_t* p=(page_t*)pages->b+cur;
   if (!p->b || p->e<=p->b) return 0;
+  if (tree_cup(reg)) return tree_preview(screen);
   view_t views[8]={0};
   uint16_t ids[8];
   int page=domestic.page,boxes=0;
@@ -3174,6 +3178,7 @@ static int draw_update(unsigned char* screen)
 }
 
 #include "fl27icdraw.h"
+#include "fl27treedraw.h"
 
 static void draw_frame(unsigned char* screen)
 {
@@ -3212,6 +3217,10 @@ static unsigned char* acle_draw_record(void* block, uint32_t handle)
   if (pair_render) {
     unsigned k=handle&0x3fff;
     if (k<2 && pair_handles[k]==handle) return pair_records[k];
+  }
+  if (domestic.render) {
+    unsigned char* placeholder=tree_record(handle);
+    if (placeholder) return placeholder;
   }
   if (domestic.render) {
     unsigned i=handle&0x3fff;
@@ -3525,7 +3534,7 @@ static int league_hide_from(unsigned char* screen)
   int ret = (cup && (cid == 2 || cid == 3 || cid == 174)) ? 9 : e0;
   if (cup && cid==1) ret=5;
   if (cup && pair_cup(cid)>=0) ret=1;
-  if (cup && domestic_reg(cid)) { domestic.reg=0; ret=4; }
+  if (cup && domestic_reg(cid)) { domestic.reg=0; ret=tree_cup(domestic_reg(cid)) ? 8 : 4; }
   if (cup && league_panel(screen)) ret = 1;
   int acle = acle_config();
   if (cup && acle >= 0 && cid == (int)g_cups[acle].cid) {

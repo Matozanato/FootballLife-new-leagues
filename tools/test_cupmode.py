@@ -730,7 +730,7 @@ def call_target(site):
     return base + site + 5 + ctypes.c_int32.from_address(base + site + 1).value
 
 
-def elite_preview(user, festival=False, domestic=None, intercontinental=False, pair=False):
+def elite_preview(user, festival=False, domestic=None, intercontinental=False, pair=False, tree=None):
     screen = ctypes.create_string_buffer(0x120)
     views = ctypes.create_string_buffer(8 * 32)
     ids = (ctypes.c_uint16 * 8)(*(15 + 1024 * i for i in range(1, 9)))
@@ -821,6 +821,30 @@ def elite_preview(user, festival=False, domestic=None, intercontinental=False, p
             x for x in expected if isinstance(x, int)
         ]
         print("Intercontinental: empty groups, 10 rows, final seed", seed, "OK")
+        return
+    if tree:
+        cid, reg, n, pages = tree
+        (tmp / "fl27tree.txt").write_text(f"{reg}\n", encoding="ascii")
+        assert mod.fl26_cupmode_type_cid(cid) == 5
+        assert mod.fl26_cupmode_acle_layout() == 3175
+        struct.pack_into("<I", screen, 0xC4, cid)
+        original = screen.raw
+        redraw(screen)
+        assert screen.raw == original
+        seen = {}
+        for _ in range(pages):
+            assert turn(screen, 1) and screen.raw == original
+        rendered.clear()
+        for _ in range(pages):
+            start = len(rendered)
+            assert turn(screen, 1)
+            for _, name, mark in rendered[start:]:
+                seen[name.decode()] = mark
+        clubs = [name for name in seen if name.startswith("Club ")]
+        assert len(clubs) == n and sum(not seen[name] for name in clubs) == 1, (len(clubs), pages)
+        assert "Ganador B 1" in seen and ("Ganador P 28" in seen) == (n == 92)
+        (tmp / "fl27tree.txt").unlink()
+        print(f"Tree {reg}: {n} teams on {pages} pages OK")
         return
     if domestic:
         cid, reg, n, pages = domestic
@@ -1154,6 +1178,8 @@ if test_kcup:
         user = team << 14
         struct.pack_into("<I", world, setup_offset + 0x8C, user)
         elite_preview(user, domestic=spec)
+        if spec[1] in (31, 272):
+            elite_preview(user, tree=(spec[0], spec[1], spec[2], 19 if spec[1] == 31 else 16))
     for seed in (114, 77992):
         user = seed << 14
         struct.pack_into("<I", world, setup_offset + 0x8C, user)

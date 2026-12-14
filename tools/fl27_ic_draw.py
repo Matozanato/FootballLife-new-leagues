@@ -15,12 +15,12 @@ SPOTS = ((-17900, -4550), (-8800, -4100), (-8800, 450), (300, -1800), (9400, -13
 FEEDS = ((0, 1, 1), (1, 3, 0), (2, 3, 1), (3, 4, 0))
 
 
-def paths():
-    for source, target, row in FEEDS:
-        x, y = SPOTS[source]
+def paths(spots=SPOTS, feeds=FEEDS):
+    for source, target, row in feeds:
+        x, y = spots[source]
         x += 8440
         y += 1800
-        right, end = SPOTS[target]
+        right, end = spots[target]
         end += 1350 + 900 * row
         middle = (x + right) // 2
         yield x, y - 40, middle - x + 40, 80
@@ -28,14 +28,14 @@ def paths():
         yield middle - 40, end - 40, right - middle + 40, 80
 
 
-def connectors(movie):
+def connectors(movie, spots=SPOTS, feeds=FEEDS):
     tag, sub = movie.sprite(22)
     frames = movie.frames(sub)
     insertion = next(p for p, c in places(movie, 22) if c.get("name") == "rect")
     plate = next(p for p, c in places(movie, 17) if c.get("name") == "plate")
     symbol = struct.unpack_from("<H", movie.D, plate + 12)[0]
     block, swaps = bytearray(), []
-    segments = list(paths())
+    segments = list(paths(spots, feeds))
     for i, (x, y, width, height) in enumerate(segments):
         swaps.extend((len(block) + off, n) for off, n in movie.swaps_in(insertion, 32))
         # multiply to nothing, add opaque white: the bare plate has no colour of its own
@@ -51,7 +51,7 @@ def connectors(movie):
         struct.pack_into("<I", movie.D, pos, value+(len(segments) if i else len(segments)<<20))
 
 
-def five_ties(movie):
+def boxes(movie, spots, feeds):
     compact = {}
     for _, cell in places(movie, 16):
         ref = compact.setdefault(cell["depth"], cell)
@@ -71,12 +71,16 @@ def five_ties(movie):
         d = cell["depth"]
         if 5 <= d < 741:
             index = (d-5)//46
-            move(movie, cell, *(SPOTS[index] if index < 5 else (50000, 0)))
+            move(movie, cell, *(spots[index] if index < len(spots) else (50000, 0)))
         elif d in (741, 748):
             move(movie, cell, 50000, 0)
         elif d == 755:
             move(movie, cell, -17092, 4400)
-    connectors(movie)
+    connectors(movie, spots, feeds)
+
+
+def five_ties(movie):
+    boxes(movie, SPOTS, FEEDS)
 
 
 def verify(movie):

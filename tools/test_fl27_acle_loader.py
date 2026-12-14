@@ -20,7 +20,7 @@ end
 function log() end
 function io.open(path)
   if path == missing or not mode then return nil end
-  assert(path == root.."mode.txt" or path == root..draw or path == root..standings or path == root.."conference36.bin" or path == root.."fl27u15.bin" or path == root.."fl27cups.bin" or path == root.."fl27ic.bin")
+  assert(path == root.."mode.txt" or path == root..draw or path == root..standings or path == root.."conference36.bin" or path == root.."fl27u15.bin" or path == root.."fl27cups.bin" or path == root.."fl27ic.bin" or path == root.."fl27tree.bin")
   return {read=function() return mode end, close=function() end}
 end
 ffi = {cdef=function() end, cast=function(_, ptr) return ptr end, C={}}
@@ -50,15 +50,15 @@ for _, option in ipairs({"draw", "table", "both"}) do
     assert(not registered(ctx, "common/other/general/"..draw))
   end
   assert(calls == 0)
-  for _, state in ipairs({0, 1, 3172, 3173, 3174, 36, 0, -1}) do
+  for _, state in ipairs({0, 1, 3172, 3173, 3174, 3175, 36, 0, -1}) do
     active = state
     local d = registered(ctx, "COMMON\\menu\\general\\"..draw)
     local t = registered(ctx, "common/menu/general/"..standings)
-    local layouts = {[1]=draw, [36]="conference36.bin", [3172]="fl27u15.bin", [3173]="fl27cups.bin", [3174]="fl27ic.bin"}
+    local layouts = {[1]=draw, [36]="conference36.bin", [3172]="fl27u15.bin", [3173]="fl27cups.bin", [3174]="fl27ic.bin", [3175]="fl27tree.bin"}
     assert(d == (option ~= "table" and layouts[state] and root..layouts[state] or nil))
     assert(t == (state == 1 and option ~= "draw" and root..standings or nil))
   end
-  assert(calls == (option == "both" and 16 or 8))
+  assert(calls == (option == "both" and 18 or 9))
 end
 boot("draw", root.."fl27u15.bin")
 active=3172

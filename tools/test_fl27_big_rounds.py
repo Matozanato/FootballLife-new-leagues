@@ -28,6 +28,11 @@ static struct { unsigned reg, day[8], fill[8], sf2; int year_made[8]; } g_kc;
 static unsigned size, user, count[8], decided, day, total;
 static uint32_t field[8][128];
 static int today(void) {return day;}
+static int g_kc_tree;
+static int tree;
+static unsigned g_kc_late;
+static int cup_tree(int reg) {return tree;}
+static int cup_draw_order(int reg,uint32_t* c,int n) {return 0;}
 static int kc_cup_mode(void) {return 1;}
 static int season_ord(int d) {return d>=182 ? d-182 : d+183;}
 static unsigned kc_league(uint16_t id,uint32_t* out,unsigned cap) {
@@ -67,6 +72,8 @@ static void kc_make(int r,uint32_t* a,unsigned n,uint32_t* other,unsigned m) {
       assert(j<count[r-1]);
     }
   }
+  if(tree && r>first && (size==64 || size==128))
+    for(unsigned i=0;i<n;i++) assert(a[i]==field[r-1][2*i]);
   count[r]=n; total+=n/2;
   memcpy(field[r],a,n*4);
   g_kc.year_made[r]=2027;
@@ -77,6 +84,7 @@ static void kc_make(int r,uint32_t* a,unsigned n,uint32_t* other,unsigned m) {
     code += section("static void kcup_cup_rounds(int year)\n{", "\n}") + "\n}\n"
     code += r"""
 int main(void) {
+  for(tree=0;tree<2;tree++)
   for(size=49;size<=128;size++) {
     if(size>96 && size!=128) continue;
     g_kc.reg=size==128?31:272;
