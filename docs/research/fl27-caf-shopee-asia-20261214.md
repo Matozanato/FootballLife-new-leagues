@@ -1,0 +1,74 @@
+# CAF, Shopee Cup, conectores de la Intercontinental y torneos de Asia (14/12)
+
+## Conectores del sorteo de la Intercontinental (instalado, sin ver en partida)
+
+Las 12 líneas estaban en `fl27ic.bin` (sprite 22, profundidades 765-776) pero declaraban color
+con `0x2000`/`0x4000` sin el bit `0x8`. En las 667 pantallas de `dt11` el color solo se aplica con
+`0x8`, y va en orden A,R,G,B (multiplicar `ff 00 00 00` + sumar `00 RR GG BB` = color plano, como
+`entryMemberList.bin`, flags `0x650e`). La plate desnuda no tiene color propio: sin `0x8` no se ve.
+`tools/fl27_ic_draw.py` usa ahora `0x650e` y gris claro `e6e6e6`; vale también para `fl27tree.bin`.
+Respaldo `D:\FL27-backups\ic-conectores-color-20261214-091213`.
+
+## Copas CAF (instalado, sin ver en partida)
+
+Formato 2026-27 (cafonline.com): dos rondas previas, 16 clubes en 4 grupos de 4, cuartos,
+semifinales y final. En FL27 había 8 grupos (16 directos + 16 ganadores de una previa de 32).
+
+`python tools/fl27_caf_format.py JUEGO SALIDA`:
+
+- La previa de 32 (2278 Champions, 2279 Confederation, día 232) es la 1.ª ronda.
+- 2.ª ronda nueva (3235/3236, cids 1192/1193, un partido, relleno 233, día 236): ganador de la
+  1.ª contra cada uno de los 16 que antes entraban directos. Las alternativas de la Confederation
+  (`alt=`) pasan a la 2.ª ronda con su posición nueva.
+- Grupos 2281/2283 a 16 clubes y 4 grupos (réplicas 5-8 borradas), relleno el día 238 con los
+  16 ganadores; eliminatoria 2282/2284 de 8.
+- `fl26cupmode.txt` a 4 grupos y `fl26cupmode.c` admite 4 grupos de CAF sobre la plantilla de 8
+  (test en `tools/test_cupmode.py`).
+
+Respaldo `D:\FL27-backups\caf-formato-20261214-091555`; copia en `D:\FL27-work\caf-20261214`.
+
+## "Previa de Libertadores de 22 equipos"
+
+Era la `lpre 2280 cup=2289`: 22 campeones de CONCACAF (Honduras, Guatemala, Haití...), no de
+CONMEBOL. Esos clubes ya juegan la Central American Cup (4x5) y la Caribbean Cup (2x5), y la copa
+2289 no existe. Se quitó la línea (va en el mismo cambio que CAF).
+
+## Shopee Cup y las copas de selecciones de Fusion: no se juegan en la LM
+
+- `ccup 33757` (Shopee Cup) tiene su cabecera en la base, pero **ni réplicas de grupo ni
+  eliminatoria**: `ko=3065` es la fila de la «Liga sub-20 de Panamá». Igual ASEAN Hyundai Cup
+  (= AFF Championship, ko 3066 = Liga sub-20 de Puerto Rico), FIFA ASEAN Cup, FIFA ASEAN
+  Challenge Cup y FIFA Arab Cup (ko 3083 = réplica de grupo de la Champions).
+- **72 líneas `ccup`** tienen su eliminatoria ocupada por una liga añadida después (Leagues Cup,
+  Central American Cup, Caribbean Cup, CONCACAF Champions Cup, Nations Leagues, Gold Cup, OFC
+  Nations Cup, playoffs de ascenso, copas estatales de Brasil...). Lista: comparar `ccup ... ko=X`
+  con `league X` en `fl26world.txt`.
+- El cargador de la LM (`fl26swiss.lua`) no lee `group_size=`, `qual=`, `rounds=`, `from=`,
+  `until=`, `every=`, `order=`, `sizes=`, `seeds=` ni `guest=`: son claves de Fusion.
+- En la LM solo hay grupos a una vuelta en casos hechos a mano (ACLE, Challenge, festival Sub-15);
+  el resto juega ida y vuelta.
+- Shopee real (2025-26): 2 grupos de 6 a una vuelta, semifinales y final a doble partido.
+
+## Torneos de Asia pedidos (formatos consultados el 14/12)
+
+| Torneo | Formato real reciente |
+|---|---|
+| EAFF E-1 (selecciones) | 4 equipos, liga a una vuelta (2025) |
+| EAFF U-15 (M-Cup) | 2 grupos de 4 (2025) |
+| AFF Championship | ya existe como «ASEAN Hyundai Cup» (2x5, semis y final a doble partido), sin filas |
+| SAFF Championship | 6 equipos, 2 grupos de 3, semis y final (2026) |
+| CAFA Nations Cup | 8 equipos, 2 grupos de 4; final de primeros y 3.er puesto (2025) |
+| WAFF Championship | 12 miembros; la edición 2026 se aplazó sin fecha |
+| WAFF U-23 | 9 equipos, 3 grupos, semifinales (1.º + mejor 2.º) |
+| WAFF U-20 | 11 equipos, 3 grupos (4,4,3), semifinales |
+| WAFF U-17 | 7 equipos, grupos y semifinales |
+| Mekong Club Championship | 4-5 campeones (Camboya, Laos, Myanmar, Tailandia, Vietnam), eliminatoria |
+| SAFF Club Championship | 8 clubes de 7 países, eliminatoria ida y vuelta (2026) |
+| CAFA Silk Way Cup | 8 clubes (6 países), previa de 4; aplazada a 2026 |
+| CAFA U-20 | 6 equipos, 2 grupos de 3, final y 3.er puesto (2025) |
+
+Posibles olvidos: Copa del Golfo (Arabian Gulf Cup), ASEAN U-23/U-19/U-16, SAFF U-20/U-17,
+CAFA U-17/U-23, Gulf Club Champions League (AGCFF) y Arab Club Champions Cup (UAFA).
+
+Pendiente de decidir: las de selecciones solo tienen camino probado en Modo Copa; en la LM el
+motor no juega grupos de selecciones a una vuelta ni lee las claves de Fusion.
