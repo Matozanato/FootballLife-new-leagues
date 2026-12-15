@@ -442,3 +442,24 @@ en el juego antes del siguiente. Los pasos que cambian ligas piden una carrera n
 
 Sin comprobar: criterios de desempate de cada liga, duplicados fuera de estos diez países y todo lo
 que requiere jugar una temporada.
+
+### 9.6 Paraguay: fusión hecha (15-12-2026)
+
+`tools/fl27_paraguay_fusion.py` (prueba: `tools/test_fl27_paraguay_fusion.py`). Respaldo:
+`D:\FL27-backups\paraguay-fusion-20261215-072245`.
+
+- Las ligas «buenas» (427, 342, 1351) tenían plantillas de relleno al 100 %; las reales estaban en
+  las duplicadas. Los 41 clubes reales ocupan ahora el sitio de su copia, con su plantilla,
+  entrenador y kits, y el mejor escudo, nombre y abreviatura de los dos.
+- Quitadas: 1349, 1350, 880, 1605, 1607, la copa 1041 y los `gset` 2, 24 y 29. La Copa Paraguay es la
+  502. Enlaces: 427 - 342 - 1351 - 960, con `fl26join` como única regla de ascenso.
+- San Lorenzo: el real (83359) estaba en la liga inglesa 36033; su copia ocupa ese puesto.
+- Deportivo Ovetense y Nacional de 1º de Marzo, que solo estaban en 1607, pasan a las Pre Copa de
+  Caaguazú (4 clubes) y Cordillera (5).
+- Siguen con relleno: River Plate, Atlántida, Martín Ledesma y 24 de Setiembre (Primera B), y casi
+  todo lo que hay por debajo. Sin kit en los paquetes: Olimpia, Cerro Porteño y Libertad.
+- Los clubes de relleno sustituidos quedan sin liga en `Team.bin`; no se borran.
+
+**Para los países siguientes**: comprobar primero en cuál de las dos ligas está la plantilla real
+(`fl27_native_swap.filler_share`). La liga inglesa 36033 (cid 4200) tiene además clubes reales de
+Ecuador, Perú, Uruguay y Paraguay, y la cid 4201, al menos tres de Uruguay.
