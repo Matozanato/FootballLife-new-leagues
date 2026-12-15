@@ -181,3 +181,26 @@ Instalado: caps `teams=32000,coaches=40000,regulations=5200`, `mkslots.py 3200 -
 --min-per 16 --need <fl26world.txt>`, `NSLOTS = 3200` en fl26comptab.lua y fl26editlist.lua.
 Arranque de 6 min: carga completa (4,9 GB), sin bucle, 0 errores. Sin probar aún una liga con
 cid >= 4096 en el juego. Respaldo: `D:\FL27-backups\limites-3200-32000-20261210-161343`.
+
+## Calendarios de liga para todo el mundo (15-12-2026)
+
+`fl26swiss.c` cortaba a 512 tres listas: las ligas cuyo calendario se ajusta a sus jornadas (hay 3.851), las de
+calendario enero-diciembre (925) y las de calendario propio `rcal` (1.115).
+
+| Tope | Antes | Ahora |
+|---|---|---|
+| `MAX_OUR_LEAGUES` (y enero-diciembre) | 512 | 8192 |
+| `MAX_RCAL` | 512 | 4096 |
+| `RMEMO` (fechas ya dadas a una liga) | 512 | 8192 |
+| Primera jornada anotada, avisos por liga | 64-512 | todas, por índice directo |
+
+- El juego pide las fechas de una liga una vez por partido: por eso `RMEMO` tiene que cubrir todas las ligas (si no,
+  dos se quitan el sitio y cambian de fechas a mitad) y las búsquedas son por índice.
+- Un día guarda unos 8.200 partidos. Simulado con el mundo real (calendario de partida aproximado, sin copas): antes
+  no cabían unos 230.000 de 550.000 partidos; solo con los topes, 66.705; con `full_days` (las ligas sin `rcal`
+  también evitan los días llenos), ninguno, y el día con más tiene 7.936.
+- Pruebas: `test_rcal_days.py` (casos nuevos). Arranque: 7 seguidos bien con la DLL final; el primero se cerró en
+  0x14195849c, el cierre a propósito del inicio de gráficos (`research-findings.md`), que no se repitió.
+- Sin probar: crear una carrera y jugar una temporada. Respaldo: `D:\FL27-backups\swiss-calendarios-20261215-084920`.
+- Siguen en 512 otras listas que no son de calendario: ligas por debajo de la máxima categoría, sorteos de copa con
+  bombo y la franja de ascensos y descensos.

@@ -1759,6 +1759,17 @@ static int first_summer_over(void)
    next season's calendars and for another career's */
 static int log_season(void) { int a = abs_day(); return a < 0 ? -1 : (a + 184) / 365; }
 #define SAID_RESET(n) do { static int sg_ = -1000; int sk_ = log_season(); if (sk_ != sg_) { sg_ = sk_; (n) = 0; } } while (0)
+/* the same for what is said of every league of the world (3,851 on 15/12/2026): a bit per
+   regulation; a short list would fill up and log the others once per match the game files */
+typedef struct { int season; uint8_t bits[8192]; } said_t;
+static int said_before(said_t* m, uint16_t id)
+{
+  int k = log_season() + 2;                            /* never 0, the fresh table's season */
+  if (k != m->season) { memset(m->bits, 0, sizeof m->bits); m->season = k; }
+  int was = m->bits[id >> 3] >> (id & 7) & 1;
+  m->bits[id >> 3] |= (uint8_t)(1 << (id & 7));
+  return was;
+}
 
 /* ---- the season's own weekdays (0.2.0) ----
  * The fixed European days and the real calendars were laid out on 2026's weekdays (day 0 a
@@ -19430,18 +19441,22 @@ static const uint32_t KO_DAYS[3][7] = {
  * rounds, which runs into June).
  * Twenty clubs twice is 38 and is left exactly as it was. */
 /* The built-in list: the ids the world builder hands out; a world file replaces it (fl26_swiss_leagues). */
-#define MAX_OUR_LEAGUES 512   /* 256 until the league band (fl26world 320..499): ~250 leagues */
+#define MAX_OUR_LEAGUES 8192  /* 256, then 512: 3,339 of the world's 3,851 leagues were left out (15/12/2026) */
 static uint16_t OUR_LEAGUES[MAX_OUR_LEAGUES] = {
   11, 49, 60, 61, 62, 74, 76, 93, 94, 96, 98, 100, 109, 110, 111, 112, 113, 114, 121, 138, 139,
   140, 143, 144, 145, 146, 170, 171, 173, 174, 176, 178, 179, 180, 181, 182, 183, 184, 185, 190 };
 static int g_nour = 40;
+static uint8_t g_our_bits[8192]; static int g_our_listed = 0;   /* the list by id: asked once per match filed */
 #define LONG_CAL_REG 79
 #define MID_CAL_REG 17
 static int our_league(uint16_t id)
 {
-  for (int i = 0; i < g_nour; i++)
-    if (OUR_LEAGUES[i] == id) return 1;
-  return 0;
+  if (!g_our_listed) {
+    memset(g_our_bits, 0, sizeof g_our_bits);
+    for (int i = 0; i < g_nour; i++) g_our_bits[OUR_LEAGUES[i] >> 3] |= (uint8_t)(1 << (OUR_LEAGUES[i] & 7));
+    g_our_listed = 1;
+  }
+  return g_our_bits[id >> 3] >> (id & 7) & 1;
 }
 
 /* The leagues whose calendar is resampled to their own round count (league_dates): the
@@ -19452,6 +19467,7 @@ __declspec(dllexport) int fl26_swiss_leagues(const uint16_t* ids, int n)
   if (n > MAX_OUR_LEAGUES) n = MAX_OUR_LEAGUES;
   for (int i = 0; i < n; i++) OUR_LEAGUES[i] = ids[i];
   g_nour = n;
+  g_our_listed = 0;
   logf("fl26swiss: league calendars for %d leagues of the world file", n);
   return n;
 }
@@ -19461,20 +19477,19 @@ __declspec(dllexport) int fl26_swiss_leagues(const uint16_t* ids, int n)
    table (GitHub #27). Their rounds are spread from mid February to early December instead. */
 #define CAL_FIRST 45
 #define CAL_LAST  333
-static uint16_t g_calyear[MAX_OUR_LEAGUES]; static int g_ncalyear = 0;
+static uint8_t g_calyear[8192];   /* a bit per regulation */
 __declspec(dllexport) int fl26_swiss_calendar_year(const uint16_t* ids, int n)
 {
   if ((!ids && n) || n < 0) return -1;
   if (n > MAX_OUR_LEAGUES) n = MAX_OUR_LEAGUES;
-  for (int i = 0; i < n; i++) g_calyear[i] = ids[i];
-  g_ncalyear = n;
+  memset(g_calyear, 0, sizeof g_calyear);
+  for (int i = 0; i < n; i++) g_calyear[ids[i] >> 3] |= (uint8_t)(1 << (ids[i] & 7));
   logf("fl26swiss: %d league(s) on a January-December calendar", n);
   return n;
 }
 static int calyear(uint16_t id)
 {
-  for (int i = 0; i < g_ncalyear; i++) if (g_calyear[i] == id) return 1;
-  return 0;
+  return g_calyear[id >> 3] >> (id & 7) & 1;
 }
 /* The game's own leagues of a calendar-year region that the world file moves to August-May
    (`season 28 0`: the Saudi Pro League, 162): their case in the date switch is a February-
@@ -20224,15 +20239,13 @@ static void july_start(uint16_t id, date_t* r, uint32_t n, int seen)
   if (!seen) logf("fl26swiss: reg %u -- starts in July: first round day %u, was %u", (unsigned)id, r[0].day, first);
 }
 
+static void full_days(uint16_t id, uint8_t* bad);
 static void rest_dates(uint16_t id, date_t* r, uint32_t n)
 {
   static const int LEVEL[5] = { 0, 1, 2, 2, 3 }, GAP[5] = { REST, REST, REST, REST - 1, REST - 1 };
   static uint8_t bad[365];
-  static uint16_t said[128]; static int nsaid = 0;
-  int seen = 0;
-  SAID_RESET(nsaid);
-  for (int k = 0; k < nsaid; k++) if (said[k] == id) seen = 1;
-  if (!seen && nsaid < 128) said[nsaid++] = id;
+  static said_t said;
+  int seen = said_before(&said, id);
   july_start(id, r, n, seen);
   g_org = 182;
   if (!in_order(r, n)) g_org = 0;
@@ -20244,6 +20257,7 @@ static void rest_dates(uint16_t id, date_t* r, uint32_t n)
   }
   for (int t = 0; t < 5; t++) {
     busy_days(id, LEVEL[t], GAP[t], bad);
+    if (our_league(id)) full_days(id, bad);
     int moved = respace(r, n, bad, GAP[t], id % 3);
     if (moved < 0) continue;
     g_org = 182;
@@ -20280,10 +20294,11 @@ static void rest_dates(uint16_t id, date_t* r, uint32_t n)
  * first weekend after it in the first season (RCAL_SEASON1), the real one from the July rollover
  * on. Weekdays are the season's own (wday: 2025/26 from the game date's year), and so are the
  * fixed European days, moved within their week (eday). */
-#define MAX_RCAL 512
+#define MAX_RCAL 4096              /* 512 until 15/12/2026: the world has 1,115 `rcal` lines */
 #define RCAL_SEASON1 219          /* Saturday 8 August, the first weekend of a new career */
 typedef struct { uint16_t reg, first, last, b0, b1, days, also, eu; } rcal_t;
 static rcal_t g_rcal[MAX_RCAL]; static int g_nrcal = 0;
+static uint16_t g_rcal_at[65536];  /* a league's line in g_rcal, plus one; 0 none */
 /* lab 20/11/2026 (the user: a log of the matches): every day a league with a real calendar played on, its matches so
    far (the table's played column summed / 2) -- a league that stops mid-season or never plays shows it */
 static uint16_t g_games_mp[MAX_RCAL]; static int g_games_day = -1;
@@ -20336,12 +20351,14 @@ __declspec(dllexport) int fl26_swiss_rcal(const uint16_t* v, int n)
 {
   if ((!v && n) || n < 0) return -1;
   int k = 0;
+  memset(g_rcal_at, 0, sizeof g_rcal_at);
   for (int i = 0; i < n && k < MAX_RCAL; i++) {
     const uint16_t* e = v + 8 * i;
     if (!e[0] || e[1] >= 365 || e[2] >= 365 || e[3] >= 365 || e[4] >= 365 || e[1] == e[2] || !(e[5] & 0x7f)) continue;
     rcal_t* c = &g_rcal[k++];
     c->reg = e[0]; c->first = e[1]; c->last = e[2]; c->b0 = e[3]; c->b1 = e[4];
     c->days = e[5] & 0x7f; c->also = e[6] & 0x7f; c->eu = e[7];
+    if (!g_rcal_at[c->reg]) g_rcal_at[c->reg] = (uint16_t)k;
   }
   g_nrcal = k;
   logf("fl26swiss: %d league(s) on a real calendar", k);
@@ -20349,7 +20366,7 @@ __declspec(dllexport) int fl26_swiss_rcal(const uint16_t* v, int n)
 }
 static const rcal_t* rcal_of(uint16_t id)
 {
-  for (int i = 0; i < g_nrcal; i++) if (g_rcal[i].reg == id) return &g_rcal[i];
+  if (g_rcal_at[id]) return &g_rcal[g_rcal_at[id] - 1];
   return 0;
 }
 /* the rcal line names the league one whose clubs play in Europe (its last field) */
@@ -20472,6 +20489,7 @@ static int busy_set(uint16_t id, busy_t* out)
    league's round would bring within LOAD_SPARE of the day's ids is closed. */
 #define LOAD_W     16              /* a full day costs as much as another weekday and more */
 #define LOAD_SPARE 24              /* ids kept free for the cups dated after the leagues */
+static int load_room(int cap) { return cap - (cap / 32 > LOAD_SPARE ? cap / 32 : LOAD_SPARE); }
 #ifdef FL26_RCAL_TEST
 int rcal_test_dayload(int d);
 int rcal_test_round(uint16_t id);
@@ -20529,9 +20547,19 @@ static void load_cost(uint16_t id, int32_t* pen)
     if (l < 0) return;
     if (g_snap[d] < 0) g_snap[d] = l;
     if (g_snap[d] + g_plan[d] > l) l = g_snap[d] + g_plan[d];
-    if (l + per > cap - LOAD_SPARE) pen[p] = -1;
+    if (l + per > load_room(cap)) pen[p] = -1;
     else pen[p] += l * LOAD_W / cap;
   }
+}
+/* the days with no room for a round of the league, closed to one without a real calendar too: most
+   of the world's 3,851 leagues have none, take the same Saturdays and fill them past what a day
+   holds, and the game drops what does not fit (15/12/2026: 66,705 of 552,358 matches) */
+static void full_days(uint16_t id, uint8_t* bad)
+{
+  static int32_t pen[365];
+  memset(pen, 0, sizeof pen);
+  load_cost(id, pen);
+  for (int p = 0; p < 365; p++) if (pen[p] < 0) bad[p] = 1;
 }
 /* the cost of a round on each day (rpos, g_org): -1 never; `strict` 0 lets the cups go */
 static void rcal_cost(uint16_t id, const rcal_t* c, int strict, int euhard, int32_t* pen)
@@ -20622,19 +20650,33 @@ static int rcal_pick(const int32_t* pen, int lo, int hi, int gap, date_t* r, uin
    the cost every ask after the first would see the league's own matches and move its rounds. The
    days picked on the first ask are kept for that day of that timeline, by the league and the
    shape of its calendar line, and every later ask that day gets the same ones. */
-#define RMEMO 512
+#define RMEMO MAX_OUR_LEAGUES     /* one slot a league: with fewer, two would take turns and move their rounds */
 static struct { uint16_t id, n, first, last, b0, b1, days, also; int aday, tl, moved; uint16_t d[64]; } g_rmemo[RMEMO];
 static int g_nrmemo = 0, g_rmemo_on = 1;
+static uint16_t g_rmemo_at[65536];  /* the slot a league was last found in, looked at first */
 static int rmemo_find(uint16_t id, const rcal_t* c, uint32_t n)
 {
   int a = abs_day();
-  for (int i = 0; i < g_nrmemo; i++) {
-    if (g_rmemo[i].id != id || g_rmemo[i].n != n || g_rmemo[i].first != c->first || g_rmemo[i].last != c->last
+  for (int j = -1; j < g_nrmemo; j++) {
+    int i = j < 0 ? g_rmemo_at[id] : j;
+    if (i >= g_nrmemo || g_rmemo[i].id != id || g_rmemo[i].n != n || g_rmemo[i].first != c->first || g_rmemo[i].last != c->last
         || g_rmemo[i].b0 != c->b0 || g_rmemo[i].b1 != c->b1 || g_rmemo[i].days != c->days || g_rmemo[i].also != c->also)
       continue;
+    g_rmemo_at[id] = (uint16_t)i;
     return g_rmemo[i].aday == a && g_rmemo[i].tl == g_timeline ? i : -2 - i;
   }
   return -1;
+}
+/* the dates r kept for the league in the slot rmemo_find answered (k < 0), and counted on their days */
+static void rmemo_keep(int k, uint16_t id, const rcal_t* c, const date_t* r, uint32_t n, int moved)
+{
+  if (k == -1) k = g_nrmemo < RMEMO ? g_nrmemo++ : (int)((uint32_t)id % RMEMO);
+  else k = -2 - k;
+  g_rmemo[k].id = id; g_rmemo[k].n = (uint16_t)n; g_rmemo[k].first = c->first; g_rmemo[k].last = c->last;
+  g_rmemo[k].b0 = c->b0; g_rmemo[k].b1 = c->b1; g_rmemo[k].days = c->days; g_rmemo[k].also = c->also;
+  g_rmemo[k].aday = abs_day(); g_rmemo[k].tl = g_timeline; g_rmemo[k].moved = moved;
+  for (uint32_t i = 0; i < n; i++) g_rmemo[k].d[i] = (uint16_t)r[i].day;
+  plan_add(id, r, n);
 }
 static int rcal_pick_days(uint16_t id, const rcal_t* c, date_t* r, uint32_t n, int seen);
 static int rcal_dates(uint16_t id, const rcal_t* c, date_t* r, uint32_t n, int seen)
@@ -20647,13 +20689,7 @@ static int rcal_dates(uint16_t id, const rcal_t* c, date_t* r, uint32_t n, int s
   }
   int moved = rcal_pick_days(id, c, r, n, seen);
   if (moved < 0) return moved;
-  if (k == -1) k = g_nrmemo < RMEMO ? g_nrmemo++ : (int)((uint32_t)id % RMEMO);
-  else k = -2 - k;
-  g_rmemo[k].id = id; g_rmemo[k].n = (uint16_t)n; g_rmemo[k].first = c->first; g_rmemo[k].last = c->last;
-  g_rmemo[k].b0 = c->b0; g_rmemo[k].b1 = c->b1; g_rmemo[k].days = c->days; g_rmemo[k].also = c->also;
-  g_rmemo[k].aday = abs_day(); g_rmemo[k].tl = g_timeline; g_rmemo[k].moved = moved;
-  for (uint32_t i = 0; i < n; i++) g_rmemo[k].d[i] = (uint16_t)r[i].day;
-  plan_add(id, r, n);
+  rmemo_keep(k, id, c, r, n, moved);
   return moved;
 }
 static int rcal_pick_days(uint16_t id, const rcal_t* c, date_t* r, uint32_t n, int seen)
@@ -20705,33 +20741,39 @@ static int rest_league(uint16_t id, size_t have)
  * July -- a real calendar or a `july` line: the Romanian one on 11 July -- had six rounds played
  * before it. The league is dated first: at the July rollover (day 181) before the super cup is
  * filled (day 182 on), at a new career's build before the first day's fill. */
-#define MAX_LFIRST 512
-static struct { uint16_t id, day; } g_lfirst[MAX_LFIRST];
-static int g_nlfirst = 0;
+static uint16_t g_lfirst[65536];   /* by league, the day plus one; 0 not dated yet */
 static void note_first_round(uint16_t id, const date_t* r, uint32_t n)
 {
   uint32_t best = 0xffff;
   for (uint32_t i = 0; i < n; i++)
     if (r[i].day < 365 && (best == 0xffff || season_pos(r[i].day) < season_pos(best))) best = r[i].day;
   if (best == 0xffff) return;
-  int k = 0;
-  while (k < g_nlfirst && g_lfirst[k].id != id) k++;
-  if (k == g_nlfirst) { if (g_nlfirst >= MAX_LFIRST) return; g_nlfirst++; }
-  g_lfirst[k].id = id;
-  g_lfirst[k].day = (uint16_t)best;
+  g_lfirst[id] = (uint16_t)(best + 1);
+}
+/* rest_dates with the day's load, its answer kept as a real calendar's is (B329). The key is the
+   dates it was given: `days` 0, which no `rcal` line has */
+static void rest_dates_kept(uint16_t id, date_t* r, uint32_t n)
+{
+  if (!g_rmemo_on || n < 2 || n > 64) { rest_dates(id, r, n); return; }
+  rcal_t c = { id, (uint16_t)r[0].day, (uint16_t)r[n - 1].day, 0, 0, 0, 0, 0 };
+  int k = rmemo_find(id, &c, n);
+  if (k >= 0) {
+    for (uint32_t i = 0; i < n; i++) r[i].day = g_rmemo[k].d[i];
+    return;
+  }
+  rest_dates(id, r, n);
+  rmemo_keep(k, id, &c, r, n, 0);
 }
 static void league_rest(uint16_t id, date_t* r, uint32_t n)
 {
   const rcal_t* c = rcal_of(id);
   int done = 0;
   if (c) {
-    static uint16_t said[MAX_RCAL]; static int nsaid = 0; int seen = 0;
-    SAID_RESET(nsaid);
-    for (int k = 0; k < nsaid; k++) if (said[k] == id) seen = 1;
-    if (!seen && nsaid < MAX_RCAL) said[nsaid++] = id;
+    static said_t said; int seen = said_before(&said, id);
     done = rcal_dates(id, c, r, n, seen) >= 0;
   }
-  if (!done) rest_dates(id, r, n);
+  if (!done && our_league(id)) rest_dates_kept(id, r, n);
+  else if (!done) rest_dates(id, r, n);
   note_first_round(id, r, n);
 }
 
@@ -20801,10 +20843,7 @@ static void league_dates(uint16_t id, uint64_t reg, void* vec)
      its real calendar and kept the game's August dates (2030: Pre Copas of February played in late August) */
   if (clubs < 2 || !legs) return;
   if (n == have && !cy && !eu) { league_rest(id, (date_t*)v->b, n); return; }
-  static uint16_t said[64]; static int nsaid = 0; int seen = 0;
-  SAID_RESET(nsaid);
-  for (int k = 0; k < nsaid; k++) if (said[k] == id) seen = 1;
-  if (!seen && nsaid < 64) said[nsaid++] = id;
+  static said_t said; int seen = said_before(&said, id);
   date_t* r = (date_t*)v->b;
   int32_t shift = 0;
   if (eu) {                                         /* the European calendar, from scratch */
@@ -23426,7 +23465,7 @@ static void aug_scup_before_league(uint16_t id, void* vec)
   vec_t* v = (vec_t*)vec;
   size_t n = (v && v->b && v->e >= v->b) ? (size_t)(v->e - v->b) / sizeof(date_t) : 0;
   int f = -1, t = today();
-  for (int k = 0; cs && k < g_nlfirst; k++) if (g_lfirst[k].id == cs->league) f = g_lfirst[k].day;
+  if (cs && g_lfirst[cs->league]) f = g_lfirst[cs->league] - 1;
   if (!cs || !n || n > 2 || f < 0 || t < 0) return;
   date_t* r = (date_t*)v->b;
   uint32_t fp = season_pos((uint32_t)f), tp = season_pos((uint32_t)t), late = 0;
