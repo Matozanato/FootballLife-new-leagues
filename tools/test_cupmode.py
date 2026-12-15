@@ -425,9 +425,9 @@ def assign_final(reg=7, slots=2, mode=7, picks=(rival, elbasani), user=elbasani)
         ctypes.CFUNCTYPE(None, ctypes.c_void_p)(base + 0x126F000)(
             ctypes.addressof(session)
         )
-        out = (U * 128)()
+        out = (U * 256)()
         assert mod.fl26_cupmode_big_on(reg) == len(submitted)
-        assert mod.fl26_cupmode_big_clubs(reg, 0xFFFF, out, 128) == len(submitted)
+        assert mod.fl26_cupmode_big_clubs(reg, 0xFFFF, out, 256) == len(submitted)
         assert list(out[: len(submitted)]) == [
             (x & 0xFFFFC000) | (12 + i) for i, x in enumerate(submitted)
         ]
@@ -683,11 +683,11 @@ if test_kcup:
         U,
         U,
     ]
-    for limit in (48, 49, 64, 65, 96, 97):
+    for limit in (48, 49, 64, 65, 96, 97, 128, 256, 257):
         big_file.write_text(
             f"capacity 272 {limit}\n"
             + "big 272 17 "
-            + " ".join(map(str, range(1, 98)))
+            + " ".join(map(str, range(1, 258)))
             + "\n"
         )
         reload_big(
@@ -702,7 +702,7 @@ if test_kcup:
             0xFFFFFFFF,
         )
         slots, field, _ = assign_final(272, 0, picks=(), user=elbasani)
-        if limit in (48, 97):
+        if limit in (48, 257):
             assert not field
         else:
             assert slots == 0xC030 and len(field) == limit
@@ -719,7 +719,9 @@ if test_kcup:
         0xFFFFFFFF,
         0xFFFFFFFF,
     )
-    print("Wide: 49/64/65/96 registered, 48/97 refused, adjacent data intact")
+    print(
+        "Wide: 49/64/65/96/97/128/256 registered, 48/257 refused, adjacent data intact"
+    )
 six = [i << 14 for i in (77109, 73255, 1349, 1248, 1265, 114)]
 assert assign_final(1, 6, picks=six[::-1], user=six[4])[:2] == (0xC006, six)
 mod.fl26_cupmode_ic_place.restype = ctypes.c_int
@@ -885,10 +887,10 @@ def elite_preview(
         expected = [
             1349,
             73255,
-            77109,
-            "Ganador 1",
             1248,
             1265,
+            77109,
+            "Ganador 1",
             "Ganador 2",
             "Ganador 3",
             "Ganador 4",
@@ -941,7 +943,9 @@ def elite_preview(
         if reg == 126:
             grouped = (user >> 14) in set(range(3008, 3020)) | set(range(3028, 3036))
             assert len(initial) == (20 if grouped else 16), (user >> 14, len(initial))
-            print(f"BetPlay opens on the {'groups' if grouped else '1B ties'} for club {user >> 14} OK")
+            print(
+                f"BetPlay opens on the {'groups' if grouped else '1B ties'} for club {user >> 14} OK"
+            )
         for page in range(1, pages):
             assert turn(screen, 1)
             assert screen.raw == original
@@ -1272,6 +1276,49 @@ if test_kcup:
             elite_preview(
                 user, tree=(spec[0], spec[1], spec[2], 19 if spec[1] == 31 else 16)
             )
+    big_file = tmp / "fl26cupbig.txt"
+    big_file.write_text("capacity 272 64\n" + old_big, encoding="ascii")
+    reload_big(
+        (str(tmp) + "\\").encode(),
+        272,
+        (U * 1)(),
+        (ctypes.c_ushort * 1)(),
+        1,
+        None,
+        0,
+        0xFFFFFFFF,
+        0xFFFFFFFF,
+    )
+    elite_preview(75 << 14, tree=(4074, 272, 64, 9))
+    big256 = "capacity 272 256\n" + "".join(
+        "big 272 %d %s\n" % (lg, " ".join(str(5000 + 1000 * i + j) for j in range(40)))
+        for i, lg in enumerate((17, 79, 365, 366, 367, 368, 951, 1629))
+    )
+    big_file.write_text(big256, encoding="ascii")
+    reload_big(
+        (str(tmp) + "\\").encode(),
+        272,
+        (U * 1)(),
+        (ctypes.c_ushort * 1)(),
+        1,
+        None,
+        0,
+        0xFFFFFFFF,
+        0xFFFFFFFF,
+    )
+    elite_preview(5000 << 14, tree=(4074, 272, 256, 37))
+    big_file.write_text(big_fixture, encoding="ascii")
+    reload_big(
+        (str(tmp) + "\\").encode(),
+        272,
+        (U * 1)(),
+        (ctypes.c_ushort * 1)(),
+        1,
+        None,
+        0,
+        0xFFFFFFFF,
+        0xFFFFFFFF,
+    )
     for seed in (114, 77992):
         user = seed << 14
         struct.pack_into("<I", world, setup_offset + 0x8C, user)
@@ -1303,7 +1350,7 @@ print("sorteo OK: la Carabao (cid 4074) abre el sorteo paginado (cid 5)")
 # a cup of more than 48 clubs: START's call of 0x141269090 goes through a stub, and the cup's list is the
 # user's club, the picked ones and the fl26cupbig.txt clubs, each once, in place k, with its league line
 assert (
-    f"big: {2 if test_kcup else 1} cup(s) of fl26cupbig.txt can hold up to 102 clubs"
+    f"big: {2 if test_kcup else 1} cup(s) of fl26cupbig.txt can hold up to 256 clubs"
     in log
 ), log[-800:]
 stubs = []
@@ -1331,7 +1378,7 @@ mod.fl26_cupmode_big_list_at.argtypes = [
     ctypes.c_uint32,
     ctypes.c_uint32,
 ]
-bo, bl = (ctypes.c_uint32 * 102)(), (ctypes.c_uint16 * 102)()
+bo, bl = (ctypes.c_uint32 * 256)(), (ctypes.c_uint16 * 256)()
 pk = (ctypes.c_uint32 * 48)(*([E] * 48))
 pk[0], pk[1] = 12 << 14, 900 << 14
 d = (str(tmp) + "\\").encode()
@@ -1359,7 +1406,7 @@ assert len({v >> 14 for v in bo[:102]}) == 102 and [
     v & 0x3FFF for v in bo[:102]
 ] == list(range(102))
 print(
-    "copa grande OK: el usuario primero, los elegidos, los de cada liga una vez, sitio k, tope de 102"
+    "copa grande OK: el usuario primero, los elegidos, los de cada liga una vez, sitio k, tope de 256"
 )
 mod.fl26_cupmode_big_on.restype = ctypes.c_int
 mod.fl26_cupmode_big_on.argtypes = [ctypes.c_uint16]

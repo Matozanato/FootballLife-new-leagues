@@ -2,6 +2,7 @@
 
 Four ties, two, one and the winner's box, joined by lines. L/R pages through the blocks.
 """
+
 import argparse
 import hashlib
 import struct
@@ -13,9 +14,17 @@ import fl27_ic_draw as ic
 import mkmpcol
 from fl27_cup_draw import places
 
-X = (-17900, -8800, 300, 9400)
-SPOTS = tuple((X[0], -6400 + 2700 * i) for i in range(4)) + (
-    (X[1], -5050), (X[1], 350), (X[2], -2350), (X[3], -2350))
+# Group-box order: p_team_0..3 across the top row, then p_team_4/5, p_team_6, p_team_7 below.
+SPOTS = (
+    (-17100, -6900),
+    (-8520, -6900),
+    (60, -6900),
+    (8640, -6900),
+    (-12810, -4000),
+    (4350, -4000),
+    (-4230, -1100),
+    (-4230, 1800),
+)
 FEEDS = ((0, 4, 0), (1, 4, 1), (2, 5, 0), (3, 5, 1), (4, 6, 0), (5, 6, 1), (6, 7, 0))
 SOURCE = "59972b6eb8f48e3ba2534dc762ec6e9a2c373c317723cfc3a93d89d9df2b55c4"
 
@@ -25,12 +34,14 @@ def tree(movie):
 
 
 def verify(movie):
-    panels = [c for _, c in places(movie, 22) if c.get("name", "").startswith("p_team_")]
+    panels = [
+        c for _, c in places(movie, 22) if c.get("name", "").startswith("p_team_")
+    ]
     if [struct.unpack_from("<ii", movie.D, p["tx"]) for p in panels[:8]] != list(SPOTS):
         raise mkmpcol.Unknown("bracket positions")
     links = []
     for _, cell in places(movie, 22):
-        if 765 <= cell["depth"] < 765 + 3 * len(FEEDS):
+        if 765 <= cell["depth"] < 765 + len(list(ic.paths(SPOTS, FEEDS))):
             a, b, x, y = struct.unpack_from("<iiii", movie.D, cell["a"])
             links.append((x, y, a * 2, b * 2))
     if links != list(ic.paths(SPOTS, FEEDS)):

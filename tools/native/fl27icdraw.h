@@ -52,13 +52,17 @@ static int ic_preview(unsigned char* screen)
     *(uint32_t*)r=handles[k];
   }
   ic_labels(field);
+  /* Group-box order: top row p_team_0=Previa (tie 0), p_team_1=Las Americas (tie 2);
+     then p_team_2=Africa-Asia-Oceania (tie 1), p_team_3=Challenger (tie 3), p_team_4=Final (tie 4). */
+  static const int vis_tie[5]={0,2,1,3,4};
   uint32_t panel[5][2];
   view_t views[5]={0};
   uint16_t ids[5];
   for (int k=0;k<5;k++) {
+    int tie=vis_tie[k];
     ids[k]=(uint16_t)(0xff00+k);
     views[k].id=ids[k];
-    for (int j=0;j<2;j++) panel[k][j]=handles[ic_path[k][j]];
+    for (int j=0;j<2;j++) panel[k][j]=handles[ic_path[tie][j]];
     views[k].b=panel[k];
     views[k].cap=views[k].e=panel[k]+2;
   }

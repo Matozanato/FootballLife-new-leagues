@@ -7686,7 +7686,7 @@ static void lpre_fill(int i)
  * division skip round 1). Rounds 1 and 2 are drawn north v north and south v south (stcarea); a
  * club with no area goes to the smaller side, two odd sides give one club away. */
 #define STC_EURO 254
-#define STC_MAXCL 128
+#define STC_MAXCL 256
 #define STC_AREA_MAX 512
 typedef struct {
   uint16_t top, low[6], pre, r1[2], r2[2], ko, size; int nlow, on;
@@ -11060,12 +11060,13 @@ static int ko_winner(const uint32_t* sl, uint32_t* w, uint16_t reg)
  * them; the engine reads them back from there.
  * Dates: date_handler gives R one record per kind and leg (borrowed from reg 17's 38-round calendar). */
 #define KC_ROUNDS 8
-#define KC_CHUNKS 4
+#define KC_CHUNKS 8
 static const char* const KC_NAME[KC_ROUNDS] = { "preliminary", "round 1", "round 2", "round 3", "round 4",
                                                 "quarter-finals", "semi-finals", "final" };
 /* the kinds of each round, chunk by chunk: 16 ties a kind */
 static const uint8_t KC_KIND[KC_ROUNDS][KC_CHUNKS] = {
-  { 0x20 }, { 0x21, 0x22, 0x23, 0x24 }, { 0x25, 0x26, 0x27, 0x28 }, { 0x30 }, { 0x31 }, { 0x33 }, { 0x34 }, { 0x35 } };
+  { 0x20, 0x29, 0x2a, 0x2b, 0x2c, 0x2d, 0x2e, 0x2f }, { 0x21, 0x22, 0x23, 0x24 },
+  { 0x25, 0x26, 0x27, 0x28 }, { 0x30 }, { 0x31 }, { 0x33 }, { 0x34 }, { 0x35 } };
 #define CREATE_RVA 0x13f54b0
 /* the calendar (cal_dedupe, below): 365 day records of match ids before the unit tail; day size, id
    count and id width from fl26layout.h (main's runtime layout: u16 or u32 ids) */
@@ -11156,10 +11157,18 @@ static int kc_on(void) { return g_kc.on && (!kc_cup_mode() || kc_big()); }
 /* Cup mode's days: from day 62 (4 March, the hub's first match day) a round a week, the semi-finals'
    second leg a week after the first; each round made from the hub on, once the round before it is decided */
 static const uint16_t KC7_DAY[KC_ROUNDS] = { 55, 62, 69, 76, 83, 90, 97, 111 };
+static const uint16_t KC7_DAY256[KC_ROUNDS] = { 62, 65, 69, 72, 76, 83, 90, 104 };
 #define KC7_SF2 104
-static unsigned kc_day(int r) { return kc_cup_mode() ? KC7_DAY[r] : g_kc.day[r]; }
+#define KC7_SF2_256 97
+static int g_kc_cup256;
+static uint8_t kc_kind(int r,int c)
+{
+  if (r==0 && c>0 && !(kc_cup_mode() && g_kc_cup256)) return 0;
+  return kc_kind(r,c);
+}
+static unsigned kc_day(int r) { return kc_cup_mode() ? (g_kc_cup256 ? KC7_DAY256[r] : KC7_DAY[r]) : g_kc.day[r]; }
 static unsigned kc_fill(int r) { return kc_cup_mode() ? 0 : g_kc.fill[r]; }
-static unsigned kc_sf2(void) { return kc_cup_mode() ? KC7_SF2 : g_kc.sf2; }
+static unsigned kc_sf2(void) { return kc_cup_mode() ? (g_kc_cup256 ? KC7_SF2_256 : KC7_SF2) : g_kc.sf2; }
 /* a league's clubs for the cup: the clubs fl26cupmode gave it in Cup mode, the league's own otherwise */
 static unsigned kc_league(uint16_t reg, uint32_t* out, unsigned cap)
 {
@@ -11192,8 +11201,8 @@ static int kc_fresh(unsigned char* rnd)
 static int kc_ties(int r)       /* ties made in round r this season (all its kinds) */
 {
   int n = 0;
-  for (int c = 0; c < KC_CHUNKS && KC_KIND[r][c]; c++) {
-    unsigned char* rnd = kc_rnd(KC_KIND[r][c]);
+  for (int c = 0; c < KC_CHUNKS && kc_kind(r,c); c++) {
+    unsigned char* rnd = kc_rnd(kc_kind(r,c));
     if (kc_fresh(rnd)) n += ko_slots(rnd);
   }
   return n;
@@ -11204,8 +11213,8 @@ static void kc_new_edition(void)
 {
   int emptied = 0;
   for (int r = 0; r < KC_ROUNDS; r++)
-    for (int c = 0; c < KC_CHUNKS && KC_KIND[r][c]; c++) {
-      unsigned char* rnd = kc_rnd(KC_KIND[r][c]);
+    for (int c = 0; c < KC_CHUNKS && kc_kind(r,c); c++) {
+      unsigned char* rnd = kc_rnd(kc_kind(r,c));
       int k = ko_slots(rnd);
       if (k < 1 || kc_fresh(rnd)) continue;
       for (int s2 = 0; s2 < k && s2 < 16; s2++) {
@@ -11223,8 +11232,8 @@ static int g_kc_tree;   /* the cup draws a tree: its winners go on in bracket or
 static int kc_winners(int r, uint32_t* out, unsigned* n)
 {
   int any = 0;
-  for (int c = 0; c < KC_CHUNKS && KC_KIND[r][c]; c++) {
-    unsigned char* rnd = kc_rnd(KC_KIND[r][c]);
+  for (int c = 0; c < KC_CHUNKS && kc_kind(r,c); c++) {
+    unsigned char* rnd = kc_rnd(kc_kind(r,c));
     int k = ko_slots(rnd);
     uint32_t tie[32] = { 0 };
     for (int s = 0; s < k; s++) {
@@ -11240,8 +11249,8 @@ static int kc_winners(int r, uint32_t* out, unsigned* n)
 }
 static unsigned kc_clubs(int r, uint32_t* out, unsigned n)     /* add the clubs of round r's ties */
 {
-  for (int c = 0; c < KC_CHUNKS && KC_KIND[r][c]; c++) {
-    unsigned char* rnd = kc_rnd(KC_KIND[r][c]);
+  for (int c = 0; c < KC_CHUNKS && kc_kind(r,c); c++) {
+    unsigned char* rnd = kc_rnd(kc_kind(r,c));
     int k = ko_slots(rnd);
     for (int s = 0; s < k; s++) {
       uint32_t* sl = ko_slot(rnd, s);
@@ -11593,9 +11602,9 @@ static void kc_make(int r, uint32_t* north, unsigned nn, uint32_t* south, unsign
   uint32_t* side[2] = { north, south }; unsigned len[2] = { nn, ns };
   for (int s = 0; s < 2; s++)
     for (unsigned off = 0; off < len[s]; off += 32) {
-      if (c >= KC_CHUNKS || !KC_KIND[r][c]) { logf("fl26swiss: kcup -- %s: more ties than its kinds hold", KC_NAME[r]); break; }
+      if (c >= KC_CHUNKS || !kc_kind(r,c)) { logf("fl26swiss: kcup -- %s: more ties than its kinds hold", KC_NAME[r]); break; }
       unsigned cnt = len[s] - off < 32 ? len[s] - off : 32;
-      made += kc_make_kind(r, KC_KIND[r][c++], side[s] + off, cnt);
+      made += kc_make_kind(r, kc_kind(r,c++), side[s] + off, cnt);
     }
   g_kc.year_made[r] = lpre_year();
   /* the regulation's list is the round's clubs (48 at most, the user's club first when it plays): the user's
@@ -11670,14 +11679,14 @@ static void kcup_cup_rounds(int year)
 {
   uint32_t all[STC_MAXCL];
   unsigned n = kc_league(0xffff,all,STC_MAXCL);
-  if (g_kc.reg==31 ? n!=128 : (n<49 || n>96)) {
+  if (!((n >= 49 && n <= 96) || n == 128 || n == 256)) {
     static int said;
-    if (!said++) logf("fl26swiss: kcup -- Cup mode: %u club(s) in the cup; expected 49..96 or Brasil 128", n);
+    if (!said++) logf("fl26swiss: kcup -- Cup mode: %u club(s) in the cup; expected 49..96, 128 or 256", n);
     return;
   }
-  int first = n <= 64 ? 2 : 1;
+  int first = n <= 64 ? 2 : n <= 128 ? 1 : 0;
   g_kc_tree = cup_tree(g_kc.reg);
-  unsigned bracket = 128u >> (first - 1);
+  unsigned bracket = 256u >> first;
   for (int r = first; r < KC_ROUNDS; r++) {
     g_kc_late=0;
     if (g_kc.year_made[r] == year) continue;
@@ -11703,7 +11712,7 @@ static void kcup_cup_rounds(int year)
       logf("fl26swiss: kcup -- Cup mode day %d: round %d, %u of %u club(s) play, %u bye(s)", today(), r, cnt, n,
            n - cnt);
     } else {
-      unsigned expected=r==first+1 ? n-bracket/2 : 128u>>(r-1);
+      unsigned expected=r==first+1 ? n-bracket/2 : bracket>>(r-first);
       if (!kc_winners(r - 1, w, &nw) || nw!=expected) continue;
       for (unsigned i = 0; i < nw; i++) cl[cnt++] = w[i];
       if (r == first+1) {
@@ -11714,7 +11723,7 @@ static void kcup_cup_rounds(int year)
       } else
         logf("fl26swiss: kcup -- Cup mode day %d: %s, %u club(s)", today(), KC_NAME[r], cnt);
     }
-    if (cnt != (r==first ? 2*n-bracket : 128u>>(r-1))) {
+    if (cnt != (r==first ? 2*n-bracket : bracket>>(r-first))) {
       logf("fl26swiss: kcup -- Cup mode: %s has %u clubs; not made", KC_NAME[r], cnt);
       g_kc.year_made[r] = year;
       continue;
@@ -11731,6 +11740,11 @@ __declspec(dllexport) void fl26_swiss_kcup_start(unsigned reg)
   g_kc_cup.on=1;
   for (int i=0;i<KC_ROUNDS;i++) g_kc_cup.year_made[i]=-1;
   g_kc_cup.year_reg=g_kc_cup.year_champ=g_kc_cup.year_euro=-1;
+  g_kc_cup256=0;
+  HMODULE h=GetModuleHandleA("fl26cupmode.dll");
+  typedef int (*kc_bigcount_fn)(uint16_t);
+  kc_bigcount_fn count=h?(kc_bigcount_fn)(void*)GetProcAddress(h,"fl26_cupmode_big_on"):NULL;
+  if (count && count((uint16_t)reg)>128) g_kc_cup256=1;
 }
 static void kcup_tick(void)
 {
@@ -11803,7 +11817,7 @@ static void kcup_tick(void)
       kc_make(r, cl, n, 0, 0);
     }
   }
-  if (g_kc.year_champ != year && kc_ties(7) == 1 && kc_fresh(kc_rnd(KC_KIND[7][0]))) {
+  if (g_kc.year_champ != year && kc_ties(7) == 1 && kc_fresh(kc_rnd(kc_kind(7,0)))) {
     uint32_t w[2]; unsigned nw = 0;
     if (kc_winners(7, w, &nw) && nw == 1) {
       g_kc.champ = w[0]; g_kc.year_champ = year;
@@ -11827,11 +11841,11 @@ static int kc_dates(uint64_t reg, void* vec, uint64_t* rv)
   date_t* d = (date_t*)v->b;
   size_t k = 0;
   for (int r = 0; r < KC_ROUNDS; r++)
-    for (int c = 0; c < KC_CHUNKS && KC_KIND[r][c]; c++) {
+    for (int c = 0; c < KC_CHUNKS && kc_kind(r,c); c++) {
       if (r == 6) {
-        if (k < have) { d[k].day = kc_day(r); d[k].round = KC_KIND[r][c]; d[k].kind = 0; k++; }
-        if (k < have) { d[k].day = kc_sf2(); d[k].round = KC_KIND[r][c]; d[k].kind = 1; k++; }
-      } else if (k < have) { d[k].day = kc_day(r); d[k].round = KC_KIND[r][c]; d[k].kind = 2; k++; }
+        if (k < have) { d[k].day = kc_day(r); d[k].round = kc_kind(r,c); d[k].kind = 0; k++; }
+        if (k < have) { d[k].day = kc_sf2(); d[k].round = kc_kind(r,c); d[k].kind = 1; k++; }
+      } else if (k < have) { d[k].day = kc_day(r); d[k].round = kc_kind(r,c); d[k].kind = 2; k++; }
     }
   v->e = v->b + k * sizeof(date_t);
   static int said;
@@ -17906,7 +17920,7 @@ static int libq_page_phases(uint16_t* order)
 #define KCPG_FIX_THUNK 0x1579da0     /* jmp 0x141579ee0, then 11 int3: room for an absolute jmp */
 #define KCPG_FIX_RA    0xaf8acd      /* the page builder's call */
 #define KCPG_GROW_RVA  0x0ba63c0     /* vector<uint16_t> grow by n (the tie list's own) */
-#define KCPG_MAX       12
+#define KCPG_MAX       64
 typedef void (*kcpg_grow_fn)(void* vec, uint64_t n);
 static struct { int on, n, next; uint16_t reg; uint8_t kind[KCPG_MAX], round[KCPG_MAX], slots[KCPG_MAX];
                 const unsigned char* start; } g_kcpg;
@@ -17967,10 +17981,10 @@ static int kcpg_build(void* out)
   g_kcpg.on = 0; g_kcpg.n = 0; g_kcpg.next = 0; g_kcpg.start = 0;
   int r0 = g_kc_pick ? 3 : 0, r1 = g_kc_pick ? KC_ROUNDS - 1 : 2;
   for (int r = r0; r <= r1; r++)
-    for (int c = 0; c < KC_CHUNKS && KC_KIND[r][c]; c++) {
-      unsigned char* rnd = kc_rnd(KC_KIND[r][c]);
+    for (int c = 0; c < KC_CHUNKS && kc_kind(r,c); c++) {
+      unsigned char* rnd = kc_rnd(kc_kind(r,c));
       if (!rnd || !kc_fresh(rnd) || g_kcpg.n >= KCPG_MAX) continue;
-      g_kcpg.kind[g_kcpg.n] = KC_KIND[r][c]; g_kcpg.round[g_kcpg.n] = (uint8_t)r;
+      g_kcpg.kind[g_kcpg.n] = kc_kind(r,c); g_kcpg.round[g_kcpg.n] = (uint8_t)r;
       g_kcpg.slots[g_kcpg.n] = (uint8_t)ko_slots(rnd); g_kcpg.n++;
       if (v->e == v->c) ((kcpg_grow_fn)(uintptr_t)(g_base + KCPG_GROW_RVA))(v, 1);
       if (v->e) *v->e = g_kc.reg;
@@ -22101,8 +22115,8 @@ static void kc_menu(ci_vec_t* v)
     for (int k = 0; k < 2; k++) {                       /* a tie item with no round made this season is grey */
       int any = 0;
       for (int r = k ? 3 : 0; r <= (k ? KC_ROUNDS - 1 : 2) && !any; r++)
-        for (int c = 0; c < KC_CHUNKS && KC_KIND[r][c] && !any; c++) {
-          unsigned char* rnd = kc_rnd(KC_KIND[r][c]);
+        for (int c = 0; c < KC_CHUNKS && kc_kind(r,c) && !any; c++) {
+          unsigned char* rnd = kc_rnd(kc_kind(r,c));
           if (rnd && kc_fresh(rnd)) any = 1;
         }
       v->b[k].en = (uint8_t)any;

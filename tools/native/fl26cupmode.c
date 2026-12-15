@@ -1118,8 +1118,8 @@ __declspec(dllexport) int fl26_cupmode_ko_fill(uint32_t* out, const uint32_t* ro
  * 0x141269090: at 0x14126f770 on one path, the one Cup mode takes, and at 0x14126f976 on the other, both
  * with rcx = the session), the regulation keeps its record but no slot, so the game's builder makes
  * nothing and the kcup makes every round, reading the clubs from fl26_cupmode_big_clubs. */
-#define BIG_MAX     102
-#define BIG_LG      8
+#define BIG_MAX     256
+#define BIG_LG      32
 #define BIG_CUPS    8
 #define TLIST_CALL  0x126f976u
 #define TLIST_CALL2 0x126f770u
@@ -1131,7 +1131,7 @@ static big_t g_big[BIG_CUPS];
 static int g_nbig;
 static int g_ic_ready;
 static unsigned g_big_live;              /* the big cup this Cup mode season holds, else 0 */
-#define BIG_FIELD 128
+#define BIG_FIELD 256
 #define WIDE_SLOTS (2 * TEAM_MAX)
 static int g_register_extra, g_extra_ok, g_wide_ready;
 static unsigned g_wide_written;
@@ -1167,7 +1167,7 @@ static void read_cupbig(void)
       b->reg = cup;
     }
     if (capacity) {
-      b->capacity = lg > TEAM_MAX && lg <= WIDE_SLOTS && cup != 31 ? (int)lg : -1;
+      b->capacity = lg > TEAM_MAX && lg <= BIG_FIELD ? (int)lg : -1;
       continue;
     }
     if (b->nlg == BIG_LG) continue;
@@ -1330,10 +1330,10 @@ static void* register_club(void* session,uint32_t* result,uint32_t* team,unsigne
 {
   register_club_fn add=(register_club_fn)(g_base+0x1266490u);
   void* ret=add(session,result,team,flags,empty);
-  if (g_big_pending!=31 || g_big_n!=BIG_FIELD || g_extra_ok || *team!=g_big_h[WIDE_SLOTS-1] || !cup_mode()) return ret;
+  if (g_big_pending==0 || g_big_n<=(int)WIDE_SLOTS || g_extra_ok || *team!=g_big_h[WIDE_SLOTS-1] || !cup_mode()) return ret;
   uintptr_t owner=*(uintptr_t*)(g_base+OWNER_RVA);
   void* block=owner ? *(void**)(owner+0x48) : NULL;
-  for (int k=WIDE_SLOTS;k<BIG_FIELD;k++) {
+  for (int k=WIDE_SLOTS;k<g_big_n;k++) {
     unsigned char zero=0;
     uint32_t club=g_big_h[k], handle=0;
     add(session,&handle,&club,&zero,empty);
@@ -1458,7 +1458,7 @@ static int big_fill(unsigned char* session, const cup_t* c, int i, uint32_t empt
   if (row) for (int k = 0; k < TEAM_MAX; k++) picked[np++] = *(uint32_t*)(row + 4 + 4 * k);
   else for (int k = 0; k < g_nheld[i] && k < TEAM_MAX; k++) picked[np++] = g_held[i][k];
   uint32_t user = cup_user();
-  int limit=c->master==31 ? BIG_FIELD : b->capacity ? b->capacity : 92;
+  int limit=b->capacity ? b->capacity : c->master==31 ? 128 : 92;
   if (!g_wide_ready || b->capacity<0 || (limit>WIDE_SLOTS && !g_register_extra)) return 0;
   if (domestic.reg==c->master && (domestic.user>>14)==(user>>14)) np=0;
   int n = big_list(g_big_h, g_big_lg, limit, b, picked, np, empty, user);
@@ -1997,7 +1997,7 @@ static void on_start(unsigned char* session)
     if (groups == 0 && big_has(c->master) && kcup_takes(c->master)) {
       unsigned char* r=find_reg(session,c->master);
       if (g_big_pending!=c->master) continue;
-      if (r && slots_of(r)==TEAM_MAX && g_wide_written==big_slots() && (c->master!=31 || g_extra_ok)) {
+      if (r && slots_of(r)==TEAM_MAX && g_wide_written==big_slots() && (g_big_n<=(int)WIDE_SLOTS || g_extra_ok)) {
         uint32_t* registered=(uint32_t*)(g_wide_record+TEAMS_OFF);
         int k=0;
         for (;k<(int)big_slots();k++) {
@@ -2896,7 +2896,7 @@ static unsigned char* tree_record(uint32_t handle);
 static int pair_cup(int cid);
 static int ic_render, title_final;
 static unsigned ic_seen;
-static const char* const ic_title[5]={"1 Previa","2 Africa-Asia-Oceania","3 Las Americas","4 Challenger","5 Final"};
+static const char* const ic_title[5]={"1 Previa","2 Las Americas","3 Africa-Asia-Oceania","4 Challenger","5 Final"};
 static unsigned char ic_records[10][0x690];
 
 static void title_boxes(unsigned char* screen, int boxes, int clubs)

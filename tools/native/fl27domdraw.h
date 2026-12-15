@@ -1,7 +1,7 @@
 static struct {
   int reg, n, page, pages, render, tree;
-  uint32_t user, clubs[128];
-  unsigned char records[128][0x690];
+  uint32_t user, clubs[256];
+  unsigned char records[256][0x690];
   char title[8][16];
 } domestic;
 
@@ -50,7 +50,7 @@ static void domestic_mix(uint32_t* clubs,int n,uint32_t* seed)
 static int domestic_plan(int reg,uint32_t user)
 {
   int n=reg==31?128:reg==272?92:co_count(reg);
-  if (reg==272 && tree_cup(reg) && big_of(reg) && big_of(reg)->capacity==64) n=64;
+  if (tree_cup(reg) && big_of(reg) && big_of(reg)->capacity>0) n=big_of(reg)->capacity;
   if (!reg || !n || !(user>>14) || (user>>14)==0x3ffff) return 0;
   if (domestic.reg==reg && domestic.user==user && domestic.n==n && domestic.tree==tree_cup(reg)) return 1;
   memset(&domestic,0,sizeof domestic);
@@ -58,7 +58,7 @@ static int domestic_plan(int reg,uint32_t user)
   uint32_t seed=GetTickCount()^user;
   if (reg==272 || reg==31) {
     big_t* b=big_of(reg);
-    uint16_t leagues[128];
+    uint16_t leagues[256];
     if (!b || !kcup_takes(reg) || (b->capacity && b->capacity!=n) ||
         big_list(field,leagues,n,b,NULL,0,0xffffffffu,user)!=n) return 0;
     domestic_mix(field,n,&seed);
@@ -127,8 +127,8 @@ static int domestic_plan(int reg,uint32_t user)
 
 __declspec(dllexport) int fl26_cupmode_draw_order(int reg,uint32_t* clubs,int n)
 {
-  if (!clubs || !reg || reg!=domestic.reg || n!=domestic.n || n<1 || n>128) return 0;
-  uint32_t sorted[128];
+  if (!clubs || !reg || reg!=domestic.reg || n!=domestic.n || n<1 || n>256) return 0;
+  uint32_t sorted[256];
   for (int j=0;j<n;j++) {
     int k=club_at(clubs,n,domestic.clubs[j]);
     if (k<0) return 0;

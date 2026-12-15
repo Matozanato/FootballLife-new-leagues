@@ -23,7 +23,7 @@ static uint32_t tree_later(const char* what, int number)
 
 static const char* tree_round(int clubs)
 {
-  return clubs==128?"1/64":clubs==64?"1/32":clubs==32?"1/16":clubs==16?"Octavos":
+  return clubs==256?"1/128":clubs==128?"1/64":clubs==64?"1/32":clubs==32?"1/16":clubs==16?"Octavos":
          clubs==8?"Cuartos":clubs==4?"Semifinal":"Final";
 }
 

@@ -11,23 +11,24 @@ import mkmpcol
 from fl27_cup_draw import move, places
 
 
-SPOTS = ((-17900, -4550), (-8800, -4100), (-8800, 450), (300, -1800), (9400, -1350))
-FEEDS = ((0, 1, 1), (1, 3, 0), (2, 3, 1), (3, 4, 0))
+# Group-box reading order (rows top to bottom, boxes left to right):
+# p_team_0, p_team_1 on the top row; p_team_2, p_team_3, p_team_4 below.
+SPOTS = ((-12810, -6900), (4350, -6900), (-12810, -4000), (-4230, -1100), (-4230, 1800))
+FEEDS = ((0, 2, 1), (1, 3, 1), (2, 3, 0), (3, 4, 0))
 LINK_FLAGS = 0x652E
 LINK_COLOUR = bytes([0xFF, 0, 0, 0, 0, 0xE6, 0xE6, 0xE6])
 
 
 def paths(spots=SPOTS, feeds=FEEDS):
-    for source, target, row in feeds:
-        x, y = spots[source]
-        x += 8440
-        y += 1800
-        right, end = spots[target]
-        end += 1350 + 900 * row
-        middle = (x + right) // 2
-        yield x, y - 40, middle - x + 40, 80
-        yield middle - 40, min(y, end) - 40, 80, abs(y - end) + 80
-        yield middle - 40, end - 40, right - middle + 40, 80
+    for source, target, _row in feeds:
+        sx, sy = spots[source]
+        tx, ty = spots[target]
+        x0, y0 = sx + 4220, sy + 2700
+        x1, y1 = tx + 4220, ty + 900
+        mid = (y0 + y1) // 2
+        yield x0 - 40, y0 - 40, 80, mid - y0 + 80
+        yield min(x0, x1) - 40, mid - 40, abs(x1 - x0) + 80, 80
+        yield x1 - 40, mid - 40, 80, y1 - mid + 80
 
 
 def connectors(movie, spots=SPOTS, feeds=FEEDS):
@@ -124,7 +125,7 @@ def verify(movie):
     ]
     links = []
     for _, cell in places(movie, 22):
-        if 765 <= cell["depth"] < 777:
+        if 765 <= cell["depth"] < 765 + len(list(paths())):
             if cell["flags"] != LINK_FLAGS:
                 raise mkmpcol.Unknown("connector without colour")
             a, b, x, y = struct.unpack_from("<iiii", movie.D, cell["a"])
