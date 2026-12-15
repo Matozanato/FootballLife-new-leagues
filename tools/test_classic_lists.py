@@ -3,9 +3,9 @@
     python tools/test_classic_lists.py [--world <livecpk world>]
 
 No escribe nada.  Verifica el estado instalado tras fl27_classic_lists.py: las
-cuatro listas confsubteams del grupo 12 (Clubes Clasicos 143, Country Clasicas
+cuatro listas confsubteams del grupo 12 (Clubes Clasicos 144, Country Clasicas
 102, Marcas Clasicas 40, Classics Siglo XX 8), sus nombres/emblemas en
-confsubnames, los 293 equipos en Team.bin, ninguna liga ni slot del grupo 12 y
+confsubnames, los 294 equipos en Team.bin, ninguna liga ni slot del grupo 12 y
 las 14 competiciones/regulaciones/entradas antiguas quitadas.
 """
 
@@ -59,7 +59,7 @@ def main():
     assert {f: len(ids) for f, ids in by_fold.items()} == want_counts, {
         f: len(ids) for f, ids in by_fold.items()
     }
-    assert len(all_ids) == 293 and len(set(all_ids)) == 293
+    assert len(all_ids) == 294 and len(set(all_ids)) == 294
     for spec in C.FOLDERS:
         parent, cid_emb, label = subnames[spec["fold"]]
         assert parent == 0 and cid_emb == spec["cid"] and label == spec["label"]
@@ -72,6 +72,7 @@ def main():
     teams = pesdb.team_rows(pesdb.load("Team", db))
     names = {f: {teams[t]["name"].strip() for t in ids} for f, ids in by_fold.items()}
     assert "1969 AC Milan" in names[766], sorted(names[766])[:5]
+    assert "2015 Santa Fe" in names[766], sorted(names[766])[-5:]
     assert "Argentina Classics" in names[767], sorted(names[767])[:5]
     assert "Nike Stars" in names[768], sorted(names[768])[:5]
     assert "Colombia Siglo XX" in names[769], sorted(names[769])[:5]
@@ -135,7 +136,7 @@ def main():
                 nm,
             ), nm
     print(
-        "Classics lists: OK -- 4 carpetas (143/102/40/8 = 293 equipos), 0 ligas del grupo 12, 0 competiciones antiguas"
+        "Classics lists: OK -- 4 carpetas (144/102/40/8 = 294 equipos), 0 ligas del grupo 12, 0 competiciones antiguas"
     )
     return 0
 

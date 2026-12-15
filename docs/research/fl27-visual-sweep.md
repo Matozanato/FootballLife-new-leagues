@@ -201,6 +201,7 @@ porque su escudo no cambió o no hay una variante histórica limpia.
   baja resolución); Espérance 2011 parte de 120 px de Logopedia.
 - Aplicado a `SiderAddons/livecpk/_FL26Fusion`; respaldo en
   `D:/FL27-backups/classic-year-crests-20261215-120352`.
-- `test_graphics_sweep.py`: OK — 143 Clubes Clásicos con 99 históricos
-  (38 FootyLogos + 61 extra) y 44 con el actual; todos los masters existen y
-  coinciden píxel a píxel con `e_<id>_r_ll.png`.
+- `test_graphics_sweep.py`: OK — 144 Clubes Clásicos con 99 históricos
+  (38 FootyLogos + 61 extra) y 45 con el actual; todos los masters existen y
+  coinciden píxel a píxel con `e_<id>_r_ll.png`. (15/12/2026: añadido 2015 Santa Fe,
+  id 116584, en la carpeta 766; su escudo es el actual y no tiene variante histórica.)

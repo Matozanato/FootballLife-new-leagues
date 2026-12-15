@@ -3,7 +3,7 @@
     python tools/fl27_classic_lists.py [--world <livecpk world>] [--apply]
 
 El grupo 12 tenia 14 ligas de exhibicion con 293 equipos en 293 entradas de
-Competicion: 7 Clubes Clasicos (143), 4 Selecciones Clasicas (102), 2 Marcas
+Competicion: 7 Clubes Clasicos (144), 4 Selecciones Clasicas (102), 2 Marcas
 Clasicas (40) y Country Classics Siglo XX (8).  Este script:
 
 - escribe cuatro lineas confsubteams 12:0:<carpeta>:<ids> (una por carpeta) con
@@ -42,7 +42,7 @@ DEFAULT_WORLD = S.DEFAULT_WORLD
 BACKUP_ROOT = S.BACKUP_ROOT
 GROUP = 12
 EXPECTED_LEAGUES = 14
-EXPECTED_TEAMS = 293
+EXPECTED_TEAMS = 294
 MAX_PER_FOLDER = 255
 OLD_CIDS = (
     3342,
@@ -70,7 +70,7 @@ FOLDERS = [
         "label": "Clubes Clásicos",
         "prefix": "Clubes Clásicos ",
         "leagues": 7,
-        "teams": 143,
+        "teams": 144,
     },
     {
         "key": "country",

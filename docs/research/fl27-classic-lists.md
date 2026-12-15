@@ -75,7 +75,7 @@ No hace falta crear liga ni competición: basta con que el id del equipo exista 
 `Team.bin` y añadir su id al final de la línea `confsubteams 12:0:<carpeta>:<ids>` en
 las **dos** copias de `fl26world.txt` (`SiderAddons/livecpk/_FL26Fusion/fl26world.txt` y
 `SiderAddons/modules/fl26world.txt`). El DLL recorre la línea entera y construye la lista
-nativa; cada carpeta admite hasta 256 equipos (`MAX_GTEAM`; hoy la mayor tiene 143).
+nativa; cada carpeta admite hasta 256 equipos (`MAX_GTEAM`; hoy la mayor tiene 144).
 Si se añade una carpeta nueva, se le da un id libre de `confsubnames` con su nombre y
 cid de emblema y se agrega otra línea `confsubteams 12:0:<id>:<ids>`. Las pruebas fijan
 los recuentos actuales (143/102/40/8 = 293); si se amplían, hay que actualizar sus
@@ -102,3 +102,20 @@ constantes.
   muestre `+ Classics (293)` y las cuatro carpetas, que cada una abra su lista de
   equipos con nombres/escudos, que no aparezcan las 14 ligas en Select Team ni en
   Competition Info, y que Modo Copa y una carrera nueva carguen sin avisos.
+
+## Ampliación 15/12/2026: 2015 Santa Fe en Clubes Clásicos
+
+- `tools/fl27_add_classic_club.py --root <livecpk> --apply` añade el equipo
+  **2015 Santa Fe** (id **116584**) al final de la carpeta 766 (Clubes Clásicos):
+  ahora hay **144/102/40/8 = 294 equipos**. Clona el Independiente Santa Fe actual
+  (id 2657) con nuevo id de equipo, entrenador/staff, 28 jugadores y 28 asignaciones
+  nuevos; nombre en los 10 huecos de idioma, abreviatura SFE, `T_POOL=0x07` y copia
+  sus tres escudos `e_116584_r*.png` (RGBA 8 bits; el escudo no cambió desde 1963,
+  así que no hay variante histórica distinta). Añade el id a las dos copias de
+  `fl26world.txt` y escribe en ambas.
+- Respaldo: `D:/FL27-backups/add-classic-santafe-20261215-121316` (Team, Player,
+  PlayerAssignment y los dos mundos).
+- Pruebas actualizadas: `test_graphics_sweep.py` (144 clásicos, 99 históricos,
+  48.203 activos y 48.875 equipos de Team.bin), `test_classic_lists.py`
+  (144/102/40/8 = 294), `test_selection_lists.py` y `test_sub_selection_lists.py`: OK.
+  Reiniciar Sider/juego para recargar tablas y listas.
