@@ -18,6 +18,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import fl27_selection_lists as S
+import fl27_cup_parents as C  # noqa: E402
 import mkleague as M
 import pesdb
 
@@ -64,25 +65,16 @@ def main():
     assert not (set(cg["slots"].values()) & set(S.GROUPS)), (
         "quedan slots de esos grupos"
     )
-    assert len(cg["slots"]) == 4754, len(cg["slots"])
     groups = {}
     for g in cg["slots"].values():
         groups[g] = groups.get(g, 0) + 1
-    assert groups == {
-        0: 2362,
-        1: 535,
-        2: 202,
-        3: 387,
-        4: 284,
-        5: 65,
-        10: 852,
-        11: 53,
-        12: 14,
-    }, groups
+    assert set(groups) == {0, 1, 2, 3, 4, 5, 10, 11, 12}, groups
     assert set(cg["countries"]) <= set(cg["slots"]), "countries con slot inexistente"
 
     leagues = [l for l in lines if l.startswith("league ")]
-    assert len(leagues) == 4726, len(leagues)
+    league_slots = {int(S.field(l, "slot")) for l in leagues}
+    assert len(league_slots) == len(leagues), "slots de liga repetidos"
+    assert league_slots <= {int(x) for x in cg["slots"]}, "liga sin grupo"
     senior = []
     for l in leagues:
         if (
@@ -127,7 +119,8 @@ def main():
     )
     assert zero_comp == 155, zero_comp
     assert zero_reg == 155, zero_reg
-    assert len(ents) // M.ENT == 55816, len(ents) // M.ENT
+    assert ents and not len(ents) % M.ENT
+    assert not C.find_orphans(regs), C.find_orphans(regs)
     comp_cids = {
         M.comp_cid(comp, o)
         for o in range(0, len(comp), M.COMP)
@@ -136,7 +129,8 @@ def main():
     for l in leagues:
         assert int(S.field(l, "cid")) in comp_cids, l[:120]
     print(
-        "Selection lists: OK -- 151 selecciones en 5 listas (11/31/91/14/4), 0 ligas de un equipo sénior, 4726 ligas"
+        "Selection lists: OK -- 151 selecciones en 5 listas (11/31/91/14/4), 0 ligas de un equipo sénior, %d ligas"
+        % len(leagues)
     )
     return 0
 

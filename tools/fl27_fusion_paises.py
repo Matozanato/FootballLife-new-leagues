@@ -1,6 +1,6 @@
-"""fl27_fusion_paises.py --root <livecpk/_FL26Fusion> --pais uruguay|chile|peru|bolivia [--apply]
+"""fl27_fusion_paises.py --root <livecpk/_FL26Fusion> --pais uruguay|chile|peru|bolivia|ecuador|venezuela [--apply]
 
-The duplicated leagues of four CONMEBOL countries go, and the ones the cups and fl26join use stay.
+The duplicated leagues of six CONMEBOL countries go, and the ones the cups and fl26join use stay.
 Where a club plays a kept league with a filler squad and its real version is elsewhere (a
 duplicated league or an English league filled with other countries' clubs), the two swap places:
 every entry and every id in the world's fans, jline and ghome lines. The real one keeps its own
@@ -18,6 +18,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import fl27_cup_parents as C  # noqa: E402
 import fl27_native_swap as N  # noqa: E402
 import fl27_paraguay_fusion as P  # noqa: E402
 import mkleague as M  # noqa: E402
@@ -28,6 +29,8 @@ M.CID_WIDE = True
 BO_A = (1325, 1326, 1328, 1330, 1332, 1334, 1336, 1338, 1340, 1342)
 PAISES = {
     "uruguay": {"drop": (881,), "cup": None, "gsets": (), "real": {}, "attrs": {}, "above": {}, "below": {}},
+    "ecuador": {"drop": tuple(range(883, 891)), "cup": None, "gsets": (), "real": {}, "attrs": {}, "above": {}, "below": {}},
+    "venezuela": {"drop": (891,), "cup": None, "gsets": (), "real": {}, "attrs": {}, "above": {}, "below": {}},
     "chile": {
         "drop": (1348,), "cup": None, "gsets": ("23",),
         "real": {83347: 66406, 82897: 66473, 82898: 66480, 82899: 66482},
@@ -170,6 +173,8 @@ def main():
             raise SystemExit("la regulación %d apunta a una liga quitada" % own)
         struct.pack_into("<HHH", g, 0, *link)
         new_regs += g
+    if C.find_orphans(new_regs):
+        raise SystemExit("quedarían grupos de copa sin madre: tools/fl27_cup_parents.py")
     world, hits, slots = edit_world(lines, conf)
     cup_files = P.edit_cup_files(mods, slots, conf["cup"] or (None, None))
     lost = sorted({e["team"] for e in rows if e["comp"] in gone} - {t for t, _, _, _ in new_rows})

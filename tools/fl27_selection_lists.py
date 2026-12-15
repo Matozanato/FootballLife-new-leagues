@@ -30,6 +30,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
+import fl27_cup_parents as C
 import mkleague as M
 import pesdb
 
@@ -331,6 +332,8 @@ def apply(world, plan):
             "competiciones/regulaciones encontradas: %d/%d de %d"
             % (zero_comp, zero_reg, len(removed_cids))
         )
+    if C.find_orphans(regs):
+        raise SystemExit("quedarían grupos de copa sin madre: tools/fl27_cup_parents.py")
     ents[:] = keep
     packed = {
         n: pesdb.wesys_pack(bytes(plan["raw"][n]), plan["headers"][n]) for n in TABLES
