@@ -520,4 +520,28 @@ Respaldos: `D:\FL27-backups\{ecuador,venezuela}-fusion-20261215-*`.
   y Southern South; 1630, NPL Midlands y Southern Central; 1632, NPL East y West. Antes estaban cruzados.
 - `fl26icclubs.txt`: los clubes nuevos y los de la 36033 pasan a UEFA.
 - Jugadores inventados y escudos de letras. La 1632 tiene 21 clubes: falta Avro.
-- Siguen con clubes de otros países los niveles 9 y 10 (30 ligas) y con «CLASSIC EXTRA» el 11 (46).
+- Los niveles 9, 10 y 11 se hicieron después: §9.11.
+
+### 9.11 Inglaterra, niveles 9, 10 y 11 (15-12-2026)
+
+Hecho con `tools/fl27_england_lower_clubs.py` (datos en `tools/fl27_england_clubs.json`).
+
+- **Pirámide real**: 16 ligas en el nivel 9, 17 en el 10 y 45 en el 11, cada una con su número real de
+  clubes (de 13 a 22): 1.366 clubes. Se suma la Southern Counties East 1 (36033), que ya estaba hecha.
+- **Ligas cambiadas**: 36016 Western Premier, 36017 Southern Combination, 36023 Essex Senior, 36026 Eastern
+  Counties Div 1 S, 36037/36038 SW Peninsula East/West (nivel 10 real), 36045 Devon (hoy es un solo grupo),
+  36046 Southern Combination Div 1 (sube del 11 al 10), 36080 West Midlands Regional. Nueva: 37000 Western
+  Div 1 (cid 339).
+- **Fichas**: 685 recicladas (CLASSIC EXTRA, copias de relleno y fichas sin uso) y 681 creadas con 24
+  jugadores. Quedan sin liga, pero no borrados, 217 clubes de relleno de otros países que no tienen una copia
+  clara en su liga (casi todos brasileños).
+- **Plantillas reales devueltas**: 19 clubes cuya plantilla y escudo auténticos estaban en una liga inglesa
+  ocupan ahora la plaza de su copia de relleno (Guadalajara en la Liga MX, Tondela y Portimonense en la Liga
+  Portugal 2, Paços y São João de Ver en la Liga 3, Colorado Springs y Lexington en la USL, etc.).
+- **Calidad**: los jugadores estaban al revés (nivel 8: 65 de media, nivel 10: 71, CLASSIC EXTRA: 80, frente a
+  59 de la National League). Los niveles 8-11 salen ahora de una plantilla del nivel 7, peor en cada escalón.
+- **Enlaces**: gset 60, 61 y 62 rehechos por zonas; las 45 ligas del nivel 11 ascienden un club (antes, 15).
+- **Copas**: los clubes nuevos ocupan las plazas de la FA Vase (cid 1196) y la National League System Cup (1195).
+- **Fuente**: Wikipedia, temporada 2026-27. Con datos anteriores: York y North Riding (2024-25) y West Cheshire
+  (2025-26); de las dos últimas se quitaron los clubes que ya figuran en otra liga.
+- **Sin sitio**: Tricolor de Paine (82902) conserva su plantilla, pero no hay copia suya en Chile.
