@@ -1,0 +1,338 @@
+# BobZ Expansion (rama engine): revisión y adaptación a nuestro mundo FL27
+
+Revisado el 15/12/2026 sobre `BobZ96/BobZ-Expansion`, rama `engine`,
+commit `053ad8b` (2026-12-15). Documento de análisis y hoja de ruta; no se ha
+instalado nada de BobZ en el juego.
+
+## 1. Qué es y qué no está en el repositorio
+
+BobZ Expansion es un **MegaPack CONMEBOL** de Football Life 2027 construido
+sobre FL Mod Studio. Su reparto publicado:
+
+- 478 competiciones y 2.593 clubes de BobZ en 10 países (Argentina, Bolivia,
+  Brasil, Chile, Colombia, Ecuador, Paraguay, Perú, Uruguay y Venezuela).
+- Mundo completo de 7.494 clubes: los otros 4.901 vienen del GigaPack de
+  Matozanato.
+- 27 sistemas estatales brasileños.
+- Capa de motor propia (`fl26brasil`, segunda instancia del host) con reglas
+  de país, copas, clasificación continental, calendario, persistencia y
+  módulos de carrera.
+
+**Importante:** el GitHub es solo código y documentación para desarrolladores.
+No incluye la base de datos del MegaPack (está en Discord), ni las tablas
+`Competition*.bin`, `Team.bin`, `fl26world.txt` reales. La edición pública
+sustituye datos privados por ejemplos sintéticos y desactiva la instalación del
+host y de `fl26join`.
+
+## 2. Compatibilidad: no es un reemplazo directo
+
+- **Ejecutable distinto:** BobZ fija `FL_2027.exe` SHA-256
+  `B95B7543...`. El nuestro instalado es `EF263E85...`. Sus scripts
+  `host/native_build.py`, `join/build.py` y la instalación del host están
+  atados a su ejecutable y a un `fl26swiss.dll` de hash
+  `0171d2df...`.
+- **Base de motor distinta:** su host es una segunda instancia de Swiss de la
+  línea 0.4.1b; nuestro `fl26swiss.c` es una versión posterior con ampliaciones
+  propias (FL27, límites, sline/jline/xline, copas, países, kcup 256, etc.).
+  Cargar las dos capas a la vez duplicaría callbacks (generación, fechas, día).
+- **Tamaño y claves distintas:** nuestro mundo instalado tiene 4.877 ligas,
+  6.063 competiciones, 6.841 regulaciones, 55.967 entradas y 48.193 equipos;
+  2048 competiciones ya pasan del cid 4095. No se puede copiar el mundo de
+  BobZ ni sus claves de regulación/cid: hay que **mapear reglas a nuestras
+  competiciones**.
+- **Capacidad ya superada:** BobZ propone perfiles de 16.000 equipos, 2.000
+  regulaciones, 300.017 jugadores, calendario 4140 y perfil de crecimiento
+  262144. Nuestros caps instalados ya van por 64.000 equipos/entrenadores,
+  10.400 regulaciones, 600.000 partidos, 32.000 fixtures, 8.204 partidos/día,
+  cabecera 8.192 y tablas 10.400. No sustituir nuestros caps por los suyos.
+- **Licencia:** FL Mod Studio License (gratis, conservar “Powered by
+  FL ModStudio”, avisar cambios) + partes MIT. Se puede reutilizar código con
+  atribución y sin vender; mantener NOTICE y créditos.
+
+Conclusión: adaptar **reglas, formatos y piezas de código seleccionadas**, no
+instalar el paquete de BobZ.
+
+## 3. Qué tenemos ya en nuestro mundo (país a país)
+
+Datos de `SiderAddons/modules/fl26world.txt` instalado (solo líneas
+`league`; las copas salen de `fl26cupfolders.txt`/`fl26cupmode.txt`):
+
+| País | Ligas nuestras | Clubes | Copas nuestras | Base de motor nuestra |
+|---|---:|---:|---:|---|
+| Argentina | 115 | 631 | 52 | sline/tcup Argentina, copas, Federal, TRFA parcial |
+| Bolivia | 39 | 303 | 10 | Simón Bolívar, promoción; falta contraste con motor BobZ |
+| Brasil | 87 | 735 | 42 | 27 estados + A2/A3/A4, Série C/D, Copa do Brasil 128, copas regionales |
+| Chile | 16 | 156 | 11 | Segunda/Tercera/ANFA, Copa Chile, liguilla |
+| Colombia | 65 | 566 | 19 | BetPlay, Torneo BetPlay, Copa Colombia, Superliga |
+| Ecuador | 57 | 438 | 7 | splits, Copa Ecuador, Tradición Copera |
+| Paraguay | 53 | 443 | 9 | Intermedia/B/C, parnext, paridad Interligas |
+| Perú | 52 | 644 | 47 | Liga 1/2/3, Copa Perú, bonus/acumulada, playoffs |
+| Uruguay | 67 | 837 | 24 | Primera/Segunda/C/D, OFI, Copa AUF, definiciones |
+| Venezuela | 18 | 100 | 12 | FUTVE, FUTVE 2/3, cuadrangulares, finales |
+
+Además hay 363 líneas `ccup`, 237 `tgroup`, 228 `tcup`, 677 `sline` y
+30 `jline`: nuestro motor ya cubre buena parte de lo que BobZ enseña, pero con
+otra implementación. Primero hay que **auditar qué está igual, qué falta y qué
+tiene reglas distintas**, no reescribir por reflejo.
+
+## 4. Qué aporta BobZ que merece la pena revisar
+
+### 4.1 Reglas de país (host/src)
+
+- **Brasil:** 27 formatos estatales exactos (tablas, cruces, finales y
+  subfases), 36 entradas de divisiones inferiores, selector estatal →
+  Série D de 96 (2 descendidos de C + 64 plazas estatales 2–4 por federación
+  + 30 reservas nacionales), Copa do Brasil 128 en 9 fases escalonadas con
+  clasificación (20 de Serie A + 6 rutas de títulos + 102 plazas estatales +
+  ranking de reemplazo), copas regionales (Verde, Rio, Mineiro, Nordeste,
+  Forró/Frevo…) con exclusiones por club ya clasificado.
+- **Argentina:** Primera 30 clubes con zonas, tabla anual y promedio de
+  temporadas separados; Primera Nacional dos zonas de 18, final de líderes y
+  Reducido; descensos metropolitanos/federales; TRFA/Federal A; Copa Argentina
+  y súper copas con rutas alternas.
+- **Bolivia:** elite de 16 a 30 fechas/240 partidos; copa con 4 grupos de 4 a
+  doble vuelta (48) + 16 cruces intergrupales = 64 antes de llaves; 14
+  partidos de eliminación (ida/vuelta) = 78; movimiento Simón Bolívar;
+  desempates por tarjetas si hay datos.
+- **Chile:** ascenso por ganador de liguilla por encima del subcampeón
+  nominal; ventana de años; Copa Chile con siembra geográfica; inscripciones
+  ANFA y Segunda 2026; adaptador de cadena de ascenso.
+- **Colombia:** 20 clubes, 190 partidos por semestre; primer semestre con
+  cuartos/semifinal/final a doble partido (14); segundo con dos grupos de 4 y
+  final; reclasificación de 20; ascenso; cierre de Copa BetPlay; campeón
+  repetido sin duplicar plaza continental.
+- **Ecuador:** 16 clubes/240 partidos; split 6 título + 4 continental + 6
+  descenso; segunda de 12 que se parte en dos grupos de 6 tras 132 partidos;
+  doble vuelta en los 5 grupos suma 132; puntos arrastrados una sola vez;
+  sanciones antes de sembrar; ascenso con afiliados no elegibles.
+- **Paraguay:** Intermedia de 16 + rama interior de 14; 3 descensos clasificados
+  por destino (1 interior → 2 metro + 1 interior; 2 → 1 metro + 2 interior; 3 →
+  top 3 interior; 0 → ruta especial); fallback si no hay interior suficiente;
+  frontera B/C con 4 IDs; Interligas y repechaje con paridad.
+- **Perú:** Liga 1 con tabla anual + ganadores de semestre; dos ganadores
+  distintos → 4º vs 1º y 3º vs 2º; uno solo → finalista directo; mismo
+  ganador en ambos → debe liderar la anual; cierre con orden de 18; Copa Perú
+  independiente; bonus de Liga 2/3.
+- **Uruguay:** cierre anual/intermedio con buffer de 20 IDs para el año
+  siguiente (campeón, subcampeón, finalistas Inicial/Intermedio y 16 puestos
+  anuales), identidades repetidas permitidas; fallback de copa; Copa AUF y OFI.
+- **Venezuela:** 14 clubes, 13 fechas, 91 partidos por semestre; registros
+  separados de los grupos Apertura/Clausura; resolver la final de cada semestre
+  antes de la decisión global; guardar ganador por semestre/año; campeón
+  repetido.
+
+### 4.2 Continental y mundial
+
+- **Libertadores 47 / Sudamericana 44** en la apertura: no meter todos en
+  grupos; preservar ganadores de previas y perdedores de fase 3; reservar
+  campeones defensores antes del acceso doméstico; una sola lista de usados;
+  puesto 0 = campeón de copa con fallback alternativo; rutas por ranking que
+  saltan clubes ya usados; override de primera temporada que caduca; 32
+  clasificados distintos por grupo.
+- **Mundial de Clubes de 32 a 4 años** e **Intercontinental de 6 campeones**
+  (modelo SQLite offline en `countries/clubes.py`): 12 UEFA, 6 CONMEBOL, 4
+  AFC, 4 CAF, 4 CONCACAF, 1 OFC, 1 anfitrión; ranking de 4 años y repetición
+  de campeones; Intercontinental alterna AFC/CAF y hace 5 resultados.
+- Nuestro mundo ya tiene Libertadores/Sudamericana con 363 `ccup` y un
+  Mundial de Clubes; hay que **comparar la lógica de acceso** con estas
+  reglas, no sustituir el calendario a ciegas.
+
+### 4.3 Motor y módulos
+
+- Capacidad/growthprof/entrysort/career records/fichas_criacao/fixture grid y
+  cup sidecar de persistencia.
+- `fl26match`: allocator para IDs que colisionan (alias 65536).
+- `fl27anotela`: año mostrado en pantalla sin tocar fechas guardadas.
+- `fl26bodykit`: partes del cuerpo por carpetas.
+- `fl26regen`: flags de regeneración separados de datos del jugador.
+- `fl26clubs/confgroups`: selección de divisiones y etiquetas largas/grupos
+  vacíos.
+- `fl26chain`: reconciliación de tablas split y movimiento Chile.
+- Swiss: corrección de 51 orientaciones local/visitante para mantener ventaja
+  en la fase de liga de 36; grid de 512 planes.
+- Persistencia de copa por edición (fingerprint y sidecar) para evitar
+  redibujar o perder una edición al recargar.
+
+## 5. Plan de adaptación por fases
+
+### Fase 0 — Preparación (antes de tocar datos)
+
+1. Respaldo del mundo instalado (`fl26world.txt`, `modules`, pesdb y
+   `fl26caps.lua`) en `D:\FL27-backups\bobz-adapt-<fecha>`.
+2. Congelar el hash de `FL_2027.exe` y de cada DLL instalada; registrar
+   versiones. No copiar DLLs de BobZ.
+3. Auditoría de tablas con un script propio equivalente a
+   `capacity/audit.py`: 10 tablas, claves únicas, referencias, posiciones de
+   entrada; guardar JSON de inventario.
+4. Crear una tabla de mapeo `BobZ regulation/cid -> nuestra regulation/cid`
+   por país. BobZ no publica su base; las claves de sus headers son de su mundo
+   privado y no deben asumirse.
+5. Elegir una regla piloto pequeña y escribir primero su prueba offline con
+   IDs ficticios, igual que hacen `countries/qualify.c` y `routes_test.c`.
+6. Mantener cada cambio en commit local, con prueba y respaldo; nada de push
+   sin petición.
+
+### Fase 1 — Auditoría país a país (sin cambios en juego)
+
+Para cada país, comparar nuestra implementación actual (`sline`, `tcup`,
+`ccup`, `fl26swiss.c`, `fl26join.c`, `fl26chain.c`) contra la regla BobZ y
+clasificar cada punto en: **ya está**, **falta**, **difiere**, **no aplica a
+nuestro mundo**. Salida esperada: una ficha por país con reglamentos, clubes,
+fechas, criterios de desempate, rutas de ascenso/descenso y pruebas.
+
+### Fase 2 — Países por orden recomendado
+
+Orden propuesto (de menor a mayor riesgo de romper lo existente, dejando
+Brasil como bloque grande al final o en paralelo según prioridad):
+
+1. **Colombia** — ya muy cubierta (BetPlay/Copa Colombia/Superliga). Cerrar
+   semestres, reclasificación, cupón continental sin duplicados y ascenso.
+2. **Venezuela** — ya tiene FUTVE/FUTVE 2/3 y finales. Cerrar registros
+   separados de semestre, guardado por semestre/año y campeón repetido.
+3. **Perú** — ya tiene Liga 1/2/3, Copa Perú y bonus. Cerrar guardas de
+   `pe1_plano`, orden de 18, Copa Perú y bonus de ascenso.
+4. **Uruguay** — ya tiene definiciones/Copa AUF/OFI. Cerrar buffer de 20 IDs,
+   identidades repetidas y fallback de copa.
+5. **Ecuador** — cerrar splits 6/4/6, arrastre único de puntos, sanciones y
+   ascenso con afiliados no elegibles.
+6. **Paraguay** — cerrar ruteo geográfico de descensos, frontera B/C,
+   fallback y paridad Interligas.
+7. **Chile** — cerrar liguilla vs subcampeón, cadena de ascenso, Copa Chile
+   geográfica e inscripciones ANFA.
+8. **Argentina** — bloques: zonas/anual/promedio, Reducido, rutas
+   metropolitanas/federales, Federal A/TRFA y copas.
+9. **Bolivia** — copa de 4 grupos + cruces + 14 partidos de KO, promoción y
+   desempates.
+10. **Brasil** — subfases: formatos de 27 estados y divisiones inferiores →
+    selector estatal a Série D 96 → Copa do Brasil 128 en 9 fases y
+    clasificación → copas regionales y exclusiones → acceso continental.
+    Es el mayor esfuerzo y el que más reutiliza piezas del host BobZ.
+
+Cada país se termina con pruebas de aceptación antes de pasar al siguiente:
+partidos/equipos exactos, fechas, ascensos/descensos, guardar antes de la
+final, recargar, avanzar dos temporadas y repetir en Leyenda.
+
+### Fase 3 — Bloques comunes
+
+- **Acceso continental:** revisar campeones defensores, campeón de copa con
+  fallback, lista única de usados y 32 distintos por grupo; probar rutas
+  alternas y Override de primera temporada.
+- **Copa/calendario:** evaluar sidecar de copa y reconciliación de conflictos
+  de calendario de BobZ; no reemplazar nuestro scheduler sin prueba.
+- **Capacidad/carrera:** solo portar lo que nuestra auditoría demuestre
+  necesario (posible perfil de crecimiento, fichas compartidas modo 9, match
+  twins); nuestros caps ya son mayores.
+- **Módulos opcionales:** año mostrado, bodykit y regen solo si el usuario los
+  quiere; no son necesarios para adaptar el mundo deportivo.
+
+## 6. Fichas país a país (resumen operativo)
+
+### Brasil
+- **BobZ:** 27 estatales con formato propio y 36 divisiones inferiores;
+  Série D 96 desde 27 federaciones (2+64+30); Série C/D con formato por
+  temporada; Copa do Brasil 128 en 9 fases; copas regionales con exclusiones.
+- **Nuestro:** 87 ligas (27 estatales + A2/A3/A4 + C/D), 42 copas, Série
+  C/D y Copa do Brasil 128 ya existentes; motor `brasil_engine.h` y kcup.
+- **Acciones:** mapear cada estado a su formato BobZ; implementar selector
+  estatal 96 (snapshot final, cuotas 2–4, excluidos, reservas) y su prueba;
+  implementar Copa do Brasil de 9 fases con clasificación estatal y ranking de
+  reemplazo; añadir exclusiones de copas regionales y acceso continental.
+- **Riesgo:** alto por volumen de reglas y porque nuestro kcup actual usa un
+  cuadro directo de 8 rondas, no las 9 fases escalonadas de BobZ.
+
+### Argentina
+- **BobZ:** Primera 30 con zonas, anual + promedio; Nacional 2 zonas de 18,
+  final de líderes + Reducido; descensos metro/federal; TRFA, Federal A,
+  Copa Argentina y supercopas.
+- **Nuestro:** 115 ligas, 52 copas; ya hay tcup de copas argentinas, Reducido,
+  Federal y comentarios de reglas de promedio.
+- **Acciones:** contrastar formato de Primera/Nacional, doble criterio de
+  descenso y desempate, rutas metro/federal y TRFA/Federal A; pruebas de
+  inversión del Reducido y clasificación de copas.
+
+### Bolivia
+- **BobZ:** elite 16/30 fechas/240; Copa con 4 grupos de 4 (48) + 16 cruces
+  =64 + 14 KO =78; Copa Pacena tras ascenso; movimiento Simón Bolívar;
+  desempates por tarjetas.
+- **Nuestro:** 39 ligas, 10 copas (Simón Bolívar zonas/cuadrangulares/grupos,
+  promoción, Copa Bolivia), sin verificar el formato de 78 partidos.
+- **Acciones:** implementar/verificar cruces intergrupales, calendario de 78,
+  movimiento de ascenso y regla de tarjetas.
+
+### Chile
+- **BobZ:** liguilla decide ascenso por encima del subcampeón; orden de 16 y
+  ventana de años; Copa Chile geográfica; inscripciones ANFA/Segunda 2026;
+  adaptador de cadena.
+- **Nuestro:** 16 ligas, 11 copas; Segunda/Tercera/ANFA, Copa Chile grupos,
+  liguilla y promoción ya existen.
+- **Acciones:** portar/ajustar adaptador de ascenso y regla del ganador de
+  liguilla, siembra geográfica Copa Chile e inscripciones.
+
+### Colombia
+- **BobZ:** dos semestres 190 partidos, finales 14, cuadrangulares, reclasificación
+  20, Copa BetPlay, ascenso y anti-duplicado continental.
+- **Nuestro:** 65 ligas, 19 copas; BetPlay, Torneo BetPlay, Copa Colombia y
+  Superliga ya con lógica propia y pruebas.
+- **Acciones:** auditar diferencias de fases/desempates y cerrar ascenso y
+  duplicado continental; es el candidato más rápido para validar el método.
+
+### Ecuador
+- **BobZ:** splits 6/4/6, segunda 12→2×6, 132 partidos de grupos, arrastre
+  único, sanciones, ascenso con afiliados.
+- **Nuestro:** 57 ligas, 7 copas; hay splits, Copa Ecuador y Tradición Copera.
+- **Acciones:** cerrar hexagonales/cuadrangulares, puntos arrastrados, sanciones
+  y ascenso; pruebas de afiliado no elegible.
+
+### Paraguay
+- **BobZ:** Intermedia 16 + interior 14, descensos por destino (1/2/3/0),
+  fallback, B/C de 4 IDs, Interligas par/impar.
+- **Nuestro:** 53 ligas, 9 copas; parnext, paridad Interligas, Pre Copas y
+  Copa Paraguay.
+- **Acciones:** portar ruta geográfica de descenso/ascenso y fallback, revisar
+  B/C e Interligas.
+
+### Perú
+- **BobZ:** anual + campeones de semestre, guardas de `pe1_plano`, orden de
+  18, Copa Perú, bonus Liga 2/3.
+- **Nuestro:** 52 ligas, 47 copas; Liga 1/2/3, Copa Perú, bonus y acumulada
+  ya implementados en fl26swiss.
+- **Acciones:** comparar guardas/condicionales y cerrar cualquier diferencia;
+  pruebas de campeón repetido fuera del liderato anual.
+
+### Uruguay
+- **BobZ:** buffer 20 IDs, campeón/subcampeón/finalistas/puestos anuales,
+  identidades repetidas, fallback copa, Copa AUF/OFI.
+- **Nuestro:** 67 ligas, 24 copas; definiciones, Copa AUF, OFI y MPDRAW.
+- **Acciones:** validar orden y tamaño 20 del cierre, repetición y fallback,
+  cadena de ascenso.
+
+### Venezuela
+- **BobZ:** 14 clubes, 91 partidos/semestre, registros separados de grupos,
+  finales por semestre, decisión global y campeón repetido.
+- **Nuestro:** 18 ligas, 12 copas; FUTVE, FUTVE2/3, cuadrangulares y finales.
+- **Acciones:** cerrar persistencia por semestre/año, recarga y anti-duplicado.
+
+## 7. Criterios de aceptación y riesgos
+
+- No instalar ninguna DLL de BobZ; todo se integra en nuestros módulos con
+  nuestros caps y nuestro exe.
+- Cada regla nueva necesita prueba offline con IDs ficticios antes de tocar
+  el mundo instalado.
+- Siempre respaldo antes de modificar tablas o `fl26world.txt`; commit local
+  por cambio.
+- Pruebas mínimas por país: altas y fechas, número exacto de partidos,
+  ascensos/descensos, desempates, copa, guardar/cargar antes de final,
+  rollover y segunda temporada; repetir en Become a Legend.
+- Riesgos principales: reglas de BobZ atadas a claves privadas; solapamiento
+  con nuestras implementaciones; límites de tabla/calendario; guardado de
+  copas/ediciones; licencia y atribución.
+
+## 8. Primer paso recomendado
+
+Empezar por la **Fase 0 + auditoría de Colombia o Brasil**. Colombia permite
+validar el flujo completo con poco riesgo porque nuestro motor ya tiene
+BetPlay; Brasil es el bloque que más valor añade y donde BobZ tiene más código
+reutilizable (estados, Série D 96 y Copa do Brasil 128). Antes de definir
+claves hace falta la tabla de mapeo de nuestro mundo y decidir si se porta la
+lógica BobZ a nuestras directivas `sline/jline/xline` o se añaden funciones
+nativas nuevas a nuestro `fl26swiss.c`/`fl26join.c`.
