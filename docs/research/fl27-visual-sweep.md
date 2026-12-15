@@ -125,3 +125,24 @@ Respaldo `D:/FL27-backups/brand-crests-20261215-103552`; logos fuente en
 - Pendiente de ver en pantalla (no se lanzó el juego en esta tarea): logos nuevos
   en menús, sorteos y Modo Copa, escudos históricos de Classics, banderas
   doradas finas, banderas 317/319/320 y escudos de marcas/PES United.
+
+
+## Corrección 15/12/2026: PNG paletizados (por qué seguían faltando copas y competiciones)
+
+El livecpk del juego solo pinta los PNG sueltos de emblemas/escudos/banderas en
+**RGBA de 8 bits (colortype 6)**; los copiados de `Data/dt15_x64.cpk` y de algunos
+mundos fuente venían **paletizados (colortype 3, bit depth 8/1)** y el juego los
+mostraba en blanco.  Por eso las copas/competiciones nativas (Champions, Europa,
+Conference, copas nacionales...) seguían sin logo.
+
+- `fl27_emblem_sweep.py`: `as_rgba8` convierte al copiar/crear; se convirtieron
+  **388 archivos** de emblema (382 del barrido en 104 cid, incluido `dt15`, y 6
+  heredados del cid 2087).  El cid 45 (Amistoso internacional) tenía los 6
+  emblemas nativos en blanco; se le generó un placeholder propio.
+- `flag/`: **1.116 archivos** no RGBA convertidos a RGBA en su sitio (933
+  `flag_<fid>` usados y 183 escudos `e_<id>`; p. ej. selecciones/crest de
+  Reunión 81924).  Lista de muestra: `D:/FL27-backups/flag-crest-rgba-converted-20261215.txt`.
+- `fl27_flags_sweep.py` también convierte `flag_100` al copiarlo.
+- `test_graphics_sweep.py` comprueba ahora que las 30.264 variantes de los 5.044
+  emblemas y las 1.065 banderas usadas son PNG RGBA de 8 bits (7,6 s).  Resultado:
+  OK; 5.044 emblemas referenciados sin faltas ni variantes no-RGBA.

@@ -156,6 +156,19 @@ def complete_variants(d, cid):
     return made
 
 
+def as_rgba8(path):
+    """el livecpk del juego solo pinta PNG RGBA de 8 bits (colortype 6): los nativos de dt15 vienen paletizados (colortype 3)"""
+    try:
+        b = Path(path).read_bytes()[:26]
+    except Exception:
+        return
+    if b[:8] == b"\x89PNG\r\n\x1a\n" and b[24] == 8 and b[25] == 6:
+        return
+    from PIL import Image
+    im = Image.open(path).convert("RGBA")
+    im.save(path)
+
+
 def copy_from_dir(src_dir, cid, d):
     srcs = existing_variants(src_dir, cid)
     copied = []
@@ -168,6 +181,7 @@ def copy_from_dir(src_dir, cid, d):
         if not src.name.startswith("emb_%04d" % cid):
             continue
         shutil.copy2(src, dst)
+        as_rgba8(dst)
         copied.append(dst.name)
     # si el nombre venía con sufijo raro .png.png u otro, se conserva; se completa lo estándar
     copied += complete_variants(d, cid)
@@ -315,6 +329,7 @@ def apply(root):
                 dst = d / ("emb_%04d%s.png" % (cid, suf))
                 if not dst.exists():
                     shutil.copy2(p, dst)
+                    as_rgba8(dst)
                     files.append(dst.name)
             files += complete_variants(d, cid)
             if files:

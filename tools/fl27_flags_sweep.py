@@ -300,6 +300,9 @@ def main():
         dst = flagdir / ("flag_100%s.png" % suf)
         if src.exists() and not dst.exists():
             shutil.copy2(src, dst)
+            b = dst.read_bytes()[:26]
+            if b[24] != 8 or b[25] != 6:
+                Image.open(dst).convert("RGBA").save(dst)
             manifest.append("copy 100 %s <- stable1806" % src.name)
     # banderas 321-361
     for fid, target in sorted(jobs.items()):

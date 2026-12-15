@@ -13,6 +13,7 @@ No escribe nada.  Verifica:
 """
 
 import argparse
+import concurrent.futures
 import hashlib
 import re
 import sys
@@ -36,6 +37,15 @@ SUFS = ("_r", "_r_l", "_r_ll")
 
 def md5(path):
     return hashlib.md5(Path(path).read_bytes()).hexdigest()
+
+
+def png_rgba8(path):
+    try:
+        with open(path, "rb") as f:
+            b = f.read(26)
+    except OSError:
+        return False
+    return len(b) >= 26 and b[:8] == b"\x89PNG\r\n\x1a\n" and b[24] == 8 and b[25] == 6
 
 
 def same_pixels(a, b):
@@ -72,7 +82,14 @@ def main():
         if any(s not in have for s in STD_VARIANTS):
             partial.append((cid, sorted(have)))
     assert not partial, partial[:10]
-    print("emblemas: %d referenciados, 0 faltan, 6 variantes en todos" % len(refs))
+    em_files = [emb / ("emb_%04d%s.png" % (cid, s)) for cid in refs for s in STD_VARIANTS]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=24) as ex:
+        bad_mode = [str(f) for f, ok in zip(em_files, ex.map(png_rgba8, em_files)) if not ok]
+    assert not bad_mode, bad_mode[:20]
+    print(
+        "emblemas: %d referenciados, 0 faltan, 6 variantes en todos, todos PNG RGBA 8 bits"
+        % len(refs)
+    )
 
     # 2. banderas
     used_flags = __import__("fl27_flags_sweep").used_flag_ids(root)
@@ -84,6 +101,14 @@ def main():
         )
     ]
     assert not miss_flags, miss_flags[:20]
+    fl_files = [
+        flag / ("flag_%03d%s.png" % (f, s))
+        for f in used_flags
+        for s in ("", "_l", "_ll")
+    ]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=24) as ex:
+        bad_fl = [str(f) for f, ok in zip(fl_files, ex.map(png_rgba8, fl_files)) if not ok]
+    assert not bad_fl, bad_fl[:20]
     assert (flag / "flag_100.png").exists()
     for fid in range(321, 362):
         assert all(
