@@ -1,0 +1,148 @@
+local m = {}
+
+local CHECK_AT = 0x141e55270
+local CHECK_HEX = "@HEX_31803504_41@"
+local MISS_AT, MISS_BACK, MISS_PTR = 0x141e55284, 0x141e55292, 0x141e552c4
+local MISS_ORIG = "@HEX_31803524_7@"
+local MISS_JMP = "ff253a00000090"
+
+local STUB = "@HEX_1118933_5@"
+          .. "@HEX_93182913_7@"
+          .. "@HEX_2145766_4@"
+          .. "740c"
+          .. "66833aff"
+          .. "7409"
+          .. "@HEX_90930_4@"
+          .. "ebee"
+          .. "8b4204"
+          .. "ff2500000000"
+local STUB_TAB = 0x30
+local NENHUM = 0xd9
+local CAVE, COPA = nil, {}
+
+local function hex(addr, n)
+  local p, t = ffi.cast("uint8_t*", addr), {}
+  for i = 0, n - 1 do t[#t + 1] = string.format("%02x", p[i]) end
+  return table.concat(t)
+end
+
+local function from_hex(s)
+  return (s:gsub("..", function(h) return string.char(tonumber(h, 16)) end))
+end
+
+local function write_code(at, bytes)
+  local old = ffi.new("uint32_t[1]")
+  if ffi.C.fl26trofeus_VirtualProtect(ffi.cast("void*", at), #bytes, 0x40, old) == 0 then return false end
+  ffi.copy(ffi.cast("void*", at), bytes, #bytes)
+  ffi.C.fl26trofeus_VirtualProtect(ffi.cast("void*", at), #bytes, old[0], old)
+  ffi.C.fl26trofeus_FlushInstructionCache(ffi.C.fl26trofeus_GetCurrentProcess(), ffi.cast("void*", at), #bytes)
+  return true
+end
+
+local function u64(v)
+  local b = ffi.new("uint64_t[1]", v)
+  return ffi.string(b, 8)
+end
+
+local function read_map(path)
+  local f = io.open(path, "r")
+  if not f then return nil, "sem " .. path end
+  local out, seen, n, cont = {}, {}, 0, { liga = 0, copa = 0 }
+  for line in f:lines() do
+    if not line:match("^%s*#") and line:match("%S") then
+      local rid, tr, tipo = line:match("^(%d+)%s+(%d+)%s+(%a+)")
+      rid, tr = tonumber(rid), tonumber(tr)
+      if not rid or not tr or rid < 1 or rid >= 0xffff or tr > NENHUM or seen[rid] or cont[tipo] == nil then
+        f:close()
+        return nil, "linha inválida: " .. line
+      end
+      seen[rid] = true
+      out[#out + 1] = { rid, tr, tipo }
+      cont[tipo] = cont[tipo] + 1
+      n = n + 1
+    end
+  end
+  f:close()
+  if n == 0 then return nil, "mapa vazio" end
+  return out, string.format("%d rids (liga %d, copa %d)", n, cont.liga, cont.copa)
+end
+
+local function install(map)
+  local miss = hex(MISS_AT, 7)
+  if miss == MISS_JMP then
+    return "o \"não encontrado\" já desvia (outro módulo ou recarga): nada feito"
+  end
+  if miss ~= MISS_ORIG then
+    return string.format("bytes inesperados em %x (%s): nada feito", MISS_AT, miss)
+  end
+  local got = hex(CHECK_AT, #CHECK_HEX / 2)
+  if got ~= CHECK_HEX then
+    return "bytes inesperados em " .. string.format("%x", CHECK_AT) .. " (outro exe?): nada feito -- " .. got
+  end
+  if hex(MISS_PTR, 8) ~= "@HEX_55675_8@" then
+    return string.format("sem preenchimento int3 em %x (%s): nada feito", MISS_PTR, hex(MISS_PTR, 8))
+  end
+  local size = STUB_TAB + 8 * (#map + 1)
+  local cave = ffi.C.fl26trofeus_VirtualAlloc(nil, size, 0x3000, 0x40)
+  if cave == nil then return "VirtualAlloc falhou: nada feito" end
+  local parts = { from_hex(STUB), u64(MISS_BACK), "\204" }
+  local pair = ffi.new("uint32_t[2]")
+  for _, e in ipairs(map) do
+    pair[0], pair[1] = e[1], e[2]
+    parts[#parts + 1] = ffi.string(pair, 8)
+  end
+  pair[0], pair[1] = 0xffff, NENHUM
+  parts[#parts + 1] = ffi.string(pair, 8)
+  local code = table.concat(parts)
+  if #code ~= size then return "trecho com tamanho errado: nada feito" end
+  ffi.copy(cave, code, size)
+  CAVE = ffi.cast("uint8_t*", cave)
+  for i, e in ipairs(map) do
+    if e[3] == "copa" then COPA[e[1]] = { e[2], ffi.cast("uint32_t*", CAVE + STUB_TAB + 8 * (i - 1) + 4), false } end
+  end
+  ffi.C.fl26trofeus_FlushInstructionCache(ffi.C.fl26trofeus_GetCurrentProcess(), cave, size)
+
+  if not write_code(MISS_PTR, u64(ffi.cast("uint64_t", ffi.cast("uintptr_t", cave)))) then
+    return "VirtualProtect falhou (ponteiro): nada feito"
+  end
+  if not write_code(MISS_AT, from_hex(MISS_JMP)) then
+    return "VirtualProtect falhou (salto): nada feito"
+  end
+  if hex(MISS_AT, 7) ~= MISS_JMP then return "salto não conferiu depois de escrito" end
+  return nil, string.format("%x", tonumber(ffi.cast("uint64_t", ffi.cast("uintptr_t", cave))))
+end
+
+function m.set_match_settings(ctx)
+  local c = COPA[ctx.tournament_id]
+  if not c then return end
+  local v = (ctx.match_leg == 1) and NENHUM or c[1]
+  if c[2][0] ~= v then
+    c[2][0] = v
+    if not c[3] or v == NENHUM then
+      log(string.format("fl26trofeus: rid %d perna %s fase %s -> troféu %d", ctx.tournament_id, tostring(ctx.match_leg),
+          tostring(ctx.match_info), v))
+      c[3] = true
+    end
+  end
+end
+
+function m.init(ctx)
+  local dir = (ctx.sider_dir or "."):gsub("[/\\]+$", "") .. "\\modules\\"
+  local off = io.open(dir .. "fl26trofeus.off", "r")
+  if off then off:close(); log("fl26trofeus: desligado (modules\\fl26trofeus.off)"); return end
+  if ffi == nil then log("fl26trofeus: ffi indisponível (luajit.ext.enabled = 1): nada feito"); return end
+  local map, info = read_map(dir .. "fl26trofeus.txt")
+  if not map then log("fl26trofeus: " .. info .. ": nada feito"); return end
+  ffi.cdef([[
+    int fl26trofeus_VirtualProtect(void*, size_t, uint32_t, uint32_t*) __asm__("VirtualProtect");
+    int fl26trofeus_FlushInstructionCache(void*, void*, size_t) __asm__("FlushInstructionCache");
+    void* fl26trofeus_GetCurrentProcess(void) __asm__("GetCurrentProcess");
+    void* fl26trofeus_VirtualAlloc(void*, size_t, uint32_t, uint32_t) __asm__("VirtualAlloc");
+  ]])
+  local err, cave = install(map)
+  if err then log("fl26trofeus: " .. err .. " (" .. info .. " sem cerimônia nova)"); return end
+  log("fl26trofeus: " .. info .. " mapeados; gancho 0x141e55284 -> " .. cave .. " (fora do mapa: 0xd9, nativo intacto)")
+  ctx.register("set_match_settings", m.set_match_settings)
+end
+
+return m

@@ -1,0 +1,35 @@
+local part_squad40 = (function()
+
+local m = {}
+local patches = {
+  {va=0x14252eb60, old="@HEX_25_26@",
+   new="83e17f83f9287605b9280000003bd90f82ebacfefee9b0adfefe",
+   why="squad40 trampoline: and ecx,0x7f; cmp ecx,40; jbe; mov ecx,40; cmp ebx,ecx; jb 0x141519860; jmp 0x14151992a"},
+  {va=0x14151991f, old="@HEX_22122271_11@", new="e93c520101909090909090",
+   why="loop end of 0x141519780 -> the trampoline (jmp rel32 + 6 nop)"},
+}
+local function unhex(x) local o={} for i=1,#x,2 do o[#o+1]=string.char(tonumber(x:sub(i,i+1),16)) end return table.concat(o) end
+local function tohex(x) if x==nil then return "nil" end local o={} for i=1,#x do o[#o+1]=string.format("%02x",x:byte(i)) end return table.concat(o) end
+function m.init(ctx)
+  local n = #patches
+  for i = 1, n do
+    local p = patches[i]
+    local cur = memory.read(p.va, math.floor(#p.old / 2))
+    if cur ~= unhex(p.old) then
+      log(string.format("fl26caps: squad40 MISMATCH at 0x%x: found %s -- nothing written", p.va, tohex(cur)))
+      return
+    end
+  end
+  for i = 1, n do
+    local p = patches[i]
+    local new = unhex(p.new)
+    memory.write(p.va, new)
+    if memory.read(p.va, #new) ~= new then
+      log(string.format("fl26caps: squad40 WRITE FAILED at 0x%x", p.va))
+      return
+    end
+  end
+  log("fl26caps: applied all 2 patches -- squad40: team rating loop at 0x141519780 clamped to its 40-entry array")
+end
+return m
+end)()

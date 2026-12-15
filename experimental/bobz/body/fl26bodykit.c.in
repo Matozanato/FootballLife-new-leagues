@@ -1,0 +1,463 @@
+/* BobZ96 standalone FL27 body part resolver and optional entrance extension. */
+#include <windows.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include <stdarg.h>
+#define RVA_SITE    0x1a8affcu
+#define RVA_EMPTY   0x3d29e0u
+#define RVA_SETSTR  0x22ca30u
+#define SITE_LEN    16
+static const char NOCLOTH[] = "/Assets/pes16/model/character/uniform/nocloth/";
+static const char FACE[]    = "/Assets/pes16/model/character/face/real/";
+static const struct { uint64_t code; const char* name; } COMMON[] = {
+  {0xf51d942457c3ull,"pants_in_sub"}, {0x4254cfba25a7ull,"pants_out_sub"}, {0x4b95cb0b15dcull,"pants_out_sub_tight"},
+  {0x172c5f320ca3ull,"pants_out_inner_sub"}, {0x29eff266bf0aull,"socks_long"}, {0x89d5e0ef2e0full,"socks_middle"},
+  {0x7565165894d6ull,"socks_noguard"}, {0xb6d5bf47440bull,"socks_short"}, {0x9d266d6306e4ull,"thigh_long"},
+  {0xe9cf26de04ecull,"thigh_short"}, {0xb9981df3685dull,"thigh_middle"}, {0x362761b81fceull,"taping"},
+  {0x8f7d825ec93eull,"spats"}, {0xea312049dc00ull,"tights_long"}, {0x7943300686a9ull,"tights_middle"},
+  {0xdbb761f59d2bull,"tights_short"}, {0x236eeb4cf878ull,"highneck"}, {0x8073beb9a1ddull,"inner"},
+  {0xc3aa1ea0bf53ull,"arm"}, {0x1a962a5a10ull,"arm_cap"},
+};
+typedef void* (*setstr_fn)(void* str, const char* text);
+static setstr_fn g_setstr;
+static unsigned char* g_stub;
+static wchar_t g_root[MAX_PATH];
+static int g_rootlen;
+static uint32_t g_pids[4096]; static int g_npids;
+static volatile LONG g_stat[8];
+static char g_log[16384]; static long g_log_len; static SRWLOCK g_lock = SRWLOCK_INIT;
+static void logf(const char* fmt, ...)
+{
+  char line[300]; va_list ap; va_start(ap, fmt);
+  int n = vsnprintf(line, sizeof line - 1, fmt, ap); va_end(ap);
+  if (n < 0) return;
+  if (n > (int)sizeof line - 2) n = (int)sizeof line - 2;
+  line[n++] = '\n';
+  AcquireSRWLockExclusive(&g_lock);
+  if (g_log_len + n < (long)sizeof g_log) { memcpy(g_log + g_log_len, line, n); g_log_len += n; }
+  ReleaseSRWLockExclusive(&g_lock);
+}
+static int readable(const void* p, size_t len)
+{
+  MEMORY_BASIC_INFORMATION mi;
+  const unsigned char* a = (const unsigned char*)p;
+  if (!a || !VirtualQuery(a, &mi, sizeof mi) || mi.State != MEM_COMMIT || (mi.Protect & (PAGE_NOACCESS | PAGE_GUARD))) return 0;
+  return a + len <= (const unsigned char*)mi.BaseAddress + mi.RegionSize;
+}
+static int rd(const void* p, void* out, size_t len)
+{
+  SIZE_T got = 0;
+  return readable(p, len) && ReadProcessMemory(GetCurrentProcess(), p, out, len, &got) && got == len;
+}
+static int rd_str(const char* t, char* out, size_t cap)
+{
+  MEMORY_BASIC_INFORMATION mi; SIZE_T got = 0;
+  if (!t || !VirtualQuery(t, &mi, sizeof mi) || mi.State != MEM_COMMIT || (mi.Protect & (PAGE_NOACCESS | PAGE_GUARD))) return 0;
+  size_t n = (size_t)((const char*)mi.BaseAddress + mi.RegionSize - t);
+  if (n > cap - 1) n = cap - 1;
+  if (!ReadProcessMemory(GetCurrentProcess(), t, out, n, &got) || got != n) return 0;
+  out[n] = 0;
+  return n == cap - 1 || memchr(out, 0, n) != 0;
+}
+static int fox_text(const void* str, char* out, size_t cap, size_t* len)
+{
+  uintptr_t e; struct { const char* t; size_t len; } ent = {0, 0};
+  if (!rd(str, &e, 8) || (e & 7) || e < 0x10000 || e > 0x7ffffffeffffull) return 0;
+  if (!rd((const void*)e, &ent, len ? 16 : 8)) return 0;
+  if (len) *len = ent.len;
+  return rd_str(ent.t, out, cap);
+}
+static int cmp_u32(const void* a, const void* b) { uint32_t x = *(const uint32_t*)a, y = *(const uint32_t*)b; return x < y ? -1 : x > y; }
+static int pid_known(uint32_t pid) { return bsearch(&pid, g_pids, g_npids, sizeof *g_pids, cmp_u32) != 0; }
+static uint32_t parse_pid(const char* s)
+{
+  uint32_t v = 0; int i = 0;
+  for (; s[i] && i < 10; i++) { if (s[i] < '0' || s[i] > '9') return 0; v = v * 10 + (uint32_t)(s[i] - '0'); }
+  return (i && !s[i]) ? v : 0;
+}
+static int file_exists(const char* rel)
+{
+  wchar_t w[MAX_PATH];
+  int n = MultiByteToWideChar(CP_UTF8, 0, rel, -1, w + 0, MAX_PATH);
+  if (n <= 0 || g_rootlen + n > MAX_PATH) return 0;
+  wchar_t full[MAX_PATH];
+  memcpy(full, g_root, g_rootlen * sizeof(wchar_t)); memcpy(full + g_rootlen, w, n * sizeof(wchar_t));
+  DWORD a = GetFileAttributesW(full);
+  return a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);
+}
+static volatile LONG g_nofile;
+static void nofile(const char* rel)
+{
+  InterlockedIncrement(&g_stat[4]);
+  if (InterlockedIncrement(&g_nofile) <= 60) logf("no file: %s", rel);
+}
+static int resolve(const char* pidtxt, const char* cur, uint64_t code, char* out, int cap, int* kind)
+{
+  uint32_t pid = parse_pid(pidtxt);
+  if (!pid || !pid_known(pid)) return 0;
+  char rel[200];
+  if (cur && *cur) {
+    size_t k = sizeof NOCLOTH - 1, n;
+    if (strncmp(cur, NOCLOTH, k)) return 0;
+    const char* name = cur + k; n = strlen(name);
+    if (n < 6 || n > 80 || strchr(name, '/') || strcmp(name + n - 5, ".fmdl")) return 0;
+    snprintf(rel, sizeof rel, "%u\\nocloth\\#Win\\%s", pid, name);
+    if (!file_exists(rel)) { nofile(rel); return 0; }
+    *kind = 1;
+    return snprintf(out, cap, "%s%u/nocloth/%s", FACE, pid, name) < cap;
+  }
+  code &= 0xffffffffffffull;
+  for (size_t i = 0; i < sizeof COMMON / sizeof *COMMON; i++)
+    if (COMMON[i].code == code) {
+      snprintf(rel, sizeof rel, "%u\\#Win\\%s.fmdl", pid, COMMON[i].name);
+      if (!file_exists(rel)) { nofile(rel); return 0; }
+      *kind = 2;
+      return snprintf(out, cap, "%s%u/%s.fmdl", FACE, pid, COMMON[i].name) < cap;
+    }
+  return 0;
+}
+typedef char pid_t8[8];
+static int is_pid(const void* slot, char* out)
+{
+  char t[9]; size_t len;
+  if (!fox_text(slot, t, sizeof t, &len) || len < 1 || len > 7 || t[len]) return 0;
+  for (size_t i = 0; i < len; i++) if (t[i] < '0' || t[i] > '9') return 0;
+  memcpy(out, t, len + 1);
+  return 1;
+}
+static const char FACEBASE[] = "/Assets/pes16/model/character/face/";
+static int anchored(const unsigned char* c, const char* pid)
+{
+  char t[sizeof FACEBASE];
+  if (fox_text(c - 8, t, sizeof t, 0) && !strcmp(t, FACEBASE)) return 1;
+  pid_t8 d;
+  return (is_pid(c - 0x810, d) && !strcmp(d, pid)) || (is_pid(c - 0x7e0, d) && !strcmp(d, pid));
+}
+static int pid_of(unsigned char* loader, char* t)
+{
+  static const int KNOWN[3] = { 0x548, 0x4c8, 0x4f8 };
+  for (int i = 0; i < 3; i++)
+    if (is_pid(loader - KNOWN[i], t) && anchored(loader - KNOWN[i], t)) return 1;
+  if (readable(loader - 0x1000, 0x1000))
+    for (int off = 0x400; off <= 0x800; off += 8)
+      if (is_pid(loader - off, t) && anchored(loader - off, t)) return 1;
+  static unsigned char* seen[8];
+  for (int i = 0; i < 8; i++) {
+    if (seen[i] == loader) return 0;
+    if (!seen[i] && InterlockedCompareExchangePointer((void* volatile*)&seen[i], loader, 0) == 0) {
+      void* x10 = 0; rd(loader + 0x10, &x10, 8);
+      char line[240]; int k = snprintf(line, sizeof line, "no pid: loader %p [+0x10] %p; digits at", (void*)loader, x10), hits = 0;
+      if (readable(loader - 0x1000, 0x1000))
+        for (int off = 0x1000; off >= 8 && hits < 8 && k < (int)sizeof line - 24; off -= 8)
+          if (is_pid(loader - off, t)) { k += snprintf(line + k, sizeof line - k, " -0x%x=%s", off, t); hits++; }
+      logf("%s%s", line, hits ? "" : " (none)");
+      return 0;
+    }
+  }
+  return 0;
+}
+static void on_part(unsigned char* loader, uint64_t code, void* path)
+{
+  long n = InterlockedIncrement(&g_stat[0]);
+  if (n % 64 == 0 && n <= 64 * 30)
+    logf("parts %ld (pants site %ld): pid folder %ld, redirected nocloth %ld common %ld, no file %ld, no pid %ld",
+         n, g_stat[6], g_stat[1], g_stat[2], g_stat[3], g_stat[4], g_stat[5]);
+  if (!g_npids) return;
+  pid_t8 pid;
+  if (!pid_of(loader, pid)) { InterlockedIncrement(&g_stat[5]); return; }
+  uint32_t p = parse_pid(pid);
+  if (!p || !pid_known(p)) return;
+  InterlockedIncrement(&g_stat[1]);
+  char cur[200];
+  if (!fox_text(path, cur, sizeof cur, 0)) return;
+  char np[260]; int kind = 0;
+  if (!resolve(pid, cur, code, np, sizeof np, &kind)) return;
+  g_setstr(path, np);
+  InterlockedIncrement(&g_stat[kind == 1 ? 2 : 3]);
+  if (g_stat[2] + g_stat[3] <= 400)
+    logf("redirect pid %u: %s -> %s", p, *cur ? cur + sizeof NOCLOTH - 1 : "(common)", np + sizeof FACE - 1);
+}
+static void on_pants(unsigned char* loader, void* path)
+{
+  InterlockedIncrement(&g_stat[6]);
+  on_part(loader, 0, path);
+}
+static int load_pids(void)
+{
+  wchar_t pat[MAX_PATH]; WIN32_FIND_DATAW fd;
+  if (g_rootlen + 2 > MAX_PATH) return 0;
+  memcpy(pat, g_root, g_rootlen * sizeof(wchar_t)); pat[g_rootlen] = L'*'; pat[g_rootlen + 1] = 0;
+  HANDLE h = FindFirstFileW(pat, &fd);
+  if (h == INVALID_HANDLE_VALUE) return 0;
+  do {
+    if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || g_npids >= (int)(sizeof g_pids / sizeof *g_pids)) continue;
+    char a[32]; if (WideCharToMultiByte(CP_UTF8, 0, fd.cFileName, -1, a, sizeof a, 0, 0) <= 0) continue;
+    uint32_t v = parse_pid(a); if (v) g_pids[g_npids++] = v;
+  } while (FindNextFileW(h, &fd));
+  FindClose(h);
+  qsort(g_pids, g_npids, sizeof *g_pids, cmp_u32);
+  return g_npids;
+}
+static const unsigned char STUB[] = {
+  0x48,0x83,0xEC,0x20,
+  0x48,0x89,0xF9,
+  0x48,0x89,0xDA,
+  0x4C,0x8D,0x44,0x24,0x60,
+  0xFF,0x15,0x23,0,0,0,
+  0x48,0x83,0xC4,0x20,
+  @SITE:0:2@,
+  @SITE:2:6@,
+  0xFF,0x15,0x19,0,0,0,
+  @SITE:13:3@,
+  0xFF,0x25,0x18,0,0,0,
+  0xCC,0xCC,0xCC,
+};
+#define RVA_PANTS   0x1a8a4f2u
+#define PANTS_LEN   17
+#define RVA_STRFREE 0x1b34480u
+static const unsigned char STUB2[] = {
+  0x48,0x83,0xEC,0x20,
+  0x48,0x89,0xF9,
+  0x48,0x8D,0x95,0xF8,0,0,0,
+  0xFF,0x15,0x24,0,0,0,
+  0x48,0x83,0xC4,0x20,
+  @PANTS:0:4@,
+  0xFF,0x15,0x1E,0,0,0,
+  @PANTS:10:3@,
+  @PANTS:13:4@,
+  0xFF,0x25,0x19,0,0,0,
+};
+static int jmp14(unsigned char* s, int n, void* to)
+{
+  DWORD old;
+  if (!VirtualProtect(s, n, PAGE_EXECUTE_READWRITE, &old)) return 0;
+  unsigned char j[32] = {0xFF,0x25,0,0,0,0};
+  *(uint64_t*)(j + 6) = (uint64_t)(uintptr_t)to;
+  for (int i = 14; i < n; i++) j[i] = 0xCC;
+  memcpy(s, j, n);
+  VirtualProtect(s, n, old, &old);
+  FlushInstructionCache(GetCurrentProcess(), s, n);
+  return 1;
+}
+__declspec(dllexport) int fl26_bodykit_install(uint64_t exe_base, const char* root_utf8)
+{
+  if (g_stub) return 5;
+  unsigned char* s = (unsigned char*)(uintptr_t)(exe_base + RVA_SITE);
+  if (!readable(s - 13, 13 + SITE_LEN + 5)) return 2;
+  static const unsigned char PRE[8] = {@SITE:-13:8@}, HEAD[8] = {@SITE:0:8@},
+                             TAIL[3] = {@SITE:13:3@}, NEXT[5] = {@SITE:16:5@};
+  if (memcmp(s - 13, PRE, 8) || s[-1] != 0x90 || memcmp(s, HEAD, 8) || s[8] != 0xe8 || memcmp(s + 13, TAIL, 3) || memcmp(s + 16, NEXT, 5))
+    return 2;
+  if ((uint64_t)(uintptr_t)(s + 13) + (uint64_t)(int64_t)*(int32_t*)(s + 9) != exe_base + RVA_EMPTY) return 2;
+  unsigned char* ps = (unsigned char*)(uintptr_t)(exe_base + RVA_PANTS);
+  static const unsigned char PPRE[8] = {@PANTS:-13:8@}, PA[4] = {@PANTS:0:4@}, PB[8] = {@PANTS:9:8@};
+  if (!readable(ps - 13, 13 + PANTS_LEN) || memcmp(ps - 13, PPRE, 8) || ps[-1] != 0x90 || memcmp(ps, PA, 4) || ps[4] != 0xe8 || memcmp(ps + 9, PB, 8))
+    return 2;
+  if ((uint64_t)(uintptr_t)(ps - 1) + (uint64_t)(int64_t)*(int32_t*)(ps - 5) != exe_base + RVA_SETSTR ||
+      (uint64_t)(uintptr_t)(ps + 9) + (uint64_t)(int64_t)*(int32_t*)(ps + 5) != exe_base + RVA_STRFREE) return 2;
+  int n = MultiByteToWideChar(CP_UTF8, 0, root_utf8, -1, g_root, MAX_PATH - 1);
+  if (n <= 1) return 3;
+  g_rootlen = n - 1;
+  if (g_root[g_rootlen - 1] != L'\\' && g_root[g_rootlen - 1] != L'/') { g_root[g_rootlen++] = L'\\'; g_root[g_rootlen] = 0; }
+  if (!load_pids()) return 3;
+  g_setstr = (setstr_fn)(uintptr_t)(exe_base + RVA_SETSTR);
+  unsigned char* t = (unsigned char*)VirtualAlloc(0, 0x100, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+  if (!t) return 4;
+  unsigned char* t2 = t + 0x80;
+  memcpy(t2, STUB2, sizeof STUB2);
+  *(uint64_t*)(t2 + 0x38) = (uint64_t)(uintptr_t)on_pants;
+  *(uint64_t*)(t2 + 0x40) = exe_base + RVA_STRFREE;
+  *(uint64_t*)(t2 + 0x48) = (uint64_t)(uintptr_t)(ps + PANTS_LEN);
+  memcpy(t, STUB, sizeof STUB);
+  *(uint64_t*)(t + 0x38) = (uint64_t)(uintptr_t)on_part;
+  *(uint64_t*)(t + 0x40) = exe_base + RVA_EMPTY;
+  *(uint64_t*)(t + 0x48) = (uint64_t)(uintptr_t)(s + SITE_LEN);
+  FlushInstructionCache(GetCurrentProcess(), t, 0x100);
+  if (!jmp14(s, SITE_LEN, t) || !jmp14(ps, PANTS_LEN, t2)) return 4;
+  g_stub = t;
+  logf("installed: detours 0x%llx (part join) and 0x%llx (pants) -> stubs %p; %d player folder(s) under the Bodykit root",
+       (unsigned long long)(0x140000000ull + RVA_SITE), (unsigned long long)(0x140000000ull + RVA_PANTS), (void*)t, g_npids);
+  return 0;
+}
+__declspec(dllexport) int fl26_bodykit_log(char* out, int cap)
+{
+  AcquireSRWLockExclusive(&g_lock);
+  int n = (int)g_log_len; if (n > cap) n = cap; if (n < 0) n = 0;
+  memcpy(out, g_log, n);
+  memmove(g_log, g_log + n, g_log_len - n); g_log_len -= n;
+  ReleaseSRWLockExclusive(&g_lock);
+  return n;
+}
+__declspec(dllexport) void fl26_bodykit_stats(uint32_t* out)
+{
+  for (int i = 0; i < 8; i++) out[i] = (uint32_t)g_stat[i];
+}
+__declspec(dllexport) int fl26_bodykit_resolve(const char* pid, const char* cur, uint64_t code, char* out, int cap)
+{
+  int kind = 0;
+  return resolve(pid, cur, code, out, cap, &kind) ? kind : 0;
+}
+__declspec(dllexport) int fl26_bodykit_test_root(const char* root_utf8, void* setstr)
+{
+  int n = MultiByteToWideChar(CP_UTF8, 0, root_utf8, -1, g_root, MAX_PATH - 1);
+  if (n <= 1) return 0;
+  g_rootlen = n - 1; g_npids = 0;
+  if (g_root[g_rootlen - 1] != L'\\') { g_root[g_rootlen++] = L'\\'; g_root[g_rootlen] = 0; }
+  if (setstr) g_setstr = (setstr_fn)setstr;
+  return load_pids();
+}
+__declspec(dllexport) void fl26_bodykit_test_part(void* loader, uint64_t code, void* path) { on_part((unsigned char*)loader, code, path); }
+__declspec(dllexport) void fl26_bodykit_test_pants(void* loader, void* path) { on_pants((unsigned char*)loader, path); }
+#define RVA_ENT_VT      0x2c701f8u
+#define RVA_ENT_SETUP   0x23f0a10u
+#define RVA_DEMO_UPDATE 0x1f59050u
+#define RVA_MGR         0x1f500d0u
+#define RVA_UNIDESC     0x1f58600u
+#define RVA_SETDESC     0x1f7de00u
+#define RVA_PREPARE     0x1f7e400u
+#define RVA_ATTACH      0x1f56e90u
+#define RVA_DRAWFLAG    0x1ebf690u
+#define RVA_DRAWHIDE    0x1ebfb60u
+#define ENT_MAX 32
+#define ENT_WAIT 900
+typedef uint64_t (*ent4_fn)(void*, uint64_t, uint64_t, uint64_t);
+typedef unsigned char* (*mgr_fn)(void);
+typedef void* (*unidesc_fn)(void*, void*, uint32_t, uint32_t, void*, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
+typedef void (*setdesc_fn)(void*, void*, uint32_t, uint32_t, uint32_t);
+typedef uint64_t (*prepare_fn)(void*);
+typedef void (*attach_fn)(void*, uint32_t, void*);
+typedef void (*drawflag_fn)(void*, uint32_t);
+typedef void (*drawhide_fn)(void*, uint32_t, float);
+static ent4_fn g_ent_orig_setup, g_ent_orig_update;
+static mgr_fn g_mgr; static unidesc_fn g_unidesc; static setdesc_fn g_setdesc; static prepare_fn g_prepare;
+static attach_fn g_attach; static drawflag_fn g_drawflag; static drawhide_fn g_drawhide;
+static volatile LONG g_ent_side = -1, g_ent_code = 0x0c, g_ent_gk = 0, g_ent_pitch = 0, g_ent_on = 0;
+static struct { uint32_t slot; uint8_t team, idx, code, flag; unsigned char* actor; int ok; } g_ent[ENT_MAX];
+static int g_nent, g_ent_redone, g_ent_frames;
+static unsigned char* g_ent_demo;
+static unsigned char* ent_actor(unsigned char* demo, uint32_t slot)
+{
+  unsigned char* head = *(unsigned char**)(demo + 0x60);
+  unsigned char* n = *(unsigned char**)(head + 8), *best = head;
+  for (int guard = 0; !n[0x19] && guard < 64; guard++) {
+    if (*(uint32_t*)(n + 0x20) < slot) n = *(unsigned char**)(n + 0x10);
+    else { best = n; n = *(unsigned char**)n; }
+  }
+  return (best != head && *(uint32_t*)(best + 0x20) == slot) ? *(unsigned char**)(best + 0x28) : 0;
+}
+static uint64_t ent_setup(unsigned char* demo, uint64_t a, uint64_t b, uint64_t c)
+{
+  uint64_t r = g_ent_orig_setup(demo, a, b, c);
+  g_nent = 0; g_ent_demo = 0; g_ent_redone = 0; g_ent_frames = 0; InterlockedExchange(&g_ent_pitch, 0);
+  LONG side = g_ent_side;
+  if (!g_ent_on || side < 0 || side > 1 || g_ent_code < 0x0a || g_ent_code > 0x10) return r;
+  unsigned char* e = *(unsigned char**)(demo + 0x78), *end = *(unsigned char**)(demo + 0x80);
+  for (; e && e < end && g_nent < ENT_MAX; e += 8) {
+    if (e[4] > 1 || e[5] != (unsigned char)side || e[6] >= 11 || (!g_ent_gk && e[6] == 0)) continue;
+    g_ent[g_nent].slot = *(uint32_t*)e; g_ent[g_nent].code = e[4]; g_ent[g_nent].team = e[5];
+    g_ent[g_nent].idx = e[6]; g_ent[g_nent].flag = e[7]; g_ent[g_nent].actor = 0; g_ent[g_nent].ok = 0;
+    e[4] = (unsigned char)g_ent_code;
+    g_nent++;
+  }
+  if (g_nent) g_ent_demo = demo;
+  logf("entrance: polo (code 0x%x) on %d player(s) of side %ld%s", (unsigned)g_ent_code, g_nent, side, g_ent_gk ? "" : ", keeper in uniform");
+  return r;
+}
+static void ent_redress(unsigned char* demo)
+{
+  if (!g_ent_redone) {
+    unsigned char* mgr = g_mgr();
+    for (int i = 0; i < g_nent; i++) {
+      unsigned char* actor = ent_actor(demo, g_ent[i].slot);
+      g_ent[i].actor = actor;
+      if (!actor || !mgr) { g_ent[i].ok = 1; continue; }
+      unsigned char* entry = mgr + 0xf8 + (size_t)g_ent[i].team * 0x2830 + (g_ent[i].idx < 0x28 ? (size_t)g_ent[i].idx << 8 : 0);
+      __attribute__((aligned(16))) unsigned char desc[0xa0];
+      memset(desc, 0, sizeof desc);
+      g_unidesc(demo, desc, g_ent[i].team, g_ent[i].idx, entry + 8, entry[0], 0, 0, 0, g_ent[i].flag);
+      void* old = *(void**)(actor + 0x48);
+      if (old) g_drawhide(old, 0, 0.0f);
+      g_setdesc(actor, desc, g_ent[i].team, g_ent[i].idx, entry[0]);
+      actor[0x419] = 0;
+      void* draw = *(void**)(actor + 0x48);
+      if (draw && !demo[0x53] && entry[1]) g_drawflag(draw, 1);
+      void* anim = *(void**)(actor + 0x50);
+      if (draw && anim) { *(void**)((unsigned char*)draw + 0x3d8) = anim; *(void**)((unsigned char*)draw + 0x3e0) = actor + 0x2b0; }
+      if (g_ent[i].slot < 32) *(uint32_t*)(demo + 0xd8) &= ~(1u << g_ent[i].slot);
+    }
+    g_ent_redone = 1;
+  }
+  int all = 1, n = 0;
+  for (int i = 0; i < g_nent; i++) {
+    if (g_ent[i].ok) continue;
+    if ((uint8_t)g_prepare(g_ent[i].actor)) {
+      g_attach(demo, g_ent[i].slot, g_ent[i].actor);
+      if (g_ent[i].slot < 32) *(uint32_t*)(demo + 0xd8) |= 1u << g_ent[i].slot;
+      g_ent[i].ok = 1; n++;
+    } else all = 0;
+  }
+  g_ent_frames++;
+  if (all || g_ent_frames >= ENT_WAIT) {
+    logf("entrance: uniform back on %d player(s) after %d frame(s)%s", g_nent, g_ent_frames, all ? "" : " -- GAVE UP waiting for models");
+    InterlockedExchange(&g_ent_pitch, 0); g_ent_demo = 0;
+  }
+}
+static uint64_t ent_update(unsigned char* demo, uint64_t a, uint64_t b, uint64_t c)
+{
+  uint64_t r = g_ent_orig_update(demo, a, b, c);
+  if (demo == g_ent_demo && g_ent_pitch) ent_redress(demo);
+  return r;
+}
+static int swap_ptr(void** slot, void* to)
+{
+  DWORD old;
+  if (!VirtualProtect(slot, sizeof *slot, PAGE_READWRITE, &old)) return 0;
+  *slot = to;
+  VirtualProtect(slot, sizeof *slot, old, &old);
+  return 1;
+}
+__declspec(dllexport) int fl26_bodykit_ent_install(uint64_t exe_base)
+{
+  if (g_ent_orig_setup) return 5;
+  void** vt = (void**)(uintptr_t)(exe_base + RVA_ENT_VT);
+  void* v[16];
+  if (!rd(vt, v, sizeof v)) return 2;
+  if ((uint64_t)(uintptr_t)v[14] != exe_base + RVA_ENT_SETUP || (uint64_t)(uintptr_t)v[5] != exe_base + RVA_DEMO_UPDATE) return 2;
+  static const struct { uint32_t rva; unsigned char b[10]; int n; } CK[] = {
+    {RVA_ENT_SETUP, {@ENT_SETUP:0:10@}, 10},
+    {RVA_MGR, {@MGR:0:10@}, 10},
+    {RVA_UNIDESC, {@UNIDESC:0:10@}, 10},
+    {RVA_PREPARE, {@PREPARE:0:10@}, 10},
+    {RVA_ATTACH, {@ATTACH:0:10@}, 10},
+    {RVA_DRAWFLAG, {@DRAWFLAG:0:10@}, 10},
+    {RVA_DRAWHIDE, {@DRAWHIDE:0:10@}, 10},
+  };
+  unsigned char got[16];
+  for (size_t i = 0; i < sizeof CK / sizeof *CK; i++)
+    if (!rd((void*)(uintptr_t)(exe_base + CK[i].rva), got, CK[i].n) || memcmp(got, CK[i].b, CK[i].n)) return 2;
+  if (!rd((void*)(uintptr_t)(exe_base + RVA_ENT_SETUP + 10), got, 12)) return 2;
+  if (memcmp(got, "@ENT_SETUP:10:8:str@", 8) ||
+      exe_base + RVA_ENT_SETUP + 22 + (int64_t)*(int32_t*)(got + 8) != exe_base + 0x1f561a0u) return 2;
+  if (!rd((void*)(uintptr_t)(exe_base + RVA_SETDESC), got, 5)) return 2;
+  if (memcmp(got, "@SETDESC:0:5:str@", 5) && got[0] != 0xe9 && !(got[0] == 0xff && got[1] == 0x25)) return 2;
+  g_mgr = (mgr_fn)(uintptr_t)(exe_base + RVA_MGR);
+  g_unidesc = (unidesc_fn)(uintptr_t)(exe_base + RVA_UNIDESC);
+  g_setdesc = (setdesc_fn)(uintptr_t)(exe_base + RVA_SETDESC);
+  g_prepare = (prepare_fn)(uintptr_t)(exe_base + RVA_PREPARE);
+  g_attach = (attach_fn)(uintptr_t)(exe_base + RVA_ATTACH);
+  g_drawflag = (drawflag_fn)(uintptr_t)(exe_base + RVA_DRAWFLAG);
+  g_drawhide = (drawhide_fn)(uintptr_t)(exe_base + RVA_DRAWHIDE);
+  g_ent_orig_setup = (ent4_fn)v[14];
+  g_ent_orig_update = (ent4_fn)v[5];
+  if (!swap_ptr(&vt[14], (void*)ent_setup)) { g_ent_orig_setup = 0; return 4; }
+  if (!swap_ptr(&vt[5], (void*)ent_update)) { swap_ptr(&vt[14], v[14]); g_ent_orig_setup = 0; return 4; }
+  InterlockedExchange(&g_ent_on, 1);
+  logf("entrance: installed (FixDemoEntrance vtable 0x%llx slots 14 and 5)", (unsigned long long)(0x140000000ull + RVA_ENT_VT));
+  return 0;
+}
+__declspec(dllexport) void fl26_bodykit_ent_config(int side, int code, int keeper)
+{
+  InterlockedExchange(&g_ent_code, code); InterlockedExchange(&g_ent_gk, keeper ? 1 : 0); InterlockedExchange(&g_ent_side, side);
+}
+__declspec(dllexport) void fl26_bodykit_ent_pitch(void) { InterlockedExchange(&g_ent_pitch, 1); }

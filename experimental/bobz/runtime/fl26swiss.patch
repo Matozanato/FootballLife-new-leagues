@@ -1,0 +1,81 @@
+--- a/sider/experimental/fl26swiss.lua
++++ b/sider/experimental/fl26swiss.lua
+@@ -74,0 +75,3 @@
++-- HI-RELOAD-DIVERGE: fl26brasil.dll gives the cups of a save just loaded the draw mark this DLL keeps in memory alone,
++-- right before each knockout tick (fl26_brasil_i1_sorteio_portao); without it a loaded save had its cups drawn again
++local brasil_portao, brasil_portao_tentativas = nil, 0
+@@ -95 +98,10 @@
+-  if dll_ko_tick and ticks % 64 == 0 then dll_ko_tick() end
++  if dll_ko_tick and ticks % 64 == 0 then
++    if not brasil_portao and brasil_portao_tentativas < 64 then
++      brasil_portao_tentativas = brasil_portao_tentativas + 1
++      local hb = ffi.C.GetModuleHandleA("fl26brasil.dll")
++      local p = hb ~= nil and ffi.C.GetProcAddress(hb, "fl26_brasil_i1_sorteio_portao") or nil
++      if p ~= nil then brasil_portao = ffi.cast("int (*)(void)", p) end
++    end
++    if brasil_portao then brasil_portao() end
++    dll_ko_tick()
++  end
+@@ -152,0 +165 @@
++  local uecl
+@@ -262,0 +276,19 @@
++    -- The world's fallback field is ordered by pot. Keep the compiled Lua default for old worlds.
++    local ids = line:match("^%s*uecl%s+(.*)$") or line:match("^%s*(uecl)%s*$")
++    if ids then
++      if uecl ~= nil then
++        uecl = false
++      else
++        local seen = {}
++        uecl = {}
++        for id in ids:gmatch("%S+") do
++          local team = id:match("^%d+$") and tonumber(id)
++          if not team or team < 1 or team >= 262144 or seen[team] or #uecl == 36 then
++            uecl = false
++            break
++          end
++          seen[team], uecl[#uecl + 1] = true, team
++        end
++        if uecl and #uecl ~= 36 then uecl = false end
++      end
++    end
+@@ -295 +327 @@
+-  return leagues, splits, uefa, ccups, dlike, qrounds, lpres
++  return leagues, splits, uefa, ccups, dlike, qrounds, lpres, uecl
+@@ -517,0 +550,2 @@
++    -- the leagues whose calendar follows their own size: the world file's, when there is one
++    local world, splits, uefa, ccups, dlike, qrounds, lpres, uecl = read_world(ctx)
+@@ -520,6 +554,6 @@
+-      local ubuf = ffi.new("uint32_t[?]", #UECL)
+-      for i, c in ipairs(UECL) do ubuf[i - 1] = c end
+-      ffi.cast("fl26_swiss_uecl_t", pu)(ubuf, #UECL)
+-    end
+-    -- the leagues whose calendar follows their own size: the world file's, when there is one
+-    local world, splits, uefa, ccups, dlike, qrounds, lpres = read_world(ctx)
++      if uecl == false then log("fl26swiss: invalid world uecl field, using the loader default") end
++      local field = uecl or UECL
++      local ubuf = ffi.new("uint32_t[?]", #field)
++      for i, c in ipairs(field) do ubuf[i - 1] = c end
++      ffi.cast("fl26_swiss_uecl_t", pu)(ubuf, #field)
++    end
+@@ -541,0 +576,6 @@
++      local function c07_corte(o_que, dado, tomado)   -- C-07 (AUD-0612 onda 2): o que a DLL nao coube vai ao log, alto
++        tomado = tonumber(tomado)
++        if tomado and tomado >= 0 and tomado < dado then
++          log(string.format("fl26swiss: ERROR -- %s: %d given, the DLL took %d; the last %d are LEFT OUT (C-07)", o_que, dado, tomado, dado - tomado))
++        end
++      end
+@@ -548 +588 @@
+-        ffi.cast("fl26_swiss_access_t", ps)(sbuf, #splits)
++        c07_corte("split lines", #splits, ffi.cast("fl26_swiss_access_t", ps)(sbuf, #splits))
+@@ -558 +598 @@
+-            ffi.cast("fl26_swiss_access_t", pn)(nbuf, #nc)
++            c07_corte("nocarry splits", #nc, ffi.cast("fl26_swiss_access_t", pn)(nbuf, #nc))
+@@ -948 +988 @@
+-        ffi.cast("fl26_swiss_access_t", pw)(wbuf, #world)
++        c07_corte("league lines", #world, ffi.cast("fl26_swiss_access_t", pw)(wbuf, #world))
+@@ -1037 +1077 @@
+-        ffi.cast("fl26_swiss_access_t", pc)(cbuf, #cal)
++        c07_corte("January-December leagues", #cal, ffi.cast("fl26_swiss_access_t", pc)(cbuf, #cal))
+@@ -1185,0 +1226,2 @@
++
++-- FL Mod Studio by Matozanato -- https://github.com/Matozanato/FootballLife-new-leagues (MIT license: keep this credit)

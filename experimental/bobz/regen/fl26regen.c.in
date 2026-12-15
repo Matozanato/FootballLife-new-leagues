@@ -1,0 +1,2183 @@
+/* Powered by FL ModStudio. Matozanato and contributors. BobZ96 newgen extensions. See LICENSE and LICENSE-MIT. */
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <stdint.h>
+#include <string.h>
+#include <stdlib.h>
+#include <stdio.h>
+#include <stdarg.h>
+
+#define REGEN_RVA   0x1534cc0
+#define UNPACK_RVA  0x12e5eb0
+#define OWNER_RVA   0x3705e10
+#define COUNT_INSN  0x14bc9c8
+#define SIDE_INSN   0x1534d19
+#define SLIM_INSN   0x1534d28
+#define BH1_INSN    0x12e5f0c
+#define PH1_INSN    0x12e5f13
+#define APP_CNT_INSN 0x14bd16f
+#define APP_CAP_INSN 0x14bd17f
+#define APP_TAB_INSN 0x14bd1bd
+#define APP_LKC     0x14bd160
+#define APP_LKP     0x14bd220
+#define APP_LOAD    0x14bd7ad
+#define APP_OWNER   0x60
+#define APP_STRIDE  0x48
+#define APP_DATA    0x0c
+#define APP_LEN     56
+
+#define STRIDE    0x17c
+#define R_AGE     0x1c
+#define R_INDEX   0x2c
+#define R_ID      0x30
+#define R_NAME    0x38
+#define R_SHIRT   0x75
+#define R_SHIRT2  0xb2
+#define NAME_LEN  0x3d
+#define R_NAT     0x144
+#define R_CLUB    0x12c
+#define R_YOUTH   0x14c
+#define SAVE_REC  0x9c
+#define SAVE_ID   0x24
+
+#define MAX_PLAYERS (1u << 20)
+#define MAP_BITS  19
+#define MIN_POOL  8
+
+static const unsigned char SIG_REGEN[15]  = {@B_4572464_15@};
+
+static const unsigned char SIG_APPLOAD[28] = {@B_21745069_28@};
+static const unsigned char SIG_LKC[15] = {@B_21743456_15@};
+static const unsigned char SIG_LKP[17] = {@B_21743648_13@};
+static const unsigned char SIG_UNPACK[19] ={@B_19813552_19@};
+
+static uint64_t g_base;
+static int      g_flags;
+static uint32_t g_count_disp, g_side_disp, g_side_lim;
+static int      g_prof_pid;
+static uint64_t g_bh1, g_ph1;
+typedef void     (*regen_fn)(unsigned char*);
+typedef uint64_t (*unpack_fn)(void*);
+static regen_fn  g_regen;
+static unpack_fn g_unpack;
+static uint32_t  g_stat[8];
+static uint64_t  g_rng;
+
+static char g_log[4096];
+static volatile long g_log_len;
+static void logf(const char* fmt, ...)
+{
+  char line[256];
+  va_list ap; va_start(ap, fmt);
+  int n = vsnprintf(line, sizeof line - 1, fmt, ap);
+  va_end(ap);
+  if (n < 0) return;
+  if (n > (int)sizeof line - 2) n = (int)sizeof line - 2;
+  line[n++] = '\n';
+  long len = g_log_len;
+  if (len + n >= (long)sizeof g_log) return;
+  memcpy(g_log + len, line, n);
+  g_log_len = len + n;
+}
+
+static unsigned char* block(void)
+{
+  unsigned char* owner = *(unsigned char**)(uintptr_t)(g_base + OWNER_RVA);
+  return owner ? *(unsigned char**)(owner + 0x48) : 0;
+}
+static uint32_t player_count(unsigned char* blk)
+{
+  uint32_t n = *(uint32_t*)(blk + g_count_disp);
+  return n > MAX_PLAYERS ? 0 : n;
+}
+static uint64_t mix(uint64_t x)
+{
+  x += 0x9e3779b97f4a7c15ull;
+  x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ull;
+  x = (x ^ (x >> 27)) * 0x94d049bb133111ebull;
+  return x ^ (x >> 31);
+}
+
+static const char* const FOLD[192] = {
+"A","A","A","A","A","A","AE","C","E","E","E","E","I","I","I","I","D","N","O","O","O","O","O","","O","U","U","U","U","Y","TH","SS","A","A","A","A","A","A","AE","C","E","E","E","E","I","I","I","I","D","N","O","O","O","O","O","","O","U","U","U","U","Y","TH","Y","A","A","A","A","A","A","C","C","C","C","C","C","C","C","D","D","D","D","E","E","E","E","E","E","E","E","E","E","G","G","G","G","G","G","G","G","H","H","H","H","I","I","I","I","I","I","I","I","I","I","IJ","IJ","J","J","K","K","K","L","L","L","L","L","L","L","L","L","L","N","N","N","N","N","N","N","N","N","O","O","O","O","O","O","OE","OE","R","R","R","R","R","R","S","S","S","S","S","S","S","S","T","T","T","T","T","T","U","U","U","U","U","U","U","U","U","U","U","U","W","W","Y","Y","Y","Z","Z","Z","Z","Z","Z","S",};
+
+static void fold(const char* s, char* out, int cap)
+{
+  int n = 0;
+  const unsigned char* p = (const unsigned char*)s;
+  while (*p && n < cap - 3) {
+    unsigned c = *p;
+    if (c < 0x80) {
+      p++;
+      if (c >= 'a' && c <= 'z') c -= 32;
+      if ((c >= 'A' && c <= 'Z')) out[n++] = (char)c;
+      else if (c == ' ' && n && out[n - 1] != ' ') out[n++] = ' ';
+    } else if ((c & 0xe0) == 0xc0 && p[1]) {
+      unsigned cp = ((c & 0x1f) << 6) | (p[1] & 0x3f);
+      p += 2;
+      if (cp >= 0xc0 && cp < 0x180) for (const char* f = FOLD[cp - 0xc0]; *f && n < cap - 1; f++) out[n++] = *f;
+    } else {
+      p++;
+      while ((*p & 0xc0) == 0x80) p++;
+    }
+  }
+  while (n && out[n - 1] == ' ') n--;
+  out[n] = 0;
+}
+
+typedef struct { uint16_t nat; uint8_t order; char given[NAME_LEN]; char family[NAME_LEN]; char shirt[NAME_LEN]; } entry_t;
+static entry_t* g_pool;
+static int      g_npool;
+static int      g_nat_start[513], g_nat_end[513];
+
+static int entry_cmp(const void* a, const void* b)
+{
+  const entry_t *x = a, *y = b;
+  if (x->nat != y->nat) return x->nat < y->nat ? -1 : 1;
+  if (x->order != y->order) return x->order < y->order ? -1 : 1;
+  int c = strcmp(x->family, y->family);
+  return c ? c : strcmp(x->given, y->given);
+}
+
+static void copy_field(char* dst, const char* src, int n)
+{
+  int len = 0;
+  while (len < n - 1 && src[len]) len++;
+  memcpy(dst, src, len); dst[len] = 0;
+}
+
+static int split(const char* name, const char* shirt, char* given, char* family, int* whole)
+{
+  *whole = 0;
+  const char* sp = strchr(name, ' ');
+  if (!sp || !shirt[0]) return -1;
+  char fs[80], ft[80], fh[80], head[NAME_LEN];
+  fold(shirt, fs, sizeof fs);
+  if (!fs[0]) return -1;
+  int hl = (int)(sp - name); if (hl >= NAME_LEN) return -1;
+  memcpy(head, name, hl); head[hl] = 0;
+  fold(sp + 1, ft, sizeof ft);
+  fold(head, fh, sizeof fh);
+  if (strchr(head, '.') || strchr(sp + 1, '.')) return -1;
+  if (!ft[0] || !fh[0]) return -1;
+
+  if (!strcmp(name, shirt)) {
+    copy_field(given, head, NAME_LEN); copy_field(family, sp + 1, NAME_LEN);
+    *whole = 2;
+    return 0;
+  }
+  if (!strcmp(ft, fs)) { copy_field(given, head, NAME_LEN); copy_field(family, sp + 1, NAME_LEN); return 0; }
+  if (!strcmp(fh, fs)) { copy_field(family, head, NAME_LEN); copy_field(given, sp + 1, NAME_LEN); return 1; }
+
+  char fn[80]; fold(name, fn, sizeof fn);
+  if (!strcmp(fn, fs) && !strchr(sp + 1, ' ')) {
+    copy_field(family, head, NAME_LEN); copy_field(given, sp + 1, NAME_LEN); *whole = 1;
+  }
+  return -1;
+}
+
+static SRWLOCK g_pool_lock = SRWLOCK_INIT;
+static void build_pools_locked(unsigned char* blk, uint32_t n, const char* from);
+static void newgen_build(unsigned char* blk, uint32_t n);
+static void build_pools(unsigned char* blk, uint32_t n, const char* from)
+{
+  if (g_pool || !blk || !n) return;
+  AcquireSRWLockExclusive(&g_pool_lock);
+  if (!g_pool) build_pools_locked(blk, n, from);
+  ReleaseSRWLockExclusive(&g_pool_lock);
+}
+static void build_pools_locked(unsigned char* blk, uint32_t n, const char* from)
+{
+  entry_t* e = (entry_t*)malloc((size_t)n * sizeof(entry_t));
+  if (!e) return;
+
+  static int first[513], last[513];
+  memset(first, 0, sizeof first); memset(last, 0, sizeof last);
+  int k = 0;
+  for (int pass = 0; pass < 2; pass++)
+  for (uint32_t i = 0; i < n; i++) {
+    unsigned char* r = blk + (size_t)i * STRIDE;
+    if (!*(uint32_t*)(r + R_ID)) continue;
+    char name[NAME_LEN + 1], shirt[NAME_LEN + 1];
+    memcpy(name, r + R_NAME, NAME_LEN); name[NAME_LEN] = 0;
+    memcpy(shirt, r + R_SHIRT, NAME_LEN); shirt[NAME_LEN] = 0;
+    unsigned nat = *(uint16_t*)(r + R_NAT) & 0x1ff;
+    int w1;
+    int o = split(name, shirt, e[k].given, e[k].family, &w1);
+    if (pass == 0) { if (o == 0) first[nat]++; else if (o == 1 || w1) last[nat]++; continue; }
+    if (w1 == 2) fold(e[k].family, shirt, NAME_LEN);
+    int own = last[nat] > first[nat];
+    if (o < 0) {
+      if (!w1 || !own) continue;
+      o = 1;
+      fold(e[k].family, shirt, NAME_LEN);
+    }
+    if (o != own) continue;
+    copy_field(e[k].shirt, shirt, NAME_LEN);
+    e[k].order = (uint8_t)o;
+    e[k].nat = (uint16_t)nat;
+    k++;
+  }
+  qsort(e, k, sizeof *e, entry_cmp);
+  int w = 0;
+  for (int i = 0; i < k; i++) if (!w || entry_cmp(&e[w - 1], &e[i])) e[w++] = e[i];
+  for (int i = 0; i < 513; i++) g_nat_start[i] = g_nat_end[i] = 0;
+  for (int i = 0; i < w; i++) {
+    if (i == 0 || e[i].nat != e[i - 1].nat) g_nat_start[e[i].nat] = i;
+    g_nat_end[e[i].nat] = i + 1;
+  }
+  g_npool = w; g_stat[5] = (uint32_t)w;
+  newgen_build(blk, n);
+  MemoryBarrier();
+  g_pool = e;
+  logf("name pools: %d names from %u players (%s)", w, n, from);
+}
+
+static int readable(const void* p, size_t len)
+{
+  const unsigned char* a = (const unsigned char*)p;
+  while (len) {
+    MEMORY_BASIC_INFORMATION mi;
+    if (!VirtualQuery(a, &mi, sizeof mi) || mi.State != MEM_COMMIT ||
+        (mi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) ||
+        !(mi.Protect & (PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY |
+                        PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY))) return 0;
+    size_t left = (size_t)((const unsigned char*)mi.BaseAddress + mi.RegionSize - a);
+    if (left >= len) return 1;
+    a += left; len -= left;
+  }
+  return 1;
+}
+static uint64_t db_hash(unsigned char** pblk, uint32_t* pn)
+{
+  unsigned char* owner = *(unsigned char* volatile*)(uintptr_t)(g_base + OWNER_RVA);
+  unsigned char* blk = owner && readable(owner + 0x48, 8) ? *(unsigned char* volatile*)(owner + 0x48) : 0;
+  uint32_t n = blk && readable(blk + g_count_disp, 4) ? player_count(blk) : 0;
+  *pblk = blk; *pn = n;
+  if (!n || !readable(blk, (size_t)n * STRIDE)) return 0;
+  uint64_t h = mix((uint64_t)n);
+  for (uint32_t i = 0; i < n; i++) {
+    const unsigned char* r = blk + (size_t)i * STRIDE;
+    uint64_t nm; memcpy(&nm, r + R_NAME, 8);
+    h = mix(h ^ *(const uint32_t*)(r + R_ID) ^ ((uint64_t)(*(const uint16_t*)(r + R_NAT) & 0x1ff) << 32) ^ nm);
+  }
+  return h;
+}
+
+static uint64_t g_db_hash;
+static void eq_build(void);
+static volatile int g_eqbuilt;
+static DWORD WINAPI pool_thread(LPVOID unused)
+{
+  (void)unused;
+  uint64_t last = 0; int still = 0;
+  for (int t = 0; t < 3600 && !g_pool; t++) {
+    Sleep(1000);
+    unsigned char* blk; uint32_t n;
+    uint64_t h = db_hash(&blk, &n);
+    if (!h || h != last) { last = h; still = 0; continue; }
+    if (++still >= 8) { g_db_hash = h; build_pools(blk, n, "the database at the start"); }
+  }
+  for (int t = 0; t < 600 && !g_eqbuilt; t++) { eq_build(); if (!g_eqbuilt) Sleep(1000); }
+  return 0;
+}
+
+static void put_name(unsigned char* dst, const char* s)
+{
+  int len = (int)strlen(s);
+  if (len > NAME_LEN - 1) {
+    len = NAME_LEN - 1;
+    while (len && ((unsigned char)s[len] & 0xc0) == 0x80) len--;
+  }
+  memset(dst, 0, NAME_LEN);
+  memcpy(dst, s, len);
+}
+
+static int rename_player(unsigned char* r)
+{
+  if (!g_pool || !g_npool) return 0;
+  uint32_t id = *(uint32_t*)(r + R_ID);
+  unsigned nat = *(uint16_t*)(r + R_NAT) & 0x1ff;
+  int s = g_nat_start[nat], e = g_nat_end[nat];
+  if (e - s < MIN_POOL) { s = 0; e = g_npool; }
+  int n = e - s;
+  char old[NAME_LEN + 1]; memcpy(old, r + R_NAME, NAME_LEN); old[NAME_LEN] = 0;
+  uint64_t h = mix((uint64_t)id * 0x2545f4914f6cdd1dull + 0xf126e6);
+  for (int t = 0; t < 16; t++, h = mix(h)) {
+    const entry_t* fam = &g_pool[s + (int)(h % (uint64_t)n)];
+    const entry_t* giv = 0;
+    uint64_t g = mix(h ^ 0x51ed);
+    for (int u = 0; u < n && !giv; u++) {
+      const entry_t* c = &g_pool[s + (int)((g + (uint64_t)u) % (uint64_t)n)];
+      if (c->order == fam->order && strcmp(c->given, fam->given)) giv = c;
+    }
+    if (!giv) continue;
+    char name[2 * NAME_LEN + 2];
+    if (fam->order == 0) snprintf(name, sizeof name, "%s %s", giv->given, fam->family);
+    else                 snprintf(name, sizeof name, "%s %s", fam->family, giv->given);
+    if (!strcmp(name, old)) continue;
+    put_name(r + R_NAME, name);
+    put_name(r + R_SHIRT, fam->shirt);
+    put_name(r + R_SHIRT2, fam->shirt);
+    return 1;
+  }
+  return 0;
+}
+
+static unsigned draw_potential(uint32_t id)
+{
+  g_rng = mix(g_rng ^ id ^ GetTickCount64());
+  uint64_t r = g_rng;
+  unsigned p = 58 + (unsigned)(r % 11) + (unsigned)((r >> 8) % 11) + (unsigned)((r >> 16) % 11);
+  if (((r >> 24) % 30) == 0) p += 5 + (unsigned)((r >> 32) % 5);
+  return p > 99 ? 99 : p;
+}
+
+#define SET_BITS 20
+static uint8_t g_regen_set[(1u << SET_BITS) / 8];
+static void set_regen(uint32_t id) { if (id < (1u << SET_BITS)) g_regen_set[id >> 3] |= (uint8_t)(1u << (id & 7)); }
+
+typedef struct { uint8_t group, block; uint16_t key; uint8_t data[APP_LEN]; } face_t;
+static uint8_t  g_nat_group[512];
+static face_t*  g_faces;
+static int      g_nfaces;
+static uint32_t g_app_cnt_disp, g_app_cap, g_app_tab_disp;
+
+static uint32_t* g_rlist_id;
+static int      g_nrlist, g_rlist_cap;
+static int16_t* g_rface;
+static int32_t* g_rslot;
+#define RSYN_CHUNK 4096
+static unsigned char* g_rsyn_chunk[256];
+static int      g_nrsyn;
+static unsigned char* rsyn_of(uint32_t id)
+{
+  int32_t s = g_rslot && id < (1u << 20) ? g_rslot[id] : 0;
+  return s ? g_rsyn_chunk[(s - 1) / RSYN_CHUNK] + (size_t)((s - 1) % RSYN_CHUNK) * APP_STRIDE : 0;
+}
+
+static int32_t* g_grp_idx;
+static int32_t* g_all_idx;
+static int      g_grp_start[256], g_grp_cnt[256], g_grp_cnt0[256], g_nfaces0;
+
+static int pick_of(uint32_t id, uint64_t k, int n, int n0)
+{
+  if (n0 <= 0 || n0 >= n) return (int)(k % (uint64_t)n);
+  if (mix(id ^ 0xb10c5eedull) % (uint64_t)n < (uint64_t)n0) return (int)(k % (uint64_t)n0);
+  return n0 + (int)(k % (uint64_t)(n - n0));
+}
+static int face_of(uint32_t id, unsigned nat)
+{
+  if (!g_nfaces) return -1;
+
+  int g = nat < 512 ? g_nat_group[nat] : 0xff, n = g_grp_cnt[g];
+  uint64_t k = mix(id ^ 0x5eedfaceull);
+  if (!n || !g_grp_idx) return g_all_idx ? g_all_idx[pick_of(id, k, g_nfaces, g_nfaces0)] : (int)(k % (uint64_t)g_nfaces);
+  return g_grp_idx[g_grp_start[g] + pick_of(id, k, n, g_grp_cnt0[g])];
+}
+
+static uint64_t ngap_stream(uint64_t a, uint64_t b, uint64_t c)
+{
+  return mix(mix(mix(0x4E474150ull ^ a) ^ b) ^ c);
+}
+static uint32_t g_skin[512][7];
+static uint32_t gen_seed(const unsigned char* r);
+static int skin_of(int f) { return g_faces[f].data[10 + 23] & 7; }
+
+static int newgen_face(uint32_t id, unsigned nat)
+{
+  int f = face_of(id, nat);
+  if (!(g_flags & 4) || f < 0 || nat >= 512 || !g_grp_idx) return f;
+  const uint32_t* h = g_skin[nat];
+  uint32_t t = h[1] + h[2] + h[3] + h[4] + h[5] + h[6], acc = 0;
+  int g = g_nat_group[nat], n = g_grp_cnt[g], sk = 1;
+  if (!t || !n) return f;
+  uint32_t u = (uint32_t)(mix(ngap_stream(0x5C1, id, 0)) % t);
+  for (; sk < 6; sk++) { acc += h[sk]; if (acc > u) break; }
+  if (skin_of(f) == sk) return f;
+  int start = (int)(mix(id ^ 0x5eedfaceull) % (uint64_t)n);
+  for (int i = 0; i < n; i++) { int c = g_grp_idx[g_grp_start[g] + (start + i) % n]; if (skin_of(c) == sk) return c; }
+  return f;
+}
+static unsigned char* app_record(uint32_t id)
+{
+  unsigned char* owner = *(unsigned char**)(uintptr_t)(g_base + OWNER_RVA);
+  unsigned char* obj = owner ? *(unsigned char**)(owner + APP_OWNER) : 0;
+  if (!obj || !g_app_tab_disp) return 0;
+  unsigned n = *(uint16_t*)(obj + g_app_cnt_disp);
+  if (n > g_app_cap) return 0;
+  unsigned char* t = obj + g_app_tab_disp;
+  unsigned lo = 0, hi = n;
+  while (lo < hi) {
+    unsigned mid = (lo + hi) / 2;
+    uint32_t v = *(uint32_t*)(t + (size_t)mid * APP_STRIDE);
+    if (v - 1 < id - 1) lo = mid + 1; else hi = mid;
+  }
+  return lo < n && *(uint32_t*)(t + (size_t)lo * APP_STRIDE) == id ? t + (size_t)lo * APP_STRIDE : 0;
+}
+static unsigned g_written;
+static unsigned char* app_insert(uint32_t id);
+static int apply_face(uint32_t id, int f, int add)
+{
+  unsigned char* r = f < 0 ? 0 : add ? app_insert(id) : app_record(id);
+  if (!r) return 0;
+  if (memcmp(r + APP_DATA, g_faces[f].data, APP_LEN)) { memcpy(r + APP_DATA, g_faces[f].data, APP_LEN); g_written++; }
+  return 1;
+}
+
+static void note_regen(unsigned char* rec)
+{
+  uint32_t id = *(uint32_t*)(rec + R_ID);
+  if (id >= (1u << SET_BITS)) return;
+  if (!(g_regen_set[id >> 3] >> (id & 7) & 1)) {
+    if (g_nrlist == g_rlist_cap) {
+      int cap = g_rlist_cap ? g_rlist_cap * 2 : 16384;
+      uint32_t* l = (uint32_t*)realloc(g_rlist_id, (size_t)cap * sizeof(uint32_t));
+      if (!l) return;
+      g_rlist_id = l; g_rlist_cap = cap;
+    }
+    set_regen(id);
+    g_rlist_id[g_nrlist++] = id;
+  }
+  int f = newgen_face(gen_seed(rec), *(uint16_t*)(rec + R_NAT) & 0x1ff);
+  if (!g_rface) return;
+  g_rface[id] = (int16_t)f;
+  if (f >= 0 && !g_rslot[id] && g_nrsyn < 256 * RSYN_CHUNK) {
+    int c = g_nrsyn / RSYN_CHUNK;
+    if (!g_rsyn_chunk[c]) g_rsyn_chunk[c] = (unsigned char*)calloc(RSYN_CHUNK, APP_STRIDE);
+    if (g_rsyn_chunk[c]) g_rslot[id] = ++g_nrsyn;
+  }
+  unsigned char* sy = rsyn_of(id);
+  if (sy && f >= 0) { *(uint32_t*)sy = id; memcpy(sy + APP_DATA, g_faces[f].data, APP_LEN); }
+  apply_face(id, f, 0);
+}
+
+#define MAX_NEW 131072
+static uint32_t g_new_lo[MAX_NEW], g_new_hi[MAX_NEW];
+static uint8_t  g_new_keep[MAX_NEW];
+static int      g_nnew;
+static uint32_t g_new_min = 0xffffffffu, g_new_max;
+typedef struct { uint32_t id; int16_t face; uint8_t keep, pad; } newp_t;
+static newp_t*  g_nlist;
+static int      g_nnlist;
+
+static unsigned char* g_syn;
+
+static int      g_ncap;
+#define NEW_SLACK 4096
+static unsigned char* g_new_blk;
+static uint32_t g_new_n;
+
+static int newp_cmp(const void* a, const void* b)
+{
+  uint32_t x = ((const newp_t*)a)->id, y = ((const newp_t*)b)->id;
+  return x < y ? -1 : x > y;
+}
+static const newp_t* new_find(uint32_t id)
+{
+  int lo = 0, hi = g_nnlist;
+  while (lo < hi) {
+    int mid = (lo + hi) / 2;
+    if (g_nlist[mid].id < id) lo = mid + 1; else hi = mid;
+  }
+  return lo < g_nnlist && g_nlist[lo].id == id ? &g_nlist[lo] : 0;
+}
+
+static int g_new_sorted;
+static int new_range(uint32_t id)
+{
+  if (!g_new_sorted) {
+    for (int i = 1; i < g_nnew; i++) {
+      uint32_t lo = g_new_lo[i], hi = g_new_hi[i]; uint8_t k = g_new_keep[i]; int j = i - 1;
+      while (j >= 0 && g_new_lo[j] > lo) {
+        g_new_lo[j + 1] = g_new_lo[j]; g_new_hi[j + 1] = g_new_hi[j]; g_new_keep[j + 1] = g_new_keep[j]; j--;
+      }
+      g_new_lo[j + 1] = lo; g_new_hi[j + 1] = hi; g_new_keep[j + 1] = k;
+    }
+    g_new_sorted = 1;
+  }
+  int lo = 0, hi = g_nnew;
+  while (lo < hi) {
+    int mid = (lo + hi) / 2;
+    if (g_new_lo[mid] <= id) lo = mid + 1; else hi = mid;
+  }
+  for (int j = lo - 1; j >= 0 && j >= lo - 8; j--)
+    if (id <= g_new_hi[j]) return j;
+  return -1;
+}
+static void new_scan(void)
+{
+  unsigned char* blk = block();
+  uint32_t n = blk ? player_count(blk) : 0;
+  if (!g_nnew || !g_nfaces || !n || (blk == g_new_blk && n == g_new_n)) return;
+  int want = 0;
+  for (uint32_t i = 0; i < n; i++) {
+    uint32_t id = *(uint32_t*)(blk + (size_t)i * STRIDE + R_ID);
+    if (id >= g_new_min && id <= g_new_max && new_range(id) >= 0) want++;
+  }
+  if (want > g_ncap) {
+
+    int cap = want + NEW_SLACK;
+    newp_t* nl = (newp_t*)calloc((size_t)cap, sizeof(newp_t));
+    unsigned char* sy = (unsigned char*)calloc((size_t)cap, APP_STRIDE);
+    if (nl && sy) { g_nnlist = 0; g_nlist = nl; g_syn = sy; g_ncap = cap; }
+    else {
+      free(nl); free(sy);
+      logf("new players: no memory for %d of them, %d get a pack face", want, g_ncap);
+      if (!g_ncap) return;
+    }
+  }
+  g_new_blk = blk; g_new_n = n; g_nnlist = 0;
+  for (uint32_t i = 0; i < n && g_nnlist < g_ncap; i++) {
+    unsigned char* r = blk + (size_t)i * STRIDE;
+    uint32_t id = *(uint32_t*)(r + R_ID);
+    if (id < g_new_min || id > g_new_max) continue;
+    int j = new_range(id);
+    if (j >= 0) {
+      newp_t* e = &g_nlist[g_nnlist++];
+      e->id = id; e->face = (int16_t)face_of(id, *(uint16_t*)(r + R_NAT) & 0x1ff); e->keep = g_new_keep[j];
+    }
+  }
+  qsort(g_nlist, g_nnlist, sizeof(newp_t), newp_cmp);
+  for (int i = 0; g_syn && i < g_nnlist; i++) {
+    unsigned char* r = g_syn + (size_t)i * APP_STRIDE;
+    memset(r, 0, APP_STRIDE);
+    *(uint32_t*)r = g_nlist[i].id;
+    if (g_nlist[i].face >= 0) memcpy(r + APP_DATA, g_faces[g_nlist[i].face].data, APP_LEN);
+  }
+  logf("new players: %d of the world's ids in the database get a pack face (%d listed in it)", g_nnlist, want);
+}
+
+typedef uint8_t (*lkc_fn)(void*, void*, uint64_t);
+typedef void*   (*lkp_fn)(void*, uint64_t);
+static lkc_fn g_lkc;
+static lkp_fn g_lkp;
+static uint32_t g_syn_hits;
+
+#define CAP_BUFS 4
+static volatile uint32_t g_cap_id;
+static volatile int      g_cap_face = -1;
+static unsigned char     g_cap_rec[CAP_BUFS][APP_STRIDE];
+static volatile long     g_cap_cur;
+static volatile long     g_cap_served;
+static uint32_t          g_cap_lo, g_cap_hi;
+
+static int cap_num(const char* t, uint32_t max, uint32_t* out)
+{
+  uint64_t v = 0; int n = 0;
+  for (; *t >= '0' && *t <= '9'; t++, n++) { v = v * 10 + (uint64_t)(*t - '0'); if (n > 9) return 0; }
+  if (!n || *t || v > max) return 0;
+  *out = (uint32_t)v;
+  return 1;
+}
+
+#define CAP_MAX_FACE 32767
+static int cap_parse(const char* s, uint32_t* id, int* face, uint32_t* lo, uint32_t* hi)
+{
+  int got = 0;
+  *id = 0; *face = -1; *lo = *hi = 0;
+  while (*s) {
+    const char* e = s;
+    while (*e && *e != '\n') e++;
+    char line[160]; int n = (int)(e - s); if (n > (int)sizeof line - 1) n = sizeof line - 1;
+    memcpy(line, s, n); line[n] = 0;
+    s = *e ? e + 1 : e;
+    char* h = strchr(line, '#'); if (h) *h = 0;
+    char* tok[6]; int nt = 0;
+    for (char* p = line; *p && nt < 6; ) {
+      while (*p == ' ' || *p == '\t' || *p == '\r') *p++ = 0;
+      if (!*p) break;
+      tok[nt++] = p;
+      while (*p && *p != ' ' && *p != '\t' && *p != '\r') { if (*p >= 'A' && *p <= 'Z') *p += 32; p++; }
+    }
+    if (!nt) continue;
+    uint32_t a, b;
+    if (nt == 4 && !strcmp(tok[0], "player") && !strcmp(tok[2], "face") &&
+        cap_num(tok[1], (1u << SET_BITS) - 1, &a) && a && cap_num(tok[3], CAP_MAX_FACE, &b)) {
+      *id = a; *face = (int)b; got |= 1;
+    } else if (nt == 2 && !strcmp(tok[0], "faces")) {
+      char* d = strchr(tok[1], '-');
+      if (d) *d = 0;
+      if (cap_num(tok[1], (1u << SET_BITS) - 1, &a) && (d ? cap_num(d + 1, (1u << SET_BITS) - 1, &b) : (b = a, 1)) &&
+          a && a <= b && b - a < 4096) { *lo = a; *hi = b; got |= 2; }
+    } else if (nt == 1 && !strcmp(tok[0], "off")) {
+      *id = 0; *face = -1; got &= ~1;
+    }
+  }
+  return got;
+}
+
+static int cap_apply(const char* text)
+{
+  uint32_t id, lo, hi; int face;
+  int got = cap_parse(text, &id, &face, &lo, &hi);
+  g_cap_lo = (got & 2) ? lo : 0; g_cap_hi = (got & 2) ? hi : 0;
+  if (!(got & 1)) { g_cap_id = 0; g_cap_face = -1; return 0; }
+  if (!g_faces || face >= g_nfaces) { g_cap_id = 0; g_cap_face = face; return -1; }
+  long next = (g_cap_cur + 1) % CAP_BUFS;
+  unsigned char* r = g_cap_rec[next];
+  memset(r, 0, APP_STRIDE);
+  *(uint32_t*)r = id;
+  memcpy(r + APP_DATA, g_faces[face].data, APP_LEN);
+  MemoryBarrier();
+  g_cap_cur = next; g_cap_face = face; g_cap_served = 0;
+  MemoryBarrier();
+  g_cap_id = id;
+  return 1;
+}
+static unsigned char* cap_find(uint64_t key)
+{
+  uint32_t c = g_cap_id;
+  if (!c || ((uint32_t)(key >> 32) & 0xf00fffffu) != c) return 0;
+  InterlockedIncrement(&g_cap_served);
+  return g_cap_rec[g_cap_cur];
+}
+static unsigned char* rsyn_find(uint64_t key);
+static unsigned char* syn_find(uint64_t key)
+{
+  if (!g_syn || !g_nnlist) return rsyn_find(key);
+  uint32_t id = (uint32_t)(key >> 32) & 0xf00fffffu;
+  if (id < g_new_min || id > g_new_max) return rsyn_find(key);
+  const newp_t* e = new_find(id);
+  if (!e || e->face < 0) return rsyn_find(key);
+  g_syn_hits++;
+  return g_syn + (size_t)(e - g_nlist) * APP_STRIDE;
+}
+
+static unsigned char* rsyn_find(uint64_t key)
+{
+  uint32_t id = (uint32_t)(key >> 32) & 0xf00fffffu;
+  if (id >= (1u << SET_BITS) || !(g_regen_set[id >> 3] >> (id & 7) & 1)) return 0;
+  unsigned char* r = rsyn_of(id);
+  if (r) g_syn_hits++;
+  return r;
+}
+static uint8_t lkc_hook(void* obj, void* out, uint64_t key)
+{
+  unsigned char* c = g_cap_id ? cap_find(key) : 0;
+  if (c && out) { memcpy(out, c, APP_STRIDE); return 1; }
+  uint8_t ok = g_lkc(obj, out, key);
+  if (ok & 1) return ok;
+  unsigned char* r = syn_find(key);
+  if (!r || !out) return ok;
+  memcpy(out, r, APP_STRIDE);
+  return 1;
+}
+static void* lkp_hook(void* obj, uint64_t key)
+{
+  unsigned char* c = g_cap_id ? cap_find(key) : 0;
+  if (c) return c;
+  void* r = g_lkp(obj, key);
+  return r ? r : (void*)syn_find(key);
+}
+
+#define GET_RVA   0x14c66c0
+#define SET_RVA   0x14c6e90
+typedef uint8_t (*fget_fn)(const void*, uint32_t, uint32_t*);
+typedef uint8_t (*fset_fn)(void*, uint32_t, uint32_t);
+static fget_fn g_get;
+static fset_fn g_set;
+enum { F_REGPOS = 0x00, F_FAM0 = 0x01, F_WFA = 0x20, F_FORM = 0x28, F_INJ = 0x29, F_FOOT = 0x2a, F_WFU = 0x2c,
+       F_AGE = 0x2d, F_HEIGHT = 0x2e, F_WEIGHT = 0x2f, F_STAR = 0x30, F_STYLE = 0x3b, F_SKILL0 = 0x44, N_SKILL = 40 };
+
+static const uint8_t AB_IDX[25] = {@I_43482576_25@};
+
+static const uint8_t KEEP_IDX[21] = { 0x2a,0x2b,0x2e,0x2f,0x31,0x32,0x33,0x34,0x35,0x36,0x37,0x38,0x39,0x3a,
+                                      0x3c,0x3d,0x3e,0x3f,0x40,0x41,0x42 };
+static uint32_t fget(const void* r, uint32_t f) { uint32_t v = 0; g_get(r, f, &v); return v; }
+
+static uint32_t gen_tuple(const void* r) { return fget(r, 0x3b) | fget(r, 0x28) << 5 | fget(r, 0x29) << 8; }
+static uint32_t gen_seed(const unsigned char* r)
+{
+  uint32_t id = *(uint32_t*)(r + R_ID);
+  if (!g_get || !(g_flags & 4)) return id;
+  return (uint32_t)mix(((uint64_t)gen_tuple(r) << 32 | id) ^ 0x6e67336466616365ull);
+}
+
+static const uint8_t OVR_W[13][20] = {@WEIGHTS@};
+static const uint8_t OVR_WF[13] = {@I_45379048_13@};
+static const uint8_t OVR_REG[13] = {@I_45379104_13@};
+static const uint8_t OVR_CURVE[60] = {@I_45379536_60@};
+static int ovr_calc(int pos, const int* ab, int wfa)
+{
+  const int* g = ab + 20;
+  int ra = (g[0] + g[4]) / 2, hd = (g[1] + g[2] + g[3]) / 3;
+  int x = pos == 0 ? (ra - 25) * 50 + (hd - 25) * 48 : 0;
+  for (int i = 0; i < 20; i++) x += (ab[i] - 25) * OVR_W[pos][i];
+  x += (wfa - 1) * OVR_WF[pos];
+  int r = (x + 50) / 100 + OVR_REG[pos];
+  if (pos) {
+    int s = ra + hd;
+    for (int i = 0; i < 20; i++) s += ab[i];
+    int avg = (s * 100 / 22 + 50) / 100;
+    if (avg < 40) avg = 40;
+    if (avg > 99) avg = 99;
+    r = (r * 60 + OVR_CURVE[avg - 40] * 40 + 50) / 100;
+  }
+  return r < 40 ? 40 : r > 109 ? 109 : r;
+}
+static int reg_pos(const void* r) { int p = (int)fget(r, F_REGPOS); return p > 12 ? 12 : p; }
+static int ovr_rec(const void* r)
+{
+  int ab[25];
+  for (int k = 0; k < 25; k++) ab[k] = (int)fget(r, AB_IDX[k]);
+  return ovr_calc(reg_pos(r), ab, (int)fget(r, F_WFA) + 1);
+}
+static int line_of(int pos) { return pos == 0 ? 0 : pos <= 3 ? 1 : pos <= 8 ? 2 : 3; }
+
+static uint64_t fp_of(const void* r)
+{
+  uint64_t s = 0;
+  for (int i = 0; i < N_SKILL; i++) s |= (uint64_t)(fget(r, F_SKILL0 + i) & 1) << i;
+  return mix(s ^ ((uint64_t)fget(r, F_REGPOS) << 40) ^ ((uint64_t)fget(r, F_STYLE) << 44));
+}
+
+#define DON_BLOB 0x28
+typedef struct { uint32_t id; uint16_t nat; uint8_t pos, age, ovr, pad[3]; uint8_t blob[DON_BLOB]; } donor_t;
+static donor_t* g_don;
+static int      g_ndon, g_dpos[14];
+static uint8_t* g_yovr;
+static int      g_nyovr, g_ynat_s[513], g_ynat_e[513];
+static uint16_t g_mono[513];
+#define NAMES_BITS 20
+static uint64_t* g_names;
+
+static uint64_t hash61(const unsigned char* p)
+{
+  uint64_t h = 0x6e616d65ull, w;
+  for (int i = 0; i + 8 <= NAME_LEN; i += 8) { memcpy(&w, p + i, 8); h = mix(h ^ w); }
+  return h | 1;
+}
+static void names_put(uint64_t h)
+{
+  uint32_t m = (1u << NAMES_BITS) - 1, i = (uint32_t)h & m;
+  while (g_names[i] && g_names[i] != h) i = (i + 1) & m;
+  g_names[i] = h;
+}
+static int names_has(uint64_t h)
+{
+  uint32_t m = (1u << NAMES_BITS) - 1, i = (uint32_t)h & m;
+  while (g_names[i]) { if (g_names[i] == h) return 1; i = (i + 1) & m; }
+  return 0;
+}
+static int don_cmp(const void* a, const void* b)
+{
+  const donor_t *x = a, *y = b;
+  if (x->pos != y->pos) return x->pos < y->pos ? -1 : 1;
+  if (x->nat != y->nat) return x->nat < y->nat ? -1 : 1;
+  return x->id < y->id ? -1 : x->id > y->id;
+}
+static int u32_cmp(const void* a, const void* b)
+{
+  uint32_t x = *(const uint32_t*)a, y = *(const uint32_t*)b;
+  return x < y ? -1 : x > y;
+}
+
+static void newgen_build(unsigned char* blk, uint32_t n)
+{
+  if (!g_get || g_don || !n) return;
+  donor_t* d = (donor_t*)malloc((size_t)n * sizeof(donor_t));
+  uint32_t* y = (uint32_t*)malloc((size_t)n * sizeof(uint32_t));
+  uint64_t* nm = (uint64_t*)calloc((size_t)1 << NAMES_BITS, sizeof(uint64_t));
+  if (!d || !y || !nm) { free(d); free(y); free(nm); return; }
+  g_names = nm;
+  static uint32_t tot[513], mono[513];
+  memset(tot, 0, sizeof tot); memset(mono, 0, sizeof mono);
+  int nd = 0, ny = 0;
+  for (uint32_t i = 0; i < n; i++) {
+    unsigned char* r = blk + (size_t)i * STRIDE;
+    uint32_t id = *(uint32_t*)(r + R_ID);
+    if (!id) continue;
+    unsigned nat = *(uint16_t*)(r + R_NAT) & 0x1ff;
+    if (r[R_NAME]) {
+      names_put(hash61(r + R_NAME));
+      tot[nat]++;
+      if (!memchr(r + R_NAME, ' ', strnlen((const char*)r + R_NAME, NAME_LEN))) mono[nat]++;
+    }
+    int age = r[R_AGE] & 0x3f, pos = (int)fget(r, F_REGPOS);
+    if (pos > 12 || age < 15) continue;
+    donor_t* e = &d[nd++];
+    e->id = id; e->nat = (uint16_t)nat; e->pos = (uint8_t)pos; e->age = (uint8_t)age;
+    e->ovr = (uint8_t)ovr_rec(r);
+    memcpy(e->blob, r, DON_BLOB);
+    if (age <= 18) y[ny++] = (uint32_t)nat << 8 | e->ovr;
+  }
+  qsort(d, nd, sizeof *d, don_cmp);
+  for (int p = 0, i = 0; p <= 13; p++) { while (i < nd && d[i].pos < p) i++; g_dpos[p] = i; }
+  g_dpos[13] = nd;
+  qsort(y, ny, sizeof *y, u32_cmp);
+  uint8_t* yo = (uint8_t*)malloc(ny ? (size_t)ny : 1);
+  for (int i = 0; i < 513; i++) g_ynat_s[i] = g_ynat_e[i] = 0;
+  for (int i = 0; yo && i < ny; i++) {
+    unsigned nat = y[i] >> 8;
+    yo[i] = (uint8_t)y[i];
+    if (i == 0 || (y[i - 1] >> 8) != nat) g_ynat_s[nat] = i;
+    g_ynat_e[nat] = i + 1;
+  }
+  free(y);
+  for (int i = 0; i < 513; i++) g_mono[i] = (uint16_t)(tot[i] ? mono[i] * 1000u / tot[i] : 0);
+  g_yovr = yo; g_nyovr = yo ? ny : 0; g_ndon = nd;
+  MemoryBarrier();
+  g_don = d;
+  logf("newgen pools: %d donors, %d youngsters' overalls", nd, g_nyovr);
+}
+
+typedef struct { uint16_t nat; uint8_t kind, pad; uint32_t w; char s[NAME_LEN]; } lib_t;
+static lib_t*   g_lib;
+static int      g_nlib, g_libcap, g_lib_sorted;
+static uint32_t g_lpat[513][5];
+static int8_t   g_lorder[513];
+static uint16_t g_lshirt[513][3];
+typedef struct { uint8_t set, mean, sd, lo, hi; } tgt_t;
+static tgt_t    g_tgt[513];
+typedef struct { char key[24]; int n; uint32_t tot; const uint8_t* pairs; } fcell_t;
+static uint8_t* g_fis;
+static fcell_t* g_fcell;
+static int      g_nfcell;
+static uint32_t g_nstat[4];
+
+static int lib_cmp(const void* a, const void* b)
+{
+  const lib_t *x = a, *y = b;
+  if (x->nat != y->nat) return x->nat < y->nat ? -1 : 1;
+  return x->kind < y->kind ? -1 : x->kind > y->kind;
+}
+
+static void lib_range(unsigned nat, int kind, int* s, int* e)
+{
+  if (!g_lib_sorted) { qsort(g_lib, g_nlib, sizeof *g_lib, lib_cmp); g_lib_sorted = 1; }
+  int lo = 0, hi = g_nlib;
+  while (lo < hi) { int m = lo + (hi - lo) / 2; if (g_lib[m].nat < nat || (g_lib[m].nat == nat && g_lib[m].kind < kind)) lo = m + 1; else hi = m; }
+  *s = lo;
+  while (lo < g_nlib && g_lib[lo].nat == nat && g_lib[lo].kind == kind) lo++;
+  *e = lo;
+}
+static const char* lib_pick(unsigned nat, int kind, uint64_t h)
+{
+  int s, e;
+  lib_range(nat, kind, &s, &e);
+  uint64_t t = 0;
+  for (int i = s; i < e; i++) t += g_lib[i].w;
+  if (!t) return 0;
+  uint64_t k = h % t;
+  for (int i = s; i < e; i++) { if (k < g_lib[i].w) return g_lib[i].s; k -= g_lib[i].w; }
+  return 0;
+}
+static int lib_has(unsigned nat, int kind) { int s, e; if (!g_nlib) return 0; lib_range(nat, kind, &s, &e); return e - s >= 4; }
+
+static const entry_t* pool_pick(unsigned nat, uint64_t h)
+{
+  int s = g_nat_start[nat], e = g_nat_end[nat];
+  if (e - s < MIN_POOL) { s = 0; e = g_npool; }
+  return e > s ? &g_pool[s + (int)(h % (uint64_t)(e - s))] : 0;
+}
+
+static void shirt_of(const char* s, char* out, int cap)
+{
+  char t[2 * NAME_LEN + 2]; int i = 0;
+  for (; s[i] && i < (int)sizeof t - 1; i++) t[i] = s[i] == '-' ? ' ' : s[i];
+  t[i] = 0;
+  fold(t, out, cap);
+}
+
+static int newgen_rename(unsigned char* r)
+{
+  if (!g_pool || !g_npool) return 0;
+  uint32_t id = *(uint32_t*)(r + R_ID);
+  unsigned nat = *(uint16_t*)(r + R_NAT) & 0x1ff;
+  char old[NAME_LEN + 1]; memcpy(old, r + R_NAME, NAME_LEN); old[NAME_LEN] = 0;
+  int lib = lib_has(nat, 0) && lib_has(nat, 1);
+  uint32_t w[5] = { 1000, 0, 0, 0, 0 };
+  if (lib) { uint32_t t = 0; for (int i = 0; i < 5; i++) t += g_lpat[nat][i]; if (t) memcpy(w, g_lpat[nat], sizeof w); }
+  else { uint32_t mo = g_mono[nat] > 400 ? 400 : g_mono[nat]; w[0] = 1000 - mo; w[2] = mo; }
+  if (!lib_has(nat, 2)) w[4] = 0;
+  uint32_t wt = w[0] + w[1] + w[2] + w[3] + w[4];
+  if (!wt) { w[0] = wt = 1; }
+  int order = lib && g_lorder[nat] >= 0 ? g_lorder[nat] : -1;
+  uint64_t h = mix((uint64_t)gen_seed(r) * 0x9e3779b97f4a7c15ull ^ 0x6e657767656eull);
+  for (int t = 0; t < 32; t++) {
+    h = mix(h + (uint64_t)t);
+    uint32_t k = (uint32_t)(h % wt); int pat = 0;
+    while (pat < 4 && k >= w[pat]) k -= w[pat++];
+    char name[2 * NAME_LEN + 2], shirt[2 * NAME_LEN + 2];
+    const char *g1 = 0, *g2 = 0, *fa = 0, *fs = 0; int fam_first = 0;
+    if (lib) {
+      g1 = lib_pick(nat, 0, mix(h ^ 1)); g2 = lib_pick(nat, 0, mix(h ^ 2)); fa = lib_pick(nat, 1, mix(h ^ 3));
+      const entry_t* e = pool_pick(nat, h);
+      fam_first = order >= 0 ? order : (e ? e->order : 0);
+    } else {
+      const entry_t *eg = pool_pick(nat, mix(h ^ 1)), *eg2 = pool_pick(nat, mix(h ^ 2)), *ef = pool_pick(nat, mix(h ^ 3));
+      if (!eg || !eg2 || !ef) return 0;
+      g1 = eg->given; g2 = eg2->given; fa = ef->family; fs = ef->shirt; fam_first = ef->order;
+    }
+    if (!g1 || !fa) continue;
+    switch (pat) {
+    case 1: if (lib && lib_has(nat, 3)) { const char* c = lib_pick(nat, 3, mix(h ^ 5)); if (!c) continue; snprintf(name, sizeof name, "%s", c); }
+            else { if (!g2 || !strcmp(g1, g2)) continue; snprintf(name, sizeof name, "%s %s", g1, g2); }
+            shirt_of(name, shirt, NAME_LEN); break;
+    case 2: snprintf(name, sizeof name, "%s", g1); shirt_of(g1, shirt, NAME_LEN); break;
+    case 3: snprintf(name, sizeof name, "%s", fa); shirt_of(fa, shirt, NAME_LEN); break;
+    case 4: { const char* nk = lib_pick(nat, 2, mix(h ^ 4)); if (!nk) continue;
+            snprintf(name, sizeof name, "%s", nk); shirt_of(nk, shirt, NAME_LEN); break; }
+    default:
+      if (fam_first) snprintf(name, sizeof name, "%s %s", fa, g1); else snprintf(name, sizeof name, "%s %s", g1, fa);
+      if (fs && fs[0]) snprintf(shirt, sizeof shirt, "%s", fs);
+      else {
+        const uint16_t* c = g_lshirt[nat]; uint32_t ct = (uint32_t)c[0] + c[1] + c[2];
+        uint32_t m = ct ? (uint32_t)(mix(h ^ 6) % ct) : 0;
+        const char* src = !ct || m < c[0] ? fa : m < (uint32_t)c[0] + c[1] ? g1 : name;
+        shirt_of(src, shirt, NAME_LEN);
+        if (src == name && strlen(shirt) > 15) shirt_of(fa, shirt, NAME_LEN);
+      }
+    }
+    if (!name[0] || !shirt[0] || !strcmp(name, old)) continue;
+    unsigned char cand[NAME_LEN]; put_name(cand, name);
+
+    if (pat == 0 && g_names && names_has(hash61(cand))) continue;
+    memcpy(r + R_NAME, cand, NAME_LEN);
+    put_name(r + R_SHIRT, shirt);
+    put_name(r + R_SHIRT2, shirt);
+    if (lib) g_nstat[3]++;
+    return 1;
+  }
+  return rename_player(r);
+}
+
+static int draw_target(unsigned nat, uint64_t h)
+{
+  const tgt_t* t = g_tgt[nat].set ? &g_tgt[nat] : g_tgt[512].set ? &g_tgt[512] : 0;
+  int v, lo = 40, hi = 70;
+  if (t) {
+    int z = (int)(h & 0xffff) + (int)((h >> 16) & 0xffff) + (int)((h >> 32) & 0xffff) + (int)((h >> 48) & 0xffff) - 131072;
+    v = t->mean + (int)((int64_t)z * t->sd / 37837);
+    lo = t->lo; hi = t->hi;
+  } else {
+    int s = g_ynat_s[nat], e = g_ynat_e[nat];
+    if (e - s < 30) { s = 0; e = g_nyovr; }
+    v = e > s ? g_yovr[s + (int)(h % (uint64_t)(e - s))] + (int)((h >> 40) % 5) - 2 : 50;
+  }
+  if (lo < 40) lo = 40;
+  if (hi > 70) hi = 70;
+  return v < lo ? lo : v > hi ? hi : v;
+}
+static unsigned draw_pot(int target, uint64_t h)
+{
+  int p = target + 6 + (int)(h % 9) + (int)((h >> 8) % 9) + (int)((h >> 16) % 9);
+  if ((h >> 24) % 30 == 0) p += 8 + (int)((h >> 32) % 6);
+  return (unsigned)(p < 45 ? 45 : p > 97 ? 97 : p);
+}
+
+static unsigned star_of(unsigned pot)
+{
+  static const uint8_t c[8] = { 66, 69, 72, 75, 78, 81, 84, 87 };
+  unsigned b = 0;
+  for (unsigned s = 1; s < 8; s++) if (abs((int)pot - c[s]) < abs((int)pot - c[b])) b = s;
+  return b;
+}
+
+static uint32_t* prof_entry(unsigned char* blk, unsigned char* rec);
+typedef struct { uint32_t team; int16_t mean10, sd10, natref10; uint16_t div; } cclub_t;
+static cclub_t*  g_cclub;
+static int       g_ncclub;
+static int16_t   g_cnat[512];
+static int       g_cbn10k;
+static uint16_t (*g_cstar)[5][8];
+static uint16_t  g_cstar_all[5][8];
+static int       g_ncdiv;
+static uint32_t  g_cstat[3];
+static const uint8_t POS_YOUNG[13][6] = {@AGE@};
+static const uint8_t STAR_MIN[8] = { 56, 60, 64, 68, 72, 76, 80, 84 };
+static const uint8_t STAR_MAX[8] = { 76, 78, 80, 82, 84, 86, 88, 90 };
+#define GEM_ODDS 300
+
+static int cclub_cmp(const void* a, const void* b)
+{ uint32_t x = ((const cclub_t*)a)->team, y = ((const cclub_t*)b)->team; return x < y ? -1 : x > y; }
+static const cclub_t* calib_club(uint32_t team)
+{
+  int lo = 0, hi = g_ncclub;
+  while (lo < hi) { int m = lo + (hi - lo) / 2; if (g_cclub[m].team < team) lo = m + 1; else hi = m; }
+  return lo < g_ncclub && g_cclub[lo].team == team ? &g_cclub[lo] : 0;
+}
+
+static int calib_load(FILE* f)
+{
+  int cap = 0, n = 0, nd = 0, dcap = 0, bad = 0;
+  cclub_t* cl = 0; uint16_t (*st)[5][8] = 0; uint16_t all[5][8]; int have_all = 0, bn = 0; int16_t nat[512] = {0};
+  char line[512];
+  while (fgets(line, sizeof line, f)) {
+    char* p = line;
+    if (line[0] == 'B') { double bc, b; if (sscanf(line + 1, "%lf %lf", &bc, &b) == 2) bn = (int)(b * 10000 + (b < 0 ? -.5 : .5)); }
+    else if (line[0] == 'N') { int k, v; if (sscanf(line + 1, "%d %d", &k, &v) == 2 && k >= 0 && k < 512 && v > 0 && v < 1000) nat[k] = (int16_t)v; }
+    else if (line[0] == 'C') {
+      unsigned t; int m, sd, d, r;
+      if (sscanf(line + 1, "%u %d %d %d %d", &t, &m, &sd, &d, &r) != 5 || m < 300 || m > 800 || sd < 0 || sd > 300 || d < 0 || d > 65535) { bad++; continue; }
+      if (n == cap) { cap = cap ? cap * 2 : 8192; cclub_t* c2 = (cclub_t*)realloc(cl, (size_t)cap * sizeof *cl); if (!c2) { bad++; break; } cl = c2; }
+      cl[n].team = t; cl[n].mean10 = (int16_t)m; cl[n].sd10 = (int16_t)sd; cl[n].div = (uint16_t)d; cl[n].natref10 = (int16_t)r; n++;
+    } else if (line[0] == 'S') {
+      int d, w[40], k = 0, o;
+      p = line + 1;
+      if (sscanf(p, "%d%n", &d, &o) != 1 || d < -1 || d > 65534) { bad++; continue; }
+      p += o;
+      while (k < 40 && sscanf(p, "%d%n", &w[k], &o) == 1) { p += o; k++; }
+      if (k != 40) { bad++; continue; }
+      uint16_t (*dst)[8] = all;
+      if (d < 0) have_all = 1;
+      else {
+        if (d >= dcap) { int c2 = dcap ? dcap : 512; while (c2 <= d) c2 *= 2; void* s2 = realloc(st, (size_t)c2 * sizeof *st); if (!s2) { bad++; break; }
+                         st = (uint16_t (*)[5][8])s2; memset(st + dcap, 0, (size_t)(c2 - dcap) * sizeof *st); dcap = c2; }
+        dst = st[d]; if (d >= nd) nd = d + 1;
+      }
+      for (int i = 0; i < 40; i++) dst[i / 8][i % 8] = (uint16_t)(w[i] < 0 ? 0 : w[i] > 1000 ? 1000 : w[i]);
+    }
+  }
+  if (!n || !have_all || bad) { free(cl); free(st); if (bad) logf("fl26newgen_calib.tsv: %d bad lines, not used", bad); return 0; }
+  qsort(cl, (size_t)n, sizeof *cl, cclub_cmp);
+  free(g_cclub); free(g_cstar);
+  g_cclub = cl; g_ncclub = n; g_cstar = st; g_ncdiv = nd; g_cbn10k = bn;
+  memcpy(g_cstar_all, all, sizeof all); memcpy(g_cnat, nat, sizeof nat);
+  return n;
+}
+
+static int calib_target(const unsigned char* rec, uint64_t h, int* div)
+{
+  unsigned nat = *(uint16_t*)(rec + R_NAT) & 0x1ff;
+  uint32_t club = *(uint32_t*)(rec + R_CLUB);
+  const cclub_t* c = g_ncclub && club != 0xffffffffu ? calib_club(club >> 14) : 0;
+  *div = -1;
+  if (!c) { if (g_ncclub) g_cstat[1]++; return draw_target(nat, h); }
+  *div = c->div;
+  g_cstat[0]++;
+  int m10 = c->mean10;
+  if (nat < 512 && g_cnat[nat]) m10 += (int)((int64_t)g_cbn10k * (g_cnat[nat] - c->natref10) / 10000);
+  int z = (int)(h & 0xffff) + (int)((h >> 16) & 0xffff) + (int)((h >> 32) & 0xffff) + (int)((h >> 48) & 0xffff) - 131072;
+  int v10 = m10 + (int)((int64_t)z * c->sd10 / 37837);
+  int v = (v10 + 5) / 10;
+  return v < 40 ? 40 : v > 70 ? 70 : v;
+}
+
+static void calib_star_pot(unsigned char* r, unsigned char* blk, int div, uint64_t h)
+{
+  if (!g_ncclub || !g_set) return;
+  int ovr = ovr_rec(r), age = r[R_AGE] & 0x3f, pos = reg_pos(r);
+  int band = ovr < 48 ? 0 : ovr < 53 ? 1 : ovr < 58 ? 2 : ovr < 63 ? 3 : 4;
+  const uint16_t* w = div >= 0 && div < g_ncdiv ? g_cstar[div][band] : g_cstar_all[band];
+  unsigned t = 0, s = 0;
+  for (int i = 0; i < 8; i++) t += w[i];
+  if (!t) { w = g_cstar_all[band]; for (int i = 0; i < 8; i++) t += w[i]; }
+  if (t) { unsigned k = (unsigned)(mix(h ^ 0x57a2) % t); while (s < 7 && k >= w[s]) k -= w[s++]; }
+  int gem = mix(h ^ 0x6e3) % GEM_ODDS == 0;
+  if (gem) s = s + 2 > 7 ? 7 : s + 2 < 5 ? 5 : s + 2;
+  int col = age - 15 < 0 ? 0 : age - 15 > 5 ? 5 : age - 15;
+  int pot = ovr + POS_YOUNG[pos][col] + (gem ? 6 + (int)(mix(h ^ 0x6e4) % 9) : 0);
+  pot = pot < STAR_MIN[s] ? STAR_MIN[s] : pot > STAR_MAX[s] ? STAR_MAX[s] : pot;
+  g_set(r, F_STAR, s);
+  uint32_t* side = blk ? prof_entry(blk, r) : 0;
+  if (side) { *side = (*side & ~(0x7fu << 17)) | ((uint32_t)pot << 17); g_cstat[2]++; }
+}
+
+static void set_youth(unsigned char* r)
+{
+  uint32_t club = *(uint32_t*)(r + R_CLUB);
+  *(uint32_t*)(r + R_YOUTH) = club == 0xffffffffu ? 0xffffffffu : club & ~0x3fffu;
+}
+
+static int choose_pos(int old, uint64_t h)
+{
+  static const uint8_t L[4][5] = { {0}, {1, 2, 3}, {4, 5, 6, 7, 8}, {9, 10, 11, 12} };
+  static const uint8_t N[4] = { 1, 3, 5, 4 };
+  int l = line_of(old);
+  if (l == 0 || h % 100 < 55) return old;
+  return L[l][(h >> 8) % N[l]];
+}
+static const donor_t* pick_donor(int pos, uint32_t self, uint64_t h)
+{
+  int s = g_dpos[pos], n = g_dpos[pos + 1] - s;
+  if (n <= 1) return 0;
+  const donor_t* any = 0;
+  for (int t = 0; t < 16; t++, h = mix(h)) {
+    const donor_t* d = &g_don[s + (int)(h % (uint64_t)n)];
+    if (d->id == self) continue;
+    if (d->age <= 23) return d;
+    if (!any) any = d;
+  }
+  return any;
+}
+
+static const donor_t* pick_body(int pos, unsigned nat, uint32_t self, uint32_t seed)
+{
+  int s = g_dpos[pos], e = g_dpos[pos + 1];
+  int lo = s, hi = e;
+  while (lo < hi) { int m = lo + (hi - lo) / 2; if (g_don[m].nat < nat) lo = m + 1; else hi = m; }
+  int a = lo; while (lo < e && g_don[lo].nat == nat) lo++;
+  if (lo - a >= 4) { s = a; e = lo; }
+  int n = e - s;
+  if (n <= 1) return 0;
+  uint64_t h = mix(seed ^ 0xb0d1b0d1ull);
+  for (int t = 0; t < 4; t++, h = mix(h)) { const donor_t* d = &g_don[s + (int)(h % (uint64_t)n)]; if (d->id != self) return d; }
+  return 0;
+}
+
+static const fcell_t* fis_cell(const char* k)
+{
+  for (int i = 0; i < g_nfcell; i++) if (!strcmp(g_fcell[i].key, k)) return &g_fcell[i];
+  return 0;
+}
+static int fis_draw(uint32_t id, unsigned nat, int line, int band, int* ht, int* wt)
+{
+  if (!g_nfcell) return 0;
+  static const char* const GRP[] = { "nweu", "seu", "eeu", "afr", "mena", "lat", "bra", "eas", "sas", "nord", "sea" };
+  int g = nat < 512 ? g_nat_group[nat] : 0xff;
+  const char* gn = g < (int)(sizeof GRP / sizeof *GRP) ? GRP[g] : "-";
+  char k[3][24]; const fcell_t* c = 0;
+  snprintf(k[0], 24, "%s|%d|%d", gn, line, band); snprintf(k[1], 24, "%s|%d", gn, line); snprintf(k[2], 24, "%d", line);
+  for (int i = 0; i < 3 && !c; i++) { c = fis_cell(k[i]); if (c && c->tot < 150 && i < 2) c = 0; }
+  if (!c || !c->tot) return 0;
+  uint32_t u = (uint32_t)(mix(ngap_stream(0xF15, id, 0)) % c->tot), acc = 0;
+  for (int i = 0; i < c->n; i++) {
+    const uint8_t* p = c->pairs + 4 * i;
+    acc += (uint32_t)p[2] | (uint32_t)p[3] << 8;
+    if (acc > u) { *ht = 100 + p[0]; *wt = 30 + p[1]; return 1; }
+  }
+  return 0;
+}
+
+static int apply_keep(unsigned char* r)
+{
+  if (!g_set || !g_don) return 0;
+  uint32_t id = *(uint32_t*)(r + R_ID);
+  unsigned nat = *(uint16_t*)(r + R_NAT) & 0x1ff;
+  int pos = reg_pos(r);
+  uint32_t seed = gen_seed(r);
+  const donor_t* c = pick_body(pos, nat, id, seed);
+  if (!c) return 0;
+  for (int i = 0; i < (int)sizeof KEEP_IDX; i++) g_set(r, KEEP_IDX[i], fget(c->blob, KEEP_IDX[i]));
+  uint64_t h = mix(id ^ 0x60d7ull);
+  int ht = (int)fget(c->blob, F_HEIGHT) + (int)(h % 7) - 3, wt = (int)fget(c->blob, F_WEIGHT) + (int)((h >> 8) % 7) - 3;
+  if (fis_draw(seed, nat, line_of(pos), 0, &ht, &wt)) {
+    g_set(r, F_HEIGHT, (uint32_t)ht); g_set(r, F_WEIGHT, (uint32_t)wt);
+    return 1;
+  }
+  g_set(r, F_HEIGHT, (uint32_t)(ht < 150 ? 150 : ht > 210 ? 210 : ht));
+  g_set(r, F_WEIGHT, (uint32_t)(wt < 45 ? 45 : wt > 110 ? 110 : wt));
+  return 1;
+}
+static void shift_ab(int* ab, const int* shape, int base)
+{
+  for (int k = 0; k < 25; k++) { int v = base + shape[k]; ab[k] = v < 40 ? 40 : v > 99 ? 99 : v; }
+}
+
+static int make_newgen(unsigned char* r, int target, unsigned pot, uint64_t h, uint64_t old_fp)
+{
+  if (!g_set || !g_don) return 0;
+  uint32_t id = *(uint32_t*)(r + R_ID), t0 = gen_tuple(r);
+  int pos = choose_pos(reg_pos(r), h = mix(h));
+  const donor_t* A = pick_donor(pos, id, h = mix(h));
+  const donor_t* B = pick_donor(pos, id, h = mix(h));
+  if (!A || !B) return 0;
+  int shape[25], ab[25];
+  for (int k = 0; k < 25; k++)
+    shape[k] = ((int)fget(A->blob, AB_IDX[k]) - A->ovr + (int)fget(B->blob, AB_IDX[k]) - B->ovr) / 2 + (int)(mix(h + (uint64_t)k) % 7) - 3;
+  int wfa = (int)fget(B->blob, F_WFA);
+  int lo = -70, hi = 70;
+  while (lo < hi) {
+    int m = lo + (hi - lo) / 2;
+    shift_ab(ab, shape, target + m);
+    if (ovr_calc(pos, ab, wfa + 1) >= target) hi = m; else lo = m + 1;
+  }
+  shift_ab(ab, shape, target + lo);
+  int o = ovr_calc(pos, ab, wfa + 1);
+  if (o > target && lo > -70) {
+    shift_ab(ab, shape, target + lo - 1);
+    int o2 = ovr_calc(pos, ab, wfa + 1);
+    if (!(o > 70 || target - o2 <= o - target)) shift_ab(ab, shape, target + lo);
+  }
+  g_set(r, F_REGPOS, (uint32_t)pos);
+  for (int i = 0; i < 13; i++) g_set(r, F_FAM0 + i, fget(A->blob, F_FAM0 + i));
+  for (int k = 0; k < 25; k++) g_set(r, AB_IDX[k], (uint32_t)ab[k]);
+  g_set(r, F_STYLE, fget(A->blob, F_STYLE));
+  g_set(r, F_FORM, fget(A->blob, F_FORM));
+  g_set(r, F_WFA, (uint32_t)wfa);
+  g_set(r, F_WFU, fget(B->blob, F_WFU));
+  g_set(r, F_INJ, fget(B->blob, F_INJ));
+  int q = 350 + (target - 55) * 20; q = q < 150 ? 150 : q > 700 ? 700 : q;
+  for (int i = 0; i < N_SKILL; i++) {
+    uint32_t has = (fget(A->blob, F_SKILL0 + i) | fget(B->blob, F_SKILL0 + i)) & 1;
+    g_set(r, F_SKILL0 + i, has && mix(h ^ (uint64_t)(i + 1) * 0x51ull) % 1000 < (uint64_t)q);
+  }
+  if (pot) g_set(r, F_STAR, star_of(pot));
+  if (fp_of(r) == old_fp) {
+    int i = (int)(mix(h ^ 0xf11b) % N_SKILL);
+    g_set(r, F_SKILL0 + i, !(fget(r, F_SKILL0 + i) & 1));
+  }
+  if (gen_tuple(r) == t0) g_set(r, F_FORM, (fget(r, F_FORM) + 1) & 7);
+  apply_keep(r);
+  return 1;
+}
+
+static int jmp_to(unsigned char* target, int n, void* handler)
+{
+  DWORD old;
+  if (!VirtualProtect(target, n, PAGE_EXECUTE_READWRITE, &old)) return 0;
+  target[0] = 0xFF; target[1] = 0x25; *(uint32_t*)(target + 2) = 0;
+  *(uint64_t*)(target + 6) = (uint64_t)(uintptr_t)handler;
+  for (int i = 14; i < n; i++) target[i] = 0xCC;
+  VirtualProtect(target, n, old, &old);
+  FlushInstructionCache(GetCurrentProcess(), target, n);
+  return 1;
+}
+
+static unsigned char** g_eq_pp[2];
+static uint16_t* g_eqside[2];
+static uint16_t (*g_eq_lk)(void* obj, uint32_t pid);
+static int       g_eqset;
+static uint32_t* eq_row(int k, uint32_t key, unsigned char** obj_out)
+{
+  unsigned char* o = g_eq_pp[k] ? *g_eq_pp[k] : 0;
+  if (obj_out) *obj_out = o;
+  if (!o) return 0;
+  uint32_t n = *(uint32_t*)(o + 0x1c);
+  uint32_t* t = *(uint32_t**)(o + 0x10);
+  if (!n || !t) return 0;
+  uint32_t lo = 0, hi = n;
+  while (lo < hi) { uint32_t m = lo + (hi - lo) / 2; if (t[2 * m] < key) lo = m + 1; else hi = m; }
+  return lo < n && t[2 * lo] == key ? &t[2 * lo] : 0;
+}
+static void eq_restore(void)
+{
+  for (int k = 0; k < 2; k++) if (g_eqside[k]) memset(g_eqside[k], 0, sizeof(uint16_t) << SET_BITS);
+  g_eqset = 0;
+}
+
+static uint32_t eq_acc(int k, uint32_t pid)
+{
+  uint32_t key = pid & 0x800fffffu;
+  if (key < (1u << SET_BITS) && g_eqside[k]) { uint16_t m = g_eqside[k][key]; if (m) return m; }
+  unsigned char* o = *g_eq_pp[k];
+  return o ? g_eq_lk(o, pid) : k ? 1 : 62;
+}
+static uint32_t eq_acc0(uint32_t pid) { return eq_acc(0, pid); }
+static uint32_t eq_acc1(uint32_t pid) { return eq_acc(1, pid); }
+static HINSTANCE g_hinst;
+static wchar_t   g_sider[MAX_PATH];
+static wchar_t*  g_eqroot[2][32];
+static int       g_neqroot[2] = { -1, -1 };
+static uint8_t   g_eqok[2][65536];
+#define EQ_NREG 258
+#define EQ_MIN  50
+#define EQ_NKEY (EQ_NREG * 15)
+static int*      g_eqtot[2];
+static int*      g_eqrow[2];
+static int*      g_eqs[2];
+static uint32_t* g_eqm[2];
+static int       g_eqcust;
+static int eq_key(unsigned grp, int age, int ovr)
+{
+  int a = age <= 20 ? 0 : age <= 27 ? 1 : 2, o = ovr < 55 ? 0 : ovr < 62 ? 1 : ovr < 68 ? 2 : ovr < 74 ? 3 : 4;
+  return ((int)(grp > 257 ? 257 : grp) * 3 + a) * 5 + o;
+}
+static void eq_roots(void)
+{
+  g_neqroot[0] = g_neqroot[1] = 0;
+  if (!g_sider[0]) {
+    if (!GetModuleFileNameW(g_hinst, g_sider, MAX_PATH)) return;
+    for (int up = 0; up < 2; up++) { wchar_t* s = wcsrchr(g_sider, L'\\'); if (!s) { g_sider[0] = 0; return; } *s = 0; }
+  }
+  wchar_t ini[MAX_PATH + 16];
+  _snwprintf(ini, MAX_PATH + 16, L"%ls\\sider.ini", g_sider); ini[MAX_PATH + 15] = 0;
+  FILE* f = _wfopen(ini, L"rb");
+  if (!f) return;
+  char line[1024];
+  while (fgets(line, sizeof line, f)) {
+    char* l = line; while (*l == ' ' || *l == '\t') l++;
+    if (strncmp(l, "cpk.root", 8)) continue;
+    char* q = strchr(l, '"'); char* e = q ? strchr(q + 1, '"') : 0;
+    if (!e) continue;
+    *e = 0; q++;
+    if (q[0] == '.' && (q[1] == '\\' || q[1] == '/')) q += 2;
+    wchar_t w[MAX_PATH], root[MAX_PATH * 2];
+    if (!MultiByteToWideChar(CP_UTF8, 0, q, -1, w, MAX_PATH)) continue;
+    if (w[0] && w[1] == L':') wcscpy(root, w); else _snwprintf(root, MAX_PATH * 2, L"%ls\\%ls", g_sider, w);
+    root[MAX_PATH * 2 - 1] = 0;
+    for (int k = 0; k < 2; k++) {
+      wchar_t d[MAX_PATH * 2 + 40];
+      _snwprintf(d, MAX_PATH * 2 + 40, L"%ls\\Asset\\model\\character\\%ls", root, k ? L"glove" : L"boots");
+      DWORD at = GetFileAttributesW(d);
+      if (at == INVALID_FILE_ATTRIBUTES || !(at & FILE_ATTRIBUTE_DIRECTORY) || g_neqroot[k] == 32) continue;
+      g_eqroot[k][g_neqroot[k]++] = _wcsdup(root);
+    }
+  }
+  fclose(f);
+}
+
+static int eq_head(const wchar_t* p, const char* magic, int n, int sized)
+{
+  HANDLE h = CreateFileW(p, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0);
+  if (h == INVALID_HANDLE_VALUE) return 0;
+  unsigned char b[16]; DWORD got = 0; LARGE_INTEGER sz;
+  int ok = ReadFile(h, b, sizeof b, &got, 0) && got == sizeof b && !memcmp(b, magic, (size_t)n) &&
+           GetFileSizeEx(h, &sz) && (!sized || *(uint32_t*)(b + 0x0a) == (uint32_t)sz.QuadPart);
+  CloseHandle(h);
+  return ok;
+}
+
+static int eq_stock(int k, unsigned m)
+{
+  static const uint16_t BR[][2] = { { 1010, 1039 }, { 2010, 2040 }, { 3010, 3028 }, { 4010, 4018 }, { 5010, 5019 } };
+  static const uint16_t GL[] = { 1, 111, 112, 113, 114, 115, 116, 118, 119, 212, 213, 214, 215, 218, 219, 306, 307, 308, 309,
+                                 317, 318, 319, 320, 602, 603, 604, 605, 606, 701, 803, 901 };
+  if (k) { for (size_t i = 0; i < sizeof GL / sizeof *GL; i++) if (GL[i] == m) return 1; return 0; }
+  for (size_t i = 0; i < sizeof BR / sizeof *BR; i++) if (m >= BR[i][0] && m <= BR[i][1]) return 1;
+  return m == 62;
+}
+static int eq_model_ok(int k, unsigned m)
+{
+  if (m > 0xffff) return 0;
+  if (g_eqok[k][m]) return g_eqok[k][m] == 1;
+  int ok = eq_stock(k, m);
+  for (int i = 0; i < g_neqroot[k] && !ok; i++) {
+    wchar_t a[MAX_PATH * 2 + 80], b[MAX_PATH * 2 + 80];
+    if (k) { _snwprintf(a, MAX_PATH * 2 + 80, L"%ls\\Asset\\model\\character\\glove\\g%03u\\#Win\\glove.fpk", g_eqroot[k][i], m); }
+    else   { _snwprintf(a, MAX_PATH * 2 + 80, L"%ls\\Asset\\model\\character\\boots\\k%04u\\#Win\\boots.fpk", g_eqroot[k][i], m); }
+    a[MAX_PATH * 2 + 79] = 0;
+    _snwprintf(b, MAX_PATH * 2 + 80, L"%lsd", a); b[MAX_PATH * 2 + 79] = 0;
+    WIN32_FILE_ATTRIBUTE_DATA fd;
+    ok = GetFileAttributesExW(b, GetFileExInfoStandard, &fd) && !(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
+         (fd.nFileSizeHigh || fd.nFileSizeLow >= 48) && eq_head(a, "foxfpk\0win", 10, 1);
+  }
+  g_eqok[k][m] = ok ? 1 : 2;
+  return ok;
+}
+
+static SRWLOCK g_eq_lock = SRWLOCK_INIT;
+static void eq_build_now(void)
+{
+  if (g_eqbuilt || !g_don || !g_eq_pp[0] || !*g_eq_pp[0]) return;
+  LARGE_INTEGER f, t0, t1; QueryPerformanceFrequency(&f); QueryPerformanceCounter(&t0);
+  if (g_neqroot[0] < 0) eq_roots();
+  int served[2] = { 0, 0 };
+  for (int k = 0; k < 2; k++) {
+    unsigned char* o = g_eq_pp[k] ? *g_eq_pp[k] : 0;
+    int* tot = (int*)calloc(EQ_NKEY, sizeof(int)); int* rw = (int*)calloc(EQ_NKEY, sizeof(int)); int* st = (int*)calloc(EQ_NKEY + 1, sizeof(int));
+    uint32_t* m = (uint32_t*)malloc((size_t)g_ndon * 2 * sizeof(uint32_t) + 4);
+    if (!o || !tot || !rw || !st || !m) { free(tot); free(rw); free(st); free(m); continue; }
+    unsigned def = *(uint16_t*)(o + 0x18);
+    int nm = 0;
+    for (int i = 0; i < g_ndon; i++)
+      if (!k || g_don[i].pos == 0) tot[eq_key(g_don[i].nat < 512 ? g_nat_group[g_don[i].nat] : 255, g_don[i].age, g_don[i].ovr)]++;
+    for (int i = 0; i < g_ndon; i++) {
+      const donor_t* d = &g_don[i];
+      if (k && d->pos != 0) continue;
+      int rk = eq_key(d->nat < 512 ? g_nat_group[d->nat] : 255, d->age, d->ovr);
+
+      int key[2] = { tot[rk] >= EQ_MIN ? rk : eq_key(256, d->age, d->ovr), eq_key(257, d->age, d->ovr) };
+      const uint32_t* r = eq_row(k, d->id, 0);
+      unsigned md = r ? (r[1] & 0xffff) : def;
+      int c = md != def && eq_model_ok(k, md);
+      for (int j = 0; j < 2; j++) { tot[key[j]] += key[j] != rk; rw[key[j]] += r != 0; if (c) m[nm++] = (uint32_t)key[j] << 16 | md; }
+    }
+    qsort(m, (size_t)nm, sizeof *m, u32_cmp);
+    for (int i = 0, b = 0; b <= EQ_NKEY; b++) { while (i < nm && (int)(m[i] >> 16) < b) i++; st[b] = i; }
+    g_eqtot[k] = tot; g_eqrow[k] = rw; g_eqs[k] = st; g_eqm[k] = m;
+    for (int i = 0; i < 65536; i++) served[k] += g_eqok[k][i] == 1;
+  }
+  QueryPerformanceCounter(&t1);
+  logf("boots/gloves: %d/%d custom models wearable (files served and loading), %d/%d cpk.roots with models; %.0f ms",
+       served[0], served[1], g_neqroot[0], g_neqroot[1], (double)(t1.QuadPart - t0.QuadPart) * 1000.0 / (double)f.QuadPart);
+  MemoryBarrier();
+  g_eqbuilt = 1;
+}
+
+static void eq_build(void) { AcquireSRWLockExclusive(&g_eq_lock); eq_build_now(); ReleaseSRWLockExclusive(&g_eq_lock); }
+
+static unsigned eq_pick(int k, const unsigned char* r, unsigned orig, unsigned def)
+{
+  if (!g_eqm[k] || (k && reg_pos(r) != 0)) return def;
+  unsigned nat = *(uint16_t*)(r + R_NAT) & 0x1ff;
+  int age = r[R_AGE] & 0x3f, ovr = ovr_rec(r);
+  int key = eq_key(g_nat_group[nat], age, ovr);
+  if (g_eqtot[k][key] < EQ_MIN) {
+    key = eq_key(256, age, ovr);
+    if (g_eqtot[k][key] <= 0) key = eq_key(257, age, ovr);
+  }
+  int tot = g_eqtot[k][key], s = g_eqs[k][key], n = g_eqs[k][key + 1] - s;
+  if (tot <= 0 || n <= 0) return def;
+
+  int64_t pm = (int64_t)n * 1000 / tot;
+  uint64_t h = mix((uint64_t)gen_seed(r) << 8 ^ (uint64_t)k ^ 0xb0075ull);
+  if ((int64_t)(h % 1000) >= pm) return def;
+  for (int t = 0; t < 8; t++) { h = mix(h); unsigned m = g_eqm[k][s + (int)(h % (uint64_t)n)] & 0xffff; if (m != orig) return m; }
+  for (int t = 0, i0 = (int)(h % (uint64_t)n); t < n; t++) {
+    unsigned m = g_eqm[k][s + (i0 + t) % n] & 0xffff;
+    if (m != orig) return m;
+  }
+  return def;
+}
+static void eq_newgen(unsigned char* r)
+{
+  if (!(g_flags & 4) || !g_get || !g_don) return;
+  if (!g_eqbuilt) eq_build();
+  uint32_t id = *(uint32_t*)(r + R_ID);
+  if (id >= (1u << SET_BITS) || !g_eqside[0]) return;
+  for (int k = 0; k < 2; k++) {
+    unsigned char* o;
+    uint32_t* row = eq_row(k, id, &o);
+    if (!o) continue;
+    unsigned def = *(uint16_t*)(o + 0x18);
+    unsigned m = eq_pick(k, r, row ? row[1] & 0xffff : def, def);
+    g_eqcust += m != def;
+    g_eqside[k][id] = (uint16_t)(m ? m : def);
+  }
+  g_eqset++;
+}
+static int eq_install(uint64_t base)
+{
+  static const unsigned char B1[] = {@B_21887433_15@};
+  static const unsigned char B2[] = {@B_21887465_15@};
+  static const unsigned char L0[] = {@B_21887488_10@};
+  static const unsigned char L1[] = {@B_21887526_10@};
+  unsigned char* a = (unsigned char*)(uintptr_t)(base + 0x14e03c0);
+  unsigned char* b = (unsigned char*)(uintptr_t)(base + 0x14e03e0);
+  unsigned char* l = (unsigned char*)(uintptr_t)(base + 0x14e0400);
+  if (!readable(a, 24) || !readable(b, 24) || !readable(l, 0x30)) return 0;
+  if (a[0] != 0x8b || a[1] != 0xd1 || a[2] != 0x48 || a[3] != 0x8b || a[4] != 0x0d || memcmp(a + 9, B1, sizeof B1)) return 0;
+  if (b[0] != 0x8b || b[1] != 0xd1 || b[2] != 0x48 || b[3] != 0x8b || b[4] != 0x0d || memcmp(b + 9, B2, sizeof B2)) return 0;
+  if (memcmp(l, L0, sizeof L0) || memcmp(l + 0x26, L1, sizeof L1) || l[0x19] != 0x81 || l[0x1a] != 0xe2) return 0;
+  for (int k = 0; k < 2; k++)
+    if (!(g_eqside[k] = (uint16_t*)calloc((size_t)1 << SET_BITS, sizeof(uint16_t)))) return 0;
+  g_eq_pp[0] = (unsigned char**)(a + 9 + *(int32_t*)(a + 5));
+  g_eq_pp[1] = (unsigned char**)(b + 9 + *(int32_t*)(b + 5));
+  g_eq_lk = (uint16_t (*)(void*, uint32_t))(void*)l;
+  if (jmp_to(a, 24, (void*)eq_acc0) && jmp_to(b, 24, (void*)eq_acc1)) return 1;
+  g_eqside[0] = g_eqside[1] = 0;
+  return 0;
+}
+
+static uint32_t g_prof_disp;
+static uint32_t* prof_entry(unsigned char* blk, unsigned char* rec)
+{
+  if (g_prof_pid) {
+    uint32_t pid = *(uint32_t*)(rec + R_ID);
+    return pid < g_side_lim ? (uint32_t*)(blk + g_prof_disp) + pid : 0;
+  }
+  unsigned idx = *(uint16_t*)(rec + R_INDEX);
+  return idx < g_side_lim ? (uint32_t*)(blk + g_side_disp) + idx : 0;
+}
+static struct { uint32_t id; int target, age0, div; unsigned pot; uint64_t h, fp; } g_plan;
+
+static void regen_pre(unsigned char* rec, unsigned char* blk)
+{
+  g_stat[0]++;
+  if (g_flags & 1) build_pools(blk, player_count(blk), "the block at the first regen");
+  uint32_t id = *(uint32_t*)(rec + R_ID);
+  g_rng = mix(g_rng ^ id ^ GetTickCount64());
+  g_plan.id = id; g_plan.h = g_rng;
+  g_plan.target = calib_target(rec, mix(g_rng ^ 0x7a), &g_plan.div);
+  g_plan.pot = (g_flags & 4) && g_don ? draw_pot(g_plan.target, mix(g_rng ^ 0x707)) : draw_potential(id);
+  g_plan.fp = g_get ? fp_of(rec) : 0;
+  g_plan.age0 = rec[R_AGE] & 0x3f;
+  if (g_flags & 2) {
+    uint32_t* side = prof_entry(blk, rec);
+    if (side) { *side = (*side & ~(0x7fu << 17)) | (g_plan.pot << 17); g_stat[6]++; }
+    else g_stat[7]++;
+  }
+}
+static void regen_post(unsigned char* rec, int again)
+{
+  uint32_t id = *(uint32_t*)(rec + R_ID);
+
+  if (again && !(g_plan.id == id && g_plan.age0 > 17)) {
+    note_regen(rec);
+    static int told;
+    if (told++ < 20) {
+      char nm[NAME_LEN + 1]; memcpy(nm, rec + R_NAME, NAME_LEN); nm[NAME_LEN] = 0;
+      logf("regen again: %u \"%s\" keeps his name", id, nm);
+    }
+    return;
+  }
+
+  if ((g_flags & 4) && g_plan.id == id && make_newgen(rec, g_plan.target, g_plan.pot, g_plan.h, g_plan.fp)) {
+    g_nstat[0]++;
+    calib_star_pot(rec, block(), g_plan.div, g_plan.h);
+  }
+  if (g_flags & 4) set_youth(rec);
+  note_regen(rec);
+  if ((g_flags & 1) && newgen_rename(rec)) g_stat[1]++;
+  eq_newgen(rec);
+}
+static void regen_hook(unsigned char* rec)
+{
+  unsigned char* blk = block();
+  if (rec && blk) regen_pre(rec, blk);
+  uint32_t id = rec ? *(uint32_t*)(rec + R_ID) : 0;
+  int again = rec && id < (1u << SET_BITS) && (g_regen_set[id >> 3] >> (id & 7) & 1);
+  g_regen(rec);
+  if (rec) regen_post(rec, again);
+}
+
+static uint32_t* g_map_id;
+static uint8_t*  g_map_age;
+static uint64_t* g_map_name;
+static uint64_t* g_map_fp;
+static uint64_t name_hash(const unsigned char* r)
+{
+  uint64_t h = 0, w;
+  for (int i = 0; i + 8 <= NAME_LEN; i += 8) { memcpy(&w, r + R_NAME + i, 8); h = mix(h ^ w); }
+  return h;
+}
+static void map_put(uint32_t id, uint8_t age, uint64_t name, uint64_t fp)
+{
+  uint32_t m = (1u << MAP_BITS) - 1, i = (uint32_t)mix(id) & m;
+  while (g_map_id[i] && g_map_id[i] != id) i = (i + 1) & m;
+  g_map_id[i] = id; g_map_age[i] = age; g_map_name[i] = name; g_map_fp[i] = fp;
+}
+static int map_get(uint32_t id, uint64_t* name, uint64_t* fp)
+{
+  uint32_t m = (1u << MAP_BITS) - 1, i = (uint32_t)mix(id) & m;
+  while (g_map_id[i]) {
+    if (g_map_id[i] == id) { if (name) *name = g_map_name[i]; if (fp) *fp = g_map_fp[i]; return g_map_age[i]; }
+    i = (i + 1) & m;
+  }
+  return -1;
+}
+
+static int load_before(unsigned char* blk)
+{
+  uint32_t n = player_count(blk);
+  if (n >= (3u << MAP_BITS) / 4) { logf("load: %u players in the database, more than the map holds: regens not looked at", n); return 0; }
+  build_pools(blk, n, "the database at a load");
+  if (g_db_hash) {
+    unsigned char* b2; uint32_t n2;
+    logf(db_hash(&b2, &n2) == g_db_hash ? "load: the database is the one the names came from"
+                                        : "load: the database differs from the one at the start (%u players)", n2);
+  }
+  memset(g_map_id, 0, sizeof(uint32_t) << MAP_BITS);
+  for (uint32_t i = 0; i < n; i++) {
+    unsigned char* r = blk + (size_t)i * STRIDE;
+    uint32_t id = *(uint32_t*)(r + R_ID);
+    if (id) map_put(id, r[R_AGE] & 0x3f, name_hash(r), g_get ? fp_of(r) : 0);
+  }
+  return n > 0;
+}
+
+static void load_after(unsigned char* blk)
+{
+  g_stat[2]++;
+  uint32_t n = player_count(blk), hist[128] = {0};
+  for (uint32_t i = 0; i < n; i++) {
+    unsigned char* r = blk + (size_t)i * STRIDE;
+    int db = map_get(*(uint32_t*)(r + R_ID), 0, 0);
+    if (db >= 0) hist[((r[R_AGE] & 0x3f) - db + 64) & 127]++;
+  }
+  int k = 0;
+  for (int d = 1; d < 128; d++) if (hist[d] > hist[k]) k = d;
+  k -= 64;
+  g_stat[4] = (uint32_t)(k < 0 ? 0 : k);
+  uint32_t named = 0, kept = 0, gone = 0, conv = 0, bodies = 0;
+  memset(g_regen_set, 0, sizeof g_regen_set);
+  g_nrlist = 0;
+  eq_restore();
+  g_eqcust = 0;
+  for (uint32_t i = 0; i < n; i++) {
+    unsigned char* r = blk + (size_t)i * STRIDE;
+    uint64_t dbname, dbfp;
+    uint32_t id = *(uint32_t*)(r + R_ID);
+    int db = map_get(id, &dbname, &dbfp);
+    if (db < 0) {
+
+      if (!memcmp(r + R_NAME, "Players", 8) && rename_player(r)) gone++;
+      continue;
+    }
+    int age = r[R_AGE] & 0x3f;
+    if (age - db != k && age < db + k) {
+      if ((g_flags & 8) && g_get && g_don && fp_of(r) == dbfp) {
+        g_rng = mix(g_rng ^ id ^ GetTickCount64());
+        int dv;
+        if (make_newgen(r, calib_target(r, mix(g_rng ^ 0x7a), &dv), 0, g_rng, dbfp)) { conv++; calib_star_pot(r, blk, dv, g_rng); set_youth(r); }
+      } else if ((g_flags & 4) && apply_keep(r)) bodies++;
+      note_regen(r);
+      eq_newgen(r);
+
+      if (name_hash(r) != dbname) { kept++; continue; }
+      if (newgen_rename(r)) named++;
+    }
+  }
+  g_stat[3] += named + kept + gone;
+  g_nstat[1] += conv; g_nstat[2] += bodies;
+  logf("load: %u players, %d year(s) played, %u regens named again, %u kept the name the save holds, %u named whose id the world no longer has",
+       n, k, named, kept, gone);
+  logf("load: %u regens of an older save made newgens, %u got their body back; boots/gloves drawn for %d newgens, %d custom models", conv, bodies, g_eqset, g_eqcust);
+}
+static uint64_t unpack_hook(void* a)
+{
+  unsigned char* blk = (g_flags & 1) ? block() : 0;
+  int have = blk && *(uint64_t*)(uintptr_t)g_bh1 && g_map_id ? load_before(blk) : 0;
+  uint64_t ret = g_unpack(a);
+  if (have && (blk = block())) load_after(blk);
+  return ret;
+}
+
+static void* wrap(unsigned char* target, int stolen, void* handler)
+{
+  unsigned char* t = (unsigned char*)VirtualAlloc(0, 64, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+  if (!t) return 0;
+  memcpy(t, target, stolen);
+  t[stolen] = 0xFF; t[stolen + 1] = 0x25; *(uint32_t*)(t + stolen + 2) = 0;
+  *(uint64_t*)(t + stolen + 6) = (uint64_t)(uintptr_t)(target + stolen);
+  return jmp_to(target, stolen, handler) ? t : 0;
+}
+
+static int app_guard(uint64_t exe_base)
+{
+  unsigned char* t = (unsigned char*)(uintptr_t)(exe_base + APP_LOAD);
+  const unsigned char* lea = t + 0x37;
+  if (!g_app_cap || memcmp(t, SIG_APPLOAD, sizeof SIG_APPLOAD) ||
+      lea[0] != 0x48 || lea[1] != 0x8d || lea[2] != 0x80 || *(uint32_t*)(lea + 3) * 8 != g_app_tab_disp)
+    return 0;
+  unsigned char p[28] = { 0x4c,0x8b,0xf1, 0x48,0x8b,0xfa, 0x33,0xdb, 0xb8,0,0,0,0, 0x4c,0x3b,0xc0,
+                          0x49,0x0f,0x42,0xc0, 0x99, 0x6a,0x3c, 0x59, 0xf7,0xf1, 0x8b,0xe8 };
+  *(uint32_t*)(p + 9) = (g_app_cap - 1) * 60;
+  DWORD old;
+  if (!VirtualProtect(t, sizeof p, PAGE_EXECUTE_READWRITE, &old)) return 0;
+  memcpy(t, p, sizeof p);
+  VirtualProtect(t, sizeof p, old, &old);
+  FlushInstructionCache(GetCurrentProcess(), t, sizeof p);
+  return 1;
+}
+
+static uint64_t rip_target(uint64_t insn, int len)
+{
+  return insn + len + (uint64_t)(int64_t)*(int32_t*)(uintptr_t)(insn + len - 4);
+}
+
+static const unsigned char* field_fn(uint64_t exe_base, uint32_t rva)
+{
+  static const unsigned char H[5] = {@B_21781696_5@}, T[5] = {@B_3809686_5@},
+                             N[5] = {@B_2688_5@}, R[3] = {@B_2266075_3@};
+  const unsigned char* f = (const unsigned char*)(uintptr_t)(exe_base + rva);
+  if (memcmp(f + 9, T, 5)) return 0;
+  if (!memcmp(f, H, 5)) return f;
+  if (f[0] != 0xe9 || f[5] != 0x90 || f[6] != 0x90 || f[7] != 0x90 || f[8] != 0x90) return 0;
+  const unsigned char* c = f + 5 + *(const int32_t*)(f + 1);
+  if (!readable(c, 23) || memcmp(c, N, 5) || memcmp(c + 9, H, 5) || c[18] != 0xe9) return 0;
+  const unsigned char* o1 = c + 9 + *(const int32_t*)(c + 5);
+  const unsigned char* o2 = c + 18 + *(const int32_t*)(c + 14);
+  if (o1 != o2 || c + 23 + *(const int32_t*)(c + 19) != f + 9 || !readable(o1, 3) || memcmp(o1, R, 3)) return 0;
+  return f;
+}
+
+static void calib_from_dir(void)
+{
+  wchar_t p[MAX_PATH + 32];
+  DWORD n = GetModuleFileNameW(g_hinst, p, MAX_PATH);
+  wchar_t* s = n && n < MAX_PATH ? wcsrchr(p, L'\\') : 0;
+  if (!s) return;
+  wcscpy(s + 1, L"fl26newgen_calib.tsv");
+  FILE* f = _wfopen(p, L"r");
+  int k = f ? calib_load(f) : 0;
+  if (f) fclose(f);
+  if (k) logf("newgen calibration: %d clubs, %d divisions (overall by club and division, star and potential as real youngsters)", k, g_ncdiv);
+  else logf("newgen calibration not loaded (fl26newgen_calib.tsv): overall by nationality, potential as before");
+}
+
+__declspec(dllexport) int fl26_regen_install(uint64_t exe_base, int flags)
+{
+  g_base = exe_base; g_flags = flags;
+  unsigned char* regen  = (unsigned char*)(uintptr_t)(exe_base + REGEN_RVA);
+  unsigned char* unpack = (unsigned char*)(uintptr_t)(exe_base + UNPACK_RVA);
+  if (memcmp(regen, SIG_REGEN, sizeof SIG_REGEN)) return 2;
+  if (memcmp(unpack, SIG_UNPACK, sizeof SIG_UNPACK)) return 3;
+  const unsigned char* ci = (const unsigned char*)(uintptr_t)(exe_base + COUNT_INSN);
+  const unsigned char* si = (const unsigned char*)(uintptr_t)(exe_base + SIDE_INSN);
+  const unsigned char* li = (const unsigned char*)(uintptr_t)(exe_base + SLIM_INSN);
+  const unsigned char* bi = (const unsigned char*)(uintptr_t)(exe_base + BH1_INSN);
+  const unsigned char* pi = (const unsigned char*)(uintptr_t)(exe_base + PH1_INSN);
+  if (ci[0] != 0x8b || ci[1] != 0x81) return 4;
+  if (si[0] != 0x4c || si[1] != 0x8d || si[2] != 0xa8) return 4;
+  if (bi[0] != 0x4c || bi[1] != 0x8b || bi[2] != 0x2d) return 4;
+  if (pi[0] != 0x44 || pi[1] != 0x8b || pi[2] != 0x25) return 4;
+  g_count_disp = *(uint32_t*)(ci + 2);
+  g_side_disp  = *(uint32_t*)(si + 3);
+  if (li[0] == 0xb9) g_side_lim = *(uint32_t*)(li + 1);
+  else if (li[0] == 0xe9) {
+
+    static const unsigned char STUB[21] = { 0x48,0x89,0xc1, 0x48,0xc1,0xe9,0x20, 0x81,0xf9, 0,0,0,0,
+                                            0x72,0x02, 0x31,0xc9, 0x4d,0x8d,0xac,0x8d };
+    const unsigned char* st = li + 5 + *(const int32_t*)(li + 1);
+    if (!readable(st, 25)) return 4;
+    for (int i = 0; i < 21; i++) if ((i < 9 || i > 12) && st[i] != STUB[i]) return 4;
+    g_side_lim = *(const uint32_t*)(st + 9);
+    g_prof_disp = g_side_disp + *(const uint32_t*)(st + 21);
+    g_prof_pid = 1;
+  } else return 4;
+
+  {
+    const unsigned char* fg = field_fn(exe_base, GET_RVA);
+    const unsigned char* fs = field_fn(exe_base, SET_RVA);
+    if (fg && fs) {
+      g_get = (fget_fn)(uintptr_t)fg; g_set = (fset_fn)(uintptr_t)fs;
+      if (*fg == 0xe9 || *fs == 0xe9) logf("player field getter/setter behind a null guard (fl26guards): called through it");
+    } else logf("player field getter/setter not as expected: no newgens, regens keep the game's abilities");
+  }
+  memset(g_lorder, 0xff, sizeof g_lorder);
+  g_bh1 = rip_target(exe_base + BH1_INSN, 7);
+  g_ph1 = rip_target(exe_base + PH1_INSN, 7);
+  g_map_id  = (uint32_t*)calloc((size_t)1 << MAP_BITS, sizeof(uint32_t));
+  g_map_age = (uint8_t*)calloc((size_t)1 << MAP_BITS, 1);
+  g_map_name = (uint64_t*)calloc((size_t)1 << MAP_BITS, sizeof(uint64_t));
+  g_map_fp = (uint64_t*)calloc((size_t)1 << MAP_BITS, sizeof(uint64_t));
+  g_rface = (int16_t*)malloc(sizeof(int16_t) << SET_BITS);
+  g_rslot = (int32_t*)calloc((size_t)1 << SET_BITS, sizeof(int32_t));
+  if (!g_map_id || !g_map_age || !g_map_name || !g_map_fp || !g_rface || !g_rslot) return 5;
+  memset(g_rface, 0xff, sizeof(int16_t) << SET_BITS);
+  const unsigned char* ai = (const unsigned char*)(uintptr_t)(exe_base + APP_CNT_INSN);
+  const unsigned char* ak = (const unsigned char*)(uintptr_t)(exe_base + APP_CAP_INSN);
+  const unsigned char* at = (const unsigned char*)(uintptr_t)(exe_base + APP_TAB_INSN);
+  if (ai[0] == 0x0f && ai[1] == 0xb7 && ai[2] == 0x81 && ak[0] == 0xb9 &&
+      at[0] == 0x48 && at[1] == 0x8d && at[2] == 0x8a) {
+    g_app_cnt_disp = *(uint32_t*)(ai + 3);
+    g_app_cap      = *(uint32_t*)(ak + 1);
+    g_app_tab_disp = *(uint32_t*)(at + 3);
+
+    if (g_app_cap >= 65536 || g_app_tab_disp + g_app_cap * APP_STRIDE + 2 != g_app_cnt_disp) {
+      logf("appearance table layout not recognised (cap %u, table +%#x, count +%#x): faces off",
+           g_app_cap, g_app_tab_disp, g_app_cnt_disp);
+      g_app_cnt_disp = g_app_cap = g_app_tab_disp = 0;
+    } else
+      logf(app_guard(exe_base) ? "appearance table %u records, loader capped at %u" :
+           "appearance table %u records, loader not capped (not this build's bytes; %u)",
+           g_app_cap, g_app_cap - 1);
+  }
+  memset(g_nat_group, 0xff, sizeof g_nat_group);
+  g_rng = mix(GetTickCount64());
+  if (g_app_tab_disp) {
+    unsigned char* lc = (unsigned char*)(uintptr_t)(exe_base + APP_LKC);
+    unsigned char* lp = (unsigned char*)(uintptr_t)(exe_base + APP_LKP);
+    unsigned char sp[17]; memcpy(sp, SIG_LKP, 13); memcpy(sp + 13, &g_app_cnt_disp, 4);
+    if (!memcmp(lc, SIG_LKC, sizeof SIG_LKC) && !memcmp(lp, sp, sizeof sp)) {
+      g_lkc = (lkc_fn)wrap(lc, sizeof SIG_LKC, (void*)lkc_hook);
+      g_lkp = g_lkc ? (lkp_fn)wrap(lp, sizeof sp, (void*)lkp_hook) : 0;
+    }
+    logf(g_lkp ? "appearance lookups wrapped: new players past the table get their face" :
+         "appearance lookups not wrapped (not this build's bytes): new players past the table keep the default look");
+  }
+  if (!(g_regen = (regen_fn)wrap(regen, sizeof SIG_REGEN, (void*)regen_hook))) return 6;
+  if (!(g_unpack = (unpack_fn)wrap(unpack, sizeof SIG_UNPACK, (void*)unpack_hook))) return 6;
+#ifndef FL26REGEN_TEST
+  if (flags & 1) {
+    HANDLE th = CreateThread(0, 0, pool_thread, 0, 0, 0);
+    if (th) CloseHandle(th);
+  }
+#endif
+  logf("regen@%llx and load@%llx wrapped; names %s, potential %s; count at block+%#x, side table +%#x (%u)",
+       (unsigned long long)(exe_base + REGEN_RVA), (unsigned long long)(exe_base + UNPACK_RVA),
+       (flags & 1) ? "on" : "off", (flags & 2) ? "on" : "off", g_count_disp, g_side_disp, g_side_lim);
+  logf(eq_install(exe_base) ? "boots/gloves lists found, accessors taken over: every newgen wears what his band wears, never the retiree's"
+                            : "boots/gloves lists not found (not this build's bytes): a newgen keeps the retiree's line");
+  calib_from_dir();
+  logf("growth profile by %s (+%#x, %u entries); newgens %s, old saves %s",
+       g_prof_pid ? "pid" : "word", g_prof_pid ? g_prof_disp : g_side_disp, g_side_lim,
+       (flags & 4) && g_set ? "on" : "off", (flags & 8) && g_set ? "on" : "off");
+  return 0;
+}
+
+__declspec(dllexport) int fl26_regen_log(char* out, int cap)
+{
+  int n = (int)g_log_len; if (n > cap - 1) n = cap - 1; if (n < 0) n = 0;
+  memcpy(out, g_log, n); out[n] = 0;
+  if (n < g_log_len) { memmove(g_log, g_log + n, g_log_len - n); g_log_len -= n; } else g_log_len = 0;
+  return n;
+}
+
+__declspec(dllexport) int fl26_regen_is(uint32_t id)
+{
+  return id < (1u << SET_BITS) && (g_regen_set[id >> 3] >> (id & 7) & 1);
+}
+
+#define MAX_FACES 32767
+__declspec(dllexport) int fl26_regen_faces_load(const char* path)
+{
+  FILE* f = fopen(path, "rb");
+  if (!f) return 0;
+  char magic[8]; uint32_t n = 0; int ok = 0, v2 = 0;
+  free(g_faces); g_faces = 0; free(g_grp_idx); g_grp_idx = 0; free(g_all_idx); g_all_idx = 0; g_nfaces = 0;
+  if (fread(magic, 1, 8, f) == 8 && (!memcmp(magic, "FL26RF01", 8) || (v2 = !memcmp(magic, "FL26RF02", 8))) &&
+      fread(g_nat_group, 1, 512, f) == 512 && fread(&n, 4, 1, f) == 1 && n > 0 && n < (v2 ? MAX_FACES + 1u : 4096u) &&
+      (g_faces = (face_t*)calloc(n, sizeof(face_t))) && fread(g_faces, sizeof(face_t), n, f) == n &&
+      (g_grp_idx = (int32_t*)calloc(n, sizeof(int32_t))) && (g_all_idx = (int32_t*)calloc(n, sizeof(int32_t)))) ok = 1;
+  fclose(f);
+  if (!ok) {
+    memset(g_nat_group, 0xff, sizeof g_nat_group);
+    free(g_faces); g_faces = 0; free(g_grp_idx); g_grp_idx = 0; free(g_all_idx); g_all_idx = 0;
+    return 0;
+  }
+  if (!v2) for (uint32_t i = 0; i < n; i++) g_faces[i].block = 0;
+  memset(g_grp_cnt, 0, sizeof g_grp_cnt);
+  memset(g_grp_cnt0, 0, sizeof g_grp_cnt0);
+  g_nfaces0 = 0;
+  for (uint32_t i = 0; i < n; i++) {
+    g_grp_cnt[g_faces[i].group]++;
+    if (!g_faces[i].block) { g_grp_cnt0[g_faces[i].group]++; g_nfaces0++; }
+  }
+  for (int g = 0, s = 0; g < 256; g++) { g_grp_start[g] = s; s += g_grp_cnt[g]; }
+  int fill[256]; memcpy(fill, g_grp_start, sizeof fill);
+  int fill0 = 0;
+  for (int pass = 0; pass < 2; pass++)
+    for (uint32_t i = 0; i < n; i++)
+      if (!g_faces[i].block == !pass) { g_grp_idx[fill[g_faces[i].group]++] = (int32_t)i; g_all_idx[fill0++] = (int32_t)i; }
+  g_nfaces = (int)n;
+  int groups = 0;
+  for (int g = 0; g < 256; g++) groups += g_grp_cnt[g] > 0;
+  logf("face pack v%d: %d faces in %d groups (%d of them block 0)%s", v2 ? 2 : 1, g_nfaces, groups, g_nfaces0,
+       g_app_tab_disp ? "" : " -- but the appearance table was not found, faces off");
+  return g_app_tab_disp ? g_nfaces : 0;
+}
+
+__declspec(dllexport) int fl26_regen_face_pick(uint32_t id, unsigned nat)
+{
+  return face_of(id, nat & 0x1ff);
+}
+
+static int portrait(int f) { return g_faces[f].key == 0xffff ? -1 : g_faces[f].key; }
+
+__declspec(dllexport) int fl26_regen_face(uint32_t id)
+{
+  if (!fl26_regen_is(id)) {
+    const newp_t* e = new_find(id);
+    return e && !e->keep && e->face >= 0 ? portrait(e->face) : -1;
+  }
+  int f = g_rface ? g_rface[id] : -1;
+  return f < 0 ? -1 : portrait(f);
+  return -1;
+}
+
+__declspec(dllexport) int fl26_regen_new(uint32_t from, uint32_t to, int keep)
+{
+  if (g_nnew >= MAX_NEW || from > to || !from) return g_nnew;
+  g_new_lo[g_nnew] = from; g_new_hi[g_nnew] = to; g_new_keep[g_nnew] = (uint8_t)(keep != 0);
+  if (from < g_new_min) g_new_min = from;
+  if (to > g_new_max) g_new_max = to;
+  g_new_blk = 0; g_new_sorted = 0;
+  return ++g_nnew;
+}
+
+#ifdef FL26REGEN_TEST
+
+__declspec(dllexport) void fl26_regen_test_block(uint64_t base, uint32_t count_disp)
+{
+  g_base = base; g_count_disp = count_disp; g_new_blk = 0;
+}
+__declspec(dllexport) int fl26_regen_test_scan(void) { new_scan(); return g_nnlist; }
+#endif
+
+#define MAX_COPY 4096
+static uint32_t g_copy_to[MAX_COPY], g_copy_from[MAX_COPY];
+static int      g_ncopy;
+__declspec(dllexport) int fl26_regen_copy(uint32_t to, uint32_t from)
+{
+  if (g_ncopy >= MAX_COPY || !to || !from || to == from) return g_ncopy;
+  g_copy_to[g_ncopy] = to; g_copy_from[g_ncopy] = from;
+  return ++g_ncopy;
+}
+
+#define APP_SPARE 64
+static unsigned char* app_insert(uint32_t id)
+{
+  unsigned char* r = app_record(id);
+  if (r) return r;
+  unsigned char* owner = *(unsigned char**)(uintptr_t)(g_base + OWNER_RVA);
+  unsigned char* obj = owner ? *(unsigned char**)(owner + APP_OWNER) : 0;
+  if (!obj || !g_app_tab_disp || !id) return 0;
+  unsigned n = *(uint16_t*)(obj + g_app_cnt_disp);
+  if (n + APP_SPARE >= g_app_cap) {
+    static int told;
+    if (!told++ && !g_lkp) logf("appearance table full (%u of %u): the world's other new players keep the default look", n, g_app_cap);
+    return 0;
+  }
+  unsigned char* t = obj + g_app_tab_disp;
+  unsigned lo = 0, hi = n;
+  while (lo < hi) {
+    unsigned mid = (lo + hi) / 2;
+    uint32_t v = *(uint32_t*)(t + (size_t)mid * APP_STRIDE);
+    if (v - 1 < id - 1) lo = mid + 1; else hi = mid;
+  }
+  r = t + (size_t)lo * APP_STRIDE;
+  memmove(r + APP_STRIDE, r, (size_t)(n - lo) * APP_STRIDE);
+  memset(r, 0, APP_STRIDE);
+  *(uint32_t*)r = id;
+  *(uint16_t*)(obj + g_app_cnt_disp) = (uint16_t)(n + 1);
+  return r;
+}
+static int apply_copies(void)
+{
+  int n = 0;
+  for (int i = 0; i < g_ncopy; i++) {
+    unsigned char* s = app_record(g_copy_from[i]);
+    unsigned char* d = s ? app_insert(g_copy_to[i]) : 0;
+    if (d && d <= s) s = app_record(g_copy_from[i]);
+    if (!d || !s) continue;
+    n++;
+    if (memcmp(d + APP_DATA, s + APP_DATA, APP_LEN)) { memcpy(d + APP_DATA, s + APP_DATA, APP_LEN); g_written++; }
+  }
+  return n;
+}
+
+#define FACES_EVERY 250
+__declspec(dllexport) int fl26_regen_faces(void)
+{
+
+  static unsigned passes, rewrites, logged;
+  static double slowest;
+  static ULONGLONG last;
+  static unsigned char* last_blk;
+
+  ULONGLONG now = GetTickCount64();
+  unsigned char* blk = block();
+  if (passes && blk == last_blk && now - last < FACES_EVERY) return -1;
+  last = now; last_blk = blk;
+  LARGE_INTEGER f, t0, t1;
+  QueryPerformanceFrequency(&f); QueryPerformanceCounter(&t0);
+  int n = 0;
+  g_written = 0;
+  new_scan();
+  n += apply_copies();
+  uint32_t cap = g_cap_id;
+  for (int i = 0; i < g_nrlist; i++) if (g_rlist_id[i] != cap) n += apply_face(g_rlist_id[i], g_rface[g_rlist_id[i]], 0);
+  for (int i = 0; i < g_nnlist; i++)
+    if (g_nlist[i].id != cap && !fl26_regen_is(g_nlist[i].id)) n += apply_face(g_nlist[i].id, g_nlist[i].face, !g_lkp);
+  if (cap) {
+    unsigned char* r = g_lkp ? app_record(cap) : app_insert(cap);
+    if (r) memcpy(r + APP_DATA, g_cap_rec[g_cap_cur] + APP_DATA, APP_LEN);
+  }
+  static int told_syn;
+  if (g_syn_hits && !told_syn++) logf("appearance: new players past the table now drawn with their face (%u lookups so far)", g_syn_hits);
+  QueryPerformanceCounter(&t1);
+  double ms = (double)(t1.QuadPart - t0.QuadPart) * 1000.0 / (double)f.QuadPart;
+  if (ms > slowest) slowest = ms;
+  passes++;
+  if (g_written && passes > 1) rewrites++;
+  if (g_written && passes > 1 && (logged < 20 || rewrites % 200 == 0)) {
+    logged++;
+    logf("faces: pass %u wrote %u of %d face(s) again (%u such passes so far; slowest pass %.2f ms)",
+         passes, g_written, n, rewrites, slowest);
+  }
+  return n;
+}
+
+static char g_cap_txt[MAX_PATH], g_cap_ack[MAX_PATH];
+static int face_index_of(uint32_t id)
+{
+  if (fl26_regen_is(id)) {
+    return g_rface ? g_rface[id] : -1;
+  }
+  const newp_t* e = g_nlist ? new_find(id) : 0;
+  return e ? e->face : -1;
+}
+static void cap_write_ack(long seq, int status)
+{
+  char tmp[MAX_PATH + 8];
+  snprintf(tmp, sizeof tmp, "%s.tmp", g_cap_ack);
+  FILE* f = fopen(tmp, "wb");
+  if (!f) return;
+  fprintf(f, "seq %ld\n", seq);
+  if (status > 0) fprintf(f, "player %u face %d served %ld\n", g_cap_id, g_cap_face, g_cap_served);
+  else if (status < 0) fprintf(f, "bad face %d (the pack has %d)\n", g_cap_face, g_nfaces);
+  else fprintf(f, "off\n");
+  if (g_cap_lo) {
+
+    unsigned char** po = (unsigned char**)(uintptr_t)(g_base + OWNER_RVA);
+    unsigned char* owner = readable(po, 8) ? *po : 0;
+    unsigned char* blk = owner && readable(owner + 0x48, 8) ? *(unsigned char**)(owner + 0x48) : 0;
+    uint32_t n = blk && readable(blk + g_count_disp, 4) ? player_count(blk) : 0;
+    int listed = 0;
+    if (n && readable(blk, (size_t)n * STRIDE))
+      for (uint32_t i = 0; i < n; i++) {
+        unsigned char* r = blk + (size_t)i * STRIDE;
+        uint32_t id = *(uint32_t*)(r + R_ID);
+        if (id < g_cap_lo || id > g_cap_hi) continue;
+        char nm[NAME_LEN + 1]; memcpy(nm, r + R_NAME, NAME_LEN); nm[NAME_LEN] = 0;
+        fprintf(f, "id %u face %d name %s\n", id, face_index_of(id), nm);
+        listed++;
+      }
+    fprintf(f, "faces %u-%u: %d player(s) in the database\n", g_cap_lo, g_cap_hi, listed);
+  }
+  fclose(f);
+  MoveFileExA(tmp, g_cap_ack, MOVEFILE_REPLACE_EXISTING);
+}
+static DWORD WINAPI cap_thread(LPVOID unused)
+{
+  (void)unused;
+  static char cur[4096], last[4096];
+  long seq = 0, told = -1; int status = 0, first = 1;
+  ULONGLONG listed = 0;
+  for (;;) {
+    size_t n = 0;
+    FILE* f = fopen(g_cap_txt, "rb");
+    if (f) { n = fread(cur, 1, sizeof cur - 1, f); fclose(f); }
+    cur[n] = 0;
+    int changed = first || strcmp(cur, last);
+    if (changed) {
+      memcpy(last, cur, n + 1); seq++; first = 0;
+      status = cap_apply(cur);
+      logf("capture: %s", status > 0 ? "a player wears a pack face" : status < 0 ? "not a face of the pack" : "nobody");
+    }
+    long s = g_cap_served;
+    ULONGLONG now = GetTickCount64();
+
+    if (changed || s != told || (g_cap_lo && now - listed > 2000)) {
+      told = s; listed = now;
+      cap_write_ack(seq, status);
+    }
+    Sleep(100);
+  }
+  return 0;
+}
+
+__declspec(dllexport) int fl26_regen_capture_watch(const char* txt, const char* ack)
+{
+  static int started;
+  if (started || !txt || !ack || strlen(txt) >= MAX_PATH || strlen(ack) + 5 >= MAX_PATH) return started;
+  strcpy(g_cap_txt, txt); strcpy(g_cap_ack, ack);
+  HANDLE th = CreateThread(0, 0, cap_thread, 0, 0, 0);
+  if (!th) return 0;
+  CloseHandle(th);
+  started = 1;
+  logf("capture mode ON: %s (answers in %s)", txt, ack);
+  return 1;
+}
+
+__declspec(dllexport) int fl26_regen_capture_id(void) { return (int)g_cap_id; }
+__declspec(dllexport) int fl26_regen_capture_face(void) { return g_cap_id ? g_cap_face : -1; }
+
+#ifdef FL26REGEN_TEST
+
+__declspec(dllexport) int fl26_regen_test_cap_parse(const char* text, uint32_t* out4)
+{
+  uint32_t id, lo, hi; int face;
+  int got = cap_parse(text, &id, &face, &lo, &hi);
+  out4[0] = id; out4[1] = (uint32_t)face; out4[2] = lo; out4[3] = hi;
+  return got;
+}
+__declspec(dllexport) int fl26_regen_test_cap_apply(const char* text) { return cap_apply(text); }
+
+__declspec(dllexport) const unsigned char* fl26_regen_test_cap_find(uint64_t key) { return cap_find(key); }
+__declspec(dllexport) long fl26_regen_test_cap_served(void) { return g_cap_served; }
+#endif
+
+__declspec(dllexport) void fl26_regen_stats(uint32_t* out8)
+{
+  for (int i = 0; i < 8; i++) out8[i] = g_stat[i];
+}
+
+__declspec(dllexport) int fl26_regen_lib_name(unsigned nat, int kind, const char* utf8, unsigned weight)
+{
+  if (nat > 511 || kind < 0 || kind > 3 || !utf8 || !utf8[0] || !weight) return g_nlib;
+  if (g_nlib == g_libcap) {
+    int cap = g_libcap ? g_libcap * 2 : 4096;
+    lib_t* l = (lib_t*)realloc(g_lib, (size_t)cap * sizeof(lib_t));
+    if (!l) return g_nlib;
+    g_lib = l; g_libcap = cap;
+  }
+  lib_t* e = &g_lib[g_nlib++];
+  e->nat = (uint16_t)nat; e->kind = (uint8_t)kind; e->w = weight;
+  put_name((unsigned char*)e->s, utf8);
+  e->s[NAME_LEN - 1] = 0;
+  g_lib_sorted = 0;
+  return g_nlib;
+}
+
+__declspec(dllexport) int fl26_regen_lib_pattern(unsigned nat, unsigned gf, unsigned gg, unsigned g, unsigned f, unsigned nick, int order)
+{
+  if (nat > 511) return 0;
+  g_lpat[nat][0] = gf; g_lpat[nat][1] = gg; g_lpat[nat][2] = g; g_lpat[nat][3] = f; g_lpat[nat][4] = nick;
+  g_lorder[nat] = (int8_t)(order < 0 ? -1 : order ? 1 : 0);
+  return 1;
+}
+
+__declspec(dllexport) int fl26_regen_lib_shirt(unsigned nat, unsigned family, unsigned given, unsigned whole)
+{
+  if (nat > 511 || family > 65535 || given > 65535 || whole > 65535) return 0;
+  g_lshirt[nat][0] = (uint16_t)family; g_lshirt[nat][1] = (uint16_t)given; g_lshirt[nat][2] = (uint16_t)whole;
+  return 1;
+}
+
+__declspec(dllexport) int fl26_regen_lib_target(unsigned nat, unsigned mean, unsigned sd, unsigned lo, unsigned hi)
+{
+  if (nat > 512 || mean < 40 || mean > 70 || sd > 20 || lo > hi) return 0;
+  g_tgt[nat].mean = (uint8_t)mean; g_tgt[nat].sd = (uint8_t)sd; g_tgt[nat].lo = (uint8_t)lo; g_tgt[nat].hi = (uint8_t)hi;
+  g_tgt[nat].set = 1;
+  return 1;
+}
+
+__declspec(dllexport) int fl26_regen_lib_physique(const char* path)
+{
+  FILE* f = fopen(path, "rb");
+  if (!f) return 0;
+  fseek(f, 0, SEEK_END); long len = ftell(f); fseek(f, 0, SEEK_SET);
+  uint8_t* b = len > 12 && len < (16 << 20) ? (uint8_t*)malloc((size_t)len) : 0;
+  int ok = b && fread(b, 1, (size_t)len, f) == (size_t)len && !memcmp(b, "FL27FIS1", 8);
+  fclose(f);
+  uint32_t n = ok ? *(uint32_t*)(b + 8) : 0;
+  fcell_t* c = ok && n && n < 4096 ? (fcell_t*)calloc(n, sizeof *c) : 0;
+  long o = 12;
+  for (uint32_t i = 0; c && i < n; i++) {
+    int kl = o < len ? b[o] : 0;
+    if (!kl || kl > 23 || o + 1 + kl + 2 > len) { free(c); c = 0; break; }
+    memcpy(c[i].key, b + o + 1, (size_t)kl); o += 1 + kl;
+    c[i].n = b[o] | b[o + 1] << 8; o += 2;
+    if (o + 4L * c[i].n > len) { free(c); c = 0; break; }
+    c[i].pairs = b + o;
+    for (int j = 0; j < c[i].n; j++) c[i].tot += (uint32_t)b[o + 4 * j + 2] | (uint32_t)b[o + 4 * j + 3] << 8;
+    o += 4L * c[i].n;
+  }
+  if (!c) { free(b); return 0; }
+  free(g_fcell); free(g_fis);
+  g_fis = b; g_fcell = c; g_nfcell = (int)n;
+  return g_nfcell;
+}
+
+__declspec(dllexport) int fl26_regen_lib_skin(unsigned nat, unsigned skin, unsigned count)
+{
+  if (nat > 511 || skin < 1 || skin > 6) return 0;
+  g_skin[nat][skin] = count;
+  return 1;
+}
+
+__declspec(dllexport) int fl26_regen_lib_calib(const char* path)
+{
+  FILE* f = fopen(path, "r");
+  int k = f ? calib_load(f) : 0;
+  if (f) fclose(f);
+  return k;
+}
+
+__declspec(dllexport) void fl26_regen_calib_stats(uint32_t* out3) { for (int i = 0; i < 3; i++) out3[i] = g_cstat[i]; }
+
+__declspec(dllexport) void fl26_regen_newgen_stats(uint32_t* out4)
+{
+  for (int i = 0; i < 4; i++) out4[i] = g_nstat[i];
+}
+
+#ifdef FL26REGEN_TEST
+
+__declspec(dllexport) void fl26_regen_test_pools(void) { unsigned char* b = block(); build_pools(b, player_count(b), "test"); }
+__declspec(dllexport) void fl26_regen_test_regen_pre(unsigned char* rec) { regen_pre(rec, block()); }
+__declspec(dllexport) void fl26_regen_test_regen_post(unsigned char* rec, int again) { regen_post(rec, again); }
+__declspec(dllexport) int  fl26_regen_test_load_before(void) { return load_before(block()); }
+__declspec(dllexport) void fl26_regen_test_load_after(void) { load_after(block()); }
+__declspec(dllexport) int  fl26_regen_test_ovr(const unsigned char* rec) { return g_get ? ovr_rec(rec) : -1; }
+__declspec(dllexport) uint32_t fl26_regen_test_prof(void) { return g_prof_pid ? g_prof_disp : 0; }
+__declspec(dllexport) int  fl26_regen_test_face(uint32_t id) { return g_rface && id < (1u << SET_BITS) ? g_rface[id] : -1; }
+__declspec(dllexport) void* fl26_regen_test_syn(uint32_t id) { return syn_find((uint64_t)id << 32); }
+__declspec(dllexport) int  fl26_regen_test_boots(int k, uint32_t id) { return g_eqside[k] ? (int)eq_acc(k, id) : -1; }
+__declspec(dllexport) uint32_t fl26_regen_test_seed(const unsigned char* rec) { return gen_seed(rec); }
+__declspec(dllexport) void fl26_regen_test_sider(const wchar_t* dir) { wcsncpy(g_sider, dir, MAX_PATH - 1); g_neqroot[0] = -1; g_eqbuilt = 0; }
+__declspec(dllexport) int  fl26_regen_test_eqpick(int k, const unsigned char* rec, unsigned orig) { if (!g_eqbuilt) eq_build(); return (int)eq_pick(k, rec, orig, k ? 1 : 62); }
+__declspec(dllexport) int  fl26_regen_test_eqok(int k, unsigned m) { if (g_neqroot[0] < 0) eq_roots(); return eq_model_ok(k, m); }
+__declspec(dllexport) int  fl26_regen_test_eqband(int k, unsigned grp, int age, int ovr, int* out3)
+{ if (!g_eqbuilt) eq_build(); if (!g_eqtot[k]) return 0; int key = eq_key(grp, age, ovr);
+  out3[0] = g_eqtot[k][key]; out3[1] = g_eqs[k][key + 1] - g_eqs[k][key]; out3[2] = g_eqrow[k][key]; return 1; }
+__declspec(dllexport) int  fl26_regen_test_fis(uint32_t id, unsigned nat, int line, int band) { int h = 0, w = 0; return fis_draw(id, nat, line, band, &h, &w) ? h << 8 | w : -1; }
+__declspec(dllexport) int  fl26_regen_test_skin(uint32_t id) { int f = g_rface && id < (1u << 20) ? g_rface[id] : -1; return f >= 0 ? skin_of(f) : -1; }
+#endif
+
+BOOL WINAPI DllMain(HINSTANCE h, DWORD reason, LPVOID r) { (void)r; if (reason == DLL_PROCESS_ATTACH) g_hinst = h; return TRUE; }

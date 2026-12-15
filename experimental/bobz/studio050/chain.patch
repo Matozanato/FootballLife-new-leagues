@@ -1,0 +1,99 @@
+--- a/fl26chain.c
++++ b/fl26chain.c
+@@ -443,2 +443,3 @@
+-   of 16 bytes at +0x10, handle in dword 0, empty slot = the "none" sentinel. Table order is
+-   the order the filler copies, i.e. the final standings. */
++   of 16 bytes at +0x14, handle in dword 0, empty slot = the "none" sentinel. Table order is
++   the order the filler copies, i.e. the final standings.
++   Read the first handle at offset 0x14. */
+@@ -452 +453 @@
+-    uint32_t h = *(uint32_t*)(t + 0x10 + i*16);
++    uint32_t h = *(uint32_t*)(t + 0x14 + i*16);
+@@ -614,0 +616 @@
++#include "ascenso_chain.h"
+@@ -616,0 +619 @@
++  int ch=ch_chain_order(id,out);if(ch>=0)return ch;
+@@ -1219,0 +1223 @@
++  int ch=ch_chain_order(id,out);if(ch>=0)return ch;
+@@ -1294,0 +1299,5 @@
++    if (p->ko==720 && p->low==338 && p->up==67 && p->ne==7) {
++      uint32_t w=ch_chain_winner();
++      if(w && in_list(ent,p->ne,w))p->w=w;
++      continue;
++    }
+@@ -1534,0 +1544,19 @@
++/* Keep split totals consistent with the regular table. */
++static void poff_total(const poff_t* p, uint32_t w, uint32_t c)
++{
++  for (int i = 0; i < g_nchain; i++) {
++    const chain_t* ch = &g_chain[i];
++    if (!ch->cfg.regular || ch->cfg.regular != p->up || ch->cfg.mid == p->up) continue;
++    uint32_t lt[MAX_CLUBS]; int nt = reg_list(ch->cfg.mid, lt), it = -1;
++    if (nt <= 0 || in_list(lt, nt, w)) return;
++    for (int k = 0; k < nt; k++) if (same_club(lt[k], c)) it = k;
++    if (it < 0) { logf("play-off %u: total %u holds neither %08x nor %08x -- untouched", p->ko, ch->cfg.mid, w, c); return; }
++    lt[it] = w;
++    int kt = gl_find(ch->cfg.mid);
++    write_list(ch->cfg.mid, lt, nt, kt >= 0 && (g_gl[kt].seen & 1) ? g_gl[kt].flag : (ch->seen & 1) ? ch->flag_mid : 1);
++    g_stat[1]++;
++    logf("play-off %u: total %u of the split -- %08x in for %08x, as in its regular phase %u", p->ko, ch->cfg.mid, w, c, p->up);
++    return;
++  }
++}
++
+@@ -1535,0 +1564 @@
++#include "ascenso_chain_movimentos.h"
+@@ -1541,0 +1571 @@
++    if (p->ko==720 && p->low==338 && p->up==67 && p->ne==7) { ch_chain_apply(p,blk);continue; }
+@@ -1549 +1579 @@
+-      if (in_list(lu, nu, p->w) && in_list(ll, nl, p->c))
++      if (in_list(lu, nu, p->w) && in_list(ll, nl, p->c)) {
+@@ -1551 +1581,2 @@
+-      else
++        for (int k = 0; k < nu; k++) if (same_club(lu[k], p->w)) { poff_total(p, lu[k], p->c); break; }
++      } else
+@@ -1567,0 +1599 @@
++    poff_total(p, w, c);
+@@ -1649,0 +1682,9 @@
++/* A pair already moved by Join at rollover must not move twice. */
++typedef int (*join_pair_fn)(uint32_t up, uint32_t low);
++static int join_moved(uint16_t up, uint16_t low)
++{
++  HMODULE h = GetModuleHandleA("fl26join.dll");
++  join_pair_fn f = h ? (join_pair_fn)(void*)GetProcAddress(h, "fl26_join_pair_moved") : 0;
++  return f && f(up, low);
++}
++
+@@ -1652,0 +1694,4 @@
++  if (join_moved(ch->cfg.mid, ch->cfg.low)) {
++    logf("fix %u->%u: fl26join moved this pair at this New Year by its rule, leaving it as it is", ch->cfg.mid, ch->cfg.low);
++    g_stat[3]++; return;
++  }
+@@ -1693,0 +1739,18 @@
++  /* Correct any earlier movement before applying the final ranking. */
++  uint32_t back_mid[MAX_CLUBS], back_low[MAX_CLUBS]; int nbm = 0, nbl = 0;
++  for (int i = 0; i < ch->n_stand_mid; i++) {
++    uint32_t h = ch->stand_mid[i];
++    if (in_list(down, nd, h) || !in_list(nc, nnc, h) || nnb >= MAX_CLUBS) continue;
++    for (int j = 0; j < nnc; j++)
++      if (same_club(nc[j], h)) { if (!in_list(nb, nnb, h)) nb[nnb++] = nc[j]; back_mid[nbm++] = nc[j]; nnc = remove_handle(nc, nnc, nc[j]); break; }
++  }
++  for (int i = 0; i < ch->n_stand_low; i++) {
++    uint32_t h = ch->stand_low[i];
++    if (in_list(up, nu, h) || !in_list(nb, nnb, h)) continue;
++    if (nnc >= MAX_CLUBS) { g_stat[3]++; return; }
++    for (int j = 0; j < nnb; j++)
++      if (same_club(nb[j], h)) { if (!in_list(nc, nnc, h)) nc[nnc++] = nb[j]; back_low[nbl++] = nb[j]; nnb = remove_handle(nb, nnb, nb[j]); break; }
++  }
++  if (nbm || nbl)
++    logf("fix %u->%u: the game moved %d club(s) down and %d up by its own table, not ours -- put back (%08x %08x / %08x %08x)",
++         ch->cfg.mid, ch->cfg.low, nbm, nbl, nbm ? back_mid[0] : 0, nbm > 1 ? back_mid[1] : 0, nbl ? back_low[0] : 0, nbl > 1 ? back_low[1] : 0);
+@@ -1723,0 +1787 @@
++  if (nbm || nbl) done_mid = done_low = 0;
+@@ -1733,0 +1798,3 @@
++  /* HI-CADEIA-COPA: no club leaves this pass in both leagues of the pair */
++  for (int j = 0; j < nnb; j++)
++    if (in_list(nc, nnc, nb[j])) { logf("fix %u->%u: club %08x would be in both lists -- not written", ch->cfg.mid, ch->cfg.low, nb[j]); g_stat[3]++; return; }
+@@ -1740,0 +1808,2 @@
++  for (int i = 0; i < nbm; i++) { unsigned char* c = club(blk, back_mid[i]); if (c) lay_set_slot(c, slot_mid); }
++  for (int i = 0; i < nbl; i++) { unsigned char* c = club(blk, back_low[i]); if (c) lay_set_slot(c, slot_low); }

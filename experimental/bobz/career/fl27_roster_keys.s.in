@@ -1,0 +1,46 @@
+.intel_syntax noprefix
+.text
+.balign 16
+# Sider fills these three addresses after verifying the game code.
+.Lresume:
+    .quad 0
+.Lskip_append:
+    .quad 0
+.Lcareer_caller:
+    .quad 0
+.Lblocked:
+    .long 0
+    .ascii "MLRK"
+
+# Entry at FL_2027.exe RVA 0x1571f16.
+# RSI=team_t, ECX=active count/index (below 40), RAX=incoming player_key, DX=shirt.
+# The caller's return address is above the three pushes and 0xa10-byte frame.
+.Lentry:
+    mov r10, qword ptr [rsp + 0xa28]
+    cmp r10, qword ptr [rip + .Lcareer_caller]
+    jne .Lappend
+    mov r10, rax
+    shr r10, 32
+    test r10d, r10d
+    jz .Lappend
+    cmp r10d, -1
+    je .Lappend
+    xor r11d, r11d
+.Lcheck_slot:
+    cmp r11d, ecx
+    jae .Lappend
+    cmp dword ptr [rsi + r11*8 + 0x150], r10d
+    je .Lalready_present
+    inc r11d
+    jmp .Lcheck_slot
+
+.Lalready_present:
+    lock inc dword ptr [rip + .Lblocked]
+    # Bypass the whole append (key, shirt and count). The native function
+    # still runs its remaining bookkeeping and the caller still settles the move.
+    jmp qword ptr [rip + .Lskip_append]
+
+.Lappend:
+    mov qword ptr [rsi + rcx*8 + 0x14c], rax
+    movzx eax, word ptr [rsi + 0x426]
+    jmp qword ptr [rip + .Lresume]

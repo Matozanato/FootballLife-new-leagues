@@ -1,0 +1,268 @@
+#include <windows.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdarg.h>
+
+void* _AddressOfReturnAddress(void);   /* -fms-extensions: endereço do retorno na entrada da função */
+
+#define IMG          0x140000000ull
+#define FUNIL_RVA    0x1497e20u
+#define FTRET_RVA    0x1496cfau   /* retorno do call ao funil dentro do FormatText */
+#define FT_RVA       0x1496ca0u
+#define VFT_RVA      0x1496d10u
+#define NUM_RVA      0x1512540u
+#define ID_NUM       0xffffffffu
+#define NSLOT        16
+
+static const unsigned char SIG_FUNIL[15] = {@FUNIL@};
+static const unsigned char SIG_NUM[20] = {@NUM@};
+static const unsigned char SIG_FT[19] = {@FT@};
+
+typedef struct { uint64_t ra; uint32_t id; uint32_t mask; } ent_t;
+typedef struct { int n, delta, lo, hi; ent_t e[]; } tab_t;
+
+static uint64_t g_base, g_ftret;
+static tab_t* volatile g_tab;          /* trocada inteira na recarga; a antiga não é liberada (leitores em voo) */
+static int g_on;                       /* desvios escritos */
+static volatile LONG64 g_st[4];        /* chamadas do funil, deslocadas; chamadas num, deslocadas */
+
+typedef void* (*funil_fn)(void*, void*, uint32_t, uint64_t*);
+typedef void* (*num_fn)(void*, int64_t, uint64_t, uint64_t);
+static funil_fn g_funil;
+static num_fn g_num;
+
+/* ---- log drenado pelo Lua para o sider.log ---- */
+static char g_log[8192];
+static volatile long g_log_len;
+static void logf(const char* fmt, ...)
+{
+  char line[300];
+  va_list ap; va_start(ap, fmt);
+  int n = vsnprintf(line, sizeof line - 1, fmt, ap);
+  va_end(ap);
+  if (n < 0) return;
+  if (n > (int)sizeof line - 2) n = (int)sizeof line - 2;
+  line[n++] = '\n';
+  long len = g_log_len;
+  if (len + n >= (long)sizeof g_log) return;
+  memcpy(g_log + len, line, n);
+  g_log_len = len + n;
+}
+
+__declspec(dllexport) int fl27_anotela_log(char* out, int cap)
+{
+  long n = g_log_len;
+  if (n > cap) n = cap;
+  memcpy(out, g_log, n);
+  memmove(g_log, g_log + n, g_log_len - n);
+  g_log_len -= n;
+  return (int)n;
+}
+
+__declspec(dllexport) void fl27_anotela_stats(int64_t* out4)
+{
+  for (int i = 0; i < 4; i++) out4[i] = g_st[i];
+}
+
+static const ent_t* find(const tab_t* t, uint64_t ra, uint32_t id)
+{
+  int lo = 0, hi = t->n - 1;
+  while (lo <= hi) {
+    int m = (lo + hi) >> 1;
+    const ent_t* e = &t->e[m];
+    if (e->ra == ra && e->id == id) return e;
+    if (e->ra < ra || (e->ra == ra && e->id < id)) lo = m + 1; else hi = m - 1;
+  }
+  return 0;
+}
+
+/* deslocamento para overlays Lua e outros módulos: o ano da tela para um ano interno (fora da faixa ou
+   desligado: o próprio valor) */
+__declspec(dllexport) int fl27_anotela_ano(int ano)
+{
+  const tab_t* t = g_tab;
+  return t && ano >= t->lo && ano <= t->hi ? ano + t->delta : ano;
+}
+
+__declspec(dllexport) int fl27_anotela_deslocamento(void)
+{
+  const tab_t* t = g_tab;
+  return t ? t->delta : 0;
+}
+
+/* ---- desvios ---- */
+__declspec(dllexport) void* fl27_anotela_funil(void* mgr, void* out, uint32_t id, uint64_t* va)
+{
+  void** rap = (void**)_AddressOfReturnAddress();
+  uint64_t ra = (uint64_t)rap[0];
+  if (ra == g_ftret) ra = (uint64_t)rap[8];        /* [rsp+0x40]: o chamador do FormatText */
+  const tab_t* t = g_tab;
+  g_st[0]++;
+  const ent_t* e = t && t->n && va ? find(t, ra, id) : 0;
+  if (e) {
+    uint64_t c[NSLOT];
+    memcpy(c, va, sizeof c);
+    int k = 0;
+    for (int i = 0; i < NSLOT; i++) {
+      if (!(e->mask >> i & 1)) continue;
+      int32_t v = (int32_t)c[i];
+      if (v >= t->lo && v <= t->hi) { c[i] = (c[i] & 0xffffffff00000000ull) | (uint32_t)(v + t->delta); k++; }
+    }
+    if (k) { g_st[1]++; return g_funil(mgr, out, id, c); }
+  }
+  return g_funil(mgr, out, id, va);
+}
+
+__declspec(dllexport) void* fl27_anotela_num(void* out, int64_t v, uint64_t a3, uint64_t a4)
+{
+  const tab_t* t = g_tab;
+  g_st[2]++;
+  if (t && t->n && v >= t->lo && v <= t->hi && find(t, (uint64_t)__builtin_return_address(0), ID_NUM)) {
+    g_st[3]++;
+    v += t->delta;
+  }
+  return g_num(out, v, a3, a4);
+}
+
+/* ---- tabela ---- */
+static int cmp_ent(const void* a, const void* b)
+{
+  const ent_t *x = a, *y = b;
+  if (x->ra != y->ra) return x->ra < y->ra ? -1 : 1;
+  return x->id < y->id ? -1 : x->id > y->id;
+}
+
+static uint64_t call_target(uint64_t ra)       /* ra-5 = e8 rel32 -> alvo; 0 se não for */
+{
+  const unsigned char* p = (const unsigned char*)(uintptr_t)(ra - 5);
+  if (p[0] != 0xe8) return 0;
+  return ra + (int64_t)*(const int32_t*)(p + 1);
+}
+
+static int in_image(uint64_t ra)
+{
+  IMAGE_DOS_HEADER* dos = (IMAGE_DOS_HEADER*)(uintptr_t)g_base;
+  IMAGE_NT_HEADERS64* nt = (IMAGE_NT_HEADERS64*)(uintptr_t)(g_base + dos->e_lfanew);
+  return ra >= g_base + 0x1000 + 5 && ra < g_base + nt->OptionalHeader.SizeOfImage;
+}
+
+/* lê o arquivo; devolve a tabela nova (n = 0 com ativo=0) ou 0 se não abrir */
+static tab_t* load_table(const char* path, int* ativo)
+{
+  wchar_t wp[MAX_PATH];                     /* o Lua passa UTF-8; a bancada, ANSI */
+  FILE* f = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, wp, MAX_PATH) ? _wfopen(wp, L"rb") : fopen(path, "rb");
+  if (!f) return 0;
+  int cap = 64;
+  tab_t* t = calloc(1, sizeof *t + cap * sizeof(ent_t));
+  t->delta = 1; t->lo = 2020; t->hi = 2100; *ativo = 1;
+  char line[512]; int ln = 0, bad = 0;
+  while (fgets(line, sizeof line, f)) {
+    ln++;
+    char* s = line;
+    while (*s == ' ' || *s == '\t') s++;
+    if (*s == '#' || *s == '\r' || *s == '\n' || !*s) continue;
+    if (!strncmp(s, "ativo=", 6)) { *ativo = atoi(s + 6); continue; }
+    if (!strncmp(s, "deslocamento=", 13)) { t->delta = atoi(s + 13); continue; }
+    if (!strncmp(s, "faixa=", 6)) { int a, b; if (sscanf(s + 6, "%d-%d", &a, &b) == 2 && a <= b) { t->lo = a; t->hi = b; } continue; }
+    char *f1 = strtok(s, ";"), *f2 = strtok(0, ";"), *f3 = strtok(0, ";\r\n");
+    if (!f1 || !f2 || !f3) { logf("fl27anotela: linha %d sem 3 campos -- ignorada", ln); bad++; continue; }
+    ent_t e = { 0 };
+    e.ra = strtoull(f1, 0, 16);
+    int num = !strncmp(f2, "num", 3);
+    e.id = num ? ID_NUM : (uint32_t)strtoul(f2, 0, 16);
+    if (!num) for (char* q = strtok(f3, ","); q; q = strtok(0, ",")) {
+      int k = atoi(q);
+      if (k >= 0 && k < NSLOT) e.mask |= 1u << k;
+    }
+    if (num) e.mask = 1;
+    uint64_t rt = e.ra - IMG + g_base, tg = 0;
+    if (e.ra > IMG && in_image(rt)) tg = call_target(rt) - g_base;
+    int ok = e.mask && (num ? tg == NUM_RVA : (tg == FT_RVA || tg == VFT_RVA));
+    if (!ok) { logf("fl27anotela: linha %d ra %llx: não é call de %s ou sem slot -- ignorada", ln,
+                    (unsigned long long)e.ra, num ? "0x141512540" : "FormatText/vFormatText"); bad++; continue; }
+    e.ra = rt;
+    if (t->n == cap) { cap *= 2; t = realloc(t, sizeof *t + cap * sizeof(ent_t)); }
+    t->e[t->n++] = e;
+  }
+  fclose(f);
+  qsort(t->e, t->n, sizeof(ent_t), cmp_ent);
+  int w = 0;
+  for (int i = 0; i < t->n; i++) {
+    if (w && t->e[w - 1].ra == t->e[i].ra && t->e[w - 1].id == t->e[i].id) {
+      logf("fl27anotela: ra %llx id %x repetido -- ficou a primeira", (unsigned long long)(t->e[i].ra - g_base + IMG), t->e[i].id);
+      bad++; continue;
+    }
+    t->e[w++] = t->e[i];
+  }
+  t->n = w;
+  logf("fl27anotela: tabela %s -- %d linhas válidas, %d ignoradas, deslocamento %+d, faixa %d..%d%s", path, w, bad,
+       t->delta, t->lo, t->hi, *ativo ? "" : ", ativo=0 (desligado)");
+  if (!*ativo) { t->n = 0; t->delta = 0; }   /* desvios inertes e fl27_anotela_ano = identidade */
+  return t;
+}
+
+/* ---- escrita ---- */
+static unsigned char* tramp(unsigned char* fn, int n)
+{
+  unsigned char* t = VirtualAlloc(0, 0x40, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+  if (!t) return 0;
+  memcpy(t, fn, n);
+  t[n] = 0xff; t[n + 1] = 0x25; *(uint32_t*)(t + n + 2) = 0; *(uint64_t*)(t + n + 6) = (uint64_t)(uintptr_t)(fn + n);
+  FlushInstructionCache(GetCurrentProcess(), t, 0x40);
+  return t;
+}
+
+static int put(unsigned char* at, const unsigned char* bytes, int len)
+{
+  DWORD old;
+  if (!VirtualProtect(at, len, PAGE_EXECUTE_READWRITE, &old)) return 0;
+  memcpy(at, bytes, len);
+  VirtualProtect(at, len, old, &old);
+  FlushInstructionCache(GetCurrentProcess(), at, len);
+  return 1;
+}
+
+static int jump_to(unsigned char* at, int len, void* to)   /* jmp [rip+0]; qword; resto int3 */
+{
+  unsigned char b[32];
+  b[0] = 0xff; b[1] = 0x25; *(uint32_t*)(b + 2) = 0; *(uint64_t*)(b + 6) = (uint64_t)(uintptr_t)to;
+  memset(b + 14, 0xcc, len - 14);
+  return put(at, b, len);
+}
+
+/* 0 ligado; 1 ativo=0 (nada escrito, ou desvios já escritos e inertes); 2 bytes do exe divergem (skipped,
+   nada escrito); 3 memória/proteção; 4 tabela ausente */
+__declspec(dllexport) int fl27_anotela_install(uint64_t exe_base, const char* table_path)
+{
+  g_base = exe_base;
+  g_ftret = exe_base + FTRET_RVA;
+  int ativo = 1;
+  tab_t* t = load_table(table_path, &ativo);
+  if (!t) { logf("fl27anotela: tabela %s não abriu -- ano interno na tela", table_path); return 4; }
+  g_tab = t;
+  if (g_on) { logf("fl27anotela: desvios já escritos; tabela recarregada"); return ativo ? 0 : 1; }
+  if (!ativo) { logf("fl27anotela: ativo=0 -- nada escrito, ano interno na tela"); return 1; }
+  unsigned char* fu = (unsigned char*)(uintptr_t)(exe_base + FUNIL_RVA);
+  unsigned char* nu = (unsigned char*)(uintptr_t)(exe_base + NUM_RVA);
+  unsigned char* ft = (unsigned char*)(uintptr_t)(exe_base + FT_RVA);
+  if (memcmp(fu, SIG_FUNIL, sizeof SIG_FUNIL) || memcmp(nu, SIG_NUM, sizeof SIG_NUM) || memcmp(ft, SIG_FT, sizeof SIG_FT)
+      || call_target(g_ftret) != exe_base + FUNIL_RVA) {
+    logf("fl27anotela: skipped -- bytes do exe divergem (funil %02x%02x, num %02x%02x, FormatText %02x%02x); nada escrito",
+         fu[0], fu[1], nu[0], nu[1], ft[0], ft[1]);
+    return 2;
+  }
+  unsigned char *tf = tramp(fu, sizeof SIG_FUNIL), *tn = tramp(nu, sizeof SIG_NUM);
+  if (!tf || !tn) { logf("fl27anotela: VirtualAlloc falhou -- nada escrito"); return 3; }
+  g_funil = (funil_fn)(void*)tf;
+  g_num = (num_fn)(void*)tn;
+  if (!jump_to(fu, sizeof SIG_FUNIL, (void*)fl27_anotela_funil)) { logf("fl27anotela: VirtualProtect falhou -- nada escrito"); return 3; }
+  if (!jump_to(nu, sizeof SIG_NUM, (void*)fl27_anotela_num)) {
+    put(fu, SIG_FUNIL, sizeof SIG_FUNIL);                /* desfaz o primeiro */
+    logf("fl27anotela: VirtualProtect falhou no num -- desfeito"); return 3;
+  }
+  g_on = 1;
+  logf("fl27anotela: ligado -- funil 0x141497e20 e num 0x141512540 desviados (deslocamento %+d)", t->delta);
+  return 0;
+}

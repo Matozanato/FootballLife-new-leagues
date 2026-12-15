@@ -1,0 +1,72 @@
+--- a/sider/experimental/fl26comptab.lua
++++ b/sider/experimental/fl26comptab.lua
+@@ -192,0 +193,3 @@
++local BR_PICK_SLOTS = {}
++-- HOM-01-01: the "Outros <country>" views (brpickplace <slot> <after> ...): {slot, the slot it follows}
++local PICK_PLACES = {}
+@@ -200,0 +204,3 @@
++  BR_PICK_SLOTS = {}
++  PICK_PLACES = {}
++  local picked = {}
+@@ -201,0 +208,9 @@
++    local ps, pa = line:match("^%s*brpickplace%s+(%d+)%s+(%d+)%s+")
++    if ps and tonumber(ps) >= 406 and tonumber(ps) < 465 then
++      PICK_PLACES[#PICK_PLACES + 1] = { tonumber(ps), tonumber(pa) }
++    end
++    local pick = tonumber(line:match("^%s*brpickuf%s+(%d+)%s+"))
++    if pick and pick >= 406 and pick < 465 and not picked[pick] then
++      picked[pick] = true
++      BR_PICK_SLOTS[#BR_PICK_SLOTS + 1] = pick
++    end
+@@ -235,0 +251,5 @@
++-- HI-LOGO-POOL: a pool node (a slot with no country of its own) draws the emblem of the regulation on its
++-- row. Slot 70 ("Other Clubs (Asia)") has only the exe's row for regulation 32, and a world may reuse id 32 for a
++-- cup of its own. Step 2a
++-- moves that row to the hidden slot and gives the slot a copy of it carrying a regulation of the right confederation.
++local POOL_EMBLEM = { { slot = 70, from = 32, id = 15 } }   -- id 15: AFC Champions League
+@@ -568,0 +589,19 @@
++  end
++  -- 2a. HI-LOGO-POOL: the pool node's emblem (see POOL_EMBLEM). Same move as row 145 above: the exe's row
++  -- goes to the hidden slot (its regulation keeps a row), the slot gets a copy that names the right emblem.
++  -- Only with a world file: without one the shipped regulation 32 still is the shipped pool competition.
++  -- The copy repeats id p.id, appended after that id's own row: the lookup by id (0x1414fdbc0) and the
++  -- competition's slot (0x1414cb030) take the first row, so they never see it; only the walkers by slot
++  -- (0x1414cac20, 0x1414ce170) and by competition (0x1414cb660) do. Its +0x28 is 0 so the one walker by
++  -- competition that reads a row field (0x1414cab50, the Master League's list of the competition's
++  -- regulations) leaves it out and does not list p.id twice.
++  if world then
++    for _, p in ipairs(POOL_EMBLEM) do
++      local i = byid[p.from]
++      if i and byid[p.id] and not ours[p.from] and row_u32(rows[i], OFF_SLOT) == p.slot then
++        rows[#rows + 1] = row_set(row_set(rows[i], OFF_ID, u32le(p.id)), 0x28, "\0")
++        rows[i] = row_set(rows[i], OFF_SLOT, u32le(123))
++        log(string.format("fl26comptab: pool node on slot %d draws regulation %d's emblem (row of %d moved off the slot)",
++                          p.slot, p.id, p.from))
++      end
++    end
+@@ -721,0 +761,25 @@
++    -- The states follow Série D in the display order without becoming competitions.
++    local last_brazil = 199
++    if slot_rank and slot_rank[last_brazil] and #BR_PICK_SLOTS > 0 then
++      for index, sl in ipairs(BR_PICK_SLOTS) do
++        if not slot_after[sl] then
++          slot_after[sl] = last_brazil
++          order[#order + 1] = sl
++          slot_rank[sl] = slot_rank[last_brazil] + index / (#BR_PICK_SLOTS + 1)
++        end
++      end
++    end
++    -- the other federations' views follow the slot their line names, in file order
++    for _, p in ipairs(PICK_PLACES) do
++      local sl, a = p[1], p[2]
++      if sl ~= a and a < NSLOTS and not slot_after[sl] then
++        slot_after[sl] = a
++        order[#order + 1] = sl
++        if slot_rank and slot_rank[a] then
++          -- HOM-01-20: the anchor's own rank; the tie goes by place in the list, where the view sits right after
++          -- its anchor -- a fraction put every view after all of its country's leagues (Federal Amateur after
++          -- the Promocional)
++          slot_rank[sl] = slot_rank[a]
++        end
++      end
++    end

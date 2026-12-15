@@ -1,0 +1,16 @@
+# Build a 48-team national tournament
+
+BobZ96 experimental offline rules for Football Life. Powered by FL ModStudio. Preserve the repository license and notices. The public adaptation takes hosts, reserved keys and third-place routing as arguments. It prunes partial draws if a confederation has fewer available groups than remaining entrants. No association catalog, eligibility database, roster, ranking history or official annex is included.
+
+From this directory run `python -B test_mundial.py` with Python 3.10 or later. The [worked example](test_mundial.py) uses fictional keys and scores. Both tests should pass without external packages. Read [the engine](mundial.py) alongside the example.
+
+1. Supply a map of association keys to records. In verify_entries, nativo is the local membership flag and team_id_fixture is your synthetic participant key. The regional policy accepts the entire map for copa_ouro and nations_league_concacaf. The narrower policy for mundial_fifa, eliminatorias_fifa and copa_america_2028_confirmadas excludes reserved keys and unflagged members. These are model assumptions. Check eligibility separately for every edition.
+2. Call qualification with your year, confederation lookup, direct qualifiers, hosts, six playoff entrants, two paths and their winners. Host places count within the 46 direct slots. Each path has two semifinalists and one seed. Pass the semifinal winner and the winner against the seed. Supply your host set by year. The 2026 model also checks playoff quotas.
+3. Divide the 48 distinct teams into four ordered pots of twelve. Put hosts in pot one and map group letters to hosts. draw_groups takes a seed and optional pairs to keep on opposite sides. Each group takes one team per pot and one or two UEFA teams. Other confederations have at most one per group. Preserve input order for repeatable draws. Backtracking can be slow with infeasible pots. Failure after 128 attempts does not prove impossibility.
+4. For each group supply six unique (home, away, goals_home, goals_away) results. ranking compares points, recursively resolves a tied subset on its own results, then uses overall goal difference and goals scored. Higher conduct scores win. For unresolved ties supply equal-length lists of historical ranks with smaller values preferred.
+5. round32 takes the top two from each group and the eight best thirds. Supply a dictionary keyed by the sorted letters of the eight advancing third-place groups. Its value maps the winner groups ABDEGIKL to eight distinct opponents by group. The example only covers ABCDEFGH with an invented assignment. A missing route, duplicate or immediate group rematch fails. Supply authorized routes for every field your own rules permit.
+6. Store resolve_match outputs as (winner, loser) under match numbers 73 through 104. Tied knockout scores require a decisive penalty score. Use next_match from 89 onward. Match 103 uses both semifinal losers and 104 both winners.
+
+The tests reject swapped playoff paths, absent routes, duplicates and ineligible entrants. They cover 72 group matches and 32 knockout decisions. They do not establish native call-ups, menu integration, career persistence or compliance with real federation rules.
+
+[Qualifiers, Nations Leagues and regional tournaments](ROUTES.md)
