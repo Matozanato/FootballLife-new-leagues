@@ -1,0 +1,937 @@
+--[=[
+Created by BobZ96
+An addon for Matozanato's GigaPack 1.0
+
+FREE TO USE · SHARE · MODIFY · IMPROVE
+
+Made by the community, for the community.
+
+Use it, share it, build upon it, and make it better.
+Give credit where credit is due.
+
+Modding is about passion, creativity, and collaboration — not profiting from someone else's work.
+
+Keep modding free. Keep the community alive.
+
+These permissions cover BobZ96's original contributions. Credits and terms for
+GigaPack, FL Mod Studio, and third-party assets are supplied with the addon.
+]=]
+
+local m = {}
+-- Public bindings. Keep these synchronized with your native rules.
+local WORLD = "@WORLD@"
+local PAIS_FIRST = 196001
+local PAIS_LAST = 196022
+local PB_TURNO = 1901
+local ACCESS_TOP, ACCESS_SECOND = 851, 852
+local ENABLE_LEGACY_GRAO = false
+
+local swiss_exports = {
+    fl26_swiss_pais_ref = true, fl26_swiss_pais_lista = true,
+    fl26_swiss_sr_ufi = true,
+    fl26_swiss_sr_ofi = true,
+    fl26_swiss_sr_filiacao = true, fl26_swiss_sr_fase = true, fl26_swiss_sr_procedurais = true,
+    fl26_swiss_peru_grupos = true,
+    fl26_swiss_peru_etapa = true,
+    fl26_swiss_interior_inscritos = true,
+    fl26_swiss_peru_inscritos = true,
+    fl26_swiss_sdko = true, fl26_swiss_cquad = true, fl26_swiss_cqleague = true,
+    fl26_swiss_rshape = true, fl26_swiss_br_dates = true, fl26_swiss_b_access_cups = true,
+    fl26_swiss_b_access_calendar = true,
+    fl26_swiss_br_phase_2026 = true,
+    fl26_swiss_brcup = true, fl26_swiss_brcup_seed = true, fl26_swiss_brcup_route = true,
+    fl26_swiss_brcup_takeover = true, fl26_swiss_brcup_rnc = true,
+    fl26_swiss_co_desempate = true,
+    fl26_swiss_pb_turno = true,
+    fl26_swiss_brgrid = true, fl26_swiss_br_fixture_days = true,
+    fl26_swiss_tarija_ascenso = true,
+    fl26_swiss_simon_santa_cruz = true,
+    fl26_swiss_apf_copa_wo = true,
+    fl26_swiss_brregional = true, fl26_swiss_sp_adesoes = true,
+    fl26_swiss_brcup_campo = true,   -- PIRAMIDE-ESTADUAL 1b
+    fl26_swiss_br_continental = true, fl26_swiss_brregional_reserve = true,
+    fl26_swiss_br_mineiro = true,
+    fl26_swiss_brstate_pool = true, fl26_swiss_brstate_wins_first = true,
+    fl26_swiss_brstate_forro = true,
+    fl26_swiss_brcatalog = true,
+    fl26_swiss_first_entry = true,
+}
+local join_exports = {
+    fl26_join_argentina_inscricoes = true,
+    fl26_join_anfa_admissoes = true,
+    fl26_join_apf_interligas = true,
+    fl26_join_apf_c_readmissao = true,
+    fl26_join_sp_escolha = true,
+    fl26_join_auf_licencas = true,
+    fl26_join_rflags = true, fl26_join_rdown = true, fl26_join_rlate = true,
+    fl26_join_rpool = true, fl26_join_rshape = true,
+    fl26_join_br_early = true,
+    fl26_join_br_career = true, fl26_join_br_ranking = true, fl26_join_br_opening = true,
+    fl26_join_br_cup_routes = true,
+    fl26_join_br_registry_only = true,
+    fl26_join_br_boot_field = true,
+    fl26_join_chain_fields = true,
+    fl26_join_br_fed_games = true, fl26_join_br_fed_regions = true, fl26_join_br_selective = true,
+    fl26_join_br_state_rule = true,
+    fl26_join_br_state_entrants = true, fl26_join_br_state_knockout = true,  -- HOM-02-14
+    fl26_join_br_frevo = true,
+}
+
+local function values(line)
+    local out = {}
+    for number in line:gmatch("%S+") do
+        assert(number:match("^%d+$"), "valor inválido na configuração Brasil")
+        local value = tonumber(number)
+        assert(value <= 0xffffffff, "valor fora do campo uint32")
+        out[#out + 1] = value
+    end
+    return out
+end
+
+local function extend(out, row)
+    for _, value in ipairs(row) do out[#out + 1] = value end
+end
+
+local function tuples(line, width)
+    local out = {}
+    for tuple in line:gmatch("[^,]+") do
+        assert(tuple:match("^%d+:[%d:]+$"), "lista regional inválida")
+        local row = values(tuple:gsub(":", " "))
+        assert(#row == width, "linha regional com campos a mais ou a menos")
+        out[#out + 1] = row
+    end
+    return out
+end
+
+function m.parse(lines)
+    local out = {swiss = {}, join = {}, phases = {}, names = {}, clubes_por_estado = {}, fieldblocks = {},
+                 vistas = {}, divisoes = {}, emblemas_vista = {}, fontes_vista = {}, ocultas = {}, menus = {}, ordem = {}}
+    local groups, homes, maps = {}, {}, {}
+    local serie_d_groups = {}
+    local seen = {}
+    local legacy_cups = {}
+    local playoff_regs, table_regs, tables_seen = {}, {}, {}
+    local function keep_table(reg)
+        if reg and not tables_seen[reg] then
+            tables_seen[reg] = true
+            table_regs[#table_regs + 1] = reg
+        end
+    end
+    for line in lines do
+        local kind, content = line:match("^%s*(%a+)%s+(.+)%s*$")
+        local cwc = line:match("^%s*cwc32%s+(.-)%s*$")
+        if cwc then
+            local ko, every, first, ic, cid = cwc:match("^ko=(%d+)%s+every=(%d+)%s+first=(%d+)%s+ic=(%d+)%s+iccid=(%d+)$")
+            assert(ko and not out.cwc32, "receita cwc32 inválida ou repetida")
+            out.cwc32 = {tonumber(ko), tonumber(every), tonumber(first), tonumber(ic), tonumber(cid)}
+            for _, v in ipairs(out.cwc32) do assert(v <= 65535, "valor fora da faixa em cwc32") end
+        elseif kind == "fieldblock" then
+            local block = values(content)
+            assert(#block == 6, "inscrição em blocos requer CID, ano, RID, início, tamanho e total")
+            out.fieldblocks[#out.fieldblocks+1]=block
+        elseif kind == "brpickuf" then
+            local slot, ids, name = content:match("^(%d+)%s+([%d,]+)%s+(.+)$")
+            assert(slot and not ids:match(",[,]") and not ids:match("^,") and not ids:match(",$"),
+                   "lista de clubes para o seletor inválida")
+            local teams = values((ids:gsub(",", " ")))
+            out.clubes_por_estado[#out.clubes_por_estado + 1] = {tonumber(slot), name, teams}
+        elseif kind == "brpickplace" then
+            -- HOM-01-01: vista "Outros <país>" do seletor: slot, slot que segue, bandeira, clubes, nome
+            local slot, after, flag, ids, name = content:match("^(%d+)%s+(%d+)%s+(%d+)%s+([%d,]+)%s+(.+)$")
+            assert(slot and not ids:match(",[,]") and not ids:match("^,") and not ids:match(",$"),
+                   "vista do seletor inválida")
+            out.vistas[#out.vistas + 1] = {tonumber(slot), tonumber(after), tonumber(flag),
+                                           values((ids:gsub(",", " "))), name}
+        elseif kind == "brpicksplit" or kind == "brpickkeep" then
+            -- HOM-01-04: um slot nativo com nome próprio e sem os clubes de uma vista (OFC fora de "Ásia/Oceania")
+            -- HOM-01-20: brpickkeep -- o slot mostra só estes clubes (402: a lista do jogo vem cortada em 143)
+            local slot, ids, name = content:match("^(%d+)%s+([%d,]+)%s+(.+)$")
+            -- HOM-01-17: mais de uma (o slot 439 do Interior fica com a Zona 1; as zonas 2-4 vão para vistas)
+            assert(slot and #out.divisoes < 4, "divisão de slot do seletor inválida")
+            for _, d in ipairs(out.divisoes) do assert(d[1] ~= tonumber(slot), "divisão de slot repetida") end
+            out.divisoes[#out.divisoes + 1] = {tonumber(slot), values((ids:gsub(",", " "))), name, kind == "brpickkeep"}
+        elseif kind == "brpickcid" then
+            -- HOM-01-17: a linha da vista mostra o emblema de uma competição: slot da vista, CID
+            local slot, cid = content:match("^(%d+)%s+(%d+)$")
+            assert(slot, "emblema de vista inválido")
+            out.emblemas_vista[#out.emblemas_vista + 1] = {tonumber(slot), tonumber(cid)}
+        elseif kind == "brpicksrc" then
+            -- HOM-01-20 rev. 4: na carreira, a lista segue as inscrições: slot, regulamentos da vista (0 = nenhum),
+            -- regulamentos das divisões acima no país (0 = nenhum)
+            local slot, src, excl = content:match("^(%d+)%s+([%d,]+)%s+([%d,]+)$")
+            assert(slot, "fontes de vista inválidas")
+            local function regs(t) local r = {} for v in t:gmatch("%d+") do if v ~= "0" then r[#r + 1] = tonumber(v) end end return r end
+            out.fontes_vista[#out.fontes_vista + 1] = {tonumber(slot), regs(src), regs(excl)}
+        elseif kind == "xline" or kind == "jline" then
+            local symbol, raw = content:match("^([%w_]+)%s+(.+)$")
+            local allowed = kind == "xline" and swiss_exports or join_exports
+            local list = kind == "xline" and out.swiss or out.join
+            assert(allowed[symbol], "chamada Brasil inválida")
+            local data = values(raw)
+            if symbol == "fl26_swiss_b_access_cups" then
+                keep_table(ACCESS_TOP)
+                keep_table(ACCESS_SECOND)
+                for _, id in ipairs(data) do playoff_regs[#playoff_regs + 1] = id end
+            end
+            local key = symbol
+            if symbol:match("^fl26_swiss_sr_") then key = symbol .. ":" .. data[1] end
+            if symbol == "fl26_swiss_brcup_campo" then key = symbol .. ":" .. data[1] end   -- PIRAMIDE-ESTADUAL 1b
+            if symbol == "fl26_swiss_peru_etapa" then
+                if data[4] == 63240 then
+                    assert(#data == 16 and data[2] == 1 and data[3] == 6 and data[5] == 63241
+                        and data[6] == 6 and data[7] == 9 and data[8] == 63055 and data[9] == 3
+                        and data[10] == 0 and data[12] == 257 and data[13] == 258
+                        and data[14] == 1 and data[15] == 2 and data[16] == 1,
+                        "rota distrital de Bagua invalida")
+                end
+                if data[4] == 63237 then
+                    assert(#data == 11 and data[2] == 1 and data[3] == 2 and data[5] == 64261
+                        and data[6] == 1 and data[7] == 7 and data[8] == 63236 and data[9] == 9
+                        and data[10] == 0, "rota distrital de Cumba invalida")
+                end
+                local tabela_utc = data[2] == 1 and data[3] == 1 and data[4] >= 63232
+                    and data[4] < 63248 and data[8] >= 63232 and data[8] < 63248
+                if tabela_utc and (#data == 12 or #data == 13) then
+                    local a, b, c = data[9], data[12], data[13]
+                    assert(a < 32 and b < 32 and a ~= b
+                        and (not c or c > 0 and c < 32 and c ~= a and c ~= b),
+                        "posicoes distritais da Copa Peru invalidas")
+                end
+                assert(#data == (data[3] == 6 and (data[2] == 1 and 16 or 15) or 11) or (#data == 12 and (data[2] <= 2 and data[3] == 2 or data[2] == 1 and data[3] == 1 and (data[7] >= 6 or tabela_utc and data[7] >= 4) or data[2] == 2 and data[3] == 1 and data[4] == 63080 and data[8] == 63029)) or (#data == 13 and (data[2] == 2 and data[3] == 5 and data[4] == 63082 and data[8] == 63041 or tabela_utc and data[7] >= 6)), "rota local da Copa Peru invalida")
+                key = symbol .. ":" .. data[1] .. ":" .. data[4]
+            end
+            if symbol == "fl26_swiss_simon_santa_cruz" then
+                assert(#data == 9 and data[1] >= 2027 and data[1] < 3000, "campo cruceño incompleto")
+                local clubes = {}
+                for i = 2, 9 do
+                    assert(data[i] > 0 and data[i] < 262143 and not clubes[data[i]], "clube cruceño inválido")
+                    clubes[data[i]] = true
+                end
+            end
+            if symbol == "fl26_swiss_tarija_ascenso" then
+                assert(#data == 3 and data[1] >= 2027 and data[1] < 3000
+                    and data[2] > 0 and data[2] < 262143 and data[3] > 0 and data[3] < 262143
+                    and data[2] ~= data[3], "admissões ATF Tarija inválidas")
+                key = symbol .. ":" .. data[1]
+            end
+            if symbol == "fl26_swiss_apf_copa_wo" then
+                assert(#data == 7 and data[1] >= 2026 and data[1] < 3000
+                    and (data[2] == 4637 or data[2] == 5661)
+                    and data[3] > 0 and data[3] < 262143 and data[4] > 0 and data[4] < 262143
+                    and data[3] ~= data[4] and data[5] >= 0 and data[5] < 128 and data[6] >= 0 and data[6] < 128
+                    and math.abs(data[5]-data[6]) >= 3 and data[7] >= 152 and data[7] < 365,
+                    "ato da Copa Paraguay inválido")
+                key = symbol .. ":" .. data[1] .. ":" .. data[2] .. ":" .. data[3] .. ":" .. data[4]
+            end
+            if symbol == "fl26_swiss_peru_grupos" then
+                assert(data[5] and #data == 8 + data[5], "passagem de grupos da Copa Peru invalida")
+                key = symbol .. ":" .. data[1] .. ":" .. data[3]
+            end
+            if symbol == "fl26_swiss_pb_turno" then
+                local n = data[7]
+                assert(n and n >= 3 and n <= 24 and #data == 7 + n
+                    and data[1] == 1 and data[2] >= 2026 and data[2] <= 2999 and data[3] == PB_TURNO
+                    and data[4] > 0 and data[4] < 65533 and data[5] > 0 and data[5] < 365
+                    and data[6] >= 2 and data[6] < 365
+                    and data[5] + data[6] * (n - 2 + n % 2) < 365, "cena de referência do turno da Primera B inválida")
+                local clubes = {}
+                for i = 8, #data do
+                    local t = data[i]
+                    assert(t > 0 and t < 262143 and not clubes[t], "clubes do sorteio da Primera B inválidos")
+                    clubes[t] = true
+                end
+            end
+            if symbol == "fl26_swiss_co_desempate" then
+                assert(#data == 11, "ato de desempate DIMAYOR invalido")
+                key = symbol .. ":" .. data[3] .. ":" .. data[4]
+            end
+            if symbol == "fl26_swiss_brgrid" then
+                assert(data[1] ~= PB_TURNO, "grade do turno da Primera B deriva do sorteio")
+                key = symbol .. ":" .. data[1] .. ":" .. data[2] % 256
+            end
+            if symbol == "fl26_swiss_first_entry" then
+                assert(#data >= 3 and #data <= 50 and data[1] >= 2026 and data[1] < 3000
+                    and data[2] > 0 and data[2] < 65536, "abertura continental inválida")
+                local clubes = {}
+                for i = 3, #data do
+                    assert(data[i] < 262143 and (data[i] == 0 or not clubes[data[i]]),
+                        "clube da abertura continental inválido")
+                    if data[i] > 0 then clubes[data[i]] = true end
+                end
+                key = symbol .. ":" .. data[1] .. ":" .. data[2]
+            end
+            if symbol == "fl26_swiss_sp_adesoes" then key = symbol .. ":" .. data[1] end
+            if symbol == "fl26_join_auf_licencas" then key = symbol .. ":" .. data[1] end
+            if symbol == "fl26_join_sp_escolha" then key = symbol .. ":" .. data[1] end
+            if symbol == "fl26_swiss_brregional" then key = symbol .. ":" .. data[2] .. ":" .. data[3] end
+            if symbol == "fl26_swiss_brregional_reserve" then key = symbol .. ":" .. data[1] .. ":" .. data[2] .. ":" .. data[3] end
+            if symbol == "fl26_swiss_brstate_pool" then key = symbol .. ":" .. data[2] end
+            if symbol == "fl26_join_br_state_rule" then key = symbol .. ":" .. data[2] .. ":" .. data[1] end
+            if symbol == "fl26_join_br_state_entrants" then key = symbol .. ":" .. data[2] .. ":" .. data[1] end
+            if symbol == "fl26_join_br_boot_field" then key = symbol .. ":" .. data[1] end
+            if symbol == "fl26_swiss_brcup_route" then key = symbol .. ":" .. data[2] end
+            if symbol == "fl26_swiss_pais_lista" then
+                assert(#data >= 22 and (data[1] == 2026 or data[1] == 2027) and data[2] >= PAIS_FIRST and data[2] <= PAIS_LAST
+                       and #data == 21 + data[3], "lista da Copa Pais invalida")
+                key = symbol .. ":" .. data[1] .. ":" .. data[2]
+            end
+            assert(not seen[key], "chamada Brasil duplicada")
+            seen[key] = true
+            list[#list + 1] = {symbol, data}
+        elseif kind == "brdivision" then
+            local slot = values(content)
+            assert(not out.division and #slot == 5, "seleção da Série D inválida")
+            for _, value in ipairs(slot) do assert(value < 0xffff) end
+            out.division = {slot = slot[1], groups = serie_d_groups, leagues = {slot[2], slot[3], slot[4], slot[5]}}
+        elseif kind == "brseriedgroup" then
+            local group, reg = content:match("^(%d+) (%d+) ")
+            group, reg = tonumber(group), tonumber(reg)
+            assert(group and group >= 1 and group <= 16 and reg and reg < 0xffff
+                and not serie_d_groups[group], "grupo da Série D inválido")
+            serie_d_groups[group] = reg
+        elseif kind == "rgroup" then
+            local reg, tier, size, up, down, slot = content:match(
+                "^(%d+) tier=(%d+) size=(%d+) up=(%d+) down=(%d+) slot=(%d+)%s*$")
+            assert(reg, "grupo regional inválido")
+            groups[#groups + 1] = {tonumber(reg), tonumber(tier), tonumber(size),
+                                    tonumber(up), tonumber(down), tonumber(slot)}
+        elseif kind == "rhome" then
+            for _, row in ipairs(tuples(content, 2)) do homes[#homes + 1] = row end
+        elseif kind == "rmap" then
+            for _, row in ipairs(tuples(content, 3)) do maps[#maps + 1] = row end
+        elseif kind == "lphase" then
+            local row = values(content)
+            assert(#row == 3, "fase inválida")
+            extend(out.phases, row)
+        elseif kind == "lpname" then
+            local rid, name = content:match("^(%d+)%s+(.+)$")
+            assert(rid and #name <= 140, "nome de fase inválido")
+            out.names[#out.names + 1] = {tonumber(rid), name}
+        elseif kind == "lpoculta" then
+            -- HOM-01-46: etapa que sai da lista de Info. da Competição; o acesso fica no menu da competição-mãe
+            local row = values(content)
+            for _, rid in ipairs(row) do assert(rid > 0 and rid < 0xffff, "RID oculto inválido") end
+            extend(out.ocultas, row)
+        elseif kind == "lpmenu" or kind == "lpordem" then
+            -- HOM-01-50/51: entradas com menu próprio (lpmenu) e ordem do país na lista (lpordem)
+            local row = values(content)
+            for _, rid in ipairs(row) do assert(rid > 0 and rid < 0xffff, "RID de menu inválido") end
+            extend(kind == "lpmenu" and out.menus or out.ordem, row)
+        elseif kind == "poff" then
+            local reg, upper, lower = content:match("^(%d+) up=(%d+) low=(%d+)")
+            if reg then
+                playoff_regs[#playoff_regs + 1] = tonumber(reg)
+                keep_table(tonumber(upper))
+                keep_table(tonumber(lower))
+                for from in (content:match(" entry=([%d:,]+)") or ""):gmatch("(%d+):%d+") do
+                    keep_table(tonumber(from))
+                end
+            end
+        elseif kind == "gset" then
+            for reg in content:gmatch("(%d+):%d+") do keep_table(tonumber(reg)) end
+        elseif kind == "league" then
+            local cup = content:match("%s+cup=(%d+)%s")
+            if cup then legacy_cups[tonumber(cup)] = true end
+        end
+    end
+    if out.division then
+        for group = 1, 16 do
+            assert(serie_d_groups[group], "grupo ausente da seleção da Série D")
+        end
+    end
+    if #groups > 0 then
+        local config = {#groups}
+        for _, row in ipairs(groups) do extend(config, row) end
+        config[#config + 1] = #homes
+        for _, row in ipairs(homes) do extend(config, row) end
+        config[#config + 1] = #maps
+        for _, row in ipairs(maps) do extend(config, row) end
+        config[#config + 1] = 0 -- promotion ties configured by regional pyramid
+        config[#config + 1] = 0 -- reserve clubs by first team
+        table.insert(out.join, 1, {"fl26_join_regional", config})
+    end
+    if seen.fl26_join_br_career then
+        local by_reg = {}
+        for _, row in ipairs(groups) do by_reg[row[1]] = row end
+        for _, call in ipairs(out.join) do
+            if call[1] == "fl26_join_br_career" then
+                local a, b = by_reg[call[2][1]], by_reg[call[2][2]]
+                assert(a and b and a[2] + 1 == b[2] and a[3] == 20 and b[3] == 20
+                    and a[4] == 0 and a[5] == 4 and b[4] == 2 and b[5] == 4,
+                    "Séries A e B sem grupos válidos para a virada")
+            end
+        end
+    end
+    if seen.fl26_swiss_brcup_takeover then
+        for _, call in ipairs(out.swiss) do
+            if call[1] == "fl26_swiss_brcup_takeover" then
+                assert(not legacy_cups[call[2][1]], "duas receitas para a Copa do Brasil")
+            end
+        end
+    end
+    if #out.phases > 0 then out.swiss[#out.swiss + 1] = {"fl26_swiss_lphase", out.phases} end
+    out.career_menu = seen.fl26_swiss_brcatalog or false
+    if #playoff_regs > 0 then
+        local unique, seen_playoffs = {}, {}
+        for _, rid in ipairs(playoff_regs) do
+            if not seen_playoffs[rid] then unique[#unique + 1], seen_playoffs[rid] = rid, true end
+        end
+        local retain = {#unique}
+        extend(retain, unique)
+        retain[#retain + 1] = #table_regs
+        extend(retain, table_regs)
+        out.swiss[#out.swiss + 1] = {"fl26_swiss_keep_closure", retain}
+    end
+    return out
+end
+
+-- Os cortes são declarados por edição. Os participantes vêm da tabela de inscrições da LiveCPK.
+function m.campos_seriados(config, entries, regs)
+    local function unpack_table(raw, stride)
+        assert(raw, "tabela PESDB ausente para a inscrição em blocos")
+        if raw:sub(4, 8) == "WESYS" then raw = assert(zlib.unpack(raw)) end
+        assert(#raw > 0 and #raw % stride == 0, "tabela PESDB de inscrição incompatível")
+        return raw
+    end
+    entries, regs = unpack_table(entries, 12), unpack_table(regs, 2352)
+    local by_cid, by_rid, seasons = {}, {}, {}
+    for _, block in ipairs(config.fieldblocks) do
+        local cid, year, rid, start, n, total = unpack(block)
+        assert(cid > 0 and cid < 4096 and year >= 2026 and year < 3000 and rid > 0 and rid < 65535  -- CID-WIDE2: cid até 4095
+            and n >= 2 and n <= 32 and start >= 1 and total <= 255 and start + n - 1 <= total,
+            "corte de inscrição fora da tabela")
+        by_cid[cid] = by_cid[cid] or {}
+        local key = cid .. ":" .. year
+        local season = seasons[key] or {total = total, slots = {}}
+        assert(season.total == total and not by_rid[year .. ":" .. rid], "regulamento repetido no corte")
+        by_rid[year .. ":" .. rid], seasons[key] = true, season
+        for k = start, start+n-1 do
+            assert(not season.slots[k], "faixas de inscrição sobrepostas")
+            season.slots[k] = true
+        end
+    end
+    for _, season in pairs(seasons) do
+        for k = 1, season.total do assert(season.slots[k], "campo com faixa descoberta") end
+    end
+    for i=1,#entries,12 do
+        local cid = entries:byte(i+8) + 256 * entries:byte(i+11)
+        local groups = by_cid[cid]
+        if groups then
+            local a,b,c,d = entries:byte(i,i+3)
+            local id,slot = a+b*256+c*65536+d*16777216,entries:byte(i+9)
+            assert(id>0 and id<=262143 and slot>0 and not groups[slot], "inscrição física repetida ou inválida")
+            groups[slot] = id
+        end
+    end
+    local owners = {}
+    for i=1,#regs,2352 do
+        local rid=regs:byte(i+2)+256*regs:byte(i+3)
+        owners[rid]={regs:byte(i+8)+256*regs:byte(i+2320),regs:byte(i+11)%64}
+    end
+    for _, block in ipairs(config.fieldblocks) do
+        local cid,year,rid,start,n,total = unpack(block)
+        local ids=by_cid[cid]
+        local seen,count={},0
+        for pos,id in pairs(ids) do
+            assert(pos<=total and not seen[id], "campo físico contém posição extra ou clube duplicado")
+            seen[id],count=true,count+1
+        end
+        assert(count==total and owners[rid] and owners[rid][1]==cid and owners[rid][2]==n,
+            "inscrições, proprietário ou capacidade do regulamento divergentes")
+        local values={cid,year,rid,start,n,total}
+        for k=start,start+n-1 do values[#values+1]=assert(ids[k]) end
+        config.join[#config.join+1]={"fl26_join_field_block",values}
+        -- HOM-01-11 r6: o fl26brasil corta para o bloco a lista cheia (48) de um campo maior que uma lista
+        config.swiss[#config.swiss+1]={"fl26_swiss_campo_bloco",values}
+    end
+end
+
+local function load_cwc(module, values)
+    if not values then return end
+    local address = ffi.C.GetProcAddress(module, "fl26_swiss_cwc")
+    assert(address ~= nil, "função Brasil ausente: fl26_swiss_cwc")
+    local load = ffi.cast("int(*)(const uint16_t*, int)", address)
+    assert(load(ffi.new("uint16_t[5]", values), 5) == 1, "a DLL rejeitou a receita cwc32")
+end
+
+local function load_config(module, calls)
+    local symbols = {}
+    for i, call in ipairs(calls) do
+        local address = ffi.C.GetProcAddress(module, call[1])
+        assert(address ~= nil, "função Brasil ausente: " .. call[1])
+        symbols[i] = ffi.cast("int(*)(const uint32_t*, int)", address)
+    end
+    for i, call in ipairs(calls) do
+        local size = #call[2]
+        local data = ffi.new("uint32_t[?]", math.max(size, 1))
+        for index, value in ipairs(call[2]) do data[index - 1] = value end
+        local status = tonumber(symbols[i](data, size))
+        assert(status > 0, "a DLL rejeitou a configuração " .. call[1])
+    end
+end
+
+local function wide_path(path)
+    local length = ffi.C.br_config_wide_length(65001, 0, path, -1, nil, 0)
+    assert(length > 0, "caminho do módulo Brasil não pode ser convertido")
+    local wide = ffi.new("uint16_t[?]", length)
+    assert(ffi.C.br_config_wide_length(65001, 0, path, -1, wide, length) == length)
+    return wide
+end
+
+local function open_layer(path)
+    local wide = wide_path(path)
+    if tonumber(ffi.C.br_config_attrs(wide)) == 0xffffffff then return nil end
+    local handle = ffi.C.br_config_load_wide(wide)
+    assert(handle ~= nil, "DLL fl26brasil detectada e recusada pelo Windows")
+    return handle
+end
+
+local function declare_file_api()
+    ffi.cdef([[
+        void* br_config_load_wide(const uint16_t*) __asm__("LoadLibraryW");
+        int br_config_wide_length(unsigned int, unsigned long, const char*, int,
+                                  uint16_t*, int) __asm__("MultiByteToWideChar");
+        unsigned long br_config_attrs(const uint16_t*) __asm__("GetFileAttributesW");
+        void* br_config_file(const uint16_t*, unsigned long, unsigned long, void*,
+                             unsigned long, unsigned long, void*) __asm__("CreateFileW");
+        int br_config_size(void*, int64_t*) __asm__("GetFileSizeEx");
+        int br_config_read(void*, void*, unsigned long, unsigned long*, void*) __asm__("ReadFile");
+        int br_config_close(void*) __asm__("CloseHandle");
+    ]])
+end
+
+local function read_world(path)
+    local handle = ffi.C.br_config_file(wide_path(path), 0x80000000, 7, nil, 3, 0x80, nil)
+    if ffi.cast("intptr_t", handle) == -1 then return nil end
+    local size = ffi.new("int64_t[1]")
+    local ok = ffi.C.br_config_size(handle, size) ~= 0 and size[0] >= 0 and size[0] <= 0xfffffffe
+    if not ok then
+        ffi.C.br_config_close(handle)
+        error("tamanho do arquivo fl26world.txt inválido")
+    end
+    local length = tonumber(size[0])
+    local data = ffi.new("char[?]", length + 1)
+    local read = ffi.new("unsigned long[1]")
+    ok = ffi.C.br_config_read(handle, data, length, read, nil) ~= 0
+    ffi.C.br_config_close(handle)
+    assert(ok and tonumber(read[0]) == length, "leitura incompleta de fl26world.txt")
+    return ffi.string(data, length)
+end
+
+local function preserve_career_regulations()
+    -- The retired Libertadores/Belgian phases still have hard-coded IDs
+    -- in the career-copy filter. Check the new rows' region before retaining them.
+    local site, lab_epilogue, phase_lookup = 0x14126460e, 0x141264689, 0x141547070
+    -- HOM-01-35: cmp byte [rsi+disp32],0 ; mov rdi,rax -- fl26caps moves disp32 with each block layout
+    -- (0x4255be6 until 29/11, 0x6dd28e6 since HOM-01-10), so it is read here, not written down.
+    local displaced = memory.read(site, 10)
+    if displaced:sub(1, 2) ~= "@GAME_1794460_2@" or displaced:sub(7) ~= "@GAME_1796969_4@" then displaced = nil end
+    local phase_sites = {
+        {site = 0x141264c0d, comparison = "\065\128\191\254\002\000\000\016"},
+        {site = 0x141264ba3, comparison = "\128\190\254\002\000\000\016"},
+    }
+    local function rel32(from, target)
+        local value = target - from
+        assert(value >= -0x80000000 and value <= 0x7fffffff, "salto fora do alcance")
+        return ffi.string(ffi.new("uint32_t[1]", value % 0x100000000), 4)
+    end
+    if not displaced or
+       memory.read(lab_epilogue, 11) ~= "@GAME_3143610_11@" then
+        log("Preservação de regulamentos FL27 indisponível na criação da carreira")
+        return
+    end
+    for _, entry in ipairs(phase_sites) do
+        if memory.read(entry.site, 5) ~= "\232" .. rel32(entry.site + 5, phase_lookup) then
+            log("Preservação de regulamentos FL27 indisponível no filtro de subfases")
+            return
+        end
+    end
+    ffi.cdef([[ void* brretain_VirtualAlloc(void*, size_t, uint32_t, uint32_t) asm("VirtualAlloc"); ]])
+    local address
+    for candidate = 0x165000000, 0x166000000, 0x10000 do
+        local page = ffi.C.brretain_VirtualAlloc(ffi.cast("void*", candidate), 0x1000, 0x3000, 0x40)
+        if page ~= nil then
+            address = tonumber(ffi.cast("uint64_t", page))
+            break
+        end
+    end
+    if not address then
+        log("Espaço para o filtro da Liga Master indisponível")
+        return
+    end
+    -- Preserve Brazil's 177. All other registrations take the original path.
+    local keep = 16 + #displaced + 5
+    local code = "\128\184\254\002\000\000\016\117\007\102\129\251\177\000\116" .. string.char(keep - 16)
+    code = code .. displaced .. "\233" .. rel32(address + keep, site + #displaced)
+    code = code .. "\072\139\124\036\048\049\192\233"
+    memory.write(address, code .. rel32(address + #code + 4, lab_epilogue))
+    for i, entry in ipairs(phase_sites) do
+        local stub = address + 0x80 * i
+        -- For Brazilian 157/158, return false from the retired-phase lookup.
+        local filter = entry.comparison .. "\117\014\102\129\249\157\000\116\012"
+            .. "\102\129\249\158\000\116\005\233"
+        memory.write(stub, filter .. rel32(stub + #filter + 4, phase_lookup) .. "@GAME_40730130_3@")
+        memory.write(entry.site, "\232" .. rel32(entry.site + 5, stub))
+    end
+    memory.write(site, "\233" .. rel32(site + 5, address) .. string.rep("\144", #displaced - 5))
+    log("Liga Master: filtros de criação dos regulamentos brasileiros 157, 158 e 177 instalados")
+end
+
+local function widen_calendar_match_lookup()
+    -- The extended calendar already passes a 32-bit match key to both filters.
+    -- Preserve the complete key until the filters look up the match record.
+    if memory.read(0x140caea61, 4) ~= "\x8b\x14\x87\x90"
+        or memory.read(0x140caea43, 3) ~= "@GAME_62644749_3@" then
+        return
+    end
+    local updates = {
+        {0x140cb067f, "@GAME_84850_3@", "@GAME_133639446_3@"},
+        {0x140caff7f, "@GAME_477226_3@", "@GAME_143413885_3@"},
+        {0x140caff94, "@GAME_84850_3@", "@GAME_133639446_3@"},
+    }
+    for _, patch in ipairs(updates) do
+        if memory.read(patch[1], #patch[2]) ~= patch[2] then
+            log("Liga Master: correção do calendário indisponível neste executável")
+            return
+        end
+    end
+    for _, patch in ipairs(updates) do memory.write(patch[1], patch[3]) end
+    log("Liga Master: calendário usa a chave completa das partidas")
+end
+
+local function fix_transfer_search()
+    -- The explicit-club filter gets the selector's handle. Another registration
+    -- of the same team can own the players in the career. Keep the comparison of
+    -- the team ID (upper 18 bits) and ignore the registration index (lower 14).
+    local club_filter = 0x140eb7466
+    local club_index_check = "@GAME_9345260_8@"
+    local club_id_check = "@GAME_12661634_10@"
+
+    -- Several rows can resolve to the same record through the existing lookup.
+    -- Append that record only on its own iteration through the player array.
+    local player_check = 0x140eb5cc2
+    local patches = {
+        {club_filter, club_index_check, string.rep("\x90", #club_index_check)},
+        {player_check, "@GAME_55507_5@", "\x48\x39\xf0\x75\x11"}, -- cmp rax, rsi; jne
+    }
+    if memory.read(club_filter + #club_index_check, #club_id_check) ~= club_id_check
+        or memory.read(player_check - 10, 5) ~= "@GAME_15422136_5@" then
+        log("Liga Master: correção da busca de transferências indisponível neste executável")
+        return
+    end
+    for _, patch in ipairs(patches) do
+        local current = memory.read(patch[1], #patch[2])
+        if current ~= patch[2] and current ~= patch[3] then
+            log("Liga Master: correção da busca de transferências indisponível neste executável")
+            return
+        end
+    end
+    for _, patch in ipairs(patches) do
+        memory.write(patch[1], patch[3])
+        assert(memory.read(patch[1], #patch[3]) == patch[3], "falha ao corrigir a busca de transferências")
+    end
+    log("Liga Master: busca de transferências por ID de clube, com registros únicos")
+end
+
+local function fix_team_spirit()
+    -- Two distinct engine checks can leave the user's own ML players with
+    -- hardcoded CPU Team Spirit 99 (at 0x14152f2b8):
+    -- 1) Clubs registered in multiple competitions (national + state + regional
+    --    cups) have multiple team slots sharing the same players; the last slot
+    --    overwrites player->club_handle[0] while user_club_handle keeps the
+    --    selector's slot. Keep the Team ID check (upper 18 bits) and ignore the
+    --    registration index (lower 14 bits).
+    -- 2) RebuildPlayerClubHandles (0x141527e10) skips teams with league_slot ==
+    --    123 (0x7b) at 0x141527ec2, leaving all 542 Brazilian state/regional
+    --    clubs without a vanilla league slot with player->club_handle[0] ==
+    --    0xffffffff after ML creation.
+    local sites = {
+        {0x141527ec2, "@GAME_55883_6@", "@GAME_12925255_7@"},
+        {0x14152f0e8, "@GAME_13209307_7@", "@GAME_13209314_10@"},
+        {0x14152ffa3, "@GAME_11042163_7@", "@GAME_22214058_10@"},
+        {0x1415300c2, "@GAME_11565634_7@", "@GAME_13299033_10@"},
+        {0x1415302af, "@GAME_11565634_7@", "@GAME_13299033_10@"},
+        {0x141530a59, "@GAME_11042163_7@", "@GAME_22214058_10@"},
+        {0x141530b3f, "@GAME_11565634_7@", "@GAME_13299033_10@"},
+        {0x141530cca, "@GAME_11565634_7@", "@GAME_13299033_10@"},
+        {0x14151eea9, "@GAME_9421391_8@", "@GAME_11038949_10@"},
+    }
+    for _, s in ipairs(sites) do
+        local addr, old, id_check = s[1], s[2], s[3]
+        local nops = string.rep("\x90", #old)
+        local current = memory.read(addr, #old)
+        if memory.read(addr + #old, #id_check) ~= id_check
+            or (current ~= old and current ~= nops) then
+            log("Liga Master: correção do entrosamento indisponível neste executável")
+            return
+        end
+    end
+    for _, s in ipairs(sites) do
+        local addr, old = s[1], s[2]
+        local nops = string.rep("\x90", #old)
+        memory.write(addr, nops)
+        assert(memory.read(addr, #nops) == nops, "falha ao corrigir o entrosamento")
+    end
+    log("Liga Master: cálculo de entrosamento e adaptação por ID de clube instalado (incl. clubes slot 123)")
+end
+
+-- PIRAMIDE-ESTADUAL: KO das copas estaduais -> {[kind] = 1 jogo único | 2 ida e volta}
+local PIRAMIDE_KO = {
+    [50000] = {[53] = 2},
+    [50001] = {[52] = 1, [53] = 1},
+    [50002] = {[51] = 1, [52] = 1, [53] = 1},
+    [50003] = {[52] = 1, [53] = 2},
+    [50004] = {[52] = 2, [53] = 1},
+    [50005] = {[52] = 2, [53] = 2},
+    [50006] = {[51] = 1, [52] = 2, [53] = 2},
+    -- PIRAMIDE-ESTADUAL 2: Recopa Catarinense
+    [50007] = {[53] = 1},
+    -- PIRAMIDE-ESTADUAL 2: Recopa Gaúcha
+    [50008] = {[53] = 1},
+    -- PIRAMIDE-ESTADUAL 2: Supercopa Grão-Pará
+    [50009] = {[53] = 1}
+}
+
+-- G-25 (R-02 D1): KO cujo REC decide por saldo e pênaltis, sem prorrogação. Mesma tabela de br_g25 (DLL, partida simulada).
+local G25_SEM_ET = {[50010] = true, [50011] = true, [50012] = true, [50013] = true, [50014] = true, [50015] = true, [50016] = true, [50017] = true, [50018] = true, [50019] = true, [50020] = true, [50021] = true, [50022] = true, [50023] = true, [50024] = true, [50025] = true, [50026] = true, [50027] = true, [50028] = true, [50029] = true, [50030] = true, [50031] = true, [50032] = true}
+
+-- G-06: KO com regulamento OFICIAL sem prorrogação (BIN bit 25 ligado). Mesma tabela de br_g06 (DLL, partida simulada).
+local G06_SEM_ET = {[50033] = true, [50034] = true, [50035] = true, [50036] = true, [50037] = true, [50038] = true, [50039] = true,
+    [50040] = true, [50041] = true, [50042] = true, [50043] = true, [50044] = true}
+
+-- CBF Copa Verde art. 23; FPF Copa Paulista art. 17.
+function m.desempate_regional(ctx, options)
+    local cup, phase, leg = ctx.tournament_id, ctx.match_info, ctx.match_leg
+    if type(phase) ~= "number" then return end
+    local penalties
+    if cup == 50045 and (phase == 51 or phase == 52) then
+        penalties = 0
+    elseif cup == 50045 and phase == 54 then
+        if leg ~= 1 and leg ~= 2 then return end
+        penalties = leg == 2 and 1 or 0
+    elseif cup == 50046 and phase == 51 then
+        penalties = 1
+    elseif (cup == 50046 and phase >= 52 and phase <= 53)
+        or (cup == 50047 and phase >= 50 and phase <= 53)
+        or (cup == 50048 and phase >= 48 and phase <= 53) then   -- CARIOCA-B2C: Copa Rio, agregado e penaltis, sem prorrogacao
+        if leg ~= 1 and leg ~= 2 then return end
+        penalties = leg == 2 and 1 or 0
+    elseif G06_SEM_ET[cup] or (cup == 50049 and phase >= 46 and phase <= 53) or cup == 50050 then   -- G-06
+        -- Copa Caliente: prorrogação só na Final (54). MG Módulo II: pênaltis só na Final (53).
+        penalties = (cup == 50050 and phase <= 52) and 0 or options.penalties
+    elseif G25_SEM_ET[cup] then   -- G-25: quartas (fase 51) e semifinal (fase 52) sem pênaltis (melhor campanha)
+        penalties = ((cup == 50028 and phase <= 51) or (cup == 50031 and phase <= 52)) and 0 or options.penalties
+    elseif PIRAMIDE_KO[cup] and PIRAMIDE_KO[cup][phase] then   -- PIRAMIDE-ESTADUAL
+        if PIRAMIDE_KO[cup][phase] == 2 then
+            if leg ~= 1 and leg ~= 2 then return end
+            penalties = leg == 2 and 1 or 0
+        else
+            penalties = 1
+        end
+    else
+        return
+    end
+    if options.extra_time == 0 and options.penalties == penalties then return end
+    options.extra_time, options.penalties = 0, penalties
+    return options
+end
+
+-- O vínculo real de match_info e match_id fica sujeito à prova no Sider.
+function m.pb_turno_sede(ctx, options, consultar)
+    local disputados = ctx.match_info
+    if ctx.tournament_id ~= PB_TURNO or type(disputados) ~= "number" or disputados < 0
+        or disputados >= 24 or disputados % 1 ~= 0 then return end
+    local id, casa, fora = ctx.match_id, ctx.home_team, ctx.away_team
+    if type(id) ~= "number" or id <= 0 or id > 0xffffffff or id % 1 ~= 0
+        or type(casa) ~= "number" or casa <= 0 or casa >= 262143 or casa % 1 ~= 0
+        or type(fora) ~= "number" or fora <= 0 or fora >= 262143 or fora % 1 ~= 0 or casa == fora then return end
+    local estadio = consultar(id, casa, fora)
+    if estadio and estadio > 0 and estadio < 65533 then
+        options.stadium = estadio
+        return options
+    end
+end
+
+function m.pb_turno_vincular_sede(ctx, consultar)
+    ctx.register("set_stadium", function(current, options)
+        return m.pb_turno_sede(current, options, consultar)
+    end)
+end
+
+-- HOM-01-01/04: as vistas "Outros <país>" e a divisão do slot de seleções "Ásia/Oceania".
+function m.vistas(layer, register, config)
+    if #config.vistas == 0 and #config.divisoes == 0 then return end
+    local place = ffi.C.GetProcAddress(layer, "fl26_brasil_pick_place")
+    assert(place ~= nil, "módulo da expansão sem suporte às vistas Outros")
+    place = ffi.cast("int(*)(uint32_t, uint32_t, uint32_t)", place)
+    for _, v in ipairs(config.vistas) do
+        local teams = ffi.new("uint32_t[?]", #v[4], v[4])
+        assert(register(v[1], v[5], teams, #v[4]) == #v[4], "vista rejeitada pelo seletor: " .. v[5])
+        assert(place(v[1], v[2], v[3]) == 1, "posição rejeitada pelo seletor: " .. v[5])
+    end
+    if #config.emblemas_vista > 0 then
+        local cid = ffi.C.GetProcAddress(layer, "fl26_brasil_pick_cid")
+        assert(cid ~= nil, "módulo da expansão sem emblema de competição nas vistas")
+        cid = ffi.cast("int(*)(uint32_t, uint32_t)", cid)
+        for _, e in ipairs(config.emblemas_vista) do
+            assert(cid(e[1], e[2]) == 1, "emblema rejeitado pela vista " .. e[1])
+        end
+    end
+    local texto = {}
+    for _, d in ipairs(config.divisoes) do
+        local split = ffi.C.GetProcAddress(layer, d[4] and "fl26_brasil_pick_keep" or "fl26_brasil_pick_split")
+        assert(split ~= nil, "módulo da expansão sem divisão de slot")
+        local teams = ffi.new("uint32_t[?]", #d[2], d[2])
+        assert(ffi.cast("int(*)(uint32_t, const char*, const uint32_t*, uint32_t)", split)(d[1], d[3], teams, #d[2])
+               == #d[2], "divisão de slot rejeitada: " .. d[3])
+        texto[#texto + 1] = string.format(", slot %d como %s", d[1], d[3])
+    end
+    if #config.fontes_vista > 0 then
+        local src = ffi.C.GetProcAddress(layer, "fl26_brasil_pick_src")
+        assert(src ~= nil, "módulo da expansão sem listas da carreira")
+        src = ffi.cast("int(*)(uint32_t, const uint16_t*, uint32_t, const uint16_t*, uint32_t)", src)
+        for _, f in ipairs(config.fontes_vista) do
+            local a, b = ffi.new("uint16_t[?]", #f[2] + 1, f[2]), ffi.new("uint16_t[?]", #f[3] + 1, f[3])
+            assert(src(f[1], a, #f[2], b, #f[3]) == 1, "fontes rejeitadas pelo slot " .. f[1])
+        end
+        texto[#texto + 1] = string.format(", %d listas da carreira", #config.fontes_vista)
+    end
+    log(string.format("Expansão Brasil: %d vistas Outros no seletor%s", #config.vistas, table.concat(texto)))
+end
+
+function m.init(ctx)
+    if ffi == nil then return end
+    declare_file_api()
+    local root = ctx.sider_dir:gsub("[/\\]+$", "")
+    local world = read_world(root .. "\\modules\\fl26world.txt")
+    if not world or ("\n" .. world):match("\nworld%s+(%S+)") ~= WORLD then return end
+    ctx.register("set_match_settings", m.desempate_regional)
+    local config = m.parse(world:gmatch("[^\r\n]+"))
+    ffi.cdef([[
+        void* GetModuleHandleA(const char*);
+        void* GetProcAddress(void*, const char*);
+    ]])
+    local swiss = ffi.C.GetModuleHandleA("fl26swiss.dll")
+    local join = ffi.C.GetModuleHandleA("fl26join.dll")
+    assert(swiss ~= nil and join ~= nil, "módulos nativos do GigaPack não carregados")
+    local layer = open_layer(root .. "\\modules\\fl26brasil.dll")
+    if layer ~= nil then swiss = layer end
+    if #config.fieldblocks>0 then
+        local db=root.."\\livecpk\\" .. WORLD .. "\\Database\\common\\etc\\pesdb\\"
+        m.campos_seriados(config,read_world(db.."CompetitionEntry.bin"),read_world(db.."CompetitionRegulation.bin"))
+    end
+    load_config(join, config.join)
+    load_config(swiss, config.swiss)
+    load_cwc(swiss, config.cwc32)
+    for _, entry in ipairs(config.swiss) do
+        local row = entry[2]
+        if ENABLE_LEGACY_GRAO and entry[1] == "fl26_swiss_brregional" and row[1] == 1001 and row[2] == 14 then
+            local address = ffi.C.GetProcAddress(join, "fl26_join_br_grao_legacy")
+            assert(address ~= nil, "módulo sem migração da Copa Grão-Pará")
+            local migrate = ffi.cast("int(*)(int)", address)
+            assert(migrate(1) == 1, "migração da Copa Grão-Pará indisponível")
+            log("Expansão Brasil: recuperação da Copa Grão-Pará habilitada")
+            break
+        end
+    end
+    if #config.clubes_por_estado > 0 then
+        assert(layer ~= nil and #config.clubes_por_estado == 27, "seletor de federações incompleto")
+        local address = ffi.C.GetProcAddress(layer, "fl26_brasil_pick_state")
+        assert(address ~= nil, "módulo da expansão sem suporte às federações no seletor")
+        local register = ffi.cast("int(*)(uint32_t, const char*, const uint32_t*, uint32_t)", address)
+        for _, state in ipairs(config.clubes_por_estado) do
+            local teams = ffi.new("uint32_t[?]", #state[3], state[3])
+            assert(register(state[1], state[2], teams, #state[3]) == #state[3],
+                   "federação rejeitada pelo seletor: " .. state[2])
+        end
+        local flags = ffi.C.GetProcAddress(layer, "fl26_brasil_pick_flags")
+        if flags ~= nil and read_world(root .. "\\livecpk\\" .. WORLD .. "\\brasil-bandeiras-seletor-fontes.json") then
+            ffi.cast("void(*)(void)", flags)()
+        end
+        log("Expansão Brasil: 27 federações configuradas no seletor de clubes")
+        m.vistas(layer, register, config)
+    end
+    if #config.names > 0 then
+        local address = ffi.C.GetProcAddress(swiss, "fl26_swiss_lphase_name")
+        assert(address ~= nil, "função de nomes das fases ausente")
+        local write_name = ffi.cast("int(*)(uint32_t, const char*)", address)
+        for _, row in ipairs(config.names) do assert(write_name(row[1], row[2]) > 0) end
+    end
+    if #config.ocultas > 0 then
+        -- HOM-01-46: sem o export (DLL anterior) as etapas só continuam na lista; nada mais muda
+        local address = ffi.C.GetProcAddress(swiss, "fl26_swiss_lista_fora")
+        if address == nil then
+            log("Expansão Brasil: DLL sem fl26_swiss_lista_fora; " .. #config.ocultas .. " etapas seguem na lista")
+        else
+            local data = ffi.new("uint32_t[?]", #config.ocultas)
+            for i, rid in ipairs(config.ocultas) do data[i - 1] = rid end
+            local hide = ffi.cast("int(*)(const uint32_t*, int)", address)
+            assert(tonumber(hide(data, #config.ocultas)) == #config.ocultas, "a DLL rejeitou as etapas ocultas")
+        end
+    end
+    for _, lista in ipairs({{"fl26_swiss_lista_menu", config.menus}, {"fl26_swiss_lista_ordem", config.ordem}}) do
+        if #lista[2] > 0 then
+            -- HOM-01-50/51: sem o export (DLL anterior) a lista só fica sem efeito
+            local address = ffi.C.GetProcAddress(swiss, lista[1])
+            if address == nil then
+                log("Expansão Brasil: DLL sem " .. lista[1] .. "; " .. #lista[2] .. " RIDs sem efeito")
+            else
+                local data = ffi.new("uint32_t[?]", #lista[2])
+                for i, rid in ipairs(lista[2]) do data[i - 1] = rid end
+                local call = ffi.cast("int(*)(const uint32_t*, int)", address)
+                assert(tonumber(call(data, #lista[2])) == #lista[2], "a DLL rejeitou " .. lista[1])
+            end
+        end
+    end
+    if layer ~= nil then
+        local address = ffi.C.GetProcAddress(layer, "fl26_brasil_install_layer")
+        assert(address ~= nil, "entrada da camada Brasil ausente")
+        local install = ffi.cast("int(*)(uint64_t)", address)
+        local code = tonumber(install(ffi.cast("uint64_t", ffi.C.GetModuleHandleA(nil))))
+        assert(code == 0, "o módulo Brasil não pôde ligar os ganchos do GigaPack: " .. code)
+        local read_log = ffi.C.GetProcAddress(layer, "fl26_swiss_log")
+        if read_log ~= nil then
+            local get_log = ffi.cast("int(*)(char*, int)", read_log)
+            local buffer = ffi.new("char[8192]")
+            local function drain()
+                local count = tonumber(get_log(buffer, 8192))
+                if count > 0 then
+                    for line in ffi.string(buffer, count):gmatch("[^\r\n]+") do log(line) end
+                end
+            end
+            drain()
+            local opens = 0
+            function m.make_key(ctx, filename)
+                opens = (opens + 1) % 32
+                if opens == 0 then drain() end
+                return nil
+            end
+            ctx.register("livecpk_make_key", m.make_key)
+        end
+    end
+    if config.career_menu then
+        preserve_career_regulations()
+        widen_calendar_match_lookup()
+        fix_transfer_search()
+        fix_team_spirit()
+    end
+    if config.division then
+        local clubs = ffi.C.GetModuleHandleA("fl26clubs.dll")
+        assert(clubs ~= nil, "seletor de clubes do GigaPack não carregado")
+        local address = ffi.C.GetProcAddress(clubs, "fl26_clubs_grouped")
+        assert(address ~= nil, "seletor da Série D sem suporte a grupos")
+        local grouped = ffi.cast("int(*)(uint32_t, const uint16_t*, int)", address)
+        local groups = ffi.new("uint16_t[16]")
+        for i, reg in ipairs(config.division.groups) do groups[i - 1] = reg end
+        assert(grouped(config.division.slot, groups, 16) == 0, "seletor da Série D rejeitou os grupos")
+        local preview = ffi.C.GetProcAddress(clubs, "fl26_clubs_clean_division_preview")
+        assert(preview ~= nil, "filtro da seleção de divisões brasileiras ausente")
+        local hide_cups = ffi.cast("int(*)(const uint16_t*, int)", preview)
+        local leagues = ffi.new("uint16_t[4]", config.division.leagues)
+        local status = tonumber(hide_cups(leagues, 4))
+        assert(status == 0, "o jogo recusou o filtro da seleção de divisões brasileiras: " .. status)
+    end
+    log("Expansão Brasil: configuração do PR #161 carregada")
+end
+
+return m
