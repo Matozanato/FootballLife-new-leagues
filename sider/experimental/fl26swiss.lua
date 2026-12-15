@@ -144,7 +144,7 @@ local function festival_page()
   if p<=32 then
     local label=u15.labels[p]
     local seeds=u15.groups[label]
-    lines[1]="MUNDIAL SUB-15   |   Grupo "..label.."   •   "..p.."/32   |   "..(n>0 and "Clasificación" or "Sorteo")
+    lines[1]="Mundial Sub-15   |   Grupo "..label.."   •   "..p.."/32   |   "..(n>0 and "Clasificación" or "Sorteo")
     for i=1,#seeds do
       local j=4*(i-1)
       local id=n>0 and tonumber(buf[j]) or seeds[i]
@@ -155,7 +155,7 @@ local function festival_page()
   else
     local tier=p-32
     local letter=string.char(64+tier)
-    lines[1]="MUNDIAL SUB-15   |   Categoría "..letter.."   •   "..tier.."/6"
+    lines[1]="Mundial Sub-15   |   Categoría "..letter.."   •   "..tier.."/6"
     local step=n>0 and tonumber(buf[32]) or 0
     local count=tier==6 and 29 or 32
     if n==0 then
