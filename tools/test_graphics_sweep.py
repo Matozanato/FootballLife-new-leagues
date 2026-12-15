@@ -6,7 +6,7 @@ No escribe nada.  Verifica:
 - todos los cid de competicion/liga/copa/carpeta tienen sus 6 variantes de emblema;
 - todas las banderas usadas por equipos y ligas tienen 128/256/512 y existe flag_100;
 - todos los equipos activos tienen escudo _r/_l/_ll; las 40 Marcas Clasicas tienen
-  40 escudos distintos; los 144 Clubes Clasicos tienen escudo y los 99 con historial
+  40 escudos distintos; los 144 Clubes Clasicos tienen escudo y los 100 con historial
   (38 de FootyLogos + 61 de Logopedia/Wikimedia/WorldSoccerPins/SeekLogo/Wikipedia)
   llevan el master historico del ano;
 - las 110 selecciones clasicas tienen bandera dorada y golden() no tinta los colores
@@ -183,7 +183,7 @@ def main():
     # 5. Clubes Clasicos: 144 con escudo, 99 historicos por ano
     assert len(lists.get(766, [])) == 144
     year_plan, skipped = Year.build_plan(root)
-    assert len(year_plan) == 99, len(year_plan)
+    assert len(year_plan) == 100, len(year_plan)
     for tid, e in year_plan.items():
         master = Year.master_path(e)
         assert master.exists(), master
@@ -198,7 +198,7 @@ def main():
     assert crest_hash(83569) != crest_hash(83573), "1974 y 2020 Bayern iguales"
     assert crest_hash(83592) != crest_hash(83593), "1973 y 1995 Ajax iguales"
     print(
-        "Clubes Clasicos: 144 escudos, 99 historicos por ano (AC Milan, Real Madrid, Bayern, Ajax... distintos)"
+        "Clubes Clasicos: 144 escudos, 100 historicos por ano (AC Milan, Real Madrid, Bayern, Ajax... distintos)"
     )
 
     # 6. selecciones clasicas: 110 banderas doradas y colores intactos
