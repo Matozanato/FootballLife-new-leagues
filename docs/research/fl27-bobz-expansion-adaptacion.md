@@ -368,6 +368,11 @@ Se mantiene la atribución de la licencia.
 y suma `0x10`: el primer club está en `0x14`. Solo afecta a la lectura de respaldo, cuando el
 juego no da la clasificación final; entonces ascensos y descensos salen de datos equivocados.
 
+**Corregido e instalado el 15-12-2026.** Prueba: `tools/test_chain_splittable.py` (falla con `0x10`,
+pasa con `0x14`). Respaldo en el juego: `modules/fl26chain.dll.old-20261215-070708`. Falta verlo en un
+fin de temporada. `tools/native/fl26chain.dll` del repositorio es una versión anterior: compilar
+desde el código con zig 0.16.
+
 ### 9.3 Pirámides duplicadas en nuestro mundo
 
 Hay dos juegos de ligas con los mismos clubes reales bajo ids distintos. La columna «buena» es la
@@ -386,8 +391,11 @@ Consecuencias de la configuración:
 - Chile: `gset 23` sube a la Primera B 2 clubes de la liga duplicada 1348.
 - Bolivia: `gset 20` sube a la División Profesional 2 clubes «Clasificado Copa NN».
 - Perú: la copa 1042 toma los clubes de la Liga 2 duplicada (1353).
-- En 223 y 1347 hay además una regla de `fl26join`: dos reglas para el mismo ascenso. No se ha
-  comprobado en partida cuál gana.
+- En 223 y 1347 hay además una regla de `fl26join`. Según el código gana esa: `rg_reapply` vuelve a
+  escribir su lista al empezar la temporada. Un club que el `gset` suba desde una liga ajena a esa
+  regla (1348, 1344) puede quedarse sin liga, y el que baje, en dos. Se resuelve quitando las
+  duplicadas, no con una guarda en `fl26chain`. Los `gset` 19, 22 y 32 tienen todas sus ligas en ambas
+  reglas; queda por ver en partida si eso deja mal la liga anotada en la ficha de algún club.
 - Las ligas 880, 881, 882 y 891 repiten clubes dentro de sí mismas (17 plazas y 14 clubes,
   14/10, 16/10 y 19/13).
 
@@ -422,7 +430,7 @@ Consecuencias de la configuración:
 
 ### 9.5 Orden recomendado (sustituye al de la fase 2)
 
-0. Motor: `0x14` en `fl26chain` y no mover dos veces el mismo par.
+0. Motor: `0x14` en `fl26chain` (**hecho**).
 1. **Paraguay**: es donde la duplicación es más completa y sirve de piloto.
 2. Uruguay. 3. Chile. 4. Perú, con 540 y 541 a su carpeta.
 5. Bolivia: pirámide y copa de 78. 6. Ecuador: relleno y sanciones.

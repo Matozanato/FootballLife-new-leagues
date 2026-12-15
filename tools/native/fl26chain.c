@@ -440,7 +440,8 @@ static int fetch_standings(void* ctx, uint16_t id, uint32_t* out)
 /* Fallback when the pass carries no INPUT table for a league (2026-09-22: three applies,
    every one "standings 0/0", although both lists were written). Read the league's season
    table the same way the INPUT filler 0x14135e3a0 does: 0x14158e000(id) -> table, 48 slots
-   of 16 bytes at +0x10, handle in dword 0, empty slot = the "none" sentinel. Table order is
+   of 16 bytes at +0x14 (the filler goes through 0x14158e080, which returns table + 4, and adds
+   0x10), handle in dword 0, empty slot = the "none" sentinel. Table order is
    the order the filler copies, i.e. the final standings. */
 static int fetch_table(uint16_t id, uint32_t* out)
 {
@@ -449,7 +450,7 @@ static int fetch_table(uint16_t id, uint32_t* out)
   uint32_t none = *(uint32_t*)(uintptr_t)(g_base + NOPARENT_RVA);
   int n = 0;
   for (int i = 0; i < MAX_CLUBS; i++) {
-    uint32_t h = *(uint32_t*)(t + 0x10 + i*16);
+    uint32_t h = *(uint32_t*)(t + 0x14 + i*16);
     if (h == none) continue;
     out[n++] = h;
   }

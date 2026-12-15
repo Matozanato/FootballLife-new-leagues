@@ -16,7 +16,19 @@ static void fake_stand(void* ctx, vec16_t* out, uint64_t id, uint64_t from)
   out->b = b; out->e = b + 16 * n; out->c = out->e;
 }
 static unsigned char* fake_input(void* ctx, uint64_t id) { (void)ctx; (void)id; return 0; }
-static unsigned char* fake_table(uint64_t id) { (void)id; return 0; }
+static unsigned char season[0x187c]; static uint16_t season_id;
+static unsigned char* fake_table(uint64_t id) { return season_id && (uint16_t)id == season_id ? season : 0; }
+/* a season table as the game lays it: 48 places of 16 bytes at +0x14, the handle first, points and the rest
+   after it; a place without a club carries the sentinel */
+static void season_table(uint16_t id, int first, int n)
+{
+  season_id = id; memset(season, 0, sizeof season);
+  *(uint16_t*)season = id; *(uint32_t*)(season + 4) = 1; *(uint32_t*)(season + 0x10) = 0x3132;
+  for (int i = 0; i < 48; i++) {
+    uint32_t* e = (uint32_t*)(season + 0x14 + 16 * i);
+    e[0] = i < n ? (uint32_t)(first + i) << 14 : 0xffffffffu; e[1] = (uint32_t)(60 - i); e[2] = 7; e[3] = 9;
+  }
+}
 static void stub(uint32_t rva, void* fn)
 {
   unsigned char* p = img + rva;
@@ -58,6 +70,17 @@ int main(void)
   group(237, 900, 16);
   n = standings(0, 237, out);
   check("a total with the game's table keeps it", n == 16 && out[0] >> 14 == 900);
+  /* no INPUT table: the places come from the season table, first to last and no more than it has */
+  season_table(700, 601, 12);
+  n = standings(0, 700, out);
+  ok = n == 12;
+  for (int i = 0; i < 12; i++) ok &= out[i] == (uint32_t)(601 + i) << 14;
+  check("a season table of 12 clubs gives its 12 places in order", ok);
+  check("the same through quiet_standings", quiet_standings(0, 700, out) == 12 && out[11] >> 14 == 612);
+  season_table(701, 1, 48);
+  check("a full table of 48", standings(0, 701, out) == 48 && out[0] >> 14 == 1 && out[47] >> 14 == 48);
+  season_table(702, 1, 0);
+  check("an empty season table gives no places", standings(0, 702, out) == 0);
   printf("%.*s", g_log_len, g_log);
   return fails ? 1 : 0;
 }
