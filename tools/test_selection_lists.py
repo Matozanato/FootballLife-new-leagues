@@ -68,7 +68,7 @@ def main():
     groups = {}
     for g in cg["slots"].values():
         groups[g] = groups.get(g, 0) + 1
-    assert set(groups) == {0, 1, 2, 3, 4, 5, 11, 12}, groups
+    assert set(groups) == {0, 1, 2, 3, 4, 5, 11}, groups
     assert set(cg["countries"]) <= set(cg["slots"]), "countries con slot inexistente"
 
     leagues = [l for l in lines if l.startswith("league ")]

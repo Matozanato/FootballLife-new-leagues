@@ -825,6 +825,63 @@ int main(void)
     }
     ts_dtor(tl2, 0);
     s_free((rvec*)(tl2 + 0x100));
+
+    /* flat Classics folders (group 12): folder rows straight under the group, synthetic entries */
+    static char tl3[0x170];
+    put_rows(tl3, S1b, 10);
+    fl26_confgroups_fname(766, 0, 3342, "Clubes Clasicos");
+    fl26_confgroups_fname(767, 0, 3355, "Pais Clasicas");
+    fl26_confgroups_emblem(12, 9917);
+    fl26_confgroups_team_at(12, 0, 766, 9101);
+    fl26_confgroups_team_at(12, 0, 766, 9102);
+    fl26_confgroups_team_at(12, 0, 767, 9103);
+    ts_init(tl3, 0);
+    tstate* s3 = ts_find(tl3);
+    int64_t ig3 = s3 ? ts_kind_at(s3, 12) : -1;
+    CHECK(s3 && s3->open == -1 && ig3 >= 0 && !strcmp(name_at(tl3, (uint64_t)ig3), "+ Classics (3)") &&
+          slot_at(tl3, (uint64_t)ig3) == HEAD_SLOT, "classics flat: root group row '%s'",
+          ig3 >= 0 ? name_at(tl3, (uint64_t)ig3) : "");
+    if (ig3 >= 0) {
+      *(uint32_t*)(tl3 + 0x118) = (uint32_t)ig3;
+      ts_decide(tl3, 0);
+      CHECK(s3->open == 12 && s3->ctry == -1 && shown(tl3) == 3 &&
+            !strcmp(name_at(tl3, 0), "- Classics") && s3->kind[0] == K_BACK &&
+            !strcmp(name_at(tl3, 1), "+ Clubes Clasicos (2)") &&
+            !strcmp(name_at(tl3, 2), "+ Pais Clasicas (1)") &&
+            s3->kind[1] == K_GAME && s3->kind[2] == K_GAME,
+            "classics flat: folders straight under the group '%s' '%s'",
+            name_at(tl3, 1), name_at(tl3, 2));
+      rvec* v3 = (rvec*)(tl3 + 0x100);
+      char* r0 = v3->b + ROW;
+      char *b0 = *(char**)(r0 + 8), *e0 = *(char**)(r0 + 0x10);
+      CHECK(e0 - b0 == 2 * 0x50 && *(uint32_t*)b0 == (9101u << 14) &&
+            *(uint32_t*)(b0 + 0x50) == (9102u << 14) &&
+            (unsigned char)b0[0x48] == 1 && (unsigned char)b0[0x49] == 0,
+            "folder row carries synthetic entries (id << 14, flags 1/0)");
+      CHECK(team_list_row_hlist(r0) >= 0 && team_list_row_group_any(r0) == 12 &&
+            ts_row_group(tl3) == 12, "folder row identifies its group and descriptor");
+      thunk(ROW_EMBLEM, e_game); thunk(IMG_SHOW, e_show); thunk(IMG_SIZE, e_size); thunk(IMG_COMP, e_comp);
+      static char timg3[0x200], tframe3[0x10];
+      int g0 = e_games, sh0 = e_shows;
+      e_comp_id = 0;
+      cg_emblem(timg3, tframe3, HEAD_SLOT, r0 + 0x40);
+      CHECK(e_comp_id == 3342 && e_comp_size == 7 && e_games == g0 && e_shows == sh0 + 2,
+            "a Classics folder row draws its folder emblem (%u)", e_comp_id);
+      int d = game_decide;
+      ts_decide(tl3, 0);
+      CHECK(game_decide == d + 1 && s3->open == 12 && s3->ctry == -1,
+            "Confirm on a Classics folder row is the game's team list");
+      ts_pick(tl3, 9103);
+      CHECK(s3->open == 12 && s3->ctry == -1 && ts_cur(tl3) == 2,
+            "team pick opens the folder list and stops on its row");
+      ts_pick(tl3, 9102);
+      CHECK(ts_cur(tl3) == 1, "team pick picks the folder row");
+      ts_cancel(tl3, 0);
+      CHECK(s3->open == -1 && ts_cur(tl3) == (uint64_t)ts_kind_at(s3, 12),
+            "Back from the flat group returns to the root");
+    }
+    ts_dtor(tl3, 0);
+    s_free((rvec*)(tl3 + 0x100));
   }
 
   /* ---------------- the numbers of a club's three lines ---------------- */

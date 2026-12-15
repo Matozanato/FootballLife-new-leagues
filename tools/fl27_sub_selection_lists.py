@@ -378,10 +378,8 @@ def verify(world, removed_cids=None):
         assert files[0].read_bytes() == files[1].read_bytes(), (
             "las dos copias del mundo difieren"
         )
-    assert sum(1 for l in lines if l.startswith("confsubteams ")) == EXPECTED_LISTS
-    segs = parse_confsubteams(lines)
+    segs = [s for s in parse_confsubteams(lines) if s[0] == GROUP]
     assert len(segs) == EXPECTED_LISTS, len(segs)
-    assert all(g == GROUP for g, _c, _f, _ids in segs), "confsubteams de otro grupo"
     assert sum(len(ids) for _g, _c, _f, ids in segs) == EXPECTED_TEAMS
     flat = [x for _g, _c, _f, ids in segs for x in ids]
     assert len(flat) == len(set(flat)), "equipo Sub repetido"

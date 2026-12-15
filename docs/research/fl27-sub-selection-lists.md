@@ -71,3 +71,10 @@ Se sustituyen las 852 ligas por **24 listas de equipos nativas** en la misma jer
   Selecciones Sub -> continente -> categoría abra directamente la lista de selecciones con
   nombres/banderas, que Competition Info ya no muestre esas 852 competiciones de un equipo, y
   que Modo Copa y una carrera nueva carguen sin avisos.
+
+## 15/12/2026 (más tarde)
+
+`confsubteams` comparte ahora esquema con las 4 carpetas planas de Classics (grupo 12:
+`12:0:<carpeta>:<ids>`, ver [fl27-classic-lists.md](fl27-classic-lists.md));
+`verify` y `test_sub_selection_lists.py` filtran por grupo 10. El cargador registra
+`confgroups: hierarchical team lists <n> team(s)` (antes `selection sub team lists`).

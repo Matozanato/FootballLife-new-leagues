@@ -296,10 +296,10 @@ else:
     assert "confgroups: selection team lists 6:2 7:1" in logs, logs
     checks += 1
     # confsubteams: group:continent:folder:ids pairs before install, in line order
-    SUBBED = LINED + chr(10) + "confsubteams 10:310:37:9004,9005" + chr(10) + "confsubteams 10:310:134:9006" + chr(10)
+    SUBBED = LINED + chr(10) + "confsubteams 10:310:37:9004,9005" + chr(10) + "confsubteams 10:310:134:9006" + chr(10) + "confsubteams 12:0:766:9007" + chr(10)
     calls, logs = loader_run(FL27, SUBBED)
-    assert calls == ["load", "numbers", "team_at:10:310:37:9004", "team_at:10:310:37:9005", "team_at:10:310:134:9006", "install"], calls
-    assert "confgroups: selection sub team lists 3 team(s)" in logs, logs
+    assert calls == ["load", "numbers", "team_at:10:310:37:9004", "team_at:10:310:37:9005", "team_at:10:310:134:9006", "team_at:12:0:766:9007", "install"], calls
+    assert "confgroups: hierarchical team lists 4 team(s)" in logs, logs
     checks += 1
     print("the loader: FL_2026.exe is never asked for the numbers, FL_2027.exe always, before the lists")
 print("test_confgroups_dll: %d checks OK" % checks)

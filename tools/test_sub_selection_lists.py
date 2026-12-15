@@ -41,7 +41,7 @@ def main():
     lines, _bom, _eol = S.read_world(S.world_files(world)[0])
     db = world / "common/etc/pesdb"
     M.CID_WIDE = True
-    segs = Sub.parse_confsubteams(lines)
+    segs = [s for s in Sub.parse_confsubteams(lines) if s[0] == 10]
     assert len(segs) == 24, len(segs)
     byc = {}
     all_ids = []

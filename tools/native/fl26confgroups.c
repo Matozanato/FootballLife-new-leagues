@@ -461,6 +461,9 @@ static int hier_list_group(int g)
   return 0;
 }
 
+/* Classics (12) lists its folders straight under the group: confsubteams 12:0:<folder>:<ids> */
+static int flat_hlist_group(int g) { return g == 12; }
+
 static int hlist_total(int g)
 {
   int n = 0;
@@ -575,13 +578,27 @@ static int cup_group_now(void);
 /* One native-style team list row for a custom selection group: the row carries all the teams
  * of the group and stands on slot 123 (no flag, no league); the emblem is the group's.  The
  * game's deep copy of a pushed row keeps the entries, as it does for filter_national_row. */
+/* A team entry as the game's league rows carry it (0x140c93780): the handle id << 14, two empty
+ * strings and flags 1/0; the name and crest are looked up by team id.  The native national rows
+ * give entries for the national teams; a classic club or brand with no competition gets this. */
+static void synth_team_entry(unsigned char* e, uint32_t id)
+{
+  memset(e, 0, 0x50);
+  *(uint32_t*)e = id << 14;
+  set_str((char*)e + 8, "", 0);
+  set_str((char*)e + 0x28, "", 0);
+  e[0x48] = 1;
+  e[0x49] = 0;
+}
+
 static int build_team_row(const uint32_t* ids, unsigned cnt, const char* label, char* row)
 {
   static char teams[MAX_GTEAM * 0x50], nm[96];
   unsigned n = 0;
   for (unsigned i = 0; i < cnt && n < MAX_GTEAM; i++) {
+    unsigned char synth[0x50];
     const unsigned char* src = find_team_entry(ids[i]);
-    if (!src) { trace("team list %s: no entry for team %u", label, ids[i]); continue; }
+    if (!src) { synth_team_entry(synth, ids[i]); src = synth; }
     memcpy(teams + n++ * 0x50, src, 0x50);
   }
   if (!n) return 0;
@@ -864,6 +881,18 @@ static void ts_layout(tstate* s)
     }
     if (!g_acle) for (uint64_t i = first; i < n; i++)
       ts_root_row(s,vis,push,s->master.b+i*ROW,&k,&seen);
+  } else if (s->ctry < 0 && flat_hlist_group(s->open) && hier_list_group(s->open)) {
+    push(vis, our_row((uint32_t)g_head[s->open], "- %s", gname_of(s->open)));
+    s->kind[k++] = K_BACK;
+    for (int hi = 0; hi < g_nhlist; hi++) {
+      hlist_t* h = &g_hlist[hi];
+      if (h->group != s->open) continue;
+      char tlrow[ROW];
+      if (build_team_row(h->teams, h->n, fname_of(h->fold), tlrow)) {
+        push(vis, tlrow);
+        s->kind[k++] = K_GAME;
+      }
+    }
   } else if (s->ctry < 0) {
     /* a country's count is of its leagues in this group: Martinica has its selection in No-FIFA
      * and its league in Clubes No-FIFA */
@@ -1177,7 +1206,9 @@ static uint64_t ts_init(char* t, uint64_t a)
     if (at_text[0]) {
       int hd = hlist_text_descriptor(at_text);
       if (hd >= 0) {
-        s->open = g_hlist[hd].group; s->ctry = g_hlist[hd].ctry; s->fold = 0; focus = K_GAME;
+        s->open = g_hlist[hd].group;
+        s->ctry = flat_hlist_group(s->open) ? -1 : g_hlist[hd].ctry;
+        s->fold = 0; focus = K_GAME;
       } else if (!ts_level_of_text(s, at_text, &focus)) focus = K_GAME;
     }
     ts_layout(s);
@@ -1338,7 +1369,7 @@ static uint64_t ts_pick(char* t, uint64_t team)
     } else if ((hi = hlist_for_team(id)) >= 0) {
       hlist_t* h = &g_hlist[hi];
       s->open = h->group;
-      s->ctry = h->ctry;
+      s->ctry = flat_hlist_group(h->group) ? -1 : h->ctry;
       s->fold = 0;
       ts_layout(s);
     } else {
