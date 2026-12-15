@@ -1,5 +1,7 @@
 # Proposal for native competition expansion
 
+[Review the implementation, eight patches and tests in this PR](../../experimental/bobz/README.md)
+
 This is a design review for FL Mod Studio maintainers. It leaves the builder, runtime and existing worlds unchanged. The [reference implementation](https://github.com/BobZ96/BobZ-Expansion/tree/fe7076b9fdc00ef3c49c0a951632dc1561c046f3/studio050) adapts the BobZ96 expansion work to Matozanato's FL Mod Studio 0.5.0. The goal is to let recipe authors describe larger pyramids using Studio itself, without requiring a particular football database.
 
 ## Start with a reproducible boundary
@@ -23,6 +25,6 @@ On 0.5.0 the narrow bound is 256 and the wide bound is 1024, both exclusive. The
 
 ## Evidence and decisions for review
 
-The fork reports offline checks for the eight source deltas, Lua parsers, a synthetic pyramid and a native promotion-chain build. Its [season procedure](https://github.com/BobZ96/BobZ-Expansion/blob/fe7076b9fdc00ef3c49c0a951632dc1561c046f3/calendar/REPLAY.md) identifies the remaining in-game checks. The port has no independent gameplay sign-off. No runtime code, real-world data or binary is included in this proposal.
+The fork reports offline checks for the eight source deltas, Lua parsers, a synthetic pyramid and a native promotion-chain build. Its [season procedure](https://github.com/BobZ96/BobZ-Expansion/blob/fe7076b9fdc00ef3c49c0a951632dc1561c046f3/calendar/REPLAY.md) identifies the remaining in-game checks. The port has no independent gameplay sign-off. Runtime source is isolated under experimental/bobz. No production module loads it by default. No game data or binaries are included.
 
 Would maintainers prefer a separate opt-in profile or an extension of the current wide mode? Which module should own the final participant list when a playoff and late registration coincide? Each change can be reviewed independently after these interfaces are agreed.
