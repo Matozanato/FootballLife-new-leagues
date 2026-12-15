@@ -124,7 +124,9 @@ static uint64_t g_pick(void* t, uint64_t team)
   for (uint64_t i = 0; i < nrows(v); i++) {
     char* r = v->b + i * ROW;
     for (char* c = *(char**)(r + 8); c && c < *(char**)(r + 0x10); c += 0x50)
-      if (*(uint32_t*)c == (uint32_t)team) { *(uint32_t*)((char*)t + 0x118) = (uint32_t)i; return 1; }
+      if (*(uint32_t*)c == (uint32_t)team || (*(uint32_t*)c >> 14) == (uint32_t)team) {
+        *(uint32_t*)((char*)t + 0x118) = (uint32_t)i; return 1;
+      }
   }
   return 0;
 }
@@ -690,6 +692,73 @@ int main(void)
     CHECK(s_games == 7, "the game's getter every time (%d)", s_games);
     ts_dtor(t, 0);
     s_free((rvec*)(t + 0x100));
+  }
+
+  /* ---------------- custom selection groups as native-style team list rows ---------------- */
+  {
+    static char tl[0x170];
+    const uint32_t S1b[] = { 7, 50, 8, 13, 17, 102, 300, 0, 1, 257 };
+    put_rows(tl, S1b, 10);
+    rvec* tv = (rvec*)(tl + 0x100);
+    /* the native row on slot 0 carries the teams (handles are team id << 14) before its filter */
+    char* nrow = tv->b + 7 * ROW;
+    free(*(char**)(nrow + 8));
+    char* ncb = calloc(4, 0x50);
+    const uint32_t nids[4] = { 7001, 9001, 9002, 9003 };
+    for (int i = 0; i < 4; i++) *(uint32_t*)(ncb + i * 0x50) = nids[i] << 14;
+    *(char**)(nrow + 8) = ncb;
+    *(char**)(nrow + 0x10) = *(char**)(nrow + 0x18) = ncb + 4 * 0x50;
+    fl26_confgroups_national(0, 7001);
+    fl26_confgroups_team(6, 9001); fl26_confgroups_team(6, 9002);
+    fl26_confgroups_team(7, 9003);
+    fl26_confgroups_emblem(6, 9910);
+    fl26_confgroups_slot(1464, 6);
+    ts_init(tl, 0);
+    tstate* s = ts_find(tl);
+    CHECK(s && s->open == -1 && s->nmem[0] > 0, "team list groups: list taken at the root");
+    CHECK(s && s->nmem[6] == 0 && s->nmem[7] == 0, "team list groups: no grouped slot rows needed");
+    int64_t i6 = ts_teamlist_index(s, 6), i7 = ts_teamlist_index(s, 7);
+    CHECK(i6 >= 0 && i7 >= 0, "team list rows for Oceania and No-FIFA (%lld, %lld)", (long long)i6, (long long)i7);
+    if (i6 >= 0 && i7 >= 0) {
+      char* r6 = tv->b + i6 * ROW;
+      char* r7 = tv->b + i7 * ROW;
+      CHECK(s->kind[i6] == K_GAME && s->kind[i7] == K_GAME, "team list rows are the game's to enter");
+      CHECK(!strcmp(name_at(tl, (uint64_t)i6), "+ Oceania (2)") && !strcmp(name_at(tl, (uint64_t)i7), "+ No-FIFA (1)"),
+            "team list names: '%s' '%s'", name_at(tl, (uint64_t)i6), name_at(tl, (uint64_t)i7));
+      CHECK(slot_at(tl, (uint64_t)i6) == HEAD_SLOT && slot_at(tl, (uint64_t)i7) == HEAD_SLOT,
+            "team list rows stand on slot 123 (no flag)");
+      CHECK(team_list_row_group(r6) == 6 && team_list_row_group(r7) == 7, "team list rows identify their group");
+      char *b6 = *(char**)(r6 + 8), *e6 = *(char**)(r6 + 0x10);
+      CHECK(e6 - b6 == 2 * 0x50 && *(uint32_t*)(b6) == (9001u << 14) && *(uint32_t*)(b6 + 0x50) == (9002u << 14),
+            "Oceania row carries its two team entries");
+      /* the native row filter keeps only the 200 FIFA-like lists: one team here */
+      for (uint64_t i = 0; i < s->vis_n; i++) {
+        char* r = tv->b + i * ROW;
+        if (s->kind[i] == K_GAME && *(uint32_t*)r == 0) {
+          CHECK(*(char**)(r + 0x10) - *(char**)(r + 8) == 0x50, "native row still filtered to its own team");
+          break;
+        }
+      }
+      *(uint32_t*)(tl + 0x118) = (uint32_t)i6;
+      int d = game_decide;
+      ts_decide(tl, 0);
+      CHECK(game_decide == d + 1 && s->open == -1, "Confirm on a team list row is the game's team list");
+      ts_pick(tl, 9002);
+      CHECK(ts_cur(tl) == (uint64_t)i6 && s->open == -1, "team pick stays on the root team list row");
+      ts_jump(tl, 1464);
+      CHECK(ts_cur(tl) == (uint64_t)i6 && s->open == -1, "slot jump to a team of the list stays on its row");
+      CHECK(ts_row_group(tl) == 6, "League Info knows the team list group");
+      thunk(ROW_EMBLEM, e_game); thunk(IMG_SHOW, e_show); thunk(IMG_SIZE, e_size); thunk(IMG_COMP, e_comp);
+      static char timg[0x200], tframe[0x10];
+      int g0 = e_games, sh0 = e_shows;
+      e_comp_id = 0;
+      cg_emblem(timg, tframe, HEAD_SLOT, r6 + 0x40);
+      CHECK(e_comp_id == 9910 && e_comp_size == 7 && e_games == g0 && e_shows == sh0 + 2,
+            "a team list row draws its group emblem (%u)", e_comp_id);
+    }
+    ts_dtor(tl, 0);
+    s_free(tv);
+    fl26_confgroups_slot(1464, -1);
   }
 
   /* ---------------- the numbers of a club's three lines ---------------- */

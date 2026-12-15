@@ -79,6 +79,7 @@ local function read_line(dir)
   if not f then return nil, "no world file" end
   local out, names = nil, {}
   local nationals, ctryemb = {}, {}
+  local gteams = {}                -- custom selection groups as native-style team lists (confteams)
   local subs, subnames = {}, {}   -- lab 23/11/2026: folders inside a country (confsub / confsubnames)
   local leaguenames = {}           -- a league's slot and the name the world gives it
   local added = {}                 -- slots with a `league` line: every other league is the game's own
@@ -94,6 +95,12 @@ local function read_line(dir)
       local teams = {}
       for id in ids:gmatch("%d+") do teams[#teams + 1] = tonumber(id) end
       nationals[#nationals + 1] = { slot = tonumber(ns), teams = teams, name = label:gsub("%s+$", "") }
+    end
+    local ct = line:match("^%s*confteams%s+(.*)$")
+    if ct then
+      for g, tids in ct:gmatch("(%d+):([%d,]+)") do
+        for id in tids:gmatch("%d+") do gteams[#gteams + 1] = { tonumber(g), tonumber(id) } end
+      end
     end
     local sl = line:match("^%s*confsub%s+slots=([%d:,]+)")
     if sl then for a, b in sl:gmatch("(%d+):(%d+)") do subs[#subs + 1] = { tonumber(a), tonumber(b) } end end
@@ -130,6 +137,7 @@ local function read_line(dir)
   if not out then return nil, "no confgroups line in the world file" end
   out.names = names
   out.nationals = nationals
+  out.gteams = gteams
   out.ctryemb = ctryemb
   out.subs, out.subnames = subs, subnames
   out.leaguenames = leaguenames
@@ -209,12 +217,12 @@ function m.init(ctx)
   if not (install and getlog and setslot and setreg and sethead and settrace and setctry and setcup and setname) then
     log("confgroups: off GetProcAddress failed (an old fl26confgroups.dll?)"); return
   end
-  -- The five selection menus are not leagues: their rows are one per competition, with the
-  -- competition's own name and emblem, not a country level that would merge 91 CONIFA
-  -- selections into 6 countries or hide the 12 Classics behind a country that does not exist.
-  -- Oceania (6), No-FIFA (7), CONIFA (8), Classics (12) and WUFA (13); Clubes No-FIFA (11)
-  -- keeps the country level, so a country with two divisions gets its "+" row.
-  local direct_group = { [6] = true, [7] = true, [8] = true, [12] = true, [13] = true }
+  -- The five senior selection menus (Oceania 6, No-FIFA 7, CONIFA 8, Regionales 9 and WUFA 13)
+  -- now list their teams as native-style team list rows from the confteams line.  A world
+  -- without that line keeps the old mode: one row per competition, with the competition's own
+  -- name and emblem, for those groups and Classics (12).  Clubes No-FIFA (11) keeps the
+  -- country level, so a country with two divisions gets its "+" row.
+  local direct_group = { [6] = true, [7] = true, [8] = true, [9] = true, [12] = true, [13] = true }
   local direct_slot = {}
   for _, e in ipairs(line.slots) do
     setslot(e[1], e[2])
@@ -251,6 +259,23 @@ function m.init(ctx)
     end
   elseif #line.nationals > 0 then
     log("confgroups: native national filters need a newer fl26confgroups.dll")
+  end
+  local setteam = fn("fl26_confgroups_team", "fl26_confgroups_set_t")
+  if setteam then
+    local counts, glist = {}, {}
+    for _, e in ipairs(line.gteams or {}) do
+      setteam(e[1], e[2])
+      counts[e[1]] = (counts[e[1]] or 0) + 1
+    end
+    for g in pairs(counts) do glist[#glist + 1] = g end
+    table.sort(glist)
+    if #glist > 0 then
+      local parts = {}
+      for _, g in ipairs(glist) do parts[#parts + 1] = string.format("%d:%d", g, counts[g]) end
+      log(string.format("confgroups: selection team lists %s", table.concat(parts, " ")))
+    end
+  elseif #(line.gteams or {}) > 0 then
+    log("confgroups: the selection team lists need a newer fl26confgroups.dll")
   end
   local setslotname = fn("fl26_confgroups_slot_name", "fl26_confgroups_name_t")
   if setslotname then

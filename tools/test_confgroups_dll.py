@@ -186,6 +186,7 @@ local exports = {
 for _, k in ipairs({ "slot", "region", "head", "trace", "country", "cup", "cname", "emblem" }) do
   exports["fl26_confgroups_" .. k] = function() end
 end
+exports.fl26_confgroups_team = function(g, t) calls[#calls + 1] = string.format("team:%d:%d", g, t) end
 if has_numbers then
   exports.fl26_confgroups_numbers = function(base)
     calls[#calls + 1] = "numbers"
@@ -286,6 +287,12 @@ else:
     assert calls == ["load", "load"] and len(logs) == 2, (calls, logs)
     assert all("LoadLibraryA failed (err 126)" in l for l in logs), logs
     assert logs[0].startswith("confgroups: team numbers: off") and logs[1].startswith("confgroups: off"), logs
+    checks += 1
+    # confteams: each group:team pair goes to the DLL before install, and the counts are logged
+    TEAMED = LINED + chr(10) + "confteams 6:9001,9002|7:9003" + chr(10)
+    calls, logs = loader_run(FL27, TEAMED)
+    assert calls == ["load", "numbers", "team:6:9001", "team:6:9002", "team:7:9003", "install"], calls
+    assert "confgroups: selection team lists 6:2 7:1" in logs, logs
     checks += 1
     print("the loader: FL_2026.exe is never asked for the numbers, FL_2027.exe always, before the lists")
 print("test_confgroups_dll: %d checks OK" % checks)

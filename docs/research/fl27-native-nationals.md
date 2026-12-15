@@ -71,3 +71,12 @@ cambio (los dos mundos y CompetitionEntry.bin) y hace esto:
 
 Instalado. La copia de antes está en `D:/FL27-backups/national-panels-20261214-131057`.
 `tools/test_native_nationals.py` comprueba el estado anterior y ya no aplica.
+
+## 15/12/2026: listas nativas propias por grupo (confteams)
+
+Los paneles de Oceania, No-FIFA, CONIFA, Regionales e históricas y WUFA dejan de ser ligas
+de un equipo: `fl26confgroups.dll` los pinta como filas de lista de equipos (como las
+selecciones nativas) con los equipos de la línea `confteams`, en su propio grupo y con su
+emblema. Las 151 competiciones de un equipo se quitaron del mundo y de las tablas; las 200
+selecciones FIFA de `nationals` siguen igual. Detalle en
+[fl27-selection-lists.md](fl27-selection-lists.md).

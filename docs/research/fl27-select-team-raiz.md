@@ -61,3 +61,12 @@ base y otros 43 con Fusion (Nueva Zelanda OFC 166, distinguiendo nombres repetid
 - `MAXSLOT 6400` es el tamaño de los vectores del DLL; el arranque confirma 6.400 posiciones y 13 bits.
 - `NCTRY 1024` ids de país; `MAXR 8192` filas por lista.
 - Pendiente tras reiniciar: comprobar en Exhibición el título, entrar en ambos Classics y volver a la raíz.
+
+## 15/12/2026: las cinco selecciones mayores pasan a listas nativas
+
+Los grupos 6 Oceania, 7 No-FIFA, 8 CONIFA, 13 WUFA y 9 Regionales e históricas ya no usan
+151 competiciones de un equipo: `fl26confgroups` los dibuja como filas de lista de equipos
+al estilo de las selecciones nativas a partir de la línea `confteams` del mundo, y las 151
+ligas de un equipo se quitaron del mundo y de las tablas. Detalle en
+[fl27-selection-lists.md](fl27-selection-lists.md). Las filas de grupo desaparecen de
+Competition Info como competiciones de un equipo.

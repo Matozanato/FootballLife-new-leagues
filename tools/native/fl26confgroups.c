@@ -404,6 +404,16 @@ static char g_sname[96];
 static uint32_t g_national[NATIONAL_SLOTS][MAX_NATIONALS];
 static unsigned g_nnational[NATIONAL_SLOTS];
 static char g_national_name[NATIONAL_SLOTS][64];
+/* Custom selection groups shown as native-style team list rows (confteams world line): the
+ * group row carries all its national teams and the game opens the team list directly, with no
+ * one-team competition rows behind it.  The 0x50-byte club entries are kept from the game's own
+ * native national rows (filter_national_row sees them before filtering). */
+#define MAX_GTEAM 256
+#define MAX_TENTRY 2048
+static uint32_t g_gteam[NG][MAX_GTEAM];
+static unsigned g_ngteam[NG];
+static struct { uint32_t id; unsigned char raw[0x50]; } g_tentry[MAX_TENTRY];
+static int g_ntentry;
 
 static uint64_t nrows(const rvec* v) { return v->b ? (uint64_t)(v->e - v->b) / ROW : 0; }
 static int grp_slot(uint32_t s) { return s < MAXSLOT ? g_slot[s] : -1; }
@@ -438,6 +448,36 @@ static void set_str(char* s, const char* txt, int n)
   *(uint64_t*)(s + 0x10) = (uint64_t)n;
 }
 
+static int custom_list_group(int g) { return g >= 0 && g < NG && g_ngteam[g] > 0; }
+
+static void remember_team_entry(const char* c)
+{
+  uint32_t id = *(const uint32_t*)c >> 14;
+  if (!id) return;
+  for (int i = 0; i < g_ntentry; i++)
+    if (g_tentry[i].id == id) return;
+  if (g_ntentry < MAX_TENTRY) {
+    g_tentry[g_ntentry].id = id;
+    memcpy(g_tentry[g_ntentry].raw, c, 0x50);
+    g_ntentry++;
+  }
+}
+
+static const unsigned char* find_team_entry(uint32_t id)
+{
+  for (int i = 0; i < g_ntentry; i++)
+    if (g_tentry[i].id == id) return g_tentry[i].raw;
+  return 0;
+}
+
+static int team_in_group(int g, uint32_t id)
+{
+  if (!custom_list_group(g)) return 0;
+  for (unsigned i = 0; i < g_ngteam[g]; i++)
+    if (g_gteam[g][i] == id) return 1;
+  return 0;
+}
+
 static int national_row(const char* r)
 {
   uint32_t slot = *(const uint32_t*)r;
@@ -449,6 +489,11 @@ static const char* filter_national_row(const char* r, char* out, char* teams)
   if (!national_row(r)) return r;
   uint32_t slot = *(const uint32_t*)r;
   const char *cb = *(char* const*)(r + 8), *ce = *(char* const*)(r + 0x10);
+  if (cb && ce >= cb) {
+    long bytes = (long)(ce - cb);
+    if (bytes > 0 && bytes <= 750 * 0x50 && bytes % 0x50 == 0)
+      for (const char* c = cb; c < ce; c += 0x50) remember_team_entry(c);
+  }
   if (!cb || ce < cb || ce - cb > 750 * 0x50 || (ce - cb) % 0x50) return r;
   unsigned char seen[MAX_NATIONALS] = { 0 };
   unsigned n = 0, cursor = 0, old_cursor = *(const uint32_t*)(r + 0x64);
@@ -497,6 +542,59 @@ static const char* our_row(uint32_t slot, const char* fmt, ...)
   set_str(r + 0x40, "", 0);
   r[0x60] = 1;
   return r;
+}
+
+static int cup_group_now(void);
+
+/* One native-style team list row for a custom selection group: the row carries all the teams
+ * of the group and stands on slot 123 (no flag, no league); the emblem is the group's.  The
+ * game's deep copy of a pushed row keeps the entries, as it does for filter_national_row. */
+static int build_team_list_row(int g, char* row)
+{
+  static char teams[MAX_GTEAM * 0x50], nm[96];
+  unsigned n = 0;
+  for (unsigned i = 0; i < g_ngteam[g] && n < MAX_GTEAM; i++) {
+    const unsigned char* src = find_team_entry(g_gteam[g][i]);
+    if (!src) { trace("team list group %d: no entry for team %u", g, g_gteam[g][i]); continue; }
+    memcpy(teams + n++ * 0x50, src, 0x50);
+  }
+  if (!n) return 0;
+  int len = snprintf(nm, sizeof nm, "+ %s (%u)", gname_of(g), n);
+  memset(row, 0, ROW);
+  *(uint32_t*)row = HEAD_SLOT;
+  set_str(row + 0x20, nm, len);
+  set_str(row + 0x40, "", 0);
+  *(char**)(row + 8) = teams;
+  *(char**)(row + 0x10) = *(char**)(row + 0x18) = teams + n * 0x50;
+  *(uint32_t*)(row + 0x64) = 0;
+  row[0x60] = 1;
+  return 1;
+}
+
+/* the group of a custom team list row (slot 123, clubs, name "+ Group (n)"), -1 none */
+static int team_list_row_group(const char* row)
+{
+  if (!row || *(const uint32_t*)row != HEAD_SLOT) return -1;
+  const char *cb = *(char* const*)(row + 8), *ce = *(char* const*)(row + 0x10);
+  if (!cb || ce <= cb || (ce - cb) % 0x50) return -1;
+  const char* nm = str_of(row + 0x20);
+  unsigned cnt = (unsigned)((ce - cb) / 0x50);
+  char want[96];
+  for (int g = 0; g < NG; g++) {
+    if (!g_ngteam[g]) continue;
+    int n = snprintf(want, sizeof want, "+ %s (%u)", gname_of(g), cnt);
+    if (n > 0 && !strcmp(nm, want)) return g;
+  }
+  return -1;
+}
+
+/* the visible row of a custom team list group, -1 none */
+static int64_t ts_teamlist_index(tstate* s, int g)
+{
+  rvec* vis = (rvec*)(s->obj + 0x100);
+  for (uint64_t i = 0; i < s->vis_n; i++)
+    if (s->kind[i] == K_GAME && team_list_row_group(vis->b + i * ROW) == g) return (int64_t)i;
+  return -1;
 }
 
 /* a row of ours (in a vector the game rebuilt behind our back) */
@@ -632,6 +730,7 @@ static void ts_layout(tstate* s)
   vis->e = vis->b;
   if (s->open < 0) {
     unsigned seen=0;
+    int cup_filtered = cup_group_now() >= 0;
     char* native[8] = {0};
     if (g_acle) {
       for (uint64_t i = 0; i < n; i++) {
@@ -651,6 +750,14 @@ static void ts_layout(tstate* s)
         int end = g == 6 ? NATIONAL_SLOTS : 8;
         for (int i = start; i < end; i++)
           if (native[i]) ts_root_row(s,vis,push,native[i],&k,&seen);
+      }
+      if (g_ngteam[g] > 0) {
+        char tlrow[ROW];
+        if (!cup_filtered && build_team_list_row(g, tlrow)) {
+          push(vis, tlrow);
+          s->kind[k++] = K_GAME;
+        }
+        continue;
       }
       if (!s->nmem[g]) continue;
       if (g >= 6 && g <= 9 && s->nmem[g] == 1) {
@@ -732,6 +839,8 @@ static int64_t ts_kind_at(tstate* s, int kind)
 /* the visible index of the row of the game with that slot, -1 none */
 static int64_t ts_slot_at(tstate* s, uint32_t slot)
 {
+  int g = grp_slot(slot);
+  if (g >= 0 && custom_list_group(g)) return ts_teamlist_index(s, g);
   rvec* vis = (rvec*)(s->obj + 0x100);
   for (uint64_t i = 0; i < s->vis_n; i++)
     if (s->kind[i] == K_GAME && *(uint32_t*)(vis->b + i * ROW) == slot) return (int64_t)i;
@@ -886,7 +995,7 @@ static void ts_level_of(tstate* s, uint32_t slot)
   s->open = grp_slot(slot);
   s->ctry = -1;
   s->fold = 0;
-  if (s->open >= 0 && !s->nmem[s->open]) s->open = -1;
+  if (s->open >= 0 && (custom_list_group(s->open) || !s->nmem[s->open])) s->open = -1;
   if (s->open >= 0) s->ctry = ctry_slot(slot);
   if (s->ctry >= 0) s->fold = fold_slot(slot);
 }
@@ -950,13 +1059,34 @@ static uint64_t ts_init(char* t, uint64_t a)
   if (s && !was_valid) {
     /* a row the game put the cursor on (a team picked before, the club column) opens its
      * level; row 0 of a list nobody moved stays on the confederations, the cursor on the first */
-    int focus = K_GAME;
+    int focus = K_GAME, tl_text = 0;
     int64_t to = -1;
     if (at_slot >= 0 && (cur > 0 || club_col)) ts_level_of(s, (uint32_t)at_slot);
-    if (at_text[0] && !ts_level_of_text(s, at_text, &focus)) focus = K_GAME;
+    if (at_text[0] && !ts_level_of_text(s, at_text, &focus)) {
+      const char* nm = at_text;
+      if (nm[0] == '+' && nm[1] == ' ') {
+        for (int g = 0; g < NG && !tl_text; g++) {
+          if (!g_ngteam[g]) continue;
+          size_t l = strlen(gname_of(g));
+          if (!strncmp(nm + 2, gname_of(g), l) && nm[2 + l] == ' ' && nm[3 + l] == '(') tl_text = 1;
+        }
+      }
+      if (!tl_text) focus = K_GAME;
+    }
     ts_layout(s);
-    if (at_slot >= 0) to = ts_slot_at(s, (uint32_t)at_slot);
-    if (focus != K_GAME) to = ts_kind_at(s, focus);
+    if (tl_text) {
+      rvec* vis = (rvec*)(s->obj + 0x100);
+      for (uint64_t i = 0; i < s->vis_n; i++) {
+        char* r = vis->b + i * ROW;
+        if (s->kind[i] == K_GAME && team_list_row_group(r) >= 0 && !strcmp(str_of(r + 0x20), at_text)) {
+          to = (int64_t)i;
+          break;
+        }
+      }
+    } else {
+      if (at_slot >= 0) to = ts_slot_at(s, (uint32_t)at_slot);
+      if (focus != K_GAME) to = ts_kind_at(s, focus);
+    }
     if (to < 0) to = ts_first_ours(s);
     ts_cursor(t, (uint64_t)to, 0);
     trace("select team %p: init, %llu rows -> %llu shown (%s), cursor %lld",
@@ -1066,7 +1196,7 @@ static uint64_t ts_insert(char* t, uint64_t row)
 static void ts_open_for(tstate* s, uint32_t slot)
 {
   int g = grp_slot(slot);
-  if (g < 0 || !s->nmem[g]) {
+  if ((g >= 0 && custom_list_group(g)) || g < 0 || !s->nmem[g]) {
     if (s->open < 0) return;
     s->open = s->ctry = -1; s->fold = 0;   /* a row of no group: on the confederations' level */
   } else {
@@ -1086,18 +1216,32 @@ static uint64_t ts_pick(char* t, uint64_t team)
   tstate* s = ts_find(t);
   if (s) s = ts_take(t);
   else s = ts_late(t);
+  int tl = -1;
   if (s) {
     uint32_t id = (uint32_t)team;
-    uint64_t n = nrows(&s->master);
-    for (uint64_t i = 0; i < n; i++) {
-      char* r = s->master.b + i * ROW;
-      char *cb = *(char**)(r + 8), *ce = *(char**)(r + 0x10);
-      int hit = 0;
-      for (char* c = cb; c && c < ce; c += 0x50) if (*(uint32_t*)c == id) { hit = 1; break; }
-      if (hit) { ts_open_for(s, *(uint32_t*)r); break; }
+    for (int g = 0; g < NG; g++) if (team_in_group(g, id)) { tl = g; break; }
+    if (tl >= 0) {
+      if (s->open >= 0 || s->ctry >= 0 || s->fold) {
+        s->open = s->ctry = -1; s->fold = 0;
+        ts_layout(s);
+      }
+    } else {
+      uint64_t n = nrows(&s->master);
+      for (uint64_t i = 0; i < n; i++) {
+        char* r = s->master.b + i * ROW;
+        char *cb = *(char**)(r + 8), *ce = *(char**)(r + 0x10);
+        int hit = 0;
+        for (char* c = cb; c && c < ce; c += 0x50) if (*(uint32_t*)c == id) { hit = 1; break; }
+        if (hit) { ts_open_for(s, *(uint32_t*)r); break; }
+      }
     }
   }
-  return t_pick(t, team);
+  uint64_t ret = t_pick(t, team);
+  if (s && tl >= 0) {
+    int64_t idx = ts_teamlist_index(s, tl);
+    if (idx >= 0) ts_cursor(t, (uint64_t)idx, 0);
+  }
+  return ret;
 }
 
 /* 0x140c942a0: the game puts the cursor on a slot */
@@ -1106,6 +1250,19 @@ static uint64_t ts_jump(char* t, uint64_t slot)
   tstate* s = ts_find(t);
   if (s) s = ts_take(t);
   else s = ts_late(t);
+  int g = slot < MAXSLOT ? grp_slot((uint32_t)slot) : -1;
+  if (s && g >= 0 && custom_list_group(g)) {
+    if (s->open >= 0 || s->ctry >= 0 || s->fold) {
+      s->open = s->ctry = -1; s->fold = 0;
+      ts_layout(s);
+    }
+    int64_t idx = ts_teamlist_index(s, g);
+    if (idx >= 0) {
+      ts_cursor(t, (uint64_t)idx, 1);
+      ts_trace(s, "slot jump to a team list");
+      return 1;
+    }
+  }
   if (s) ts_open_for(s, (uint32_t)slot);
   return t_jump(t, slot);
 }
@@ -1339,6 +1496,20 @@ static void* cg_label(void* out, uint32_t region)
 static void cg_emblem(void* img, void* frame, uint32_t slot, void* path)
 {
   const char* row = (const char*)path - 0x40;
+  int tl = team_list_row_group(row);
+  if (img && frame && tl >= 0) {
+    if (g_emb[tl]) {
+      ((img_show_t)VA(IMG_SHOW))(img, 1, 2);
+      ((img_show_t)VA(IMG_SHOW))(frame, 0, 2);
+      *((unsigned char*)img + 0x1c4) = 1;
+      uint32_t cid = (uint32_t)g_emb[tl];
+      uint32_t size = ((img_size_t)VA(IMG_SIZE))(img, &cid);
+      ((img_comp_t)VA(IMG_COMP))(img, cid, size, 0);
+      return;
+    }
+    ((row_emblem_t)VA(ROW_EMBLEM))(img, frame, slot, path);
+    return;
+  }
   if (img && frame && is_header(row)) {
     const char* nm = str_of(row + 0x20) + 2;
     for (int f = 1; f < NFOLD; f++) {      /* lab 23/11/2026: a folder with an emblem of its own */
@@ -1398,6 +1569,10 @@ static int ts_row_group(char* t)
   if (cur >= s->vis_n) return -1;
   int k = s->kind[cur];
   if (k >= 0 && k < NG) return k;
+  if (k == K_GAME) {
+    char* row = ((rvec*)(s->obj + 0x100))->b + cur * ROW;
+    return team_list_row_group(row);
+  }
   if (k == K_BACK && s->open >= 0 && s->ctry < 0) return s->open;
   return -1;
 }
@@ -1831,6 +2006,7 @@ __declspec(dllexport) int fl26_confgroups_install(uint64_t exe_base)
   g_installed = 1;
   {
     char gl[256] = "";
+    for (int g = 0; g < NG; g++) if (g_ngteam[g]) gs |= 1 << g;
     for (int g = 0; g < NG; g++)
       if ((gs | gr) & (1 << g)) { strcat(gl, gl[0] ? " " : ""); strcat(gl, gname_of(g)); }
     int nc = 0;
@@ -1857,6 +2033,16 @@ __declspec(dllexport) void fl26_confgroups_national_name(int slot, const char* n
 {
   if (slot >= 0 && slot < NATIONAL_SLOTS && name)
     snprintf(g_national_name[slot], sizeof g_national_name[slot], "%s", name);
+}
+
+/* a team of a custom selection group (confteams world line): its row lists these teams as a
+ * native-style team list; the game's native national rows give the team entries themselves */
+__declspec(dllexport) void fl26_confgroups_team(int g, int team)
+{
+  if (g < 0 || g >= NG || team <= 0 || team >= 0x3ffff) return;
+  for (unsigned i = 0; i < g_ngteam[g]; i++)
+    if (g_gteam[g][i] == (uint32_t)team) return;
+  if (g_ngteam[g] < MAX_GTEAM) g_gteam[g][g_ngteam[g]++] = (uint32_t)team;
 }
 
 __declspec(dllexport) void fl26_confgroups_slot(int slot, int g)
