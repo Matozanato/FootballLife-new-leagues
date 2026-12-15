@@ -74,3 +74,6 @@ Datos y tablas:
   Oceania/No-FIFA/CONIFA/WUFA/Regionales abran directamente la lista de selecciones con sus
   banderas/nombres, que en Competition Info ya no salgan como competiciones de un equipo, y
   que el Modo Copa y una partida/carrera nueva carguen sin avisos.
+- 15/12/2026 (más tarde): las 852 ligas de un equipo de Selecciones Sub (grupo 10) se
+  simplificaron también como 24 listas nativas jerárquicas; ver
+  [fl27-sub-selection-lists.md](fl27-sub-selection-lists.md).

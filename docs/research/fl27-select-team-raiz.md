@@ -69,4 +69,6 @@ Los grupos 6 Oceania, 7 No-FIFA, 8 CONIFA, 13 WUFA y 9 Regionales e históricas 
 al estilo de las selecciones nativas a partir de la línea `confteams` del mundo, y las 151
 ligas de un equipo se quitaron del mundo y de las tablas. Detalle en
 [fl27-selection-lists.md](fl27-selection-lists.md). Las filas de grupo desaparecen de
-Competition Info como competiciones de un equipo.
+Competition Info como competiciones de un equipo. Después se simplificaron igual las 852
+ligas Sub del grupo 10 en 24 listas nativas por continente y categoría
+[fl27-sub-selection-lists.md](fl27-sub-selection-lists.md).

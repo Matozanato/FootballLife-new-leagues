@@ -703,11 +703,11 @@ int main(void)
     /* the native row on slot 0 carries the teams (handles are team id << 14) before its filter */
     char* nrow = tv->b + 7 * ROW;
     free(*(char**)(nrow + 8));
-    char* ncb = calloc(4, 0x50);
-    const uint32_t nids[4] = { 7001, 9001, 9002, 9003 };
-    for (int i = 0; i < 4; i++) *(uint32_t*)(ncb + i * 0x50) = nids[i] << 14;
+    char* ncb = calloc(7, 0x50);
+    const uint32_t nids[7] = { 7001, 9001, 9002, 9003, 9004, 9005, 9006 };
+    for (int i = 0; i < 7; i++) *(uint32_t*)(ncb + i * 0x50) = nids[i] << 14;
     *(char**)(nrow + 8) = ncb;
-    *(char**)(nrow + 0x10) = *(char**)(nrow + 0x18) = ncb + 4 * 0x50;
+    *(char**)(nrow + 0x10) = *(char**)(nrow + 0x18) = ncb + 7 * 0x50;
     fl26_confgroups_national(0, 7001);
     fl26_confgroups_team(6, 9001); fl26_confgroups_team(6, 9002);
     fl26_confgroups_team(7, 9003);
@@ -759,6 +759,72 @@ int main(void)
     ts_dtor(tl, 0);
     s_free(tv);
     fl26_confgroups_slot(1464, -1);
+
+    /* hierarchical Sub lists: group 10 -> continent -> category -> team list row */
+    static char tl2[0x170];
+    put_rows(tl2, S1b, 10);
+    fl26_confgroups_cname(310, "AFC");
+    fl26_confgroups_fname(37, 0, 9912, "Sub-15");
+    fl26_confgroups_fname(134, 0, 9913, "Sub-17");
+    fl26_confgroups_emblem(10, 9909);
+    fl26_confgroups_team_at(10, 310, 37, 9004);
+    fl26_confgroups_team_at(10, 310, 37, 9005);
+    fl26_confgroups_team_at(10, 310, 134, 9006);
+    ts_init(tl2, 0);
+    tstate* s2 = ts_find(tl2);
+    int64_t ig = s2 ? ts_kind_at(s2, 10) : -1;
+    CHECK(s2 && s2->open == -1 && ig >= 0, "sub lists: root group row");
+    char want_sub[96];
+    snprintf(want_sub, sizeof want_sub, "+ %s (3)", gname_of(10));
+    CHECK(ig >= 0 && slot_at(tl2, (uint64_t)ig) == HEAD_SLOT && !strcmp(name_at(tl2, (uint64_t)ig), want_sub),
+          "sub root row '%s'", ig >= 0 ? name_at(tl2, (uint64_t)ig) : "");
+    if (ig >= 0) {
+      *(uint32_t*)(tl2 + 0x118) = (uint32_t)ig;
+      ts_decide(tl2, 0);
+      int64_t ic = ts_kind_at(s2, K_CTRY + 310);
+      CHECK(s2->open == 10 && s2->ctry == -1 && ic >= 0 && !strcmp(name_at(tl2, (uint64_t)ic), "+ AFC (3)") &&
+            slot_at(tl2, (uint64_t)ic) == HEAD_SLOT, "sub group: continent row '%s'", ic >= 0 ? name_at(tl2, (uint64_t)ic) : "");
+      ts_decide(tl2, 0);                             /* into AFC */
+      int64_t h0 = ts_hlist_index(s2, 0), h1 = ts_hlist_index(s2, 1);
+      CHECK(s2->open == 10 && s2->ctry == 310 && h0 >= 0 && h1 >= 0,
+            "sub continent: two category team list rows (%lld, %lld)", (long long)h0, (long long)h1);
+      if (h0 >= 0 && h1 >= 0) {
+        rvec* v2 = (rvec*)(tl2 + 0x100);
+        char* rh0 = v2->b + h0 * ROW;
+        CHECK(s2->kind[h0] == K_GAME && s2->kind[h1] == K_GAME, "sub category rows are the game's to enter");
+        CHECK(!strcmp(name_at(tl2, (uint64_t)h0), "+ Sub-15 (2)") && !strcmp(name_at(tl2, (uint64_t)h1), "+ Sub-17 (1)"),
+              "sub categories '%s' '%s'", name_at(tl2, (uint64_t)h0), name_at(tl2, (uint64_t)h1));
+        CHECK(team_list_row_hlist(rh0) == 0 && team_list_row_group_any(rh0) == 10 &&
+              hlist_text_descriptor("+ Sub-15 (2)") == 0, "a sub category row identifies its descriptor");
+        char *bh = *(char**)(rh0 + 8), *eh = *(char**)(rh0 + 0x10);
+        CHECK(eh - bh == 2 * 0x50 && *(uint32_t*)bh == (9004u << 14) && *(uint32_t*)(bh + 0x50) == (9005u << 14),
+              "Sub-15 row carries its two team entries");
+        int d = game_decide;
+        ts_decide(tl2, 0);
+        CHECK(game_decide == d + 1 && s2->open == 10 && s2->ctry == 310 && s2->fold == 0,
+              "Confirm on a sub category row is the game's team list");
+        CHECK(ts_row_group(tl2) == 10, "League Info knows the sub category row");
+        thunk(ROW_EMBLEM, e_game); thunk(IMG_SHOW, e_show); thunk(IMG_SIZE, e_size); thunk(IMG_COMP, e_comp);
+        static char timg2[0x200], tframe2[0x10];
+        int g0 = e_games, sh0 = e_shows;
+        e_comp_id = 0;
+        cg_emblem(timg2, tframe2, HEAD_SLOT, rh0 + 0x40);
+        CHECK(e_comp_id == 9912 && e_comp_size == 7 && e_games == g0 && e_shows == sh0 + 2,
+              "a sub category row draws its category emblem (%u)", e_comp_id);
+        ts_pick(tl2, 9006);
+        CHECK(s2->open == 10 && s2->ctry == 310 && ts_cur(tl2) == (uint64_t)h1,
+              "team pick opens the continent and stops on the team's category row");
+        ts_pick(tl2, 9005);
+        CHECK(ts_cur(tl2) == (uint64_t)h0, "team pick picks the first category row");
+        ts_cancel(tl2, 0);
+        CHECK(s2->open == 10 && s2->ctry == -1 && ts_cur(tl2) == (uint64_t)ts_kind_at(s2, K_CTRY + 310),
+              "Back from a continent returns to its row");
+        ts_cancel(tl2, 0);
+        CHECK(s2->open == -1 && ts_cur(tl2) == (uint64_t)ts_kind_at(s2, 10), "Back from the sub group returns to the root");
+      }
+    }
+    ts_dtor(tl2, 0);
+    s_free((rvec*)(tl2 + 0x100));
   }
 
   /* ---------------- the numbers of a club's three lines ---------------- */

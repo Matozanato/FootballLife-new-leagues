@@ -80,6 +80,7 @@ local function read_line(dir)
   local out, names = nil, {}
   local nationals, ctryemb = {}, {}
   local gteams = {}                -- custom selection groups as native-style team lists (confteams)
+  local subteams = {}              -- hierarchical selection team lists (confsubteams)
   local subs, subnames = {}, {}   -- lab 23/11/2026: folders inside a country (confsub / confsubnames)
   local leaguenames = {}           -- a league's slot and the name the world gives it
   local added = {}                 -- slots with a `league` line: every other league is the game's own
@@ -100,6 +101,14 @@ local function read_line(dir)
     if ct then
       for g, tids in ct:gmatch("(%d+):([%d,]+)") do
         for id in tids:gmatch("%d+") do gteams[#gteams + 1] = { tonumber(g), tonumber(id) } end
+      end
+    end
+    local cst = line:match("^%s*confsubteams%s+(.*)$")
+    if cst then
+      for g, c, f, tids in cst:gmatch("(%d+):(%d+):(%d+):([%d,]+)") do
+        for id in tids:gmatch("%d+") do
+          subteams[#subteams + 1] = { tonumber(g), tonumber(c), tonumber(f), tonumber(id) }
+        end
       end
     end
     local sl = line:match("^%s*confsub%s+slots=([%d:,]+)")
@@ -138,6 +147,7 @@ local function read_line(dir)
   out.names = names
   out.nationals = nationals
   out.gteams = gteams
+  out.subteams = subteams
   out.ctryemb = ctryemb
   out.subs, out.subnames = subs, subnames
   out.leaguenames = leaguenames
@@ -158,6 +168,7 @@ function m.init(ctx)
     typedef int  (*fl26_confgroups_install_t)(uint64_t);
     typedef int  (*fl26_confgroups_log_t)(char*, int);
     typedef void (*fl26_confgroups_set_t)(int, int);
+    typedef void (*fl26_confgroups_team_at_t)(int, int, int, int);
     typedef void (*fl26_confgroups_name_t)(int, const char*);
     typedef void (*fl26_confgroups_fname_t)(int, int, int, const char*);
   ]])
@@ -276,6 +287,17 @@ function m.init(ctx)
     end
   elseif #(line.gteams or {}) > 0 then
     log("confgroups: the selection team lists need a newer fl26confgroups.dll")
+  end
+  local setteamat = fn("fl26_confgroups_team_at", "fl26_confgroups_team_at_t")
+  if setteamat then
+    local n = 0
+    for _, e in ipairs(line.subteams or {}) do
+      setteamat(e[1], e[2], e[3], e[4])
+      n = n + 1
+    end
+    if n > 0 then log(string.format("confgroups: selection sub team lists %d team(s)", n)) end
+  elseif #(line.subteams or {}) > 0 then
+    log("confgroups: the selection sub team lists need a newer fl26confgroups.dll")
   end
   local setslotname = fn("fl26_confgroups_slot_name", "fl26_confgroups_name_t")
   if setslotname then
