@@ -485,3 +485,16 @@ Ecuador, Perú, Uruguay y Paraguay, y la cid 4201, al menos tres de Uruguay.
 - Siguen con relleno 12 de 18 clubes de la Liga 1 de Perú y 15 de 16 de la Primera B de Chile.
 - Sin tocar: 2423 «Primera división amateur» repite 11 clubes de la Primera C de Uruguay, pero tiene
   6 propios y se creó a petición; 2489 son clubes genéricos. Ecuador 883-890 y Venezuela 891 siguen.
+
+### 9.8 Southern Counties East 1 (36033)
+
+`tools/fl27_southern_counties.py` (prueba: `tools/test_fl27_southern_counties.py`). Respaldo:
+`D:\FL27-backups\southern-counties-20261215-073754`.
+
+- Tenía 20 clubes sudamericanos, todos ya con versión real en su país. Ahora tiene los 18 de la
+  First Division 2026/27 (<https://scefl.com/league-constitution>) y dos genéricos, Club Kent 01 y 02:
+  la liga y su calendario son de 20 plazas.
+- Son fichas libres de «Liga 3 Peru NN» y «Copa Peru NN»: nombre, siglas y escudo nuevos, y 600
+  jugadores con nombre inglés y nacionalidad inglesa. Los escudos son de letras.
+- Las ligas inglesas de los niveles 8 a 11 se llenaron en su día con clubes libres de otros países
+  (`fl27_england_lower.py`). Las revisadas de los niveles 9 y 10 siguen así, también la 36034.
