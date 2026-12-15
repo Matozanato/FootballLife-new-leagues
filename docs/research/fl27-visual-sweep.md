@@ -146,3 +146,15 @@ Conference, copas nacionales...) seguían sin logo.
 - `test_graphics_sweep.py` comprueba ahora que las 30.264 variantes de los 5.044
   emblemas y las 1.065 banderas usadas son PNG RGBA de 8 bits (7,6 s).  Resultado:
   OK; 5.044 emblemas referenciados sin faltas ni variantes no-RGBA.
+
+
+## Corrección 15/12/2026: escudos de clubes que faltaban (900-910)
+
+`Team.bin` tiene **48.874 equipos**; 48.863 tenían `e_<id>_r[_l|_ll].png` y
+faltaban exactamente los **11 Classic Teams nativos 900-910** (Rainmakers,
+Fireblast, Warmstorm, Powerball, Wildcats, Screambeem, Meanmachine, Predators,
+Thunderstrike, Monsters y Titans Classics).  Sus tres tamaños estaban dentro de
+`Data/dt15_x64.cpk` como PNG paletizados; `tools/fl27_native_crests.py --root
+<livecpk> --apply` los extrae, los convierte a RGBA y los escribe (33 archivos).
+Ahora los **48.874 equipos de Team.bin** tienen `_r`, `_r_l` y `_r_ll`; los 11
+nativos 900-910 están en RGBA.  `test_graphics_sweep.py` comprueba los 48.874.

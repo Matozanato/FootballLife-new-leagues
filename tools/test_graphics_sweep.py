@@ -149,7 +149,20 @@ def main():
         if not all((flag / ("e_%06d%s.png" % (t, s))).exists() for s in SUFS)
     ]
     assert not no, no[:20]
-    print("escudos equipos activos: %d, 0 faltan" % len(active))
+    names_flag = {p.name for p in flag.iterdir()}
+    all_teams = pesdb.team_rows(pesdb.load("Team", db))
+    no_all = [
+        t
+        for t in sorted(all_teams)
+        if not all(("e_%06d%s.png" % (t, s)) in names_flag for s in SUFS)
+    ]
+    assert not no_all, no_all[:20]
+    for t in range(900, 911):
+        assert all(png_rgba8(flag / ("e_%06d%s.png" % (t, s))) for s in SUFS), t
+    print(
+        "escudos: %d equipos activos y %d de Team.bin con _r/_l/_ll; 11 Classic Teams nativos (900-910) RGBA"
+        % (len(active), len(all_teams))
+    )
 
     # 4. Marcas Clasicas: 40 escudos distintos
     brands = Brand.team_ids(root)
