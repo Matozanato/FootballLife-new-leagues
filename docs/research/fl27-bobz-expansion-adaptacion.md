@@ -336,3 +336,101 @@ reutilizable (estados, Série D 96 y Copa do Brasil 128). Antes de definir
 claves hace falta la tabla de mapeo de nuestro mundo y decidir si se porta la
 lógica BobZ a nuestras directivas `sline/jline/xline` o se añaden funciones
 nativas nuevas a nuestro `fl26swiss.c`/`fl26join.c`.
+
+## 9. Actualización: PR 190 y auditoría hecha país a país
+
+Revisado sobre el PR `Matozanato/FootballLife-new-leagues#190` (cabeza `beb912c`) y la rama
+`engine` en `451ea73`. Solo lectura: no se instaló ni ejecutó nada de BobZ.
+
+### 9.1 Qué trae de nuevo respecto a `053ad8b`
+
+El PR copia en `experimental/bobz/` el mismo código que la rama `engine`. **`host/` y
+`countries/` no cambiaron**: no hay reglas, países ni clubes nuevos. Lo añadido (71 archivos):
+
+| Pieza nueva | Nos sirve |
+|---|---|
+| `studio050/`: ocho parches para Studio 0.5.0 | Solo ideas sueltas; nuestros cids y caps ya son mayores |
+| `chain.patch`: el primer club de la tabla final está en `0x14`, no en `0x10` | **Sí: fallo real nuestro** (9.2) |
+| `chain.patch`: no mover dos veces un par que ya movió `fl26join` | **Sí** (9.3) |
+| `fl26swiss.patch`: conservar el sorteo al recargar la partida | A revisar; depende de su DLL |
+| `pk32/`: portero repetido con jugadores por encima de 65.535 | Candidato: nuestro `pl_key` usa la misma búsqueda solo por id; caso no reproducido |
+| `loading/`, `performance/` | No: `fl26compcache` ya tiene esas cinco opciones; `fl26perf` exige su exe |
+| `career/roster`, `calendar/REPLAY.md`, audio de menús | Opcional; REPLAY sirve como guion de prueba |
+
+Sus ids de club no existen en nuestro `Team.bin` (0 de 1.156): se usan sus reglas, no sus listas.
+`AGENTS.md` de BobZ pide no portar a Gogosz Patch, Transferpatch ni TheBest; no nos afecta.
+Se mantiene la atribución de la licencia.
+
+### 9.2 Fallo confirmado en `fl26chain`
+
+`fetch_table` (`tools/native/fl26chain.c:452`) lee los clubes en `tabla + 0x10`. En nuestro
+`FL_2027.exe`, el rellenador `0x14135e3a0` parte de `0x14158e080`, que devuelve `tabla + 4`,
+y suma `0x10`: el primer club está en `0x14`. Solo afecta a la lectura de respaldo, cuando el
+juego no da la clasificación final; entonces ascensos y descensos salen de datos equivocados.
+
+### 9.3 Pirámides duplicadas en nuestro mundo
+
+Hay dos juegos de ligas con los mismos clubes reales bajo ids distintos. La columna «buena» es la
+que usan las copas y los promedios; la otra tiene sus propios `gset`.
+
+| País | Buena | Duplicada | Coinciden |
+|---|---|---|---|
+| Paraguay | 427, 342, 1351 | 1349, 1350, 880 (y 1605 colgando de 1350) | 11/11, 16/16, 13/14 |
+| Uruguay | 1409 | 881 | 10/10 |
+| Perú | 1503+1504; 409, 1505-1507 | 1353; 1609, 1610 (y 1611) | 15/18; parcial, con relleno |
+| Chile | 1943+1944 | 1348 | 14/14 |
+| Bolivia | copas 521-526 | 882, 1324, 1344 (38 «Clasificado Copa NN») | relleno |
+
+Consecuencias de la configuración:
+
+- Chile: `gset 23` sube a la Primera B 2 clubes de la liga duplicada 1348.
+- Bolivia: `gset 20` sube a la División Profesional 2 clubes «Clasificado Copa NN».
+- Perú: la copa 1042 toma los clubes de la Liga 2 duplicada (1353).
+- En 223 y 1347 hay además una regla de `fl26join`: dos reglas para el mismo ascenso. No se ha
+  comprobado en partida cuál gana.
+- Las ligas 880, 881, 882 y 891 repiten clubes dentro de sí mismas (17 plazas y 14 clubes,
+  14/10, 16/10 y 19/13).
+
+### 9.4 Ficha por país
+
+«Igual» = mismo número de rondas y partidos en el código de BobZ y en nuestras líneas.
+
+| País | Ya está | Falta o difiere |
+|---|---|---|
+| Colombia | Liga I (14), Liga II (24+2), Torneo I/II, gran final, repechaje, grupos de Copa (40) | Copa: octavos y cuartos a un partido (nosotros, ida y vuelta). Los playoffs 540 y 541 de la carpeta Colombia **son de Perú** (salen de 1345 y 1608) |
+| Venezuela | Cuadrangulares (24), finales de semestre, Gran Final, FUTVE 2 de 17 | 891: 6 plazas con clubes repetidos |
+| Uruguay | Definición, Intermedio, Competencia, promedios, Copa AUF, OFI | Quitar 881; sanciones 2026 (−1) |
+| Paraguay | Promedios, Interligas par/impar, Repechaje, Copa Paraguay | Quitar 1349, 1350, 880 y 1605; suspensión del peor promedio de Primera C |
+| Chile | Copa Chile, Copa de la Liga (48), liguilla, Segunda por zonas | Quitar 1348; partido de desempate por el título y por el descenso; sanción 2026 (−3) |
+| Perú | Playoff de Liga 1 con bonus, Liga 2 y 3 por fases, Copa Perú | Quitar 1353, 1609-1611; mover 540 y 541 a Perú |
+| Ecuador | Hexagonales 2026 con arrastre, formato 2027, Ascenso Nacional, Copa | Sanciones 2026 de Serie B (−3, −3, −6, −6); 883-890 son 48 clubes de relleno que duplican el Ascenso Nacional |
+| Bolivia | Simón Bolívar (zonas, cuadrangulares, grupos, KO) y promoción | Quitar 882, 1324, 1344; Copa: 62 partidos, en BobZ 78 (faltan 16 entre grupos) |
+| Argentina | Apertura/Clausura, Reducido, Federal A, Regional, TRFA, promociones, Copa | Solo nombres en portugués en menús («Desfiliação», «Promoção»); «Liga Juvenil de la UEFA» está en su carpeta Sub 20 |
+| Brasil | Série D 16×6 con 7 rondas, cuadrangulares de Série C | Ver abajo |
+
+**Brasil** es la diferencia grande:
+
+- Los 27 estatales son todos contra todos a ida y vuelta, sin semifinales ni final: 2.404
+  partidos. En BobZ son 1.003 de fase regular más eliminatorias. Además `rcal` los juega de
+  agosto a mayo, no a principios de año.
+- 36 divisiones inferiores con formato propio en BobZ; las nuestras son liga simple.
+- Copa do Brasil: nuestras 31 y 735 son a un partido; en BobZ, 9 fases con ida y vuelta de la
+  5.ª a la 8.ª y final única.
+- Copa Sul-Sudeste: 11 partidos, en BobZ 42. Verde y Nordeste: sin fase de grupos (70 y 60).
+- Serie C: hay clubes de relleno en 1346 y 1352.
+- Falta el paso del estatal a la Série D (64 plazas).
+
+### 9.5 Orden recomendado (sustituye al de la fase 2)
+
+0. Motor: `0x14` en `fl26chain` y no mover dos veces el mismo par.
+1. **Paraguay**: es donde la duplicación es más completa y sirve de piloto.
+2. Uruguay. 3. Chile. 4. Perú, con 540 y 541 a su carpeta.
+5. Bolivia: pirámide y copa de 78. 6. Ecuador: relleno y sanciones.
+7. Colombia: Copa. 8. Venezuela: clubes repetidos. 9. Argentina: nombres.
+10. Brasil, en cuatro entregas: estatales; inferiores; Copa do Brasil y regionales; estatal → Série D.
+
+Cada país: respaldo, ensayo sin escribir, aplicar, comprobar recuentos y `gset`, commit y prueba
+en el juego antes del siguiente. Los pasos que cambian ligas piden una carrera nueva.
+
+Sin comprobar: criterios de desempate de cada liga, duplicados fuera de estos diez países y todo lo
+que requiere jugar una temporada.
