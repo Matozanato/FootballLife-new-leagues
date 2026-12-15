@@ -484,7 +484,7 @@ Ecuador, Perú, Uruguay y Paraguay, y la cid 4201, al menos tres de Uruguay.
   Unión Tarija (1342).
 - Siguen con relleno 12 de 18 clubes de la Liga 1 de Perú y 15 de 16 de la Primera B de Chile.
 - Sin tocar: 2423 «Primera división amateur» repite 11 clubes de la Primera C de Uruguay, pero tiene
-  6 propios y se creó a petición; 2489 son clubes genéricos. Ecuador 883-890 y Venezuela 891 siguen.
+  6 propios y se creó a petición; 2489 son clubes genéricos. Ecuador y Venezuela: §9.9.
 
 ### 9.8 Southern Counties East 1 (36033)
 
@@ -498,3 +498,26 @@ Ecuador, Perú, Uruguay y Paraguay, y la cid 4201, al menos tres de Uruguay.
   jugadores con nombre inglés y nacionalidad inglesa. Los escudos son de letras.
 - Las ligas inglesas de los niveles 8 a 11 se llenaron en su día con clubes libres de otros países
   (`fl27_england_lower.py`). Las revisadas de los niveles 9 y 10 siguen así, también la 36034.
+
+### 9.9 Ecuador y Venezuela (15-12-2026)
+
+`fl27_fusion_paises.py --pais ecuador|venezuela`. Fuera las 883-890 (48 clubes «Segunda Cat X NN», que
+repetían los ocho grupos del Ascenso Nacional) y la 891 (sus 11 clubes están en la Tercera
+Interregional, 1486-1493, y Zamora salía siete veces). No había plantillas reales que mover.
+Respaldos: `D:\FL27-backups\{ecuador,venezuela}-fusion-20261215-*`.
+
+### 9.10 Inglaterra, nivel 8 (36000-36007)
+
+`tools/fl27_england_level8.py` (prueba: `tools/test_fl27_england_level8.py`). Respaldos:
+`D:\FL27-backups\england8-20261215-075601` y `england8-conf-*`.
+
+- 176 clubes de 2026/27, según Wikipedia (Isthmian, Northern Premier y Southern League). Los 48 que
+  jugaban la FA Trophy (cid 1197) ceden su plaza al club nuevo.
+- 57 son copias de relleno de clubes italianos y españoles con su versión real en su país, renombradas
+  en su sitio; 119 son marcadores sin liga. Las plantillas reales que salen son copias de clubes que
+  ya juegan en su país.
+- Ascensos (`gset 59` y `above`): 1629 recibe Isthmian North y South East; 1631, Isthmian South Central
+  y Southern South; 1630, NPL Midlands y Southern Central; 1632, NPL East y West. Antes estaban cruzados.
+- `fl26icclubs.txt`: los clubes nuevos y los de la 36033 pasan a UEFA.
+- Jugadores inventados y escudos de letras. La 1632 tiene 21 clubes: falta Avro.
+- Siguen con clubes de otros países los niveles 9 y 10 (30 ligas) y con «CLASSIC EXTRA» el 11 (46).
