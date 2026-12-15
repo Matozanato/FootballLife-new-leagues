@@ -199,3 +199,20 @@ En partida la Supercopa (cid 4) iba a la pantalla nativa «Tabla del torneo»
 (tipo 36), con los escudos vacíos, y `pair_preview` nunca corría (ninguna línea
 `pair:` en el registro). Las copas con sus dos clubes en `fl27pairs.txt` usan
 ahora el tipo 5 (sorteo), como la Intercontinental. Falta verlo en partida.
+
+## 10. Presets ampliados y Cup Custom (14/12)
+
+- `fl27_draw_template_add.py list` incluye además:
+  - `groups2`, `groups3`, `groups5`, `groups12`, `groups16`, `groups32`:
+    grupos de 4 con el número de grupos indicado; 2/3/5 sobre Libertadores 9/10,
+    12/16/32 sobre el Mundial 879/3292, cid 27.
+  - `league10`, `league32`, `league36`, `league48`: fase de liga de N clubes
+    (plantilla 1027/6, 1 grupo, cid 2).
+- **Preset `custom`**: llama a cualquier preset fijo:
+  `add <master> custom --template <preset>` (o `--groups N` / `--league N`).
+- **Línea para Cup Custom nativa** (cid 37, regs 47/48):
+  `python tools/fl27_draw_template_add.py custom groups16 --out DIR`
+  escribe `cup 47 48 879 3292 16 37`. `add ... --cid 37 --ko 48` permite
+  usar cualquier preset fijo para Cup Custom.
+- Prueba: `test_draw_templates.py` cubre los presets fijos nuevos, `custom` y
+  la línea de Cup Custom.

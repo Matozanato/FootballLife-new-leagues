@@ -26,6 +26,7 @@ SCREENS = {
     34: "grupos nativos de 4 (plantilla de la Copa América)",
     35: "grupos nativos de 4 (plantilla de la Copa Asiática)",
     36: "eliminatoria nativa (plantilla de la FA Cup)",
+    37: "Cup Custom: cuadricula variable de cajas de 4 (N>>2)",
 }
 
 
