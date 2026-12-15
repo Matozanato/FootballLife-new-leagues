@@ -115,24 +115,24 @@ def edit_world(lines):
     return out, hits, slots
 
 
-def edit_cup_files(mods, slots):
+def edit_cup_files(mods, slots, cup=DROP_CUP):
     """the menu files without the dropped cup and without the dropped slots in the draws' lists"""
-    cid = str(DROP_CUP[1])
+    rid, cid = str(cup[0]), str(cup[1])
     out = {}
     for name in ("fl26cupfolders.txt", "fl26cups.txt", "fl26cupmode.txt", "fl26cupconf.txt"):
         data = (mods / name).read_bytes()
         keep = []
         for raw in data.decode("utf-8-sig").splitlines(keepends=True):
             p = raw.strip().split(" ")
-            if name == "fl26cupfolders.txt" and raw.startswith("folder ") and raw.split("|")[-3:-1] == [cid, str(DROP_CUP[0])]:
+            if name == "fl26cupfolders.txt" and raw.startswith("folder ") and raw.split("|")[-3:-1] == [cid, rid]:
                 continue
-            if name == "fl26cups.txt" and p[:3] == ["cup", cid, str(DROP_CUP[0])]:
+            if name == "fl26cups.txt" and p[:3] == ["cup", cid, rid]:
                 continue
-            if name == "fl26cupmode.txt" and p[:2] == ["cup", str(DROP_CUP[0])] and p[-1] == cid:
+            if name == "fl26cupmode.txt" and p[:2] == ["cup", rid] and p[-1] == cid:
                 continue
             if name == "fl26cupconf.txt" and p[0] == cid:
                 continue
-            if name == "fl26cupconf.txt" and len(p) == 3 and p[0].isdigit():
+            if name == "fl26cupconf.txt" and len(p) == 3 and p[0].isdigit() and p[1] in "012345":
                 items = [x for x in p[2].split(",") if x not in slots]
                 raw = raw.replace(p[2], ",".join(items)) if items else raw
             keep.append(raw)

@@ -463,3 +463,25 @@ que requiere jugar una temporada.
 **Para los países siguientes**: comprobar primero en cuál de las dos ligas está la plantilla real
 (`fl27_native_swap.filler_share`). La liga inglesa 36033 (cid 4200) tiene además clubes reales de
 Ecuador, Perú, Uruguay y Paraguay, y la cid 4201, al menos tres de Uruguay.
+
+### 9.7 Uruguay, Chile, Perú y Bolivia: fusión hecha (15-12-2026)
+
+`tools/fl27_fusion_paises.py --pais …` (prueba: `tools/test_fl27_fusion_paises.py`). Respaldos:
+`D:\FL27-backups\{uruguay,chile,peru,bolivia}-fusion-20261215-*`.
+
+| País | Ligas quitadas | Clubes reales que entran en las ligas buenas |
+|---|---|---|
+| Uruguay | 881 | ninguno: la 1409 ya tenía las plantillas reales |
+| Chile | 1348, `gset` 23 | Puerto Montt (1347), Iberia, Nacimiento y Pumanque (1604) |
+| Perú | 1353, 1609-1612, copa 1042, `gset` 33 y 34 | Melgar y UTC (1345); ADA, Pirata (1503); Comerciantes, Ayacucho y Santos (1504) |
+| Bolivia | 882, 1324, 1344, `gset` 20 y 21 | 9 en las ligas departamentales y la 1325 |
+
+- El ascenso entre esas ligas queda solo en `fl26join`. Ligas 1326-1342 bajo 223; 1602 bajo 1943.
+- La Copa de la Liga de Perú es la 586; la 1042 la repetía con los clubes de la 1353.
+- Construcción Civil es Ucayali y Alto Rendimiento se fusionó con Corazón de León (prensa peruana),
+  así que no se pierde ningún club de la 1609.
+- Parejas hechas solo por el nombre: San Juan FC con I. N. San Juan (1325) y Unión Central Tarija con
+  Unión Tarija (1342).
+- Siguen con relleno 12 de 18 clubes de la Liga 1 de Perú y 15 de 16 de la Primera B de Chile.
+- Sin tocar: 2423 «Primera división amateur» repite 11 clubes de la Primera C de Uruguay, pero tiene
+  6 propios y se creó a petición; 2489 son clubes genéricos. Ecuador 883-890 y Venezuela 891 siguen.
