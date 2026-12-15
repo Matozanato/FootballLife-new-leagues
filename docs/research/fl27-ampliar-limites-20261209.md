@@ -202,5 +202,23 @@ calendario enero-diciembre (925) y las de calendario propio `rcal` (1.115).
 - Pruebas: `test_rcal_days.py` (casos nuevos). Arranque: 7 seguidos bien con la DLL final; el primero se cerró en
   0x14195849c, el cierre a propósito del inicio de gráficos (`research-findings.md`), que no se repitió.
 - Sin probar: crear una carrera y jugar una temporada. Respaldo: `D:\FL27-backups\swiss-calendarios-20261215-084920`.
-- Siguen en 512 otras listas que no son de calendario: ligas por debajo de la máxima categoría, sorteos de copa con
-  bombo y la franja de ascensos y descensos.
+
+### Resto de listas de 512 (15-12-2026)
+
+| Lista | Tope antes | Ahora | Entraban / entran |
+|---|---|---|---|
+| Ligas por debajo de la máxima categoría (`MAX_LOW_REGS`) | 512 | 8192 | 512 / 3.108 |
+| Sorteos de copa (`CD_MAX`) | 512 | 2048 | 512 / 639 |
+| Franja de ascensos y descensos (`g_gzone`) | 512 | 8192 | 512 / 1.638 |
+| Días de copa por liga (`CUPD_MAX`) | 1024 | 8192 | 905 / 905 |
+| Ligas que empiezan en julio (`MAX_JULY`) | 512 | 8192 | 140 / 140 |
+| Campeones de copa y órdenes por plantilla guardados (`CUPWIN_N`, `SEED_N`) | 512 | 2048 | se llenan jugando |
+
+- El archivo `fl26swiss-state.bin` guarda registros sueltos: su formato no cambia.
+- No se tocan `MAX_CCUP` (363 líneas `ccup` de 512), `MAX_CAL_SCUPS` (153) ni las confederaciones (315 países): no cortan.
+- Pruebas: `test_world_limits.py` (nueva). Las cinco que pedían tablas las buscan ahora con `fl26world.base_dir`
+  (argumento, `FL26_PESDB` o `out/base-pesdb`, copia local de `pesdb/_base` fuera de git); `test_league_band.py` y
+  `test_lib_lowdiv.py` comprobaban números o textos antiguos del código.
+- Arranque, siempre con Sider abierto (sin él no se carga ningún módulo, y Sider se cierra con el juego): 5 de 7 bien con
+  la DLL nueva; los otros 2 acabaron a los 109-115 s con código 0 (cierre normal, sin error en Windows) y no se
+  repitieron en los 5 siguientes. Respaldo: `D:\FL27-backups\swiss-topes-20261215-093853`.

@@ -856,7 +856,7 @@ static int assoc_source(uint16_t source);
 static int g_confed_n;
 static int confed_of(int f);
 static int team_country(void* blk, uint32_t club);
-#define MAX_LOW_REGS 512
+#define MAX_LOW_REGS 8192   /* 512 until 15/12/2026: the world has thousands of lower divisions */
 static uint32_t conmebol_fallback(void* blk, const uint32_t* taken, unsigned nt);
 static int lib_path_has(uint32_t c);
 static int libq_f3_ready(void);
@@ -2296,7 +2296,7 @@ static const char* COMP_NAME[3] = { "Champions League", "Europa League", "Confer
 typedef struct { uint16_t reg; int day; uint32_t club; } cupwin_t;
 /* 32 until the limits branch: a cup winner kept per national cup with a continental place, per
    cup a continental cup of ours takes the winner of and per August-May super cup's cup */
-#define CUPWIN_N 512
+#define CUPWIN_N 2048       /* 512 until 15/12/2026: the world has 639 cup draws and 343 continental cups */
 static cupwin_t g_cupwin[CUPWIN_N]; static int g_ncupwin = 0;
 /* Synthetic retained-result key: no real regulation uses this value. */
 #define CUPWIN_LIB_RUNNER 0xfffeu
@@ -2605,7 +2605,7 @@ static int club_strength(void* blk, uint32_t club)
   for (int i = 0; i < 10; i++) s += of[i];
   return s / 11;
 }
-#define SEED_N 512          /* 64 until the limits branch: a league or association per access source */
+#define SEED_N 2048         /* 64 until the limits branch: a league or association per access source */
 static final_t g_seed[SEED_N]; static int g_nseed = 0;
 
 /* A synthetic access source: 0x8000 | Country.bin id. The builder uses it
@@ -6795,16 +6795,26 @@ __declspec(dllexport) int fl26_swiss_tiers(const uint16_t* v, int n)
   return g_nlow;
 }
 /* the clubs of the leagues below a top division, gathered once per stand-in search: a game
-   call per league and club of CONMEBOL was too many (some 150 leagues x 800 clubs) */
-static unsigned lower_clubs(uint32_t* out, unsigned cap)
+   call per league and club of CONMEBOL was too many (some 150 leagues x 800 clubs). A bit per
+   club id, and per row for a value without one (same_club): the world has some 35,000 of them */
+typedef struct { uint8_t id[0x40000 / 8], row[0x4000 / 8]; } clubset_t;
+static void clubset_add(clubset_t* s, uint32_t c)
 {
-  unsigned n = 0;
+  if (c >> 14) s->id[c >> 17] |= (uint8_t)(1 << (c >> 14 & 7));
+  else s->row[c >> 3] |= (uint8_t)(1 << (c & 7));
+}
+static int clubset_has(const clubset_t* s, uint32_t c)   /* a club with an id */
+{
+  return (s->id[c >> 17] >> (c >> 14 & 7) & 1) || (s->row[(c & 0x3fff) >> 3] >> (c & 7) & 1);
+}
+static void lower_clubs(clubset_t* out)
+{
+  memset(out, 0, sizeof *out);
   for (int i = 0; i < g_nlow; i++) {
     unsigned char* r = get_rec(g_lowreg[i]);
     unsigned rc = r ? rec_count(r) : 0;
-    for (unsigned j = 0; j < rc && n < cap; j++) out[n++] = rec_clubs(r)[j];
+    for (unsigned j = 0; j < rc; j++) clubset_add(out, rec_clubs(r)[j]);
   }
-  return n;
 }
 static uint32_t conmebol_fallback(void* blk, const uint32_t* taken, unsigned nt)
 {
@@ -6827,8 +6837,8 @@ static uint32_t conmebol_fallback(void* blk, const uint32_t* taken, unsigned nt)
      One walk, the strongest squad of each rank; the first rank with a club is taken. */
   uint32_t best[3] = { 0, 0, 0 };
   int bs[3] = { -1, -1, -1 };
-  static uint32_t low[MAX_LOW_REGS * 48];
-  unsigned nlow = lower_clubs(low, sizeof low / sizeof low[0]);
+  static clubset_t low;
+  lower_clubs(&low);
   for (uint32_t i = 0; i < na; i++) {
     uint32_t c = team_at(a, i);
     if (c == 0xffffffffu || !(c >> 14) || (c >> 14) == 0x3ffff || (c & 0x3fff) != (i & 0x3fff)) continue;
@@ -6839,7 +6849,7 @@ static uint32_t conmebol_fallback(void* blk, const uint32_t* taken, unsigned nt)
     if (lib_reserved(c)) continue;
     if (national_team(blk, c)) continue;
 
-    int rank = has_club(low, nlow, c) ? 2 : club_slot(blk, c) == POOL_LATAM ? 0 : 1;
+    int rank = clubset_has(&low, c) ? 2 : club_slot(blk, c) == POOL_LATAM ? 0 : 1;
     int s = club_strength(blk, c);
     if (s > bs[rank]) { bs[rank] = s; best[rank] = c; }
   }
@@ -16024,7 +16034,7 @@ static int ko_heal_played(const char* why)
  * of the cup, top down), then the squad (club_strength). Mode 2 draws every place at random; 0
  * leaves the game's order. A slot's two clubs and its match records (+0x14 home, +0x18 away, the
  * second leg the other way round) are all that is written, as ko_bracket does. */
-#define CD_MAX     512                /* cups (32 until the limits branch: 50 with 80 leagues) */
+#define CD_MAX     2048               /* cups (32, then 512: the world has 639 draws, 15/12/2026) */
 #define CD_TIERS   6
 #define CD_CLUBS   128
 typedef struct { uint16_t reg, mode, ntier, tier[CD_TIERS]; uint32_t kmask, done_key; } cupdraw_t;
@@ -19671,7 +19681,7 @@ static int natcup_fix(uint16_t id, void* vec)
  * the days its cups play on (`cupdays <reg> <day> ...`, leaguebuilder.cupdays_lines: the game's
  * cups by the dates the exe ships, a new country's by the cup each is dated like), and a round
  * keeps a day clear of each of them at every level but the last (rest_dates' level 3). */
-#define CUPD_MAX 1024       /* 256 until the limits branch: a line per league with a country cup */
+#define CUPD_MAX 8192       /* 256, then 1024 (905 used, 15/12/2026): a line per league with a country cup */
 #define CUPD_DAYS 48
 typedef struct { uint16_t reg, n, d[CUPD_DAYS]; } cupd_t;
 static cupd_t g_cupd[CUPD_MAX]; static int g_ncupd = 0;
@@ -20187,7 +20197,7 @@ static int respace(date_t* r, uint32_t n, const uint8_t* bad, int gap, int jit)
  * (sider.log of players: "reg 22 -- starts in July: first round day 219, was 233"), so a league
  * whose country's super cup the game plays before its first round starts no earlier than a week
  * after that cup (B36). */
-#define MAX_JULY 512
+#define MAX_JULY 8192
 static uint16_t g_july[MAX_JULY][2]; static int g_njuly = 0;
 __declspec(dllexport) int fl26_swiss_july(const uint16_t* v, int n)
 {
@@ -28367,18 +28377,20 @@ static int zone_down(uint16_t reg, unsigned i)
    lines. The loader hands the same lines here (fl26_swiss_gzone): n triples of u16 -- a league,
    how many of its clubs go up, how many go down. A league named twice (a group below one set
    and above another) has both. Used only where the game has no link of its own. */
-static struct { uint16_t reg; uint8_t up, down; } g_gzone[512]; static int g_ngzone;
+static struct { uint16_t reg; uint8_t up, down; } g_gzone[8192]; static int g_ngzone;
+static uint16_t g_gzone_at[65536];   /* a league's place in g_gzone, plus one; 0 none: asked for every row drawn */
 __declspec(dllexport) int fl26_swiss_gzone(const uint16_t* v, int n)
 {
   g_ngzone = 0;
+  memset(g_gzone_at, 0, sizeof g_gzone_at);
   for (int i = 0; v && i < n; i++) {
     uint16_t reg = v[3 * i], up = v[3 * i + 1], down = v[3 * i + 2];
     if (!reg || (!up && !down) || up > 127 || down > 127) continue;
-    int k = 0;
-    while (k < g_ngzone && g_gzone[k].reg != reg) k++;
+    int k = g_gzone_at[reg] ? g_gzone_at[reg] - 1 : g_ngzone;
     if (k == g_ngzone) {
       if (g_ngzone >= (int)(sizeof g_gzone / sizeof *g_gzone)) continue;
       g_gzone[g_ngzone].reg = reg; g_gzone[g_ngzone].up = 0; g_gzone[g_ngzone].down = 0; g_ngzone++;
+      g_gzone_at[reg] = (uint16_t)g_ngzone;
     }
     if (up) g_gzone[k].up = (uint8_t)up;
     if (down) g_gzone[k].down = (uint8_t)down;
@@ -28389,12 +28401,10 @@ __declspec(dllexport) int fl26_swiss_gzone(const uint16_t* v, int n)
    the game links itself (linked_up / linked_down) is the game's to colour */
 static int zone_group(uint16_t reg, unsigned i, unsigned n, int linked_up, int linked_down)
 {
-  for (int k = 0; k < g_ngzone; k++) {
-    if (g_gzone[k].reg != reg) continue;
-    if (!linked_up && i < g_gzone[k].up) return ZONE_UP;
-    if (!linked_down && n && i < n && i + g_gzone[k].down >= n) return ZONE_DOWN;
-    return -1;
-  }
+  if (!g_gzone_at[reg]) return -1;
+  int k = g_gzone_at[reg] - 1;
+  if (!linked_up && i < g_gzone[k].up) return ZONE_UP;
+  if (!linked_down && n && i < n && i + g_gzone[k].down >= n) return ZONE_DOWN;
   return -1;
 }
 static int zone_of(uint16_t reg, unsigned i)
