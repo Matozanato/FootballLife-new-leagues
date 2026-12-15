@@ -158,3 +158,49 @@ Thunderstrike, Monsters y Titans Classics).  Sus tres tamaños estaban dentro de
 <livecpk> --apply` los extrae, los convierte a RGBA y los escribe (33 archivos).
 Ahora los **48.874 equipos de Team.bin** tienen `_r`, `_r_l` y `_r_ll`; los 11
 nativos 900-910 están en RGBA.  `test_graphics_sweep.py` comprueba los 48.874.
+
+## Ampliación 15/12/2026: 61 escudos históricos más (Clubes Clásicos)
+
+Tras el barrido FootyLogos quedaban **105 equipos** con el escudo actual.  Se
+revisaron uno a uno: **22 ya eran correctos** (FootyLogos ya indicaba que el
+escudo no había cambiado en ese año) y de los **83 restantes** se resolvieron
+**61 con fuentes históricas verificables**; **22 conservan el escudo actual**
+porque su escudo no cambió o no hay una variante histórica limpia.
+
+- `tools/fl27_assets/classic_crests/extra_crests.json`: catálogo curado por
+  id de equipo (periodo, fuente, archivo origen, URL y master).  Lo consume
+  `fl27_classic_year_crests.py` después de FootyLogos; los 38 masters de
+  FootyLogos no se tocan.
+- Fuentes de los 61 nuevos masters (`masters/extra__<id>__<club>.png`, 512 px
+  RGBA): **Logopedia** 48 (fichas cronológicas, con revisión visual y descarte
+  de variantes/aniversarios/wordmarks), **WorldSoccerPins** 9 (versiones de
+  alta resolución para Peñarol 1962-67/1987-90, Independiente 1983-87, River
+  1993-98/2014-22, Sporting Cristal 1997-2018, Tigres 2015-16, Villarreal
+  1995-2009 y Nacional 1988-89), **Wikimedia Commons** 2 (Al-Ahly 1952-2007 SVG
+  y Once Caldas 2004-2009 SVG), **Wikipedia FR** 1 (ES Sétif 2014-2020) y
+  **SeekLogo** 1 (Al Sadd 1999-2012 sin las estrellas doradas añadidas en 2012).
+- Casos corregidos respecto al primer parseo automático de Logopedia:
+  América de México 1987 (wordmark → escudo), Atlético Mineiro 2013 (variante
+  centenario → escudo 2006-2016), Colo Colo 1991 y Santos 2011 y Pachuca 2017 y
+  Auckland City 2014 (variantes → escudo principal), LDU Quito 2008
+  (LDU-2008.png 2008-09), Palmeiras 1999 (1999-2002), Vélez Sarsfield 1994
+  (bulldog 1996 → escudo 1994-97), Gamba Osaka 2008 (wordmark → escudo SVG),
+  San Lorenzo 2014 (se descarta la ronda ASLA: el escudo actual del juego ya es
+  el 2007-2015 que llevó en la final de la Libertadores 2014).
+- **44 equipos conservan el escudo actual**: 22 confirmados por FootyLogos +
+  15 con periodo abierto en Logopedia (Hamburgo, Atlético Nacional, Urawa,
+  Corinthians, Internacional, Schalke, Sevilla, U. de Chile x2, Millonarios
+  2017, Raja, Kashima, Al-Ain, Pohang, Sanfrecce) + San Lorenzo 2014 + Étoile
+  du Sahel 2007 (escudo sin cambios desde 1956), TP Mazembe 2010 (el actual ya
+  es el 2010-2015), Moghreb Tétouan 2014 (1991-2021), Olimpia 2002 (mismo
+  emblema redondo; la camiseta del centenario añadía 1902-2002), Universidad
+  Católica 1994 (escudo oficial CDUC) y Mamelodi Sundowns 2016 (el juego usa el
+  diseño pre-2020; solo cambia el número de estrellas: 2 en el actual).
+- Calidad: masters extra pasados por `square_im` a 512 RGBA; fondo blanco
+  recortado en Al Sadd y Monterrey (JPG original de 440x608, se conserva su
+  baja resolución); Espérance 2011 parte de 120 px de Logopedia.
+- Aplicado a `SiderAddons/livecpk/_FL26Fusion`; respaldo en
+  `D:/FL27-backups/classic-year-crests-20261215-120352`.
+- `test_graphics_sweep.py`: OK — 143 Clubes Clásicos con 99 históricos
+  (38 FootyLogos + 61 extra) y 44 con el actual; todos los masters existen y
+  coinciden píxel a píxel con `e_<id>_r_ll.png`.

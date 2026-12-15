@@ -6,8 +6,9 @@ No escribe nada.  Verifica:
 - todos los cid de competicion/liga/copa/carpeta tienen sus 6 variantes de emblema;
 - todas las banderas usadas por equipos y ligas tienen 128/256/512 y existe flag_100;
 - todos los equipos activos tienen escudo _r/_l/_ll; las 40 Marcas Clasicas tienen
-  40 escudos distintos; los 143 Clubes Clasicos tienen escudo y los 38 con historial
-  de FootyLogos llevan el master historico del ano;
+  40 escudos distintos; los 143 Clubes Clasicos tienen escudo y los 99 con historial
+  (38 de FootyLogos + 61 de Logopedia/Wikimedia/WorldSoccerPins/SeekLogo/Wikipedia)
+  llevan el master historico del ano;
 - las 110 selecciones clasicas tienen bandera dorada y golden() no tinta los colores
   reales de la bandera (solo anade el borde).
 """
@@ -82,9 +83,13 @@ def main():
         if any(s not in have for s in STD_VARIANTS):
             partial.append((cid, sorted(have)))
     assert not partial, partial[:10]
-    em_files = [emb / ("emb_%04d%s.png" % (cid, s)) for cid in refs for s in STD_VARIANTS]
+    em_files = [
+        emb / ("emb_%04d%s.png" % (cid, s)) for cid in refs for s in STD_VARIANTS
+    ]
     with concurrent.futures.ThreadPoolExecutor(max_workers=24) as ex:
-        bad_mode = [str(f) for f, ok in zip(em_files, ex.map(png_rgba8, em_files)) if not ok]
+        bad_mode = [
+            str(f) for f, ok in zip(em_files, ex.map(png_rgba8, em_files)) if not ok
+        ]
     assert not bad_mode, bad_mode[:20]
     print(
         "emblemas: %d referenciados, 0 faltan, 6 variantes en todos, todos PNG RGBA 8 bits"
@@ -107,14 +112,15 @@ def main():
         for s in ("", "_l", "_ll")
     ]
     with concurrent.futures.ThreadPoolExecutor(max_workers=24) as ex:
-        bad_fl = [str(f) for f, ok in zip(fl_files, ex.map(png_rgba8, fl_files)) if not ok]
+        bad_fl = [
+            str(f) for f, ok in zip(fl_files, ex.map(png_rgba8, fl_files)) if not ok
+        ]
     assert not bad_fl, bad_fl[:20]
     assert (flag / "flag_100.png").exists()
     for fid in range(321, 362):
         assert all(
-                (flag / ("flag_%03d%s.png" % (fid, s))).exists()
-                for s in ("", "_l", "_ll")
-            ), fid
+            (flag / ("flag_%03d%s.png" % (fid, s))).exists() for s in ("", "_l", "_ll")
+        ), fid
     print(
         "banderas: %d usadas completas, flag_100 y 321-361 presentes" % len(used_flags)
     )
@@ -174,10 +180,10 @@ def main():
     )
     print("Marcas Clasicas: 40 escudos distintos")
 
-    # 5. Clubes Clasicos: 143 con escudo, 38 historicos por ano
+    # 5. Clubes Clasicos: 143 con escudo, 99 historicos por ano
     assert len(lists.get(766, [])) == 143
     year_plan, skipped = Year.build_plan(root)
-    assert len(year_plan) == 38, len(year_plan)
+    assert len(year_plan) == 99, len(year_plan)
     for tid, e in year_plan.items():
         master = Year.master_path(e)
         assert master.exists(), master
@@ -192,7 +198,7 @@ def main():
     assert crest_hash(83569) != crest_hash(83573), "1974 y 2020 Bayern iguales"
     assert crest_hash(83592) != crest_hash(83593), "1973 y 1995 Ajax iguales"
     print(
-        "Clubes Clasicos: 143 escudos, 38 historicos por ano (AC Milan, Real Madrid, Bayern, Ajax... distintos)"
+        "Clubes Clasicos: 143 escudos, 99 historicos por ano (AC Milan, Real Madrid, Bayern, Ajax... distintos)"
     )
 
     # 6. selecciones clasicas: 110 banderas doradas y colores intactos
@@ -217,7 +223,6 @@ def main():
     )
     print("Graphics sweep: OK")
     return 0
-
 
 
 if __name__ == "__main__":

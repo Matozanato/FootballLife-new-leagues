@@ -5,8 +5,11 @@
 Usa el historial de FootyLogos (tools/fl27_assets/classic_crests/footylogos.json,
 las fichas ya descargadas de sus clubes) para elegir, para cada equipo
 "AAAA Club" de la carpeta 766, la version del escudo cuyo periodo incluye ese
-ano.  La version actual (primary.since <= ano) se deja como esta.  Los clubes
-sin historial en FootyLogos conservan el escudo que ya tenian.
+ano.  La version actual (primary.since <= ano) se deja como esta.  Para los clubes
+sin variante historica en FootyLogos se usa el catalogo curado
+extra_crests.json (Logopedia, Wikimedia Commons, WorldSoccerPins, SeekLogo y
+Wikipedia), que apunta a masters ya presentes en masters/.  Los clubes sin
+ninguna variante verificable conservan el escudo que ya tenian.
 
 Los PNG/SVG historicos se guardan como masters de 512 px en
 tools/fl27_assets/classic_crests/masters/ y se escriben en
@@ -34,6 +37,7 @@ import pesdb
 
 ASSETS = HERE / "fl27_assets" / "classic_crests"
 FOOTY_JSON = ASSETS / "footylogos.json"
+EXTRA_JSON = ASSETS / "extra_crests.json"
 MASTERS = ASSETS / "masters"
 CHROME_PATHS = (
     r"C:/Program Files/Google/Chrome/Application/chrome.exe",
@@ -166,6 +170,12 @@ def load_footy():
     return json.loads(FOOTY_JSON.read_text(encoding="utf-8"))
 
 
+def load_extra():
+    if not EXTRA_JSON.exists():
+        return {}
+    return json.loads(EXTRA_JSON.read_text(encoding="utf-8"))
+
+
 def team_club_year(name):
     m = re.match(r"^(\d{4}) (.+)$", name.strip())
     if not m:
@@ -232,25 +242,46 @@ def choose_variant(j, year):
 
 def build_plan(root):
     footy = load_footy()
+    extra = load_extra()
     plan = {}
     skipped = []
     for tid, name, year, club in classic_teams(root):
         slug = CLUB_SLUGS.get(club)
-        if not slug:
-            skipped.append((tid, name, "sin slug"))
+        got = choose_variant(footy.get(slug), year) if slug else None
+        if got:
+            got = dict(got)
+            got.update(
+                {"tid": tid, "name": name, "club": club, "year": year, "slug": slug}
+            )
+            plan[tid] = got
             continue
-        j = footy.get(slug)
-        got = choose_variant(j, year)
-        if not got:
-            skipped.append((tid, name, "sin variante historica del ano"))
+        ex = extra.get(str(tid))
+        if ex:
+            plan[tid] = {
+                "tid": tid,
+                "name": name,
+                "club": club,
+                "year": year,
+                "period": ex.get("period", ""),
+                "id": ex.get("source_file") or ex.get("source", "extra"),
+                "source": ex.get("source", ""),
+                "source_url": ex.get("source_url", ""),
+                "master": ex["master"],
+            }
             continue
-        got = dict(got)
-        got.update({"tid": tid, "name": name, "club": club, "year": year, "slug": slug})
-        plan[tid] = got
+        skipped.append(
+            (
+                tid,
+                name,
+                "sin slug" if not slug else "sin variante historica del ano",
+            )
+        )
     return plan, skipped
 
 
 def master_path(e):
+    if e.get("master"):
+        return MASTERS / e["master"]
     return MASTERS / ("%s__%s.png" % (e["slug"], e["id"]))
 
 
@@ -270,7 +301,12 @@ def square_im(im, size):
 
 def ensure_masters(plan):
     MASTERS.mkdir(parents=True, exist_ok=True)
-    missing = [e for e in plan.values() if not master_path(e).exists()]
+    for e in plan.values():
+        if e.get("master") and not master_path(e).exists():
+            raise SystemExit("falta master extra %s" % master_path(e))
+    missing = [
+        e for e in plan.values() if not e.get("master") and not master_path(e).exists()
+    ]
     if not missing:
         return 0
     tmp = Path(tempfile.mkdtemp(prefix="fl27-crests-"))
