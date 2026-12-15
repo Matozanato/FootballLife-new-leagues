@@ -703,6 +703,25 @@ novo e comece uma carreira nova.
 > **Arquivo do Edit.** Se a pasta de saves do jogo tem um arquivo do Edit (`EDIT00000000`), ele
 > passa por cima dos nomes dos clubes. Mova ele para outro lugar para ver os seus nomes.
 
+### CONCACAF no FL27
+
+Abra **Meu mundo → Copas → Continental → CONCACAF**. A Champions Cup aparece sempre na lista. Marque as copas regionais que você quer. As copas regionais podem ser jogadas sozinhas, e cada copa regional pronta dá vagas à Champions Cup se a própria Champions Cup for construída.
+
+| Competição | O que configurar |
+| --- | --- |
+| CONCACAF Champions Cup | Preencha as vagas nacionais das oitavas de final (Round of 16) e da primeira fase (Round One) que aparecem em **Visão geral da distribuição**. O torneio completo tem 27 clubes, contando os classificados automáticos das copas regionais. |
+| Leagues Cup | Ative ela e tenha no mundo ligas compatíveis da MLS e da Liga MX. Todo ano ela tem 18 clubes de cada uma dessas ligas. |
+| CONCACAF Central American Cup | Ative ela e atribua 20 vagas individuais de ligas da América Central que podem participar e das copas nacionais delas. |
+| CONCACAF Caribbean Cup | Ative ela e atribua 10 vagas individuais de ligas do Caribe que podem participar e das copas nacionais delas. |
+
+Em **Classificação**, escolha uma liga e clique em **Adicionar vaga**. Cada linha atribui uma posição, ou **Campeão da copa** quando a liga tem uma copa nacional que pode participar. Atribua posições diferentes a competições diferentes. Por exemplo, uma liga da Guatemala pode mandar o 1.º e o 2.º para fases diferentes da Champions Cup, e o 3.º, o 4.º e o 6.º mais o campeão da copa para a Central American Cup. Continue atribuindo vagas até chegar aos totais pedidos. As posições 3, 4 e 6 são exatamente essas posições.
+
+**Atribuir vagas de qualificação automaticamente** cria um rascunho que você pode editar. Ele mantém as distribuições regionais que já estão prontas, tenta completar as copas regionais ativadas e reparte as vagas entre as ligas do mundo que podem participar. Nenhum país tem um mínimo reservado. Uma única liga da Jamaica com clubes suficientes pode dar as dez vagas da Caribbean Cup. Quando uma copa regional pode ser construída, a atribuição automática da Champions Cup deixa de fora todas as ligas e copas nacionais dessa região, mesmo as que não têm nenhuma vaga nessa copa. À mão você ainda pode usar essas ligas. A MLS e a Liga MX continuam podendo ir para a Champions Cup quando a Leagues Cup está ativada.
+
+Use **Aplicar** para ficar com o rascunho e depois salve a receita. Use **Descartar** para jogar o rascunho fora, ou **Anular** e **Refazer** para voltar atrás ou repetir. **Verificar o plano atual das competições** mostra quais copas podem ser construídas. Uma copa incompleta fica de fora e o resto do mundo é construído normalmente. O Build nunca preenche sozinho as vagas que faltam. Por exemplo, com só a Leagues Cup pronta, a Champions Cup precisa de quatro vagas nacionais nas oitavas e 20 na primeira fase. Com as três prontas, precisa de duas e 13.
+
+A lista de competições tem os controles de sempre: **Nome**, **Logo**, **Logo do modo escuro** e **Logo do modo claro**. Eles só mudam a aparência. A Leagues Cup mantém o formato esportivo fixo e não tem linhas de classificação.
+
 ### Jogadores
 
 **Jogadores** (uma aba de Meu mundo) muda o elenco de qualquer clube: os clubes novos do seu mundo
