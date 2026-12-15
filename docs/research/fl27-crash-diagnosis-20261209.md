@@ -224,3 +224,18 @@ CONIFA queda como CONIFA → 6 continentes → selecciones. Habia 14 selecciones
 (Cataluña, País Vasco, Somaliland, Aymara...). Se colocan con la tabla de zonas: `PRESENT_CL` de `conifa_expand.py` donde la
 tiene y, si no, la geografia (`CONIFA_CONT`). Es obligatorio: el script aborta si queda una seleccion CONIFA sin continente.
 Resultado: Europa 37, Asia 29, África 14, Sudamérica 6, Norteamérica 5, Oceanía 2.
+
+## Cierre al cargar en FL_2027.exe+0x14f8027 (15/12/2026, resuelto)
+
+Dos volcados (07:37 y 07:43) con el mismo fallo: lectura de la dirección 2 en `0x1414f8027`, al
+copiar a un grupo de copa los datos de su regulación madre (`+0x06`, `r13` = 2295). La madre no está,
+el mapa devuelve una entrada vacía y el puntero es nulo.
+
+- Las copas 1812 (Caribbean Cup) y 1813 (Central American Cup) tenían las madres 2295 y 2297. Se
+  renumeraron a 33748 y 33749 y sus ocho grupos no. Las ligas de un equipo de Papúa Nueva Guinea y
+  Samoa ocuparon los dos ids, y eso tapó el fallo.
+- `fl27_selection_lists.py --apply` quitó esas dos ligas a las 07:14 y los grupos quedaron sin madre.
+- `tools/fl27_cup_parents.py` (prueba: `tools/test_fl27_cup_parents.py`) los cuelga de 33748 y 33749,
+  con ids madre + 1024 * grupo. Respaldo: `D:/FL27-backups/cup-parents-20261215-074813`.
+- `fl27_selection_lists.py` y `fl27_fusion_paises.py` se niegan ahora a dejar grupos sin madre.
+- Arranque comprobado: 90 s con el juego cargado y sin volcado nuevo. Las dos copas no se han jugado.

@@ -463,3 +463,61 @@ que requiere jugar una temporada.
 **Para los países siguientes**: comprobar primero en cuál de las dos ligas está la plantilla real
 (`fl27_native_swap.filler_share`). La liga inglesa 36033 (cid 4200) tiene además clubes reales de
 Ecuador, Perú, Uruguay y Paraguay, y la cid 4201, al menos tres de Uruguay.
+
+### 9.7 Uruguay, Chile, Perú y Bolivia: fusión hecha (15-12-2026)
+
+`tools/fl27_fusion_paises.py --pais …` (prueba: `tools/test_fl27_fusion_paises.py`). Respaldos:
+`D:\FL27-backups\{uruguay,chile,peru,bolivia}-fusion-20261215-*`.
+
+| País | Ligas quitadas | Clubes reales que entran en las ligas buenas |
+|---|---|---|
+| Uruguay | 881 | ninguno: la 1409 ya tenía las plantillas reales |
+| Chile | 1348, `gset` 23 | Puerto Montt (1347), Iberia, Nacimiento y Pumanque (1604) |
+| Perú | 1353, 1609-1612, copa 1042, `gset` 33 y 34 | Melgar y UTC (1345); ADA, Pirata (1503); Comerciantes, Ayacucho y Santos (1504) |
+| Bolivia | 882, 1324, 1344, `gset` 20 y 21 | 9 en las ligas departamentales y la 1325 |
+
+- El ascenso entre esas ligas queda solo en `fl26join`. Ligas 1326-1342 bajo 223; 1602 bajo 1943.
+- La Copa de la Liga de Perú es la 586; la 1042 la repetía con los clubes de la 1353.
+- Construcción Civil es Ucayali y Alto Rendimiento se fusionó con Corazón de León (prensa peruana),
+  así que no se pierde ningún club de la 1609.
+- Parejas hechas solo por el nombre: San Juan FC con I. N. San Juan (1325) y Unión Central Tarija con
+  Unión Tarija (1342).
+- Siguen con relleno 12 de 18 clubes de la Liga 1 de Perú y 15 de 16 de la Primera B de Chile.
+- Sin tocar: 2423 «Primera división amateur» repite 11 clubes de la Primera C de Uruguay, pero tiene
+  6 propios y se creó a petición; 2489 son clubes genéricos. Ecuador y Venezuela: §9.9.
+
+### 9.8 Southern Counties East 1 (36033)
+
+`tools/fl27_southern_counties.py` (prueba: `tools/test_fl27_southern_counties.py`). Respaldo:
+`D:\FL27-backups\southern-counties-20261215-073754`.
+
+- Tenía 20 clubes sudamericanos, todos ya con versión real en su país. Ahora tiene los 18 de la
+  First Division 2026/27 (<https://scefl.com/league-constitution>) y dos genéricos, Club Kent 01 y 02:
+  la liga y su calendario son de 20 plazas.
+- Son fichas libres de «Liga 3 Peru NN» y «Copa Peru NN»: nombre, siglas y escudo nuevos, y 600
+  jugadores con nombre inglés y nacionalidad inglesa. Los escudos son de letras.
+- Las ligas inglesas de los niveles 8 a 11 se llenaron en su día con clubes libres de otros países
+  (`fl27_england_lower.py`). Las revisadas de los niveles 9 y 10 siguen así, también la 36034.
+
+### 9.9 Ecuador y Venezuela (15-12-2026)
+
+`fl27_fusion_paises.py --pais ecuador|venezuela`. Fuera las 883-890 (48 clubes «Segunda Cat X NN», que
+repetían los ocho grupos del Ascenso Nacional) y la 891 (sus 11 clubes están en la Tercera
+Interregional, 1486-1493, y Zamora salía siete veces). No había plantillas reales que mover.
+Respaldos: `D:\FL27-backups\{ecuador,venezuela}-fusion-20261215-*`.
+
+### 9.10 Inglaterra, nivel 8 (36000-36007)
+
+`tools/fl27_england_level8.py` (prueba: `tools/test_fl27_england_level8.py`). Respaldos:
+`D:\FL27-backups\england8-20261215-075601` y `england8-conf-*`.
+
+- 176 clubes de 2026/27, según Wikipedia (Isthmian, Northern Premier y Southern League). Los 48 que
+  jugaban la FA Trophy (cid 1197) ceden su plaza al club nuevo.
+- 57 son copias de relleno de clubes italianos y españoles con su versión real en su país, renombradas
+  en su sitio; 119 son marcadores sin liga. Las plantillas reales que salen son copias de clubes que
+  ya juegan en su país.
+- Ascensos (`gset 59` y `above`): 1629 recibe Isthmian North y South East; 1631, Isthmian South Central
+  y Southern South; 1630, NPL Midlands y Southern Central; 1632, NPL East y West. Antes estaban cruzados.
+- `fl26icclubs.txt`: los clubes nuevos y los de la 36033 pasan a UEFA.
+- Jugadores inventados y escudos de letras. La 1632 tiene 21 clubes: falta Avro.
+- Siguen con clubes de otros países los niveles 9 y 10 (30 ligas) y con «CLASSIC EXTRA» el 11 (46).
