@@ -1,0 +1,50 @@
+--- a/sider/experimental/fl26confgroups.lua
++++ b/sider/experimental/fl26confgroups.lua
+@@ -23,0 +24 @@
++  confnames.<code> <country>:<name>|...   (optional; code = the game's language, dt20_<code>: spa, mex ...)
+@@ -28 +29,3 @@
+-confederation's right side in Competition Info, `confnames` the countries' row names. `heads`
++confederation's right side in Competition Info, `confnames` the countries' row names. A `confnames.<code>` line names them while the game is in that language
++(HI-PAISES-LISTA; the DLL reads the game's language); the countries of a confederation are listed
++in alphabetical order of the names shown. `heads`
+@@ -76 +79 @@
+-  local out, names = nil, {}
++  local out, names, lnames, views = nil, {}, {}, {}
+@@ -77,0 +81,9 @@
++    -- RAE-MENU-1213b: Select Team's views (brpickuf <slot> <ids> <name>, brpickplace <slot> <after> <country> <ids>
++    -- <name>): the Rumo ao Estrelato «Liga» list offers them too, from the regulation that holds their clubs
++    local vs, vids, vname = line:match("^%s*brpickuf%s+(%d+)%s+([%d,]+)%s+(.-)%s*$")
++    if not vs then vs, vids, vname = line:match("^%s*brpickplace%s+(%d+)%s+%d+%s+%d+%s+([%d,]+)%s+(.-)%s*$") end
++    if vs then
++      local ids = {}
++      for t in vids:gmatch("%d+") do ids[#ids + 1] = tonumber(t) end
++      views[#views + 1] = { tonumber(vs), ids, vname }
++    end
+@@ -79,0 +92 @@
++    local code, ll = line:match("^%s*confnames%.(%l%l%l)%s+(.*)$")
+@@ -81,0 +95,3 @@
++    end
++    if ll then
++      for c, nm in ll:gmatch("(%d+):([^|]+)") do lnames[#lnames + 1] = { code, tonumber(c), (nm:gsub("%s+$", "")) } end
+@@ -97,0 +114,2 @@
++  out.lnames = lnames
++  out.views = views
+@@ -114,0 +133,2 @@
++    typedef void (*fl26_confgroups_lname_t)(const char*, int, const char*);
++    typedef void (*fl26_confgroups_view_t)(int, const uint32_t*, int, const char*);
+@@ -176,0 +197,6 @@
++  local setlname = fn("fl26_confgroups_cname_lang", "fl26_confgroups_lname_t")   -- a DLL before 08.12.2026 has none
++  if setlname then
++    for _, e in ipairs(line.lnames) do setlname(e[1], e[2], e[3]) end
++  elseif #line.lnames > 0 then
++    log("confgroups: the countries' names in the game's language need a newer fl26confgroups.dll -- the confnames line")
++  end
+@@ -183,0 +210,8 @@
++  local setview = fn("fl26_confgroups_raeview", "fl26_confgroups_view_t")   -- a DLL before 13.12.2026 has none
++  if setview then
++    for _, e in ipairs(line.views) do
++      local arr = ffi.new("uint32_t[?]", #e[2])
++      for i, t in ipairs(e[2]) do arr[i - 1] = t end
++      setview(e[1], arr, #e[2], e[3])
++    end
++  end

@@ -1,0 +1,111 @@
+--- a/sider/experimental/fl26clubs.lua
++++ b/sider/experimental/fl26clubs.lua
+@@ -97 +97,2 @@
+-  local leagues, nopool, fans, fansx = {}, {}, {}, {}
++  local leagues, nopool, fans, fansx, views = {}, {}, {}, {}, {}
++  local live = { ftier = {}, fdiv = {}, ftitulo = {} }
+@@ -98,0 +100,10 @@
++    -- ML-F6-RANKING (07/12/2026): live class -- each club's starting national tier (ftier <tier> <ids>), the
++    -- national divisions (fdiv <tier> <regs>) and the continental title holders' regulations (ftitulo <regs>)
++    local lk, lt, lids = line:match("^%s*(f%a+)%s+(%d+)%s+([%d%s]+)$")
++    if lk == "ftier" or lk == "fdiv" then
++      for t in lids:gmatch("%d+") do live[lk][#live[lk] + 1] = { tonumber(t), tonumber(lt) } end
++    end
++    local hregs = line:match("^%s*ftitulo%s+([%d%s]+)$")
++    if hregs then
++      for r in hregs:gmatch("%d+") do live.ftitulo[#live.ftitulo + 1] = tonumber(r) end
++    end
+@@ -106,0 +118,7 @@
++    end
++    -- HI-SLOT-POOL-LIGAS (07/12/2026): the clubs of the Select Team picker's views (brpickuf <slot> <ids> <name>,
++    -- brpickplace <slot> <after> <country> <ids> <name>), a home for a club with no league of its own
++    local vs, vids = line:match("^%s*brpickuf%s+(%d+)%s+([%d,]+)")
++    if not vs then vs, vids = line:match("^%s*brpickplace%s+(%d+)%s+%d+%s+%d+%s+([%d,]+)") end
++    if vs then
++      for t in vids:gmatch("%d+") do views[#views + 1] = { tonumber(t), tonumber(vs) } end
+@@ -122 +140 @@
+-  return leagues, nopool, fans, fansx
++  return leagues, nopool, fans, fansx, views, live
+@@ -243,0 +262,2 @@
++    typedef int  (*fl26_clubs_homes_t)(const uint32_t*, int);
++    typedef void (*fl26_clubs_viva_stats_t)(uint32_t*);
+@@ -245 +265 @@
+-  local world, nopool, fans, fansx = read_world(ctx)
++  local world, nopool, fans, fansx, views, live = read_world(ctx)
+@@ -332,0 +353,23 @@
++  -- ML-F6-RANKING: the live class needs both the clubs' starting tiers and the divisions; without them the DLL
++  -- keeps the fixed class (identity) and nothing else changes
++  local nlive = 0
++  if live and #live.ftier > 0 and #live.fdiv > 0 then
++    local pt, pd = ffi.C.GetProcAddress(h, "fl26_clubs_ftier"), ffi.C.GetProcAddress(h, "fl26_clubs_divs")
++    local pv = ffi.C.GetProcAddress(h, "fl26_clubs_holders")
++    if pt == nil or pd == nil or pv == nil then
++      log("fl26clubs: this fl26clubs.dll is older than the world (no fl26_clubs_ftier): the clubs keep a fixed class -- install the modules again")
++    else
++      local function rows(list)
++        local a = ffi.new("uint32_t[?]", 2 * #list)
++        for i, r in ipairs(list) do a[2 * i - 2] = r[1]; a[2 * i - 1] = r[2] end
++        return a
++      end
++      nlive = tonumber(ffi.cast("fl26_clubs_fans_t", pt)(rows(live.ftier), #live.ftier))
++      local nd = tonumber(ffi.cast("fl26_clubs_fans_t", pd)(rows(live.fdiv), #live.fdiv))
++      local ah = ffi.new("uint32_t[?]", math.max(#live.ftitulo, 1))
++      for i, r in ipairs(live.ftitulo) do ah[i - 1] = r end
++      local nh = tonumber(ffi.cast("fl26_clubs_fans_t", pv)(ah, #live.ftitulo))
++      log(string.format("fl26clubs: live class -- %d of %d clubs with a starting tier, %d of %d divisions, %d title regulation(s)",
++                        nlive, #live.ftier, nd, #live.fdiv, nh))
++    end
++  end
+@@ -341,0 +385,52 @@
++  -- HI-SLOT-POOL-LIGAS: a club the game leaves on a pool (69/70/73) for want of a league of its own reads the
++  -- pool's name in Team Info; fl26_clubs_restore (A3) gives it a home in its country instead: its state view
++  -- (above), else its country's lowest league with a slot of its own. The cups' fill keeps it (A2's mark).
++  -- HI-SLOT-POOL-LIGAS v3 (A6): {0x40000000 | pool slot, country} for a league of ours that sits on a pool.
++  local ph = status == 0 and world and ffi.C.GetProcAddress(h, "fl26_clubs_homes") or nil
++  if ph ~= nil then
++    local POOLISH = { [26] = true, [27] = true, [30] = true, [67] = true, [69] = true, [70] = true, [73] = true, [75] = true, [123] = true }
++    local low, pairs_ = {}, {}
++    for _, L in ipairs(world) do
++      if L.slot and L.country and L.country > 0 and L.slot > 6 and not POOLISH[L.slot] then
++        local b = low[L.country]
++        if not b or (L.tier or 1) > b[1] then low[L.country] = { L.tier or 1, L.slot } end
++      end
++      -- A6 (v3): a league of ours on a pool slot (no pick=1): its clubs get that slot, its country's clubs
++      -- on it are not the pool's fill
++      if L.slot and L.country and L.country > 0 and L.pick ~= 1 and (L.slot == 69 or L.slot == 70 or L.slot == 73 or L.slot == 75) then
++        pairs_[#pairs_ + 1] = { 0x40000000 + L.slot, L.country }
++      end
++    end
++    for _, v in ipairs(views or {}) do pairs_[#pairs_ + 1] = v end
++    for c, b in pairs(low) do pairs_[#pairs_ + 1] = { 0x80000000 + c, b[2] } end
++    local arr = ffi.new("uint32_t[?]", 2 * math.max(#pairs_, 1))
++    for i, v in ipairs(pairs_) do arr[2 * i - 2] = v[1]; arr[2 * i - 1] = v[2] end
++    ffi.cast("fl26_clubs_homes_t", ph)(arr, #pairs_)
++  end
++  -- HI-SLOT199-EXCEDENTE (A8): the divisions a club's Master League slot follows -- {slot, competition id} and
++  -- {slot, 0x10000 | regulation} of each league line with a slot, {slot, 0x10000 | regulation} of each rgroup line
++  -- (the Brazilian C and D groups). An older fl26clubs.dll has no fl26_clubs_divisions: nothing is sent.
++  local pdv = status == 0 and world and ffi.C.GetProcAddress(h, "fl26_clubs_divisions") or nil
++  if pdv ~= nil then
++    local dv = {}
++    for _, L in ipairs(world) do
++      if L.slot and L.slot > 80 and L.slot ~= 123 then
++        if L.cid and L.cid > 0 then dv[#dv + 1] = { L.slot, L.cid } end
++        dv[#dv + 1] = { L.slot, 0x10000 + L.id }
++      end
++    end
++    local sep = string.char(92)
++    local f = io.open(ctx.sider_dir:gsub("[/" .. sep .. "]+$", "") .. sep .. "modules" .. sep .. "fl26world.txt", "r")
++    if f then
++      for line in f:lines() do
++        local rid, rs = line:match("^%s*rgroup%s+(%d+)%s.-slot=(%d+)")
++        if rid and tonumber(rs) > 80 and tonumber(rs) ~= 123 and tonumber(rs) ~= 255 then
++          dv[#dv + 1] = { tonumber(rs), 0x10000 + tonumber(rid) }
++        end
++      end
++      f:close()
++    end
++    local arr = ffi.new("uint32_t[?]", 2 * math.max(#dv, 1))
++    for i, v in ipairs(dv) do arr[2 * i - 2] = v[1]; arr[2 * i - 1] = v[2] end
++    ffi.cast("fl26_clubs_homes_t", pdv)(arr, #dv)
++  end

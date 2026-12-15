@@ -1,0 +1,7 @@
+--- a/sider/fl26match.lua
++++ b/sider/fl26match.lua
+@@ -11,2 +11,2 @@
+-local FIRST, MASK = 0, 0xffff
+-local PLAYERS = false -- players past 65535 (lift16f): a key whose index word is 0xffff is found by its id, plus the line-up guard
++local FIRST, MASK = 65536, 0xffffffff
++local PLAYERS = true -- players past 65535 (lift16f): a key whose index word is 0xffff is found by its id, plus the line-up guard

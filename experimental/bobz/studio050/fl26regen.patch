@@ -1,0 +1,91 @@
+--- a/sider/fl26regen.lua
++++ b/sider/fl26regen.lua
+@@ -47 +47,3 @@
+-FLAGS: 1 = new names, 2 = new potential; 3 = both.
++FLAGS: Studio uses 1 for names and 2 for potential. A compatible BobZ provider
++also supports 4 for new generations and 8 for converting existing saves.
++Keep the original Studio youth and portrait features when their exports exist.
+@@ -58,0 +61,2 @@
++local NEWGEN = false -- enable only with the matching native provider
++local CONVERT_OLD = false -- opt in separately on a disposable career
+@@ -62,0 +67 @@
++local dll_ngstats, ngbuf                -- NG-NEWGEN counts
+@@ -101,0 +107,5 @@
++    if dll_ngstats then
++      dll_ngstats(ngbuf)
++      log(string.format("fl26regen: newgens %d at a regen, %d of an older save at a load; bodies put back %d; names from the library %d",
++                        tonumber(ngbuf[0]), tonumber(ngbuf[1]), tonumber(ngbuf[2]), tonumber(ngbuf[3])))
++    end
+@@ -379,0 +390,56 @@
++-- NG-NEWGEN libraries: each TSV line goes to the DLL; a missing file leaves the database as the library
++local function tsv(path, each)
++  local f = io.open(path, "r")
++  if not f then return 0 end
++  local n = 0
++  for line in f:lines() do
++    line = line:gsub("\r$", "")
++    if not line:match("^%s*#") and line:match("^%s*%d") then
++      local c = {}
++      for v in (line .. "\t"):gmatch("([^\t]*)\t") do c[#c + 1] = v end
++      if each(c) then n = n + 1 end
++    end
++  end
++  f:close()
++  return n
++end
++local function libraries(h, dllpath, ansi)
++  local function proc(name, ctype)
++    local p = ffi.C.GetProcAddress(h, name)
++    return p ~= nil and ffi.cast(ctype, p) or nil
++  end
++  local lname = proc("fl26_regen_lib_name", "int (*)(unsigned, int, const char*, unsigned)")
++  local lpat  = proc("fl26_regen_lib_pattern", "int (*)(unsigned, unsigned, unsigned, unsigned, unsigned, unsigned, int)")
++  local ltgt  = proc("fl26_regen_lib_target", "int (*)(unsigned, unsigned, unsigned, unsigned, unsigned)")
++  local lphys = proc("fl26_regen_lib_physique", "int (*)(const char*)")
++  local lskin = proc("fl26_regen_lib_skin", "int (*)(unsigned, unsigned, unsigned)")
++  local lshirt = proc("fl26_regen_lib_shirt", "int (*)(unsigned, unsigned, unsigned, unsigned)")
++  if not (lname and lpat and ltgt and lphys and lskin and lshirt) then return end
++  local dir = dllpath:gsub("fl26regen%.dll$", "")
++  local KIND = { nome = 0, sobrenome = 1, apelido = 2, composto = 3 }
++  local n1 = tsv(ansi(dir .. "fl26newgen_nomes.tsv"), function(c)
++    local nat, kind, text, w = tonumber(c[1]), c[2], c[3], tonumber(c[4])
++    if not nat or not text or not w then return false end
++    if kind == "padrao" then
++      local p = {}
++      for x in text:gmatch("%d+") do p[#p + 1] = tonumber(x) end
++      return #p == 5 and lpat(nat, p[1], p[2], p[3], p[4], p[5], w) == 1
++    elseif kind == "camisa" then
++      local p = {}
++      for x in text:gmatch("%d+") do p[#p + 1] = tonumber(x) end
++      return #p == 3 and lshirt(nat, p[1], p[2], p[3]) == 1
++    end
++    return KIND[kind] ~= nil and lname(nat, KIND[kind], text, w) > 0
++  end)
++  local n2 = tsv(ansi(dir .. "fl26newgen_alvos.tsv"), function(c)
++    local v = { tonumber(c[1]), tonumber(c[2]), tonumber(c[3]), tonumber(c[4]), tonumber(c[5]) }
++    return #v == 5 and ltgt(v[1], v[2], v[3], v[4], v[5]) == 1
++  end)
++  local n3 = tonumber(lphys(ansi(dir .. "fl26newgen_fisico.bin")))
++  local n4 = tsv(ansi(dir .. "fl26newgen_pele.tsv"), function(c)
++    local v = { tonumber(c[1]), tonumber(c[2]), tonumber(c[3]) }
++    return #v == 3 and lskin(v[1], v[2], v[3]) == 1
++  end)
++  log(string.format("fl26regen: newgen libraries -- names %d line(s), overall targets %d, physique cells %d, skins %d (0 = the database's)", n1, n2, n3, n4))
++end
++
+@@ -461 +527,8 @@
+-  local status = tonumber(install(base, FLAGS))
++  local png = ffi.C.GetProcAddress(h, "fl26_regen_newgen_stats")
++  local flags = FLAGS
++  if NEWGEN and png ~= nil then
++    flags = flags + 4 + (CONVERT_OLD and 8 or 0)
++  elseif NEWGEN then
++    log("fl26regen: missing newgen provider, using Studio flags")
++  end
++  local status = tonumber(install(base, flags))
+@@ -527,0 +601,5 @@
++    if NEWGEN and png ~= nil then
++      dll_ngstats = ffi.cast("fl26_regen_stats_t", png)
++      ngbuf = ffi.new("uint32_t[4]")
++      libraries(h, dllpath, ansi_path)
++    end
