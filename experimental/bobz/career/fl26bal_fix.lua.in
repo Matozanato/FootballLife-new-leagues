@@ -1,0 +1,136 @@
+local m = {}
+
+local PATCHES = {
+
+    { name = "bal_active_ffff",         addr = 0x140a55bd6, n = 9, sig = "@ESC_10834390_16@" },
+    { name = "bal_bind_ffff",           addr = 0x140a5707b, n = 9, sig = "@ESC_10839675_16@" },
+
+    { name = "find_player_in_team",     addr = 0x140a3b0c1, n = 5, sig = "@ESC_10725057_16@" },
+    { name = "find_player_in_team_raw", addr = 0x140a3aeba, n = 5, sig = "@ESC_10724538_16@" },
+
+    { name = "cam_bal_1",               addr = 0x140484e00, n = 5, sig = "@ESC_4736000_16@" },
+    { name = "cam_bal_2",               addr = 0x14048a74f, n = 5, sig = "@ESC_4758863_16@" },
+
+    { name = "ai_bal_1",                addr = 0x140521ab7, n = 5, sig = "@ESC_5378231_16@" },
+    { name = "ai_bal_2",                addr = 0x140523e2e, n = 5, sig = "@ESC_5387310_16@" },
+    { name = "ai_bal_3",                addr = 0x1405240ea, n = 5, sig = "@ESC_5388010_16@" },
+    { name = "ai_bal_4",                addr = 0x140524794, n = 5, sig = "@ESC_5389716_16@" },
+
+    { name = "bal_match_cmp",           addr = 0x141fbc09a, n = 5, sig = "@ESC_33273498_16@" },
+    { name = "bal_key_cmp_1",           addr = 0x141fc9de4, n = 5, sig = "@ESC_33330148_16@" },
+    { name = "bal_key_cmp_2",           addr = 0x141fca44d, n = 9, sig = "@ESC_33331789_16@" },
+    { name = "bal_key_cmp_3",           addr = 0x141fcaaaa, n = 5, sig = "@ESC_33333418_16@" },
+}
+
+local BL_LIGA = true
+
+local BL_LIGA_PATCHES = {
+    { name = "liga_none_p1", addr = 0x141263393, n = 2, sig = "@ESC_19278227_15@" },
+    { name = "liga_none_p2", addr = 0x141263534, n = 2, sig = "@ESC_19278227_15@" },
+    { name = "liga_none_p3", addr = 0x1412636c7, n = 2, sig = "@ESC_19279047_14@" },
+    { name = "liga_none_p4", addr = 0x1412637ba, n = 2, sig = "@ESC_15616430_14@" },
+}
+
+local LIGA_CAVE = "53564883ec284889ce48b8606a4b4101000000ffd0488b58480fb793443322116683faff0f84f00000004889d948b800b04b4101000000ffd00fb7880a03000083e17f4c8d807001000085c9741c418b10c1ea0e740c81faffff03000f85b80000004983c004ffc9ebe00fb7934433221149b8ccbbaa9988776655410fb7006683f8ff74196639d074064983c004ebeb410fb7500266899344332211eb7cc644242000488d542420488d8b8877665548b8e077514101000000ffd00fb7d06683faff7456663b9344332211744d66895424204889d948b800b04b4101000000ffd00fb7880a03000083e17f4c8d807001000085c97424418b10c1ea0e740881faffff030075084983c004ffc9ebe40fb7542420668993443322114889f14883c4285e5b48b82031264101000000ffe0"
+local LIGA_CALL, LIGA_PICK, LIGA_READ, LIGA_CID = 0x14126f9a0, 0x141263120, 0x141263162, 0x140c6be76
+
+local function le(v, n)
+    local t = {}
+    for i = 1, n do t[i] = string.char(v % 256); v = math.floor(v / 256) end
+    return table.concat(t)
+end
+
+local function hex(s)
+    return (s:gsub(".", function(c) return string.format("%02x", c:byte()) end))
+end
+
+local function liga_phases(ctx)
+    local root = ((ctx and ctx.sider_dir) or ""):gsub("[/\\]+$", "")
+    local f = io.open(root .. "\\modules\\fl26world.txt", "rb")
+    if not f then return nil end
+    local text = "\n" .. f:read("*a")
+    f:close()
+    local seen, out = {}, {}
+    for parent, child in text:gmatch("\nlphase (%d+) (%d+) %d+") do
+        parent, child = tonumber(parent), tonumber(child)
+        if child < 0xffff and parent < 0xffff and not seen[child] and #out < 900 then
+            seen[child] = true
+            out[#out + 1] = le(child, 2) .. le(parent, 2)
+        end
+    end
+    return out
+end
+
+local function liga_cave(ctx)
+    if memory.read(LIGA_CALL, 5) ~= "\xe8" .. le(LIGA_PICK - LIGA_CALL - 5, 4) then
+        return "chamada do seletor em 0x14126f9a0 diferente do esperado"
+    end
+
+    local head = memory.read(LIGA_READ, 13)
+    if head:sub(1, 4) ~= "@ESC_11456233_4@" or head:sub(9) ~= "@ESC_3097_5@" then
+        return "leitura de +0x1789400 em 0x141263162 diferente do esperado"
+    end
+
+    local cidw = memory.read(LIGA_CID, 7)
+    if cidw:sub(1, 2) ~= "@ESC_74141_2@" or cidw:sub(7, 7) ~= "\xe8" then
+        return "gravacao do cid em 0x140c6be76 diferente do esperado"
+    end
+    if ffi == nil then return "sem ffi" end
+    local phases = liga_phases(ctx)
+    if not phases then return "fl26world.txt ausente" end
+    ffi.cdef([[ void* fl26bal_VirtualAlloc(void*, size_t, uint32_t, uint32_t) asm("VirtualAlloc"); ]])
+    local page
+    for candidate = 0x166000000, 0x167000000, 0x10000 do
+        local p = ffi.C.fl26bal_VirtualAlloc(ffi.cast("void*", candidate), 0x1000, 0x3000, 0x40)
+        if p ~= nil then page = tonumber(ffi.cast("uint64_t", p)); break end
+    end
+    if not page then return "sem pagina para a cave" end
+
+    local code = LIGA_CAVE:gsub("44332211", hex(head:sub(5, 8))):gsub("ccbbaa9988776655", hex(le(page + 0x200, 8)))
+        :gsub("488d8b88776655", "488d8b" .. hex(cidw:sub(3, 6)))
+    code = code:gsub("%x%x", function(h) return string.char(tonumber(h, 16)) end)
+    memory.write(page + 0x200, table.concat(phases) .. "@ESC_19734_4@")
+    memory.write(page, code)
+    memory.write(LIGA_CALL, "\xe8" .. le(page - LIGA_CALL - 5, 4))
+    return nil, #phases, page
+end
+
+local function apply(list)
+    local applied, already, skipped = 0, 0, 0
+    for _, p in ipairs(list) do
+        local nops = string.rep("\x90", p.n)
+        local cur = memory.read(p.addr, #p.sig)
+        if cur == p.sig then
+            memory.write(p.addr, nops)
+            if memory.read(p.addr, p.n) == nops then
+                applied = applied + 1
+            else
+                log(string.format("fl26bal_fix: WRITE FAILED at %s (0x%x)", p.name, p.addr))
+            end
+        elseif memory.read(p.addr, p.n) == nops then
+            already = already + 1
+        else
+            skipped = skipped + 1
+            log(string.format("fl26bal_fix: signature mismatch at %s (0x%x) -- skipped", p.name, p.addr))
+        end
+    end
+    return applied, already, skipped
+end
+
+function m.init(ctx)
+    local applied, already, skipped = apply(PATCHES)
+    log(string.format("fl26bal_fix: BUG-02A pk32 BAL fix ready (applied=%d, already=%d, skipped=%d / %d)",
+        applied, already, skipped, #PATCHES))
+    if not BL_LIGA then
+        log("fl26bal_fix: BL-LIGA desligado (BL_LIGA = false)")
+        return
+    end
+    applied, already, skipped = apply(BL_LIGA_PATCHES)
+    local err, phases, page = liga_cave(ctx)
+    log(string.format("fl26bal_fix: BL-LIGA reserva 0x3ffff fora do seletor (applied=%d, already=%d, skipped=%d / %d); %s",
+        applied, already, skipped, #BL_LIGA_PATCHES,
+        err and ("liga-mae NAO instalada: " .. err)
+            or string.format("liga-mae de fase vazia instalada (%d fases, cave 0x%x)", phases, page)))
+end
+
+return m

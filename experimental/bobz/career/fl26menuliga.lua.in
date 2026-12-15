@@ -1,0 +1,57 @@
+local m = {}
+
+local MENU_LIGA = true
+
+local OCULTAR = { 851, 852 }
+local ZONAS = { 853, 854 }
+local ESCONDER_ZONAS = false
+
+local SITE = 0x140c6bb5c
+local SIG = "@ESC_13021526_20@"
+local CAVE = "4883ec28ff90500200004883c428488b0b48bae8456742010000004839d17558504c8b83900000004c8b8b980000004d89c249bbccbbaa99887766554d39c8732f418b004c89da8b0a83f9ff740a39c174184883c204ebef498b0849890a418b480841894a084983c20c4983c00cebcc4c89939800000058c3"
+
+local function le(v, n)
+    local t = {}
+    for i = 1, n do t[i] = string.char(v % 256); v = math.floor(v / 256) end
+    return table.concat(t)
+end
+
+local function hex(s)
+    return (s:gsub(".", function(c) return string.format("%02x", c:byte()) end))
+end
+
+local function instalar()
+    local cur = memory.read(SITE - 6, #SIG)
+    if cur:sub(7, 7) == "\xe8" and cur:sub(12, 12) == "\x90" then return "ja instalado" end
+    if cur ~= SIG then return "assinatura em 0x140c6bb56 diferente do esperado: " .. hex(cur) end
+    if ffi == nil then return "sem ffi" end
+    ffi.cdef([[ void* fl26menuliga_VirtualAlloc(void*, size_t, uint32_t, uint32_t) asm("VirtualAlloc"); ]])
+    local page
+    for candidate = 0x167000000, 0x168000000, 0x10000 do
+        local p = ffi.C.fl26menuliga_VirtualAlloc(ffi.cast("void*", candidate), 0x1000, 0x3000, 0x40)
+        if p ~= nil then page = tonumber(ffi.cast("uint64_t", p)); break end
+    end
+    if not page then return "sem pagina para a cave" end
+    local t = {}
+    for _, cid in ipairs(OCULTAR) do t[#t + 1] = le(cid, 4) end
+    if ESCONDER_ZONAS then for _, cid in ipairs(ZONAS) do t[#t + 1] = le(cid, 4) end end
+    memory.write(page + 0x100, table.concat(t) .. "@ESC_19734_4@")
+    local code = CAVE:gsub("ccbbaa9988776655", hex(le(page + 0x100, 8)))
+    memory.write(page, (code:gsub("%x%x", function(h) return string.char(tonumber(h, 16)) end)))
+    memory.write(SITE, "\xe8" .. le(page - SITE - 5, 4) .. "\x90")
+    if memory.read(SITE, 6) ~= "\xe8" .. le(page - SITE - 5, 4) .. "\x90" then return "WRITE FAILED em 0x140c6bb5c" end
+    return nil, page
+end
+
+function m.init(ctx)
+    if not MENU_LIGA then
+        log("fl26menuliga: desligado (MENU_LIGA = false)")
+        return
+    end
+    local err, page = instalar()
+    log(err and ("fl26menuliga: lista «Liga» do Rumo ao Estrelato SEM filtro: " .. err)
+        or string.format("fl26menuliga: lista «Liga» do Rumo ao Estrelato sem fases finais vazias (fora: %s; zonas %s: %s; cave 0x%x)",
+            table.concat(OCULTAR, " "), ESCONDER_ZONAS and "fora" or "na lista", table.concat(ZONAS, " "), page))
+end
+
+return m

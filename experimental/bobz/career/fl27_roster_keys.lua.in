@@ -1,0 +1,83 @@
+local m = { version = "0.1" }
+
+local SINGLETON = @SINGLETON@
+local SINGLETON_RVA = 0x14b6a60
+local ROSTER_FUNCTION_RVA = 0x1571ec0
+local CAREER_CALL_RVA = 0x0f140be
+local APPEND_RVA = 0x1571f16
+local SKIP_APPEND_RVA = 0x1571f54
+local ENTRY = 32
+local MAGIC = "MLRK"
+local JMP = "\xff\x25\x00\x00\x00\x00"
+
+local function bytes(hex)
+    return (hex:gsub("..", function(pair) return string.char(tonumber(pair,16)) end))
+end
+
+-- Assembled from fl27_roster_keys.s. The first 32 bytes hold the targets,
+-- the skipped-append counter, and the marker used to identify this hook.
+local STUB = @STUB@
+local APPEND = @APPEND@
+local ROSTER_PROLOGUE = @ROSTER_PROLOGUE@
+local CAREER_CALL = @CAREER_CALL@
+local SKIP_RESUME = @SKIP_RESUME@
+
+local function address(value)
+    if type(value) == "number" then return value end
+    if not value then return nil end
+    local hex = tostring(value):match("0x(%x+)")
+    if hex then return tonumber(hex, 16) end
+    return tonumber(value)
+end
+
+ffi.cdef [[
+    void* fl27_roster_GetModuleHandleW(const uint16_t*) __asm__("GetModuleHandleW");
+]]
+
+local function install()
+    local base = tonumber(ffi.cast("uintptr_t", ffi.C.fl27_roster_GetModuleHandleW(nil)))
+    if not base or base == 0 or memory.read(base + SINGLETON_RVA, #SINGLETON) ~= SINGLETON then
+        return "FL27 edit-data signature not found"
+    end
+    local patch = base + APPEND_RVA
+    local original = memory.read(patch, #APPEND)
+    if original and original:sub(1,6) == JMP then
+        local already = address(memory.unpack("u64", original:sub(7,14)))
+        if already and memory.read(already - ENTRY + 28, 4) == MAGIC then
+            return nil
+        end
+    end
+    if memory.read(base + ROSTER_FUNCTION_RVA, #ROSTER_PROLOGUE) ~= ROSTER_PROLOGUE
+        or memory.read(base + CAREER_CALL_RVA, #CAREER_CALL) ~= CAREER_CALL
+        or memory.read(base + SKIP_APPEND_RVA, #SKIP_RESUME) ~= SKIP_RESUME
+        or original ~= APPEND then
+        return "FL27 roster code does not match the tested build"
+    end
+    local cave = address(memory.allocate_codecave(#STUB))
+    if not cave or cave == 0 then return "could not allocate the roster guard" end
+    local data = memory.pack("u64", patch + #APPEND)
+        .. memory.pack("u64", base + SKIP_APPEND_RVA)
+        .. memory.pack("u64", base + CAREER_CALL_RVA + 5)
+        .. STUB:sub(25)
+    memory.write(cave, data)
+    if memory.read(cave, #data) ~= data then return "roster guard verification failed" end
+
+    local jump = JMP .. memory.pack("u64", cave + ENTRY) .. "\x90"
+    memory.write(patch, jump)
+    if memory.read(patch, #jump) ~= jump then
+        memory.write(patch, APPEND)
+        return "could not install the roster guard"
+    end
+    return nil
+end
+
+function m.init(ctx)
+    local err = install()
+    if err then
+        log("FL27 roster guard inactive: " .. err)
+    else
+        log("FL27 roster guard active: duplicate player IDs blocked in the career move")
+    end
+end
+
+return m
