@@ -2,7 +2,8 @@
 
     python tools/fl27_flags_sweep.py --root <livecpk world> [--apply]
 
-- copia flag_100 (Saint-Martin) desde stable1806, que faltaba;
+- escribe flag_100 (Saint-Martin) con la bandera ficticia de Wikimedia Commons
+  Flag_of_Saint-Martin_(fictional).svg (asset local tools/fl27_assets/flags/100.png);
 - sustituye las banderas sinteticas de CONIFA/No-FIFA (fid 321-361) por
   banderas reales de Wikimedia Commons cuando existe una (se guardan en
   tools/fl27_assets/flags/<fid>.png para no depender de la red);
@@ -38,6 +39,7 @@ STABLE_FLAG = Path(r"D:/Fusion/stable1806/common/render/symbol/flag")
 
 # Wikimedia Commons file name (Special:FilePath sirve PNG a 1024 px)
 WIKI = {
+    100: "Flag_of_Saint-Martin_(fictional).svg",
     317: "Flag_of_Saint-Pierre_and_Miquelon.svg",
     319: "Flag_of_Crimea.svg",
     320: "Flag_of_Saba.svg",

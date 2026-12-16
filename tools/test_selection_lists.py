@@ -3,7 +3,7 @@
     python tools/test_selection_lists.py [--world <livecpk world>]
 
 No escribe nada.  Verifica el estado instalado tras fl27_selection_lists.py: una línea
-confteams con 11/31/91/14/4 equipos (151 selecciones únicas, todas nacionales en Team.bin),
+confteams con 11/32/91/14/4 equipos (151 selecciones únicas, todas nacionales en Team.bin),
 sin slots ni ligas de un equipo de esos grupos, las nativas de nationals intactas (200),
 y las tablas sin las 151 competiciones de un equipo (al menos 155 filas de competición y
 regulación a cero).  Las listas Sub tienen su prueba en test_sub_selection_lists.py.
@@ -45,7 +45,7 @@ def main():
         g: len(v) for g, v in ct.items()
     }
     ids = {x for v in ct.values() for x in v}
-    assert len(ids) == 151
+    assert len(ids) == 152
     teams = pesdb.team_rows(pesdb.load("Team", db))
     for tid in ids:
         assert tid in teams, tid
@@ -130,7 +130,7 @@ def main():
     for l in leagues:
         assert int(S.field(l, "cid")) in comp_cids, l[:120]
     print(
-        "Selection lists: OK -- 151 selecciones en 5 listas (11/31/91/14/4), 0 ligas de un equipo sénior, %d ligas"
+        "Selection lists: OK -- 152 selecciones en 5 listas (11/32/91/14/4), 0 ligas de un equipo sénior, %d ligas"
         % len(leagues)
     )
     return 0

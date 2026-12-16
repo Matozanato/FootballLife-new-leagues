@@ -66,7 +66,7 @@ def main():
     confteams = S.parse_confteams(lines)
     assert {g: len(v) for g, v in confteams.items()} == {
         6: 11,
-        7: 31,
+        7: 32,
         8: 91,
         9: 14,
         13: 4,

@@ -45,7 +45,7 @@ GROUPS = {
     9: "Regionales e históricas",
     13: "WUFA",
 }
-EXPECTED = {6: 11, 7: 31, 8: 91, 9: 14, 13: 4}
+EXPECTED = {6: 11, 7: 32, 8: 91, 9: 14, 13: 4}
 TABLES = ("Competition", "CompetitionRegulation", "CompetitionEntry")
 
 
@@ -333,7 +333,9 @@ def apply(world, plan):
             % (zero_comp, zero_reg, len(removed_cids))
         )
     if C.find_orphans(regs):
-        raise SystemExit("quedarían grupos de copa sin madre: tools/fl27_cup_parents.py")
+        raise SystemExit(
+            "quedarían grupos de copa sin madre: tools/fl27_cup_parents.py"
+        )
     ents[:] = keep
     packed = {
         n: pesdb.wesys_pack(bytes(plan["raw"][n]), plan["headers"][n]) for n in TABLES
