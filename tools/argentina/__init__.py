@@ -31,12 +31,38 @@ TI = "Torneo Argentino del Interior"
 LPF = 30
 SEED = 0x08000000
 BIT_AWAY, BIT_ET, BIT_PENS = 24, 25, 27
+# lab 02/12/2026: the names of the rounds, pages and items (lpname lines) in Spanish, as in the world tested in game;
+# SPANISH = False keeps the Portuguese ones of this module. Replaced in this order, as parts of the names.
+SPANISH = True
+ES = [("Oitavas de final", "Octavos de final"), ("Quartas de final", "Cuartos de final"), ("Semifinais", "Semifinales"),
+      ("Desempate dos vices", "Desempate de subcampeones"), ("Mata-mata regional", "Eliminatoria regional"),
+      ("ª rodada", "ª ronda"), ("Promoção com o ", "Promoción con el "), ("Promoção com a ", "Promoción con la "),
+      ("Promoção", "Promoción"), ("Repescagem", "Repechaje"), ("Final do 1º acesso", "Final por el primer ascenso"),
+      ("Final do acesso", "Final por el ascenso"), ("Desfiliação", "Desafiliación"), ("Final do Reducido", "Final del Reducido"),
+      ("Final da Reválida", "Final de la Reválida"), ("º jogo", "º partido"), ("Jogos", "Partidos"), ("Chave", "Cuadro"),
+      (" Data ", " Fecha ")]
+
+
+def spanish(line):
+    for a, b in ES:
+        line = line.replace(a, b)
+    return line
 
 
 def wd(mmdd):
-    """a "MM-DD" of 2026 as the world file's day (the year's day + 1)"""
+    """a "MM-DD" of 2026 as the world file's day -- prueba 4 (09/12/2026, the user): the other countries' days (Uruguay,
+    Paraguay, Peru, Chile, Colombia, Ecuador, Venezuela, Bolivia: their cups, phases and Colombia's league dates) were
+    the year's day + 1, 2 days after the date written; now the game's day, as gd.  Never before day 3 (04/01): fl26join's
+    New Year pass comes after our hook of day 1 (in-game log of test 3), and a cup filled before it takes last season's leagues --
+    the supercopas' fills of 02/01 stay on day 3, as they were"""
+    return max(gd(mmdd), 3)
+
+
+def gd(mmdd):
+    """prueba 3 (09/12/2026, in game: the Copa Argentina's round of 08/04 played on Friday 10/04): the game's day is the
+    year's day from 0 (1 January = 0; the trace's "day 48" is Wed 18.02.2026); wd was that + 2 until prueba 4"""
     m, d = (int(x) for x in mmdd.split("-"))
-    return datetime.date(2026, m, d).timetuple().tm_yday + 1
+    return datetime.date(2026, m, d).timetuple().tm_yday - 1
 
 
 def norm(s):
@@ -140,6 +166,38 @@ PROMOS = [
 # group stage has four of each other country, through the first stage]. The pots (8 entries each) stay as built.
 SUD_KEEP = {30: 6, 29: 12}          # league reg -> its last place kept
 SUD_MORE = (67, 168)                # Chile, Colombia: the next places, alternately
+# 08/12/2026 (the CONMEBOL world, Part 2 -- the user: "lugares de Libertadores y Sudamericana desde mi formato, con la regla de
+# 2028 de la prueba17, sin agregar lugares de más"): the LPF's places the recipe gives the modern cups keep their count, only
+# their ranks change. fl26swiss takes, from a place's rank down, the first club with no Libertadores place (lpre_fill: a
+# Libertadores phase skips the clubs reserved for it; the modern Sudamericana's ccup_fill skips lib_taken and the
+# qualifying's clubs), so
+#   - the qualifying (phase 2, the lpre with feed=8; classic: uefa <LPF> <rank> 4 0): from the annual table's 9th -- the
+#     2028 rule of prueba17: a 9th with a place gives it to the 10th, and so on;
+#   - the Sudamericana: from the 3rd -- the six best of the annual table with no Libertadores place (the 1st and 2nd always
+#     have one: a champion's, or the table's ARG 4-5), the 3rd among them since the 9th took the qualifying.
+LIBQ_FROM, SUD_FROM = 9, 3
+
+
+def lpf_ranks(line, first, lpf):
+    """(line, n): the LPF's ranked places of a ccup / lpre line's entry= renumbered first, first + 1, ... in their order
+    (a cup winner's 0 and the special ranks 249-255 left alone); n of them"""
+    m = re.search(r"entry=([0-9:,]+)", line)
+    if not m:
+        return line, 0
+    out, k = [], 0
+    for e in m.group(1).split(","):
+        a, _, b = e.partition(":")
+        if a.isdigit() and b.isdigit() and int(a) == lpf and 1 <= int(b) < 249:
+            e = "%d:%d" % (lpf, first + k)
+            k += 1
+        out.append(e)
+    return line[:m.start(1)] + ",".join(out) + line[m.end(1):], k
+
+
+def modern_suda(line):
+    """the modern Copa Sudamericana's ccup line: 8 groups, the Libertadores phase 3's losers in it (fl26swiss modern_suda_ccup)"""
+    m = re.search(r"entry=([0-9:,]+)", line)
+    return line.startswith("ccup ") and " groups=8 " in line + " " and bool(m) and "8:255" in m.group(1).split(",")
 
 
 def sud_field(line):
@@ -178,8 +236,9 @@ def apply(pl, root, base, log=print):
         log("a run before: %d knockout competition(s) taken out first" % len(ours))
     used_r = {int.from_bytes(x[M.R_ID:M.R_ID + 2], "little") for x in rows}
     used_c = {M.comp_cid(x) for x in crow}
-    free_r = (x for x in range(300, 2000) if x not in used_r)
-    free_c = (x for x in range(1, M.CID_LIMIT) if x not in used_c and x > max(L["cid"] for L in pl["leagues"]))
+    import idpin   # prueba 5 (09/12/2026): a competition keeps the ids its code had (the recipe's id_pin)
+    pin = idpin.Pin(pl, used_r, used_c, max(L["cid"] for L in pl["leagues"]))
+    free_r, free_c = pin.free_r, pin.free_c
     src = next(x for x in rows if int.from_bytes(x[M.R_ID:M.R_ID + 2], "little") == E.LIB_QUAL)
     libc = next(x for x in crow if M.comp_cid(x) == E.LIB_CID)
     lines = []
@@ -204,11 +263,16 @@ def apply(pl, root, base, log=print):
     # of the Regional -- the Regional's 190 ended 2027 with one club and stopped the pyramid
     name_of = {L["rid"]: n for n, L in by.items()}
     sets = [h for h in sorted(hosts) if name_of.get(h, "").startswith(("Regional ", "Torneo Argentino del Interior"))
-            or name_of.get(h, "") in (PN, PC, PR)]   # 30/11/2026: the two zones of the Primera Nacional, the Primera C and the Promocional too
-    # (the B Metro's relegated all fell into the C's Zona A: 17 and 11 by 2028)
-    rz = [0]
+            or name_of.get(h, "") in (PN, PC, PR, FA)]   # 30/11/2026: the two zones of the Primera Nacional, the Primera C and the Promocional too
+    # (the B Metro's relegated all fell into the C's Zona A: 17 and 11 by 2028); lab 02/12/2026 (in-game log of test 12, the user's OK):
+    # the Federal A too, its clubs by distance (jline fl26_join_rzgeo below)
+    rz, fit = [0], []
     for h in sets:
-        zs = [h] + sorted(r for r, (hh, _z) in zone_of.items() if hh == h)
+        # lab 03/12/2026: in the zones' order (rzfit merges a zone into its neighbour by number; the Litoral Norte's
+        # Zona 2 has the highest reg)
+        zs = [h] + sorted((r for r, (hh, _z) in zone_of.items() if hh == h),
+                          key=lambda r: (int(zone_of[r][1]) if zone_of[r][1].isdigit() else 999, zone_of[r][1], r))
+        reg_set = name_of.get(h, "").startswith("Regional ")
         # 02/12/2026 (SF4): the Litoral Sur's Santa Fe zones (1-4, the leagues' champions) kept even among themselves, apart from Entre
         # Rios's (5-7) -- one set of 7 sent the Santa Fe champions to Entre Rios's zones (2027: the Interprovincial's, Totorense's, Verense's)
         sf_z = [by[regional.zone_name("Litoral Sur", "Zona %d" % z)]["rid"] for z in range(1, 5) if regional.zone_name("Litoral Sur", "Zona %d" % z) in by]
@@ -216,9 +280,18 @@ def apply(pl, root, base, log=print):
             for part in (sf_z, [r for r in zs if r not in sf_z]):
                 if len(part) > 1:
                     rz += [len(part)] + part; rz[0] += 1
+                    if reg_set and part is not sf_z:   # 08/12/2026: rzfit for Entre Rios's zones; Santa Fe's keep nissin's champions' zones
+                        fit.append(part[0])
             continue
         rz += [len(zs)] + zs; rz[0] += 1
+        if reg_set:
+            fit.append(h)
     pending["rzones"] = rz
+    # lab 03/12/2026 (the user, item 5: "zonas de 4 a 6"): from the season 2027 each region of the Regional in zones of
+    # 4-6 clubs, as many as its clubs fill, the others left with no clubs that season (fl26join rz_fit) -- a set is named by
+    # its first zone (with Santa Fe, the Litoral Sur's Entre Rios part only)
+    lines.append("jline fl26_join_rzfit %d %d %d %d %s" % (regional.FIT_FROM, regional.FIT_MIN, regional.FIT_MAX, len(fit),
+                                                         " ".join(str(x) for x in fit)))
 
     # ---- 2. the knockouts (and the interzonal matches, whose pairs are team ids of this build)
     lpf_ids = [int.from_bytes(ents[i * M.ENT:i * M.ENT + 4], "little") for i in range(len(ents) // M.ENT)
@@ -231,7 +304,7 @@ def apply(pl, root, base, log=print):
     cl = [(0, ("team", lpf_tid[lpf.GAME_NAME[b]]), ("team", lpf_tid[lpf.GAME_NAME[a]])) for a, b in lpf.PAIRS]
     clasicos = dict(code="LPF-CL", name="Clássicos (2º jogo)", host="LPF", et=False, pens=False, tier=1, fill="10-25",
                     rounds=[(1, 0, lpf.CLASICOS_DAY, None)], names=["Clássicos"], ties=cl, rtie=[], izone=["LPF"])
-    CUPS[:] = [c for c in CUPS if not c.get("izone") and not c["code"].startswith("PM-") and not c["code"].startswith("LPF-")]         + iz.cups(by) + PROMOS + lpf.CUPS + [clasicos]
+    CUPS[:] = [c for c in CUPS if not c.get("izone") and not c["code"].startswith("PM-") and not c["code"].startswith("LPF-")]         + iz.cups(by, {k: v2 for k, v in lpf.GAME_NAME.items() for v2 in [lpf_tid.get(v)] if v2}) + PROMOS + lpf.CUPS + [clasicos]
     rid_of = {}
     new_c, new_r = bytearray(), bytearray()
     by["LPF"] = {"name": "Liga Profesional", "rid": LPF, "cid": 22, "region": -1, "slot": 255}   # the game's league (reg 30, comp 22)
@@ -262,7 +335,7 @@ def apply(pl, root, base, log=print):
             rid_of[c["code"]] = r
             c["cid"], c["rid"] = cid, r
             continue
-        cid, r = next(free_c), next(free_r)
+        cid, r = pin.take("FL_ARG_" + c["code"].replace("-", ""))
         hc = next(x for x in crow if M.comp_cid(x) == host["cid"])
         row = bytearray(libc)
         M.set_comp_cid(row, cid)
@@ -290,6 +363,10 @@ def apply(pl, root, base, log=print):
             return 0x90000000 | by[s[1]]["rid"] << 8 | s[2]
         if s[0] == "prev":                               # last season's final table, clubs still in the league
             return 0xA0000000 | by[s[1]]["rid"] << 8 | s[2]
+        if s[0] == "any":                                # prueba 7: last season's final table, wherever the club plays now
+            return 0xA0000000 | 0x02000000 | by[s[1]]["rid"] << 8 | s[2]
+        if s[0] == "best":                               # prueba 7: a tcbest table (fl26swiss TCB_REG 0xF800 | id), its k-th
+            return 0xA0000000 | 0x02000000 | (0xF800 | s[1]) << 8 | s[2]
         if s[0] == "kept":                               # a cup's last winner (0) / runner-up (1), kept
             return 0xB0000000 | rid_of[s[1]] << 8 | s[2]
         if s[0] == "t":
@@ -313,9 +390,24 @@ def apply(pl, root, base, log=print):
         return base | other << 8 | s[1]
 
     for c in CUPS:
-        v = [c["rid"], wd(c["fill"]), c["tier"] | (1 | c.get("flags", 0)) << 8 | c.get("until", 0) << 16, len(c["rounds"])]   # TC_F_BETTER (+HOMEBEST)
+        if c["code"] == "LPF-CL":
+            # lab 02/12/2026, the 2027 format (lpf.L27): the clasicos' rematch is the league's 30th matchday, not a cup.
+            # The cup keeps its competition and regulation rows above, so the comp / reg ids are those of the world
+            # tested in game (dropping them shifts every id after them); it has no lines: no matches, no item.
+            lines.append("sline fl26_swiss_l27 %d %s" % (LPF, " ".join(str(lpf_tid[lpf.GAME_NAME[x]]) for p in lpf.L27 for x in p)))
+            lines.append("sline fl26_swiss_ldates %d %d %s" % (LPF, len(lpf.DATES_27), " ".join(str(gd(x)) for x in lpf.DATES_27)))
+            lines.append("sline fl26_swiss_lhalf %d %d 0 14 0 0 0" % (lpf.HA, LPF))   # the Apertura, then the Clausura (halves 11 / 12:
+            lines.append("sline fl26_swiss_lhalf %d %d 15 29 0 0 0" % (lpf.HC, LPF))   # nissin's numbers, the other countries use 1-10)
+            # their tables, items of the LPF's menu (lhview); 03/12/2026 (the user): the promedios' table too, the reserved
+            # half id 60 (fl26swiss PROM_HID: the clubs by promedio, fl26join's seasons and the live table; free in the world
+            # of all the countries: halves 1-30, group tables from 64)
+            for h, nm in ((lpf.HA, "Apertura"), (lpf.HC, "Clausura"), (60, "Promedios")):
+                lines.append("lphase %d %d 4" % (LPF, h))
+                lines.append("lpname %d %s" % (0xBF00 + h, nm))
+            continue
+        v = [c["rid"], gd(c["fill"]), c["tier"] | (1 | c.get("flags", 0)) << 8 | c.get("until", 0) << 16, len(c["rounds"])]   # TC_F_BETTER (+HOMEBEST)
         for k, (legs, reseed, d1, d2) in enumerate(c["rounds"]):
-            v += [legs | (0x10 if reseed else 0) | ((c.get("start", 0) << 16) if k == 0 else 0), wd(d1), wd(d2) if d2 else 0]
+            v += [legs | (0x10 if reseed else 0) | ((c.get("start", 0) << 16) if k == 0 else 0), gd(d1), gd(d2) if d2 else 0]
         v.append(len(c["ties"]))
         for rd, a, b in c["ties"]:
             v += [rd, enc(a, c), enc(b, c)]
@@ -324,6 +416,8 @@ def apply(pl, root, base, log=print):
             for g in c["groups"]:
                 v += [len(g)] + [enc(x, c) for x in g]
         lines.append("sline fl26_swiss_tcup " + " ".join(str(x) for x in v))
+        if c.get("pkonly"):   # lab 03/12/2026: a level match straight to penalties (its own line: the tcup line's flag bits are all taken)
+            lines.append("sline fl26_swiss_tcpk %d" % c["rid"])
         if c.get("y1"):   # lab 23/11/2026: one year's real first round (the 2026 cups), by the world's club names
             yr, pairs = c["y1"]
             tid_of = dict(lpf_tid)
@@ -337,16 +431,28 @@ def apply(pl, root, base, log=print):
                 raise SystemExit("%s %d: club(s) not in this world: %s" % (c["code"], yr, miss))
             y = [c["rid"], yr, len(pairs)] + [0x50000000 | tid_of[nm] for pr in pairs for nm in pr]
             lines.append("sline fl26_swiss_tcupy " + " ".join(str(x) for x in y))
+            if c.get("derbies"):   # prueba 3 (09/12/2026): the clasicos in opposite halves of the first round (fl26swiss tcderby)
+                miss = [nm for pr in c["derbies"] for nm in pr if nm not in tid_of]
+                if miss:
+                    raise SystemExit("%s: clasico club(s) not in this world: %s" % (c["code"], miss))
+                lines.append("sline fl26_swiss_tcderby %d %d %s" % (c["rid"], len(c["derbies"]),
+                             " ".join(str(tid_of[nm]) for pr in c["derbies"] for nm in pr)))
+            if c.get("draw"):   # prueba 5 (09/12/2026): the first round drawn from that year (fl26swiss tcdraw)
+                dy, roles = c["draw"]
+                lines.append("sline fl26_swiss_tcdraw %d %d %d %s" % (c["rid"], dy, len(roles), " ".join(str(r) for r in roles)))
+        if c["code"] == "CA":   # prueba 7: the best 8th of the Primera Nacional's zones, ranked at New Year (fl26swiss tcbest)
+            for t, place, lgs in copas.TCBEST:
+                lines.append("sline fl26_swiss_tcbest %d %d %d %s" % (t, place, len(lgs), " ".join(str(by[x]["rid"]) for x in lgs)))
+        if c.get("izdraw"):   # prueba 7: the interzonal drawn from that year, the clasicos fixed (fl26swiss izdraw)
+            yr, zones, k, pairs = c["izdraw"]
+            lines.append("sline fl26_swiss_izdraw %d %d %d %d %d %d %s" % (c["rid"], yr, by[zones[0]]["rid"], by[zones[1]]["rid"], k,
+                                                                          len(pairs), " ".join("%d %d" % p for p in pairs)))
+        if c.get("late"):   # lab 03/12/2026: the cup's format from a year on, its first round's sources (fl26swiss tcupl)
+            yr, rd, srcs = c["late"]
+            y = [c["rid"], yr, rd, len(srcs) // 2] + [enc(x, c) for x in srcs]
+            lines.append("sline fl26_swiss_tcupl " + " ".join(str(x) for x in y))
         if c.get("izone"):
             lines.append("sline fl26_swiss_izone %d %d %s" % (c["rid"], len(c["izone"]), " ".join(str(by[z]["rid"]) for z in c["izone"])))
-        if c["code"] == "LPF-CL":   # the LPF: its dates (Apertura / Clausura Saturdays) and its halves
-            doy = lambda md: datetime.date(2026, *map(int, md.split("-"))).timetuple().tm_yday - 1
-            lines.append("sline fl26_swiss_ldates %d %d %s" % (LPF, 29, " ".join(str(wd(x)) for x in lpf.APERTURA + lpf.CLAUSURA)))
-            lines.append("sline fl26_swiss_lhalf %d %d 0 14 0 0 0" % (lpf.HA, LPF))        # the Apertura, then the Clausura
-            lines.append("sline fl26_swiss_lhalf %d %d 15 28 %d %d %d" % (lpf.HC, LPF, c["rid"], doy("07-01"), doy("12-31")))
-            for h, nm in ((lpf.HA, "Apertura"), (lpf.HC, "Clausura")):          # their tables, items of the LPF's menu (lhview)
-                lines.append("lphase %d %d 4" % (LPF, h))
-                lines.append("lpname %d %s" % (0xBF00 + h, nm))
         if c.get("own"):   # lab 23/11/2026: a cup of its own -- its knockout is the first item of its own menu (fl26swiss)
             lines.append("lphase %d %d 1" % (c["rid"], c["rid"]))
             lines.append("lpname %d %s" % (c["rid"], c.get("item", "Chave")))
@@ -367,7 +473,7 @@ def apply(pl, root, base, log=print):
     hosts_rg = [h for h in hosts_rg if h in by]
     rg_entry_cid = 0
     if hosts_rg:
-        cid, r = next(free_c), next(free_r)
+        cid, r = pin.take("FL_ARG_REGIONAL")
         hc = next(x for x in crow if M.comp_cid(x) == by[hosts_rg[0]]["cid"])
         row = bytearray(libc)
         M.set_comp_cid(row, cid)
@@ -389,7 +495,7 @@ def apply(pl, root, base, log=print):
     sf_lgs = [n for n in _sf.LIGAS if n in by]
     sf_entry_cid = 0
     if sf_lgs:
-        cid, r = next(free_c), next(free_r)
+        cid, r = pin.take("FL_ARG_LIGASSF")
         hc = next(x for x in crow if M.comp_cid(x) == by[sf_lgs[0]]["cid"])
         row = bytearray(libc)
         M.set_comp_cid(row, cid)
@@ -419,7 +525,7 @@ def apply(pl, root, base, log=print):
     late = []
     for lg, fill, after, srcs, groups in fa.MPHASES:
         cup = {"code": "MP"}
-        v = [by[lg]["rid"], wd(fill), by[after]["rid"], len(srcs)] + [enc(x, cup) for x in srcs]
+        v = [by[lg]["rid"], gd(fill), by[after]["rid"], len(srcs)] + [enc(x, cup) for x in srcs]
         if groups:
             v.append(len(groups))
             for g in groups:
@@ -434,6 +540,22 @@ def apply(pl, root, base, log=print):
     rl = []
     for lg, k, tier, a, b in fa.RLAST:
         rl += [by[lg]["rid"], k, tier, a, b]
+    # prueba 6 (10/12/2026, the user: "colores en las tablas del ascenso ... según el formato real"): each table's strip
+    # by place, what this package's knockouts and fl26join do with it (fl26swiss zpaint: 101.. count from the bottom;
+    # 3 green, 4 amber, 5 red). The Primera Nacional's last two of each zone go down (AFA 2026, Boletín 6823; fl26join
+    # sends places 17 and 18 down), the C's last plays the desafiliación.
+    UP, PO, DN = 3, 4, 5
+    paint = [(z, 0, 0, [(1, 1, UP), (2, 8, PO), (102, 101, DN)]) for z in (PN, PNB)]     # final; Reducido; down
+    paint += [(BM, 0, 0, [(1, 1, UP), (2, 9, PO), (102, 101, DN)])]                       # up; Reducido; down
+    paint += [(z, 0, 0, [(1, 1, UP), (2, 7, PO), (101, 101, DN)]) for z in (PC, PCB)]     # final; Reducido; desafiliación
+    paint += [(z, 0, 0, [(1, 1, UP), (2, 4, PO)]) for z in (PR, PRB)]                     # final; Reducido
+    paint += [(z, 0, 0, [(1, 4, UP), (5, 5, PO)]) for z in (fa.Z1, fa.Z2, fa.Z3, fa.Z4)]  # 2ª fase; a 5th (two of four)
+    paint += [(z, 0, 0, [(1, 4, UP), (5, 101, PO)]) for z in (fa.F2A, fa.F2B)]            # Zona Campeonato; Reválida
+    paint += [(lg, a, b, [(1, 5, PO), (100 + k, 101, DN)]) for lg, k, tier, a, b in fa.RLAST]   # Reválida; down
+    for lg, y0, y1, rr in paint:
+        if lg in by:
+            lines.append("sline fl26_swiss_zpaint %d %d %d %d %s" % (by[lg]["rid"], y0, y1, len(rr),
+                                                                        " ".join("%d %d %d" % r for r in rr)))
 
     # ---- 3. the New Year: tiers, homes, maps, the knockouts' results
     entries = collections.defaultdict(list)
@@ -523,8 +645,10 @@ def apply(pl, root, base, log=print):
         cnt = collections.Counter(prov_region.get(norm(info.get(norm(x["nome"]), {}).get("provincia")), None) for x in cl)
         lg = FA if zn == "Zona 1" else "%s %s" % (FA, zn)
         for reg, k in cnt.items():
-            if reg and (reg not in fa_zone or k > fa_zone[reg][1]):
-                fa_zone[reg] = (by[lg]["rid"], k)
+            # lab 05/12/2026: a tie goes to the zone where the region weighs most (Pampeana Norte: 6 clubs in zones 1
+            # and 4 once provincias.json gave zone 1 two more; zone 4, 6 of 9, as before them and as tested in game)
+            if reg and (reg not in fa_zone or (k, k / len(cl)) > fa_zone[reg][1]):
+                fa_zone[reg] = (by[lg]["rid"], (k, k / len(cl)))
     ti_zone = {}
     for z, pair in enumerate(INTERIOR_PAIRS):
         lg = TI if z == 0 else "%s Zona %d" % (TI, z + 1)
@@ -552,6 +676,32 @@ def apply(pl, root, base, log=print):
     v = [len(groups) // 6] + groups + [len(homes)] + [x for h in homes for x in h] + [len(maps) // 3] + maps \
         + [len(ties) // 4] + ties + [0]
     pending["regional"] = v
+    # lab 02/12/2026: the Federal A's zones evened out by distance (fa.NEAR): a row for each home district of the Regional
+    # (its clubs' province), one for the Promocional's (direct filiation) and home 0, and one for each club of the
+    # Primera Nacional and the Federal A whose province is known (its home is its region's, too wide: the Regional's
+    # Centro holds Santiago del Estero and Catamarca, the NOA's in the Federal A)
+    zl = [fa.Z1, fa.Z2, fa.Z3, fa.Z4]
+    if all(z in by for z in zl):
+        hrows = [(0, fa.near(None))] + [(by[n]["rid"], fa.near(None)) for n in (PR, PRB) if n in by]
+        for reg, zs in data["regional"]["regioes"].items():
+            for zn, cl in zs.items():
+                lg = regional.zone_name(reg, zn)
+                pv = collections.Counter(norm(x.get("provincia")) for x in cl if x.get("provincia")).most_common(1)
+                if lg in by and pv:
+                    hrows.append((by[lg]["rid"], fa.near(pv[0][0], reg)))
+        crows = []
+        for n, L in by.items():
+            if not (n.startswith(PN) or n.startswith(FA)) or n in fa.PHASES:
+                continue
+            names = L.get("club_names") or []
+            nl_of = {int(t): nl for nl, t in (L.get("newlife_tid") or {}).items()}
+            for k, tid in enumerate(L.get("teams") or []):
+                x = info_nl.get(str(nl_of.get(int(tid)))) or info.get(norm(names[k] if k < len(names) else ""))
+                if x and x.get("filiacao") != "direta" and x.get("provincia"):
+                    crows.append((int(tid), fa.near(norm(x["provincia"]), zone=n if n in zl else None)))
+        gv = [4] + [by[z]["rid"] for z in zl] + [len(hrows)] + [y for h, d in hrows for y in [h] + d]             + [len(crows)] + [y for t, d in crows for y in [t] + d]
+        lines.append("jline fl26_join_rzgeo " + " ".join(str(x) for x in gv))
+        log("Federal A zones by distance: %d home row(s), %d club row(s)" % (len(hrows), len(crows)))
     # 21/11/2026 (the first 0.4.0 test: every Argentine league stopped at the end of June, closed at the July teardown
     # as an August-May one): the region plays January to December -- its leagues close at New Year (fl26join)
     lines.append("season %d 1" % by[PN]["region"])
@@ -564,6 +714,8 @@ def apply(pl, root, base, log=print):
     # modern CONMEBOL (27/11/2026): ARG 1-3 the Apertura's, the Clausura's and the Copa Argentina's champions and ARG 4-5 the annual table's best
     # without a place are the five places of the groups; ARG 6, the table's next, is the recipe's own token 30:6 of the Libertadores' phase 2, and
     # the Sudamericana's six direct places the table's 7th-12th (the recipe's game_europe 30)
+    # 08/12/2026 (Part 2): the 2028 rule of the lab (prueba17) on the recipe's own places, their count kept -- ARG 6 from
+    # the annual table's 9th, the Sudamericana's six from its 3rd (lpf_ranks, in the merge below)
     ap, cp = rid_of["LPF-AP"], rid_of["LPF-CP"]
     for reg_, pos, comp_, alt in ((ap, 0, 3, LPF), (cp, 0, 3, LPF), (59, 0, 3, LPF), (LPF, 1, 3, 0), (LPF, 2, 3, 0)):
         lines.append("uefa %d %d %d %d" % (reg_, pos, comp_, alt))
@@ -617,7 +769,11 @@ def apply(pl, root, base, log=print):
     zones_of = lambda h: [h] + sorted((n for n in by if n.startswith(h + " Zona ")), key=lambda n: int(re.sub(r"\D", "", n.rsplit(" ", 1)[1]) or 0) if n.rsplit(" ", 1)[1].isdigit() else n)
     folder(PN, 0, 0, [PN, PNB])
     folder(PC, 0, 0, [PC, PCB])
-    folder(FA, 0, 0, [FA] + [n for n in by if n.startswith(FA + " ")])
+    folder(FA, 0, 0, [FA] + [n for n in by if n.startswith(FA + " ") and n not in fa.PHASES])
+    # lab 05/12/2026 (the user): the Federal A's 2nd phase and Reválida out of Select Team -- they hold placeholder
+    # clubs until fl26swiss mphase fills them in August. Folder 255 = hidden (fl26confgroups 05/12/2026; a DLL before
+    # it shows them as a folder with no name)
+    fsub.extend("%d:255" % by[n]["slot"] for n in fa.PHASES if n in by and by[n].get("slot", 255) < 1024)
     folder(PR, 0, 0, [PR, PRB])
     folder(TI, 0, 0, zones_of(TI))
     rg = folder("Regionais", 0, rg_entry_cid, [])
@@ -626,11 +782,16 @@ def apply(pl, root, base, log=print):
     if sf_lgs:
         folder("Ligas de Santa Fe", 0, sf_entry_cid, sf_lgs)
     log("Select Team folders: %d, %d league(s) in them" % (len(folds), len(fsub)))
+    if fa.REAL_NAMES:
+        fa.real_names(by, db, log)
 
     # ---- write: merged with the lines of the countries before (their regional mover, flags, reserve/late lists, zones, invitations, Select Team)
+    if SPANISH:   # lab: Argentina's own item names in Spanish (ES); False keeps the recipe's Portuguese
+        lines = [spanish(l) if l.startswith("lpname ") else l for l in lines]
     import andeskit as K
     path = os.path.join(root, B.MARK)
     new, seen = [], set()
+    given = {3: 0, 4: 0, 17: 0, 9: 0}             # the recipe's LPF places: groups, qualifying (classic), phase 2, Sudamericana
     for l in open(path, encoding="utf-8").read().splitlines():
         key = " ".join(l.split(" ", 2)[:2])
         if key == "jline fl26_join_regional":
@@ -647,7 +808,14 @@ def apply(pl, root, base, log=print):
             l = l + " " + " ".join(str(x) for x in pending[name])
             seen.add(name)
         elif re.match(r"^uefa %d \d+ [34] 0$" % LPF, l):
+            given[int(l.split()[3])] += 1
             continue                                                # the recipe's provisional places of the Liga Profesional
+        elif l.startswith("lpre ") and re.search(r"\sfeed=8(\s|$)", l):   # 08/12/2026: the Libertadores' phase 2
+            l, k = lpf_ranks(l, LIBQ_FROM, LPF)
+            given[17] += k
+        elif modern_suda(l):                                          # 08/12/2026: the modern Copa Sudamericana
+            l, k = lpf_ranks(l, SUD_FROM, LPF)
+            given[9] += k
         elif l.startswith("confsub slots="):
             l = l + "," + ",".join(fsub)
             seen.add("confsub")
@@ -660,6 +828,14 @@ def apply(pl, root, base, log=print):
                       ("rinvite", "jline fl26_join_rinvite"), ("rsleep", "jline fl26_join_rsleep")):
         if name not in seen and pending.get(name):
             new.append(key + " " + " ".join(str(x) for x in (pending[name] if name != "rzones" else pending[name])))
+    # 08/12/2026: a classic world's qualifying place(s) (uefa ... 4): as many as the recipe gave, from the 9th (prueba17)
+    lines += ["uefa %d %d 4 0" % (LPF, LIBQ_FROM + i) for i in range(given[4])]
+    ours = sum(1 for l in lines if re.match(r"^uefa \d+ \d+ 3 %d$" % LPF, l) or re.match(r"^uefa %d \d+ 3 0$" % LPF, l))
+    log("argentina: the LPF's continental places -- Libertadores groups %d (the recipe gave %d), qualifying %d from the %dth "
+        "(phase 2 %d, classic %d), Sudamericana %d from the %drd" % (ours, given[3], given[17] + given[4], LIBQ_FROM, given[17],
+        given[4], given[9], SUD_FROM))
+    if given[3] and ours != given[3]:
+        log("argentina: WARNING -- the recipe gives the LPF %d Libertadores group place(s); the AFA format writes %d" % (given[3], ours))
     if "confsub" not in seen:
         new.append("confsub slots=" + ",".join(fsub))
         new.append("confsubnames " + "|".join(folds))
