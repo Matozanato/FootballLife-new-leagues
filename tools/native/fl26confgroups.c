@@ -332,7 +332,13 @@ static char g_sname[96];
 static uint64_t nrows(const rvec* v) { return v->b ? (uint64_t)(v->e - v->b) / ROW : 0; }
 static int grp_slot(uint32_t s) { return s < 1024 ? g_slot[s] : -1; }
 static int ctry_slot(uint32_t s) { return s < 1024 ? g_sctry[s] : -1; }
-static int fold_slot(uint32_t s) { return s < 1024 ? g_sfold[s] : 0; }
+/* lab 05/12/2026 (the user: the Federal A's mid-season phases out of Select Team): `confsub slots=<slot>:255` leaves a
+   league out of every Select Team list (Master League > New, Kick Off, Edit) -- the Federal A's 2nd phase and Reválida
+   hold placeholder clubs until fl26swiss fills them in August. Not counted, not shown; a hidden league is never a
+   folder's. */
+#define FOLD_HIDE 255
+static int hide_slot(uint32_t s) { return s < 1024 && g_sfold[s] == FOLD_HIDE; }
+static int fold_slot(uint32_t s) { return s < 1024 && g_sfold[s] != FOLD_HIDE ? g_sfold[s] : 0; }
 /* the folder to show at level f for a league in folder x: x itself (0 when x == f: the league's own row), the child of
    f on x's way up, -1 when x is not under f */
 static int fold_at(int x, int f)
@@ -424,7 +430,7 @@ static void ts_count(tstate* s)
   for (uint64_t i = 0; i < nrows(&s->master); i++) {
     uint32_t slot = *(uint32_t*)(s->master.b + i * ROW);
     int g = grp_slot(slot), c = ctry_slot(slot);
-    if (g < 0) continue;
+    if (g < 0 || hide_slot(slot)) continue;
     s->nmem[g]++;
     if (c >= 0 && !s->ccnt[c]++) s->cslot[c] = (uint16_t)slot;
   }
@@ -454,14 +460,19 @@ static void ts_layout(tstate* s)
     if (grp_slot(*(uint32_t*)(s->master.b + i * ROW)) >= 0) { first = i; break; }
   ((vecop_t)VA(ROWS_CLEAR))(vis);
   if (s->open < 0) {
-    for (uint64_t i = 0; i < first; i++) { push(vis, s->master.b + i * ROW); s->kind[k++] = K_GAME; }
+    for (uint64_t i = 0; i < first; i++) {
+      if (hide_slot(*(uint32_t*)(s->master.b + i * ROW))) continue;
+      push(vis, s->master.b + i * ROW); s->kind[k++] = K_GAME;
+    }
     for (int g = 0; g < NG; g++) {
       if (!s->nmem[g]) continue;
       push(vis, our_row((uint32_t)g_head[g], "+ %s (%d)", GNAME[g], s->nmem[g]));
       s->kind[k++] = (int16_t)g;
     }
     for (uint64_t i = first; i < n; i++)
-      if (grp_slot(*(uint32_t*)(s->master.b + i * ROW)) < 0) { push(vis, s->master.b + i * ROW); s->kind[k++] = K_GAME; }
+      if (grp_slot(*(uint32_t*)(s->master.b + i * ROW)) < 0 && !hide_slot(*(uint32_t*)(s->master.b + i * ROW))) {
+        push(vis, s->master.b + i * ROW); s->kind[k++] = K_GAME;
+      }
   } else if (s->ctry < 0) {
     static uint8_t done[NCTRY];
     memset(done, 0, sizeof done);
@@ -470,7 +481,7 @@ static void ts_layout(tstate* s)
     for (uint64_t i = first; i < n; i++) {
       char* r = s->master.b + i * ROW;
       uint32_t slot = *(uint32_t*)r;
-      if (grp_slot(slot) != s->open) continue;
+      if (grp_slot(slot) != s->open || hide_slot(slot)) continue;
       int c = ctry_slot(slot);
       if (c < 0) { push(vis, r); s->kind[k++] = K_GAME; continue; }
       if (done[c]) continue;
@@ -487,7 +498,7 @@ static void ts_layout(tstate* s)
     for (uint64_t i = first; i < n; i++) {
       char* r = s->master.b + i * ROW;
       uint32_t slot = *(uint32_t*)r;
-      if (grp_slot(slot) != s->open || ctry_slot(slot) != s->ctry) continue;
+      if (grp_slot(slot) != s->open || ctry_slot(slot) != s->ctry || hide_slot(slot)) continue;
       int f = fold_at(fold_slot(slot), s->fold);
       if (f < 0) continue;
       if (!f) { push(vis, r); s->kind[k++] = K_GAME; continue; }
@@ -834,6 +845,7 @@ static uint64_t ts_pick(char* t, uint64_t team)
     uint64_t n = nrows(&s->master);
     for (uint64_t i = 0; i < n; i++) {
       char* r = s->master.b + i * ROW;
+      if (hide_slot(*(uint32_t*)r)) continue;  /* a Federal A club is in a phase (hidden) from August: its zone */
       char *cb = *(char**)(r + 8), *ce = *(char**)(r + 0x10);
       int hit = 0;
       for (char* c = cb; c && c < ce; c += 0x50) if (*(uint32_t*)c == id) { hit = 1; break; }
@@ -1670,7 +1682,7 @@ __declspec(dllexport) void fl26_confgroups_fold(int slot, int f)
 }
 __declspec(dllexport) void fl26_confgroups_fname(int f, int parent, int cid, const char* name)
 {
-  if (f <= 0 || f >= NFOLD || parent < 0 || parent >= NFOLD || parent == f || !name) return;
+  if (f <= 0 || f >= NFOLD || f == FOLD_HIDE || parent < 0 || parent >= NFOLD || parent == FOLD_HIDE || parent == f || !name) return;
   g_fpar[f] = (uint8_t)parent;
   g_femb[f] = cid > 0 && cid < 0x10000 ? cid : 0;
   snprintf(g_fname[f], sizeof g_fname[f], "%s", name);

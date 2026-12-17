@@ -1977,6 +1977,7 @@ RECIPE_SETTINGS = ("zones",          # the regions of each country (zone_problem
                    "id_retire", "pack_version", "id_lineage",    # idledger.py: the ids that may go, the version name
                    "id_not_lineages", "id_ledger",   # id_ledger: absolute (idledger.absolute_ledger), review 3
                    "id_tables",       # the zip of the version shared last, for its rows (rowkeep.prev_rows)
+                   "id_pin",          # prueba 5 (09/12/2026): our competitions' ids by their code (tools/idpin.py)
                    "notice",          # the author's words for whoever installs the world's zip (export: NOTICE.txt)
                    "club_world_cup",  # International > Club World Cup of 32 (cwc_config)
                    "country_rules")   # a country's own rules after the build (23.11.2026: ["argentina"], tools/argentina)
@@ -14258,11 +14259,12 @@ def region_modules(pl, root, game, log=print):
 def mp_for_world(root, game, log=print):
     """a world built before 0.2.5 (Worldpack r12, Europack eu4 ...) has no rankingTeam.bin of its
     own, so its tables had no MP column: made at switch on as a Build makes it (mp_column). One
-    built before 0.3.0 has ours without the zone strips: made again the same way. A
-    layout of another mod's is left as it is."""
+    built before 0.3.0 has ours without the zone strips, one built before 15/12/2026 ours
+    without the points band and the legend: made again the same way. A layout of another
+    mod's is left as it is."""
     import mkmpcol
     f = os.path.join(root, *mkmpcol.PACKAGE.split("/"))
-    if os.path.exists(f) and not (mkmpcol.has_mp(f) and not mkmpcol.has_zones(f)):
+    if os.path.exists(f) and not (mkmpcol.has_mp(f) and not (mkmpcol.has_zones(f) and mkmpcol.has_style(f))):
         return
     mp_column(root, game, log)
 

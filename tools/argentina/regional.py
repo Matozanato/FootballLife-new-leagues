@@ -17,6 +17,11 @@ DAYS5 = [("10-18", "10-21"), ("10-25", "11-01"), ("11-08", "11-15"), ("11-22", "
 FINAL_PAIRS = [("Norte", "Cuyo"), ("Litoral Norte", "Litoral Sur"), ("Centro", "Bonaerense Pampeana Norte"),
                ("Bonaerense Pampeana Sur", "Patagónica")]
 ROUND_NAME = {2: "2ª rodada", 3: "3ª rodada", 4: "4ª rodada", 5: "5ª rodada", 6: "6ª rodada"}
+# lab 03/12/2026 (the user, item 5): from 2027 every region's zones of 4-6 clubs (fl26join rzfit), as many as its clubs
+# fill, and a knockout of 8 from the quarter-finals (fl26swiss tcupl): the zones' leaders, then the best 2nds, then the
+# best 3rds when short (points per match, goal difference, goals), 1v8, 4v5, 2v7, 3v6, two legs, penalties
+FIT_FROM, FIT_MIN, FIT_MAX = 2027, 4, 6
+LATE_BRACKET = (1, 8, 4, 5, 2, 7, 3, 6)
 
 
 def zone_name(reg, zn):
@@ -95,13 +100,21 @@ def cups():
         days = DAYS5 if r == 5 else DAYS4
         assert r <= len(days), (reg, r)
         days = days[len(days) - r:]
+        # from 2027: the quarter-finals first, from a group of the 1st and 2nd of every zone (fl26swiss widens it to the
+        # 3rds when the zones in use are fewer than four); the 2026 rounds before them not played
+        qf, gl = r - 3, len(groups)
+        assert sum(1 for t in ties if t[0] == qf) == 4, (reg, qf)
+        groups = groups + [[T(z, p) for z in Z for p in (1, 2)]]
+        assert len(groups[-1]) <= 24, reg                                 # fl26swiss TC_MAXGM
+        late = (FIT_FROM, qf, [("r", gl, n) for n in LATE_BRACKET])
         code = "RG-" + {"Norte": "N", "Litoral Norte": "LN", "Litoral Sur": "LS", "Centro": "CE", "Cuyo": "CU",
                         "Bonaerense Pampeana Norte": "PN", "Bonaerense Pampeana Sur": "PS"}.get(reg, "PA")
         out.append(dict(code=code, name="Mata-mata regional", host=zone_name(reg, "Zona 1"), hosts=[zone_name(reg, "Zona 1")],
                         et=False, pens=True, tier=5, fill="10-13",
                         rounds=[(2, 1, a, b) for a, b in days], names=names, ties=ties, groups=groups,
                         rtie=[(len(ties) - 1, 4, 4)],                 # the two finalists to the Interior (D10)
-                        invite=(6, 4, 2026)))                         # 2026: the best six not promoted (D11)
+                        invite=(6, 4, 2026),                          # 2026: the best six not promoted (D11)
+                        late=late))
         finals[reg] = (code, len(ties) - 1)
     hosts = [zone_name(reg, "Zona 1") for reg in data["regional"]["regioes"]]
     out.append(dict(code="RG-ETF", name="Etapa final", host=hosts[0], hosts=hosts, et=False, pens=True, tier=5,

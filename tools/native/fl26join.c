@@ -1009,9 +1009,11 @@ static void free_stale_rounds(uint16_t cid)
 }
 
 static void rg_reapply(uint16_t cid);   /* lab 21/11/2026: the regional mover's lists again at the door */
+static void rg_ext_door(uint16_t cid);  /* lab 02/12/2026: the same for the LPF, a league of the game's */
 static int rg_all_pool(uint16_t cid);
 static int rlate_door(uint16_t cid);    /* a league entering mid-season when fl26swiss opens it */
 static int rsleep_is(uint16_t cid);
+static int rzf_empty(uint16_t cid);     /* lab 03/12/2026: a zone left with no clubs this season (rzfit) */
 int door_pre(uint64_t id, uint64_t ret)
 {
   uint16_t cid = (uint16_t)id;
@@ -1022,9 +1024,12 @@ int door_pre(uint64_t id, uint64_t ret)
   for (int i = 0; i < g_nbuilder_extra; i++)
     if (g_builder_extra[i] == cid) cal_cup_give(i);
   if (ours(cid)) { timeline_check("door", 0); rg_reapply(cid); canon_listed(cid); count_listed(cid); }
-  else rg_reapply(cid);   /* 30/11/2026: a league of the game's in a regional pyramid (RGF_EXT) gets the mover's list too */
+  else { rg_ext_door(cid); rg_reapply(cid); }   /* a league of the game's in a regional pyramid (RGF_EXT): lab 02/12/2026 the LPF's
+                                                  New Year pass list and slots (rg_ext_door, tested in game), then 30/11/2026 the
+                                                  mover's list for any other list it holds (rg_reapply: nothing when it holds it) */
   if (ours(cid) && rlate_door(cid)) return 1;
   if (ours(cid) && rsleep_is(cid)) { logf("door(%u) refused by us: asleep (its placeholder clubs only)", cid); return 1; }
+  if (ours(cid) && rzf_empty(cid)) { logf("door(%u) refused by us: a zone with no clubs this season (rzfit)", cid); return 1; }
   if (ours(cid) && rg_all_pool(cid)) { logf("door(%u) refused by us: it holds only reserve-list clubs", cid); return 1; }
   int at_builder = ret == g_base + BLD_RET_RVA;
   /* A calendar-year league of ours never enters with the July builder: its rounds start in
@@ -1874,6 +1879,20 @@ __declspec(dllexport) int fl26_join_rprom(const uint32_t* v, int n)
   logf("regional pyramid: promedios of league %u -- %d season row(s) given, %d read from %s", g_prom_reg, k, fromfile, path);
   return g_nprom;
 }
+/* 03/12/2026 (the user: the promedios inside the game): the seasons kept for the promedio, for fl26swiss's Promedios page
+   (prom_overlay) -- out[0] the league, out[1] the rows, then (team id, year, points, matches) per row: the world's
+   seasons before the career and those the New Years added (fl26join-promedios.txt). -1: no promedio in this world */
+__declspec(dllexport) int fl26_join_prom_rows(uint32_t* out, int cap)
+{
+  if (!g_prom_reg || !out || cap < 2) return -1;
+  int k = 0;
+  for (int i = 0; i < g_nprom && 2 + 4 * k + 3 < cap; i++, k++) {
+    out[2 + 4 * k] = g_prom[i].club >> 14; out[3 + 4 * k] = g_prom[i].year;
+    out[4 + 4 * k] = g_prom[i].pts; out[5 + 4 * k] = g_prom[i].pj;
+  }
+  out[0] = g_prom_reg; out[1] = (uint32_t)k;
+  return k;
+}
 __declspec(dllexport) int fl26_join_rlast(const uint32_t* v, int n)
 {
   g_nrl = 0;
@@ -2214,6 +2233,7 @@ __declspec(dllexport) int fl26_join_rrtop(const uint32_t* v, int n)
   logf("regional pyramid: a reserve of a top-two first team plays tier %d or below", g_rr_top2);
   return g_rr_top2;
 }
+static int rg_region(int g);
 /* the highest tier (smallest number) a reserve may play at, given its first team's tier next season; 0: no limit */
 static int rr_top(const rcl_t* c, int n, uint32_t club)
 {
@@ -2224,6 +2244,12 @@ static int rr_top(const rcl_t* c, int n, uint32_t club)
   int pt = c[j].tier;
   int top = pt + 1;
   if (pt <= 2 && top < g_rr_top2) top = g_rr_top2;
+  /* lab 09/12/2026 (CONMEBOL prueba 5): never below its own country's bottom tier. Peru's Liga 3 and Ecuador's Ascenso Nacional
+     are the bottom now: a reserve whose first team went down to it had no tier below and went to a Colombian or an Argentine
+     league (rg_pick's WARNING), and Peru lost a club each time. It stays at the bottom tier with its first team. */
+  int me = rcl_find(c, n, club), R = me >= 0 ? rg_region(c[me].g) : -1, deep = 0;
+  if (R >= 0) for (int g = 0; g < g_nrg; g++) if (g_rg[g].tier > deep && rg_region(g) == R) deep = g_rg[g].tier;
+  if (deep && top > deep) top = deep;
   return top;
 }
 static int rg_count(const rcl_t* c, int n, int g) { int k = 0; for (int i = 0; i < n; i++) k += c[i].to == g; return k; }
@@ -2289,6 +2315,21 @@ static int rg_place(const rcl_t* c, int n, int i, int t)
    after us -- 2028 started with the C's 24 of 2027 again. At the door (New Year, then day 41) the kept list is
    written once more when the league's differs. Kept in memory only: a save loaded in between has none. */
 static uint32_t g_rgl_cl[RG_MAX][CAL_MAXCLUBS]; static int g_rgl_n[RG_MAX]; static int g_rgl_on = 0, g_rgl_season = -1;
+/* lab 02/12/2026 (Argentina, the LPF in the 2027 format): a league of the game's in the pyramid (RGF_EXT, the LPF).
+   in-game log of test 10: the season end after the New Year pass gave the LPF -- its table whole and final -- to the game's
+   mover, which wrote its 2026 thirty back; the zones are put right at their door (rg_reapply), the LPF never was: the
+   two relegated clubs played the LPF and their zone, the two promoted ones no league. in-game log of test 11: sent down the
+   no-movement path instead, the LPF was not let into 2027 at all (no enter_season(30), its fixture "asked with 0
+   clubs", the Copa's LPF sides 00000000) -- the game's own league goes on through the game's own mover. So the mover
+   keeps it, and at its door, the step before enter_season, the pass's list is written again (rg_ext_door) -- only
+   when the league holds exactly last season's clubs, the ones the mover puts back; and the slot bytes of the clubs
+   that went in or out of it as the pass wrote them. The list before the pass and those slots are kept here; the
+   pass sets g_rgl_pend, the next teardown clears it. */
+static int g_rgl_pend = 0, g_rgl_quiet = 0;
+static uint32_t g_rgl_prev[RG_MAX][CAL_MAXCLUBS]; static int g_rgl_nprev[RG_MAX];
+#define RGL_XMV 32
+static uint32_t g_rgl_xmv_club[RGL_XMV]; static uint8_t g_rgl_xmv_slot[RGL_XMV]; static int g_rgl_nxmv = 0;
+static void rg_pass_new(void) { g_rgl_pend = 0; }
 /* a league's shape for the season after `season` (fl26_join_rshape): set at New Year and again at the door, where the
    game's own pass has put the record's configured clubs and meetings back (the Serie C under the Serie B, 2028) */
 static void rg_shape(int g, int season, const char* when)
@@ -2317,10 +2358,36 @@ static void rg_shape(int g, int season, const char* when)
   logf("%s: regional -- league %u set to %u clubs, %u meeting(s) for the season after %d (was %u, %u)", when, g_rg[g].reg,
        (unsigned)g_rsh_clubs[best], (unsigned)g_rsh_legs[best], season, (unsigned)(b & 0x7f), (unsigned)(a >> 29));
 }
+/* lab 03/12/2026 (in-game log of test 19): a league's new list. The Regional's zones emptied at the 2027 New Year (rzfit)
+   kept their 2026 clubs: fl26chain's guard refuses an empty list for a league of ours that holds clubs ("guard:
+   refused an empty club list", 108 times: 36 zones at the pass, the New Year door and day 41's) -- it was put there
+   for the game's season-end pass, which emptied ours (2026-09-22). So those zones were let in on day 41 and played
+   their 2026 clubs a second time. When an empty list of ours is refused, the record is emptied here exactly as
+   set_clubs 0x141522b50 empties it (measured: 0x1414c9740 every one of the 48 slots of +0x170 the null handle
+   0xffffffff and +0x308 bits 16-22 0; 0x1414ca020 the flag in +0x304 bit 8; 0x1414c97a0 the 48 slots of +0x234 and
+   +0x30c bits 22-28) */
+static void rg_set_list(uint16_t reg, uint32_t* lst, int m, const char* when)
+{
+  vec32_t va = { lst, lst + m, lst + CAL_MAXCLUBS };
+  ((setclubs_fn)(uintptr_t)(g_base + SETCLUBS_RVA))(reg, &va, 1);
+  if (m > 0 || !ours(reg)) return;
+  uint32_t now[CAL_MAXCLUBS]; int k = cal_list(reg, now);
+  unsigned char* rec = (unsigned char*)find_record(reg);
+  if (!rec || k <= 0) return;
+  for (int i = 0; i < 48; i++) {
+    *(uint32_t*)(rec + 0x170 + 4 * i) = 0xffffffffu;
+    *(uint32_t*)(rec + 0x234 + 4 * i) = 0xffffffffu;
+  }
+  *(uint32_t*)(rec + 0x308) &= ~(0x7fu << 16);
+  *(uint32_t*)(rec + 0x304) |= 1u << 8;
+  *(uint32_t*)(rec + 0x30c) &= ~(0x7fu << 22);
+  logf("%s: regional -- league %u: its empty list refused (it held %d club(s)); emptied in its record as set_clubs "
+       "would (%d listed now)", when, reg, k, cal_list(reg, now));
+}
 /* lab 18/11/2026: the whole New Year list (the game's own leagues and ours on it): a league of ours in a region
    with leagues of the game's (Brazil) is closed with them, not "alone" */
 static const uint16_t* g_rg_all = 0; static int g_rg_nall = 0;
-static void rz_balance(rcl_t* c, int n);
+static void rz_balance(rcl_t* c, int n, int season);
 static void regional_exchange(const uint16_t* closed, int nclosed, unsigned char* blk, uint32_t mask)
 {
   if (!g_nrg) return;
@@ -2521,20 +2588,23 @@ static void regional_exchange(const uint16_t* closed, int nclosed, unsigned char
       char path[MAX_PATH]; prom_path(path, sizeof path);
       FILE* f = fopen(path, "w");
       if (f) { for (int i = 0; i < g_nprom; i++) if (g_prom[i].year >= 2026) fprintf(f, "%u %u %u %u\n", g_prom[i].year, g_prom[i].club >> 14, g_prom[i].pts, g_prom[i].pj); fclose(f); }
-      int worst = -1; double wp = 1e9;
+      /* 03/12/2026 (the user): level promedios -- the worse placed of the annual table goes down (the rows are in the
+         table's order, so the later of two level ones); compared exactly, points x matches, not in floating point. A club
+         with no match in the league counts 9.000, as before */
+      int worst = -1; int64_t wsp = 9, wsj = 1;
       for (uint32_t r = 0; r < rows; r++) {
         uint32_t cl = *(const uint32_t*)(t + r * 20);
         int i = rcl_find(c, n, cl);
         if (i < 0 || c[i].tier > g_prom_tier - 1) continue;          /* going down already (the last place) */
-        int sp = 0, sj = 0;
+        int64_t sp = 0, sj = 0;
         for (int q = 0; q < g_nprom; q++)
           if ((g_prom[q].club >> 14) == (cl >> 14) && g_prom[q].year + 2 >= season && g_prom[q].year <= season) { sp += g_prom[q].pts; sj += g_prom[q].pj; }
-        double pr = sj ? (double)sp / sj : 9.0;
-        if (pr < wp) { wp = pr; worst = i; }
+        if (!sj) { sp = 9; sj = 1; }
+        if (worst < 0 || sp * wsj <= wsp * sj) { wsp = sp; wsj = sj; worst = i; }
       }
       if (worst >= 0) {
         c[worst].tier = g_prom_tier;
-        logf("new year: regional -- %08x down by promedio (%.3f, seasons %d-%d)", c[worst].club, wp, season - 2, season);
+        logf("new year: regional -- %08x down by promedio (%.3f, seasons %d-%d)", c[worst].club, (double)wsp / (double)wsj, season - 2, season);
       }
       /* and the last of the annual table not already down (2026: the promedio's last was the table's last too, so the
          table's penúltimo went down -- Wikipedia, "Tabla de descenso por promedio") */
@@ -2740,7 +2810,7 @@ static void regional_exchange(const uint16_t* closed, int nclosed, unsigned char
       c[pick].tier = g_rg[lo].tier; c[pick].to = lo;
     }
   }
-  rz_balance(c, n);   /* lab 22/11/2026: the zones of a set split again in even parts */
+  rz_balance(c, n, season);   /* lab 22/11/2026: the zones of a set split again in even parts */
   /* a fixed group over its size passes its newest arrivals to the group of its tier with fewest clubs */
   for (int g = 0; g < g_nrg; g++) {
     if (!g_rg[g].size) continue;
@@ -2749,8 +2819,16 @@ static void regional_exchange(const uint16_t* closed, int nclosed, unsigned char
       for (int i = n - 1; i >= 0 && mv < 0; i--) if (c[i].to == g && (c[i].g != g || c[i].fresh || (g_rg[g].flags & RGF_HOME))) mv = i;
       if (mv < 0) break;
       int best = -1, bestn = 1 << 30;
-      for (int h = 0; h < g_nrg; h++)
-        if (h != g && g_rg[h].tier == g_rg[g].tier && rg_same_pyramid(g, h)) { int k = rg_count(c, n, h); if (k < bestn) { bestn = k; best = h; } }
+      /* lab 09/12/2026 (CONMEBOL prueba 5): first the group most short of its own size. "Fewest clubs" alone sent Paraguay's B Metro
+         (17) overflow to a B Nacional group (3) that was full, and the B Metro stayed one short: groups of different sizes */
+      for (int h = 0, most = 0; h < g_nrg; h++)
+        if (h != g && g_rg[h].tier == g_rg[g].tier && g_rg[h].size && rg_same_pyramid(g, h)) {
+          int k = rg_count(c, n, h), d = (int)g_rg[h].size - k;
+          if (d > most || (d == most && d > 0 && k < bestn)) { most = d; bestn = k; best = h; }
+        }
+      if (best < 0)
+        for (int h = 0; h < g_nrg; h++)
+          if (h != g && g_rg[h].tier == g_rg[g].tier && rg_same_pyramid(g, h)) { int k = rg_count(c, n, h); if (k < bestn) { bestn = k; best = h; } }
       if (best < 0) break;
       c[mv].to = best;
     }
@@ -2776,19 +2854,26 @@ static void regional_exchange(const uint16_t* closed, int nclosed, unsigned char
       for (int i = 0; i < n; i++) if (c[i].g == g && c[i].to == g && !c[i].fresh) { unsigned char* rc = club(blk, c[i].club); if (rc) { slotof[g] = (uint8_t)lay_slot(rc); break; } }
     }
   }
+  g_rgl_nxmv = 0;
   for (int i = 0; i < n; i++)
     if (c[i].to >= 0 && (c[i].to != c[i].g || c[i].fresh)) {
       unsigned char* rc = club(blk, c[i].club);
       if (rc) lay_set_slot(rc, slotof[c[i].to]);
+      if (((g_rg[c[i].g].flags | g_rg[c[i].to].flags) & RGF_EXT) && g_rgl_nxmv < RGL_XMV) {   /* in or out of the LPF */
+        g_rgl_xmv_club[g_rgl_nxmv] = c[i].club; g_rgl_xmv_slot[g_rgl_nxmv] = slotof[c[i].to]; g_rgl_nxmv++;
+      }
       moved++;
       logf("new year: regional -- %08x: %u (place %d) -> %u", c[i].club, g_rg[c[i].g].reg, c[i].rank, g_rg[c[i].to].reg);
     }
   for (int g = 0; g < g_nrg; g++) {
     uint32_t lst[CAL_MAXCLUBS]; int m = 0;
     for (int i = 0; i < n && m < CAL_MAXCLUBS; i++) if (c[i].to == g) lst[m++] = c[i].club;
-    vec32_t va = { lst, lst + m, lst + CAL_MAXCLUBS };
-    ((setclubs_fn)(uintptr_t)(g_base + SETCLUBS_RVA))(g_rg[g].reg, &va, 1);
+    if (g_rg[g].flags & RGF_EXT) {            /* the league of the game's: its clubs before the pass (rg_ext_door) */
+      int k = cal_list(g_rg[g].reg, g_rgl_prev[g]);
+      g_rgl_nprev[g] = k > 0 ? k : 0;
+    }
     g_rgl_n[g] = m; memcpy(g_rgl_cl[g], lst, sizeof(uint32_t) * (size_t)m);
+    rg_set_list(g_rg[g].reg, lst, m, "new year");
   }
   for (int k = 0; k < g_nrk; k++) {   /* LAB-PAR-PARITY: the kept club leaves the leagues of no season it was listed in */
     if (!kept_club[k]) continue;
@@ -2814,7 +2899,7 @@ static void regional_exchange(const uint16_t* closed, int nclosed, unsigned char
     if (rc && r0) lay_set_slot(rc, (uint8_t)lay_slot(r0));
     logf("new year: regional -- %08x back in league %u (%d clubs)", cap_out[k], cap_dest[k], m);
   }
-  g_rgl_on = 1;
+  g_rgl_on = 1; g_rgl_pend = 1; g_rgl_quiet = 0;
   logf("new year: regional pyramid -- %d club(s), %d moved, %d league(s) written", n, moved, g_nrg);
   g_rgl_season = season;
   for (int g = 0; g < g_nrg; g++) rg_shape(g, season, "new year");
@@ -2848,9 +2933,53 @@ static void rg_reapply(uint16_t cid)
     for (int i = 0; same && i < m; i++) same = cpo_find(g_rgl_cl[g], g_rgl_n[g], now[i]) >= 0;
     if (same) return;
     uint32_t lst[CAL_MAXCLUBS]; memcpy(lst, g_rgl_cl[g], sizeof(uint32_t) * (size_t)g_rgl_n[g]);
-    vec32_t va = { lst, lst + g_rgl_n[g], lst + CAL_MAXCLUBS };
-    ((setclubs_fn)(uintptr_t)(g_base + SETCLUBS_RVA))(cid, &va, 1);
     logf("door(%u): the regional mover's list written again -- the league held %d club(s), the mover's %d", cid, m, g_rgl_n[g]);
+    rg_set_list(cid, lst, g_rgl_n[g], "door");
+    return;
+  }
+}
+/* lab 02/12/2026 (in-game log of test 10/11): the door of a league of the game's in the pyramid (the LPF), the step before its
+   enter_season -- see g_rgl_pend */
+static int rg_same_set(const uint32_t* a, int na, const uint32_t* b, int nb)
+{
+  if (na != nb || na <= 0) return 0;
+  for (int i = 0; i < na; i++) if (cpo_find(b, nb, a[i]) < 0) return 0;
+  return 1;
+}
+static void rg_ext_door(uint16_t cid)
+{
+  if (!g_rgl_on || !g_rgl_pend) return;
+  for (int g = 0; g < g_nrg; g++) {
+    if (g_rg[g].reg != cid || !(g_rg[g].flags & RGF_EXT)) continue;
+    uint32_t now[CAL_MAXCLUBS]; int m = cal_list(cid, now);
+    int wrote = 0;
+    if (!rg_same_set(now, m, g_rgl_cl[g], g_rgl_n[g])) {
+      if (!rg_same_set(now, m, g_rgl_prev[g], g_rgl_nprev[g])) {
+        logf("door(%u): a league of the game's holds %d club(s), neither the New Year pass's %d nor last season's %d -- left as it is",
+             cid, m, g_rgl_n[g], g_rgl_nprev[g]);
+        return;
+      }
+      uint32_t lst[CAL_MAXCLUBS]; memcpy(lst, g_rgl_cl[g], sizeof(uint32_t) * (size_t)g_rgl_n[g]);
+      vec32_t va = { lst, lst + g_rgl_n[g], lst + CAL_MAXCLUBS };
+      ((setclubs_fn)(uintptr_t)(g_base + SETCLUBS_RVA))(cid, &va, 1);
+      m = cal_list(cid, now); wrote = 1;
+    }
+    /* the slot bytes of the clubs that went in or out of it, as the pass wrote them */
+    void** ow = *(void***)(uintptr_t)(g_base + OWNER_RVA);
+    unsigned char* blk = ow ? (unsigned char*)ow[0x48 / 8] : 0;
+    clubrec_fn club = (clubrec_fn)(uintptr_t)(g_base + CLUBREC_RVA);
+    int fixed = 0;
+    for (int i = 0; blk && i < g_rgl_nxmv; i++) {
+      unsigned char* rc = club(blk, g_rgl_xmv_club[i]);
+      if (!rc || (int)lay_slot(rc) == (int)g_rgl_xmv_slot[i]) continue;
+      lay_set_slot(rc, g_rgl_xmv_slot[i]); fixed++;
+    }
+    if (wrote || fixed)
+      logf("door(%u): a league of the game's -- %s; %d of the %d club(s) moved in or out of it had their slot put back",
+           cid, wrote ? "the game's season end had put last season's clubs back, the New Year pass's list written again"
+                      : "the New Year pass's list in place", fixed, g_rgl_nxmv);
+    else if (!g_rgl_quiet) logf("door(%u): a league of the game's holds the New Year pass's %d club(s), the slots as written", cid, m);
+    g_rgl_quiet = !(wrote || fixed);   /* the same answer is said once a pass */
     return;
   }
 }
@@ -2907,7 +3036,319 @@ __declspec(dllexport) int fl26_join_rzones(const uint32_t* v, int n)
   logf("regional pyramid: %d set(s) of zones kept even (%d zones)", g_nrzset, g_nrz);
   return g_nrzset;
 }
-static void rz_balance(rcl_t* c, int n)
+/* lab 03/12/2026 (the user, item 5: "zonas de 4 a 6" -- the Regional's zones of 2 and 3 clubs):
+     jline fl26_join_rzfit <from season> <min> <max> <n> <first zone of a set x n>
+   from the New Year into season <from> on, each set of fl26_join_rzones that begins with one of those zones (a region of
+   the Regional) is split in K zones of <min>-<max> clubs, as even as possible: K = ceil(N / max), fewer when a zone
+   would have under <min> (N / min, at least 1), the first K of the set. Its clubs in the order of the zones they played
+   in (an arrival: the zone the pass gave it) fill the K zones in turn, so no two cross; the zones with one club more
+   are the ones that move the fewest clubs off their run (the zones played in grouped in K consecutive runs: a zone
+   merges into its neighbour by number). A zone's clubs split between two: its stayers, the best placed first, keep the
+   run's zone; the arrivals and the worst placed go next door. The set's other zones are left with no clubs that
+   season: refused at the door (rzf_empty), asleep for fl26swiss's lists (fl26_join_asleep) [adaptação: the real zones
+   are drawn by distance]. The test: test_rzgeo fit */
+#define RZF_MAX 16
+static uint16_t g_rzf_host[RZF_MAX]; static int g_nrzf = 0, g_rzf_from = 0, g_rzf_min = 4, g_rzf_max = 6;
+__declspec(dllexport) int fl26_join_rzfit(const uint32_t* v, int n)
+{
+  g_nrzf = 0;
+  if (!v || n < 5 || (int)v[3] != n - 4 || v[1] < 2 || v[2] < v[1] || v[2] > 40) {
+    logf("regional pyramid: rzfit -- bad line (%d values); the zones are kept even as before", n);
+    return 0;
+  }
+  g_rzf_from = (int)v[0]; g_rzf_min = (int)v[1]; g_rzf_max = (int)v[2];
+  for (int i = 4; i < n && g_nrzf < RZF_MAX; i++) g_rzf_host[g_nrzf++] = (uint16_t)v[i];
+  logf("regional pyramid: rzfit -- %d set(s) in zones of %d-%d clubs from the season %d", g_nrzf, g_rzf_min, g_rzf_max, g_rzf_from);
+  return g_nrzf;
+}
+/* the rzones set of zone reg when it is a fitted one (its first zone named by rzfit), else -1 */
+static int rzf_set_of(uint16_t reg)
+{
+  for (int k = 0; k < g_nrz; k++) {
+    if (g_rz_reg[k] != reg) continue;
+    int s = g_rz_set[k];
+    for (int q = 0; q < g_nrz; q++) {
+      if (g_rz_set[q] != s) continue;
+      for (int f = 0; f < g_nrzf; f++) if (g_rzf_host[f] == g_rz_reg[q]) return s;
+      return -1;
+    }
+  }
+  return -1;
+}
+static int rzf_empty(uint16_t cid)
+{
+  if (!g_nrzf || rzf_set_of(cid) < 0) return 0;
+  uint32_t l[CAL_MAXCLUBS];
+  return cal_list(cid, l) == 0;
+}
+static int rzf_ix(const int* gi, int z, int g) { for (int j = 0; j < z; j++) if (gi[j] == g) return j; return -1; }
+/* the clubs in order (ord[0..N)) filling K zones of want[] clubs: the zone of each; the cost, every club's distance in
+   zones from its run (run[]) */
+static int rzf_fill(const int* ord, int N, const int* run, const int* want, int K, int* zone)
+{
+  int a = 0, in = 0, cost = 0;
+  for (int k = 0; k < N; k++) {
+    while (a + 1 < K && in >= want[a]) { a++; in = 0; }
+    zone[k] = a; in++;
+    cost += a > run[k] ? a - run[k] : run[k] - a;
+  }
+  return cost;
+}
+static void rz_fit(rcl_t* c, int n, const int* gi, int z)
+{
+  static int org[RCL_MAX], arr[RCL_MAX], ord[RCL_MAX], run[RCL_MAX], zone[RCL_MAX], tmp[RCL_MAX];
+  int stay[64] = { 0 }, had[64] = { 0 }, N = 0;
+  for (int i = 0; i < n; i++) {
+    int t = rzf_ix(gi, z, c[i].to);
+    if (t < 0) continue;
+    int o = rzf_ix(gi, z, c[i].g);
+    arr[i] = o < 0 || c[i].fresh;
+    org[i] = arr[i] ? t : o;                                   /* a stayer: its zone; an arrival: the zone it was given */
+    if (!arr[i]) stay[o]++;
+    had[org[i]]++; ord[N++] = i;
+  }
+  if (N < 1) return;
+  int K = (N + g_rzf_max - 1) / g_rzf_max;
+  if (K * g_rzf_min > N) K = N / g_rzf_min;
+  if (K < 1) K = 1;
+  if (K > z) K = z;
+  /* the runs: the stayers' zones in order grouped in K consecutive runs; a zone with none, the run of the nearest */
+  int S[64], ns = 0, to_of[64];
+  for (int j = 0; j < z; j++) if (stay[j]) S[ns++] = j;
+  if (!ns) for (int j = 0; j < z; j++) S[ns++] = j;
+  for (int j = 0; j < z; j++) {
+    int best = 0;
+    for (int q = 1; q < ns; q++) { int dq = S[q] - j, db = S[best] - j; if ((dq < 0 ? -dq : dq) < (db < 0 ? -db : db)) best = q; }
+    to_of[j] = best * K / ns;
+  }
+  /* the clubs by their zone (stable): the new zones filled in that order, so no two cross */
+  for (int a = 1; a < N; a++) for (int b = a; b > 0 && org[ord[b]] < org[ord[b - 1]]; b--) { int t = ord[b]; ord[b] = ord[b - 1]; ord[b - 1] = t; }
+  for (int k = 0; k < N; k++) run[k] = to_of[org[ord[k]]];
+  /* the sizes: N / K each, the N % K with one more where the clubs move least (every choice tried, up to 16 zones) */
+  int want[64], bestw[64], bestc = -1, e = N % K, runs[64] = { 0 };
+  for (int k = 0; k < N; k++) runs[run[k]]++;
+  if (K <= 16) {
+    for (int mask = 0; mask < (1 << K); mask++) {
+      int bits = 0; for (int a = 0; a < K; a++) bits += (mask >> a) & 1;
+      if (bits != e) continue;
+      for (int a = 0; a < K; a++) want[a] = N / K + ((mask >> a) & 1);
+      int cost = rzf_fill(ord, N, run, want, K, tmp);
+      if (bestc < 0 || cost < bestc) { bestc = cost; memcpy(bestw, want, sizeof(int) * (size_t)K); }
+    }
+  } else {
+    for (int a = 0; a < K; a++) bestw[a] = N / K;
+    for (int x = 0; x < e; x++) { int b = -1; for (int a = 0; a < K; a++) if (bestw[a] == N / K && (b < 0 || runs[a] > runs[b])) b = a; bestw[b]++; }
+  }
+  rzf_fill(ord, N, run, bestw, K, zone);
+  /* within a zone's clubs sent to more than one new zone: the stayers (the best placed first) keep their run's zone,
+     the arrivals and the worst placed go to the neighbour */
+  int moved = 0;
+  for (int s0 = 0; s0 < N; ) {
+    int s1 = s0;
+    while (s1 < N && org[ord[s1]] == org[ord[s0]]) s1++;
+    int r = run[s0], cnt_r = 0;
+    for (int k = s0; k < s1; k++) cnt_r += zone[k] == r;
+    if (cnt_r && cnt_r < s1 - s0 && s1 - s0 <= 64) {
+      int pr[64], np = 0;                                       /* the group by keeping priority */
+      for (int k = s0; k < s1; k++) pr[np++] = ord[k];
+      for (int x = 1; x < np; x++)
+        for (int y = x; y > 0; y--) {
+          int u = pr[y], v = pr[y - 1];
+          int ub = arr[u] != arr[v] ? !arr[u] : c[u].rank < c[v].rank;
+          if (!ub) break;
+          pr[y] = v; pr[y - 1] = u;
+        }
+      int others[64], no = 0;
+      for (int k = s0; k < s1; k++) if (zone[k] != r) others[no++] = zone[k];
+      for (int x = 0; x < np; x++) { ord[s0 + x] = pr[x]; zone[s0 + x] = x < cnt_r ? r : others[x - cnt_r]; }
+    }
+    s0 = s1;
+  }
+  int cnt[64] = { 0 };
+  for (int k = 0; k < N; k++) { c[ord[k]].to = gi[zone[k]]; cnt[zone[k]]++; moved += zone[k] != run[k]; }
+  char before[200], mid[120], after[120]; int bo = 0, mo = 0, ao = 0;
+  for (int j = 0; j < z && bo < 180; j++) bo += snprintf(before + bo, sizeof before - (size_t)bo, "%d ", had[j]);
+  for (int a = 0; a < K && mo < 100; a++) mo += snprintf(mid + mo, sizeof mid - (size_t)mo, "%d ", runs[a]);
+  for (int a = 0; a < K && ao < 100; a++) ao += snprintf(after + ao, sizeof after - (size_t)ao, "%d ", cnt[a]);
+  logf("new year: regional -- zones of %u.. fitted (%d-%d): %d club(s) in %d zone(s) of %d (%s-> %s-> %s), %d moved off "
+       "their run; zones %d-%d with no clubs this season", g_rg[gi[0]].reg, g_rzf_min, g_rzf_max, N, K, z, before, mid, after,
+       moved, K + 1, z);
+}
+/* lab 02/12/2026 (in-game log of test 12: the Federal A's zones 7/12/10/7 after the New Year 2027, its arrivals all in the zone of
+   their region): a set of zones evened out by distance --
+     jline fl26_join_rzgeo <nz> <zone regs x nz> <nh> (<home> <distance x nz>)[nh] <nc> (<team id> <distance x nz>)[nc]
+                           [the next set ...]
+   a club's level of distance to each zone (0 the zone of its area, 1 a neighbour, 2 far, 3 very far): its own row (a
+   team id), else its home's (fl26_join_regional's homes), else home 0's. The set is one of fl26_join_rzones' too. Its
+   clubs are split so that no zone has two more than another, at the least cost: each club 0, 10, 25, 60 (+35 a level
+   more) by its level in its zone, + 10 for a club of the set sent to another zone than its own (of two, the worse
+   placed): an arrival goes before a club of the set to a zone as near, a club of the set to a neighbour before an
+   arrival far away. in-game log of test 12 replayed: with a club of the set moved only to a zone nearer to it, or a cost even
+   by the step, a club of the Chaco went to Zona 4 (Patagonia) rather than Cipolletti one zone along */
+#define RZG_MAX 4
+#define RZG_Z 8
+#define RZG_HOMES 160
+#define RZG_CLUBS 256
+static int g_nrzg = 0, g_rzg_nz[RZG_MAX], g_rzg_nh[RZG_MAX], g_rzg_nc[RZG_MAX];
+static uint16_t g_rzg_zone[RZG_MAX][RZG_Z], g_rzg_home[RZG_MAX][RZG_HOMES];
+static uint32_t g_rzg_club[RZG_MAX][RZG_CLUBS];
+static uint8_t g_rzg_hd[RZG_MAX][RZG_HOMES][RZG_Z], g_rzg_cd[RZG_MAX][RZG_CLUBS][RZG_Z];
+__declspec(dllexport) int fl26_join_rzgeo(const uint32_t* v, int n)
+{
+  g_nrzg = 0;
+  int p = 0;
+  while (v && p < n && g_nrzg < RZG_MAX) {
+    int k = g_nrzg, nz = (int)v[p];
+    if (nz < 2 || nz > RZG_Z || p + 1 + nz + 1 > n) { logf("regional pyramid: rzgeo -- bad line at value %d", p); break; }
+    p++;
+    for (int j = 0; j < nz; j++) g_rzg_zone[k][j] = (uint16_t)v[p++];
+    int ok = 1;
+    g_rzg_nh[k] = g_rzg_nc[k] = 0;
+    for (int part = 0; part < 2 && ok; part++) {
+      int m = p < n ? (int)v[p++] : -1;
+      if (m < 0 || p + m * (1 + nz) > n) { ok = 0; break; }
+      for (int r = 0; r < m; r++, p += 1 + nz) {
+        uint8_t* d;
+        if (part == 0) { if (g_rzg_nh[k] >= RZG_HOMES) continue; g_rzg_home[k][g_rzg_nh[k]] = (uint16_t)v[p]; d = g_rzg_hd[k][g_rzg_nh[k]++]; }
+        else { if (g_rzg_nc[k] >= RZG_CLUBS) continue; g_rzg_club[k][g_rzg_nc[k]] = v[p] << 14; d = g_rzg_cd[k][g_rzg_nc[k]++]; }
+        for (int j = 0; j < nz; j++) d[j] = (uint8_t)(v[p + 1 + j] > 9 ? 9 : v[p + 1 + j]);
+      }
+    }
+    if (!ok) { logf("regional pyramid: rzgeo -- set %d (zones of %u..): bad rows, the set is not used", k, g_rzg_zone[k][0]); break; }
+    g_rzg_nz[k] = nz;
+    g_nrzg++;
+  }
+  for (int k = 0; k < g_nrzg; k++)
+    logf("regional pyramid: rzgeo -- zones of %u.. (%d) evened out by distance: %d home(s), %d club(s) with a row of their own",
+         g_rzg_zone[k][0], g_rzg_nz[k], g_rzg_nh[k], g_rzg_nc[k]);
+  return g_nrzg;
+}
+static int rzg_level(int d) { return d <= 0 ? 0 : d == 1 ? 10 : d == 2 ? 25 : 60 + 35 * (d - 3); }
+/* the distance of a club to column j of rzgeo set k */
+static int rzg_dist(int k, uint32_t club, int j)
+{
+  for (int q = 0; q < g_rzg_nc[k]; q++) if ((g_rzg_club[k][q] >> 14) == (club >> 14)) return g_rzg_cd[k][q][j];
+  uint16_t h = rh_home(club);
+  int def = -1;
+  for (int q = 0; q < g_rzg_nh[k]; q++) {
+    if (h && g_rzg_home[k][q] == h) return g_rzg_hd[k][q][j];
+    if (g_rzg_home[k][q] == 0) def = q;
+  }
+  return def >= 0 ? g_rzg_hd[k][def][j] : 0;
+}
+/* the zones gi[0..z) evened out by distance (rzgeo set k): the least-cost split, among the ones with even sizes */
+#define RZG_N 128
+static int rzg_cost[RZG_N][RZG_Z];
+static int rzg_edge(const int* at, int m, int a, int b, int* who)
+{
+  int best = 1 << 30; *who = -1;
+  for (int i = 0; i < m; i++)
+    if (at[i] == a && rzg_cost[i][b] - rzg_cost[i][a] <= best) { best = rzg_cost[i][b] - rzg_cost[i][a]; *who = i; }
+  return best;
+}
+/* Bellman-Ford over the zones (an edge a->b: the cheapest club of a sent to b). With src: from every zone of src (1),
+   the shortest ways; without: a negative cycle, if any (returns a zone on it, else -1) */
+static int rzg_bf(const int* at, int m, int z, const int* src, int* dist, int* pre, int* via)
+{
+  for (int a = 0; a < z; a++) { dist[a] = src ? (src[a] ? 0 : 1 << 29) : 0; pre[a] = -1; via[a] = -1; }
+  int last = -1;
+  for (int it = 0; it < z; it++) {
+    last = -1;
+    for (int a = 0; a < z; a++) {
+      if (dist[a] >= 1 << 29) continue;
+      for (int b = 0; b < z; b++) {
+        if (a == b) continue;
+        int who, w = rzg_edge(at, m, a, b, &who);
+        if (who < 0 || w >= 1 << 29) continue;
+        if (dist[a] + w < dist[b]) { dist[b] = dist[a] + w; pre[b] = a; via[b] = who; last = b; }
+      }
+    }
+    if (last < 0) return -1;
+  }
+  return last;   /* still relaxing after z rounds: a negative cycle reaches it */
+}
+static int rzg_solve(int* at, int m, int z, const int* want)
+{
+  int dist[RZG_Z], pre[RZG_Z], via[RZG_Z], cnt[RZG_Z];
+  for (int guard = 0; guard < 4 * RZG_N; guard++) {
+    int x = rzg_bf(at, m, z, 0, dist, pre, via);
+    if (x >= 0) {                                        /* a cheaper split of the same sizes: go round the cycle */
+      for (int k = 0; k < z; k++) x = pre[x];
+      int start = x, mv[RZG_Z], to[RZG_Z], nm = 0;
+      do { mv[nm] = via[x]; to[nm] = x; nm++; x = pre[x]; } while (x != start && nm < z);
+      for (int k = 0; k < nm; k++) at[mv[k]] = to[k];
+      continue;
+    }
+    for (int a = 0; a < z; a++) cnt[a] = 0;
+    for (int i = 0; i < m; i++) cnt[at[i]]++;
+    int src[RZG_Z], any = 0;
+    for (int a = 0; a < z; a++) { src[a] = cnt[a] > want[a]; any |= src[a]; }
+    if (!any) return 1;
+    rzg_bf(at, m, z, src, dist, pre, via);
+    int b = -1;
+    for (int a = 0; a < z; a++) if (cnt[a] < want[a] && dist[a] < 1 << 29 && (b < 0 || dist[a] < dist[b])) b = a;
+    if (b < 0) return 0;
+    int mv[RZG_Z], to[RZG_Z], nm = 0;
+    for (int y = b; pre[y] >= 0 && nm < z; y = pre[y]) { mv[nm] = via[y]; to[nm] = y; nm++; }
+    for (int k = 0; k < nm; k++) at[mv[k]] = to[k];
+  }
+  return 0;
+}
+static int rz_geo(rcl_t* c, int n, const int* gi, int z, int k)
+{
+  int col[RZG_Z];                                        /* each zone's column in the rzgeo set */
+  for (int j = 0; j < z; j++) {
+    col[j] = -1;
+    for (int q = 0; q < g_rzg_nz[k]; q++) if (g_rzg_zone[k][q] == g_rg[gi[j]].reg) col[j] = q;
+    if (col[j] < 0) { logf("new year: regional -- zones of %u..: zone %u has no column in rzgeo; evened out without distances", g_rg[gi[0]].reg, g_rg[gi[j]].reg); return 0; }
+  }
+  int idx[RZG_N], at[RZG_N], best[RZG_N], m = 0, d[RZG_N][RZG_Z], own[RZG_N];
+  for (int i = 0; i < n; i++) {
+    int zj = -1; for (int j = 0; j < z; j++) if (c[i].to == gi[j]) zj = j;
+    if (zj < 0) continue;
+    if (m >= RZG_N) { logf("new year: regional -- zones of %u..: over %d clubs; evened out without distances", g_rg[gi[0]].reg, RZG_N); return 0; }
+    idx[m] = i; at[m] = zj; own[m] = -1;
+    for (int j = 0; j < z; j++) { d[m][j] = rzg_dist(k, c[i].club, col[j]); if (c[i].g == gi[j] && !c[i].fresh) own[m] = j; }
+    for (int j = 0; j < z; j++) {
+      int cost = rzg_level(d[m][j]) + (own[m] >= 0 && j != own[m] ? 10 : 0);
+      cost *= 16384;     /* the costs go by 5: the tie-breaks of 128 clubs (255 at most each) never outweigh one */
+      if (own[m] >= 0 && j != own[m]) cost += 255 - (c[i].rank > 255 ? 255 : c[i].rank);   /* its worst placed first */
+      rzg_cost[m][j] = cost;
+    }
+    m++;
+  }
+  int cnt0[RZG_Z] = { 0 };
+  for (int q = 0; q < m; q++) cnt0[at[q]]++;
+  int base = m / z, extra = m % z, bestc = -1, want[RZG_Z], bestw[RZG_Z];
+  for (int mask = 0; mask < (1 << z); mask++) {          /* which zones have the one club more */
+    int bits = 0; for (int j = 0; j < z; j++) bits += (mask >> j) & 1;
+    if (bits != extra) continue;
+    for (int j = 0; j < z; j++) want[j] = base + ((mask >> j) & 1);
+    int tr[RZG_N]; memcpy(tr, at, sizeof(int) * (size_t)m);
+    if (!rzg_solve(tr, m, z, want)) continue;
+    int cost = 0; for (int q = 0; q < m; q++) cost += rzg_cost[q][tr[q]];
+    if (bestc < 0 || cost < bestc) { bestc = cost; memcpy(best, tr, sizeof(int) * (size_t)m); memcpy(bestw, want, sizeof want); }
+  }
+  if (bestc < 0) { logf("new year: regional -- zones of %u..: no even split by distance; evened out without them", g_rg[gi[0]].reg); return 0; }
+  int moved = 0;
+  char before[120], after[120]; int bo = 0, ao = 0;
+  for (int j = 0; j < z; j++) {
+    bo += snprintf(before + bo, sizeof before - (size_t)bo, "%d ", cnt0[j]);
+    ao += snprintf(after + ao, sizeof after - (size_t)ao, "%d ", bestw[j]);
+  }
+  for (int q = 0; q < m; q++) {
+    if (best[q] == at[q]) continue;
+    int i = idx[q];
+    logf("new year: regional -- %08x to zone %u (distance %d), not %u (distance %d)%s", c[i].club, g_rg[gi[best[q]]].reg,
+         d[q][best[q]], g_rg[gi[at[q]]].reg, d[q][at[q]], own[q] < 0 ? "" : own[q] == at[q] ? ": it played there" : "");
+    c[i].to = gi[best[q]]; moved++;
+  }
+  int sum = 0; for (int q = 0; q < m; q++) sum += d[q][best[q]];
+  logf("new year: regional -- zones of %u.. evened out by distance: %d club(s), %d moved (%s-> %s), distances %d in all",
+       g_rg[gi[0]].reg, m, moved, before, after, sum);
+  return 1;
+}
+static void rz_balance(rcl_t* c, int n, int season)
 {
   for (int s = 0; s < g_nrzset; s++) {
     int gi[64], z = 0;
@@ -2916,6 +3357,15 @@ static void rz_balance(rcl_t* c, int n)
       for (int g = 0; g < g_nrg; g++) if (g_rg[g].reg == g_rz_reg[k]) { gi[z++] = g; break; }
     }
     if (z < 2) continue;
+    if (g_nrzf && season > 0 && season + 1 >= g_rzf_from && rzf_set_of(g_rg[gi[0]].reg) == s) { rz_fit(c, n, gi, z); continue; }
+    int geo = -1;                                        /* lab 02/12/2026: a set evened out by distance (rzgeo) */
+    for (int k = 0; k < g_nrzg && geo < 0; k++) {
+      if (g_rzg_nz[k] != z) continue;
+      int all = 1;
+      for (int j = 0; j < z && all; j++) { int in = 0; for (int q = 0; q < z; q++) in |= g_rzg_zone[k][q] == g_rg[gi[j]].reg; all = in; }
+      if (all) geo = k;
+    }
+    if (geo >= 0 && z <= RZG_Z && rz_geo(c, n, gi, z, geo)) continue;
     int total = 0, cnt[64];
     for (int j = 0; j < z; j++) { cnt[j] = rg_count(c, n, gi[j]); total += cnt[j]; }
     int moved = 0;
@@ -3055,9 +3505,12 @@ static void cal_cup_give(int i)
 #else
 static void cal_exchange(const uint16_t* closed, int nclosed) { (void)closed; (void)nclosed; }
 static void rg_reapply(uint16_t cid) { (void)cid; }
+static void rg_ext_door(uint16_t cid) { (void)cid; }
+static void rg_pass_new(void) { }
 static int rg_all_pool(uint16_t cid) { (void)cid; return 0; }
 static int rlate_door(uint16_t cid) { (void)cid; return 0; }
 static int rsleep_is(uint16_t cid) { (void)cid; return 0; }
+static int rzf_empty(uint16_t cid) { (void)cid; return 0; }
 static void regional_exchange(const uint16_t* c, int n, unsigned char* b, uint32_t m) { (void)c; (void)n; (void)b; (void)m; }
 static int g_nrg = 0; static const uint16_t* g_rg_all = 0; static int g_rg_nall = 0;
 static void cal_cup_give(int i) { (void)i; }
@@ -3068,7 +3521,7 @@ static int rg_active(void) { return 0; }
 #endif
 /* lab 21/11/2026: is this league asleep (its placeholder clubs only, rsleep)? fl26swiss hides it from the competition
    list while it is -- the Interior of Argentina is 2027's, not 2026's */
-__declspec(dllexport) int fl26_join_asleep(uint32_t id) { return id <= 0xffff ? rsleep_is((uint16_t)id) : 0; }
+__declspec(dllexport) int fl26_join_asleep(uint32_t id) { return id <= 0xffff ? rsleep_is((uint16_t)id) || rzf_empty((uint16_t)id) : 0; }
 
 /* B333: v: n pairs {calendar cup, the league it takes clubs from}, for cups fl26_join_builder_extra
    already named. Returns the number matched. */
@@ -3671,6 +4124,7 @@ vec16_t* teardown_pre(uint64_t ctx, vec16_t* in)
   { int ny = 0; for (int j = 0; j < n; j++) if (in->b[j] == 8) { ny = 1; break; }
     timeline_check("teardown", ny);
     if (ny) watch_log("new year teardown", in, 1); }
+  rg_pass_new();   /* a new pass: the last New Year's lists are no longer this one's (the exchange below sets it again) */
   if (euro) memset(g_door_yes, 0, sizeof g_door_yes);   /* a new season: nobody let in yet */
   if (euro) { g_cal_midseason = 1; memset(g_cal_shut, 0, sizeof g_cal_shut); g_reg_logged = 0; g_why_lines = 0;
               memset(g_cpair_done, 0, sizeof g_cpair_done); }

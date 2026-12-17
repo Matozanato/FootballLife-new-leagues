@@ -4,6 +4,8 @@ every 11 days January to December).
   30 rounds   the 29 of the game's round robin + one more meeting of each "clásico o emparejamiento" pair (home and
               away over the year: "la revancha de cada clásico/interzonal"); the extra meeting is a tcup round of 15
               fixed pairs on its own day, counted in the table (izone) [adaptação: it is the Clausura's 15th round]
+              [lab 02/12/2026: replaced by L27 below, 30 league matchdays from the first season, the clasicos' rematch
+              is the 15th of the Clausura, on 31/10 -- no cup]
   dates       Apertura: the game's rounds 1-15 on 15 Saturdays, 24/01 to 02/05; Clausura: rounds 16-29 on 14 Saturdays,
               25/07 to 24/10, the clásicos on 31/10 [a confirmar: the AFA's fixture is not out]
   tables      the annual one is the game's; Apertura / Clausura are counted by fl26swiss (lhalf: the Clausura from zero)
@@ -24,7 +26,21 @@ PAIRS = [("Boca Juniors", "River Plate"), ("Independiente", "Racing Club"), ("Hu
          ("Argentinos Juniors", "Platense"), ("Tigre", "Vélez Sarsfield"), ("Estudiantes (RC)", "Instituto"),
          ("Atlético Tucumán", "Central Córdoba (SdE)"), ("Sarmiento (J)", "Unión"), ("Barracas Central", "Deportivo Riestra"),
          ("Aldosivi", "Defensa y Justicia")]
-BRACKET = [(1, 16), (8, 9), (4, 13), (5, 12), (2, 15), (7, 10), (3, 14), (6, 11)]
+# The 30-matchday format (fl26swiss "l27", tools/native/fl26l27.h), from the first season: one round robin of 29 rounds,
+# Apertura matchdays 1-15 and Clausura 16-30; the clasico pairs are a round of their own, drawn onto an Apertura date,
+# and their rematch is the same Clausura date with home and away swapped (so the second meeting is a league matchday,
+# not a cup). The draw of the pairs' order and sides is new every season and promoted clubs inherit a relegated club's rival.
+# L27 is PAIRS in the order and with the sides of the world tested in game. The order only decides which fixture a given
+# draw gives, not whether it is sound.
+L27 = [("Defensa y Justicia", "Aldosivi"), ("Central Córdoba (SdE)", "Atlético Tucumán"),
+       ("Deportivo Riestra", "Barracas Central"), ("San Lorenzo", "Huracán"),
+       ("Estudiantes (LP)", "Gimnasia y Esgrima (LP)"), ("Unión", "Sarmiento (J)"), ("Newell's Old Boys", "Rosario Central"),
+       ("Instituto", "Estudiantes (RC)"), ("Vélez Sarsfield", "Tigre"), ("Talleres (C)", "Belgrano"),
+       ("Platense", "Argentinos Juniors"), ("Independiente", "Racing Club"), ("Lanús", "Banfield"),
+       ("Boca Juniors", "River Plate"), ("Gimnasia y Esgrima (M)", "Independiente Rivadavia")]
+assert sorted(map(sorted, L27)) == sorted(map(sorted, PAIRS))
+DATES_27 = APERTURA + CLAUSURA + [CLASICOS_DAY]     # 15 + 15 Saturdays: the clasicos' day is the Clausura's 15th
+BRACKET =[(1, 16), (8, 9), (4, 13), (5, 12), (2, 15), (7, 10), (3, 14), (6, 11)]
 
 
 HA, HC = 11, 12      # the LPF's Apertura and Clausura halves in the world of all the countries (Uruguay 1-2, Paraguay 3-4, Venezuela 5-6, Colombia 7-8, Peru 9-10)
@@ -38,7 +54,7 @@ def playoffs(code, name, half, days, fill):
     ties += [(1, ("w", k, None), ("w", k + 1, None)) for k in range(0, 8, 2)]          # 8-11
     ties += [(2, ("w", 8, None), ("w", 9, None)), (2, ("w", 10, None), ("w", 11, None))]   # 12-13
     ties += [(3, ("w", 12, None), ("w", 13, None))]                                    # 14
-    return dict(code=code, name=name, host="LPF", et=False, pens=True, tier=1, fill=fill, flags=2,
+    return dict(code=code, name=name, host="LPF", logo="LPF PlayOffs.png", et=False, pens=True, tier=1, fill=fill, flags=2,
                 rounds=[(1, 0, d, None) for d in days], names=["Oitavas de final", "Quartas de final", "Semifinais", "Final"],
                 ties=ties, rtie=[])
 
