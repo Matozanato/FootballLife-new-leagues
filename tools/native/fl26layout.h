@@ -30,6 +30,9 @@
 
 #include <stdint.h>
 
+#define LAY_MATCH_LIMIT 1200000u
+#define LAY_SLOT_LIMIT 6400u
+
 static int lay_bad = 0;   /* how many sites fell back to the 0.3.0 value */
 
 static uint32_t lay_read(uint32_t rva, const char* op, int oplen, uint32_t fallback)
@@ -101,18 +104,21 @@ static void lay_day_set(unsigned char* day, int i, uint32_t v)
 static int lay_slot_bits(void)
 {
   const unsigned char* p = (const unsigned char*)(uintptr_t)(g_base + 0xb08f6b);
-  return p[0] == 0xe9 ? 9 : p[9] == 0xff ? 8 : 7;
+  if (p[0] != 0xe9) return p[9] == 0xff ? 8 : 7;
+  uintptr_t target = (uintptr_t)p + 5 + *(const int32_t*)(p + 1);
+  if (target == 0x163c00030ull && *(const uint32_t*)(target + 13) == 0x1fffu) return 13;
+  return 9;
 }
 static uint32_t lay_slot(const unsigned char* t)
 {
   int b = lay_slot_bits();
-  if (b == 9) return (t[0x41c] | (uint32_t)t[0x41b] << 8) & 0x1ff;
+  if (b >= 9) return (t[0x41c] | (uint32_t)t[0x41b] << 8) & ((1u << b) - 1);
   return t[0x41c] & (b == 8 ? 0xffu : 0x7fu);
 }
 static void lay_set_slot(unsigned char* t, uint32_t slot)
 {
   int b = lay_slot_bits();
-  if (b == 9) { t[0x41c] = (unsigned char)slot; t[0x41b] = (unsigned char)(slot >> 8); }
+  if (b >= 9) { t[0x41c] = (unsigned char)slot; t[0x41b] = (unsigned char)(slot >> 8); }
   else if (b == 8) t[0x41c] = (unsigned char)slot;
   else *(uint32_t*)(t + 0x41c) = (*(uint32_t*)(t + 0x41c) & 0xffffff80u) | slot;
 }

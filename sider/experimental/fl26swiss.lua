@@ -104,8 +104,107 @@ function m.display_frame(ctx)
   if cq_frames % 120 == 0 then drain(nil) end
 end
 
+local u15 = {page=0, names={}, groups={}, labels={}, view=nil}
+local cup_info = {page=0, view=nil, pages=nil, buf=nil, text=""}
+local function init_u15(ctx,h)
+  local proc = ffi.C.GetProcAddress(h,"fl26_swiss_u15_view")
+  if proc == nil then return end
+  local root = ctx.sider_dir:gsub("[/\\]+$", "") .. "\\modules\\"
+  local f = io.open(root.."fl27u15.txt","r")
+  if not f then return end
+  local teams = {}
+  for line in f:lines() do
+    local id,name = line:match("^(%d+) (.+)")
+    if id then
+      teams[#teams+1] = tonumber(id)
+      u15.names[tonumber(id)] = name
+    end
+  end
+  f:close()
+  if #teams ~= 189 then return end
+  local order = "A B C D E F G H J K L M N O P Q R S T U W X Y Z AB AC AD AE AF AA I V"
+  local pos = 1
+  for name in order:gmatch("%S+") do
+    local n = (name=="AA" or name=="I" or name=="V") and 5 or 6
+    local group = {}
+    for i=1,n do group[i]=teams[pos]; pos=pos+1 end
+    u15.groups[name]=group
+  end
+  for i=1,32 do u15.labels[i]=i<=26 and string.char(64+i) or "A"..string.char(38+i) end
+  u15.view=ffi.cast("int (*)(int,int*,int)",proc)
+  u15.buf=ffi.new("int[33]")
+  log("Mundial Sub-15: 189 equipos, 32 grupos, 6 caminos | U")
+end
+
+local function festival_page()
+  local p=u15.page
+  local buf=u15.buf
+  local n=tonumber(u15.view(p-1,buf,33))
+  local lines={}
+  if p<=32 then
+    local label=u15.labels[p]
+    local seeds=u15.groups[label]
+    lines[1]="Mundial Sub-15   |   Grupo "..label.."   •   "..p.."/32   |   "..(n>0 and "Clasificación" or "Sorteo")
+    for i=1,#seeds do
+      local j=4*(i-1)
+      local id=n>0 and tonumber(buf[j]) or seeds[i]
+      local result=n>0 and string.format("    PJ %d    DG %+d    %d pts",tonumber(buf[j+1]),tonumber(buf[j+3]),tonumber(buf[j+2])) or ""
+      lines[#lines+1]=i..". "..(u15.names[id] or tostring(id))..result.."    → "..string.char(64+i)
+    end
+    if #seeds==5 then lines[#lines+1]="Un descanso por selección" end
+  else
+    local tier=p-32
+    local letter=string.char(64+tier)
+    lines[1]="Mundial Sub-15   |   Categoría "..letter.."   •   "..tier.."/6"
+    local step=n>0 and tonumber(buf[32]) or 0
+    local count=tier==6 and 29 or 32
+    if n==0 then
+      lines[2]="Se clasifican los equipos que terminen en la posición "..tier.." de cada grupo."
+      if tier==6 then lines[3]="Pase directo: sextos de T, G y F." end
+    else
+      local width=32
+      for i=1,step do width=width/2 end
+      local first=u15.slice*8
+      for j=first,first+7 do
+        local id=tonumber(buf[j])
+        local start=j-j%width
+        local endpos=start+width
+        if endpos>count then endpos=count end
+        if id~=0 then
+          local range=step==5 and tostring(j+1) or (start+1) .. "–" .. endpos
+          lines[#lines+1]=range.."   "..(u15.names[id] or tostring(id))..(step<5 and tonumber(buf[j%2==0 and j+1 or j-1])==0 and "   • Pase directo" or "")
+        end
+      end
+    end
+  end
+  lines[#lines+1]="←/→ Grupo   ↑/↓ Bloque   Inicio/Fin A/AF   C Categorías   U Volver"
+  return table.concat(lines,"\n")
+end
+local co_view, co_page, co_text = nil, 0, ""
+local function show_betplay(page)
+  co_page = page
+  if page == 0 then return end
+  local title = page <= 2 and "Liga II" or page <= 4 and "Torneo I" or page <= 6 and "Torneo II" or "Copa Colombia"
+  local group = string.char(65 + (page <= 6 and (page-1)%2 or page-7))
+  local buf = ffi.new("char[2048]")
+  local n = tonumber(co_view(page-1,buf,2048))
+  co_text = title .. " | Grupo " .. group .. "\n" .. (n > 0 and ffi.string(buf,n) or "Sin partidos registrados.\n")
+    .. "Izq/Der: grupo | B: volver"
+end
+
+local function show_cup(page)
+  cup_info.page=page
+  if page==0 then return end
+  local n=tonumber(cup_info.view(page-1,cup_info.buf,2048))
+  cup_info.text = "Fases de la competicion\n" .. (n>0 and ffi.string(cup_info.buf,n) or "Sin fases registradas.\n")
+    .. "Izq/Der: fase | F/B: volver"
+end
+
 function m.overlay_on(ctx)
-  local title = "CONCACAF Champions Cup"
+  if u15.page>0 then return festival_page() end
+  if cup_info.page>0 then return cup_info.text end
+  if co_page > 0 then return co_text end
+  local title = "CONCACAF Champions Cup | B: BetPlay | U: Mundial Sub-15"
   if not cq_participants then return title .. "\nF8: qualification diagnostics" end
   local n = tonumber(cq_participants(cq_page, cq_buf, 2048))
   if n <= 0 then return title .. "\nNo confirmed field for this edition.\nF8: qualification diagnostics" end
@@ -115,6 +214,45 @@ function m.overlay_on(ctx)
 end
 
 function m.key_down(ctx, vkey)
+  if u15.view and vkey==0x55 then
+    u15.page=u15.page==0 and 1 or 0
+    u15.slice=0
+    return
+  end
+  if u15.page>0 then
+    local p=u15.page
+    if vkey==0x43 then u15.page=p>32 and 1 or 33; u15.slice=0
+    elseif vkey==0x24 then u15.page=1
+    elseif vkey==0x23 then u15.page=32
+    elseif vkey==0x25 or vkey==0x27 then
+      local d=vkey==0x25 and -1 or 1
+      u15.page=p<=32 and 1+(p-1+d)%32 or 33+(p-33+d)%6
+    elseif vkey==0x26 or vkey==0x28 then
+      local d=vkey==0x26 and -1 or 1
+      if p<=32 then u15.page=1+(p-1+8*d)%32 else u15.slice=(u15.slice+d)%4 end
+    end
+    return
+  end
+  if cup_info.view and vkey==0x46 and u15.view then
+    local pages=tonumber(cup_info.pages())
+    if pages>0 then show_cup(cup_info.page==0 and 1 or 0) end
+    return
+  end
+  if cup_info.page>0 then
+    local pages=tonumber(cup_info.pages())
+    if vkey==0x42 or vkey==0x46 then show_cup(0); return end
+    if vkey==0x25 or vkey==0x27 then
+      local d=vkey==0x25 and -1 or 1
+      local p=cup_info.page
+      if pages>0 then show_cup(1+(p-1+d+pages-1)%pages) end
+    end
+    return
+  end
+  if co_view and vkey==0x42 then show_betplay(co_page==0 and 1 or 0); return end
+  if co_page>0 and (vkey==0x25 or vkey==0x27) then
+    show_betplay(1+(co_page-1+(vkey==0x25 and 9 or 1))%10)
+    return
+  end
   if cq_participants and (vkey == 0x25 or vkey == 0x27) then
     cq_page = (cq_page + (vkey == 0x25 and 2 or 1)) % 3
     return
@@ -169,6 +307,7 @@ end
 local confed = {}               -- read_world: the confed line, { flag, code } pairs
 local cwc32 = nil               -- read_world: the cwc32 line, { ko, every, first, ic, iccid } (fl26_swiss_cwc)
 local seasonsum = {}            -- read_world: the seasonsum lines, { total, half, half } (fl26_swiss_seasonsum)
+local classics = {}             -- read_world: the classic lines, { reg, team, team, ... } (fl26_swiss_classic)
 local gsplits = {}              -- read_world: the gsplit lines, { total, regular, top group, bottom group } (fl26_swiss_gsplits)
 local CUPDRAW = { all = 1 }     -- read_world: the cupdraw lines, a mode per cup and one for all (0 off, 1 seeded, 2 random, 3 byes)
 local DRAWMODE = { off = 0, seeded = 1, random = 2, byes = 3 }
@@ -187,6 +326,7 @@ local function read_world(ctx)
   confed = {}
   cwc32 = nil
   seasonsum = {}
+  classics = {}
   gsplits = {}
   CUPDRAW = { all = 1 }
   for line in f:lines() do
@@ -305,6 +445,8 @@ local function read_world(ctx)
       -- knockout (fl26_swiss_ccup_kolike). Passed below, after the options.
       if #gdays > 0 then c.gdays = gdays end
       c.adv = tonumber(body:match("%sadv=(%d+)") or "")
+      c.thirds = tonumber(body:match("%sthirds=(%d+)") or "")
+      c.legs = tonumber(body:match("%slegs=(%d+)") or "")
       c.kolike = tonumber(body:match("%skolike=(%d+)") or "")
       -- src=<ko1>,<ko2>: a final of two cups (0.2.5): its field is the two champions, or none when
       -- they are the same club (the title is theirs and the match is not played)
@@ -365,6 +507,14 @@ local function read_world(ctx)
       end
       if #e > 1 then seasonsum[#seasonsum + 1] = e end
     end
+    -- classic <reg> <team> <team> ...: the clasico matchday's derby pairs, by team id
+    -- (opt-in: a regulation with no classic line plays its plain round robin)
+    local cr, crest = line:match("^%s*classic%s+(%d+)(.*)$")
+    if cr then
+      local e = { tonumber(cr) }
+      for v in crest:gmatch("%d+") do e[#e + 1] = tonumber(v) end
+      if #e >= 3 and (#e - 1) % 2 == 0 then classics[#classics + 1] = e end
+    end
     local ur, up, uc, ua = line:match("^%s*uefa%s+(%d+)%s+(%d+)%s+(%d+)%s+(%d+)")
     if ur then uefa[#uefa + 1] = { tonumber(ur), tonumber(up), tonumber(uc), tonumber(ua) } end
     -- gsplit <total> regular=<id> groups=<top>,<bottom>: a split season of the game's own that a
@@ -404,6 +554,35 @@ end
 
 -- `rcal <reg> <first> <last> <break from> <break to> <days> <also> [eu]` lines of the world file
 -- (tools/realcal.py, 0.2.0): a league's real calendar, eight numbers each, eu 0 when left out
+-- lab (12/11/2026, nissindiaz): `kcup reg=<R> top=<reg> low=<reg>,... size=<n> sf2=<day> fill=<f0..f7> days=<d0..d7>`
+-- (fl26_swiss_kcup): reg, top, size, sf2, number of lows, lows, eight fill days, eight days
+local function world_kcup(ctx)
+  local sep = string.char(92)
+  local path = ctx.sider_dir:gsub("[/" .. sep .. "]+$", "") .. sep .. "modules" .. sep .. "fl26world.txt"
+  local f = io.open(path, "r")
+  if not f then return nil end
+  local out
+  for line in f:lines() do
+    local rest = line:match("^%s*kcup%s+(.*)$")
+    if rest then
+      local function nums(key)
+        local t = {}
+        for x in ((" " .. rest):match("%s" .. key .. "=([%d,]+)") or ""):gmatch("%d+") do t[#t + 1] = tonumber(x) end
+        return t
+      end
+      local low, fill, days = nums("low"), nums("fill"), nums("days")
+      if #fill == 8 and #days == 8 then
+        out = { nums("reg")[1] or 0, nums("top")[1] or 0, nums("size")[1] or 32, nums("sf2")[1] or 0, #low }
+        for _, x in ipairs(low) do out[#out + 1] = x end
+        for _, x in ipairs(fill) do out[#out + 1] = x end
+        for _, x in ipairs(days) do out[#out + 1] = x end
+      end
+    end
+  end
+  f:close()
+  return out
+end
+
 local function world_rcal(ctx)
   local sep = string.char(92)
   local path = ctx.sider_dir:gsub("[/" .. sep .. "]+$", "") .. sep .. "modules" .. sep .. "fl26world.txt"
@@ -651,6 +830,57 @@ local function load_dll(path)
   return ffi.C.LoadLibraryA(path)
 end
 
+-- lab (17/11/2026): `lpname <reg> <name>` (fl26_swiss_lphase_name)
+local function world_lpname(ctx)
+  local sep = string.char(92)
+  local path = ctx.sider_dir:gsub("[/" .. sep .. "]+$", "") .. sep .. "modules" .. sep .. "fl26world.txt"
+  local f = io.open(path, "r")
+  if not f then return nil end
+  local out = {}
+  for line in f:lines() do
+    local r, nm = line:match("^%s*lpname%s+(%d+)%s+(.-)%s*$")
+    if r and nm ~= "" then out[#out + 1] = { tonumber(r), nm } end
+  end
+  f:close()
+  return #out > 0 and out or nil
+end
+
+-- lab (17/11/2026): `lphase <host reg> <phase reg> <text>` (fl26_swiss_lphase): text 2 a knockout item, 3 a group
+-- (pages of the league's table, L1/R1), 4 a set of leagues behind one item (named by `lpname <0x8000 + host>`)
+-- lab (21/11/2026): `sline <export> <numbers>` -> fl26swiss.dll's export int f(const uint32_t*, int), one call a line
+-- (the knockouts on one regulation: fl26_swiss_tcup, fl26_swiss_rcup, fl26_swiss_icup, fl26_swiss_reserve ...)
+local function world_slines(ctx)
+  local sep = string.char(92)
+  local path = ctx.sider_dir:gsub("[/" .. sep .. "]+$", "") .. sep .. "modules" .. sep .. "fl26world.txt"
+  local f = io.open(path, "r")
+  if not f then return {} end
+  local out = {}
+  for line in f:lines() do
+    local name, rest = line:match("^%s*[sx]line%s+([%w_]+)%s*(.*)$")
+    if name then
+      local v = {}
+      for x in rest:gmatch("%d+") do v[#v + 1] = tonumber(x) end
+      out[#out + 1] = { name, v }
+    end
+  end
+  f:close()
+  return out
+end
+
+local function world_lphase(ctx)
+  local sep = string.char(92)
+  local path = ctx.sider_dir:gsub("[/" .. sep .. "]+$", "") .. sep .. "modules" .. sep .. "fl26world.txt"
+  local f = io.open(path, "r")
+  if not f then return nil end
+  local out = {}
+  for line in f:lines() do
+    local h, r, t = line:match("^%s*lphase%s+(%d+)%s+(%d+)%s+(%d+)")
+    if h then out[#out + 1] = tonumber(h); out[#out + 1] = tonumber(r); out[#out + 1] = tonumber(t) end
+  end
+  f:close()
+  return #out > 0 and out or nil
+end
+
 function m.init(ctx)
   local world, splits, uefa, ccups, dlike, qrounds, lpres, cq, caribbean, central_probe, leagues_probe = read_world(ctx)
   local regional = central_probe or leagues_probe or caribbean
@@ -841,6 +1071,22 @@ function m.init(ctx)
           log(string.format("fl26swiss: world file -- %d whole season(s) of two tournaments, %d taken", #seasonsum, k))
         end
       end
+      if #classics > 0 then
+        local pc = ffi.C.GetProcAddress(h, "fl26_swiss_classic")
+        if pc == nil then
+          log("fl26swiss: this fl26swiss.dll plays no clasico matchday (fl26_swiss_classic); those leagues keep their plain round robin")
+        else
+          local pcf = ffi.cast("int (*)(uint32_t, const uint32_t*, int)", pc)
+          local taken = 0
+          for _, e in ipairs(classics) do
+            local np = (#e - 1) / 2
+            local buf = ffi.new("uint32_t[?]", 2 * np)
+            for i = 1, 2 * np do buf[i - 1] = e[i + 1] end
+            if tonumber(pcf(e[1], buf, np)) > 0 then taken = taken + 1 end
+          end
+          log(string.format("fl26swiss: world file -- clasico matchday on %d regulation(s), %d taken", #classics, taken))
+        end
+      end
       local function load_lpres()
         if not lpres or #lpres == 0 then return end
 
@@ -1009,10 +1255,12 @@ function m.init(ctx)
           -- the league play-off (0.2.5): its own group days, its advancers and the shipped cup
           -- whose calendar dates its knockout. The three setters name their cup by the knockout id,
           -- so they are called after fl26_swiss_ccup, like the options above.
-          local gd, gadv, gkl = {}, {}, {}
+          local gd, gadv, gkl, gthird, glegs = {}, {}, {}, {}, {}
           for _, c in ipairs(ccups) do
             if c.gdays then gd[#gd + 1] = c end
             if c.adv then gadv[#gadv + 1] = c end
+            if c.thirds then gthird[#gthird + 1] = c end
+            if c.legs then glegs[#glegs + 1] = c end
             if c.kolike then gkl[#gkl + 1] = c end
           end
           if #gd > 0 then
@@ -1040,6 +1288,28 @@ function m.init(ctx)
               for i, c in ipairs(gadv) do abuf[2 * i - 2], abuf[2 * i - 1] = c[2], c.adv end
               local m = tonumber(ffi.cast("fl26_swiss_access_t", pa)(abuf, #gadv))
               log(string.format("fl26swiss: world file -- %d cup(s) with one advancer a group, %d matched", #gadv, m))
+            end
+          end
+          if #gthird > 0 then
+            local pt = ffi.C.GetProcAddress(h, "fl26_swiss_ccup_thirds")
+            if pt == nil then
+              log("fl26swiss: this fl26swiss.dll has no best thirds (fl26_swiss_ccup_thirds); those cups send two a group")
+            else
+              local tbuf = ffi.new("uint16_t[?]", 2 * #gthird)
+              for i, c in ipairs(gthird) do tbuf[2 * i - 2], tbuf[2 * i - 1] = c[2], c.thirds end
+              local m = tonumber(ffi.cast("fl26_swiss_access_t", pt)(tbuf, #gthird))
+              log(string.format("fl26swiss: world file -- %d cup(s) with best thirds, %d matched", #gthird, m))
+            end
+          end
+          if #glegs > 0 then
+            local pl = ffi.C.GetProcAddress(h, "fl26_swiss_ccup_legs")
+            if pl == nil then
+              log("fl26swiss: this fl26swiss.dll has no single-leg groups (fl26_swiss_ccup_legs); those cups play home and away")
+            else
+              local lbuf = ffi.new("uint16_t[?]", 2 * #glegs)
+              for i, c in ipairs(glegs) do lbuf[2 * i - 2], lbuf[2 * i - 1] = c[2], c.legs end
+              local m = tonumber(ffi.cast("fl26_swiss_access_t", pl)(lbuf, #glegs))
+              log(string.format("fl26swiss: world file -- %d cup(s) with single-leg groups, %d matched", #glegs, m))
             end
           end
           if #gkl > 0 then
@@ -1465,6 +1735,54 @@ function m.init(ctx)
       elseif #july > 0 then
         log("fl26swiss: this fl26swiss.dll has no fl26_swiss_july -- July leagues start in August")
       end
+      do   -- the staged league cup on one regulation (kcup, nissindiaz): the Carabao Cup of the Master League
+        local kc = world_kcup(ctx)
+        if kc then
+          local pk = ffi.C.GetProcAddress(h, "fl26_swiss_kcup")
+          if pk == nil then
+            log("fl26swiss: this fl26swiss.dll has no one-regulation league cup (fl26_swiss_kcup); the kcup line is not played")
+          else
+            local b = ffi.new("uint16_t[?]", #kc)
+            for i, x in ipairs(kc) do b[i - 1] = x end
+            local ok = tonumber(ffi.cast("int(*)(const uint16_t*, int)", pk)(b, #kc))
+            log(string.format("fl26swiss: world file -- one-regulation league cup (reg %d) %s", kc[1], ok == 1 and "taken" or "refused"))
+          end
+        end
+      end
+      do   -- the zones of a competition, paged with L1/R1 on its table (lab, 17/11/2026; 0.4.0 port 20/11/2026)
+        local lp = world_lphase(ctx)
+        if lp then
+          local pl = ffi.C.GetProcAddress(h, "fl26_swiss_lphase")
+          if pl == nil then
+            log("fl26swiss: this fl26swiss.dll has no league phases in the menu (fl26_swiss_lphase); the lphase lines are not used")
+          else
+            local b = ffi.new("uint32_t[?]", #lp)
+            for i, x in ipairs(lp) do b[i - 1] = x end
+            local k = tonumber(ffi.cast("int(*)(const uint32_t*, int)", pl)(b, #lp))
+            log(string.format("fl26swiss: world file -- %d league phase(s) shown in their league's menu", k))
+            local names = world_lpname(ctx)
+            local pn = ffi.C.GetProcAddress(h, "fl26_swiss_lphase_name")
+            if names and pn ~= nil then
+              local fn = ffi.cast("int(*)(uint32_t, const char*)", pn)
+              local c = 0
+              for _, e in ipairs(names) do c = tonumber(fn(e[1], e[2])) end
+              log(string.format("fl26swiss: world file -- %d phase item name(s)", c))
+            elseif names then
+              log("fl26swiss: this fl26swiss.dll has no fl26_swiss_lphase_name; the lpname lines are not used")
+            end
+          end
+        end
+      end
+      for _, x in ipairs(world_slines(ctx)) do   -- lab 21/11/2026
+        local fn = ffi.C.GetProcAddress(h, x[1])
+        if fn == nil then log("fl26swiss: sline -- this DLL has no " .. x[1] .. "; the line is not used")
+        else
+          local b = ffi.new("uint32_t[?]", math.max(#x[2], 1))
+          for i, y in ipairs(x[2]) do b[i - 1] = y end
+          local k = tonumber(ffi.cast("int(*)(const uint32_t*, int)", fn)(b, #x[2]))
+          log(string.format("fl26swiss: sline %s (%d values) -> %d", x[1], #x[2], k))
+        end
+      end
       -- `rcal`: the real calendar of a league of ours (fl26_swiss_rcal, 0.2.0); without the
       -- export (an older DLL) the leagues keep the calendar above
       local rcal = world_rcal(ctx)
@@ -1569,7 +1887,17 @@ function m.init(ctx)
       -- Fast Forward can go months without enough file opens to drain the DLL.
       ctx.register("display_frame", m.display_frame)
     end
-    if cq then
+    init_u15(ctx,h)
+    local cv = ffi.C.GetProcAddress(h, "fl26_swiss_cup_view")
+    local cp = ffi.C.GetProcAddress(h, "fl26_swiss_cup_pages")
+    if cv ~= nil and cp ~= nil then
+      cup_info.view=ffi.cast("int (*)(int, char*, int)", cv)
+      cup_info.pages=ffi.cast("int (*)(void)", cp)
+      cup_info.buf=ffi.new("char[2048]")
+    end
+    local co = ffi.C.GetProcAddress(h, "fl26_swiss_co_page")
+    if co ~= nil then co_view = ffi.cast("int (*)(int, char*, int)", co) end
+    if cq or co_view or u15.view or cup_info.view then
       local view = ffi.C.GetProcAddress(h, "fl26_swiss_concacaf_participants")
       if view ~= nil then
         cq_participants = ffi.cast("int (*)(int, char*, int)", view)

@@ -1,0 +1,1051 @@
+cid,reg,name,status,shape,filter
+1807,2287,Copa Sudamericana,playable,,yes
+1,1,Mundial de Clubes,knockout,regs 1 types 3,no
+2,1027,UEFA Champions League,playable,,no
+3,1029,UEFA Europa League,playable,,no
+174,1210,UEFA Conference League,knockout,ccup 671 ko=3084 groups=0,no
+4,7,Supercopa de Europa,knockout,regs 7 types 3,no
+5,8201,Copa Libertadores,playable,,yes
+8,8207,Liga de Campeones de la AFC,playable,,no
+15,23,FA Cup,knockout,regs 23 types 3,no
+16,24,Coppa Italia,knockout,regs 24 types 3,no
+17,25,Copa del Rey,knockout,regs 25 types 3,no
+18,26,Copa de Francia,knockout,regs 26 types 3,no
+24,31,Copa de Brasil,knockout,regs 31 types 1,no
+27,34,Copa Mundial,playable,,no
+33,6185,Eurocopa,playable,,no
+34,43,Copa América,playable,,no
+35,44,Copa Asiática,playable,,no
+36,46,Copa Africana de Naciones,playable,,no
+42,53,Copa de Alemania,knockout,regs 53 types 3,no
+43,54,US Open Cup,knockout,regs 54 types 3,no
+44,55,Copa del Emperador,knockout,regs 55 types 3,no
+1804,2281,CAF Champions League,groups,ccup 2281 ko=2282 groups=8,no
+1805,2283,CAF Confederation Cup,groups,ccup 2283 ko=2284 groups=8,no
+1806,2285,AFC Champions League Two,groups,ccup 2285 ko=2286 groups=8,no
+1809,2290,OFC Champions League,groups,ccup 2290 ko=2291 groups=4,no
+1810,2292,AFC Challenge League,groups,ccup 2292 ko=2293 groups=8,no
+1814,2299,CAF Super Cup,knockout,ccup 2299 ko=2299 groups=0,no
+1815,2300,Recopa Sudamericana,knockout,ccup 2300 ko=2300 groups=0,no
+1816,2301,U18 Premier League Cup,knockout,ccup 2301 ko=2301 groups=0,no
+1817,2303,Nachwuchspokal U18,knockout,ccup 2303 ko=2303 groups=0,no
+1818,2305,Copa LaLiga U18,knockout,ccup 2305 ko=2305 groups=0,no
+1819,2307,Coppa Lega U18,knockout,ccup 2307 ko=2307 groups=0,no
+1820,2309,Trophée des Champions U18,knockout,ccup 2309 ko=2309 groups=0,no
+1821,2311,Taça da Liga U17,knockout,ccup 2311 ko=2311 groups=0,no
+1822,2313,PSL Development League Cup,knockout,ccup 2313 ko=2313 groups=0,no
+1823,2314,Premier League U19 Cup,knockout,ccup 2314 ko=2314 groups=0,no
+1824,2316,Coupe de la Ligue U19,knockout,ccup 2316 ko=2316 groups=0,no
+1825,2318,Bundesliga U19 Pokal,knockout,ccup 2318 ko=2318 groups=0,no
+1826,2320,Coppa Primavera U19,knockout,ccup 2320 ko=2320 groups=0,no
+1827,2322,Copa de la Liga Juvenil,knockout,ccup 2322 ko=2322 groups=0,no
+1828,2324,Taça da Liga U19,knockout,ccup 2324 ko=2324 groups=0,no
+1829,2326,PSL Development League Cup,knockout,ccup 2326 ko=2326 groups=0,no
+1830,2327,Scottish Academy League Cup,knockout,ccup 2327 ko=2327 groups=0,no
+1831,2329,Scottish Academy League Cup,knockout,ccup 2329 ko=2329 groups=0,no
+1832,2331,Egyptian Youth League Cup,knockout,ccup 2331 ko=2331 groups=0,no
+1833,2333,Egyptian Youth Super Cup,knockout,ccup 2333 ko=2333 groups=0,no
+1834,2335,Hong Kong Senior Challenge Shield,knockout,ccup 2335 ko=2335 groups=0,no
+1835,2337,Jordan Shield Cup,knockout,ccup 2337 ko=2337 groups=0,no
+1836,2339,Kuwait Crown Prince Cup,knockout,ccup 2339 ko=2339 groups=0,no
+1837,2341,Lebanese Elite Cup,knockout,ccup 2341 ko=2341 groups=0,no
+1838,2343,Malaysia Cup,knockout,ccup 2343 ko=2343 groups=0,no
+1839,2345,QSL Cup,knockout,ccup 2345 ko=2345 groups=0,no
+1840,2347,Thai League Cup,knockout,ccup 2347 ko=2347 groups=0,no
+1841,2348,UAE League Cup,knockout,ccup 2348 ko=2348 groups=0,no
+1842,2350,Egyptian League Cup,knockout,ccup 2350 ko=2350 groups=0,no
+1843,2352,Carling Knockout,knockout,ccup 2352 ko=2352 groups=0,no
+1844,2353,Toto Cup,knockout,ccup 2353 ko=2353 groups=0,no
+1845,2355,Irish League Cup,knockout,ccup 2355 ko=2355 groups=0,no
+1846,2357,Welsh League Cup,knockout,ccup 2357 ko=2357 groups=0,no
+1847,2358,Taça da Liga,knockout,ccup 2358 ko=2358 groups=0,no
+1848,2360,Scottish League Cup,knockout,ccup 2360 ko=2360 groups=0,no
+1849,2362,Liga MX Apertura Playoffs,knockout,ccup 2362 ko=2362 groups=0,no
+1850,2363,Liga MX Clausura Playoffs,knockout,ccup 2363 ko=2363 groups=0,no
+1851,2364,National U17 Apertura Playoffs,knockout,ccup 2364 ko=2364 groups=0,no
+1852,2365,National U17 Clausura Playoffs,knockout,ccup 2365 ko=2365 groups=0,no
+1853,2366,National U19 Apertura Playoffs,knockout,ccup 2366 ko=2366 groups=0,no
+1854,2367,National U19 Clausura Playoffs,knockout,ccup 2367 ko=2367 groups=0,no
+1855,2368,Liga FPD Apertura Playoffs,knockout,ccup 2368 ko=2368 groups=0,no
+1856,2369,Liga FPD Clausura Playoffs,knockout,ccup 2369 ko=2369 groups=0,no
+1857,2370,El Salvador Apertura Playoffs,knockout,ccup 2370 ko=2370 groups=0,no
+1858,2371,El Salvador Clausura Playoffs,knockout,ccup 2371 ko=2371 groups=0,no
+1859,2372,Guatemala Apertura Playoffs,knockout,ccup 2372 ko=2372 groups=0,no
+1860,2373,Guatemala Clausura Playoffs,knockout,ccup 2373 ko=2373 groups=0,no
+1861,2374,Honduras Apertura Playoffs,knockout,ccup 2374 ko=2374 groups=0,no
+1862,2375,Honduras Clausura Playoffs,knockout,ccup 2375 ko=2375 groups=0,no
+1863,2376,Nicaragua Apertura Playoffs,knockout,ccup 2376 ko=2376 groups=0,no
+1864,2377,Nicaragua Clausura Playoffs,knockout,ccup 2377 ko=2377 groups=0,no
+1865,2378,Liga Puerto Rico Apertura Playoffs,knockout,ccup 2378 ko=2378 groups=0,no
+1866,2379,Liga Puerto Rico Clausura Playoffs,knockout,ccup 2379 ko=2379 groups=0,no
+1867,2380,Championship Indonesia Prom. Play-off,knockout,ccup 2380 ko=2380 groups=0,no
+1868,2381,Azadegan League Relegation Play-off,knockout,ccup 2381 ko=2381 groups=0,no
+1869,2382,Botola Pro 2 Relegation Play-off,knockout,ccup 2382 ko=2382 groups=0,no
+1870,2383,Motsepe Championship Rel. Play-off,knockout,ccup 2383 ko=2383 groups=0,no
+1871,2384,Kategoria e Parë Promotion Play-off,knockout,ccup 2384 ko=2384 groups=0,no
+1872,2385,Regionalliga Ost (AUT) Play-off,knockout,ccup 2385 ko=2385 groups=0,no
+1873,2386,Challenger Pro League Prom. Play-off,knockout,ccup 2386 ko=2386 groups=0,no
+1874,2387,Ligue 3 Relegation Play-off,knockout,ccup 2387 ko=2387 groups=0,no
+1875,2388,Regionalliga Nord Promotion Play-off,knockout,ccup 2388 ko=2388 groups=0,no
+1876,2389,NB II Relegation Play-off,knockout,ccup 2389 ko=2389 groups=0,no
+1877,2390,Lengjudeild karla Promotion Play-off,knockout,ccup 2390 ko=2390 groups=0,no
+1878,2391,LOI First Division Rel. Play-off,knockout,ccup 2391 ko=2391 groups=0,no
+1879,2392,Eerste Divisie Relegation Play-off,knockout,ccup 2392 ko=2392 groups=0,no
+1880,2393,1. divisjon Relegation Play-off,knockout,ccup 2393 ko=2393 groups=0,no
+1881,2394,I liga Promotion Play-off,knockout,ccup 2394 ko=2394 groups=0,no
+1882,2395,II liga Promotion Play-off,knockout,ccup 2395 ko=2395 groups=0,no
+1883,2396,Scottish Championship Rel. Play-off,knockout,ccup 2396 ko=2396 groups=0,no
+1884,2397,Scottish League One Rel. Play-off,knockout,ccup 2397 ko=2397 groups=0,no
+1885,2398,Primera Fed. Grupo 1 Prom. Play-off,knockout,ccup 2398 ko=2398 groups=0,no
+1886,2399,Primera Fed. Grupo 2 Prom. Play-off,knockout,ccup 2399 ko=2399 groups=0,no
+1887,2400,Superettan Relegation Play-off,knockout,ccup 2400 ko=2400 groups=0,no
+1888,2401,Ettan Relegation Play-off,knockout,ccup 2401 ko=2401 groups=0,no
+1889,2402,Challenge League Relegation Play-off,knockout,ccup 2402 ko=2402 groups=0,no
+1890,2403,TFF 1. Lig Promotion Play-off,knockout,ccup 2403 ko=2403 groups=0,no
+1891,2404,TFF 2. Lig Beyaz Prom. Play-off,knockout,ccup 2404 ko=2404 groups=0,no
+1892,2405,Ukrainian First League Rel. Play-off,knockout,ccup 2405 ko=2405 groups=0,no
+1893,2406,NB III Északkelet Promotion Play-off,knockout,ccup 2406 ko=2406 groups=0,no
+1894,2407,NB III Északnyugat Promotion Play-off,knockout,ccup 2407 ko=2407 groups=0,no
+1895,2408,Scottish League Two Rel. Play-off,knockout,ccup 2408 ko=2408 groups=0,no
+1896,2409,NIFL Championship Relegation Play-off,knockout,ccup 2409 ko=2409 groups=0,no
+1897,2410,Liga e Parë Relegation Play-off,knockout,ccup 2410 ko=2410 groups=0,no
+1898,2411,2. liga Slovakia Relegation Play-off,knockout,ccup 2411 ko=2411 groups=0,no
+1899,2412,Thai League 2 Promotion Play-off,knockout,ccup 2412 ko=2412 groups=0,no
+1900,2413,TFF 2. Lig Kırmızı Prom. Play-off,knockout,ccup 2413 ko=2413 groups=0,no
+1901,2414,TFF 3. Lig 1. Grup Promotion Play-off,knockout,ccup 2414 ko=2414 groups=0,no
+1902,2415,TFF 3. Lig 2. Grup Promotion Play-off,knockout,ccup 2415 ko=2415 groups=0,no
+1903,2416,TFF 3. Lig 3. Grup Promotion Play-off,knockout,ccup 2416 ko=2416 groups=0,no
+1904,2417,Regionalliga West (AUT) Play-off,knockout,ccup 2417 ko=2417 groups=0,no
+1907,300,Intermedio - Final,knockout,regs 300 types 1,no
+1908,301,Definição,knockout,regs 301 types 1,no
+1909,302,Competencia - Final,knockout,regs 302 types 1,no
+1910,303,Playoff do 3º acesso,knockout,regs 303 types 1,no
+1911,304,Torneo Inicial - Final,knockout,regs 304 types 1,no
+1912,305,Definição do 2º acesso,knockout,regs 305 types 1,no
+1913,306,Desempate do promedio,knockout,regs 306 types 1,no
+1914,307,Desempate do promedio,knockout,regs 307 types 1,no
+1915,308,Playoffs,knockout,regs 308 types 1,no
+1916,309,Eliminatórias,knockout,regs 309 types 1,no
+1917,310,Supercopa Uruguaya,knockout,regs 310 types 1,no
+1918,311,Finais OFI,knockout,regs 311 types 1,no
+1919,312,Copa AUF - Grupos,knockout,regs 312 types 1,no
+1920,313,Rota amadora,knockout,regs 313 types 1,no
+1921,314,Copa AUF,knockout,regs 314 types 1,no
+1922,315,Copa Nacional A - Grupos,knockout,regs 315 types 1,no
+1923,316,Copa Nacional - Divisional A,knockout,regs 316 types 1,no
+1924,317,Copa Nacional B - Grupos,knockout,regs 317 types 1,no
+1925,318,Copa Nacional - Divisional B,knockout,regs 318 types 1,no
+1926,319,Copa Nacional de Selecciones,knockout,regs 319 types 1,no
+1928,500,Primera B Nacional - Fase final,knockout,regs 500 types 1,no
+1929,501,Fase 1,knockout,regs 501 types 1,no
+1930,502,Copa Paraguay,knockout,regs 502 types 1,no
+1931,503,Supercopa Paraguay,knockout,regs 503 types 1,no
+1932,504,Desempate do promedio,knockout,regs 504 types 1,no
+1933,505,Repechaje,knockout,regs 505 types 1,no
+1934,506,Campeonato Nacional de Interligas,knockout,regs 506 types 1,no
+1935,507,Copa San Isidro de Curuguaty,knockout,regs 507 types 1,no
+1937,509,Liga FUTVE - Cuadrangulares Apertura,knockout,regs 509 types 1,no
+1938,510,Final do Apertura,knockout,regs 510 types 1,no
+1939,511,Liga FUTVE - Cuadrangulares Clausura,knockout,regs 511 types 1,no
+1940,512,Final do Clausura,knockout,regs 512 types 1,no
+1941,513,Gran Final Absoluta,knockout,regs 513 types 1,no
+1942,514,Liga FUTVE 2 Occidental - Fase final,knockout,regs 514 types 1,no
+1943,515,Tercera Interregional 1 - Fase final,knockout,regs 515 types 1,no
+1944,516,Playoff de acesso,knockout,regs 516 types 1,no
+1945,517,Playoff de acesso,knockout,regs 517 types 1,no
+1946,518,Copa Venezuela - Grupos,knockout,regs 518 types 1,no
+1947,519,Eliminatórias,knockout,regs 519 types 1,no
+1948,520,Supercopa Venezuela,knockout,regs 520 types 1,no
+1949,521,"Copa Simón Bolívar - Santa Cruz, Cochabamba, La Paz",knockout,regs 521 types 1,no
+1950,522,"Copa Simón Bolívar - Tarija, Chuquisaca, Oruro",knockout,regs 522 types 1,no
+1951,523,"Copa Simón Bolívar - Beni, Pando, Potosí",knockout,regs 523 types 1,no
+1952,524,Copa Simón Bolívar - Cuadrangulares,knockout,regs 524 types 1,no
+1953,525,Copa Simón Bolívar - Grupos,knockout,regs 525 types 1,no
+1954,526,Eliminatórias,knockout,regs 526 types 1,no
+1955,527,Rebaixamento indireto,knockout,regs 527 types 1,no
+1956,528,Copa Bolivia - Grupos,knockout,regs 528 types 1,no
+1957,529,Eliminatórias,knockout,regs 529 types 1,no
+1958,530,LI1 - Fase final,knockout,regs 530 types 1,no
+1959,531,LI2 - Quadrangulares,knockout,regs 531 types 1,no
+1960,532,Final do Finalización,knockout,regs 532 types 1,no
+1961,533,Torneo BetPlay - Quadrangulares I,knockout,regs 533 types 1,no
+1962,534,Finais,knockout,regs 534 types 1,no
+1963,535,Torneo BetPlay - Quadrangulares II,knockout,regs 535 types 1,no
+1964,536,Final do 2o semestre,knockout,regs 536 types 1,no
+1965,537,Final anual,knockout,regs 537 types 1,no
+1966,538,Repechaje,knockout,regs 538 types 1,no
+1967,539,Copa BetPlay - Grupos,knockout,regs 539 types 1,no
+123,126,Eliminatorias,knockout,regs 126 types 1,no
+124,131,Superliga BetPlay,knockout,regs 131 types 1,no
+1970,542,Primera C 01 - Fase final,knockout,regs 542 types 1,no
+1968,540,Playoffs,knockout,regs 540 types 1,no
+1969,541,Playoffs,knockout,regs 541 types 1,no
+1971,543,Playoffs,knockout,regs 543 types 1,no
+1972,544,Mata-mata,knockout,regs 544 types 1,no
+1973,545,Mata-mata,knockout,regs 545 types 1,no
+1974,546,Departamental Apurímac - Grupo final,knockout,regs 546 types 1,no
+1975,547,Mata-mata,knockout,regs 547 types 1,no
+1976,548,Departamental Arequipa - Grupo final,knockout,regs 548 types 1,no
+1977,549,Mata-mata,knockout,regs 549 types 1,no
+1978,550,Mata-mata,knockout,regs 550 types 1,no
+1979,551,Departamental Cajamarca - Grupo final,knockout,regs 551 types 1,no
+1980,552,Departamental Callao - Grupos,knockout,regs 552 types 1,no
+1981,553,Mata-mata,knockout,regs 553 types 1,no
+1982,554,Departamental Cusco - Grupos,knockout,regs 554 types 1,no
+1983,555,Mata-mata,knockout,regs 555 types 1,no
+1984,556,Departamental Huancavelica - Grupo final,knockout,regs 556 types 1,no
+1985,557,Mata-mata,knockout,regs 557 types 1,no
+1986,558,Mata-mata,knockout,regs 558 types 1,no
+1987,559,Departamental Junín - Grupos,knockout,regs 559 types 1,no
+1988,560,Departamental Junín - Grupos,knockout,regs 560 types 1,no
+1989,561,Departamental Junín - Grupo final,knockout,regs 561 types 1,no
+1990,562,Departamental La Libertad - Grupos,knockout,regs 562 types 1,no
+1991,563,Mata-mata,knockout,regs 563 types 1,no
+1992,564,Departamental Lambayeque - Grupos,knockout,regs 564 types 1,no
+1993,565,Mata-mata,knockout,regs 565 types 1,no
+1994,566,Mata-mata,knockout,regs 566 types 1,no
+1995,567,Departamental Loreto - Grupos,knockout,regs 567 types 1,no
+1996,568,Departamental Loreto - Grupo final,knockout,regs 568 types 1,no
+1997,569,Mata-mata,knockout,regs 569 types 1,no
+1998,570,Departamental Moquegua - Grupo final,knockout,regs 570 types 1,no
+1999,571,Departamental Pasco - Grupo final,knockout,regs 571 types 1,no
+2000,572,Departamental Piura - Grupos,knockout,regs 572 types 1,no
+2001,573,Mata-mata,knockout,regs 573 types 1,no
+2002,574,Departamental Puno - Grupos,knockout,regs 574 types 1,no
+2003,575,Mata-mata,knockout,regs 575 types 1,no
+2004,576,Mata-mata,knockout,regs 576 types 1,no
+2005,577,Departamental Tacna - Grupo final,knockout,regs 577 types 1,no
+2006,578,Departamental Tumbes - Grupos,knockout,regs 578 types 1,no
+2007,579,Departamental Tumbes - Grupo final,knockout,regs 579 types 1,no
+2008,580,Mata-mata,knockout,regs 580 types 1,no
+2009,581,Departamental Ucayali - Grupo final,knockout,regs 581 types 1,no
+2010,582,Mata-mata,knockout,regs 582 types 1,no
+2011,583,Departamental Áncash - Grupo final,knockout,regs 583 types 1,no
+2012,584,Etapa Nacional - Cruces Zonales,knockout,regs 584 types 1,no
+2013,585,Etapa Nacional,knockout,regs 585 types 1,no
+2014,586,Liga 1 - Copa de la Liga - Grupos,knockout,regs 586 types 1,no
+2015,587,Eliminatórias,knockout,regs 587 types 1,no
+2016,588,Recopa,knockout,regs 588 types 1,no
+2017,589,Tradición Copera - Grupos,knockout,regs 589 types 1,no
+2018,590,Tradición Copera,knockout,regs 590 types 1,no
+2019,591,Copa Ecuador,knockout,regs 591 types 1,no
+2020,592,Supercopa Ecuador,knockout,regs 592 types 1,no
+2021,593,Playoffs,knockout,regs 593 types 1,no
+2022,594,Copa de la Liga - Grupos,knockout,regs 594 types 1,no
+2023,595,Eliminatorias,knockout,regs 595 types 1,no
+2024,596,Copa Chile - Grupos,knockout,regs 596 types 1,no
+56,68,Eliminatorias,knockout,regs 68 types 1,no
+2026,598,Playoff Libertadores,knockout,regs 598 types 1,no
+2027,599,Copa de la Liga - Grupos,knockout,regs 599 types 1,no
+2028,600,Eliminatorias,knockout,regs 600 types 1,no
+2029,601,Final Four,knockout,regs 601 types 1,no
+2030,602,Repechaje,knockout,regs 602 types 1,no
+2031,603,Liguilla de ascenso,knockout,regs 603 types 1,no
+2032,604,Liguilla de ascenso,knockout,regs 604 types 1,no
+2033,605,Playoffs de ascenso,knockout,regs 605 types 1,no
+2025,597,Final do 1º acesso,knockout,regs 597 types 1,no
+2034,606,Reducido,knockout,regs 606 types 1,no
+2035,607,Final do Reducido,knockout,regs 607 types 1,no
+2036,608,Reducido,knockout,regs 608 types 1,no
+2037,609,Final do 1º acesso,knockout,regs 609 types 1,no
+2038,610,Reducido,knockout,regs 610 types 1,no
+2039,611,Desfiliação,knockout,regs 611 types 1,no
+2040,612,Final do acesso,knockout,regs 612 types 1,no
+2041,613,Reducido,knockout,regs 613 types 1,no
+2042,614,Promoção,knockout,regs 614 types 1,no
+2043,615,Mata-mata regional,knockout,regs 615 types 1,no
+2044,616,Mata-mata regional,knockout,regs 616 types 1,no
+2045,617,Mata-mata regional,knockout,regs 617 types 1,no
+2046,618,Mata-mata regional,knockout,regs 618 types 1,no
+2047,619,Mata-mata regional,knockout,regs 619 types 1,no
+2048,620,Mata-mata regional,knockout,regs 620 types 1,no
+2049,621,Mata-mata regional,knockout,regs 621 types 1,no
+2050,622,Mata-mata regional,knockout,regs 622 types 1,no
+2051,623,Etapa final,knockout,regs 623 types 1,no
+2052,624,Playoffs,knockout,regs 624 types 1,no
+2053,625,Repescagem,knockout,regs 625 types 1,no
+2054,626,Zona Campeonato,knockout,regs 626 types 1,no
+2055,627,Final do acesso,knockout,regs 627 types 1,no
+2056,628,Reválida,knockout,regs 628 types 1,no
+2057,629,Final da Reválida,knockout,regs 629 types 1,no
+49,59,Copa Argentina AXION,knockout,regs 59 types 1,no
+79,92,Supercopa Argentina,knockout,regs 92 types 1,no
+2058,630,Supercopa Internacional,knockout,regs 630 types 1,no
+2059,631,Jogos,knockout,regs 631 types 1,no
+2060,632,Interzonal,knockout,regs 632 types 1,no
+2061,633,Interzonal,knockout,regs 633 types 1,no
+2062,634,Promoção com a B Metro,knockout,regs 634 types 1,no
+2063,635,Promoção com o Federal A,knockout,regs 635 types 1,no
+2064,636,Promoção com a Primera C,knockout,regs 636 types 1,no
+2065,637,Apertura - Playoffs,knockout,regs 637 types 1,no
+2066,638,Clausura - Playoffs,knockout,regs 638 types 1,no
+2067,639,Trofeo - desempate,knockout,regs 639 types 1,no
+2068,640,Trofeo de Campeones,knockout,regs 640 types 1,no
+2069,641,Clássicos (2º jogo),knockout,regs 641 types 1,no
+2072,644,Copa Federación - Zonas,knockout,regs 644 types 1,no
+2073,645,Copa Federación,knockout,regs 645 types 1,no
+2074,646,Copa Santa Fe,knockout,regs 646 types 1,no
+2075,647,Apertura - Fase final,knockout,regs 647 types 1,no
+2076,648,Clausura - Fase final,knockout,regs 648 types 1,no
+2077,649,Clausura - Fase final,knockout,regs 649 types 1,no
+2078,650,Liga Regional del Sud - Supercopa,knockout,regs 650 types 1,no
+2079,651,Liga Departamental San Martín - Supercopa,knockout,regs 651 types 1,no
+2080,652,Liga Juvenil de la UEFA,knockout,regs 652 types 1,no
+2081,653,Copa Libertadores Sub-20,knockout,regs 653 types 1,no
+2082,654,Copa Intercontinental Sub-20,knockout,regs 654 types 1,no
+3044,655,Copa Europa de Fútbol CONIFA,knockout,regs 655 types 1,no
+3045,656,Copa Asia de Fútbol CONIFA,knockout,regs 656 types 1,no
+3046,657,Copa África de Fútbol CONIFA,knockout,regs 657 types 1,no
+3047,658,Copa América de Fútbol CONIFA,knockout,regs 658 types 1,no
+3048,659,Copa Norteamérica de Fútbol CONIFA,knockout,regs 659 types 1,no
+3049,660,Copa Oceanía de Fútbol CONIFA,knockout,regs 660 types 1,no
+3050,661,Copa Mundial de Fútbol CONIFA,knockout,regs 661 types 1,no
+3051,662,Eurocopa Sub-21,knockout,regs 662 types 1,no
+3052,663,Copa Asiática Sub-23,knockout,regs 663 types 1,no
+3053,664,Preolímpico Sudamericano Sub-23,knockout,regs 664 types 1,no
+3054,665,Copa Africana de Naciones Sub-23,knockout,regs 665 types 1,no
+3055,666,Campeonato Sub-23 de CONCACAF,knockout,regs 666 types 1,no
+3056,667,Preolímpico de Oceanía Sub-23,knockout,regs 667 types 1,no
+3057,668,Torneo Olímpico de Fútbol,knockout,regs 668 types 1,no
+1808,33746,Leagues Cup,groups,ccup 33746 ko=1808 groups=1,no
+1811,33747,Central American Cup,groups,ccup 33747 ko=1811 groups=4,no
+1812,33748,Caribbean Cup,groups,ccup 33748 ko=1812 groups=2,no
+1813,33749,CFU Club Shield,groups,ccup 33749 ko=1813 groups=4,no
+3058,33750,CONCACAF Champions Cup,knockout,ccup 33750 ko=3058 groups=0,no
+3059,33751,AFC World Cup 2026 Fourth Round,groups,ccup 33751 ko=0 groups=2,no
+3060,33752,AFC World Cup 2026 Third Round,groups,ccup 33752 ko=0 groups=3,no
+3061,33753,CAF World Cup 2026 Qualifying,groups,ccup 33753 ko=0 groups=9,no
+3062,33754,UEFA World Cup 2026 Qualifying,groups,ccup 33754 ko=0 groups=12,no
+3063,33755,Leagues Cup Third Place,knockout,ccup 33755 ko=3063 groups=0,no
+3064,33756,Caribbean Cup Third Place,knockout,ccup 33756 ko=3064 groups=0,no
+3065,33757,Shopee Cup,groups,ccup 33757 ko=3065 groups=2,no
+3066,33758,ASEAN Hyundai Cup,groups,ccup 33758 ko=3066 groups=2,no
+3067,33759,FIFA ASEAN Cup,groups,ccup 33759 ko=3067 groups=2,no
+3068,33760,FIFA ASEAN Challenge Cup,groups,ccup 33760 ko=3068 groups=2,no
+3069,33761,CONCACAF World Cup 2026 Second Round Group A,groups,ccup 33761 ko=0 groups=1,no
+3070,33762,CONCACAF World Cup 2026 Second Round Group B,groups,ccup 33762 ko=0 groups=1,no
+3071,33763,CONCACAF World Cup 2026 Second Round Group C,groups,ccup 33763 ko=0 groups=1,no
+3072,33764,CONCACAF World Cup 2026 Second Round Group D,groups,ccup 33764 ko=0 groups=1,no
+3073,33765,CONCACAF World Cup 2026 Second Round Group E,groups,ccup 33765 ko=0 groups=1,no
+3074,33766,CONCACAF World Cup 2026 Second Round Group F,groups,ccup 33766 ko=0 groups=1,no
+3075,33767,CONCACAF World Cup 2026 Third Round,groups,ccup 33767 ko=0 groups=3,no
+3076,33768,OFC World Cup 2026 First Round,knockout,ccup 33768 ko=3076 groups=0,no
+3077,33769,OFC World Cup 2026 Second Round,groups,ccup 33769 ko=3077 groups=2,no
+3078,33770,UEFA World Cup 2026 Play-off A,knockout,ccup 33770 ko=3078 groups=0,no
+3079,33771,UEFA World Cup 2026 Play-off B,knockout,ccup 33771 ko=3079 groups=0,no
+3080,33772,UEFA World Cup 2026 Play-off C,knockout,ccup 33772 ko=3080 groups=0,no
+3081,33773,UEFA World Cup 2026 Play-off D,knockout,ccup 33773 ko=3081 groups=0,no
+3082,669,Africa Cup of Nations 2027,groups,ccup 669 ko=3082 groups=6,no
+3083,670,FIFA Arab Cup,groups,ccup 670 ko=3083 groups=4,no
+3084,671,FIFA Arab Cup Third Place,knockout,ccup 671 ko=3084 groups=0,no
+3085,672,Copa America 2027,groups,ccup 672 ko=3085 groups=4,no
+3086,673,AFCON 2027 Qualifying,groups,ccup 673 ko=0 groups=12,no
+3087,674,UEFA EURO 2028 Qualifying,groups,ccup 674 ko=0 groups=12,no
+3088,675,UEFA EURO 2028,groups,ccup 675 ko=3088 groups=6,no
+3089,676,UEFA EURO 2028 Play-off A,knockout,ccup 676 ko=3089 groups=0,no
+3090,677,UEFA EURO 2028 Play-off B,knockout,ccup 677 ko=3090 groups=0,no
+3091,678,UEFA EURO 2028 Play-off C,knockout,ccup 678 ko=3091 groups=0,no
+3092,679,UEFA EURO 2028 Play-off D,knockout,ccup 679 ko=3092 groups=0,no
+3093,680,MLS Cup,knockout,ccup 680 ko=3093 groups=0,no
+3094,681,Central American SF Losers,knockout,ccup 681 ko=3094 groups=0,no
+3095,682,Central American Play-in A,knockout,ccup 682 ko=3095 groups=0,no
+3096,683,Central American Play-in B,knockout,ccup 683 ko=3096 groups=0,no
+3097,684,Liga de Expansión MX Apertura Playoffs,knockout,ccup 684 ko=3097 groups=0,no
+3098,685,Liga de Expansión MX Clausura Playoffs,knockout,ccup 685 ko=3098 groups=0,no
+3099,686,Primera B de Chile Promotion Play-off,knockout,ccup 686 ko=3099 groups=0,no
+3100,687,EFL League One Promotion Play-off,knockout,ccup 687 ko=3100 groups=0,no
+3101,688,EFL League Two Promotion Play-off,knockout,ccup 688 ko=3101 groups=0,no
+3102,689,National League Promotion Play-off,knockout,ccup 689 ko=3102 groups=0,no
+3103,690,National League North Prom. Play-off,knockout,ccup 690 ko=3103 groups=0,no
+3104,691,2. Bundesliga Relegation Play-off,knockout,ccup 691 ko=3104 groups=0,no
+3105,692,3. Liga Relegation Play-off,knockout,ccup 692 ko=3105 groups=0,no
+3106,693,Liga Portugal 2 Relegation Play-off,knockout,ccup 693 ko=3106 groups=0,no
+3107,694,Liga 3 Relegation Play-off,knockout,ccup 694 ko=3107 groups=0,no
+3108,695,Copa Simón Bolívar Rel. Play-off,knockout,ccup 695 ko=3108 groups=0,no
+3109,696,National League South Prom. Play-off,knockout,ccup 696 ko=3109 groups=0,no
+3110,697,Concacaf Gold Cup,groups,ccup 697 ko=3110 groups=4,no
+3111,698,OFC Nations Cup,groups,ccup 698 ko=3111 groups=2,no
+3112,699,OFC Nations Cup 2028 Qualifying,groups,ccup 699 ko=0 groups=1,no
+3113,700,Finalissima,knockout,ccup 700 ko=3113 groups=0,no
+3114,701,Copa do Nordeste,groups,ccup 701 ko=3114 groups=4,no
+3115,702,Copa Paulista,groups,ccup 702 ko=3115 groups=2,no
+3116,703,Copa Rio,groups,ccup 703 ko=3116 groups=2,no
+3117,704,Copa Mineiro,groups,ccup 704 ko=3117 groups=2,no
+3118,705,Copa Paraná,groups,ccup 705 ko=3118 groups=2,no
+3119,706,Copa Santa Catarina,groups,ccup 706 ko=3119 groups=2,no
+3120,707,Copa do Rio Grande do Sul,groups,ccup 707 ko=3120 groups=2,no
+3121,708,Copa Pernambuco,groups,ccup 708 ko=3121 groups=2,no
+3122,709,Copa Fares Lopes,groups,ccup 709 ko=3122 groups=2,no
+3123,710,Copa Acre,groups,ccup 710 ko=3123 groups=2,no
+3124,711,Copa Alagoas,groups,ccup 711 ko=3124 groups=2,no
+3125,712,Copa Amapá,groups,ccup 712 ko=3125 groups=2,no
+3126,713,Copa Amazonas,groups,ccup 713 ko=3126 groups=2,no
+3127,714,Copa Bahia,groups,ccup 714 ko=3127 groups=2,no
+3128,715,Copa Brasília,groups,ccup 715 ko=3128 groups=2,no
+3129,716,Copa Espírito Santo,groups,ccup 716 ko=3129 groups=2,no
+3130,717,Copa Goiás,groups,ccup 717 ko=3130 groups=2,no
+3131,718,Copa Maranhão,groups,ccup 718 ko=3131 groups=2,no
+3132,719,Copa Mato Grosso,groups,ccup 719 ko=3132 groups=2,no
+3133,720,Copa Mato Grosso do Sul,groups,ccup 720 ko=3133 groups=2,no
+3134,721,Copa Minas Gerais,groups,ccup 721 ko=3134 groups=2,no
+3135,722,Copa Pará,groups,ccup 722 ko=3135 groups=2,no
+3136,723,Copa Paraíba,groups,ccup 723 ko=3136 groups=2,no
+3137,724,Copa Paraná,groups,ccup 724 ko=3137 groups=2,no
+3138,725,Copa Pernambuco,groups,ccup 725 ko=3138 groups=2,no
+3139,726,Copa Piauí,groups,ccup 726 ko=3139 groups=2,no
+3140,727,Copa Rio Grande do Norte,groups,ccup 727 ko=3140 groups=2,no
+3141,728,Copa Rondônia,groups,ccup 728 ko=3141 groups=2,no
+3142,729,Copa Roraima,groups,ccup 729 ko=3142 groups=2,no
+3143,730,Copa FGF,groups,ccup 730 ko=3143 groups=2,no
+3144,731,Copa Santa Catarina,groups,ccup 731 ko=3144 groups=2,no
+3145,732,Copa Sergipe,groups,ccup 732 ko=3145 groups=2,no
+3146,733,Copa Tocantins,groups,ccup 733 ko=3146 groups=2,no
+3147,734,Copa Verde,groups,ccup 734 ko=3147 groups=4,no
+3161,748,FIFA Club World Cup,groups,ccup 748 ko=3161 groups=8,no
+3162,749,CAF U-23 Africa Cup of Nations,groups,ccup 749 ko=3162 groups=2,no
+3164,751,Supercopa de España,knockout,ccup 751 ko=3164 groups=0,no
+3165,752,Concacaf Nations League A,groups,ccup 752 ko=3165 groups=2,no
+3166,753,Concacaf Nations League B,groups,ccup 753 ko=3166 groups=4,no
+3167,754,Concacaf Nations League C,groups,ccup 754 ko=3167 groups=3,no
+3168,755,UEFA Nations League A,groups,ccup 755 ko=3168 groups=4,no
+3169,756,UEFA Nations League B,groups,ccup 756 ko=0 groups=4,no
+3170,757,UEFA Nations League C,groups,ccup 757 ko=0 groups=4,no
+3171,758,UEFA Nations League D,groups,ccup 758 ko=0 groups=2,no
+3172,759,Mundial Sub-15 - Clasificación 1,groups,ccup 759 ko=0 groups=8,no
+3173,760,Mundial Sub-15 - Clasificación 2,groups,ccup 760 ko=0 groups=8,no
+3174,761,Mundial Sub-15 - Clasificación 3,groups,ccup 761 ko=0 groups=8,no
+3175,762,Mundial Sub-15 - Clasificación 4,groups,ccup 762 ko=0 groups=5,no
+3176,763,Mundial Sub-15 - Clasificación 5,groups,ccup 763 ko=0 groups=3,no
+3177,764,Mundial Sub-15 - Categoría A,knockout,ccup 764 ko=3177 groups=0,no
+3178,765,Mundial Sub-15 - Categoría B,knockout,ccup 765 ko=3178 groups=0,no
+3179,766,Mundial Sub-15 - Categoría C,knockout,ccup 766 ko=3179 groups=0,no
+3180,767,Mundial Sub-15 - Categoría D,knockout,ccup 767 ko=3180 groups=0,no
+3181,768,Mundial Sub-15 - Categoría E,knockout,ccup 768 ko=3181 groups=0,no
+3182,769,Mundial Sub-15 - Categoría F,knockout,ccup 769 ko=3182 groups=0,no
+3183,770,Mundial Sub-15 - Categoría A 5.º-8.º,knockout,ccup 770 ko=3183 groups=0,no
+3184,771,Mundial Sub-15 - Categoría A 7.º-8.º,knockout,ccup 771 ko=3184 groups=0,no
+3185,772,Mundial Sub-15 - Categoría B 5.º-8.º,knockout,ccup 772 ko=3185 groups=0,no
+3186,773,Mundial Sub-15 - Categoría B 7.º-8.º,knockout,ccup 773 ko=3186 groups=0,no
+3187,774,Mundial Sub-15 - Categoría C 5.º-8.º,knockout,ccup 774 ko=3187 groups=0,no
+3188,775,Mundial Sub-15 - Categoría C 7.º-8.º,knockout,ccup 775 ko=3188 groups=0,no
+3189,776,Mundial Sub-15 - Categoría D 5.º-8.º,knockout,ccup 776 ko=3189 groups=0,no
+3190,777,Mundial Sub-15 - Categoría D 7.º-8.º,knockout,ccup 777 ko=3190 groups=0,no
+3191,778,Mundial Sub-15 - Categoría E 5.º-8.º,knockout,ccup 778 ko=3191 groups=0,no
+3192,779,Mundial Sub-15 - Categoría E 7.º-8.º,knockout,ccup 779 ko=3192 groups=0,no
+3193,780,Mundial Sub-15 - Categoría F 5.º-8.º,knockout,ccup 780 ko=3193 groups=0,no
+3194,781,Mundial Sub-15 - Categoría F 7.º-8.º,knockout,ccup 781 ko=3194 groups=0,no
+3195,782,UEFA Nations League 2028-29 A,groups,ccup 782 ko=3195 groups=3,no
+3196,783,UEFA Nations League 2028-29 B,groups,ccup 783 ko=0 groups=3,no
+3197,784,UEFA Nations League 2028-29 C,groups,ccup 784 ko=0 groups=3,no
+3200,787,Mundial Sub-15 - Categoría A 9.º-16.º,knockout,ccup 787 ko=3200 groups=0,no
+3201,788,Mundial Sub-15 - Categoría A 11.º-12.º,knockout,ccup 788 ko=3201 groups=0,no
+3202,789,Mundial Sub-15 - Categoría A 13.º-16.º,knockout,ccup 789 ko=3202 groups=0,no
+3203,790,Mundial Sub-15 - Categoría A 15.º-16.º,knockout,ccup 790 ko=3203 groups=0,no
+3204,791,Mundial Sub-15 - Categoría A 17.º-32.º,knockout,ccup 791 ko=3204 groups=0,no
+3205,792,Mundial Sub-15 - Categoría A 17.º-24.º,knockout,ccup 792 ko=3205 groups=0,no
+3206,793,Mundial Sub-15 - Categoría A 19.º-20.º,knockout,ccup 793 ko=3206 groups=0,no
+3207,794,Mundial Sub-15 - Categoría A 21.º-24.º,knockout,ccup 794 ko=3207 groups=0,no
+3208,795,Mundial Sub-15 - Categoría A 23.º-24.º,knockout,ccup 795 ko=3208 groups=0,no
+3209,796,Mundial Sub-15 - Categoría A 25.º-32.º,knockout,ccup 796 ko=3209 groups=0,no
+3210,797,Mundial Sub-15 - Categoría A 27.º-28.º,knockout,ccup 797 ko=3210 groups=0,no
+3211,798,Mundial Sub-15 - Categoría A 29.º-32.º,knockout,ccup 798 ko=3211 groups=0,no
+3212,799,Mundial Sub-15 - Categoría A 31.º-32.º,knockout,ccup 799 ko=3212 groups=0,no
+3213,800,Mundial Sub-15 - Categoría B 9.º-16.º,knockout,ccup 800 ko=3213 groups=0,no
+3214,801,Mundial Sub-15 - Categoría B 11.º-12.º,knockout,ccup 801 ko=3214 groups=0,no
+3215,802,Mundial Sub-15 - Categoría B 13.º-16.º,knockout,ccup 802 ko=3215 groups=0,no
+3216,803,Mundial Sub-15 - Categoría B 15.º-16.º,knockout,ccup 803 ko=3216 groups=0,no
+3217,804,Mundial Sub-15 - Categoría B 17.º-32.º,knockout,ccup 804 ko=3217 groups=0,no
+3218,805,Mundial Sub-15 - Categoría B 17.º-24.º,knockout,ccup 805 ko=3218 groups=0,no
+3219,806,Mundial Sub-15 - Categoría B 19.º-20.º,knockout,ccup 806 ko=3219 groups=0,no
+3220,807,Mundial Sub-15 - Categoría B 21.º-24.º,knockout,ccup 807 ko=3220 groups=0,no
+3221,808,Mundial Sub-15 - Categoría B 23.º-24.º,knockout,ccup 808 ko=3221 groups=0,no
+3222,809,Mundial Sub-15 - Categoría B 25.º-32.º,knockout,ccup 809 ko=3222 groups=0,no
+3223,810,Mundial Sub-15 - Categoría B 27.º-28.º,knockout,ccup 810 ko=3223 groups=0,no
+3224,811,Mundial Sub-15 - Categoría B 29.º-32.º,knockout,ccup 811 ko=3224 groups=0,no
+3225,812,Mundial Sub-15 - Categoría B 31.º-32.º,knockout,ccup 812 ko=3225 groups=0,no
+3226,813,Mundial Sub-15 - Categoría C 9.º-16.º,knockout,ccup 813 ko=3226 groups=0,no
+3227,814,Mundial Sub-15 - Categoría C 11.º-12.º,knockout,ccup 814 ko=3227 groups=0,no
+3228,815,Mundial Sub-15 - Categoría C 13.º-16.º,knockout,ccup 815 ko=3228 groups=0,no
+3229,816,Mundial Sub-15 - Categoría C 15.º-16.º,knockout,ccup 816 ko=3229 groups=0,no
+3230,817,Mundial Sub-15 - Categoría C 17.º-32.º,knockout,ccup 817 ko=3230 groups=0,no
+3231,818,Mundial Sub-15 - Categoría C 17.º-24.º,knockout,ccup 818 ko=3231 groups=0,no
+3232,819,Mundial Sub-15 - Categoría C 19.º-20.º,knockout,ccup 819 ko=3232 groups=0,no
+3233,820,Mundial Sub-15 - Categoría C 21.º-24.º,knockout,ccup 820 ko=3233 groups=0,no
+3234,821,Mundial Sub-15 - Categoría C 23.º-24.º,knockout,ccup 821 ko=3234 groups=0,no
+3235,822,Mundial Sub-15 - Categoría C 25.º-32.º,knockout,ccup 822 ko=3235 groups=0,no
+3236,823,Mundial Sub-15 - Categoría C 27.º-28.º,knockout,ccup 823 ko=3236 groups=0,no
+3237,824,Mundial Sub-15 - Categoría C 29.º-32.º,knockout,ccup 824 ko=3237 groups=0,no
+3238,825,Mundial Sub-15 - Categoría C 31.º-32.º,knockout,ccup 825 ko=3238 groups=0,no
+3239,826,Mundial Sub-15 - Categoría D 9.º-16.º,knockout,ccup 826 ko=3239 groups=0,no
+3240,827,Mundial Sub-15 - Categoría D 11.º-12.º,knockout,ccup 827 ko=3240 groups=0,no
+3241,828,Mundial Sub-15 - Categoría D 13.º-16.º,knockout,ccup 828 ko=3241 groups=0,no
+3242,829,Mundial Sub-15 - Categoría D 15.º-16.º,knockout,ccup 829 ko=3242 groups=0,no
+3243,830,Mundial Sub-15 - Categoría D 17.º-32.º,knockout,ccup 830 ko=3243 groups=0,no
+3244,831,Mundial Sub-15 - Categoría D 17.º-24.º,knockout,ccup 831 ko=3244 groups=0,no
+3245,832,Mundial Sub-15 - Categoría D 19.º-20.º,knockout,ccup 832 ko=3245 groups=0,no
+3246,833,Mundial Sub-15 - Categoría D 21.º-24.º,knockout,ccup 833 ko=3246 groups=0,no
+3247,834,Mundial Sub-15 - Categoría D 23.º-24.º,knockout,ccup 834 ko=3247 groups=0,no
+3248,835,Mundial Sub-15 - Categoría D 25.º-32.º,knockout,ccup 835 ko=3248 groups=0,no
+3249,836,Mundial Sub-15 - Categoría D 27.º-28.º,knockout,ccup 836 ko=3249 groups=0,no
+3250,837,Mundial Sub-15 - Categoría D 29.º-32.º,knockout,ccup 837 ko=3250 groups=0,no
+3251,838,Mundial Sub-15 - Categoría D 31.º-32.º,knockout,ccup 838 ko=3251 groups=0,no
+3252,839,Mundial Sub-15 - Categoría E 9.º-16.º,knockout,ccup 839 ko=3252 groups=0,no
+3253,840,Mundial Sub-15 - Categoría E 11.º-12.º,knockout,ccup 840 ko=3253 groups=0,no
+3254,841,Mundial Sub-15 - Categoría E 13.º-16.º,knockout,ccup 841 ko=3254 groups=0,no
+3255,842,Mundial Sub-15 - Categoría E 15.º-16.º,knockout,ccup 842 ko=3255 groups=0,no
+3256,843,Mundial Sub-15 - Categoría E 17.º-32.º,knockout,ccup 843 ko=3256 groups=0,no
+3257,844,Mundial Sub-15 - Categoría E 17.º-24.º,knockout,ccup 844 ko=3257 groups=0,no
+3258,845,Mundial Sub-15 - Categoría E 19.º-20.º,knockout,ccup 845 ko=3258 groups=0,no
+3259,846,Mundial Sub-15 - Categoría E 21.º-24.º,knockout,ccup 846 ko=3259 groups=0,no
+3260,847,Mundial Sub-15 - Categoría E 23.º-24.º,knockout,ccup 847 ko=3260 groups=0,no
+3261,848,Mundial Sub-15 - Categoría E 25.º-32.º,knockout,ccup 848 ko=3261 groups=0,no
+3262,849,Mundial Sub-15 - Categoría E 27.º-28.º,knockout,ccup 849 ko=3262 groups=0,no
+3263,850,Mundial Sub-15 - Categoría E 29.º-32.º,knockout,ccup 850 ko=3263 groups=0,no
+3264,851,Mundial Sub-15 - Categoría E 31.º-32.º,knockout,ccup 851 ko=3264 groups=0,no
+3265,852,Mundial Sub-15 - Categoría F 9.º-16.º,knockout,ccup 852 ko=3265 groups=0,no
+3266,853,Mundial Sub-15 - Categoría F 11.º-12.º,knockout,ccup 853 ko=3266 groups=0,no
+3267,854,Mundial Sub-15 - Categoría F 13.º-16.º,knockout,ccup 854 ko=3267 groups=0,no
+3268,855,Mundial Sub-15 - Categoría F 15.º-16.º,knockout,ccup 855 ko=3268 groups=0,no
+3269,856,Mundial Sub-15 - Categoría F 17.º-32.º,knockout,ccup 856 ko=3269 groups=0,no
+3270,857,Mundial Sub-15 - Categoría F 17.º-24.º,knockout,ccup 857 ko=3270 groups=0,no
+3271,858,Mundial Sub-15 - Categoría F 19.º-20.º,knockout,ccup 858 ko=3271 groups=0,no
+3272,859,Mundial Sub-15 - Categoría F 21.º-24.º,knockout,ccup 859 ko=3272 groups=0,no
+3273,860,Mundial Sub-15 - Categoría F 23.º-24.º,knockout,ccup 860 ko=3273 groups=0,no
+3274,861,Mundial Sub-15 - Categoría F 25.º-32.º,knockout,ccup 861 ko=3274 groups=0,no
+3275,862,Mundial Sub-15 - Categoría F 27.º-28.º,knockout,ccup 862 ko=3275 groups=0,no
+3276,863,Mundial Sub-15 - Categoría F 29.º-32.º,knockout,ccup 863 ko=3276 groups=0,no
+3277,864,Mundial Sub-15 - Categoría F 31.º-32.º,knockout,ccup 864 ko=3277 groups=0,no
+3278,865,AFC Asian Cup,groups,ccup 865 ko=3278 groups=6,no
+3279,866,AFC Asian Cup 2027 Qualifying,groups,ccup 866 ko=0 groups=6,no
+3292,879,Mundial 2026,groups,ccup 879 ko=3292 groups=12,no
+6,2361,African-Asian-Pacific Cup Play-off,knockout,ccup 2361 ko=2361 groups=0,no
+7,2418,African-Asian-Pacific Cup,knockout,ccup 2418 ko=2418 groups=0,no
+48,2419,Derby of the Americas,knockout,ccup 2419 ko=2419 groups=0,no
+53,2420,Challenger Cup,knockout,ccup 2420 ko=2420 groups=0,no
+54,2421,FIFA Intercontinental Cup,knockout,ccup 2421 ko=2421 groups=0,no
+4092,299,Copa Campeones,knockout,regs 299 types 1,no
+4091,298,Copa Sur-Sudeste,knockout,regs 298 types 1,no
+4090,256,Eurocopa Sub-17 - Fase de grupos,knockout,regs 256 types 1,no
+3280,867,Eurocopa Sub-17,knockout,regs 867 types 1,no
+4089,257,Copa Asiática Sub-17 - Fase de grupos,knockout,regs 257 types 1,no
+3281,868,Copa Asiática Sub-17,knockout,regs 868 types 1,no
+4088,258,Copa Africana de Naciones Sub-17 - Fase de grupos,knockout,regs 258 types 1,no
+3284,871,Copa Africana de Naciones Sub-17,knockout,regs 871 types 1,no
+4087,259,Campeonato Sub-17 de CONCACAF - Fase de grupos,knockout,regs 259 types 1,no
+3285,872,Campeonato Sub-17 de CONCACAF,knockout,regs 872 types 1,no
+4086,260,Sudamericano Sub-17 - Fase de grupos,knockout,regs 260 types 1,no
+3286,873,Sudamericano Sub-17,knockout,regs 873 types 1,no
+4085,261,Campeonato Sub-17 de Oceanía - Fase de grupos,knockout,regs 261 types 1,no
+3287,874,Campeonato Sub-17 de Oceanía,knockout,regs 874 types 1,no
+4084,262,Eurocopa Sub-19 - Fase de grupos,knockout,regs 262 types 1,no
+3282,869,Eurocopa Sub-19,knockout,regs 869 types 1,no
+4083,263,Copa Asiática Sub-20 - Fase de grupos,knockout,regs 263 types 1,no
+3283,870,Copa Asiática Sub-20,knockout,regs 870 types 1,no
+4082,264,Copa Africana de Naciones Sub-20 - Fase de grupos,knockout,regs 264 types 1,no
+3288,875,Copa Africana de Naciones Sub-20,knockout,regs 875 types 1,no
+4081,265,Campeonato Sub-20 de CONCACAF - Fase de grupos,knockout,regs 265 types 1,no
+3289,876,Campeonato Sub-20 de CONCACAF,knockout,regs 876 types 1,no
+4080,266,Sudamericano Sub-20 - Fase de grupos,knockout,regs 266 types 1,no
+3290,877,Sudamericano Sub-20,knockout,regs 877 types 1,no
+4079,267,Campeonato Sub-20 de Oceanía - Fase de grupos,knockout,regs 267 types 1,no
+3291,878,Campeonato Sub-20 de Oceanía,knockout,regs 878 types 1,no
+4078,268,Mundial Sub-20 - Fase de grupos,knockout,regs 268 types 1,no
+3198,785,Mundial Sub-20,knockout,regs 785 types 1,no
+4077,269,Mundial Sub-17 - Fase de grupos,knockout,regs 269 types 1,no
+3199,786,Mundial Sub-17,knockout,regs 786 types 1,no
+4075,271,AFC Champions League Elite - Fase de liga,knockout,regs 271 types 1,no
+4076,270,AFC Champions League Elite,knockout,regs 270 types 1,no
+3148,735,Copa do Brasil - Fase previa,knockout,regs 735 types 1,no
+4074,272,Carabao Cup,knockout,regs 272 types 1,no
+4073,273,Torneo de Esperanzas de Toulon - Fase de grupos,knockout,regs 273 types 1,no
+3163,750,Torneo de Esperanzas de Toulon,knockout,regs 750 types 1,no
+1425,1142,A-League Men Super Cup,knockout,regs 1142 types 3,no
+1526,1246,AFA President's Cup,knockout,regs 1246 types 3,no
+1527,1247,AFA Senior Male League Super Cup,knockout,regs 1247 types 3,no
+1754,2229,Afghanistan Premier League Cup,knockout,regs 2229 types 3,no
+1755,2230,Afghanistan Premier League Super Cup,knockout,regs 2230 types 3,no
+1434,1151,AIFF Super Cup,knockout,regs 1151 types 3,no
+1625,2099,Allsvenskan Super Cup,knockout,regs 2099 types 3,no
+1724,2199,Antigua and Barbuda FA Cup,knockout,regs 2199 types 3,no
+1725,2200,Antigua and Barbuda Premier Division Super Cup,knockout,regs 2200 types 3,no
+1554,1274,Armenian Cup,knockout,regs 1274 types 3,no
+1555,1275,Armenian Supercup,knockout,regs 1275 types 3,no
+1424,1141,Australia Cup,knockout,regs 1141 types 3,no
+1558,1278,Azerbaijan Cup,knockout,regs 1278 types 3,no
+1559,1279,Azerbaijan Premier League Super Cup,knockout,regs 1279 types 3,no
+1762,2239,Bahamas Premier League Cup,knockout,regs 2239 types 3,no
+1763,2240,Bahamas Premier League Super Cup,knockout,regs 2240 types 3,no
+1426,1143,Bahraini King's Cup,knockout,regs 1143 types 3,no
+1427,1144,Bahraini Super Cup,knockout,regs 1144 types 3,no
+1429,1146,Bangladesh Premier League Super Cup,knockout,regs 1146 types 3,no
+1742,2217,Barbados Premier League Cup,knockout,regs 2217 types 3,no
+1743,2218,Barbados Premier League Super Cup,knockout,regs 2218 types 3,no
+869,1057,Beker van België U18,knockout,regs 1057 types 3,no
+1177,1099,Beker van België U19,knockout,regs 1099 types 3,no
+1726,2201,Beker van Suriname,knockout,regs 2201 types 3,no
+1560,2012,Belarusian Cup,knockout,regs 2012 types 3,no
+1561,2013,Belarusian Super Cup,knockout,regs 2013 types 3,no
+112,122,Belgian Croky Cup,knockout,regs 122 types 3,no
+870,1059,Belgische Supercup U18,knockout,regs 1059 types 3,no
+1178,1100,Belgische Supercup U19,knockout,regs 1100 types 3,no
+1764,2241,Bermuda Premier Division Cup,knockout,regs 2241 types 3,no
+1765,2242,Bermuda Premier Division Super Cup,knockout,regs 2242 types 3,no
+1672,2146,Bhutan Premier League Cup,knockout,regs 2146 types 3,no
+1673,2147,Bhutan Premier League Super Cup,knockout,regs 2147 types 3,no
+1505,1225,Botola Pro Super Cup,knockout,regs 1225 types 3,no
+1484,1201,Botswana FA Cup,knockout,regs 1201 types 3,no
+1485,1202,Botswana Premier League Super Cup,knockout,regs 1202 types 3,no
+1674,2148,Brunei FA Cup,knockout,regs 2148 types 3,no
+1675,2149,Brunei Super League Super Cup,knockout,regs 2149 types 3,no
+1774,2251,BVIFA National League Cup,knockout,regs 2251 types 3,no
+1775,2252,BVIFA National League Super Cup,knockout,regs 2252 types 3,no
+1431,1148,Cambodian Premier League Super Cup,knockout,regs 1148 types 3,no
+1713,2188,Campeonato de São Tomé e Príncipe Super Cup,knockout,regs 2188 types 3,no
+1655,2129,Campeonato Nacional da Guiné-Bissau Super Cup,knockout,regs 2129 types 3,no
+1709,2184,Campeonato Nacional de Cabo Verde Super Cup,knockout,regs 2184 types 3,no
+1062,1078,Campeón de Campeones U17,knockout,regs 1078 types 3,no
+1405,1121,Campeón de Campeones U19,knockout,regs 1121 types 3,no
+1422,1139,Canada Soccer  Cup,knockout,regs 1139 types 3,no
+1421,1138,Canada Soccer Cup,knockout,regs 1138 types 3,no
+1420,1137,Canada Soccer Cup,knockout,regs 1137 types 3,no
+1528,1248,Canadian Championship,knockout,regs 1248 types 3,no
+1529,1249,Canadian Premier League Super Cup,knockout,regs 1249 types 3,no
+1423,1140,Canadian Youth Super Cup,knockout,regs 1140 types 3,no
+1766,2243,Cayman Islands Premier League Cup,knockout,regs 2243 types 3,no
+1767,2244,Cayman Islands Premier League Super Cup,knockout,regs 2244 types 3,no
+1711,2186,Championnat des Comores Super Cup,knockout,regs 2186 types 3,no
+1707,2182,Championnat du Tchad Super Cup,knockout,regs 2182 types 3,no
+1633,2107,Championnat National du Togo Super Cup,knockout,regs 2107 types 3,no
+1792,2269,Chatham Cup,knockout,regs 2269 types 3,no
+1524,1244,Chibuku Super Cup,knockout,regs 1244 types 3,no
+126,127,Chinese FA Cup,knockout,regs 127 types 3,no
+127,132,Chinese FA Super Cup,knockout,regs 132 types 3,no
+1517,1237,Community Shield Tanzania,knockout,regs 1237 types 3,no
+1778,2255,Cook Islands Round Cup Cup,knockout,regs 2255 types 3,no
+1779,2256,Cook Islands Round Cup Super Cup,knockout,regs 2256 types 3,no
+1057,1073,Copa Argentina U17,knockout,regs 1073 types 3,no
+1377,1111,Copa Argentina U19,knockout,regs 1111 types 3,no
+1161,1083,Copa AUF Juvenil Sub-17,knockout,regs 1083 types 3,no
+1401,1117,Copa AUF Juvenil Sub-19,knockout,regs 1117 types 3,no
+1738,2213,Copa Betico Croes,knockout,regs 2213 types 3,no
+1059,1075,Copa BetPlay U17,knockout,regs 1075 types 3,no
+1399,1115,Copa BetPlay U19,knockout,regs 1115 types 3,no
+1552,1272,Copa Constitució,knockout,regs 1272 types 3,no
+1793,2270,Copa Constitució,knockout,regs 2270 types 3,no
+1530,1250,Copa de Costa Rica,knockout,regs 1250 types 3,no
+1536,1256,Copa de Guatemala,knockout,regs 1256 types 3,no
+1686,2161,Copa de Guinea Ecuatorial,knockout,regs 2161 types 3,no
+1538,1258,Copa de Honduras,knockout,regs 1258 types 3,no
+1542,1262,Copa de Nicaragua,knockout,regs 1262 types 3,no
+1174,1096,Copa del Rey Juvenil,knockout,regs 1096 types 3,no
+859,1047,Copa del Rey Juvenil U18,knockout,regs 1047 types 3,no
+900,1070,Copa do Brasil U17,knockout,regs 1070 types 3,no
+1397,1113,Copa do Brasil U19,knockout,regs 1113 types 3,no
+1532,1252,Copa Dominicana de Fútbol,knockout,regs 1252 types 3,no
+1061,1077,Copa MX U17,knockout,regs 1077 types 3,no
+1404,1120,Copa MX U19,knockout,regs 1120 types 3,no
+1662,2136,Copa Paulino Alcantara,knockout,regs 2136 types 3,no
+1534,1254,Copa Presidente,knockout,regs 1254 types 3,no
+1172,1094,Coppa Italia Primavera,knockout,regs 1094 types 3,no
+861,1049,Coppa Italia Primavera U18,knockout,regs 1049 types 3,no
+1616,2085,Coppa Titano,knockout,regs 2085 types 3,no
+1480,1197,Coupe d'Algérie,knockout,regs 1197 types 3,no
+1702,2177,Coupe de Centrafrique,knockout,regs 2177 types 3,no
+1490,1207,Coupe de Côte d'Ivoire,knockout,regs 1207 types 3,no
+1638,2112,Coupe de Guinée,knockout,regs 2112 types 3,no
+1700,2175,Coupe de la République du Congo,knockout,regs 2175 types 3,no
+1598,2065,Coupe de Luxembourg,knockout,regs 2065 types 3,no
+1704,2179,Coupe de Madagascar,knockout,regs 2179 types 3,no
+1642,2116,Coupe de Mauritanie,knockout,regs 2116 types 3,no
+1680,2155,Coupe de Nouvelle-Calédonie,knockout,regs 2155 types 3,no
+1682,2157,Coupe de Tahiti,knockout,regs 2157 types 3,no
+1518,1238,Coupe de Tunisie,knockout,regs 1238 types 3,no
+1710,2185,Coupe des Comores,knockout,regs 2185 types 3,no
+1650,2124,Coupe du Burundi,knockout,regs 2124 types 3,no
+1640,2114,Coupe du Bénin,knockout,regs 2114 types 3,no
+1488,1205,Coupe du Cameroun,knockout,regs 1205 types 3,no
+1492,1209,Coupe du Congo,knockout,regs 1209 types 3,no
+1486,1203,Coupe du Faso,knockout,regs 1203 types 3,no
+1646,2120,Coupe du Gabon,knockout,regs 2120 types 3,no
+1634,2108,Coupe du Mali,knockout,regs 2108 types 3,no
+1698,2173,Coupe du Niger,knockout,regs 2173 types 3,no
+1512,1232,Coupe du Sénégal,knockout,regs 1232 types 3,no
+1706,2181,Coupe du Tchad,knockout,regs 2181 types 3,no
+1632,2106,Coupe du Togo,knockout,regs 2106 types 3,no
+1504,1224,Coupe du Trône,knockout,regs 1224 types 3,no
+1416,1133,Coupe du Trône des Jeunes,knockout,regs 1133 types 3,no
+1418,1135,Coupe du Trône des Jeunes,knockout,regs 1135 types 3,no
+863,1051,Coupe Gambardella U18,knockout,regs 1051 types 3,no
+1168,1090,Coupe Gambardella U19,knockout,regs 1090 types 3,no
+1516,1236,CRDB Bank Federation Cup,knockout,regs 1236 types 3,no
+1714,2189,CTFA Cup,knockout,regs 2189 types 3,no
+1768,2245,Cuban Premier League Cup,knockout,regs 2245 types 3,no
+1769,2246,Cuban Premier League Super Cup,knockout,regs 2246 types 3,no
+1614,2081,Cupa României,knockout,regs 2081 types 3,no
+1631,2105,Cymru Premier Super Cup,knockout,regs 2105 types 3,no
+1569,2021,Cypriot Super Cup,knockout,regs 2021 types 3,no
+1571,2023,Czech First League Super Cup,knockout,regs 2023 types 3,no
+129,142,Danish Cup,knockout,regs 142 types 3,no
+1578,2030,David Kipiani Cup,knockout,regs 2030 types 3,no
+1171,1093,Deutscher U19 Supercup,knockout,regs 1093 types 3,no
+1170,1092,DFB-Pokal der Junioren U19,knockout,regs 1092 types 3,no
+857,1045,DFB-Pokal U18,knockout,regs 1045 types 3,no
+82,95,DFL Supercup,knockout,regs 95 types 3,no
+858,1046,DFL-Supercup U18,knockout,regs 1046 types 3,no
+1665,2139,Dhivehi Premier League Super Cup,knockout,regs 2139 types 3,no
+1739,2214,Division di Honor Super Cup,knockout,regs 2214 types 3,no
+1758,2233,Djibouti Premier League Cup,knockout,regs 2233 types 3,no
+1759,2234,Djibouti Premier League Super Cup,knockout,regs 2234 types 3,no
+1734,2209,Dominica Nations Cup,knockout,regs 2209 types 3,no
+1735,2210,Dominica Premier League Super Cup,knockout,regs 2210 types 3,no
+1445,1162,DPR Korea Premier Football League Super Cup,knockout,regs 1162 types 3,no
+1494,1214,Egypt Cup,knockout,regs 1214 types 3,no
+1412,1129,Egyptian FA Youth Cup,knockout,regs 1129 types 3,no
+1414,1131,Egyptian FA Youth Cup,knockout,regs 1131 types 3,no
+1495,1215,Egyptian Super Cup,knockout,regs 1215 types 3,no
+1415,1132,Egyptian Youth League Cup,knockout,regs 1132 types 3,no
+1413,1130,Egyptian Youth Super Cup,knockout,regs 1130 types 3,no
+1489,1206,Elite One Super Cup,knockout,regs 1206 types 3,no
+1611,2078,Eliteserien Super Cup,knockout,regs 2078 types 3,no
+1460,1177,Emir of Qatar Cup,knockout,regs 1177 types 3,no
+1760,2235,Eritrean Premier League Cup,knockout,regs 2235 types 3,no
+1761,2238,Eritrean Premier League Super Cup,knockout,regs 2238 types 3,no
+1572,2024,Estonian Cup,knockout,regs 2024 types 3,no
+1573,2025,Estonian Supercup,knockout,regs 2025 types 3,no
+1496,1216,Ethiopian Cup,knockout,regs 1216 types 3,no
+1497,1217,Ethiopian Premier League Super Cup,knockout,regs 1217 types 3,no
+128,151,European Playoffs,league,"regs 141,147,148,149 types 3,4,9",no
+73,86,FA Community Shield,knockout,regs 86 types 3,no
+1600,2067,FA Trophy,knockout,regs 2067 types 3,no
+855,1043,FA Youth Cup,knockout,regs 1043 types 3,no
+1166,1088,FA Youth Cup U19,knockout,regs 1088 types 3,no
+1586,2038,FAI Cup,knockout,regs 2038 types 3,no
+1692,2167,FAM Cup,knockout,regs 2167 types 3,no
+1575,2027,Faroe Islands Super Cup,knockout,regs 2027 types 3,no
+1428,1145,Federation Cup,knockout,regs 1145 types 3,no
+1748,2223,FFAS President's Cup,knockout,regs 2223 types 3,no
+1749,2224,FFAS Senior League Super Cup,knockout,regs 2224 types 3,no
+1548,1268,Fiji FA Cup,knockout,regs 1268 types 3,no
+1549,1269,Fiji Premier League Super Cup,knockout,regs 1269 types 3,no
+1500,1220,FKF Cup,knockout,regs 1220 types 3,no
+84,97,Fuji Xerox Super Cup,knockout,regs 97 types 3,no
+1456,1173,General Aung San Shield,knockout,regs 1173 types 3,no
+1579,2031,Georgian Super Cup,knockout,regs 2031 types 3,no
+1644,2118,GFA Cup,knockout,regs 2118 types 3,no
+1645,2119,GFA League First Division Super Cup,knockout,regs 2119 types 3,no
+1736,2211,GFA Premier Division Cup,knockout,regs 2211 types 3,no
+1737,2212,GFA Premier Division Super Cup,knockout,regs 2212 types 3,no
+1722,2197,GFF Elite League Cup,knockout,regs 2197 types 3,no
+1723,2198,GFF Elite League Super Cup,knockout,regs 2198 types 3,no
+1499,1219,Ghana Premier League Super Cup,knockout,regs 1219 types 3,no
+1498,1218,Ghanaian FA Cup,knockout,regs 1218 types 3,no
+1799,2276,Greece Super Cup,knockout,regs 2276 types 3,no
+1784,2261,Guam Soccer League Cup,knockout,regs 2261 types 3,no
+1785,2262,Guam Soccer League Super Cup,knockout,regs 2262 types 3,no
+1438,1155,Hazfi Cup,knockout,regs 1155 types 3,no
+1432,1149,Hong Kong FA Cup,knockout,regs 1149 types 3,no
+1433,1150,Hong Kong Premier League Super Cup,knockout,regs 1150 types 3,no
+1566,2018,Hrvatski nogometni kup,knockout,regs 2018 types 3,no
+1163,1085,Hrvatski U17 Kup,knockout,regs 1085 types 3,no
+1179,1101,Hrvatski U17 Kup,knockout,regs 1101 types 3,no
+1430,1147,Hun Sen Cup,knockout,regs 1147 types 3,no
+1584,2036,Icelandic Cup,knockout,regs 2036 types 3,no
+1585,2037,Icelandic Super Cup,knockout,regs 2037 types 3,no
+1435,1152,Indian Super League Super Cup,knockout,regs 1152 types 3,no
+1752,2227,Ingwenyama Cup,knockout,regs 2227 types 3,no
+1439,1156,Iranian Super Cup,knockout,regs 1156 types 3,no
+1440,1157,Iraq FA Cup,knockout,regs 1157 types 3,no
+1441,1158,Iraqi Super Cup,knockout,regs 1158 types 3,no
+1608,2075,Irish Cup,knockout,regs 2075 types 3,no
+1588,2040,Israel State Cup,knockout,regs 2040 types 3,no
+1589,2041,Israel Super Cup,knockout,regs 2041 types 3,no
+1069,1081,J Youth Cup U17,knockout,regs 1081 types 3,no
+1321,1109,J Youth Cup U19,knockout,regs 1109 types 3,no
+1071,1082,J Youth Super Cup,knockout,regs 1082 types 3,no
+1329,1110,J Youth Super Cup,knockout,regs 1110 types 3,no
+1541,1261,Jamaica Premier League Super Cup,knockout,regs 1261 types 3,no
+1540,1260,JFF Champions Cup,knockout,regs 1260 types 3,no
+868,1056,Johan Cruijff Schaal U18,knockout,regs 1056 types 3,no
+1182,1104,Johan Cruijff Schaal U19,knockout,regs 1104 types 3,no
+77,90,Johan Cruyff Shield,knockout,regs 90 types 3,no
+1442,1159,Jordan FA Cup,knockout,regs 1159 types 3,no
+1443,1160,Jordan Super Cup,knockout,regs 1160 types 3,no
+1463,1180,K League 1 Super Cup,knockout,regs 1180 types 3,no
+1590,2042,Kazakhstan Cup,knockout,regs 2042 types 3,no
+1591,2043,Kazakhstan Super Cup,knockout,regs 2043 types 3,no
+1501,1221,Kenyan Premier League Super Cup,knockout,regs 1221 types 3,no
+140,164,King's Cup,knockout,regs 164 types 3,no
+867,1055,KNVB Beker U18,knockout,regs 1055 types 3,no
+1181,1103,KNVB Beker U19,knockout,regs 1103 types 3,no
+19,27,KNVB Cup,knockout,regs 27 types 3,no
+1462,1179,Korea Cup,knockout,regs 1179 types 3,no
+1562,2014,Kup Bosne i Hercegovine,knockout,regs 2014 types 3,no
+1618,2090,Kup Srbije,knockout,regs 2090 types 3,no
+1592,2044,Kupa e Kosovës,knockout,regs 2044 types 3,no
+1550,1270,Kupa e Shqipërisë,knockout,regs 1270 types 3,no
+1564,2016,Kupa na Bulgaria,knockout,regs 2016 types 3,no
+1446,1163,Kuwait Emir Cup,knockout,regs 1163 types 3,no
+1447,1164,Kuwait Super Cup,knockout,regs 1164 types 3,no
+118,124,Kypello Elladas,knockout,regs 124 types 3,no
+1568,2020,Kypello Kyprou,knockout,regs 2020 types 3,no
+1448,1165,Kyrgyzstan Cup,knockout,regs 1165 types 3,no
+1449,1166,Kyrgyzstan Super Cup,knockout,regs 1166 types 3,no
+1064,1080,Lamar Hunt U.S. Open Cup,knockout,regs 1080 types 3,no
+1406,1122,Lamar Hunt U.S. Open Cup,knockout,regs 1122 types 3,no
+1407,1123,Lamar Hunt U.S. Open Cup,knockout,regs 1123 types 3,no
+1063,1079,Lamar Hunt U.S. Open Cup,knockout,regs 1079 types 3,no
+1670,2144,Lao FF Cup,knockout,regs 2144 types 3,no
+1671,2145,Lao League 1 Super Cup,knockout,regs 2145 types 3,no
+1594,2046,Latvian Cup,knockout,regs 2046 types 3,no
+1450,1167,Lebanese FA Cup,knockout,regs 1167 types 3,no
+1451,1168,Lebanese Super Cup,knockout,regs 1168 types 3,no
+1690,2165,Lesotho Cup,knockout,regs 2165 types 3,no
+1691,2166,Lesotho Premier League Super Cup,knockout,regs 2166 types 3,no
+1596,2051,LFF Cup,knockout,regs 2051 types 3,no
+1597,2053,LFF Supercup,knockout,regs 2053 types 3,no
+1694,2169,Liberian FA Cup,knockout,regs 2169 types 3,no
+1695,2170,Liberian First Division Super Cup,knockout,regs 2170 types 3,no
+1502,1222,Libyan Cup,knockout,regs 1222 types 3,no
+1503,1223,Libyan Super Cup,knockout,regs 1223 types 3,no
+1788,2265,Liechtenstein Super League Cup,knockout,regs 2265 types 3,no
+1789,2266,Liechtenstein Super League Super Cup,knockout,regs 2266 types 3,no
+767,1042,Liga 1 Peru Cup,knockout,regs 1042 types 3,no
+1453,1170,Liga de Elite Super Cup,knockout,regs 1170 types 3,no
+1533,1253,Liga Dominicana de Fútbol Super Cup,knockout,regs 1253 types 3,no
+1667,2141,Liga Futebol Timor-Leste Super Cup,knockout,regs 2141 types 3,no
+1537,1257,Liga Nacional de Guatemala Super Cup,knockout,regs 1257 types 3,no
+1687,2162,Liga Nacional de Guinea Ecuatorial Super Cup,knockout,regs 2162 types 3,no
+1539,1259,Liga Nacional de Honduras Super Cup,knockout,regs 1259 types 3,no
+1544,1264,Liga Panameña de Fútbol Cup,knockout,regs 1264 types 3,no
+1545,1265,Liga Panameña de Fútbol Super Cup,knockout,regs 1265 types 3,no
+1543,1263,Liga Primera de Nicaragua Super Cup,knockout,regs 1263 types 3,no
+1678,2153,Liga Puerto Rico Cup,knockout,regs 2153 types 3,no
+1679,2154,Liga Puerto Rico Super Cup,knockout,regs 2154 types 3,no
+1703,2178,Ligue 1 Centrafrique Super Cup,knockout,regs 2178 types 3,no
+1701,2176,Ligue 1 Congo Super Cup,knockout,regs 2176 types 3,no
+1641,2115,Ligue 1 du Bénin Super Cup,knockout,regs 2115 types 3,no
+1635,2109,Ligue 1 Mali Super Cup,knockout,regs 2109 types 3,no
+1639,2113,Ligue 1 Pro Guinée Super Cup,knockout,regs 2113 types 3,no
+1683,2158,Ligue 1 Tahiti Super Cup,knockout,regs 2158 types 3,no
+1676,2150,Ligue Haïtienne Cup,knockout,regs 2150 types 3,no
+1677,2151,Ligue Haïtienne Super Cup,knockout,regs 2151 types 3,no
+1599,2066,Luxembourg National Division Super Cup,knockout,regs 2066 types 3,no
+1574,2026,Løgmanssteypið,knockout,regs 2026 types 3,no
+1606,2073,Macedonian Football Cup,knockout,regs 2073 types 3,no
+1582,2034,Magyar Kupa,knockout,regs 2034 types 3,no
+1664,2138,Maldives FA Cup,knockout,regs 2138 types 3,no
+1601,2068,Maltese Super Cup,knockout,regs 2068 types 3,no
+1658,2132,Mauritian Cup,knockout,regs 2132 types 3,no
+1659,2133,Mauritian Premier League Super Cup,knockout,regs 2133 types 3,no
+1668,2142,MFF Cup,knockout,regs 2142 types 3,no
+1570,2022,MOL Cup,knockout,regs 2022 types 3,no
+1602,2069,Moldovan Cup,knockout,regs 2069 types 3,no
+1603,2070,Moldovan Super Cup,knockout,regs 2070 types 3,no
+1790,2267,Monaco Premier League Cup,knockout,regs 2267 types 3,no
+1791,2268,Monaco Premier League Super Cup,knockout,regs 2268 types 3,no
+1669,2143,Mongolian Premier League Super Cup,knockout,regs 2143 types 3,no
+1604,2071,Montenegrin Cup,knockout,regs 2071 types 3,no
+1770,2247,Montserrat Championship Cup,knockout,regs 2247 types 3,no
+1771,2248,Montserrat Championship Super Cup,knockout,regs 2248 types 3,no
+1457,1174,Myanmar National League Super Cup,knockout,regs 1174 types 3,no
+1688,2163,Namibia FA Cup,knockout,regs 2163 types 3,no
+1689,2164,Namibia Premiership Super Cup,knockout,regs 2164 types 3,no
+1647,2121,National Foot 1 Super Cup,knockout,regs 2121 types 3,no
+1583,2035,NB I Super Cup,knockout,regs 2035 types 3,no
+1514,1234,Nedbank Cup,knockout,regs 1234 types 3,no
+1716,2191,Nepal National League Cup,knockout,regs 2191 types 3,no
+1717,2192,Nepal National League Super Cup,knockout,regs 2192 types 3,no
+1609,2076,NIFL Premiership Super Cup,knockout,regs 2076 types 3,no
+1509,1229,Nigeria Premier Football League Super Cup,knockout,regs 1229 types 3,no
+1621,2094,Niké liga Super Cup,knockout,regs 2094 types 3,no
+1610,2077,Norwegian Cup,knockout,regs 2077 types 3,no
+1459,1176,Oman Super Cup,knockout,regs 1176 types 3,no
+1721,2196,Pakistan Premier League Super Cup,knockout,regs 2196 types 3,no
+1786,2263,Palau Soccer League Cup,knockout,regs 2263 types 3,no
+1787,2264,Palau Soccer League Super Cup,knockout,regs 2264 types 3,no
+1660,2134,Palestine Cup,knockout,regs 2134 types 3,no
+1581,2033,Pepe Reyes Cup,knockout,regs 2033 types 3,no
+1720,2195,PFF National Challenge Cup,knockout,regs 2195 types 3,no
+1663,2137,Philippines Football League Super Cup,knockout,regs 2137 types 3,no
+1454,1171,Piala FA,knockout,regs 1171 types 3,no
+1436,1153,Piala Indonesia,knockout,regs 1153 types 3,no
+1455,1172,Piala Sumbangsih,knockout,regs 1172 types 3,no
+1780,2257,PNG National Soccer League Cup,knockout,regs 2257 types 3,no
+1781,2258,PNG National Soccer League Super Cup,knockout,regs 2258 types 3,no
+1622,2096,Pokal Slovenije,knockout,regs 2096 types 3,no
+1728,2203,Premier League of Belize Cup,knockout,regs 2203 types 3,no
+1729,2204,Premier League of Belize Super Cup,knockout,regs 2204 types 3,no
+1753,2228,Premier League of Eswatini Super Cup,knockout,regs 2228 types 3,no
+1167,1089,Premier League U19 Super Cup,knockout,regs 1089 types 3,no
+1563,2015,Premijer liga BiH Super Cup,knockout,regs 2015 types 3,no
+1508,1228,President Federation Cup,knockout,regs 1228 types 3,no
+1587,2039,President of Ireland's Cup,knockout,regs 2039 types 3,no
+511,1041,Primera Division Paraguay Cup,knockout,regs 1041 types 3,no
+1535,1255,Primera División de El Salvador Super Cup,knockout,regs 1255 types 3,no
+1651,2125,Primus Ligue Super Cup,knockout,regs 2125 types 3,no
+1705,2180,Pro League Madagascar Super Cup,knockout,regs 2180 types 3,no
+113,128,Pro League Supercup,knockout,regs 128 types 3,no
+1730,2205,Promé Divishon Cup,knockout,regs 2205 types 3,no
+1731,2206,Promé Divishon Super Cup,knockout,regs 2206 types 3,no
+1605,2072,Prva crnogorska liga Super Cup,knockout,regs 2072 types 3,no
+1607,2074,Prva Makedonska Liga Super Cup,knockout,regs 2074 types 3,no
+1623,2097,PrvaLiga Super Cup,knockout,regs 2097 types 3,no
+1612,2079,Puchar Polski,knockout,regs 2079 types 3,no
+1461,1178,Qatar Stars League Super Cup,knockout,regs 1178 types 3,no
+1444,1161,Republic Day Cup,knockout,regs 1161 types 3,no
+1580,2032,Rock Cup,knockout,regs 2032 types 3,no
+115,123,Russian Cup,knockout,regs 123 types 3,no
+116,129,Russian Supercup,knockout,regs 129 types 3,no
+1510,1230,Rwanda Peace Cup,knockout,regs 1230 types 3,no
+1511,1231,Rwanda Super Cup,knockout,regs 1231 types 3,no
+1165,1087,SAFA U17 Cup,knockout,regs 1087 types 3,no
+1403,1119,SAFA U19 Cup,knockout,regs 1119 types 3,no
+1746,2221,Samoa Cup,knockout,regs 2221 types 3,no
+1747,2222,Samoa National League Super Cup,knockout,regs 2222 types 3,no
+141,165,Saudi Super  Cup,knockout,regs 165 types 3,no
+1626,2100,Schweizer Cup,knockout,regs 2100 types 3,no
+1795,2272,Scotland Super Cup,knockout,regs 2272 types 3,no
+138,137,Scottish Cup,knockout,regs 137 types 3,no
+1410,1126,Scottish FA Youth Cup,knockout,regs 1126 types 3,no
+1408,1124,Scottish Youth Cup,knockout,regs 1124 types 3,no
+1409,1125,Scottish Youth Super Cup,knockout,regs 1125 types 3,no
+1411,1127,Scottish Youth Super Cup,knockout,regs 1127 types 3,no
+1656,2130,Seychelles FA Cup,knockout,regs 2130 types 3,no
+1657,2131,Seychelles Premier League Super Cup,knockout,regs 2131 types 3,no
+1696,2171,Sierra Leone FA Cup,knockout,regs 2171 types 3,no
+1697,2172,Sierra Leone Premier League Super Cup,knockout,regs 2172 types 3,no
+1465,1182,Singapore Community Shield,knockout,regs 1182 types 3,no
+1464,1181,Singapore Cup,knockout,regs 1181 types 3,no
+1732,2207,SKNFA FA Cup,knockout,regs 2207 types 3,no
+1733,2208,SKNFA Premier League Super Cup,knockout,regs 2208 types 3,no
+1744,2219,SLFA FA Cup,knockout,regs 2219 types 3,no
+1745,2220,SLFA First Division Super Cup,knockout,regs 2220 types 3,no
+1620,2093,Slovnaft Cup,knockout,regs 2093 types 3,no
+1684,2159,Solomon Islands S-League Cup,knockout,regs 2159 types 3,no
+1685,2160,Solomon Islands S-League Super Cup,knockout,regs 2160 types 3,no
+1653,2127,Somali National League Super Cup,knockout,regs 2127 types 3,no
+1652,2126,Somalia Cup,knockout,regs 2126 types 3,no
+1515,1235,South African Premiership Super Cup,knockout,regs 1235 types 3,no
+1648,2122,South Sudan National Cup,knockout,regs 2122 types 3,no
+1649,2123,South Sudan Premier League Super Cup,knockout,regs 2123 types 3,no
+1756,2231,Sri Lanka Super League Cup,knockout,regs 2231 types 3,no
+1757,2232,Sri Lanka Super League Super Cup,knockout,regs 2232 types 3,no
+1636,2110,Sudan Cup,knockout,regs 2110 types 3,no
+1637,2111,Sudan Premier League Super Cup,knockout,regs 2111 types 3,no
+1458,1175,Sultan Qaboos Cup,knockout,regs 1175 types 3,no
+1576,2028,Suomen Cup,knockout,regs 2028 types 3,no
+1493,1211,Super Coupe du Congo,knockout,regs 1211 types 3,no
+1487,1204,Super Coupe du Faso,knockout,regs 1204 types 3,no
+1491,1208,Super Coupe Félix Houphouët-Boigny,knockout,regs 1208 types 3,no
+1643,2117,Super D1 Mauritanie Super Cup,knockout,regs 2117 types 3,no
+1437,1154,Super League Indonesia Super Cup,knockout,regs 1154 types 3,no
+1693,2168,Super League of Malawi Super Cup,knockout,regs 2168 types 3,no
+1681,2156,Super Ligue de Nouvelle-Calédonie Super Cup,knockout,regs 2156 types 3,no
+1699,2174,Super Ligue du Niger Super Cup,knockout,regs 2174 types 3,no
+1058,1074,Supercopa Argentina U17,knockout,regs 1074 types 3,no
+1396,1112,Supercopa Argentina U19,knockout,regs 1112 types 3,no
+1553,1273,Supercopa d'Andorra,knockout,regs 1273 types 3,no
+1794,2271,Supercopa d'Andorra,knockout,regs 2271 types 3,no
+1797,2274,Supercopa de Chile,knockout,regs 2274 types 3,no
+1531,1251,Supercopa de Costa Rica,knockout,regs 1251 types 3,no
+74,87,Supercopa de España,knockout,regs 87 types 3,no
+860,1048,Supercopa de España U18,knockout,regs 1048 types 3,no
+1796,2273,Supercopa do Brasil,knockout,regs 2273 types 3,no
+1023,1072,Supercopa do Brasil U17,knockout,regs 1072 types 3,no
+1398,1114,Supercopa do Brasil U19,knockout,regs 1114 types 3,no
+1175,1097,Supercopa Juvenil,knockout,regs 1097 types 3,no
+1162,1084,Supercopa Juvenil AUF,knockout,regs 1084 types 3,no
+1402,1118,Supercopa Juvenil AUF,knockout,regs 1118 types 3,no
+76,89,Supercoppa Italiana,knockout,regs 89 types 3,no
+1173,1095,Supercoppa Primavera,knockout,regs 1095 types 3,no
+862,1050,Supercoppa Primavera U18,knockout,regs 1050 types 3,no
+1617,2086,Supercoppa Sammarinese,knockout,regs 2086 types 3,no
+1481,1198,Supercoupe d'Algérie,knockout,regs 1198 types 3,no
+1519,1239,Supercoupe de Tunisie,knockout,regs 1239 types 3,no
+1417,1134,Supercoupe des Jeunes,knockout,regs 1134 types 3,no
+1419,1136,Supercoupe des Jeunes,knockout,regs 1136 types 3,no
+1615,2083,Supercupa României,knockout,regs 2083 types 3,no
+1593,2045,Superkupa e Kosovës,knockout,regs 2045 types 3,no
+1551,1271,Superkupa e Shqipërisë,knockout,regs 1271 types 3,no
+1565,2017,Superkupa na Bulgaria,knockout,regs 2017 types 3,no
+1060,1076,Superliga BetPlay,knockout,regs 1076 types 3,no
+1400,1116,Superliga BetPlay,knockout,regs 1116 types 3,no
+1619,2091,SuperLiga Srbije Super Cup,knockout,regs 2091 types 3,no
+1613,2080,Superpuchar Polski,knockout,regs 2080 types 3,no
+1567,2019,SuperSport HNL Super Cup,knockout,regs 2019 types 3,no
+78,91,Supertaça Cândido de Oliveira,knockout,regs 91 types 3,no
+866,1054,Supertaça Cândido de Oliveira U17,knockout,regs 1054 types 3,no
+1279,1106,Supertaça Cândido de Oliveira U19,knockout,regs 1106 types 3,no
+1483,1200,Supertaça de Angola,knockout,regs 1200 types 3,no
+1507,1227,Supertaça de Moçambique,knockout,regs 1227 types 3,no
+1727,2202,Suriname Major League Super Cup,knockout,regs 2202 types 3,no
+1624,2098,Svenska Cupen,knockout,regs 2098 types 3,no
+1740,2215,SVGFF Knock-out Cup,knockout,regs 2215 types 3,no
+1741,2216,SVGFF Premier Division Super Cup,knockout,regs 2216 types 3,no
+1627,2101,Swiss Super League Super Cup,knockout,regs 2101 types 3,no
+1466,1183,Syrian Cup,knockout,regs 1183 types 3,no
+1467,1184,Syrian Super Cup,knockout,regs 1184 types 3,no
+1715,2190,Taiwan Football Premier League Super Cup,knockout,regs 2190 types 3,no
+1468,1185,Tajikistan Cup,knockout,regs 1185 types 3,no
+1469,1186,Tajikistan Super Cup,knockout,regs 1186 types 3,no
+1666,2140,Taça 12 de Novembro,knockout,regs 2140 types 3,no
+1654,2128,Taça da Guiné-Bissau,knockout,regs 2128 types 3,no
+1482,1199,Taça de Angola,knockout,regs 1199 types 3,no
+1708,2183,Taça de Cabo Verde,knockout,regs 2183 types 3,no
+1452,1169,Taça de Macau,knockout,regs 1169 types 3,no
+1506,1226,Taça de Moçambique,knockout,regs 1226 types 3,no
+20,28,Taça de Portugal,knockout,regs 28 types 3,no
+865,1053,Taça de Portugal U17,knockout,regs 1053 types 3,no
+1183,1105,Taça de Portugal U19,knockout,regs 1105 types 3,no
+1712,2187,Taça Nacional de São Tomé e Príncipe,knockout,regs 2187 types 3,no
+121,130,TFF Süper Kupa,knockout,regs 130 types 3,no
+1470,1187,Thai FA Cup,knockout,regs 1187 types 3,no
+1471,1188,Thailand Champions Cup,knockout,regs 1188 types 3,no
+1782,2259,Tonga Major League Cup,knockout,regs 2259 types 3,no
+1783,2260,Tonga Major League Super Cup,knockout,regs 2260 types 3,no
+1546,1266,Trinidad and Tobago FA Trophy,knockout,regs 1266 types 3,no
+75,88,Trophée des Champions,knockout,regs 88 types 3,no
+1513,1233,Trophée des Champions du Sénégal,knockout,regs 1233 types 3,no
+864,1052,Trophée des Champions U18,knockout,regs 1052 types 3,no
+1169,1091,Trophée des Champions U19,knockout,regs 1091 types 3,no
+1547,1267,TT Premier League Super Cup,knockout,regs 1267 types 3,no
+872,1067,Turkcell Süper Kupa U17,knockout,regs 1067 types 3,no
+1317,1108,Turkcell Süper Kupa U19,knockout,regs 1108 types 3,no
+120,125,Turkish Cup,knockout,regs 125 types 3,no
+1472,1189,Turkmenistan Cup,knockout,regs 1189 types 3,no
+1473,1190,Turkmenistan Super Cup,knockout,regs 1190 types 3,no
+1772,2249,Turks and Caicos Premier League Cup,knockout,regs 2249 types 3,no
+1773,2250,Turks and Caicos Premier League Super Cup,knockout,regs 2250 types 3,no
+856,1044,U18 Community Shield,knockout,regs 1044 types 3,no
+1474,1191,UAE President's Cup,knockout,regs 1191 types 3,no
+1475,1192,UAE Super Cup,knockout,regs 1192 types 3,no
+1520,1240,Uganda Cup,knockout,regs 1240 types 3,no
+1521,1241,Uganda Premier League Super Cup,knockout,regs 1241 types 3,no
+1628,2102,Ukrainian Cup,knockout,regs 2102 types 3,no
+1629,2103,Ukrainian Super Cup,knockout,regs 2103 types 3,no
+1776,2253,US Virgin Islands Premier League Cup,knockout,regs 2253 types 3,no
+1777,2254,US Virgin Islands Premier League Super Cup,knockout,regs 2254 types 3,no
+1798,2275,Usa Super Cup,knockout,regs 2275 types 3,no
+1476,1193,Uzbekistan Cup,knockout,regs 1193 types 3,no
+1477,1194,Uzbekistan Super Cup,knockout,regs 1194 types 3,no
+1751,2226,Vanuatu National Super League Super Cup,knockout,regs 2226 types 3,no
+1577,2029,Veikkausliiga Super Cup,knockout,regs 2029 types 3,no
+1750,2225,VFF Bred Cup,knockout,regs 2225 types 3,no
+1478,1195,Vietnamese Cup,knockout,regs 1195 types 3,no
+1479,1196,Vietnamese Super Cup,knockout,regs 1196 types 3,no
+1595,2047,Virslīga Super Cup,knockout,regs 2047 types 3,no
+1630,2104,Welsh Cup,knockout,regs 2104 types 3,no
+1661,2135,West Bank Premier League Super Cup,knockout,regs 2135 types 3,no
+1719,2194,Yemeni League Super Cup,knockout,regs 2194 types 3,no
+1718,2193,Yemeni President Cup,knockout,regs 2193 types 3,no
+1523,1243,Zambian Charity Shield,knockout,regs 1243 types 3,no
+1522,1242,Zambian Cup,knockout,regs 1242 types 3,no
+1525,1245,Zimbabwe Premier Soccer League Super Cup,knockout,regs 1245 types 3,no
+871,1066,Ziraat Türkiye Kupası U17,knockout,regs 1066 types 3,no
+1316,1107,Ziraat Türkiye Kupası U19,knockout,regs 1107 types 3,no
+1164,1086,ÖFB U17 Jugend Cup,knockout,regs 1086 types 3,no
+1176,1098,ÖFB U17 Jugend Cup,knockout,regs 1098 types 3,no
+1556,1276,ÖFB-Cup,knockout,regs 1276 types 3,no
+1557,1277,Österreichische Bundesliga Super Cup,knockout,regs 1277 types 3,no
+873,1069,Κύπελλο Super League K19 U17,knockout,regs 1069 types 3,no
+1180,1102,Κύπελλο Super League K19 U19,knockout,regs 1102 types 3,no

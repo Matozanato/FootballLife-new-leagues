@@ -1,4 +1,4 @@
-# fl26contrank: the clubs the world ranking leaves out (past its 750 entries), for the filtered screens
+# fl26contrank: the clubs the world ranking leaves out (not among its entries), for the filtered screens
 import struct, capstone
 MODE, ADDED, TABLE = 0x000, 0x008, 0x100
 EXTRA = 0x1000
@@ -41,7 +41,15 @@ a.raw('0fb7821b040000 66c1c008 25ff010000 83f87b'); a.j('0f84','next'); a.j('e9'
 a.label('slot7')
 a.raw('8a821c040000 247f 3c7b'); a.j('0f84','next')
 a.label('slotok')
-a.raw('41ffc7 4139ef'); a.j('0f86','next')   # still inside the world ranking
+# already in the world ranking? (fl26rankbest keeps the best 750, not the first 750 of the array)
+# entries of 16 bytes {u32 team id, ...} from (count's offset - 0x2ee0), ebp of them
+a.raw('8b02')                        # eax = team id
+a.rip('488b0d',D_RCOUNT); a.raw('4d8d840c20d1ffff')   # r8 = block + count offset - 0x2ee0
+a.raw('31c9')
+a.label('wscan'); a.raw('39e9'); a.j('0f83','notin')
+a.raw('4989c9 49c1e104 433b0408'); a.j('0f84','next')
+a.raw('ffc1'); a.j('e9','wscan')
+a.label('notin')
 a.raw('0fb78218040000 3d00020000'); a.j('0f83','next')
 a.rip('488d0d',TABLE); a.raw('0fb60401'); a.rip('3b05',MODE); a.j('0f85','next')
 a.raw('4889542430 31c9'); a.imm64('48b8',POINTS); a.raw('ffd0')

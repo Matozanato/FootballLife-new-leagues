@@ -709,6 +709,103 @@ int main(void)
     dump_log();
   }
 
+  /* ---- 17. 12/12/2026 (FL27 Fusion): an eleven-tier pyramid of linked group sets ----
+     England reaches tier 7 in the world today; the engine must carry a chain of
+     eleven divisions without a club lost, doubled or sent to the wrong league, and
+     a second pass over the top link must write nothing (already holds). */
+  {
+    reset(); nmatch = 0;
+    enum { TIERS = 11, PER = 20 };
+    for (int i = 0; i < TIERS; i++) league((uint16_t)(5001 + i), 100 * i + 1, PER, i + 1);
+    uint16_t gs[10 * 7]; int ngs = 0;
+    for (int i = 0; i < TIERS - 1; i++) {
+      gs[ngs++] = 1; gs[ngs++] = 1;
+      gs[ngs++] = (uint16_t)(5001 + i); gs[ngs++] = 2;
+      gs[ngs++] = (uint16_t)(5002 + i); gs[ngs++] = 2; gs[ngs++] = 0;
+    }
+    check("17: ten linked sets taken", fl26_chain_gsets(gs, sizeof gs / 2) == TIERS - 1);
+    apply_pre(img);
+    for (int i = 0; i < TIERS; i++) {
+      uint32_t fin[PER]; int nf = 0;
+      int lo = i == 0 ? 0 : 2, hi = i == TIERS - 1 ? PER : PER - 2;
+      for (int q = lo; q < hi; q++) fin[nf++] = st[5001 + i][q];
+      if (i < TIERS - 1) for (int q = 0; q < 2; q++) fin[nf++] = st[5002 + i][q];
+      if (i > 0) for (int q = PER - 2; q < PER; q++) fin[nf++] = st[5000 + i][q];
+      for (int q = 0; q < nf; q++) *(uint32_t*)(clubs + (size_t)(fin[q] >> 14) * CLUB_SIZE + OFF_SLOT) = (uint32_t)(i + 1);
+      pass_write((uint16_t)(5001 + i), fin, nf);
+    }
+    apply_post(img);
+    dump_log();
+    int placed = 1;
+    for (int i = 0; i < TIERS - 1; i++) placed &= holds((uint16_t)(5001 + i), team_at((uint16_t)(5002 + i), 1));
+    for (int i = 0; i < TIERS - 1; i++) placed &= holds((uint16_t)(5002 + i), team_at((uint16_t)(5001 + i), PER));
+    int sizes = 1;
+    for (int i = 0; i < TIERS; i++) sizes &= size_is((uint16_t)(5001 + i), PER);
+    check("17: every tier's top two up and bottom two down across all eleven", placed && sizes && census(TIERS * PER));
+    check("17: slots follow the leagues to the bottom", slot_of(team_at(5011, 1)) == 10 && slot_of(team_at(5001, PER)) == 2);
+    { uint32_t l[MAX_CLUBS]; int n = list_of(5001, l); pass_write(5001, l, n); }
+    int w0 = nwrites;
+    apply_post(img);
+    check("17: a second pass over the top link writes nothing", nwrites == w0 && census(TIERS * PER));
+    dump_log();
+  }
+
+  /* ---- 18. 12/12/2026: the English chain 7 -> 8 -> 9 -> 10 -> 11 with the real
+     sizes of the Fusion world. Checks that the engine takes the four sets (the
+     totals and the prefs the world now carries) and refuses none of them; the
+     placement itself is scenarios 4 (pref groups) and 17 (an eleven-tier chain). */
+  {
+    reset(); nmatch = 0;
+    enum { N7 = 4, N8 = 8, N9 = 16, N10 = 15, N11 = 15 };
+    static const int s7[N7] = { 22, 22, 22, 21 };
+    int first = 100;
+    for (int i = 0; i < N7; i++) { league((uint16_t)(3400 + i), first, s7[i], (uint16_t)(i + 1)); first += 40; }
+    for (int i = 0; i < N8; i++) { league((uint16_t)(3404 + i), first, 22, (uint16_t)(i + 10)); first += 40; }
+    for (int i = 0; i < N9; i++) { league((uint16_t)(3412 + i), first, 20, (uint16_t)(i + 30)); first += 40; }
+    for (int i = 0; i < N10; i++) { league((uint16_t)(3428 + i), first, 20, (uint16_t)(i + 60)); first += 40; }
+    for (int i = 0; i < N11; i++) { league((uint16_t)(3443 + i), first, 5, (uint16_t)(i + 90)); first += 40; }
+    uint16_t gs[4 * 200]; int ng = 0;
+    gs[ng++] = N7; gs[ng++] = N8;
+    for (int i = 0; i < N7; i++) { gs[ng++] = (uint16_t)(3400 + i); gs[ng++] = 2; }
+    for (int i = 0; i < N8; i++) { gs[ng++] = (uint16_t)(3404 + i); gs[ng++] = 1; gs[ng++] = (uint16_t)(i / 2); }
+    gs[ng++] = N8; gs[ng++] = N9;
+    for (int i = 0; i < N8; i++) { gs[ng++] = (uint16_t)(3404 + i); gs[ng++] = 2; }
+    for (int i = 0; i < N9; i++) { gs[ng++] = (uint16_t)(3412 + i); gs[ng++] = 1; gs[ng++] = (uint16_t)(i / 2); }
+    gs[ng++] = (uint16_t)(N9 - 1); gs[ng++] = (uint16_t)N10;
+    for (int i = 0; i < N10; i++) { gs[ng++] = (uint16_t)(3412 + i); gs[ng++] = 1; }
+    for (int i = 0; i < N10; i++) { gs[ng++] = (uint16_t)(3428 + i); gs[ng++] = 1; gs[ng++] = (uint16_t)i; }
+    gs[ng++] = (uint16_t)N10; gs[ng++] = (uint16_t)N11;
+    for (int i = 0; i < N10; i++) { gs[ng++] = (uint16_t)(3428 + i); gs[ng++] = 1; }
+    for (int i = 0; i < N11; i++) { gs[ng++] = (uint16_t)(3443 + i); gs[ng++] = 1; gs[ng++] = (uint16_t)i; }
+    check("18: the four English sets are taken (real sizes 22/20/5)", fl26_chain_gsets(gs, ng) == 4);
+    apply_pre(img);
+    apply_post(img);
+    dump_log();
+    check("18: no set is refused (no 'do not add up' in the log)", !strstr(g_log, "do not add up"));
+    int total = 0;
+    for (int i = 0; i < N7; i++) total += s7[i];
+    total += N8 * 22 + N9 * 20 + N10 * 20 + N11 * 5;
+    check("18: every club still in exactly one league", census(total) && total == 22 * 3 + 21 + 8 * 22 + 16 * 20 + 15 * 20 + 15 * 5);
+  }
+  {
+    static uint16_t ids[5982], sets[257 * 22];
+    for (int i = 0; i < 5982; i++) ids[i] = 59000 + i;
+    ids[5981] = 55999;
+    check("all 5982 league entries protected", fl26_chain_protect(ids, 5982) == 5982 &&
+          is_protected(55999) && is_protected(64980) && !is_protected(100));
+    check("world reload clears old protection", fl26_chain_protect(ids, 1) == 1 &&
+          is_protected(59000) && !is_protected(55999));
+    int n = 0;
+    for (int i = 0; i < 257; i++) {
+      sets[n++] = 4; sets[n++] = 4;
+      for (int k = 0; k < 8; k++) {
+        sets[n++] = 1 + 8 * i + k; sets[n++] = 1;
+        if (k >= 4) sets[n++] = k - 4;
+      }
+    }
+    check("256 sets covering 2048 leagues", fl26_chain_gsets(sets, n - 22) == 256 && g_ngl == 2048);
+    check("257th set refused", fl26_chain_gsets(sets, n) == -1 && !g_ngset);
+  }
   if (fails) { printf("%d check(s) failed\n", fails); return 1; }
   printf("all checks passed\n");
   return 0;

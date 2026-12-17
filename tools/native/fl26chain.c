@@ -52,7 +52,7 @@
 #define OFF_PARENT 0x628
 #define NOPARENT_RVA 0x351ae44  /* global "no parent club" sentinel the mover compares to */
 #define MAX_CLUBS  48
-#define MAX_CHAINS 256  /* 8 until 0.2.5: the Europack eu4 has 10 and the install refused them all (B186);
+#define MAX_CHAINS 1024  /* 8 until 0.2.5: the Europack eu4 has 10 and the install refused them all (B186);
                            32 until the league band (fl26world 320..499): a ~250-league world has a pair
                            for every third, fifth, sixth and seventh division and every league under a split */
 
@@ -135,14 +135,14 @@ static int vcount32(vec32_t* v) { return (v && v->b && v->e >= v->b) ? (int)((v-
  * 76, 93, 94, 96, 98 and 162 -- ours, on ids the shipped data treats as calendar-year
  * leagues -- with EMPTY club lists, in the middle of their August-May season. The ids come
  * from the loader (fl26_chain_protect). */
-#define MAX_PROTECT 1024 /* every league of the world: 256 until the league band */
+#define MAX_PROTECT 8192 /* every league of the world: 256 until the league band */
 #ifndef REG_ARRAY_OFF   /* fallback only: reg_off() reads the real one from the code */
 #define REG_ARRAY_OFF 0x1d4c330   /* edit block + this = regulation records (caps sets), as fl26join.c */
 #endif
 #define REG_STRIDE    0x314
 #define REG_CAP       lay_regcap()   /* 600 under the 0.3.0 set, 1200 under the limits set */
-static uint16_t g_protect[MAX_PROTECT]; static int g_nprotect = 0;
-static int is_protected(uint16_t id) { for (int i = 0; i < g_nprotect; i++) if (g_protect[i] == id) return 1; return 0; }
+static unsigned char g_protect[65536];
+static int is_protected(uint16_t id) { return g_protect[id]; }
 
 /* Where the regulation records start: the displacement fl26caps wrote into the cmp at
  * 0x1415435a9 (`cmp word [rdx+r13+disp32], bx`, the site fl26regfast reads too), so the DLL
@@ -198,7 +198,7 @@ static int reg_list(uint16_t id, uint32_t* out)
  * 16 until 0.2.5: the Europack eu5 has 18 cups and the Modpack more, and the ones past 16 were
  * left to the game, which filled the Greek Cup (124) with both Greek leagues, 30 clubs, played
  * the first round and never the second (B178, monkusgigus 2026-10-20; eu5, day 298 of 2026). */
-#define MAX_CUPS 512    /* 128 until the league band: a national cup and a league cup for each of ~150 countries */
+#define MAX_CUPS 1024    /* 128 until the league band: a national cup and a league cup for each of ~150 countries */
 /* GitHub #32: `cupall=1` on the league line (bit 15 of the cup id here) is the other way round --
  * the cup takes both leagues, in turn (top, low, top ...) so the first round, which pairs 1 v 2,
  * is top flight against the league below, as the real DFB-Pokal draws it. The League
@@ -440,7 +440,8 @@ static int fetch_standings(void* ctx, uint16_t id, uint32_t* out)
 /* Fallback when the pass carries no INPUT table for a league (2026-09-22: three applies,
    every one "standings 0/0", although both lists were written). Read the league's season
    table the same way the INPUT filler 0x14135e3a0 does: 0x14158e000(id) -> table, 48 slots
-   of 16 bytes at +0x10, handle in dword 0, empty slot = the "none" sentinel. Table order is
+   of 16 bytes at +0x14 (the filler goes through 0x14158e080, which returns table + 4, and adds
+   0x10), handle in dword 0, empty slot = the "none" sentinel. Table order is
    the order the filler copies, i.e. the final standings. */
 static int fetch_table(uint16_t id, uint32_t* out)
 {
@@ -449,7 +450,7 @@ static int fetch_table(uint16_t id, uint32_t* out)
   uint32_t none = *(uint32_t*)(uintptr_t)(g_base + NOPARENT_RVA);
   int n = 0;
   for (int i = 0; i < MAX_CLUBS; i++) {
-    uint32_t h = *(uint32_t*)(t + 0x10 + i*16);
+    uint32_t h = *(uint32_t*)(t + 0x14 + i*16);
     if (h == none) continue;
     out[n++] = h;
   }
@@ -481,7 +482,7 @@ static int apclau_table(uint16_t regular, uint32_t* out)
   }
   uint32_t base = *(const uint32_t*)(bs + 3), cap = *(const uint32_t*)(cs + 2);
   unsigned char* blk = block();
-  if (!blk || !cap || cap > 200000) return 0;
+  if (!blk || !cap || cap > LAY_MATCH_LIMIT) return 0;
   uint32_t club[MAX_CLUBS]; int pts[MAX_CLUBS], gd[MAX_CLUBS], gf[MAX_CLUBS], n = 0, played = 0;
   for (uint32_t i = 0; i < cap; i++) {
     const unsigned char* m = blk + base + (size_t)i * MATCH_STRIDE;
@@ -630,8 +631,10 @@ static int standings(void* ctx, uint16_t id, uint32_t* out)
   return t < 0 ? 0 : t;
 }
 
+static void bet_pre(void);
 void apply_pre(void* ctx)
 {
+  bet_pre();
   g_ctx = ctx; g_in_apply = 1; g_stat[0]++;
   for (int i = 0; i < g_nchain; i++) {
     chain_t* ch = &g_chain[i];
@@ -680,10 +683,10 @@ static int remove_handle(uint32_t* list, int n, uint32_t h)
  *     game moved along the one linked pair is put where the set says.
  * Nothing moves when any check fails (a league without standings or clubs, counts that do not
  * add up, a club that would be in two leagues or in none, a list past 48), and the log says why. */
-#define MAX_GSETS  64
-#define MAX_GSIDE  32
-#define MAX_GL     512      /* leagues the sets and play-offs name */
-#define MAX_HOMES  16384
+#define MAX_GSETS  256
+#define MAX_GSIDE  96   /* lab 20/11/2026: 32 -> 96, Argentina's Regional is one division of 70 zones */
+#define MAX_GL     2048      /* leagues the sets and play-offs name */
+#define MAX_HOMES  32768
 typedef struct {
   uint16_t id;
   uint32_t stand[MAX_CLUBS]; int nstand;
@@ -704,13 +707,13 @@ static ghome_t g_home[MAX_HOMES]; static int g_nhome = 0;
 /* 16.11.2026: the recipe's border clubs (zone_border, gborder lines), in its order: club tid of
    group `league` may move to the group `to` of its set when a club of `league`'s region comes
    down and `league` is full */
-#define MAX_BORDERS 1024
+#define MAX_BORDERS 2048
 typedef struct { uint16_t league, to; uint32_t tid; } gborder_t;
 static gborder_t g_border[MAX_BORDERS]; static int g_nborder = 0;
 /* the guests and border clubs an earlier set of this pass moved: a later set where that group is
    an upper league reads the club in its old group's standings and must leave it where it went
    (the TFF 2. Lig groups: below the 1. Lig in one set, above the 3. Lig groups in the next) */
-#define MAX_GPIN 1024
+#define MAX_GPIN 2048
 static uint32_t g_pin_h[MAX_GPIN]; static uint16_t g_pin_to[MAX_GPIN]; static int g_npin = 0;
 
 /* ---- play-offs (promotion / relegation) ----
@@ -725,7 +728,7 @@ static uint32_t g_pin_h[MAX_GPIN]; static uint16_t g_pin_to[MAX_GPIN]; static in
  * Inside a group set the play-off changes who goes up and down before the set is placed; for a
  * plain pair (moved by the game or by a chain here) W and C swap leagues afterwards, when W is
  * still in `low` and C in `up`. */
-#define MAX_POFF   64
+#define MAX_POFF   128
 #define POFF_ENTRY 32
 #define RIGHT_RVA  0x15799e0   /* rights(u32* out, u16 source, u32 type): type 0 = the winner */
 typedef uint32_t* (*right_fn)(uint32_t* out, uint64_t source, uint32_t type);
@@ -919,7 +922,7 @@ static int group_assign(int nt, const int* free_, const ga_item_t* it, int ni, i
 /* the moves of one season end, for the log: one line a club (group_plan fills them) */
 enum { MV_HOME = 0, MV_FULL, MV_NOHOME, MV_UP, MV_BACK, MV_BORDER };
 typedef struct { uint32_t h; uint16_t from, to, home; uint8_t kind; } gmove_t;
-#define GMOVE_MAX 512
+#define GMOVE_MAX 4096
 
 typedef int (*gelig_fn)(uint32_t h);
 typedef int (*gfix_fn)(uint32_t h, uint16_t league);   /* 1: the club leaves `league` another way this season end */
@@ -1201,7 +1204,7 @@ static const unsigned char* match_table(uint32_t* cap)
   if (bs[0] != 0x48 || bs[1] != 0x8d || bs[2] != 0x88 || cs[0] != 0x81 || cs[1] != 0xff) return 0;
   uint32_t base = *(const uint32_t*)(bs + 3), c = *(const uint32_t*)(cs + 2);
   unsigned char* blk = block();
-  if (!blk || !c || c > 200000) return 0;
+  if (!blk || !c || c > LAY_MATCH_LIMIT) return 0;
   *cap = c;
   return blk + base;
 }
@@ -1231,14 +1234,14 @@ static int quiet_standings(void* ctx, uint16_t id, uint32_t* out)
 static int slot_of_most(unsigned char* blk, const uint32_t* h, int nh, uint32_t* slot, int* n)
 {
   club_fn club = (club_fn)(uintptr_t)(g_base + CLUB_RVA);
-  static uint16_t cnt[512];
+  static uint16_t cnt[LAY_SLOT_LIMIT];
   memset(cnt, 0, sizeof cnt);
   int best = -1; *n = 0;
   for (int i = 0; i < nh && blk; i++) {
     unsigned char* c = club(blk, h[i]);
-    if (c) { cnt[lay_slot(c) & 0x1ff]++; (*n)++; }
+    if (c) { uint32_t slot = lay_slot(c); if (slot < LAY_SLOT_LIMIT) { cnt[slot]++; (*n)++; } }
   }
-  for (int s = 0; s < 512; s++) if (cnt[s] && (best < 0 || cnt[s] > cnt[best])) best = s;
+  for (int s = 0; s < (int)LAY_SLOT_LIMIT; s++) if (cnt[s] && (best < 0 || cnt[s] > cnt[best])) best = s;
   if (best < 0) return 0;
   *slot = (uint32_t)best;
   return cnt[best];
@@ -1786,6 +1789,83 @@ static void splits_post(void)
   }
 }
 
+static struct {
+  uint32_t a[MAX_CLUBS], b[MAX_CLUBS], c[MAX_CLUBS], move[8];
+  int ab, bc;
+} bet;
+
+static int bet_exchange(uint32_t* upper,int n,uint32_t* lower,int m,const uint32_t* pair)
+{
+  int at[4];
+  for(int i=0;i<n+m;i++) {
+    uint32_t h=i<n?upper[i]:lower[i-n];
+    if(!(h>>14) || (h>>14)==0x3ffff || in_list(upper,i<n?i:n,h) || (i>=n && in_list(lower,i-n,h))) return 0;
+  }
+  for(int i=0;i<4;i++) {
+    uint32_t* list=i<2?upper:lower;
+    int k=0, count=i<2?n:m;
+    while(k<count && !same_club(list[k],pair[i])) k++;
+    if(k==count || (i%2 && at[i-1]==k)) return 0;
+    at[i]=k;
+  }
+  for(int i=0;i<2;i++) {
+    uint32_t tmp=upper[at[i]];
+    upper[at[i]]=lower[at[i+2]];
+    lower[at[i+2]]=tmp;
+  }
+  return 1;
+}
+
+static void bet_pre(void)
+{
+  bet.ab=bet.bc=0;
+  int enabled=0;
+  for(int i=0;i<g_ncup;i++) if(g_cup[i].cup==126 && g_cup[i].low==2011 && g_cup[i].max==36) enabled=1;
+  unsigned char* blk=enabled?block():NULL;
+  if(!blk) return;
+  int d=*(uint16_t*)(blk+lay_today()),year=*(uint16_t*)(blk+lay_today()+8);
+  if(d>=365 || (d>7 && d<362)) return;
+  if(d<=7) year--;
+  uint32_t b[MAX_CLUBS],c[MAX_CLUBS];
+  HMODULE h=GetModuleHandleA("fl26swiss.dll");
+  typedef int (*table_co_fn)(int,uint32_t*);
+  table_co_fn finished=h?(table_co_fn)(void*)GetProcAddress(h,"fl26_swiss_co_table"):NULL;
+  if(!finished || reg_list(2011,bet.b)!=16 || !finished(2011,b)) return;
+  typedef int (*moves_fn)(int,uint32_t*);
+  moves_fn get=h?(moves_fn)(void*)GetProcAddress(h,"fl26_swiss_co_moves"):NULL;
+  if(get && reg_list(168,bet.a)==20 && get(year,bet.move))
+    bet.ab=bet_exchange(bet.a,20,bet.b,16,bet.move);
+  if(reg_list(428,bet.c)==30 && finished(428,c)) {
+    for(int k=0;k<2;k++) { bet.move[4+k]=b[14+k]; bet.move[6+k]=c[k]; }
+    bet.bc=bet_exchange(bet.b,16,bet.c,30,bet.move+4);
+  }
+  logf("BetPlay %d: ready A/B=%d B/C=%d",year,bet.ab,bet.bc);
+}
+
+static void bet_post(void)
+{
+  if(!bet.ab && !bet.bc) return;
+  uint32_t c[MAX_CLUBS],old[MAX_CLUBS];
+  if(bet.bc) {
+    if(reg_list(428,c)!=30) return;
+    for(int k=0;k<2;k++) {
+      uint32_t down=bet.move[4+k],up=bet.move[6+k];
+      if(in_list(c,30,down) && !in_list(c,30,up)) continue;
+      if(!in_list(c,30,up) || in_list(c,30,down)) return;
+      for(int j=0;j<30;j++) if(same_club(c[j],up)) c[j]=down;
+    }
+    for(int i=0;i<30;i++) if(in_list(c,i,c[i]) || in_list(bet.b,16,c[i]) || (bet.ab && in_list(bet.a,20,c[i]))) return;
+  }
+  if(bet.ab) {
+    write_list(168,bet.a,20,1);
+    write_list(169,bet.a,20,1);
+    if(reg_list(119,old)==20) write_list(119,bet.a,20,1);
+  }
+  write_list(2011,bet.b,16,1);
+  if(bet.bc) write_list(428,c,30,1);
+  logf("BetPlay: applied A/B=%d B/C=%d",bet.ab,bet.bc);
+}
+
 void apply_post(void* ctx)
 {
   (void)ctx;
@@ -1829,6 +1909,7 @@ void apply_post(void* ctx)
   groups_post();
   poff_post();
   splits_post();
+  bet_post();
   /* after the chains: the leagues' lists are the new season's now, whichever order the pass wrote them in */
   for (int i = 0; i < g_ncup; i++) {
     if (!g_cup_seen[i]) continue;
@@ -2007,8 +2088,8 @@ __declspec(dllexport) int fl26_chain_protect(const uint16_t* ids, int n)
 {
   if (!ids || n < 0) return 0;
   if (n > MAX_PROTECT) n = MAX_PROTECT;
-  for (int i = 0; i < n; i++) g_protect[i] = ids[i];
-  g_nprotect = n;
+  memset(g_protect, 0, sizeof g_protect);
+  for (int i = 0; i < n; i++) g_protect[ids[i]] = 1;
   logf("fl26chain: empty-list guard on %d of our regulations", n);
   return n;
 }
@@ -2106,7 +2187,7 @@ __declspec(dllexport) int fl26_chain_gslots(const uint16_t* v, int n)
   for (int k = 0; k < g_ngl; k++) g_gl[k].wslot = 0;
   for (int i = 0; v && i < n; i++) {
     int k = gl_find(v[2 * i]);
-    if (k >= 0 && v[2 * i + 1] < 512) { g_gl[k].wslot = v[2 * i + 1] + 1; got++; }
+    if (k >= 0 && v[2 * i + 1] < LAY_SLOT_LIMIT && v[2 * i + 1] < (1u << lay_slot_bits()) && v[2 * i + 1] != 123) { g_gl[k].wslot = v[2 * i + 1] + 1; got++; }
   }
   logf("fl26chain: the world file's slot for %d of the %d league(s) of the group sets and play-offs", got, g_ngl);
   return got;

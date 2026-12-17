@@ -44,7 +44,11 @@ ok("the stub is 87 bytes, under the table", len(code) == 87 and len(code) <= TBL
 ok("the site is the builder's mov ebx,r14d ; jmp +0x40", SITE == 0x140c6d143 and SITE_BYTES == "418bdeeb40"
    and SITE + 5 + 0x40 == BACK)
 ok("the module checks the site and the lookup before it writes", "LOWER_BYTES" in blk and "LOOKUP_BYTES" in blk)
-ok("the stubs' block holds three pages", "0x3000, 0x3000, 0x40" in src and "install_lower(stub + 0x2000, down)" in src)
+sm = re.search(r"local LINKS_STRIDE = (0x[0-9a-fA-F]+)", src)
+STRIDE = int(sm.group(1), 16) if sm else 0
+ok("the stubs' block holds three stubs, each with a table for every id",
+   "3 * LINKS_STRIDE, 0x3000, 0x40" in src and "install_lower(stub + 2 * LINKS_STRIDE, down)" in src
+   and TBL + 2 * (LINKS_MAX + 1) <= STRIDE)
 
 STUB, DB, FRAME, STACK = 0x15eb02000, 0x20000000, 0x30000000, 0x30010000
 REC = 0x314
@@ -55,7 +59,7 @@ def run(recs, me, down, self_comp=0x7777):
     """recs: {regulation id: (link below, competition id)}; me: the league's regulation id; down: the world's
     {id: id below}. -> (ebx at the way out, lookups asked)"""
     mu = unicorn.Uc(unicorn.UC_ARCH_X86, unicorn.UC_MODE_64)
-    for base, size in ((STUB, 0x1000), (DB, 0x100000), (FRAME, 0x20000), (LOOKUP & ~0xfff, 0x1000), (BACK & ~0xfff, 0x1000)):
+    for base, size in ((STUB, 0x21000), (DB, 0x100000), (FRAME, 0x20000), (LOOKUP & ~0xfff, 0x1000), (BACK & ~0xfff, 0x1000)):
         mu.mem_map(base, size)
     tbl = b"".join(struct.pack("<H", down.get(r, 0xffff)) for r in range(LINKS_MAX + 1))
     mu.mem_write(STUB, code + b"\xcc" * (TBL - len(code)) + tbl)

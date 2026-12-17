@@ -95,7 +95,10 @@ local function read_world(ctx)
   local f = io.open(path, "r")
   if not f then return nil end
   local leagues, nopool, fans, fansx = {}, {}, {}, {}
+  local serve = {}
   for line in f:lines() do
+    local slot, reg = line:match("^%s*serveslot%s+(%d+)%s+(%d+)%s*$")
+    if slot then serve[tonumber(slot)] = tonumber(reg) end
     -- a finer followers share (of 10,000) for clubs with a fans line: FL 2027 worlds, 11.11.2026
     local sh, xids = line:match("^%s*fansx%s+(%d+)%s+([%d%s]+)$")
     if sh then
@@ -121,6 +124,9 @@ local function read_world(ctx)
     end
   end
   f:close()
+  for _, league in ipairs(leagues) do
+    if league.slot and serve[league.slot] == league.id then league.serve = true end
+  end
   return leagues, nopool, fans, fansx
 end
 
@@ -139,7 +145,7 @@ local POOL_CASE = { [26] = 3, [27] = 3, [28] = 3, [67] = 3, [74] = 3, [71] = 5,
 local function from_world(world)
   local slots, remap, own = {}, {}, {}
   for _, L in ipairs(world) do
-    if L.slot and SERVED[L.slot] then slots[#slots + 1] = { L.slot, L.id } end
+    if L.slot and (L.serve or SERVED[L.slot]) then slots[#slots + 1] = { L.slot, L.id } end
     if L.slot and POOL_CASE[L.slot] then remap[#remap + 1] = { L.slot, POOL_CASE[L.slot] } end
     if L.slot and L.pick == 1 and (L.slot == 69 or L.slot == 73 or L.slot == 75) then own[#own + 1] = L.slot end
   end

@@ -165,7 +165,7 @@ def asm(text, at):
     return bytes(enc)
 
 
-def reader_stub(d, secs, va, at):
+def reader_stub(d, secs, va, at, bits=9):
     """([site patches], stub bytes, [ranges]) for the reader at va, the stub placed at `at`."""
     o = S.offset_of(secs, va)
     ins = list(MD.disasm(d[o:o + 48], va))[:3]
@@ -175,7 +175,7 @@ def reader_stub(d, secs, va, at):
         raise SystemExit("0x%x: %s %s is not a movzx of byte +0x41c" % (va, first.mnemonic, first.op_str))
     dst, base = m.groups()
     code = ["movzx %s, word ptr [%s + 0x41b]" % (dst, base), "rol %s, 8" % W16[dst],
-            "and %s, 0x1ff" % dst]
+            "and %s, 0x%x" % (dst, (1 << bits) - 1)]
 
     def is_mask(i):
         r = i.op_str.split(",")[0].strip()
@@ -224,6 +224,10 @@ def reader_stub(d, secs, va, at):
 def main():
     out = (sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv
            else os.path.join(HERE, "..", "sider", "experimental", "fl26slot7.lua"))
+    slots = int(sys.argv[sys.argv.index("--slots") + 1]) if "--slots" in sys.argv else NMAX
+    if slots not in (NMAX, S.NMAX):
+        raise SystemExit("--slots must be %d or %d" % (NMAX, S.NMAX))
+    bits = (slots - 1).bit_length()
     d = open(EXE, "rb").read()
     secs = S.sections(d)
     patches_code, stubs, ranges = [], [], []
@@ -235,13 +239,13 @@ def main():
     a.b("0fb709")                       # movzx ecx, word [rcx]
     a.jabs("e8", ID2SLOT)               # call id2slot
     a.b("83f87b"); a.j8(0x74, "SEVEN")  # 123 -> 7
-    a.b("3d" + struct.pack("<I", NMAX).hex()); a.j8(0x73, "SEVEN")   # >= 512 (unsigned) -> 7
+    a.b("3d" + struct.pack("<I", slots).hex()); a.j8(0x73, "SEVEN")   # >= 512 (unsigned) -> 7
     a.b("4883c428c3")                   # add rsp,0x28 ; ret
     a.label("SEVEN")
     a.b("b807000000" "4883c428c3")      # mov eax,7 ; add rsp,0x28 ; ret
     fn = a.build()
     stubs.append((at, "00" * len(fn), fn.hex(),
-                  "league slot of a competition id: id2slot, 7 only for 123 or >= %d (0x141509c00 caps at 128)" % NMAX))
+                  "league slot of a competition id: id2slot, 7 only for 123 or >= %d (0x141509c00 caps at 128)" % slots))
     FN = at
     at = (at + len(fn) + 15) & ~15
     for va in TEAMSLOT_CALLERS:
@@ -254,7 +258,7 @@ def main():
 
     # 2. readers -> stubs
     for va in READERS:
-        ps, stub, rg = reader_stub(d, secs, va, at)
+        ps, stub, rg = reader_stub(d, secs, va, at, bits)
         stubs.append((at, "00" * len(stub), stub.hex(), "stub of " + ps[0][3]))
         patches_code += ps
         ranges += rg
@@ -299,6 +303,8 @@ def main():
                 if pva < va + total and va < pva + max(plen, 1):
                     overlap.append("%s: 0x%x+%d overlaps ours 0x%x+%d" % (os.path.basename(f), pva, plen, va, total))
         for lv in lits:
+            if os.path.basename(f) == "fl26contrank.lua" and lv == 0x141324ded:
+                continue  # reads the slot stub to select its own mask
             for va, total in ranges:
                 if va <= lv < va + total:
                     overlap.append("%s mentions 0x%x inside ours 0x%x+%d" % (os.path.basename(f), lv, va, total))
@@ -317,10 +323,11 @@ def main():
         raise SystemExit("refusing to write: see above")
 
     patches = stubs + patches_code
+    patches = [(v, o, n, w.replace("9 bits", f"{bits} bits")) for v, o, n, w in patches]
     body = "\n".join('  {va=0x%x, old="%s", new="%s",\n   why="%s"},' % p for p in patches)
     tmpl = open(os.path.join(SIDER, "fl26caps.template.lua"), encoding="utf-8").read()
     tail = tmpl[tmpl.index("local PAGES"):]
-    summary = ("team league slot 7 -> 9 bits (+0x41c low byte, +0x41b high byte, flag moved to +0x41a), "
+    summary = (f"team league slot 7 -> {bits} bits (+0x41c low byte, +0x41b high byte, flag moved to +0x41a), "
                "%d patches" % len(patches))
     tail = (tail.replace("--[[PAGES]]", "0x%x" % PAGE)
                 .replace("--[[SET]]", "slot7")
@@ -329,7 +336,7 @@ def main():
                 .replace("fl26caps_VirtualAlloc", "fl26slot7_VirtualAlloc")
                 .replace("fl26caps", "fl26slot7"))
     with open(out, "w", encoding="utf-8", newline="\n") as f:
-        f.write(DOC % dict(summary=summary, page=PAGE)
+        f.write(DOC % dict(summary=summary, page=PAGE, last=slots - 1, bits=bits)
                 + "\nlocal m = {}\n\n"
                 + "local patches = {\n" + body + "\n}\n\n" + tail)
     print("wrote %s: %d patches (%d readers + stubs, %d rewrites, %d calls, 1 function), code 0x%x bytes"
@@ -338,7 +345,7 @@ def main():
 
 
 DOC = """--[[
-fl26slot7 -- a club's Master League league slot may be 0..511 (needs fl26slots250).
+fl26slot7 -- a club's Master League league slot may be 0..%(last)d (needs fl26slots250).
 
 GENERATED FILE by mkslot7.py.  Every byte below was read from the exe at that address.
 
@@ -351,7 +358,7 @@ another competition), and every Master League lookup by club slot then went wron
 
 This module moves the flag to +0x41a and the slot's high byte to +0x41b (padding next to the
 country word +0x418), so the slot is +0x41c | +0x41b << 8:
-  * every reader jumps to a stub that loads both bytes (9 bits); a byte compare right after
+  * every reader jumps to a stub that loads both bytes (%(bits)d bits); a byte compare right after
     the load is done on the whole register there,
   * every writer stores both bytes,
   * the flag is set, read, edited and copied at +0x41a,

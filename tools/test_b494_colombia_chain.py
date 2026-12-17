@@ -202,7 +202,9 @@ int main(void)
 def native_part():
     src = open(JOIN_C, encoding="utf-8").read()
     ok("fl26join.c: teardown_pre says the pairs it leaves to the game (cal_left after cal_exchange)",
-       re.search(r"if \(nalone && g_ncpair\) cal_exchange\(alone, nalone\);\s+if \(ngame && g_ncpair\) "
+       re.search(r"if \(nalone && g_ncpair\) cal_exchange\(alone, nalone\);\s+"
+                 r"if \(newyear && g_nrg\) \{[^{}]*regional_exchange\(alone, nalone, bk, 0\);[^{}]*\}\s+"
+                 r"if \(ngame && g_ncpair\) "
                  r"cal_left\(alone, nalone, withgame, ngame\);", src) is not None)
     ok("fl26join.c: cal_left only logs (no list written in it)",
        "SETCLUBS_RVA" not in re.search(r"static void cal_left\(.*?\n\}", src, re.S).group(0))

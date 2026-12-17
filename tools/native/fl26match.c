@@ -345,21 +345,21 @@ static volatile LONG g_twins, g_turn, g_both, g_user_hi, g_user_amb, g_user_none
 
 #define USER_LEA_VA 0x140ac8fe3ull        /* lea rcx, [rsi + user club] (fl26layout.h: lay_user) */
 static uint32_t g_user_off;               /* block offset of the user's club, 0 = unknown */
-/* the user's club; the schedule's own club only when that offset is unknown (it is 0x3fff until
- * the day loop files the schedule: a new career's hub, 06.11.) */
+/* the user's club (full handle id<<14|row; 0xFFFFFFFF until the day loop files the schedule:
+ * a new career's hub, 06.11. -- the row alone repeats past 16384 teams, fl26teamrows) */
 /* 21.11.2026: the last club user_club() read on the game's own thread. The writer thread prints this
  * one instead of reading the block itself: at the game's exit the block was already freed and the
  * writer's read crashed FL_2027.exe (WER APPCRASH fl26match.dll +0x4c0d c0000005, mato's game) */
-static volatile uint32_t g_user_seen = 0x3fff;
+static volatile uint32_t g_user_seen = 0xFFFFFFFFu;
 static uint32_t user_club(uint8_t* blk)
 {
-  uint32_t c = g_user_off ? *(uint32_t*)(blk + g_user_off) : g_sched ? *(uint32_t*)(blk + g_sched + 4) : 0x3fff;
-  g_user_seen = c & 0x3fff;
-  return c & 0x3fff;
+  uint32_t c = g_user_off ? *(uint32_t*)(blk + g_user_off) : g_sched ? *(uint32_t*)(blk + g_sched + 4) : 0xFFFFFFFFu;
+  g_user_seen = c;
+  return c;
 }
 static int has_club(const uint8_t* r, uint32_t c)
 {
-  return (*(const uint32_t*)(r + 0x14) & 0x3fff) == c || (*(const uint32_t*)(r + 0x18) & 0x3fff) == c;
+  return *(const uint32_t*)(r + 0x14) == c || *(const uint32_t*)(r + 0x18) == c;
 }
 /* The current match (the one the user plays or watches) sits in the match context, [ctx+0x50] +
  * 0x35960, as words: its id at +8 (read by 0x141854f00, 127 sites), its competition at +0xa, set
@@ -610,7 +610,7 @@ static volatile LONG g_tw_cnt[TW_KEYS];
 static void __attribute__((noinline)) tw_note(uint8_t* blk, const uint8_t* r, const uint8_t* h, uint32_t id, int us)
 {
   uint32_t c = user_club(blk), t = id + 0x10000;
-  if (!(g_cur == t || (c != 0x3fff && has_club(h, c) && !has_club(r, c)))) return;
+  if (!(g_cur == t || (c != 0xFFFFFFFFu && has_club(h, c) && !has_club(r, c)))) return;
   InterlockedIncrement(&g_tw_seen);
   if (g_tw_n >= TW_MAX || InterlockedIncrement(&g_tw_try) > TW_TRY) return;
   void* fr[7] = {0};
@@ -636,7 +636,7 @@ static void __attribute__((noinline)) tw_note(uint8_t* blk, const uint8_t* r, co
   const uint8_t* p[2] = {r, h};
   for (int i = 0; i < 2; i++) {
     e->comp[i] = *(const uint16_t*)(p[i] + 4); e->date[i] = *(const uint32_t*)(p[i] + 8);
-    e->c0[i] = *(const uint32_t*)(p[i] + 0x14) & 0x3fff; e->c1[i] = *(const uint32_t*)(p[i] + 0x18) & 0x3fff;
+    e->c0[i] = *(const uint32_t*)(p[i] + 0x14); e->c1[i] = *(const uint32_t*)(p[i] + 0x18);
   }
   for (int j = 0; j < 7; j++) e->ret[j] = ret[j];
 }
@@ -737,7 +737,7 @@ static uint8_t* __attribute__((ms_abi, noinline)) m_lookup(uint8_t* blk, uint32_
                    !today_keep(r, ts)) {
           InterlockedIncrement(&g_today_hi); cut_note(); return h;   /* today's list: today's twin */
         } else if (g_cur == id) InterlockedIncrement(&g_cur_low);
-        else if (g_sched) { uint32_t c = user_club(blk); if (c != 0x3fff && has_club(h, c) && !has_club(r, c)) amb_note(); }
+        else if (g_sched) { uint32_t c = user_club(blk); if (c != 0xFFFFFFFFu && has_club(h, c) && !has_club(r, c)) amb_note(); }
 #ifdef FL26MATCH_DIAG
         tw_note(blk, r, h, id, us0);
         if (g_dl_on) dl_note(r, h);
@@ -785,8 +785,8 @@ static volatile LONG g_slot, g_slot_hi, g_slot_amb, g_slot_tie, g_slot_other, g_
 
 static int clubs(const uint8_t* slot, const uint8_t* r)
 {
-  uint32_t s0 = *(const uint32_t*)slot & 0x3fff, s1 = *(const uint32_t*)(slot + 4) & 0x3fff;
-  uint32_t r0 = *(const uint32_t*)(r + 0x14) & 0x3fff, r1 = *(const uint32_t*)(r + 0x18) & 0x3fff;
+  uint32_t s0 = *(const uint32_t*)slot, s1 = *(const uint32_t*)(slot + 4);
+  uint32_t r0 = *(const uint32_t*)(r + 0x14), r1 = *(const uint32_t*)(r + 0x18);
   int a = (s0 == r0) + (s1 == r1), b = (s0 == r1) + (s1 == r0);
   return a > b ? a : b;
 }

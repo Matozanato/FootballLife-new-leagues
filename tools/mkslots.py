@@ -70,10 +70,7 @@ CODE = PAGE                   # stubs
 OFF_TAB = PAGE + 0x800        # N dwords: first dword of each slot's list
 CAP_TAB = PAGE + 0xc00        # N dwords: capacity of each slot (both lower past 256 slots, main())
 PAGE_SIZE = 0x1000            # what the module allocates at PAGE: more past 416 slots (tables_at)
-NMAX = 1024                   # B346 (07.11.): 362 = a slot of its own for every regulation id of the band;
-                              # slots-wide (07.11.): 465 = the top band 920..1022 too. 1024 is what
-                              # fl26clubs.dll takes (slots_layout: n > 1024 refused), and MIN_PER below
-                              # stops the region well before that
+NMAX = 6400                   # the fixed region (0x5a25e bytes): 4096 at 17+ per slot, 6400 at 9+ with per-slot --need
 MIN_PER = 64                  # an ordinary slot holds one competition's clubs: a regulation lists at
                               # most 48 (fl26clubs.c MAX_CLUBS, the game's own cap), so 64 is room to spare
 
@@ -202,6 +199,33 @@ class Asm:
         return out
 
 
+NEED = {}
+NATIVE_MIN = 40
+
+
+def read_need(path):
+    need = {}
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            if not line.startswith("league "):
+                continue
+            kv = dict(x.split("=", 1) for x in line.split(" name=")[0].split() if "=" in x)
+            slot, clubs = int(kv["slot"]), int(kv["clubs"])
+            need[slot] = max(need.get(slot, 0), clubs)
+    return need
+
+
+def share(room, normal):
+    lo, hi = 0, room // len(normal)
+    while lo < hi:
+        mid = (lo + hi + 1) // 2
+        if sum(max(mid, NEED.get(s, 0)) for s in normal) <= room:
+            lo = mid
+        else:
+            hi = mid - 1
+    return lo
+
+
 def layout(n):
     if not OLD_N < n <= NMAX:
         raise SystemExit("N must be 124..%d" % NMAX)
@@ -209,12 +233,17 @@ def layout(n):
     cnt = listdw * 4
     big = {s: c for s, c in BIG.items() if s < n}
     normal = [s for s in range(n) if s != SENTINEL and s not in big]
-    per = (listdw - sum(big.values())) // len(normal)
+    for s, required in NEED.items():
+        if s == SENTINEL:
+            continue
+        if not 0 <= s < n or (s in big and big[s] < required):
+            raise SystemExit("slot %d cannot hold %d clubs" % (s, required))
+    per = share(listdw - sum(big.values()), normal)
     if per < MIN_PER:
         raise SystemExit("%d slots leave %d entries for an ordinary slot, fewer than %d" % (n, per, MIN_PER))
     caps = [0] * n
     for s in normal:
-        caps[s] = per
+        caps[s] = max(per, NEED.get(s, 0))
     for s, c in big.items():
         caps[s] = c
     offs, at = [], 0
@@ -424,13 +453,25 @@ Install:
 
 
 def main():
-    a = [x for x in sys.argv[1:] if not x.startswith("--")]
+    a = sys.argv[1:2] if len(sys.argv) > 1 and not sys.argv[1].startswith("--") else []
     n = int(a[0]) if a else 250
     if "--big" in sys.argv:
         # the two all-club slots sized for a bigger club table (2400 with the lim2400 layout):
         # every other slot pays for it out of the same fixed region
         big = int(sys.argv[sys.argv.index("--big") + 1])
         BIG[79] = BIG[80] = big
+    global MIN_PER
+    if "--min-per" in sys.argv:
+        MIN_PER = int(sys.argv[sys.argv.index("--min-per") + 1])
+    if "--need" in sys.argv:
+        NEED.update(read_need(sys.argv[sys.argv.index("--need") + 1]))
+    if "--need" in sys.argv or "--native-min" in sys.argv:
+        # the game's own leagues have no `league` line: Argentina's and the MLS have 30 clubs, and a
+        # list longer than its slot is refused whole, so the league vanishes from Select Team
+        floor = (int(sys.argv[sys.argv.index("--native-min") + 1]) if "--native-min" in sys.argv
+                 else NATIVE_MIN)
+        for s in range(OLD_N):
+            NEED[s] = max(NEED.get(s, 0), floor)
     out = (sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv
            else os.path.join(HERE, "fl26slots%d.lua" % n))
     d = open(EXE, "rb").read()

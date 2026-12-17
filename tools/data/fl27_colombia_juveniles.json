@@ -1,0 +1,583 @@
+{
+ "country": 148,
+ "leagues": [
+  {
+   "title": "Torneo promesas sub-23 A",
+   "tier": 1,
+   "age": [
+    19,
+    23
+   ],
+   "suffix": " Sub-23",
+   "from_cid": 122
+  },
+  {
+   "title": "Torneo promesas sub-23 B",
+   "tier": 2,
+   "age": [
+    19,
+    23
+   ],
+   "suffix": " Sub-23",
+   "from_cid": 853
+  },
+  {
+   "title": "Supercopa juvenil grupo A",
+   "tier": 1,
+   "age": [
+    17,
+    19
+   ],
+   "suffix": " Sub-20",
+   "clubs": [
+    "Atlético Real Boyacá",
+    "Bogotá F.C.",
+    "Boyacá Chicó",
+    "Fortaleza F.C.",
+    "Internacional de Bogotá",
+    "Maracaneiros",
+    "Millonarios",
+    "Patriotas Boyacá",
+    "Santa Fe",
+    "Tigres F.C."
+   ]
+  },
+  {
+   "title": "Supercopa juvenil grupo B",
+   "tier": 1,
+   "age": [
+    17,
+    19
+   ],
+   "suffix": " Sub-20",
+   "clubs": [
+    "Águilas Doradas",
+    "Arco Zaragoza",
+    "Atlético Nacional",
+    "Envigado F.C.",
+    "Independiente Medellín",
+    "Itagüí Leones",
+    "Real Santuario",
+    "Total Soccer",
+    "Sellos Colombianos",
+    "Urabá Soccer"
+   ]
+  },
+  {
+   "title": "Supercopa juvenil grupo C",
+   "tier": 1,
+   "age": [
+    17,
+    19
+   ],
+   "suffix": " Sub-20",
+   "clubs": [
+    "América de Cali",
+    "Boca Juniors de Cali",
+    "Deportivo Cali",
+    "Deportivo Pasto",
+    "Deportivo Pereira",
+    "Depor Valencia",
+    "Independiente Valle del Cauca",
+    "Internacional de Palmira",
+    "Once Caldas",
+    "Orsomarso S.C."
+   ]
+  },
+  {
+   "title": "Supercopa juvenil grupo D",
+   "tier": 1,
+   "age": [
+    17,
+    19
+   ],
+   "suffix": " Sub-20",
+   "clubs": [
+    "Academia de Crespo",
+    "Atlético Aracataca",
+    "Barranquilla F.C.",
+    "Boca Juniors de Soledad",
+    "Fusión Caribe",
+    "Jaguares de Córdoba",
+    "Junior",
+    "Metrostar",
+    "Real Cartagena",
+    "Unión Magdalena"
+   ]
+  },
+  {
+   "title": "Supercopa juvenil grupo E",
+   "tier": 1,
+   "age": [
+    17,
+    19
+   ],
+   "suffix": " Sub-20",
+   "clubs": [
+    "Alianza Valledupar",
+    "Alianza Vallenata",
+    "Atlético Bucaramanga",
+    "Atlético FM",
+    "Cúcuta Deportivo",
+    "Flamengo",
+    "Ocaña F.C.",
+    "Olímpicas Fútbol",
+    "Real Santander",
+    "Talentos Los Almendros"
+   ]
+  },
+  {
+   "title": "Supercopa juvenil grupo F",
+   "tier": 1,
+   "age": [
+    17,
+    19
+   ],
+   "suffix": " Sub-20",
+   "clubs": [
+    "CEIF F.C.",
+    "Deportes Tolima",
+    "Europa F.C.",
+    "Kadima F.C.",
+    "Kanteranos F.C.",
+    "Llaneros",
+    "Olympic C.D.",
+    "Real Cundinamarca",
+    "Tigres del Quindío",
+    "Unión Huila"
+   ]
+  },
+  {
+   "title": "Torneo sub-20 B grupo 1",
+   "tier": 2,
+   "age": [
+    17,
+    20
+   ],
+   "suffix": " Sub-20 B",
+   "clubs": [
+    "Molino Viejo",
+    "Industrial Itagüí Soccer",
+    "Total Soccer",
+    "C. D. Huracanes F.C.",
+    "Color Esperanza",
+    "Talento y Vida B",
+    "C. A. Unión Paisa",
+    "Praxis",
+    "C. D. Alianza Platanera",
+    "Volando por un Sueño"
+   ]
+  },
+  {
+   "title": "Torneo sub-20 B grupo 2",
+   "tier": 2,
+   "age": [
+    17,
+    20
+   ],
+   "suffix": " Sub-20 B",
+   "clubs": [
+    "Dimelo Jara F.C.",
+    "Inter Promesas",
+    "Talentos Envigado",
+    "Sol de Oriente",
+    "Olimpia J.V.",
+    "Futurama F.C.",
+    "Deportivo Rionegro",
+    "Real Antioquia",
+    "La Academia F.C."
+   ]
+  },
+  {
+   "title": "Torneo sub-20 B grupo 3",
+   "tier": 2,
+   "age": [
+    17,
+    20
+   ],
+   "suffix": " Sub-20 B",
+   "clubs": [
+    "C. D. Real Sport",
+    "Alianza F.C.",
+    "La Cantera F.C.",
+    "Olimpia Pinturas Pabón",
+    "Mango Biche Juventus",
+    "Academia F.C.",
+    "F.C. Filandia",
+    "Unión F.C.",
+    "Tigres del Quindío",
+    "Profesionales F.C."
+   ]
+  },
+  {
+   "title": "Torneo sub-20 B grupo 5",
+   "tier": 2,
+   "age": [
+    17,
+    20
+   ],
+   "suffix": " Sub-20 B",
+   "clubs": [
+    "Atlético F.C.",
+    "Deportes Quindío",
+    "Cali Andrés Sanín",
+    "Santa Inés L.C.F.C.",
+    "C. D. Julián Vásquez",
+    "Atlético Faustino Asprilla",
+    "Educando Talentos",
+    "Depor del Olimpia",
+    "Itream A.C.P."
+   ]
+  },
+  {
+   "title": "Torneo sub-20 B grupo 6",
+   "tier": 2,
+   "age": [
+    17,
+    20
+   ],
+   "suffix": " Sub-20 B",
+   "clubs": [
+    "Independiente Santa Fe",
+    "Alberto Zamora F.C.",
+    "Civil United S.C.",
+    "Fredy León F.C.",
+    "Unión Lanceros Bogotá",
+    "River Plate Bogotá Oficial",
+    "Kanteranos F.C.",
+    "Deportes Bogotá F.C."
+   ]
+  },
+  {
+   "title": "Torneo sub-20 B grupo 7",
+   "tier": 2,
+   "age": [
+    17,
+    20
+   ],
+   "suffix": " Sub-20 B",
+   "clubs": [
+    "Independiente de Bogotá",
+    "IDBDC Albinegro",
+    "Deportivo Lyon",
+    "Millonarios",
+    "Onceno Capitalino",
+    "CEIF B",
+    "City Club United"
+   ]
+  },
+  {
+   "title": "Torneo sub-20 B grupo 8",
+   "tier": 2,
+   "age": [
+    17,
+    20
+   ],
+   "suffix": " Sub-20 B",
+   "clubs": [
+    "Fundefa - Braga Academy",
+    "Inter de Bogotá",
+    "Barcelona F.C.",
+    "Atlético Real Boyacá",
+    "La Gaitana",
+    "Español F.C.",
+    "FL Clan Fútbol Club",
+    "Bogotá F.C."
+   ]
+  },
+  {
+   "title": "Torneo sub-20 B grupo 9",
+   "tier": 2,
+   "age": [
+    17,
+    20
+   ],
+   "suffix": " Sub-20 B",
+   "clubs": [
+    "El Minuto F.C.",
+    "IDBDC Albinegro B",
+    "Bogotá Gladiadores",
+    "Caterpillar Motor",
+    "Talentos de Oro",
+    "CEIF F.C.",
+    "Tigres F.C. B",
+    "Fútbol Club Rey"
+   ]
+  },
+  {
+   "title": "Torneo sub-20 B grupo 10",
+   "tier": 2,
+   "age": [
+    17,
+    20
+   ],
+   "suffix": " Sub-20 B",
+   "clubs": [
+    "B&O Los Embajadores",
+    "Estrella Roja",
+    "Kadima F.C.",
+    "Tigres F.C.",
+    "Fortaleza",
+    "Alianza Internacional",
+    "Represent Academy"
+   ]
+  },
+  {
+   "title": "Torneo sub-20 B grupo 11",
+   "tier": 2,
+   "age": [
+    17,
+    20
+   ],
+   "suffix": " Sub-20 B",
+   "clubs": [
+    "Kanto League",
+    "FL Clan F.C. B",
+    "Monserrate",
+    "Fair Play",
+    "Iván René Valenciano Recol F.C.",
+    "Independiente Santa Fe B",
+    "Bogotá F.C. B"
+   ]
+  },
+  {
+   "title": "Torneo sub-20 B grupo 12",
+   "tier": 2,
+   "age": [
+    17,
+    20
+   ],
+   "suffix": " Sub-20 B",
+   "clubs": [
+    "Unión Magdalena Bogotá",
+    "Quilmes F.C.",
+    "Old Capital",
+    "Sporting Bethel F.C.",
+    "Dep. La Coruña",
+    "Juventus Academy Bogotá",
+    "Tigres F.C. C"
+   ]
+  },
+  {
+   "title": "Torneo sub-20 B grupo 13",
+   "tier": 2,
+   "age": [
+    17,
+    20
+   ],
+   "suffix": " Sub-20 B",
+   "clubs": [
+    "Kanto de Oro Pinturas Pabón F.C.",
+    "Nueva Generación G.C.C.",
+    "Patriotas Bogotá",
+    "Academia a Blanco y Negro",
+    "Emprender",
+    "Trex Kopax",
+    "Alianza Nacional F.C.",
+    "Fortaleza Cundinamarca"
+   ]
+  },
+  {
+   "title": "Torneo sub-20 B grupo 14",
+   "tier": 2,
+   "age": [
+    17,
+    20
+   ],
+   "suffix": " Sub-20 B",
+   "clubs": [
+    "Talentos Neiva",
+    "Champions Huila Club",
+    "Aston Huila",
+    "Club Élite F.C."
+   ]
+  },
+  {
+   "title": "Torneo sub-20 B grupo 15",
+   "tier": 2,
+   "age": [
+    17,
+    20
+   ],
+   "suffix": " Sub-20 B",
+   "clubs": [
+    "Fortaleza Meta",
+    "Alzate's Premier",
+    "Alianza Llanos",
+    "Unitrópico F.C.",
+    "Martín García & RJB",
+    "Cantera Papo F.C.",
+    "Real Abogados",
+    "Sporting Alianza Casanare"
+   ]
+  },
+  {
+   "title": "Torneo sub-20 B grupo 16",
+   "tier": 2,
+   "age": [
+    17,
+    20
+   ],
+   "suffix": " Sub-20 B",
+   "clubs": [
+    "V y V Mi Nuevo Tolima",
+    "Generación Tolima",
+    "Richi Gol F.C.",
+    "Talento Real F.C.",
+    "Club Cifuentes F.C.",
+    "Club Alianza Tolima F.C."
+   ]
+  },
+  {
+   "title": "Torneo sub-20 B grupo 17",
+   "tier": 2,
+   "age": [
+    17,
+    20
+   ],
+   "suffix": " Sub-20 B",
+   "clubs": [
+    "C. D. Juan Aguilar",
+    "Caimanes F.C.",
+    "Estrellas del Caribe",
+    "Alianza Deportiva F.C.",
+    "Caribe Sport",
+    "Club Cachorros",
+    "Risaralda"
+   ]
+  },
+  {
+   "title": "Torneo sub-20 B grupo 18",
+   "tier": 2,
+   "age": [
+    17,
+    20
+   ],
+   "suffix": " Sub-20 B",
+   "clubs": [
+    "Vida Fútbol Club",
+    "La Contra F.C.",
+    "Nueva Generación",
+    "Caimanes F.C. B",
+    "Independiente San Jacinto",
+    "Club Deportivo Bolívar F.C."
+   ]
+  },
+  {
+   "title": "Torneo sub-20 B grupo 19",
+   "tier": 2,
+   "age": [
+    17,
+    20
+   ],
+   "suffix": " Sub-20 B",
+   "clubs": [
+    "San Francisco La Paz",
+    "San Francisco",
+    "Gremio Vallenato",
+    "Atlético San Martín",
+    "C. D. Sueños Dorados B",
+    "Leones F.C.",
+    "C. D. Sueños Dorados",
+    "C. D. Arsenal",
+    "F.C. Internacional",
+    "Los Embajadores de El Banco"
+   ]
+  },
+  {
+   "title": "Torneo sub-20 B grupo 20",
+   "tier": 2,
+   "age": [
+    17,
+    20
+   ],
+   "suffix": " Sub-20 B",
+   "clubs": [
+    "Once Sucre",
+    "C. D. Pasé Sport",
+    "Corp. Fajardo",
+    "Cordeajax",
+    "Sabaneros F.C.",
+    "Athletic Corozal",
+    "C. D. Atlético Jireh",
+    "Independiente San Marcos",
+    "Santuario F.C."
+   ]
+  },
+  {
+   "title": "Torneo sub-20 B grupo 21",
+   "tier": 2,
+   "age": [
+    17,
+    20
+   ],
+   "suffix": " Sub-20 B",
+   "clubs": [
+    "Galácticos F.C.",
+    "Nápoles Sports F.C.",
+    "Academia Europea",
+    "Talento Sport F.C.",
+    "Algarrobo Fútbol Club",
+    "Nico Cozy Corner",
+    "Talentos Los Almendros"
+   ]
+  },
+  {
+   "title": "Torneo sub-20 B grupo 22",
+   "tier": 2,
+   "age": [
+    17,
+    20
+   ],
+   "suffix": " Sub-20 B",
+   "clubs": [
+    "Atlético Chapinero",
+    "La Masía",
+    "Internacional Patios",
+    "Ciamen",
+    "Flamengo",
+    "Santander del Norte",
+    "Unión Pibes Cúcuta"
+   ]
+  },
+  {
+   "title": "Torneo sub-20 B grupo 23",
+   "tier": 2,
+   "age": [
+    17,
+    20
+   ],
+   "suffix": " Sub-20 B",
+   "clubs": [
+    "Atlético Bucaramanga",
+    "C. D. Olympic",
+    "Deportivo Ferry B",
+    "PSD Panteras",
+    "Academia Aguachica",
+    "C. D. Santander F.C.",
+    "Independiente Floridablanca",
+    "C. D. Cantera Ajedrezada"
+   ]
+  },
+  {
+   "title": "Torneo sub-20 B grupo 24",
+   "tier": 2,
+   "age": [
+    17,
+    20
+   ],
+   "suffix": " Sub-20 B",
+   "clubs": [
+    "C. D. Los Delfines",
+    "Club Pumas F.C.",
+    "Deportivo Ferry",
+    "Club Deportivo 54:2",
+    "Club D. Petrus F.C.",
+    "Nantes",
+    "Atlético Ricaurte",
+    "Atlético Santander",
+    "Miami Soccer Club"
+   ]
+  }
+ ]
+}

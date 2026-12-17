@@ -1,0 +1,856 @@
+{
+ "6": {
+  "name": "African-Asian-Pacific Cup Play-off",
+  "slug": "fifa_intercontinental",
+  "master": "fifa_intercontinental.png",
+  "source": "Wikipedia EN",
+  "source_file": "FIFA Intercontinental Cup logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:FIFA_Intercontinental_Cup_logo.svg",
+  "note": "Logo real de la FIFA Intercontinental Cup para la fase Play-off (cid 6)."
+ },
+ "7": {
+  "name": "African-Asian-Pacific Cup",
+  "slug": "fifa_aap",
+  "master": "fifa_aap.png",
+  "source": "Wikimedia Commons",
+  "source_file": "Copa África-Asia-Pacífico FIFA.png",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Copa_%C3%81frica-Asia-Pac%C3%ADfico_FIFA.png"
+ },
+ "48": {
+  "name": "Derby of the Americas",
+  "slug": "fifa_derby",
+  "master": "fifa_derby.png",
+  "source": "Wikimedia Commons",
+  "source_file": "Derby of the Americas FIFA.png",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Derby_of_the_Americas_FIFA.png"
+ },
+ "53": {
+  "name": "Challenger Cup",
+  "slug": "fifa_challenger",
+  "master": "fifa_challenger.png",
+  "source": "Wikimedia Commons",
+  "source_file": "Challenger Cup FIFA.png",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Challenger_Cup_FIFA.png"
+ },
+ "3285": {
+  "name": "Campeonato Sub-17 de CONCACAF",
+  "slug": "concacaf_u17",
+  "master": "concacaf_u17.png",
+  "source": "Wikimedia Commons",
+  "source_file": "CONCACAF Under 17 Championship logo.svg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:CONCACAF_Under_17_Championship_logo.svg"
+ },
+ "3286": {
+  "name": "Sudamericano Sub-17",
+  "slug": "conmebol_u17",
+  "master": "conmebol_u17.png",
+  "source": "Wikimedia Commons",
+  "source_file": "Conmebol-Sudamericano-Sub17.png",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Conmebol-Sudamericano-Sub17.png"
+ },
+ "3287": {
+  "name": "Campeonato Sub-17 de Oceanía",
+  "slug": "ofc_u17",
+  "master": "ofc_u17.png",
+  "source": "Wikipedia EN",
+  "source_file": "OFC U-16 Men's Championship.png",
+  "source_url": "https://en.wikipedia.org/wiki/File:OFC_U-16_Men%27s_Championship.png",
+  "note": "Logo real del campeonato OFC Sub-16 (actual nombre del antiguo Sub-17)."
+ },
+ "3289": {
+  "name": "Campeonato Sub-20 de CONCACAF",
+  "slug": "concacaf_u20",
+  "master": "concacaf_u20.png",
+  "source": "Wikipedia EN",
+  "source_file": "CONCACAF Under-20 Championship logo (horizontal).svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:CONCACAF_Under-20_Championship_logo_(horizontal).svg"
+ },
+ "3290": {
+  "name": "Sudamericano Sub-20",
+  "slug": "conmebol_u20",
+  "master": "conmebol_u20.png",
+  "source": "Wikimedia Commons",
+  "source_file": "Conmebol-Sudamericano-Sub20.png",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Conmebol-Sudamericano-Sub20.png"
+ },
+ "3291": {
+  "name": "Campeonato Sub-20 de Oceanía",
+  "slug": "ofc_u19",
+  "master": "ofc_u19.png",
+  "source": "Oceania Football Confederation",
+  "source_file": "ofc_logo_inv_600x286.png",
+  "source_url": "https://www.oceaniafootball.com/",
+  "note": "Sin logo propio del campeonato localizado; se usa el logo real de la OFC."
+ },
+ "4074": {
+  "name": "Carabao Cup",
+  "slug": "efl_cup",
+  "master": "efl_cup.png",
+  "source": "Wikipedia EN",
+  "source_file": "EFL (Carabao) Cup Logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:EFL_(Carabao)_Cup_Logo.svg"
+ },
+ "4079": {
+  "name": "Campeonato Sub-20 de Oceanía - Grupos",
+  "slug": "ofc_u19",
+  "master": "ofc_u19.png",
+  "source": "Oceania Football Confederation",
+  "source_file": "ofc_logo_inv_600x286.png",
+  "source_url": "https://www.oceaniafootball.com/",
+  "note": "Sin logo propio del campeonato localizado; se usa el logo real de la OFC."
+ },
+ "4080": {
+  "name": "Sudamericano Sub-20 - Fase de grupos",
+  "slug": "conmebol_u20",
+  "master": "conmebol_u20.png",
+  "source": "Wikimedia Commons",
+  "source_file": "Conmebol-Sudamericano-Sub20.png",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Conmebol-Sudamericano-Sub20.png"
+ },
+ "4081": {
+  "name": "Campeonato Sub-20 CONCACAF - Grupos",
+  "slug": "concacaf_u20",
+  "master": "concacaf_u20.png",
+  "source": "Wikipedia EN",
+  "source_file": "CONCACAF Under-20 Championship logo (horizontal).svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:CONCACAF_Under-20_Championship_logo_(horizontal).svg"
+ },
+ "4085": {
+  "name": "Campeonato Sub-17 de Oceanía - Grupos",
+  "slug": "ofc_u17",
+  "master": "ofc_u17.png",
+  "source": "Wikipedia EN",
+  "source_file": "OFC U-16 Men's Championship.png",
+  "source_url": "https://en.wikipedia.org/wiki/File:OFC_U-16_Men%27s_Championship.png",
+  "note": "Logo real del campeonato OFC Sub-16 (actual nombre del antiguo Sub-17)."
+ },
+ "4086": {
+  "name": "Sudamericano Sub-17 - Fase de grupos",
+  "slug": "conmebol_u17",
+  "master": "conmebol_u17.png",
+  "source": "Wikimedia Commons",
+  "source_file": "Conmebol-Sudamericano-Sub17.png",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Conmebol-Sudamericano-Sub17.png"
+ },
+ "4087": {
+  "name": "Campeonato Sub-17 CONCACAF - Grupos",
+  "slug": "concacaf_u17",
+  "master": "concacaf_u17.png",
+  "source": "Wikimedia Commons",
+  "source_file": "CONCACAF Under 17 Championship logo.svg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:CONCACAF_Under_17_Championship_logo.svg"
+ },
+ "4167": {
+  "name": "Isthmian South Central",
+  "slug": "isthmian",
+  "master": "isthmian.png",
+  "source": "Wikipedia EN",
+  "source_file": "Isthmian League logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Isthmian_League_logo.svg"
+ },
+ "4168": {
+  "name": "Isthmian North",
+  "slug": "isthmian",
+  "master": "isthmian.png",
+  "source": "Wikipedia EN",
+  "source_file": "Isthmian League logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Isthmian_League_logo.svg"
+ },
+ "4169": {
+  "name": "Isthmian South East",
+  "slug": "isthmian",
+  "master": "isthmian.png",
+  "source": "Wikipedia EN",
+  "source_file": "Isthmian League logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Isthmian_League_logo.svg"
+ },
+ "4170": {
+  "name": "NPL East",
+  "slug": "northern_premier",
+  "master": "northern_premier.png",
+  "source": "Wikipedia EN",
+  "source_file": "Northern Premier League logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Northern_Premier_League_logo.svg"
+ },
+ "4171": {
+  "name": "NPL West",
+  "slug": "northern_premier",
+  "master": "northern_premier.png",
+  "source": "Wikipedia EN",
+  "source_file": "Northern Premier League logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Northern_Premier_League_logo.svg"
+ },
+ "4172": {
+  "name": "NPL Midlands",
+  "slug": "northern_premier",
+  "master": "northern_premier.png",
+  "source": "Wikipedia EN",
+  "source_file": "Northern Premier League logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Northern_Premier_League_logo.svg"
+ },
+ "4173": {
+  "name": "Southern Central",
+  "slug": "southern_football",
+  "master": "southern_football.png",
+  "source": "Wikipedia EN",
+  "source_file": "Southern Football League logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Southern_Football_League_logo.svg"
+ },
+ "4174": {
+  "name": "Southern South",
+  "slug": "southern_football",
+  "master": "southern_football.png",
+  "source": "Wikipedia EN",
+  "source_file": "Southern Football League logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Southern_Football_League_logo.svg"
+ },
+ "4175": {
+  "name": "Combined Counties North",
+  "slug": "combined_counties",
+  "master": "combined_counties.png",
+  "source": "Wikipedia EN",
+  "source_file": "Combined Counties Football League logo.png",
+  "source_url": "https://en.wikipedia.org/wiki/File:Combined_Counties_Football_League_logo.png"
+ },
+ "4176": {
+  "name": "Combined Counties South",
+  "slug": "combined_counties",
+  "master": "combined_counties.png",
+  "source": "Wikipedia EN",
+  "source_file": "Combined Counties Football League logo.png",
+  "source_url": "https://en.wikipedia.org/wiki/File:Combined_Counties_Football_League_logo.png"
+ },
+ "4177": {
+  "name": "Eastern Counties",
+  "slug": "thurlow_nunn",
+  "master": "thurlow_nunn.png",
+  "source": "FootballPyramid",
+  "source_file": "thurlow-nunn-league.png",
+  "source_url": "https://www.footballpyramid.net/"
+ },
+ "4178": {
+  "name": "Hellenic Premier",
+  "slug": "hellenic",
+  "master": "hellenic.png",
+  "source": "Wikipedia EN",
+  "source_file": "Hellenic football league.jpg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Hellenic_football_league.jpg"
+ },
+ "4179": {
+  "name": "Midland Premier",
+  "slug": "midland",
+  "master": "midland.png",
+  "source": "Wikipedia EN",
+  "source_file": "MidlandFootballLeague.png",
+  "source_url": "https://en.wikipedia.org/wiki/File:MidlandFootballLeague.png"
+ },
+ "4180": {
+  "name": "North West Counties",
+  "slug": "nw_counties",
+  "master": "nw_counties.png",
+  "source": "Wikipedia EN",
+  "source_file": "North West Counties Football League logo.png",
+  "source_url": "https://en.wikipedia.org/wiki/File:North_West_Counties_Football_League_logo.png"
+ },
+ "4181": {
+  "name": "Northern Counties East",
+  "slug": "nce",
+  "master": "nce.png",
+  "source": "Wikipedia EN",
+  "source_file": "Northern Counties East Football League logo.png",
+  "source_url": "https://en.wikipedia.org/wiki/File:Northern_Counties_East_Football_League_logo.png"
+ },
+ "4182": {
+  "name": "Northern League One",
+  "slug": "northern_league",
+  "master": "northern_league.png",
+  "source": "Wikipedia EN",
+  "source_file": "Northern League logo.png",
+  "source_url": "https://en.wikipedia.org/wiki/File:Northern_League_logo.png"
+ },
+ "4183": {
+  "name": "Western Premier",
+  "slug": "western",
+  "master": "western.png",
+  "source": "FootballPyramid",
+  "source_file": "western-football-league.png",
+  "source_url": "https://www.footballpyramid.net/"
+ },
+ "4184": {
+  "name": "Southern Combination",
+  "slug": "southern_combination",
+  "master": "southern_combination.png",
+  "source": "Wikipedia EN",
+  "source_file": "SouthernCombinationLeague.png",
+  "source_url": "https://en.wikipedia.org/wiki/File:SouthernCombinationLeague.png"
+ },
+ "4185": {
+  "name": "Southern Counties East",
+  "slug": "sce",
+  "master": "sce.png",
+  "source": "Wikipedia EN",
+  "source_file": "SCE League logo.png",
+  "source_url": "https://en.wikipedia.org/wiki/File:SCE_League_logo.png"
+ },
+ "4186": {
+  "name": "Spartan South Midlands",
+  "slug": "spartan",
+  "master": "spartan.png",
+  "source": "Wikipedia EN",
+  "source_file": "Spartan South Midlands Football League logo.png",
+  "source_url": "https://en.wikipedia.org/wiki/File:Spartan_South_Midlands_Football_League_logo.png"
+ },
+ "4187": {
+  "name": "United Counties North",
+  "slug": "united_counties",
+  "master": "united_counties.png",
+  "source": "Wikipedia EN",
+  "source_file": "United Counties League Logo.png",
+  "source_url": "https://en.wikipedia.org/wiki/File:United_Counties_League_Logo.png"
+ },
+ "4188": {
+  "name": "United Counties South",
+  "slug": "united_counties",
+  "master": "united_counties.png",
+  "source": "Wikipedia EN",
+  "source_file": "United Counties League Logo.png",
+  "source_url": "https://en.wikipedia.org/wiki/File:United_Counties_League_Logo.png"
+ },
+ "4189": {
+  "name": "Wessex Premier",
+  "slug": "wessex",
+  "master": "wessex.png",
+  "source": "Wikipedia EN",
+  "source_file": "Wessex Football League.png",
+  "source_url": "https://en.wikipedia.org/wiki/File:Wessex_Football_League.png"
+ },
+ "4190": {
+  "name": "Essex Senior",
+  "slug": "essex_senior",
+  "master": "essex_senior.png",
+  "source": "Wikipedia EN",
+  "source_file": "Essex Senior Football League Logo.png",
+  "source_url": "https://en.wikipedia.org/wiki/File:Essex_Senior_Football_League_Logo.png"
+ },
+ "4191": {
+  "name": "Combined Counties Div 1",
+  "slug": "combined_counties",
+  "master": "combined_counties.png",
+  "source": "Wikipedia EN",
+  "source_file": "Combined Counties Football League logo.png",
+  "source_url": "https://en.wikipedia.org/wiki/File:Combined_Counties_Football_League_logo.png"
+ },
+ "4192": {
+  "name": "Eastern Counties Div 1 N",
+  "slug": "thurlow_nunn",
+  "master": "thurlow_nunn.png",
+  "source": "FootballPyramid",
+  "source_file": "thurlow-nunn-league.png",
+  "source_url": "https://www.footballpyramid.net/"
+ },
+ "4193": {
+  "name": "Eastern Counties Div 1 S",
+  "slug": "thurlow_nunn",
+  "master": "thurlow_nunn.png",
+  "source": "FootballPyramid",
+  "source_file": "thurlow-nunn-league.png",
+  "source_url": "https://www.footballpyramid.net/"
+ },
+ "4194": {
+  "name": "Hellenic Div 1",
+  "slug": "hellenic",
+  "master": "hellenic.png",
+  "source": "Wikipedia EN",
+  "source_file": "Hellenic football league.jpg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Hellenic_football_league.jpg"
+ },
+ "4195": {
+  "name": "Midland Div 1",
+  "slug": "midland",
+  "master": "midland.png",
+  "source": "Wikipedia EN",
+  "source_file": "MidlandFootballLeague.png",
+  "source_url": "https://en.wikipedia.org/wiki/File:MidlandFootballLeague.png"
+ },
+ "4196": {
+  "name": "North West Counties N",
+  "slug": "nw_counties",
+  "master": "nw_counties.png",
+  "source": "Wikipedia EN",
+  "source_file": "North West Counties Football League logo.png",
+  "source_url": "https://en.wikipedia.org/wiki/File:North_West_Counties_Football_League_logo.png"
+ },
+ "4197": {
+  "name": "North West Counties S",
+  "slug": "nw_counties",
+  "master": "nw_counties.png",
+  "source": "Wikipedia EN",
+  "source_file": "North West Counties Football League logo.png",
+  "source_url": "https://en.wikipedia.org/wiki/File:North_West_Counties_Football_League_logo.png"
+ },
+ "4198": {
+  "name": "Northern Counties East 1",
+  "slug": "nce",
+  "master": "nce.png",
+  "source": "Wikipedia EN",
+  "source_file": "Northern Counties East Football League logo.png",
+  "source_url": "https://en.wikipedia.org/wiki/File:Northern_Counties_East_Football_League_logo.png"
+ },
+ "4199": {
+  "name": "Northern League Two",
+  "slug": "northern_league",
+  "master": "northern_league.png",
+  "source": "Wikipedia EN",
+  "source_file": "Northern League logo.png",
+  "source_url": "https://en.wikipedia.org/wiki/File:Northern_League_logo.png"
+ },
+ "4200": {
+  "name": "Southern Counties East 1",
+  "slug": "sce",
+  "master": "sce.png",
+  "source": "Wikipedia EN",
+  "source_file": "SCE League logo.png",
+  "source_url": "https://en.wikipedia.org/wiki/File:SCE_League_logo.png"
+ },
+ "4201": {
+  "name": "Spartan South Midlands 1",
+  "slug": "spartan",
+  "master": "spartan.png",
+  "source": "Wikipedia EN",
+  "source_file": "Spartan South Midlands Football League logo.png",
+  "source_url": "https://en.wikipedia.org/wiki/File:Spartan_South_Midlands_Football_League_logo.png"
+ },
+ "4202": {
+  "name": "United Counties Div 1",
+  "slug": "united_counties",
+  "master": "united_counties.png",
+  "source": "Wikipedia EN",
+  "source_file": "United Counties League Logo.png",
+  "source_url": "https://en.wikipedia.org/wiki/File:United_Counties_League_Logo.png"
+ },
+ "4203": {
+  "name": "Wessex Div 1",
+  "slug": "wessex",
+  "master": "wessex.png",
+  "source": "Wikipedia EN",
+  "source_file": "Wessex Football League.png",
+  "source_url": "https://en.wikipedia.org/wiki/File:Wessex_Football_League.png"
+ },
+ "4204": {
+  "name": "SW Peninsula East",
+  "slug": "sw_peninsula",
+  "master": "sw_peninsula.png",
+  "source": "Wikipedia EN",
+  "source_file": "South West Peninsula League logo.png",
+  "source_url": "https://en.wikipedia.org/wiki/File:South_West_Peninsula_League_logo.png"
+ },
+ "4205": {
+  "name": "SW Peninsula West",
+  "slug": "sw_peninsula",
+  "master": "sw_peninsula.png",
+  "source": "Wikipedia EN",
+  "source_file": "South West Peninsula League logo.png",
+  "source_url": "https://en.wikipedia.org/wiki/File:South_West_Peninsula_League_logo.png"
+ },
+ "4206": {
+  "name": "Anglian Combination",
+  "slug": "anglian",
+  "master": "anglian.png",
+  "source": "FootballPyramid",
+  "source_file": "anglian-combination-crest.png",
+  "source_url": "https://www.footballpyramid.net/"
+ },
+ "4207": {
+  "name": "Bedfordshire County",
+  "slug": "bedfordshire",
+  "master": "bedfordshire.png",
+  "source": "FootballPyramid",
+  "source_file": "bedfordshire-county-league.jpg",
+  "source_url": "https://www.footballpyramid.net/"
+ },
+ "4208": {
+  "name": "Cambridgeshire County",
+  "slug": "cambridgeshire",
+  "master": "cambridgeshire.png",
+  "source": "FootballPyramid",
+  "source_file": "cambridgeshire-county-leagues.jpg",
+  "source_url": "https://www.footballpyramid.net/"
+ },
+ "4209": {
+  "name": "Central Midlands North",
+  "slug": "central_midlands",
+  "master": "central_midlands.png",
+  "source": "Wikipedia EN",
+  "source_file": "CMLLogo.jpg",
+  "source_url": "https://en.wikipedia.org/wiki/File:CMLLogo.jpg"
+ },
+ "4210": {
+  "name": "Central Midlands South",
+  "slug": "central_midlands",
+  "master": "central_midlands.png",
+  "source": "Wikipedia EN",
+  "source_file": "CMLLogo.jpg",
+  "source_url": "https://en.wikipedia.org/wiki/File:CMLLogo.jpg"
+ },
+ "4211": {
+  "name": "Cheshire",
+  "slug": "cheshire",
+  "master": "cheshire.png",
+  "source": "FootballPyramid",
+  "source_file": "cheshire-football-league-nls-feeder-league.png",
+  "source_url": "https://www.footballpyramid.net/"
+ },
+ "4212": {
+  "name": "Devon",
+  "slug": "devon",
+  "master": "devon.png",
+  "source": "Wikipedia EN",
+  "source_file": "Devon Football League Logo.png",
+  "source_url": "https://en.wikipedia.org/wiki/File:Devon_Football_League_Logo.png"
+ },
+ "4213": {
+  "name": "Southern Combination Div 1",
+  "slug": "southern_combination",
+  "master": "southern_combination.png",
+  "source": "Wikipedia EN",
+  "source_file": "SouthernCombinationLeague.png",
+  "source_url": "https://en.wikipedia.org/wiki/File:SouthernCombinationLeague.png"
+ },
+ "4214": {
+  "name": "Dorset Premier",
+  "slug": "dorset",
+  "master": "dorset.png",
+  "source": "Wikipedia EN",
+  "source_file": "Dpfl.jpg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Dpfl.jpg"
+ },
+ "4215": {
+  "name": "Essex Suffolk Border",
+  "slug": "essex_suffolk",
+  "master": "essex_suffolk.png",
+  "source": "Essex and Suffolk Border Football League",
+  "source_file": "Essex-Suffolk-Border-Football-League-Logo.png",
+  "source_url": "https://esblfootball.com/"
+ },
+ "4216": {
+  "name": "Essex Olympian",
+  "slug": "essex_olympian",
+  "master": "essex_olympian.png",
+  "source": "Wikipedia EN",
+  "source_file": "Eifl.jpg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Eifl.jpg"
+ },
+ "4217": {
+  "name": "Gloucestershire",
+  "slug": "gloucestershire",
+  "master": "gloucestershire.png",
+  "source": "FootballPyramid",
+  "source_file": "gloucestershire-county-football-league.png",
+  "source_url": "https://www.footballpyramid.net/"
+ },
+ "4218": {
+  "name": "Hampshire Premier",
+  "slug": "hampshire_premier",
+  "master": "hampshire_premier.png",
+  "source": "Hampshire Premier League",
+  "source_file": "HPFL-Logo-1920w.png",
+  "source_url": "https://www.hpfl.co.uk/"
+ },
+ "4219": {
+  "name": "Hertfordshire Senior",
+  "slug": "hertfordshire",
+  "master": "hertfordshire.png",
+  "source": "Wikipedia EN",
+  "source_file": "Hscl logo.jpg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Hscl_logo.jpg"
+ },
+ "4220": {
+  "name": "Humber Premier",
+  "slug": "humber",
+  "master": "humber.png",
+  "source": "FootballPyramid",
+  "source_file": "humber-premier-league.jpg",
+  "source_url": "https://www.footballpyramid.net/"
+ },
+ "4221": {
+  "name": "Kent County",
+  "slug": "kent",
+  "master": "kent.png",
+  "source": "Wikipedia EN",
+  "source_file": "Kent County Football League Logo.png",
+  "source_url": "https://en.wikipedia.org/wiki/File:Kent_County_Football_League_Logo.png"
+ },
+ "4222": {
+  "name": "Leicestershire Senior",
+  "slug": "leicestershire",
+  "master": "leicestershire.png",
+  "source": "FootballPyramid",
+  "source_file": "leicestershire-senior-football-league.png",
+  "source_url": "https://www.footballpyramid.net/"
+ },
+ "4223": {
+  "name": "Lincolnshire",
+  "slug": "lincolnshire",
+  "master": "lincolnshire.png",
+  "source": "FootballPyramid",
+  "source_file": "lincolnshire-football-league-logo.jpg",
+  "source_url": "https://www.footballpyramid.net/"
+ },
+ "4224": {
+  "name": "Liverpool Premier",
+  "slug": "liverpool",
+  "master": "liverpool.png",
+  "source": "FootballPyramid",
+  "source_file": "liverpool-country-premier-league-badge.jpg",
+  "source_url": "https://www.footballpyramid.net/"
+ },
+ "4225": {
+  "name": "Manchester",
+  "slug": "manchester",
+  "master": "manchester.png",
+  "source": "Manchester Football League",
+  "source_file": "16c857eb-7237-4e2e-a3fb-8a1b24e16883.png",
+  "source_url": "https://www.manchesterleague.co.uk/"
+ },
+ "4226": {
+  "name": "Middlesex County",
+  "slug": "middlesex",
+  "master": "middlesex.png",
+  "source": "Wikipedia EN",
+  "source_file": "Middlesex County Football League logo.png",
+  "source_url": "https://en.wikipedia.org/wiki/File:Middlesex_County_Football_League_logo.png"
+ },
+ "4227": {
+  "name": "Midland Two",
+  "slug": "midland",
+  "master": "midland.png",
+  "source": "Wikipedia EN",
+  "source_file": "MidlandFootballLeague.png",
+  "source_url": "https://en.wikipedia.org/wiki/File:MidlandFootballLeague.png"
+ },
+ "4228": {
+  "name": "North Riding",
+  "slug": "north_riding",
+  "master": "north_riding.png",
+  "source": "FootballPyramid",
+  "source_file": "north-riding-football-league.jpg",
+  "source_url": "https://www.footballpyramid.net/"
+ },
+ "4229": {
+  "name": "Northamptonshire Comb",
+  "slug": "northamptonshire",
+  "master": "northamptonshire.png",
+  "source": "Wikipedia EN",
+  "source_file": "Northamptonshire Combination Football League logo.png",
+  "source_url": "https://en.wikipedia.org/wiki/File:Northamptonshire_Combination_Football_League_logo.png"
+ },
+ "4230": {
+  "name": "Northern Alliance",
+  "slug": "northern_alliance",
+  "master": "northern_alliance.png",
+  "source": "FootballPyramid",
+  "source_file": "northern-alliance-premier.jpg",
+  "source_url": "https://www.footballpyramid.net/"
+ },
+ "4231": {
+  "name": "Nottinghamshire Senior",
+  "slug": "nottinghamshire",
+  "master": "nottinghamshire.png",
+  "source": "FootballPyramid",
+  "source_file": "nottinghamshire-senior-league.png",
+  "source_url": "https://www.footballpyramid.net/"
+ },
+ "4232": {
+  "name": "Oxfordshire Senior",
+  "slug": "oxfordshire",
+  "master": "oxfordshire.png",
+  "source": "Wikipedia EN",
+  "source_file": "Oxfordshire Senior Football League.jpg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Oxfordshire_Senior_Football_League.jpg"
+ },
+ "4233": {
+  "name": "Peterborough District",
+  "slug": "peterborough",
+  "master": "peterborough.png",
+  "source": "Peterborough & District Football League",
+  "source_file": "full-logo-blue.png",
+  "source_url": "https://pdfl.co.uk/"
+ },
+ "4234": {
+  "name": "Sheffield Hallamshire",
+  "slug": "sheffield_hallamshire",
+  "master": "sheffield_hallamshire.png",
+  "source": "Wikipedia EN",
+  "source_file": "S&HCountySenior.png",
+  "source_url": "https://en.wikipedia.org/wiki/File:S%26HCountySenior.png"
+ },
+ "4235": {
+  "name": "Somerset County",
+  "slug": "somerset",
+  "master": "somerset.png",
+  "source": "Wikipedia EN",
+  "source_file": "Somerset County League.png",
+  "source_url": "https://en.wikipedia.org/wiki/File:Somerset_County_League.png"
+ },
+ "4236": {
+  "name": "Southern Combination Div 2",
+  "slug": "southern_combination",
+  "master": "southern_combination.png",
+  "source": "Wikipedia EN",
+  "source_file": "SouthernCombinationLeague.png",
+  "source_url": "https://en.wikipedia.org/wiki/File:SouthernCombinationLeague.png"
+ },
+ "4237": {
+  "name": "Spartan South Midlands 2",
+  "slug": "spartan",
+  "master": "spartan.png",
+  "source": "Wikipedia EN",
+  "source_file": "Spartan South Midlands Football League logo.png",
+  "source_url": "https://en.wikipedia.org/wiki/File:Spartan_South_Midlands_Football_League_logo.png"
+ },
+ "4238": {
+  "name": "St Piran East",
+  "slug": "st_piran",
+  "master": "st_piran.png",
+  "source": "Wikipedia EN",
+  "source_file": "St Piran Football League Logo.jpg",
+  "source_url": "https://en.wikipedia.org/wiki/File:St_Piran_Football_League_Logo.jpg"
+ },
+ "4239": {
+  "name": "St Piran West",
+  "slug": "st_piran",
+  "master": "st_piran.png",
+  "source": "Wikipedia EN",
+  "source_file": "St Piran Football League Logo.jpg",
+  "source_url": "https://en.wikipedia.org/wiki/File:St_Piran_Football_League_Logo.jpg"
+ },
+ "4240": {
+  "name": "Staffordshire Senior",
+  "slug": "staffordshire",
+  "master": "staffordshire.png",
+  "source": "Wikipedia EN",
+  "source_file": "SCSL Logo.jpg",
+  "source_url": "https://en.wikipedia.org/wiki/File:SCSL_Logo.jpg"
+ },
+ "4241": {
+  "name": "Suffolk Ipswich",
+  "slug": "suffolk_ipswich",
+  "master": "suffolk_ipswich.png",
+  "source": "Wikipedia EN",
+  "source_file": "Suffolk and Ipswich League.png",
+  "source_url": "https://en.wikipedia.org/wiki/File:Suffolk_and_Ipswich_League.png"
+ },
+ "4242": {
+  "name": "Surrey Elite",
+  "slug": "surrey",
+  "master": "surrey.png",
+  "source": "Surrey Premier County Football League",
+  "source_file": "spcfl.png",
+  "source_url": "https://www.surreypremierfl.co.uk/"
+ },
+ "4243": {
+  "name": "Thames Valley",
+  "slug": "thames_valley",
+  "master": "thames_valley.png",
+  "source": "FootballPyramid",
+  "source_file": "Thames-Valley-Premier-League.jpg",
+  "source_url": "https://www.footballpyramid.net/"
+ },
+ "4244": {
+  "name": "Wearside",
+  "slug": "wearside",
+  "master": "wearside.png",
+  "source": "Wikipedia EN",
+  "source_file": "Wearside League new logo.jpg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Wearside_League_new_logo.jpg"
+ },
+ "4245": {
+  "name": "West Cheshire One",
+  "slug": "west_cheshire",
+  "master": "west_cheshire.png",
+  "source": "FootballPyramid",
+  "source_file": "west-cheshire-league.jpg",
+  "source_url": "https://www.footballpyramid.net/"
+ },
+ "4246": {
+  "name": "West Lancashire",
+  "slug": "west_lancashire",
+  "master": "west_lancashire.png",
+  "source": "Wikipedia EN",
+  "source_file": "WLFL logo.jpg",
+  "source_url": "https://en.wikipedia.org/wiki/File:WLFL_logo.jpg"
+ },
+ "4247": {
+  "name": "West Midlands Regional",
+  "slug": "west_midlands",
+  "master": "west_midlands.png",
+  "source": "Wikipedia EN",
+  "source_file": "LOGOWMRL.jpg",
+  "source_url": "https://en.wikipedia.org/wiki/File:LOGOWMRL.jpg"
+ },
+ "4248": {
+  "name": "West Yorkshire",
+  "slug": "west_yorkshire",
+  "master": "west_yorkshire.png",
+  "source": "Wikipedia EN",
+  "source_file": "WYFLogo.JPG",
+  "source_url": "https://en.wikipedia.org/wiki/File:WYFLogo.JPG"
+ },
+ "4249": {
+  "name": "Wiltshire Senior",
+  "slug": "wiltshire",
+  "master": "wiltshire.png",
+  "source": "Wikipedia EN",
+  "source_file": "Wiltshire football logo.jpg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Wiltshire_football_logo.jpg"
+ },
+ "4250": {
+  "name": "York Premier",
+  "slug": "york",
+  "master": "york.png",
+  "source": "FootballPyramid",
+  "source_file": "York-football-League.png",
+  "source_url": "https://www.footballpyramid.net/"
+ },
+ "4251": {
+  "name": "Yorkshire Amateur",
+  "slug": "yorkshire_amateur",
+  "master": "yorkshire_amateur.png",
+  "source": "FootballPyramid",
+  "source_file": "yorkshire-amateur-league.jpg",
+  "source_url": "https://www.footballpyramid.net/"
+ },
+ "4253": {
+  "name": "EFL Trophy",
+  "slug": "efl_trophy",
+  "master": "efl_trophy.png",
+  "source": "Wikipedia EN",
+  "source_file": "EFL Trophy.png",
+  "source_url": "https://en.wikipedia.org/wiki/File:EFL_Trophy.png"
+ },
+ "4255": {
+  "name": "FA Trophy",
+  "slug": "fa_trophy",
+  "master": "fa_trophy.png",
+  "source": "Wikipedia EN",
+  "source_file": "Isuzu FA Trophy logo.svg",
+  "source_url": "https://en.wikipedia.org/wiki/File:Isuzu_FA_Trophy_logo.svg"
+ },
+ "4257": {
+  "name": "FA Vase",
+  "slug": "fa_vase",
+  "master": "fa_vase.png",
+  "source": "Wikimedia Commons",
+  "source_file": "The-isuzu-fa-vase.png",
+  "source_url": "https://commons.wikimedia.org/wiki/File:The-isuzu-fa-vase.png"
+ },
+ "4259": {
+  "name": "FA National League System Cup",
+  "slug": "fa_inter_league",
+  "master": "fa_inter_league.png",
+  "source": "The FA",
+  "source_file": "the-fa-logo.svg",
+  "source_url": "https://www.thefa.com/competitions/grassroots/fa-inter-league-cup",
+  "note": "Sin logo propio del torneo localizado; se usa el logo real de The FA."
+ }
+}

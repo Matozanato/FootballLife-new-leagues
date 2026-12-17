@@ -89,6 +89,17 @@ CREST = os.path.join("common", "render", "symbol", "flag", "e_%06d_r_ll.png")
 PARTS = ("squads", "faces", "crests", "managers", "kits", "kitfiles", "scoreboards", "stadiums")
 
 
+# 07.12.2026: tools/<rules> named in Portuguese for three countries; a league's "country" is the English name
+RULE_OF_COUNTRY = {"uruguay": "uruguai", "paraguay": "paraguai", "ecuador": "equador"}
+CONMEBOL_RULES = ("argentina", "uruguai", "paraguai", "venezuela", "bolivia", "colombia", "peru", "equador", "chile")
+
+
+def rule_country(country):
+    """the country_rules name of a league's country"""
+    c = (country or "").lower()
+    return RULE_OF_COUNTRY.get(c, c)
+
+
 def export(recipe, out, meta, leagues=None, edits=False, log=print, players=True, parts=None, sider=None):
     """write the package out from recipe; leagues are names (all when None), meta has name,
     author, version, description.  parts (all of PARTS when None) is what goes in:
@@ -285,6 +296,19 @@ def export(recipe, out, meta, leagues=None, edits=False, log=print, players=True
     if game in ("fl26", "fl27"):
         man["game"] = game
     json.dump(man, open(os.path.join(tmp, "manifest.json"), "w", encoding="utf-8"), indent=1, ensure_ascii=False)
+    # 23.11.2026: a country's own rules travel with its leagues (the Argentine pyramid's knockouts, cups and mover:
+    # tools/argentina); the person who adds the package builds them too
+    rules = [r for r in recipe.get("country_rules") or [] if any(rule_country(L.get("country", "")) == r for L in out_r["leagues"])]
+    # 07.12.2026: the shared CONMEBOL rules (tools/conmebol) go with any South American country's, and with them the recipe's
+    # CONMEBOL settings: the modern access ("conmebol") and the game's own leagues' places ("game_europe") -- without these a
+    # recipe built from the package failed validate_modern_conmebol_access
+    if "conmebol" in (recipe.get("country_rules") or []) and any(r in CONMEBOL_RULES for r in rules):
+        rules.append("conmebol")
+        for k in ("conmebol", "game_europe"):
+            if recipe.get(k):
+                out_r[k] = json.loads(json.dumps(recipe[k]))
+    if rules:
+        out_r["country_rules"] = rules
     json.dump(out_r, open(os.path.join(tmp, "recipe.json"), "w", encoding="utf-8"), indent=1, ensure_ascii=False)
     part = out + ".part"
     with zipfile.ZipFile(part, "w", zipfile.ZIP_DEFLATED) as z:
@@ -596,6 +620,20 @@ def add(recipe, man, piece, folder, rename=None):
         for k, v in vals.items():
             dst.setdefault(k, {}).update(v)
         got["edits"][kind] = list(vals)
+    for r in piece.get("country_rules") or []:          # 23.11.2026: the rules its leagues need (see export)
+        if r not in (recipe.get("country_rules") or []):
+            recipe.setdefault("country_rules", []).append(r)
+            got.setdefault("country_rules", []).append(r)
+    if "conmebol" in (recipe.get("country_rules") or []):   # 07.12.2026: tools/conmebol runs after every country's rules
+        recipe["country_rules"].remove("conmebol")
+        recipe["country_rules"].append("conmebol")
+    if piece.get("conmebol") and not recipe.get("conmebol"):   # 07.12.2026: the CONMEBOL settings (see export), never over the recipe's own
+        recipe["conmebol"] = piece["conmebol"]
+        got["conmebol"] = piece["conmebol"]
+    for k, v in (piece.get("game_europe") or {}).items():
+        if k not in (recipe.get("game_europe") or {}):
+            recipe.setdefault("game_europe", {})[k] = v
+            got.setdefault("game_europe", []).append(k)
     recipe.setdefault("packs", {})[tag] = got
     return tag
 
@@ -626,6 +664,17 @@ def remove(recipe, tag):
     for kind, keys in (got.get("edits") or {}).items():
         for k in keys:
             (recipe.get("edits") or {}).get(kind, {}).pop(k, None)
+    for r in got.get("country_rules") or []:            # the rules it brought, and nothing else
+        if r in (recipe.get("country_rules") or []):
+            recipe["country_rules"].remove(r)
+    if "country_rules" in recipe and not recipe["country_rules"]:
+        recipe.pop("country_rules")
+    if got.get("conmebol") and recipe.get("conmebol") == got["conmebol"]:   # 07.12.2026: the CONMEBOL settings it brought
+        recipe.pop("conmebol")
+    for k in got.get("game_europe") or []:
+        (recipe.get("game_europe") or {}).pop(k, None)
+    if "game_europe" in recipe and not recipe["game_europe"]:
+        recipe.pop("game_europe")
     return names
 
 

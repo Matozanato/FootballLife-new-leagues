@@ -674,6 +674,64 @@ int main(void)
     g_today_test = 0;
   }
 
+  printf("\n15/12/2026: the FL27 world's 3,851 leagues, 1,200 of them on a real calendar\n");
+  {
+    static uint16_t ids[3851], RL[1200][8];
+    for (int i = 0; i < 3851; i++) ids[i] = (uint16_t)(i < 1926 ? 300 + i : 33150 + i);   /* up to 37000 */
+    expect(fl26_swiss_leagues(ids, 3851) == 3851 && our_league(300) && our_league(37000) && !our_league(299),
+           "every league of the world is listed, the last one too");
+    expect(fl26_swiss_calendar_year(ids + 1000, 2851) == 2851 && calyear(37000) && !calyear(300),
+           "and every January-December one");
+    for (int i = 0; i < 1200; i++) {
+      static const uint16_t L[8] = { 0, 219, 114, 0, 0, 32, 80, 0 };
+      memcpy(RL[i], L, sizeof L);
+      RL[i][0] = ids[3850 - i];
+    }
+    expect(fl26_swiss_rcal(&RL[0][0], 1200) == 1200 && rcal_of(37000) && !rcal_of(300), "1,200 real calendars taken");
+    static uint16_t got[1200][38];
+    g_today_test = 216; g_tload_on = 1; g_rmemo_on = 1; g_nrmemo = 0;
+    for (int d = 0; d < 365; d++) g_tload[d] = 0;
+    int same = 1, dated = 1;
+    for (int turn = 0; turn < 3; turn++)               /* asked in turns, their matches on the days by then */
+      for (int i = 0; i < 1200; i++) {
+        memset(r, 0, sizeof(date_t) * 38);
+        for (int d = 0; i == 0 && d < 365; d++) g_tload[d] = 200 * turn;
+        g_rmemo_on = 1;
+        if (rcal_dates(RL[i][0], rcal_of(RL[i][0]), r, 38, 1) < 0) { dated = 0; continue; }
+        for (int j = 0; j < 38; j++) {
+          if (turn && got[i][j] != r[j].day) same = 0;
+          got[i][j] = (uint16_t)r[j].day;
+        }
+        g_plan_aday = -1;                              /* a day without limit: only the memory is checked */
+      }
+    expect(dated, "all of them dated");
+    expect(same, "asked again in turns the same day, every league keeps its days");
+    expect(g_nrmemo == 1200, "a slot for each");
+    note_first_round(37000, r, 38);
+    expect(g_lfirst[37000] > 1 && !g_lfirst[36999], "the first round is noted for a league with a high number");
+    /* leagues without an `rcal` line on one same calendar, the Saturdays nearly full */
+    g_plan_aday = -1; g_nrmemo = 0;
+    for (int d = 0; d < 365; d++) g_tload[d] = d % 7 == 2 ? 700 : 100;
+    int over = 0, kept = 1, order = 1;
+    static uint16_t days[40][22];
+    for (int turn = 0; turn < 2; turn++)
+      for (int i = 0; i < 40; i++) {
+        memset(r, 0, sizeof(date_t) * 22);
+        for (int j = 0; j < 22; j++) r[j].day = (uint32_t)(233 + 14 * j) % 365;
+        league_rest((uint16_t)(400 + i), r, 22);
+        for (int j = 0; j < 22; j++) {
+          if (turn && days[i][j] != r[j].day) kept = 0;
+          if (j && (r[j].day + 183) % 365 <= (r[j - 1].day + 183) % 365) order = 0;
+          if (!turn) g_tload[r[j].day] += 12;
+          days[i][j] = (uint16_t)r[j].day;
+        }
+      }
+    for (int d = 0; d < 365; d++) if (g_tload[d] > 792 - LOAD_SPARE) over++;
+    expect(!over, "leagues without a real calendar are not put on a full day either");
+    expect(kept && order, "in order, and the same days when asked again with their matches filed");
+    g_tload_on = 0; g_rmemo_on = 0; g_today_test = 0;
+  }
+
   printf(fails ?"\n%d check(s) FAILED\n" : "\nall checks passed\n", fails);
   return fails ? 1 : 0;
 }

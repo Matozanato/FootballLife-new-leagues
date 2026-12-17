@@ -1763,7 +1763,7 @@ class LeagueDialog(Dialog):
         self.country.completer().setFilterMode(Qt.MatchContains)
         general.addRow(_("Country"), self.country)
         self.clubs = QSpinBox()
-        self.clubs.setRange(1 if L.get("others") else B.CLUBS_MIN, B.OTHERS_MAX if L.get("others") else B.CLUBS_MAX)
+        self.clubs.setRange(1 if L.get("others") else B.clubs_min(L), B.OTHERS_MAX if L.get("others") else B.CLUBS_MAX)
         self.clubs.setValue(L.get("clubs", 12))
         general.addRow(_("Clubs"), self.clubs)
         self.heading(general, "How this league is used")
@@ -3068,10 +3068,10 @@ class LeagueDialog(Dialog):
         else:
             L.pop("split", None)
             L["legs"] = self.legs.value()
-        if not self.is_others() and not L.get("split") and not L.get("apertura") and L["legs"] > B.max_legs(L["clubs"]):
+        if not self.is_others() and not L.get("split") and not L.get("apertura") and L["legs"] > B.max_legs(L["clubs"], B.clubs_min(L)):
             # #7 (06.11.): the round list holds 54 rounds the game was seen to play (B.ROUNDS_MAX)
             self.invalid(self.FORMAT, _("%d clubs meet %d times at most: a league plays %d rounds at most.")
-                  % (L["clubs"], B.max_legs(L["clubs"]), B.ROUNDS_MAX))
+                  % (L["clubs"], B.max_legs(L["clubs"], B.clubs_min(L)), B.ROUNDS_MAX))
             return
         L["exchange"] = self.exchange.value()
         same = [x for x in self.project.recipe["leagues"] if x is not self.orig and x.get("above") is not None

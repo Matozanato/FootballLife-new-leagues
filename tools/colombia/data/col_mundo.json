@@ -1,0 +1,1315 @@
+{
+ "A": [
+  [
+   "Águilas Doradas",
+   2653
+  ],
+  [
+   "Alianza Valledupar",
+   5207
+  ],
+  [
+   "América de Cali",
+   1257
+  ],
+  [
+   "Atlético Bucaramanga",
+   5208
+  ],
+  [
+   "Atlético Nacional",
+   2193
+  ],
+  [
+   "Boyacá Chicó",
+   2195
+  ],
+  [
+   "Cúcuta Deportivo",
+   104609
+  ],
+  [
+   "Deportes Tolima",
+   2361
+  ],
+  [
+   "Deportivo Cali",
+   2650
+  ],
+  [
+   "Deportivo Pasto",
+   2651
+  ],
+  [
+   "Deportivo Pereira",
+   5370
+  ],
+  [
+   "Fortaleza",
+   5371
+  ],
+  [
+   "Independiente Medellín",
+   2210
+  ],
+  [
+   "Internacional de Bogotá",
+   111304
+  ],
+  [
+   "Jaguares",
+   108351
+  ],
+  [
+   "Junior",
+   2285
+  ],
+  [
+   "Llaneros",
+   5373
+  ],
+  [
+   "Millonarios",
+   1258
+  ],
+  [
+   "Once Caldas",
+   2284
+  ],
+  [
+   "Santa Fe",
+   2657
+  ]
+ ],
+ "B": [
+  [
+   "Atlético F. C.",
+   104042
+  ],
+  [
+   "Barranquilla F. C.",
+   106303
+  ],
+  [
+   "Boca Juniors de Cali",
+   106300
+  ],
+  [
+   "Bogotá F. C.",
+   104612
+  ],
+  [
+   "Deportes Quindío",
+   99168
+  ],
+  [
+   "Envigado F. C.",
+   2652
+  ],
+  [
+   "Independiente Valle del Cauca",
+   103883
+  ],
+  [
+   "Inter de Palmira",
+   103223
+  ],
+  [
+   "Itagüí Leones",
+   104611
+  ],
+  [
+   "Orsomarso",
+   108355
+  ],
+  [
+   "Patriotas",
+   106304
+  ],
+  [
+   "Real Cartagena",
+   99167
+  ],
+  [
+   "Real Cundinamarca",
+   103036
+  ],
+  [
+   "Real Santander",
+   108341
+  ],
+  [
+   "Tigres F. C.",
+   106302
+  ],
+  [
+   "Unión Magdalena",
+   5376
+  ]
+ ],
+ "C": {
+  "1": {
+   "zone": "Centro",
+   "clubs": [
+    [
+     "Total Soccer",
+     104610
+    ],
+    [
+     "Futurama F. C.",
+     null
+    ],
+    [
+     "Deportivo Rionegro",
+     102910
+    ],
+    [
+     "Barcelona Real Caribe",
+     null
+    ],
+    [
+     "Envigado F. C. \"B\"",
+     null
+    ],
+    [
+     "Alianza Platanera",
+     null
+    ],
+    [
+     "Colo Colo",
+     null
+    ],
+    [
+     "Segovia F. C.",
+     null
+    ]
+   ]
+  },
+  "2": {
+   "zone": "Centro",
+   "clubs": [
+    [
+     "Medellín City",
+     102648
+    ],
+    [
+     "Embajadores F. C.",
+     null
+    ],
+    [
+     "Soccer Law",
+     102638
+    ],
+    [
+     "C. D. El Carmen de Viboral",
+     null
+    ],
+    [
+     "Politécnico Jaime Isaza Cadavid",
+     null
+    ],
+    [
+     "Praxis",
+     null
+    ],
+    [
+     "C. D. Habilidosos",
+     null
+    ],
+    [
+     "Atlético Urabaense",
+     null
+    ]
+   ]
+  },
+  "3": {
+   "zone": "Centro",
+   "clubs": [
+    [
+     "Oro y Platino",
+     null
+    ],
+    [
+     "Los Paye",
+     null
+    ],
+    [
+     "Corporación Integral Paz Por Cértegui",
+     null
+    ],
+    [
+     "Linaje",
+     null
+    ],
+    [
+     "Atrato River",
+     null
+    ],
+    [
+     "Unión Chocó",
+     103654
+    ],
+    [
+     "Atlético San Juan",
+     null
+    ],
+    [
+     "Nueva Generación Tadó",
+     102660
+    ]
+   ]
+  },
+  "4": {
+   "zone": "Centro",
+   "clubs": [
+    [
+     "Soccer Quality",
+     102340
+    ],
+    [
+     "Casitas F. C.",
+     null
+    ],
+    [
+     "La Cantera",
+     102308
+    ],
+    [
+     "Atlético Cafetero",
+     102661
+    ],
+    [
+     "Deportivo Pereira \"B\"",
+     null
+    ],
+    [
+     "Real Sport",
+     111309
+    ],
+    [
+     "Academia Manizales",
+     null
+    ]
+   ]
+  },
+  "5": {
+   "zone": "Centro",
+   "clubs": [
+    [
+     "Tigres del Quindío",
+     102302
+    ],
+    [
+     "Academia Harlen Santiago",
+     null
+    ],
+    [
+     "Fair Play Colombia",
+     102666
+    ],
+    [
+     "Acción Cívica",
+     null
+    ],
+    [
+     "Club Deportivo Gama",
+     103329
+    ],
+    [
+     "Academia F. C.",
+     null
+    ]
+   ]
+  },
+  "6": {
+   "zone": "Centro",
+   "clubs": [
+    [
+     "Locos por el Fútbol",
+     102643
+    ],
+    [
+     "Tigres Timbío",
+     null
+    ],
+    [
+     "Atlético Cauca",
+     102902
+    ],
+    [
+     "Once Cauca",
+     null
+    ],
+    [
+     "Independiente Popayán",
+     null
+    ],
+    [
+     "Depor Cauca",
+     null
+    ],
+    [
+     "Cauca F. C.",
+     null
+    ],
+    [
+     "Sport Cauca",
+     null
+    ]
+   ]
+  },
+  "7": {
+   "zone": "Centro",
+   "clubs": [
+    [
+     "Aston Villa",
+     108356
+    ],
+    [
+     "Fútbol Paz",
+     108357
+    ],
+    [
+     "Oros del Pacífico",
+     null
+    ],
+    [
+     "Talentos GV",
+     null
+    ],
+    [
+     "Norte del Valle",
+     null
+    ],
+    [
+     "Semillas Tuluá",
+     null
+    ],
+    [
+     "Allianz Palmira",
+     null
+    ],
+    [
+     "Magia F. C.",
+     102662
+    ],
+    [
+     "Racing Guacarí",
+     null
+    ]
+   ]
+  },
+  "8": {
+   "zone": "Centro",
+   "clubs": [
+    [
+     "Inter de Palmira \"B\"",
+     null
+    ],
+    [
+     "Yumbo F. C.",
+     102263
+    ],
+    [
+     "Sultana F. C.",
+     null
+    ],
+    [
+     "Candelaria F. C.",
+     null
+    ],
+    [
+     "Evolución Deportiva",
+     null
+    ],
+    [
+     "Atlético Puerto Tejada",
+     null
+    ],
+    [
+     "Estrellas Del Sur",
+     null
+    ],
+    [
+     "Internacional F. C.",
+     null
+    ]
+   ]
+  },
+  "9": {
+   "zone": "Centro",
+   "clubs": [
+    [
+     "Boca Juniors Nariño",
+     101917
+    ],
+    [
+     "Leones de Nariño",
+     103656
+    ],
+    [
+     "Atletico Tumaco",
+     103655
+    ],
+    [
+     "Túquerres F. C.",
+     null
+    ],
+    [
+     "Wil Nariño",
+     null
+    ],
+    [
+     "Deportivo La Sabana",
+     102346
+    ],
+    [
+     "Estudiantes F. C.",
+     null
+    ],
+    [
+     "Academia F. C.",
+     null
+    ],
+    [
+     "Union Pacifico Sur",
+     102343
+    ],
+    [
+     "Amenaza Verde",
+     null
+    ],
+    [
+     "Guaitarilla",
+     null
+    ]
+   ]
+  },
+  "10": {
+   "zone": "Centro",
+   "clubs": [
+    [
+     "Tigres F. C.{{refn|grupo=n|nombre=\"TigresMonarca\"|El club aficionado Monarca F. C. comipitió bajo el aval del club profesional Tigres F. C.}}",
+     null
+    ],
+    [
+     "Asociación Cristiana",
+     null
+    ],
+    [
+     "Federal F. C.",
+     null
+    ],
+    [
+     "City Club United",
+     null
+    ],
+    [
+     "Juventus Academy",
+     null
+    ],
+    [
+     "Depor Distrito Capital",
+     null
+    ],
+    [
+     "Professional F. C.",
+     null
+    ],
+    [
+     "Cardenales Gold",
+     null
+    ],
+    [
+     "Deportivo Federico Valencia",
+     111306
+    ],
+    [
+     "La Masia",
+     null
+    ]
+   ]
+  },
+  "11": {
+   "zone": "Centro",
+   "clubs": [
+    [
+     "Estrella Roja",
+     null
+    ],
+    [
+     "Dilex",
+     null
+    ],
+    [
+     "Comando Galáctico",
+     null
+    ],
+    [
+     "Inter de Bogotá{{refn|grupo=n|nombre=\"Inter\"|Inter de Bogotá corresponde al club aficionado filial de Once Caldas en Bogotá, por tanto, no debe confundirse con el club profesional Internacional de Bogotá que no compite en la Primera C 2026.}}",
+     null
+    ],
+    [
+     "Distrito Élite",
+     102349
+    ],
+    [
+     "Alianza F. C.",
+     null
+    ],
+    [
+     "Maracaneiros",
+     null
+    ],
+    [
+     "Real Cundinamarca \"B\"",
+     null
+    ],
+    [
+     "Unión Magdalena Bogotá{{refn|grupo=n|nombre=\"MagdalenaBogota\"|El club Cóndor F. C. compitió con la ficha de Unión Magdalena Bogotá.}}",
+     null
+    ],
+    [
+     "B&O Los Embajadores",
+     103657
+    ]
+   ]
+  },
+  "12": {
+   "zone": "Centro",
+   "clubs": [
+    [
+     "Lyon F. C.{{refn|grupo=n|nombre=\"Lyon\"|El club aficionado Lyon F. C. es filial del club profesional Alianza Valledupar y no tiene relación con el Deportivo Lyon de Futsal.}}",
+     null
+    ],
+    [
+     "Civil United",
+     null
+    ],
+    [
+     "FL Clan F. C.",
+     null
+    ],
+    [
+     "Bogotá City",
+     null
+    ],
+    [
+     "Academia Francesa",
+     111307
+    ],
+    [
+     "Fair Play",
+     111308
+    ],
+    [
+     "Compartir Bogotá",
+     null
+    ],
+    [
+     "Verona F. C.",
+     null
+    ],
+    [
+     "Belhorizon F. C.",
+     null
+    ],
+    [
+     "Atlético Salitre",
+     null
+    ]
+   ]
+  },
+  "13": {
+   "zone": "Centro",
+   "clubs": [
+    [
+     "Goleiros Boyacá",
+     null
+    ],
+    [
+     "Lanceros F. C.",
+     null
+    ],
+    [
+     "Patriotas Boyacá \"B\"",
+     102909
+    ],
+    [
+     "C. D. Santoto",
+     102667
+    ],
+    [
+     "Alianza Nacional",
+     103668
+    ],
+    [
+     "Caciques Boyacá F. C.{{refn|grupo=n|nombre=\"CaciquesBoyacá\"|Caciques Boyacá F. C. había sido expulsado por gresca colectiva en el partido ante Lanceros F. C., perdiendo por 0-3, y el partido pendiente de la fecha 14 lo perdió 0-1. Sin embargo, mediante otra resolución, se ordenó el reintegro del equipo a la competencia.}}",
+     null
+    ],
+    [
+     "La Once F. C.",
+     null
+    ],
+    [
+     "Real Juventud",
+     null
+    ]
+   ]
+  },
+  "14": {
+   "zone": "Centro",
+   "clubs": [
+    [
+     "Sabana Norte",
+     102351
+    ],
+    [
+     "Boca Juniors Tabio",
+     null
+    ],
+    [
+     "Super Mundial F. C.",
+     null
+    ],
+    [
+     "La Juventus NBA",
+     null
+    ],
+    [
+     "Academia Dorada F. C.",
+     null
+    ],
+    [
+     "Universidad de Cundinamarca",
+     null
+    ],
+    [
+     "Flamengo",
+     null
+    ],
+    [
+     "Cantera Ilusión Soacha",
+     null
+    ],
+    [
+     "Águilas F. C.",
+     null
+    ],
+    [
+     "Academia Blanco y Negro",
+     null
+    ]
+   ]
+  },
+  "15": {
+   "zone": "Centro",
+   "clubs": [
+    [
+     "Atletico Real Paz",
+     null
+    ],
+    [
+     "Bicentenario",
+     null
+    ],
+    [
+     "Unitrópico F. C.{{refn|grupo=n|Unitrópico F. C. había sido expulsado por una agresión a un arbitro del campo en el partido que jugaron ante Real Abogados. Sin embargo, mediante otra resolución, el club fue reintegrado al existir falencias en el informe arbitral.}}",
+     null
+    ],
+    [
+     "Alzate’s Premier",
+     null
+    ],
+    [
+     "Alianza Llanos",
+     111311
+    ],
+    [
+     "ACES Internacional",
+     null
+    ],
+    [
+     "Real Abogados",
+     null
+    ]
+   ]
+  },
+  "16": {
+   "zone": "Centro",
+   "clubs": [
+    [
+     "Talentos Neiva",
+     103334
+    ],
+    [
+     "Aston Huila",
+     111303
+    ],
+    [
+     "Alianza Tolima",
+     null
+    ],
+    [
+     "Club Garzagol",
+     null
+    ],
+    [
+     "Real Honda",
+     null
+    ],
+    [
+     "Deportivo Neiva",
+     null
+    ],
+    [
+     "Fiorentina F. C.",
+     108353
+    ],
+    [
+     "Pitalito F. C. - Ney Sport",
+     null
+    ],
+    [
+     "Sporting Caquetá",
+     null
+    ],
+    [
+     "Talento Real",
+     null
+    ],
+    [
+     "Villa de las Palmas",
+     102374
+    ]
+   ]
+  },
+  "17": {
+   "zone": "Caribe",
+   "clubs": [
+    [
+     "Caribe Sport",
+     102670
+    ],
+    [
+     "Vecinos F. C.",
+     null
+    ],
+    [
+     "Risaralda",
+     null
+    ],
+    [
+     "Real Sabanalarga",
+     108343
+    ],
+    [
+     "Uniautonóma F. C.",
+     null
+    ]
+   ]
+  },
+  "18": {
+   "zone": "Caribe",
+   "clubs": [
+    [
+     "Mengao Baranoa F. C.",
+     null
+    ],
+    [
+     "Deportivo Suan",
+     103676
+    ],
+    [
+     "Santa Lucía F. C.",
+     null
+    ],
+    [
+     "Central Campo de la Cruz",
+     null
+    ],
+    [
+     "Baranoa Sport",
+     null
+    ],
+    [
+     "Alianza Caribe F. C.",
+     103675
+    ]
+   ]
+  },
+  "19": {
+   "zone": "Caribe",
+   "clubs": [
+    [
+     "Juventud 2000",
+     null
+    ],
+    [
+     "Academia Cartagenera",
+     null
+    ],
+    [
+     "Fantasia Cartagena",
+     102383
+    ],
+    [
+     "Atletico Juan Martin",
+     102926
+    ],
+    [
+     "Guerrero M. V. F. C.",
+     null
+    ],
+    [
+     "Balón Pié Positivo",
+     111302
+    ]
+   ]
+  },
+  "20": {
+   "zone": "Caribe",
+   "clubs": [
+    [
+     "Equipo Azul",
+     102404
+    ],
+    [
+     "Nápoles Becerril",
+     null
+    ],
+    [
+     "Centella Vallenata",
+     null
+    ],
+    [
+     "Atletico Curumaní",
+     103678
+    ],
+    [
+     "Atlético FM",
+     103309
+    ],
+    [
+     "Real Bosconia",
+     103677
+    ],
+    [
+     "Codazzi F. C.",
+     null
+    ],
+    [
+     "Gremio Vallenato",
+     102438
+    ],
+    [
+     "Javier Araujo J10",
+     null
+    ]
+   ]
+  },
+  "21": {
+   "zone": "Caribe",
+   "clubs": [
+    [
+     "Deportivo JM",
+     102378
+    ],
+    [
+     "Oro Negro",
+     102907
+    ],
+    [
+     "Alianza Guajira",
+     null
+    ],
+    [
+     "Maicao Wayaakui",
+     null
+    ],
+    [
+     "Imagen Dental",
+     null
+    ],
+    [
+     "Flamengo F. C.",
+     null
+    ]
+   ]
+  },
+  "22": {
+   "zone": "Caribe",
+   "clubs": [
+    [
+     "Unión Magdalena \"B\"",
+     null
+    ],
+    [
+     "Healthy People Quilmes",
+     null
+    ],
+    [
+     "Deportivo Manzanares",
+     null
+    ],
+    [
+     "Deportivo Santa Marta",
+     103679
+    ],
+    [
+     "F. C. Bastidas",
+     102086
+    ],
+    [
+     "Juventus Santa Marta",
+     null
+    ],
+    [
+     "Alianza Cataquera",
+     null
+    ],
+    [
+     "Atlético Aracataca",
+     102927
+    ],
+    [
+     "Real Afro Sport{{refn|grupo=n|Real Afro Sport fue sancionado con la resta de los puntos obtenidos en los partidos ante Deportivo Santa Marta y Juventus Santa Marta por suplantación de identidad de dos de sus jugadores que presentaban inconsistencias en la inscripción, los clubes previamente mencionados ganan el partido por 3-0.}}",
+     null
+    ],
+    [
+     "Deportivo Quique",
+     102376
+    ]
+   ]
+  },
+  "23": {
+   "zone": "Caribe",
+   "clubs": [
+    [
+     "Once Sucre",
+     102279
+    ],
+    [
+     "Deportivo Buenavista",
+     null
+    ],
+    [
+     "Ciudadela El Cortijo",
+     111310
+    ],
+    [
+     "Sabaneros F. C.",
+     null
+    ],
+    [
+     "Flamengo F. C.",
+     null
+    ],
+    [
+     "C. D. Bahía Caribe",
+     null
+    ],
+    [
+     "Rey Pelé",
+     null
+    ],
+    [
+     "Nuevo Mocari",
+     null
+    ]
+   ]
+  },
+  "24": {
+   "zone": "Caribe",
+   "clubs": [
+    [
+     "Amigos de Corozal",
+     null
+    ],
+    [
+     "Sampués F. C.",
+     null
+    ],
+    [
+     "San Pedro F. C.",
+     null
+    ],
+    [
+     "Atlético Jireh",
+     102925
+    ],
+    [
+     "Athletic Club Bolívar",
+     null
+    ],
+    [
+     "Juventud Magangué",
+     null
+    ],
+    [
+     "Real Mompox",
+     102671
+    ]
+   ]
+  },
+  "25": {
+   "zone": "Santanderes",
+   "clubs": [
+    [
+     "Atlético Chapinero",
+     102085
+    ],
+    [
+     "C. D. F. Nacional",
+     null
+    ],
+    [
+     "Cúcuta F. C.",
+     null
+    ],
+    [
+     "Flamengo",
+     null
+    ],
+    [
+     "Internacional Patios",
+     null
+    ],
+    [
+     "La Provincia F. C.",
+     102444
+    ],
+    [
+     "Olimpicas Fútbol",
+     null
+    ],
+    [
+     "Pamplona F. C.",
+     null
+    ],
+    [
+     "Santander del Norte",
+     null
+    ],
+    [
+     "Ciamen",
+     102913
+    ]
+   ]
+  },
+  "26": {
+   "zone": "Santanderes",
+   "clubs": [
+    [
+     "Atlético Bucaramanga \"B\"",
+     null
+    ],
+    [
+     "Atlético San Felipe",
+     103681
+    ],
+    [
+     "Florida F. C.",
+     null
+    ],
+    [
+     "Atlético Santander",
+     null
+    ],
+    [
+     "Deportivo Ferry",
+     null
+    ],
+    [
+     "Training Fit Soccer",
+     null
+    ],
+    [
+     "Zarzal F. C.",
+     103328
+    ],
+    [
+     "Real Aguachica",
+     null
+    ]
+   ]
+  },
+  "27": {
+   "zone": "Santanderes",
+   "clubs": [
+    [
+     "Real Santander \"B\"",
+     null
+    ],
+    [
+     "C. D. Olympic",
+     102652
+    ],
+    [
+     "Petrus F. C.",
+     null
+    ],
+    [
+     "Los Delfines",
+     null
+    ],
+    [
+     "C. D. 54:2",
+     null
+    ],
+    [
+     "PSD Panteras",
+     null
+    ],
+    [
+     "Academia Aguachica",
+     null
+    ]
+   ]
+  }
+ },
+ "promedio": {
+  "Águilas Doradas": [
+   38,
+   56,
+   40,
+   72
+  ],
+  "Alianza Valledupar": [
+   38,
+   56,
+   40,
+   72
+  ],
+  "América de Cali": [
+   38,
+   56,
+   40,
+   72
+  ],
+  "Atlético Bucaramanga": [
+   38,
+   56,
+   40,
+   72
+  ],
+  "Atlético Nacional": [
+   38,
+   56,
+   40,
+   72
+  ],
+  "Boyacá Chicó": [
+   38,
+   56,
+   40,
+   72
+  ],
+  "Cúcuta Deportivo": [
+   38,
+   56,
+   40,
+   72
+  ],
+  "Deportes Tolima": [
+   38,
+   56,
+   40,
+   72
+  ],
+  "Deportivo Cali": [
+   38,
+   56,
+   40,
+   72
+  ],
+  "Deportivo Pasto": [
+   38,
+   56,
+   40,
+   72
+  ],
+  "Deportivo Pereira": [
+   38,
+   56,
+   40,
+   72
+  ],
+  "Fortaleza": [
+   38,
+   56,
+   40,
+   72
+  ],
+  "Independiente Medellín": [
+   38,
+   56,
+   40,
+   72
+  ],
+  "Internacional de Bogotá": [
+   38,
+   56,
+   40,
+   72
+  ],
+  "Jaguares": [
+   38,
+   56,
+   40,
+   72
+  ],
+  "Junior": [
+   38,
+   56,
+   40,
+   72
+  ],
+  "Llaneros": [
+   38,
+   56,
+   40,
+   72
+  ],
+  "Millonarios": [
+   38,
+   56,
+   40,
+   72
+  ],
+  "Once Caldas": [
+   38,
+   56,
+   40,
+   72
+  ],
+  "Santa Fe": [
+   38,
+   56,
+   40,
+   72
+  ]
+ },
+ "game_tid": {
+  "Águilas Doradas": 2653,
+  "Alianza Valledupar": 5207,
+  "América de Cali": 1257,
+  "Atlético Bucaramanga": 5208,
+  "Atlético Nacional": 2193,
+  "Boyacá Chicó": 2195,
+  "Cúcuta Deportivo": 2194,
+  "Deportes Tolima": 2361,
+  "Deportivo Cali": 2650,
+  "Deportivo Pasto": 2651,
+  "Deportivo Pereira": 5370,
+  "Fortaleza": 5371,
+  "Independiente Medellín": 2210,
+  "Internacional de Bogotá": 2654,
+  "Jaguares": 5210,
+  "Junior": 2285,
+  "Llaneros": 5373,
+  "Millonarios": 1258,
+  "Once Caldas": 2284,
+  "Santa Fe": 2657
+ }
+}

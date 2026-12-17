@@ -60,8 +60,8 @@ What this does
      way, 21.11.2026); with fl26caps
      the array holds up to 2400 clubs, so every club past the 750th (Liga MX, Honduras, Jamaica,
      the new leagues) is in no ranking at all. With a filter set, right after the copy loop
-     (0x140b10ac2) a stub walks the team array the same way, skips the first <world count>
-     clubs that pass, and adds the rest of the confederation with the game's own points
+     (0x140b10ac2) a stub walks the team array the same way, skips the clubs that are already in
+     the world ranking (09.12.: fl26rankbest keeps the best, not the first), and adds the rest of the confederation with the game's own points
      (0x1413225d0: the best 11 players). Then every entry's +4 becomes 0x10000 - points, so the
      sort orders the list by points, which is the world ranking's own order (0x1413222e0).
      The team array, its count, the world count and the empty id are read from the patched
@@ -195,15 +195,16 @@ local BTN_RETEXT = { [86] = { 0x2ac, 0x1a } }   -- the game's 86 in the copy: "U
 local PAGE_SIZE = 0x3000   -- 0x2000 until step 9 (the League Mode tree copy at +0x2000)
 local EXTRA = 0x1000
 local EXTRA_HEX = table.concat({
-  "833df9efffff000f84770100005356575541544155415641574883ec404d89fc488b05d90100004d8d2c04488b05d601",
-  "0000458b3404488b05d3010000418b2c04488b05d00100008b3031ff4531ff4439f70f83ed00000089f84869c0900600",
-  "00498d5405008b0239f00f84ce000000f782200400000000001c0f85be000000833d99010000000f841e0000000fb782",
-  "1b04000066c1c00825ff01000083f87b0f8498000000e9100000008a821c040000247f3c7b0f848300000041ffc74139",
-  "ef0f86770000000fb782180400003d000200000f8365000000488d0d20f0ffff0fb604013b0516efffff0f854e000000",
-  "488954243031c948b8d025324101000000ffd0488b5424308b0a894c2420c7442424000000006689442428668944242a",
-  "488d8b98000000488d54242048b8c015b14001000000ffd0ff05caeeffffffc7e90affffff488b8398000000488b8ba0",
-  "0000004839c80f83180000000fb7500af7da81c2000001008950044883c010e9dfffffff4883c440415f415e415d415c",
-  "5d5f5e5b488b93a0000000ff2500000000c90ab14001000000",
+  "833df9efffff000f849e0100005356575541544155415641574883ec404d89fc488b05d90100004d8d2c04488b05d601",
+  "0000458b3404488b05d3010000418b2c04488b05d00100008b3031ff4531ff4439f70f831401000089f84869c0900600",
+  "00498d5405008b0239f00f84f5000000f782200400000000001c0f85e5000000833d99010000000f841e0000000fb782",
+  "1b04000066c1c00825ff01000083f87b0f84bf000000e9100000008a821c040000247f3c7b0f84aa0000008b02488b0d",
+  "4c0100004d8d840c20d1ffff31c939e90f83180000004989c949c1e104433b04080f847e000000ffc1e9e0ffffff0fb7",
+  "82180400003d000200000f8365000000488d0df9efffff0fb604013b05efeeffff0f854e000000488954243031c948b8",
+  "d025324101000000ffd0488b5424308b0a894c2420c7442424000000006689442428668944242a488d8b98000000488d",
+  "54242048b8c015b14001000000ffd0ff05a3eeffffffc7e9e3feffff488b8398000000488b8ba00000004839c80f8318",
+  "0000000fb7500af7da81c2000001008950044883c010e9dfffffff4883c440415f415e415d415c5d5f5e5b488b93a000",
+  "0000ff2500000000c90ab14001000000",
 })
 local ADDED = 0x008   -- dword: clubs the stub added, last time a filtered list was filled
 -- page+1200 team array offset, +1208 team count offset, +1210 world count offset, +1218 &empty id
@@ -396,9 +397,8 @@ local function read_confed(ctx)
   local path = ctx.sider_dir:gsub("[/" .. sep .. "]+$", "") .. sep .. "modules" .. sep .. "fl26world.txt"
   local f = io.open(path, "r")
   if not f then return nil, "no fl26world.txt" end
-  local map, n, cwc = {}, 0, false
+  local map, n = {}, 0
   for line in f:lines() do
-    if line:match("^%s*cwc32%s") then cwc = true end
     local cf = line:match("^%s*confed%s+([%d:,]+)")
     if cf then
       for c, k in cf:gmatch("(%d+):(%d+)") do
@@ -408,8 +408,6 @@ local function read_confed(ctx)
     end
   end
   f:close()
-  -- the rankings belong to the Club World Cup of 32: only in a world built with it
-  if not cwc then return nil, "the world file has no cwc32 line (Club World Cup of 32 off)" end
   if n == 0 then return nil, "fl26world.txt has no confed line" end
   return map, n
 end
@@ -464,7 +462,7 @@ function m.init(ctx)
   local d_sent = 0x141324d7a + 6 + disp[4]   -- rip-relative: the address of the empty id
   -- the slot test as it is now: the game's 7 bits, or a jmp to fl26slot7's 9-bit stub
   -- (fl26slot7 loads before this module)
-  local slot9
+  local slot9, wide
   local got = memory.read(SLOT.site, #SLOT.old / 2)
   if got == unhex(SLOT.old) then
     slot9 = 0
@@ -474,6 +472,7 @@ function m.init(ctx)
     if v >= 0x80000000 then v = v - 0x100000000 end
     local stub = memory.read(SLOT.site + 5 + v, #SLOT.stub9 / 2)
     if stub == unhex(SLOT.stub9) then slot9 = 1 end
+    if stub == unhex((SLOT.stub9:gsub("25ff010000", "25ff1f0000"))) then slot9, wide = 1, true end
   end
   if not slot9 then
     log(string.format("fl26contrank: %x is %s, expected %s or a jmp to fl26slot7's stub (world ranking: slot test) -- nothing written",
@@ -516,7 +515,7 @@ function m.init(ctx)
   local fnat = unhex(F_NAT_HEX)
   ffi.copy(page + F_NAT, fnat, #fnat)
   for at, h in pairs(NEW_CODE) do local b = unhex(h); ffi.copy(page + at, b, #b) end
-  local extra = unhex(EXTRA_HEX)
+  local extra = unhex(wide and (EXTRA_HEX:gsub("25ff01000083f87b", "25ff1f000083f87b")) or EXTRA_HEX)
   ffi.copy(page + EXTRA, extra, #extra)
   local title = unhex(TITLE_HEX)
   ffi.copy(page + TITLE, title, #title)
@@ -590,7 +589,7 @@ function m.init(ctx)
   log(string.format("fl26contrank: stubs at 0x%x; %d countries (UEFA %d, CONMEBOL %d, CONCACAF %d, AFC %d, CAF %d, OFC %d); "
                     .. "ML Data page 60 61 30 90 88 89 + Ranking (91): 86 87 92 96 94 97 -> EU/SA/NA/AS/AF/OC (%s, %s, ...); titles 'Ranking <confed>'; League Mode Data + Ranking (vtable 0x14271bc90 -> 0x%x); National resets filter; clubs past the world ranking added (teams +0x%x, count +0x%x, world count +0x%x, empty id at 0x%x, slot %d bits)", cave, n,
                     per[2] or 0, per[4] or 0, per[6] or 0, per[3] or 0, per[5] or 0, per[7] or 0, UNITS[1].path, UNITS[2].path, cave + LG_WRAP,
-                    disp[1], disp[2], disp[3], d_sent, slot9 == 1 and 9 or 7))
+                    disp[1], disp[2], disp[3], d_sent, wide and 13 or slot9 == 1 and 9 or 7))
   m.cave = cave
   m.bl_menu(cave)
 end

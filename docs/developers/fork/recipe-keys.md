@@ -46,6 +46,7 @@ Rules that hold for every key:
 | `ccup_names`, `ccup_logos` | {"6": ..., "7": ..., "0": ...} | names and pictures of the continental cups the world builds | `ccup ... name=` |
 | `confederation_logos` | object keyed by `UEFA`, `CONMEBOL`, `CONCACAF`, `AFC`, `CAF`, or `OFC` | default pictures for FL27 Select Team confederation rows | `confgroups ... emblems=`, pictures |
 | `continental_emblems` | object keyed by `game:<cid>`, `generated:<number>`, `uecl`, or `conf:<name>`, each with optional `dark` and `light` pictures | background variants of the corresponding default emblem. In grouped FL27 Select Team, a missing confederation variant uses the default. Imported built images can be reused when source paths are missing | pictures |
+| `country_rules` | list of names, `["argentina"]` | a country's own rules run inside Build on the tables and the world file just written (`tools/argentina`, [argentina.md](argentina.md)); a league package with those leagues carries it | `lphase`, `lpname`, `sline`, `jline`, `confsub`, `confsubnames`, tables, emblems |
 | `caf_super_cup`, `caf_super_cup_logo` | bool (default true), picture | the CAF Super Cup when both CAF cups exist | `ccup` |
 | `editable_kits` | bool | new clubs get plain kits of their own that Edit mode can paint, not lent licensed ones (#112) | tables |
 | `country_order` | `"az"` or a list of country names | League order in Select Team / Kick Off / Edit | `order`, `kickorder` |

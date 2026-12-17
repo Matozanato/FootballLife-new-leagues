@@ -169,6 +169,8 @@ base = (sys.argv[1] if len(sys.argv) > 1 else None) or os.environ.get("FL26_PESD
 if os.path.exists(os.path.join(base, "Country.bin")) and os.path.exists(os.path.join(base, "CompetitionRegulation.bin")):
     confed = LB.confederations(base)
     fids = dict(LB.country_ids(base))
+    if "New Zealand" not in fids and "New Zealand (166)" in fids:
+        fids["New Zealand"] = fids["New Zealand (166)"]
     want = {"Australia": 3, "Israel": 2, "Kazakhstan": 2, "Mexico": 6, "New Zealand": 7}
     for nm, code in want.items():
         ok("Country.bin: %s %d" % (nm, code), confed.get(fids.get(nm)) == code)

@@ -7,7 +7,7 @@ and then were never played properly and kept no stats).
 
 Checked without the game: the plan, the tables Build writes (a copy of the base tables in a
 temporary folder), the world file's dates and gsuper lines, and that the season modules read
-the gsuper line. Base tables: D:/dev/fl26-modding-research/out/base-pesdb
+the gsuper line. Without a folder: $FL26_PESDB or out/base-pesdb (fl26world.base_dir)
 """
 import os, re, shutil, sys, tempfile
 
@@ -198,4 +198,4 @@ def run_scups(swiss, leagues):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "D:/dev/fl26-modding-research/out/base-pesdb")
+    main(B.base_dir(sys.argv[1] if len(sys.argv) > 1 else None))

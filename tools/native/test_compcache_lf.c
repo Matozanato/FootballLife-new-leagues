@@ -783,6 +783,9 @@ static void rask(uint8_t* blk, uint16_t id, const char* what)
     regs_fill(&base);
     base.rcx = i; base.r9 = (uint64_t)(uintptr_t)vec; base.rsi = (uint64_t)(uintptr_t)blk;
     gs = base; memcpy(VA(IMG + CB_SITE), cb_orig, 9); cave_run(&gs, VA(IMG + CB_SITE));
+    /* the game walks rows 0, 1, ... of one call over an array that does not change meanwhile:
+       row 0 of the same call comes first (it builds the bitmap of that call) */
+    { regs_t pr = base; pr.rcx = 0; memcpy(VA(IMG + CB_SITE), cb_ours, 9); cave_run(&pr, VA(IMG + CB_SITE)); }
     os = base; memcpy(VA(IMG + CB_SITE), cb_ours, 9); cave_run(&os, VA(IMG + CB_SITE));
     int found = gs.which == 1;
     CHECK(gs.which == os.which && (!found || (gs.rbx == os.rbx && gs.o11 == os.o11)) && os.o9 == gs.o9 && os.rsp == os.rsp_in,

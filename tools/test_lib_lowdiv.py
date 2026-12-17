@@ -39,12 +39,12 @@ src = open(SRC, encoding="utf-8").read()
 tiers = re.search(r"int fl26_swiss_tiers\([^)]*\)\s*\{.*?\n}\n", src, re.S)
 ok(bool(tiers) and "> 1" in tiers.group(0) and "g_lowreg[g_nlow++]" in tiers.group(0),
    "fl26_swiss_tiers keeps the leagues below a top division")
-low = re.search(r"static unsigned lower_clubs\([^)]*\)\s*\{.*?\n}\n", src, re.S)
+low = re.search(r"static void lower_clubs\([^)]*\)\s*\{.*?\n}\n", src, re.S)
 ok(bool(low) and "get_rec(g_lowreg[i])" in low.group(0) and "rec_clubs(r)[j]" in low.group(0),
    "lower_clubs gathers the clubs of those leagues once per search")
 fb = re.search(r"static uint32_t conmebol_fallback\([^;{]*\)\s*\{.*?\n}\n", src, re.S)
 body = fb.group(0) if fb else ""
-ok("lower_clubs(low," in body and "has_club(low, nlow, c) ? 2" in body and "best[0] ? best[0] : best[1] ? best[1] : best[2]" in body,
+ok("lower_clubs(&low)" in body and "clubset_has(&low, c) ? 2" in body and "best[0] ? best[0] : best[1] ? best[1] : best[2]" in body,
    "conmebol_fallback: pool, then others, a lower division last")
 ok("national_team(blk, c)" in body and "lib_reserved(c)" in body, "conmebol_fallback keeps its other rules")
 
@@ -95,7 +95,8 @@ else:
     ok(all(tier.get(i) == 1 for i in conmebol_top), "%d top leagues of CONMEBOL: tier 1" % len(conmebol_top))
     ok(all(tier[L["id"]] == L["tier"] for L in W if "tier" in L), "every league line keeps its own tier")
     lowv = [i for i, t in tier.items() if t > 1]
-    ok(len(lowv) <= 512, "%d leagues below a top division fit MAX_LOW_REGS (512)" % len(lowv))
+    cap = int(re.search(r"#define MAX_LOW_REGS\s+(\d+)", src).group(1))
+    ok(len(lowv) <= cap, "%d leagues below a top division fit MAX_LOW_REGS (%d)" % (len(lowv), cap))
 
 seen = 0
 for p in sorted(glob.glob(r"E:\FL\FL27\dumps\*.dmp")):

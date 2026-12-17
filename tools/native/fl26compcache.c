@@ -305,6 +305,7 @@ static int lot_install(uint64_t exe_base, unsigned char* stub)
 typedef uint8_t* (*reg_fn_t)(uint8_t*, uint64_t);
 static reg_fn_t g_reg_game;             /* the game's 0x1414bb000, past our jump */
 static uint16_t g_rix[65536];           /* id -> index + 1; 0 not known */
+static uint8_t* volatile g_rcache[65536];  /* id -> the record the game's own walk gave, checked on use */
 static uint8_t* volatile g_rix_base;
 static volatile LONG g_rix_count = -1, g_rix_ok, g_rix_lock;
 static volatile LONG64 g_reg_calls, g_reg_hits, g_kind_calls, g_kind_hits, g_rix_resets;
@@ -316,6 +317,7 @@ static void rix_look(uint8_t* base, uint8_t* regs, uint32_t count)
   if (InterlockedCompareExchange(&g_rix_lock, 1, 0) != 0) return;     /* another thread is at it */
   InterlockedExchange(&g_rix_ok, 0);
   memset(g_rix, 0, sizeof g_rix);
+  memset((void*)g_rcache, 0, sizeof g_rcache);
   int ok = 1;
   int32_t last = -1;
   for (uint32_t i = 0; i < count; i++) {
@@ -331,24 +333,41 @@ static void rix_look(uint8_t* base, uint8_t* regs, uint32_t count)
 }
 
 /* the record of the index kept for id, when it may be used; else 0 */
+static inline int rcache_ok(uint8_t* regs, uint32_t count, uint32_t limit, uint16_t id, uint8_t* r)
+{
+  if (!r) return 0;
+  uintptr_t rp = (uintptr_t)r, rb = (uintptr_t)regs;
+  if (rp < rb || rp >= rb + (uint64_t)count * REC || (rp - rb) % REC) return 0;
+  if ((uint64_t)(rp - rb) / REC >= limit) return 0;
+  return *(uint16_t*)r == id;
+}
+
 static inline uint8_t* rix_hit(uint8_t* base, uint8_t* regs, uint32_t count, uint32_t limit, uint16_t id)
 {
   if (g_rix_base != base || (uint32_t)g_rix_count != count) { rix_look(base, regs, count); return 0; }
-  if (!g_rix_ok || g_rix_lock) return 0;
-  uint32_t k = g_rix[id];
-  if (!k || k > count || k > limit) return 0;
-  uint8_t* r = regs + (uint64_t)(k - 1) * REC;
-  if (*(uint16_t*)r != id) return 0;
-  if (k > 1 && *(uint16_t*)(r - REC) >= id) return 0;            /* its neighbours still in order */
-  if (k < count && *(uint16_t*)(r + REC) <= id) return 0;
-  return r;
+  if (g_rix_ok && !g_rix_lock) {
+    uint32_t k = g_rix[id];
+    if (k && k <= count && k <= limit) {
+      uint8_t* r = regs + (uint64_t)(k - 1) * REC;
+      if (*(uint16_t*)r == id &&
+          !(k > 1 && *(uint16_t*)(r - REC) >= id) &&
+          !(k < count && *(uint16_t*)(r + REC) <= id)) return r;
+    }
+  }
+  uint8_t* c = g_rcache[id];
+  if (rcache_ok(regs, count, limit, id, c)) return c;
+  return 0;
 }
 
 static inline void rix_keep(uint8_t* base, uint8_t* regs, uint32_t count, uint16_t id, uint8_t* r)
 {
+  if (!r) return;
+  uintptr_t rp = (uintptr_t)r, rb = (uintptr_t)regs;
+  if (rp < rb || rp >= rb + (uint64_t)count * REC || (rp - rb) % REC) return;
+  if (*(uint16_t*)r != id) return;
+  g_rcache[id] = r;
   if (!g_rix_ok || g_rix_lock || g_rix_base != base || (uint32_t)g_rix_count != count) return;
-  if (r < regs || r >= regs + (uint64_t)count * REC || (uint64_t)(r - regs) % REC) return;
-  if (*(uint16_t*)r == id) g_rix[id] = (uint16_t)((uint64_t)(r - regs) / REC + 1);
+  g_rix[id] = (uint16_t)((uint64_t)(r - regs) / REC + 1);
 }
 
 static volatile LONG64 g_reg_said;
@@ -759,13 +778,14 @@ static int jmp_abs(unsigned char* s, int n, uint64_t to)
 #define OPT_ML_CREATE_DUP_HASH   0x10u
 #define OPT_REG_O1               0x20u
 #define OPT_OVR_CACHE            0x40u
-#define OPT_ALL                  0x7fu
+#define OPT_REGION_SLOT_CACHE    0x80u
+#define OPT_ALL                  0xffu
 static uint32_t g_opts = OPT_ALL;
 static const struct { uint32_t bit; const char* name; } OPT_NAMES[] = {
   { OPT_DB_NOSLEEP, "OPT_DB_NOSLEEP" }, { OPT_TACTICS_BSEARCH, "OPT_TACTICS_BSEARCH" },
   { OPT_PLAYER_LOOP_PREINDEX, "OPT_PLAYER_LOOP_PREINDEX" }, { OPT_ML_CREATE_HASH, "OPT_ML_CREATE_HASH" },
   { OPT_ML_CREATE_DUP_HASH, "OPT_ML_CREATE_DUP_HASH" }, { OPT_REG_O1, "OPT_REG_O1" },
-  { OPT_OVR_CACHE, "OPT_OVR_CACHE" },
+  { OPT_OVR_CACHE, "OPT_OVR_CACHE" }, { OPT_REGION_SLOT_CACHE, "OPT_REGION_SLOT_CACHE" },
 };
 
 __declspec(dllexport) void fl26_compcache_opts(uint32_t on);
@@ -1430,8 +1450,36 @@ static uint64_t has_reg_of(uint64_t idq)
   uint8_t* base = *(uint8_t**)((uint8_t*)((void* (*)(void))(uintptr_t)(g_base + LOT_MGR))() + 0x48);
   return reg_in(base, idq, g_hr_regs, g_hr_count);
 }
-static uint64_t cb_in(uint8_t* base, uint64_t idq)
+/* 0x1414cb660 asks the walk once for every phase row (2606 in the fused world), and an id that is
+   not among the regulations -- the group replicas' rows -- walked all COUNT records each time.  The
+   array cannot change inside one call (the loop only reads it and fills its own vector), so at row 0
+   the ids present are put in a bitmap and the other rows of that call read it (09.12.2026). */
+static uint8_t g_cbm[8192];
+static uint8_t* g_cbm_base;
+static uint32_t g_cbm_count;
+static DWORD g_cbm_tid;
+static volatile LONG g_cbm_lock;
+static volatile LONG64 g_cbm_builds, g_cbm_hits;
+static uint64_t cb_in(uint8_t* base, uint64_t idq, uint64_t row)
 {
+  uint16_t id = (uint16_t)idq;
+  uint8_t* regs = base + g_cb_regs;
+  uint32_t count = *(uint32_t*)(base + g_cb_count);
+  DWORD tid = GetCurrentThreadId();
+  if (row == 0 && InterlockedCompareExchange(&g_cbm_lock, 1, 0) == 0) {
+    memset(g_cbm, 0, sizeof g_cbm);
+    for (uint32_t i = 0; i < count; i++) {
+      uint16_t v = *(uint16_t*)(regs + (uint64_t)i * REC);
+      g_cbm[v >> 3] |= (uint8_t)(1u << (v & 7));
+    }
+    g_cbm_base = base; g_cbm_count = count; g_cbm_tid = tid;
+    InterlockedIncrement64(&g_cbm_builds);
+    InterlockedExchange(&g_cbm_lock, 0);
+  }
+  if (row != 0 && !g_cbm_lock && g_cbm_tid == tid && g_cbm_base == base && g_cbm_count == count) {
+    InterlockedIncrement64(&g_cbm_hits);
+    return (g_cbm[id >> 3] >> (id & 7)) & 1;
+  }
   return reg_in(base, idq, g_cb_regs, g_cb_count);
 }
 static uint64_t ca_in(uint8_t* base, uint64_t idq)
@@ -1461,6 +1509,7 @@ static int ro1_install(uint64_t exe_base, int* done)
       0x4e, 0x8d, 0x1c, 0x0b,                       /* lea r11, [rbx + r9] */
       0x41, 0x51, 0x41, 0x53,                       /* push r9 ; push r11 */
       0x48, 0x83, 0xec, 0x20,                       /* sub rsp, 0x20 */
+      0x49, 0x89, 0xc8,                             /* mov r8, rcx   (the row) */
       0x48, 0x89, 0xf1,                             /* mov rcx, rsi  (the base) */
       0x41, 0x0f, 0xb7, 0x13,                       /* movzx edx, word [r11] */
       0x48, 0xb8 };                                 /* mov rax, imm64 */
@@ -1511,6 +1560,136 @@ static int ro1_install(uint64_t exe_base, int* done)
     *done |= 4;
   } else bad = 1;
   return bad ? 2 : 0;
+}
+
+/* OPT_REGION_SLOT_CACHE (FL27, 09.12.2026).  On the loading screen the loop at 0x1414f7530 asks
+ * 0x1414cb030(int* key) once for every entry of its list, with a key of one byte: "the slot of the
+ * first competition whose regulation has this key at +0x80", 0x7b when none.  Each call copies the
+ * whole phase table (0x1414fdde0, 2606 rows of 0x108 in the fused world) and walks it against the
+ * regulations: in fl26watch.log (09.12.) about 40 s of the load, all inside it.  The answer depends
+ * only on the phase rows' id and slot (+0, +4) and the regulations' id and +0x80, so it is kept per
+ * key.  A signature of exactly those fields is taken again on another thread or after 1 ms, and the
+ * kept answers go when it changes; every 64th answer from the cache is asked of the game as well,
+ * and one difference turns the cache off for good. */
+#define RS_FN      0x14cb030
+#define RS_N       0x2a1
+#define RS_FNV     0x1f918d830eb4ff45ULL       /* bytes 0xc0..0xc9 left out: fl26slots250 puts a jump there */
+#define RS_GUARD   0xc0
+#define RS_PHASES  0x14fde07            /* lea r14, [rip + phase table] : 4c 8d 35 rel32 */
+#define RS_PCOUNT  0x14fde1b            /* mov r12d, count               : 41 bc imm32 */
+typedef int32_t (*rs_fn_t)(int32_t*);
+static rs_fn_t g_rs_game;
+static uint64_t g_rs_sig;
+static int64_t g_rs_at, g_rs_tick;
+static DWORD g_rs_tid;
+static int32_t g_rs_val[65536];
+static uint8_t g_rs_has[65536];
+static volatile LONG g_rs_lock, g_rs_off;
+static volatile LONG64 g_rs_calls, g_rs_hits, g_rs_checks, g_rs_flush, g_rs_said;
+
+static uint64_t rs_sig(void)
+{
+  uint64_t h = 0xcbf29ce484222325ULL;
+#define RS_MIX(v) do { h ^= (uint64_t)(v); h *= 0x100000001b3ULL; } while (0)
+  const uint8_t* lea = (const uint8_t*)(uintptr_t)(g_base + RS_PHASES);
+  const uint8_t* rows = lea + 7 + *(const int32_t*)(lea + 3);
+  uint32_t pn = *(const uint32_t*)(uintptr_t)(g_base + RS_PCOUNT + 2);
+  RS_MIX((uintptr_t)rows); RS_MIX(pn);
+  for (uint32_t i = 0; i < pn; i++) {
+    const uint8_t* r = rows + (uint64_t)i * 0x108;
+    RS_MIX(*(const uint16_t*)r); RS_MIX(*(const uint32_t*)(r + 4));
+  }
+  uint8_t* base = *(uint8_t**)((uint8_t*)((void* (*)(void))(uintptr_t)(g_base + LOT_MGR))() + 0x48);
+  int32_t dregs = g_cb_regs ? g_cb_regs : *(int32_t*)(uintptr_t)(g_base + CB_REGS + 5);
+  int32_t dcount = g_cb_count ? g_cb_count : *(int32_t*)(uintptr_t)(g_base + CB_COUNT + 3);
+  const uint8_t* regs = base + dregs;
+  uint32_t count = *(const uint32_t*)(base + dcount);
+  RS_MIX((uintptr_t)regs); RS_MIX(count);
+  for (uint32_t i = 0; i < count; i++) {
+    const uint8_t* r = regs + (uint64_t)i * REC;
+    RS_MIX(*(const uint16_t*)r); RS_MIX(*(const uint32_t*)(r + 0x80));
+  }
+#undef RS_MIX
+  return h;
+}
+
+static void rs_stats(void)
+{
+  LONG64 n = g_rs_calls, said = g_rs_said;
+  if (n < said + (said < 10000 ? 1000 : 200000)) return;
+  if (InterlockedCompareExchange64(&g_rs_said, n, said) != said) return;
+  char b[200];
+  snprintf(b, sizeof b, "region slot: %lld questions, %lld from the cache, %lld checked against the game, the tables changed %lld times%s",
+           (long long)g_rs_calls, (long long)g_rs_hits, (long long)g_rs_checks, (long long)g_rs_flush, g_rs_off ? " -- CACHE OFF (a difference)" : "");
+  filelog(b);
+}
+
+static int32_t rs_cached(int32_t* key)
+{
+  InterlockedIncrement64(&g_rs_calls);
+  uint32_t k = (uint32_t)*key;
+  if (k > 65535 || g_rs_off || InterlockedCompareExchange(&g_rs_lock, 1, 0) != 0) return g_rs_game(key);
+  LARGE_INTEGER now;
+  QueryPerformanceCounter(&now);
+  DWORD tid = GetCurrentThreadId();
+  if (tid != g_rs_tid || now.QuadPart - g_rs_at >= g_rs_tick) {
+    uint64_t s = rs_sig();
+    if (s != g_rs_sig || tid != g_rs_tid) { memset(g_rs_has, 0, sizeof g_rs_has); g_rs_sig = s; g_rs_tid = tid; InterlockedIncrement64(&g_rs_flush); }
+    g_rs_at = now.QuadPart;
+  }
+  int has = g_rs_has[k];
+  int32_t v = g_rs_val[k];
+  InterlockedExchange(&g_rs_lock, 0);
+  if (has) {
+    LONG64 hits = InterlockedIncrement64(&g_rs_hits);
+    if (!(hits & 63)) {
+      InterlockedIncrement64(&g_rs_checks);
+      int32_t w = g_rs_game(key);
+      if (w != v) {
+        InterlockedExchange(&g_rs_off, 1);
+        char b[160];
+        snprintf(b, sizeof b, "region slot: key %u kept %d, the game says %d -- the cache is off from now on", k, v, w);
+        filelog(b);
+        return w;
+      }
+    }
+    rs_stats();
+    return v;
+  }
+  v = g_rs_game(key);
+  if (InterlockedCompareExchange(&g_rs_lock, 1, 0) == 0) {
+    if (g_rs_tid == tid) { g_rs_val[k] = v; g_rs_has[k] = 1; }
+    InterlockedExchange(&g_rs_lock, 0);
+  }
+  rs_stats();
+  return v;
+}
+
+/* 0 done, 2 not the code expected, 3 no page, 4 VirtualProtect */
+static int rs_install(uint64_t exe_base)
+{
+  static const unsigned char E[8] = { 0x48, 0x8b, 0xc4, 0x55, 0x41, 0x56, 0x41, 0x57 };
+  static const unsigned char P[3] = { 0x4c, 0x8d, 0x35 }, C[2] = { 0x41, 0xbc };
+  static const unsigned char G0[10] = { 0x41, 0x83, 0xf8, 0x7b, 0x0f, 0x8d, 0x3e, 0x01, 0x00, 0x00 };
+  static const uint32_t M[3] = { RS_GUARD, RS_GUARD + 4, RS_GUARD + 6 };
+  const unsigned char* g = (const unsigned char*)(uintptr_t)(exe_base + RS_FN + RS_GUARD);
+  if (memcmp(g, G0, 10) && (g[0] != 0xe9 || memcmp(g + 5, "\x90\x90\x90\x90\x90", 5)))
+    return 2;
+  if (masked_fnv(exe_base + RS_FN, RS_N, M, 3) != RS_FNV ||
+      memcmp((void*)(uintptr_t)(exe_base + RS_PHASES), P, 3) || memcmp((void*)(uintptr_t)(exe_base + RS_PCOUNT), C, 2))
+    return 2;
+  LARGE_INTEGER f;
+  QueryPerformanceFrequency(&f);
+  g_rs_tick = f.QuadPart / 1000;
+  unsigned char* s = lf_code(exe_base, 48);
+  if (!s || !in_reach(exe_base + RS_FN + 5, s + 32)) return 3;
+  memcpy(s, E, sizeof E);
+  jmp_abs(s, sizeof E, exe_base + RS_FN + sizeof E);
+  jmp_abs(s + 32, 0, (uint64_t)(uintptr_t)rs_cached);
+  FlushInstructionCache(GetCurrentProcess(), s, 48);
+  g_rs_game = (rs_fn_t)(uintptr_t)s;
+  if (!put_jmp5(exe_base + RS_FN, s + 32, 3)) return 4;
+  return 0;
 }
 
 /* OVR_CACHE (LoadingFix's OPT_OVR_CACHE): 0x1414e2120 (player, u32* position, int form) -> the
@@ -1650,6 +1829,11 @@ static void lf_install(uint64_t exe_base)
     for (int k = 0; k < 3; k++)
       if (done & (1 << k)) logf("fl26compcache: OPT_REG_O1: %s asks the regulation index first (LoadingFix)", WHAT[k]);
       else logf("fl26compcache: OPT_REG_O1: %s left as the game has it (%s)", WHAT[k], lf_why(r == 0 ? 2 : r));
+  }
+  if (g_opts & OPT_REGION_SLOT_CACHE) {
+    int r = rs_install(exe_base);
+    if (r == 0) logf("fl26compcache: OPT_REGION_SLOT_CACHE: 0x1414cb030 keeps the slot of each region key while the tables stay the same");
+    else logf("fl26compcache: OPT_REGION_SLOT_CACHE left as the game has it (%s)", lf_why(r));
   }
   if (g_opts & OPT_OVR_CACHE) {
     int r = ovr_install(exe_base);
