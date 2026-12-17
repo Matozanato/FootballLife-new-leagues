@@ -792,6 +792,56 @@ int main(void)
     CHECK(exch_fix(1) == 0 && a[2] == 0xff, "asked again: ok, nothing more");
     fl26_confgroups_log(lg, sizeof lg);
     CHECK(strstr(lg, "ok (already written)") != 0, "its line '%s'", lg);
+    }
+  {                                                  /* lab 05/12/2026: hidden leagues (confsub <slot>:255) */
+    /* Argentina (CONMEBOL, country 50): 610 a league of its own, 600 and 601 in the folder "Torneo Federal A" (3),
+       627 and 628 hidden (the Federal A's phases); 627 holds a club of 601 too (the phases from August) */
+    fl26_confgroups_slot(610, 1); fl26_confgroups_slot(600, 1); fl26_confgroups_slot(601, 1);
+    fl26_confgroups_slot(627, 1); fl26_confgroups_slot(628, 1);
+    fl26_confgroups_country(610, 50); fl26_confgroups_country(600, 50); fl26_confgroups_country(601, 50);
+    fl26_confgroups_country(627, 50); fl26_confgroups_country(628, 50);
+    fl26_confgroups_cname(50, "Argentina");
+    fl26_confgroups_fold(600, 3); fl26_confgroups_fold(601, 3); fl26_confgroups_fold(627, 255); fl26_confgroups_fold(628, 255);
+    fl26_confgroups_fname(3, 0, 0, "Torneo Federal A");
+    fl26_confgroups_fname(255, 0, 0, "Hidden");      /* 255 is no folder: refused */
+    fl26_confgroups_fname(4, 255, 0, "Under hidden");
+    CHECK(!g_fname[255][0] && !g_fname[4][0], "folder 255 and a folder under it: refused");
+    memset(obj, 0, sizeof obj);
+    const uint32_t S3[] = { 7, 610, 600, 627, 601, 628 };
+    put_rows(t, S3, 6);
+    *(uint32_t*)(*(char**)(((rvec*)(t + 0x100))->b + 3 * ROW + 8)) = 601 * 100 + 1;   /* 627's first club: 601's */
+    ts_init(t, 0);
+    tstate* s = ts_find(t);
+    CHECK(s && shown(t) == 2 && !strcmp(name_at(t, 0), "+ UEFA (1)") && !strcmp(name_at(t, 1), "+ CONMEBOL (3)"),
+          "hidden leagues not counted: '%s' '%s'", name_at(t, 0), name_at(t, 1));
+    ts_cursor(t, 1, 0); ts_decide(t, 0);             /* CONMEBOL */
+    CHECK(shown(t) == 2 && !strcmp(name_at(t, 1), "+ Argentina (3)"), "Argentina counts 3: '%s'", name_at(t, 1));
+    ts_cursor(t, 1, 0); ts_decide(t, 0);             /* Argentina */
+    int hid = 0;
+    for (uint64_t i = 0; i < shown(t); i++) hid += slot_at(t, i) == 627 || slot_at(t, i) == 628;
+    CHECK(shown(t) == 3 && !strcmp(name_at(t, 0), "- Argentina") && slot_at(t, 1) == 610
+          && !strcmp(name_at(t, 2), "+ Torneo Federal A (2)") && !hid,
+          "Argentina: '%s' %u '%s', hidden shown %d", name_at(t, 0), slot_at(t, 1), name_at(t, 2), hid);
+    ts_cursor(t, 2, 0); ts_decide(t, 0);             /* the folder */
+    hid = 0;
+    for (uint64_t i = 0; i < shown(t); i++) hid += slot_at(t, i) == 627 || slot_at(t, i) == 628;
+    CHECK(shown(t) == 3 && !strcmp(name_at(t, 0), "- Torneo Federal A") && slot_at(t, 1) == 600 && slot_at(t, 2) == 601
+          && !hid, "the folder: its two zones only (%llu rows, hidden shown %d)", (unsigned long long)shown(t), hid);
+    ts_cancel(t, 0); ts_cancel(t, 0); ts_cancel(t, 0);   /* back to the top */
+    CHECK(s->open == -1 && shown(t) == 2, "back on top");
+    ts_pick(t, 601 * 100 + 1);                       /* a club of 601, in hidden 627 too (listed first): its zone */
+    CHECK(s->fold == 3 && slot_at(t, ts_cur(t)) == 601, "team pick: the visible zone (fold %d, cursor slot %u)",
+          s->fold, slot_at(t, ts_cur(t)));
+    ts_pick(t, 628 * 100 + 1);                       /* a placeholder of hidden 628 only: no hidden row shown */
+    hid = 0;
+    for (uint64_t i = 0; i < shown(t); i++) hid += slot_at(t, i) == 627 || slot_at(t, i) == 628;
+    CHECK(!hid && s->fold != 255, "a hidden league's club: still nothing hidden shown (fold %d)", s->fold);
+    ts_jump(t, 627);                                 /* the game's cursor on a hidden slot */
+    hid = 0;
+    for (uint64_t i = 0; i < shown(t); i++) hid += slot_at(t, i) == 627 || slot_at(t, i) == 628;
+    CHECK(!hid && s->fold != 255, "slot jump to a hidden league: nothing hidden shown (fold %d)", s->fold);
+    ts_dtor(t, 0);
+    s_free((rvec*)(t + 0x100));
   }
 
   printf("test_confgroups: %d checks, %d failed\n", checks, fails);
