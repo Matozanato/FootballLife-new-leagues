@@ -13,7 +13,7 @@ Argentina's cups on Mod Studio 0.4.0 (lab, 23/11/2026; GUIA-ARGENTINA-FL27.md 3.
   ascenso's weakest; the four strongest of the ascenso meet each other [adaptacao: the real draw goes by zones].
   From 2027 (prueba 5, the user) those are only the pots: the round is DRAWN every year from the career's seed (fl26swiss
   tcdraw): the seeds within their bands, the ascenso's rivals and its two ties by lot, the clasicos in opposite halves.
-  2026: the real draw (CA_2026). Days: the round of 64 from 28/01 and the final on 02/12 (2026); the rounds between [a confirmar], on Wednesdays off
+  the first season: the real draw (CA_START). Days: the round of 64 from 28/01 and the final on 02/12 (2026); the rounds between [a confirmar], on Wednesdays off
   the Libertadores' days.
 - Supercopa Argentina: the game's own (comp 79, reg 92) in place. Last season's Copa winner v the Trofeo de Campeones'
   winner (the Trofeo's runner-up when one club won both; reg. LPF 2026 art. 29). One match, extra time and penalties,
@@ -23,8 +23,8 @@ Argentina's cups on Mod Studio 0.4.0 (lab, 23/11/2026; GUIA-ARGENTINA-FL27.md 3.
   One match, extra time and penalties, 26/09 (the 2026 date). 2026: the real clubs.
 - Recopa de Campeones (new competition, art. 31): the winners of the Copa Argentina, the Supercopa Argentina and the
   Supercopa Internacional, a triangular of three matches (J1 SA v SI, J2 Copa v J1's loser, J3 Copa v J1's winner),
-  a level match straight to penalties, 3/2/1/0 points (fl26swiss TC_F_TRI). Replacements as art. 31. Days [a
-  confirmar]: 25/02, 11/03, 01/04. From 2027 (the 2026 super cups and Copa played in the game).
+  a level match straight to penalties, 3/2/1/0 points (fl26swiss TC_F_TRI). Replacements as art. 31. Days: 17, 20 and
+  24/06, between the Apertura and the Clausura [adaptacao]. The first season: the real clubs.
 """
 
 PN, PNB = "Primera Nacional", "Primera Nacional Zona B"
@@ -70,7 +70,7 @@ DERBIES = [("CA Boca Juniors", "CA River Plate"), ("Racing Club", "CA Independie
 #                        the 2nd phase and the best of each Reválida zone (its first stage)
 # A club is taken wherever it plays now (fl26swiss TC_SRC_ANY): the Primera Nacional's promoted are among its 15, the
 # LPF's relegated among the LPF's 30. The kept winners first (seed-marked: fl26swiss takes them before the tables), so a
-# table's place passes over them ("exceptuados los antes mencionados"). 2026: the real draw (CA_2026)
+# table's place passes over them ("exceptuados los antes mencionados"). the first season: the real draw (CA_START)
 ASC = ([("seed", Kept("BM-RED", 0)), ("seed", Kept("PC-FIN", 0)), ("seed", Kept("PC-RED", 0))]
        + [Any(PN, k) for k in range(1, 8)] + [Any(PNB, k) for k in range(1, 8)] + [Best(PN8, 1)]
        + [Any(BM, k) for k in range(1, 5)] + [Any(PC, 1), Any(PCB, 1)]
@@ -95,13 +95,13 @@ def _copa():
         first += n
         n //= 2
     assert len(ties) == 63
-    return dict(code="CA", name="Copa Argentina", host="LPF", own=(49, 59), y1=(2026, CA_2026), et=False, pens=True, tier=1, fill="01-04",
+    return dict(code="CA", name="Copa Argentina", host="LPF", own=(49, 59), y1=(2026, CA_START), et=False, pens=True, tier=1, fill="01-04",
                 # prueba 4 (09/12/2026, in-game log of test 3): drawn on 02/01 (day 1) it came before fl26join's New Year pass and took
                 # last season's LPF and Primera Nacional; 04/01 (day 3, as in pruebas 1-2) has this season's leagues
                 pkonly=True,   # lab: a level tie goes straight to penalties, no extra time (as tested in game): sline fl26_swiss_tcpk
                 # prueba 3 (09/12/2026, the user: 2-3 days between a club's matches): Wednesdays 4+ days from every
                 # Libertadores / Sudamericana day and 3+ from the LPF's Saturdays (were 08/04, 09/09, 14/10: the eve of a cup)
-                rounds=[(1, 0, "01-28", None), (1, 0, "04-22", None), (1, 0, "07-15", None), (1, 0, "09-23", None),
+                rounds=[(1, 0, "01-28", None), (1, 0, "04-22", None), (1, 0, "07-15", None), (1, 0, "09-30", None),      # 30/09: the game's Libertadores quarter-finals are on 23/09
                         (1, 0, "10-07", None), (1, 0, "12-02", None)],
                 names=["32avos de final", "16avos de final", "Oitavas de final", "Quartas de final", "Semifinais",
                        "Final"], ties=ties, rtie=[], derbies=DERBIES,
@@ -112,41 +112,43 @@ def _copa():
 
 CA_FINAL = 62
 
-# lab 23/11/2026 (the user: "the 2026 cups with the clubs already defined; from 2027 by the criteria"): the real 2026
-# editions. Copa Argentina 2026: the draw of 10/12/2025 (Infobae, "Sortearon los cruces de la Copa Argentina 2026"),
-# the first named at home; the round of 32 pairs the winners of 1-2, 3-4 ... Names: the world's clubs (the build's,
-# the game's for the LPF). [lab: the 32 ties in the real bracket's order, as in the world tested in game; the list
-# before had the same ties and home sides in the source's order, which is not the bracket's]
-CA_2026 = [("CA River Plate", "Ciudad de Bolívar"), ("CA Aldosivi", "San Miguel"),
-           ("Independiente Rivadavia", "Estudiantes (BA)"), ("Club Atlético Tigre", "Claypole"),
-           ("Club Atlético Talleres", "Club Atlético Argentino de Mer"), ("Atlético Tucumán", "Sportivo Barracas"),
-           ("Club Atlético Unión", "Agropecuario"), ("CA Independiente", "Atenas (RC)"),
-           ("CA Platense", "Argentino (MM)"), ("San Martín (SJ)", "Deportivo Madryn"),
-           ("Instituto AC Córdoba", "Atlanta"), ("Club Atlético Lanús", "Sarmiento (LB)"),
-           ("Estudiantes de la Plata", "Club Atlético Ituzaingó"), ("CA Rosario Central", "Sportivo Belgrano"),
-           ("CA Barracas Central", "Temperley"), ("CA Huracán", "Olimpo"), ("CA San Lorenzo", "Deportivo Rincón"),
-           ("Deportivo Riestra", "Deportivo Maipú"), ("Newell's Old Boys", "Acassuso"),
-           ("Gimnasia La Plata", "Camioneros"), ("CA Banfield", "Real Pilar Fútbol Club"),
-           ("Estudiantes de Río Cuarto", "San Martín (T)"), ("Godoy Cruz", "Deportivo Morón"),
-           ("Argentinos Juniors", "Ferrocarril Midland"), ("Racing Club", "San Martín (F)"),
-           ("Defensa y Justicia", "Chaco For Ever"), ("Central Córdoba SDE", "Gimnasia y Esgrima (J)"),
-           ("Club Atlético Belgrano", "Atlético de Rafaela"), ("CA Vélez Sarsfield", "Club Deportivo Armenio"),
-           ("Gimnasia de Mendoza", "Gimnasia y Tiro (S)"), ("CA Sarmiento", "Tristán Suárez"),
-           ("CA Boca Juniors", "Gimnasia y Esgrima (C)")]
-# Supercopa Argentina 2026 (12/11, Córdoba): Independiente Rivadavia (Copa Argentina 2025) v Estudiantes (Trofeo de
-# Campeones 2025); Supercopa Internacional 2026 (26/09, Santiago del Estero): Estudiantes (Trofeo 2025, at home) v
-# Rosario Central (the 2025 annual table's 1st) -- AFA / Liga Profesional, Cadena 3
+# the first season's cups are the real 2027 ones (22/12/2026, the user), played in the career's 2026; from its second season
+# the criteria above. Copa Argentina 2027: the draw's 32 ties (datos-reales-2027/copa-argentina-2027-32avos.txt), the first
+# named at home, in the bracket's order (La Nación, UNO Santa Fe and es.wikipedia agree): 1-2, 3-4 ... meet in the round of 32.
+# Names: the world's clubs (the build's, the game's for the LPF)
+CA_START = [("CA San Lorenzo", "Kimberley"), ("Instituto AC Córdoba", "Deportivo Morón"),
+            ("CA Vélez Sarsfield", "San Martín (F)"), ("CA Rosario Central", "Douglas Haig"),
+            ("Club Atlético Lanús", "Olimpo"), ("Defensa y Justicia", "Colón"),
+            ("Deportivo Riestra", "Gimnasia y Esgrima (J)"), ("CA Platense", "Berazategui"),
+            ("Racing Club", "Cipolletti"), ("Gimnasia de Mendoza", "Ferrocarril Midland"),
+            ("CA Sarmiento", "Deportivo Maipú"), ("Gimnasia La Plata", "Excursionistas"),
+            ("Club Atlético Belgrano", "Sacachispas"), ("Club Atlético Unión", "Temperley"),
+            ("Central Córdoba SDE", "Camioneros"), ("CA River Plate", "Sol de América (F)"),
+            ("CA Boca Juniors", "Atenas (RC)"), ("Atlético Tucumán", "Ciudad de Bolívar"),
+            ("Godoy Cruz", "Colegiales"), ("Club Atlético Talleres", "Luján"),
+            ("Estudiantes de la Plata", "Arsenal Fútbol Club de Sarandí"), ("CA Aldosivi", "Almirante Brown"),
+            ("Independiente Rivadavia", "Tristán Suárez"), ("CA Independiente", "Defensores de Belgrano (VR)"),
+            ("Argentinos Juniors", "Club Sportivo Italiano"), ("CA Barracas Central", "Atlanta"),
+            ("Deportivo Madryn", "Gimnasia y Tiro (S)"), ("CA Banfield", "Club Atlético Talleres de Reme"),
+            ("Newell's Old Boys", "Cañuelas"), ("Club Atlético Tigre", "Alvarado"),
+            ("Estudiantes de Río Cuarto", "Ferro Carril Oeste"), ("CA Huracán", "Gimnasia y Esgrima (C)")]
+# Supercopa Argentina 2027: Boca (Copa Argentina 2026) v River (Trofeo de Campeones 2026). Supercopa Internacional 2027: River
+# (the Trofeo) v Boca (the 2026 annual table's 1st). [a confirmar: derived from the winners, not announced yet]
 
 CUPS = [
     _copa(),
     dict(code="SA", name="Supercopa Argentina", host="LPF", own=(79, 92), et=True, pens=True, tier=1, fill="01-02", item="Final",
-         y1=(2026, [("Independiente Rivadavia", "Estudiantes de la Plata")]), rounds=[(1, 0, "11-12", None)], names=["Final"],
+         y1=(2026, [("CA Boca Juniors", "CA River Plate")]), rounds=[(1, 0, "11-12", None)], names=["Final"],
          ties=[(0, Kept("CA", 0), Alt(W(0, "LPF-TC")))], rtie=[]),
     dict(code="SI", name="Supercopa Internacional", host="LPF", own=True, logo="supercopa_internacional.png", et=True, pens=True, tier=1, fill="01-02", item="Final",
-         y1=(2026, [("Estudiantes de la Plata", "CA Rosario Central")]), rounds=[(1, 0, "09-26", None)], names=["Final"],
+         y1=(2026, [("CA River Plate", "CA Boca Juniors")]), rounds=[(1, 0, "09-26", None)], names=["Final"],
          ties=[(0, W(0, "LPF-TC"), ("prev", "LPF", 1))], rtie=[]),
     dict(code="RC", name="Recopa de Campeones", host="LPF", own=True, logo="recopa_ai.png", et=False, pens=True, tier=1, fill="01-02", item="Jogos",
-         start=2027, flags=4, rounds=[(1, 0, "02-25", None), (1, 0, "03-11", None), (1, 0, "04-01", None)],
+         # 25/12/2026 (the user): from the first season. The real first edition: Estudiantes v Rosario Central, then Boca v the
+         # loser and Boca v the winner (Urgente24 04/12/2026), put off from January to between the Apertura and the Clausura
+         # (La Voz del Chaco 10/12/2026): its days there, every season [adaptação: the new days are not out]
+         y1=(2026, [("Estudiantes de la Plata", "CA Rosario Central"), ("CA Boca Juniors", Ls(0)), ("CA Boca Juniors", W(0))]),
+         flags=4, rounds=[(1, 0, "06-17", None), (1, 0, "06-20", None), (1, 0, "06-24", None)],   # not 13/06: the Libertadores' round of 16
          names=["1º jogo", "2º jogo", "3º jogo"],
          ties=[(0, ("cond", 4, 0), ("cond", 5, 0)), (1, ("cond", 6, 0), Ls(0)), (2, ("cond", 6, 0), W(0))],
          groups=[[Kept("CA", 0), Kept("SA", 0), Kept("SA", 1), Kept("SI", 0), Kept("SI", 1), Kept("CA", 1)]], rtie=[]),

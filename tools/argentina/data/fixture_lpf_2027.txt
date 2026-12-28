@@ -1,0 +1,451 @@
+# LPF 2027, torneo;fecha;local;visitante (sorteo de la AFA; datos-reales-2027/fixture-lpf-2027.txt)
+Apertura;1;Argentinos Juniors;Gimnasia y Esgrima (M)
+Apertura;1;Racing Club;Godoy Cruz
+Apertura;1;River Plate;Gimnasia y Esgrima (LP)
+Apertura;1;Unión;Belgrano
+Apertura;1;Lanús;San Lorenzo
+Apertura;1;Newell's Old Boys;Barracas Central
+Apertura;1;Central Córdoba (SdE);Defensa y Justicia
+Apertura;1;Independiente Rivadavia;Platense
+Apertura;1;Deportivo Madryn;Independiente
+Apertura;1;Estudiantes (LP);Boca Juniors
+Apertura;1;Talleres (C);Instituto
+Apertura;1;Huracán;Banfield
+Apertura;1;Deportivo Riestra;Rosario Central
+Apertura;1;Sarmiento (J);Atlético Tucumán
+Apertura;1;Tigre;Vélez Sarsfield
+Apertura;2;Defensa y Justicia;Newell's Old Boys
+Apertura;2;Barracas Central;Lanús
+Apertura;2;San Lorenzo;Unión
+Apertura;2;Belgrano;River Plate
+Apertura;2;Gimnasia y Esgrima (LP);Racing Club
+Apertura;2;Godoy Cruz;Argentinos Juniors
+Apertura;2;Gimnasia y Esgrima (M);Tigre
+Apertura;2;Rosario Central;Sarmiento (J)
+Apertura;2;Banfield;Deportivo Riestra
+Apertura;2;Instituto;Huracán
+Apertura;2;Boca Juniors;Talleres (C)
+Apertura;2;Independiente;Estudiantes (LP)
+Apertura;2;Platense;Deportivo Madryn
+Apertura;2;Vélez Sarsfield;Independiente Rivadavia
+Apertura;2;Atlético Tucumán;Central Córdoba (SdE)
+Apertura;3;Tigre;Godoy Cruz
+Apertura;3;Argentinos Juniors;Gimnasia y Esgrima (LP)
+Apertura;3;Racing Club;Belgrano
+Apertura;3;Boca Juniors;San Lorenzo
+Apertura;3;Unión;Barracas Central
+Apertura;3;Lanús;Defensa y Justicia
+Apertura;3;Newell's Old Boys;Central Córdoba (SdE)
+Apertura;3;Deportivo Madryn;Vélez Sarsfield
+Apertura;3;Estudiantes (LP);Platense
+Apertura;3;Talleres (C);Independiente
+Apertura;3;Huracán;River Plate
+Apertura;3;Deportivo Riestra;Instituto
+Apertura;3;Sarmiento (J);Banfield
+Apertura;3;Rosario Central;Atlético Tucumán
+Apertura;3;Gimnasia y Esgrima (M);Independiente Rivadavia
+Apertura;4;Central Córdoba (SdE);Lanús
+Apertura;4;Defensa y Justicia;Unión
+Apertura;4;Barracas Central;Boca Juniors
+Apertura;4;San Lorenzo;Racing Club
+Apertura;4;Belgrano;Argentinos Juniors
+Apertura;4;Gimnasia y Esgrima (LP);Tigre
+Apertura;4;Godoy Cruz;Gimnasia y Esgrima (M)
+Apertura;4;Banfield;Atlético Tucumán
+Apertura;4;Instituto;Sarmiento (J)
+Apertura;4;River Plate;Deportivo Riestra
+Apertura;4;Independiente;Huracán
+Apertura;4;Platense;Talleres (C)
+Apertura;4;Vélez Sarsfield;Estudiantes (LP)
+Apertura;4;Independiente Rivadavia;Deportivo Madryn
+Apertura;4;Newell's Old Boys;Rosario Central
+Apertura;5;Gimnasia y Esgrima (M);Gimnasia y Esgrima (LP)
+Apertura;5;Tigre;Belgrano
+Apertura;5;Argentinos Juniors;San Lorenzo
+Apertura;5;Racing Club;Barracas Central
+Apertura;5;River Plate;Defensa y Justicia
+Apertura;5;Unión;Central Córdoba (SdE)
+Apertura;5;Lanús;Newell's Old Boys
+Apertura;5;Estudiantes (LP);Independiente Rivadavia
+Apertura;5;Talleres (C);Vélez Sarsfield
+Apertura;5;Huracán;Platense
+Apertura;5;Deportivo Riestra;Independiente
+Apertura;5;Sarmiento (J);Boca Juniors
+Apertura;5;Atlético Tucumán;Instituto
+Apertura;5;Rosario Central;Banfield
+Apertura;5;Godoy Cruz;Deportivo Madryn
+Apertura;6;Newell's Old Boys;Unión
+Apertura;6;Central Córdoba (SdE);River Plate
+Apertura;6;Defensa y Justicia;Racing Club
+Apertura;6;Barracas Central;Argentinos Juniors
+Apertura;6;San Lorenzo;Tigre
+Apertura;6;Belgrano;Gimnasia y Esgrima (M)
+Apertura;6;Gimnasia y Esgrima (LP);Godoy Cruz
+Apertura;6;Instituto;Rosario Central
+Apertura;6;Boca Juniors;Atlético Tucumán
+Apertura;6;Independiente;Sarmiento (J)
+Apertura;6;Platense;Deportivo Riestra
+Apertura;6;Vélez Sarsfield;Huracán
+Apertura;6;Independiente Rivadavia;Talleres (C)
+Apertura;6;Deportivo Madryn;Estudiantes (LP)
+Apertura;6;Lanús;Banfield
+Apertura;7;Godoy Cruz;Belgrano
+Apertura;7;Gimnasia y Esgrima (M);San Lorenzo
+Apertura;7;Tigre;Barracas Central
+Apertura;7;Argentinos Juniors;Defensa y Justicia
+Apertura;7;Racing Club;Central Córdoba (SdE)
+Apertura;7;Boca Juniors;Newell's Old Boys
+Apertura;7;Unión;Lanús
+Apertura;7;Talleres (C);Deportivo Madryn
+Apertura;7;Huracán;Independiente Rivadavia
+Apertura;7;Deportivo Riestra;Vélez Sarsfield
+Apertura;7;Sarmiento (J);Platense
+Apertura;7;Atlético Tucumán;Independiente
+Apertura;7;Rosario Central;River Plate
+Apertura;7;Banfield;Instituto
+Apertura;7;Gimnasia y Esgrima (LP);Estudiantes (LP)
+Apertura;8;Lanús;Boca Juniors
+Apertura;8;Newell's Old Boys;Racing Club
+Apertura;8;Central Córdoba (SdE);Argentinos Juniors
+Apertura;8;Defensa y Justicia;Tigre
+Apertura;8;Barracas Central;Gimnasia y Esgrima (M)
+Apertura;8;San Lorenzo;Godoy Cruz
+Apertura;8;Belgrano;Gimnasia y Esgrima (LP)
+Apertura;8;River Plate;Banfield
+Apertura;8;Independiente;Rosario Central
+Apertura;8;Platense;Atlético Tucumán
+Apertura;8;Vélez Sarsfield;Sarmiento (J)
+Apertura;8;Independiente Rivadavia;Deportivo Riestra
+Apertura;8;Deportivo Madryn;Huracán
+Apertura;8;Estudiantes (LP);Talleres (C)
+Apertura;8;Unión;Instituto
+Apertura;9;Gimnasia y Esgrima (LP);San Lorenzo
+Apertura;9;Godoy Cruz;Barracas Central
+Apertura;9;Gimnasia y Esgrima (M);Defensa y Justicia
+Apertura;9;Tigre;Central Córdoba (SdE)
+Apertura;9;Argentinos Juniors;Newell's Old Boys
+Apertura;9;Racing Club;Lanús
+Apertura;9;River Plate;Unión
+Apertura;9;Huracán;Estudiantes (LP)
+Apertura;9;Deportivo Riestra;Deportivo Madryn
+Apertura;9;Sarmiento (J);Independiente Rivadavia
+Apertura;9;Atlético Tucumán;Vélez Sarsfield
+Apertura;9;Rosario Central;Platense
+Apertura;9;Banfield;Independiente
+Apertura;9;Instituto;Boca Juniors
+Apertura;9;Belgrano;Talleres (C)
+Apertura;10;Unión;Racing Club
+Apertura;10;Lanús;Argentinos Juniors
+Apertura;10;Newell's Old Boys;Tigre
+Apertura;10;Central Córdoba (SdE);Gimnasia y Esgrima (M)
+Apertura;10;Defensa y Justicia;Godoy Cruz
+Apertura;10;Barracas Central;Gimnasia y Esgrima (LP)
+Apertura;10;San Lorenzo;Belgrano
+Apertura;10;Independiente;Instituto
+Apertura;10;Platense;Banfield
+Apertura;10;Vélez Sarsfield;Rosario Central
+Apertura;10;Independiente Rivadavia;Atlético Tucumán
+Apertura;10;Deportivo Madryn;Sarmiento (J)
+Apertura;10;Estudiantes (LP);Deportivo Riestra
+Apertura;10;Talleres (C);Huracán
+Apertura;10;Boca Juniors;River Plate
+Apertura;11;Belgrano;Barracas Central
+Apertura;11;Gimnasia y Esgrima (LP);Defensa y Justicia
+Apertura;11;Godoy Cruz;Central Córdoba (SdE)
+Apertura;11;Gimnasia y Esgrima (M);Newell's Old Boys
+Apertura;11;Tigre;Lanús
+Apertura;11;Argentinos Juniors;Unión
+Apertura;11;Racing Club;River Plate
+Apertura;11;Deportivo Riestra;Talleres (C)
+Apertura;11;Sarmiento (J);Estudiantes (LP)
+Apertura;11;Atlético Tucumán;Deportivo Madryn
+Apertura;11;Rosario Central;Independiente Rivadavia
+Apertura;11;Banfield;Vélez Sarsfield
+Apertura;11;Instituto;Platense
+Apertura;11;Boca Juniors;Independiente
+Apertura;11;San Lorenzo;Huracán
+Apertura;12;River Plate;Argentinos Juniors
+Apertura;12;Unión;Tigre
+Apertura;12;Lanús;Gimnasia y Esgrima (M)
+Apertura;12;Newell's Old Boys;Godoy Cruz
+Apertura;12;Central Córdoba (SdE);Gimnasia y Esgrima (LP)
+Apertura;12;Defensa y Justicia;Belgrano
+Apertura;12;Barracas Central;San Lorenzo
+Apertura;12;Platense;Boca Juniors
+Apertura;12;Vélez Sarsfield;Instituto
+Apertura;12;Independiente Rivadavia;Banfield
+Apertura;12;Deportivo Madryn;Rosario Central
+Apertura;12;Estudiantes (LP);Atlético Tucumán
+Apertura;12;Talleres (C);Sarmiento (J)
+Apertura;12;Huracán;Deportivo Riestra
+Apertura;12;Racing Club;Independiente
+Apertura;13;San Lorenzo;Defensa y Justicia
+Apertura;13;Belgrano;Central Córdoba (SdE)
+Apertura;13;Gimnasia y Esgrima (LP);Newell's Old Boys
+Apertura;13;Godoy Cruz;Lanús
+Apertura;13;Gimnasia y Esgrima (M);Unión
+Apertura;13;Tigre;River Plate
+Apertura;13;Argentinos Juniors;Racing Club
+Apertura;13;Sarmiento (J);Huracán
+Apertura;13;Atlético Tucumán;Talleres (C)
+Apertura;13;Rosario Central;Estudiantes (LP)
+Apertura;13;Banfield;Deportivo Madryn
+Apertura;13;Instituto;Independiente Rivadavia
+Apertura;13;Boca Juniors;Vélez Sarsfield
+Apertura;13;Independiente;Platense
+Apertura;13;Barracas Central;Deportivo Riestra
+Apertura;14;Racing Club;Tigre
+Apertura;14;River Plate;Gimnasia y Esgrima (M)
+Apertura;14;Unión;Godoy Cruz
+Apertura;14;Lanús;Gimnasia y Esgrima (LP)
+Apertura;14;Newell's Old Boys;Belgrano
+Apertura;14;Central Córdoba (SdE);San Lorenzo
+Apertura;14;Defensa y Justicia;Barracas Central
+Apertura;14;Vélez Sarsfield;Independiente
+Apertura;14;Independiente Rivadavia;Boca Juniors
+Apertura;14;Deportivo Madryn;Instituto
+Apertura;14;Estudiantes (LP);Banfield
+Apertura;14;Talleres (C);Rosario Central
+Apertura;14;Huracán;Atlético Tucumán
+Apertura;14;Deportivo Riestra;Sarmiento (J)
+Apertura;14;Argentinos Juniors;Platense
+Apertura;15;Barracas Central;Central Córdoba (SdE)
+Apertura;15;San Lorenzo;Newell's Old Boys
+Apertura;15;Talleres (C);Lanús
+Apertura;15;Gimnasia y Esgrima (LP);Unión
+Apertura;15;Godoy Cruz;River Plate
+Apertura;15;Gimnasia y Esgrima (M);Racing Club
+Apertura;15;Tigre;Argentinos Juniors
+Apertura;15;Atlético Tucumán;Deportivo Riestra
+Apertura;15;Rosario Central;Huracán
+Apertura;15;Banfield;Belgrano
+Apertura;15;Instituto;Estudiantes (LP)
+Apertura;15;Boca Juniors;Deportivo Madryn
+Apertura;15;Independiente;Independiente Rivadavia
+Apertura;15;Platense;Vélez Sarsfield
+Apertura;15;Sarmiento (J);Defensa y Justicia
+Clausura;1;Independiente Rivadavia;Argentinos Juniors
+Clausura;1;Deportivo Madryn;Racing Club
+Clausura;1;Estudiantes (LP);River Plate
+Clausura;1;Talleres (C);Unión
+Clausura;1;Huracán;Lanús
+Clausura;1;Deportivo Riestra;Newell's Old Boys
+Clausura;1;Sarmiento (J);Central Córdoba (SdE)
+Clausura;1;Platense;Gimnasia y Esgrima (M)
+Clausura;1;Independiente;Godoy Cruz
+Clausura;1;Boca Juniors;Gimnasia y Esgrima (LP)
+Clausura;1;Instituto;Belgrano
+Clausura;1;Banfield;San Lorenzo
+Clausura;1;Rosario Central;Barracas Central
+Clausura;1;Atlético Tucumán;Defensa y Justicia
+Clausura;1;Vélez Sarsfield;Tigre
+Clausura;2;Newell's Old Boys;Sarmiento (J)
+Clausura;2;Lanús;Deportivo Riestra
+Clausura;2;Unión;Huracán
+Clausura;2;River Plate;Talleres (C)
+Clausura;2;Racing Club;Estudiantes (LP)
+Clausura;2;Argentinos Juniors;Deportivo Madryn
+Clausura;2;Tigre;Independiente Rivadavia
+Clausura;2;Defensa y Justicia;Rosario Central
+Clausura;2;Barracas Central;Banfield
+Clausura;2;San Lorenzo;Instituto
+Clausura;2;Belgrano;Boca Juniors
+Clausura;2;Gimnasia y Esgrima (LP);Independiente
+Clausura;2;Godoy Cruz;Platense
+Clausura;2;Gimnasia y Esgrima (M);Vélez Sarsfield
+Clausura;2;Central Córdoba (SdE);Atlético Tucumán
+Clausura;3;Deportivo Madryn;Tigre
+Clausura;3;Estudiantes (LP);Argentinos Juniors
+Clausura;3;Talleres (C);Racing Club
+Clausura;3;Huracán;Boca Juniors
+Clausura;3;Deportivo Riestra;Unión
+Clausura;3;Sarmiento (J);Lanús
+Clausura;3;Atlético Tucumán;Newell's Old Boys
+Clausura;3;Vélez Sarsfield;Godoy Cruz
+Clausura;3;Platense;Gimnasia y Esgrima (LP)
+Clausura;3;Independiente;Belgrano
+Clausura;3;River Plate;San Lorenzo
+Clausura;3;Instituto;Barracas Central
+Clausura;3;Banfield;Defensa y Justicia
+Clausura;3;Central Córdoba (SdE);Rosario Central
+Clausura;3;Independiente Rivadavia;Gimnasia y Esgrima (M)
+Clausura;4;Lanús;Atlético Tucumán
+Clausura;4;Unión;Sarmiento (J)
+Clausura;4;Boca Juniors;Deportivo Riestra
+Clausura;4;Racing Club;Huracán
+Clausura;4;Argentinos Juniors;Talleres (C)
+Clausura;4;Tigre;Estudiantes (LP)
+Clausura;4;Gimnasia y Esgrima (M);Deportivo Madryn
+Clausura;4;Central Córdoba (SdE);Banfield
+Clausura;4;Defensa y Justicia;Instituto
+Clausura;4;Barracas Central;River Plate
+Clausura;4;San Lorenzo;Independiente
+Clausura;4;Belgrano;Platense
+Clausura;4;Gimnasia y Esgrima (LP);Vélez Sarsfield
+Clausura;4;Godoy Cruz;Independiente Rivadavia
+Clausura;4;Rosario Central;Newell's Old Boys
+Clausura;5;Estudiantes (LP);Gimnasia y Esgrima (M)
+Clausura;5;Talleres (C);Tigre
+Clausura;5;Huracán;Argentinos Juniors
+Clausura;5;Deportivo Riestra;Racing Club
+Clausura;5;Sarmiento (J);River Plate
+Clausura;5;Atlético Tucumán;Unión
+Clausura;5;Lanús;Rosario Central
+Clausura;5;Independiente Rivadavia;Gimnasia y Esgrima (LP)
+Clausura;5;Vélez Sarsfield;Belgrano
+Clausura;5;Platense;San Lorenzo
+Clausura;5;Independiente;Barracas Central
+Clausura;5;Boca Juniors;Defensa y Justicia
+Clausura;5;Instituto;Central Córdoba (SdE)
+Clausura;5;Newell's Old Boys;Banfield
+Clausura;5;Deportivo Madryn;Godoy Cruz
+Clausura;6;Unión;Rosario Central
+Clausura;6;River Plate;Atlético Tucumán
+Clausura;6;Racing Club;Sarmiento (J)
+Clausura;6;Argentinos Juniors;Deportivo Riestra
+Clausura;6;Tigre;Huracán
+Clausura;6;Gimnasia y Esgrima (M);Talleres (C)
+Clausura;6;Godoy Cruz;Estudiantes (LP)
+Clausura;6;Newell's Old Boys;Instituto
+Clausura;6;Central Córdoba (SdE);Boca Juniors
+Clausura;6;Defensa y Justicia;Independiente
+Clausura;6;Barracas Central;Platense
+Clausura;6;San Lorenzo;Vélez Sarsfield
+Clausura;6;Belgrano;Independiente Rivadavia
+Clausura;6;Gimnasia y Esgrima (LP);Deportivo Madryn
+Clausura;6;Banfield;Lanús
+Clausura;7;Talleres (C);Godoy Cruz
+Clausura;7;Huracán;Gimnasia y Esgrima (M)
+Clausura;7;Deportivo Riestra;Tigre
+Clausura;7;Sarmiento (J);Argentinos Juniors
+Clausura;7;Atlético Tucumán;Racing Club
+Clausura;7;Rosario Central;Boca Juniors
+Clausura;7;Banfield;Unión
+Clausura;7;Deportivo Madryn;Belgrano
+Clausura;7;Independiente Rivadavia;San Lorenzo
+Clausura;7;Vélez Sarsfield;Barracas Central
+Clausura;7;Platense;Defensa y Justicia
+Clausura;7;Independiente;Central Córdoba (SdE)
+Clausura;7;River Plate;Newell's Old Boys
+Clausura;7;Instituto;Lanús
+Clausura;7;Estudiantes (LP);Gimnasia y Esgrima (LP)
+Clausura;8;Boca Juniors;Banfield
+Clausura;8;Racing Club;Rosario Central
+Clausura;8;Argentinos Juniors;Atlético Tucumán
+Clausura;8;Tigre;Sarmiento (J)
+Clausura;8;Gimnasia y Esgrima (M);Deportivo Riestra
+Clausura;8;Godoy Cruz;Huracán
+Clausura;8;Gimnasia y Esgrima (LP);Talleres (C)
+Clausura;8;Lanús;River Plate
+Clausura;8;Newell's Old Boys;Independiente
+Clausura;8;Central Córdoba (SdE);Platense
+Clausura;8;Defensa y Justicia;Vélez Sarsfield
+Clausura;8;Barracas Central;Independiente Rivadavia
+Clausura;8;San Lorenzo;Deportivo Madryn
+Clausura;8;Belgrano;Estudiantes (LP)
+Clausura;8;Instituto;Unión
+Clausura;9;Huracán;Gimnasia y Esgrima (LP)
+Clausura;9;Deportivo Riestra;Godoy Cruz
+Clausura;9;Sarmiento (J);Gimnasia y Esgrima (M)
+Clausura;9;Atlético Tucumán;Tigre
+Clausura;9;Rosario Central;Argentinos Juniors
+Clausura;9;Banfield;Racing Club
+Clausura;9;River Plate;Instituto
+Clausura;9;Estudiantes (LP);San Lorenzo
+Clausura;9;Deportivo Madryn;Barracas Central
+Clausura;9;Independiente Rivadavia;Defensa y Justicia
+Clausura;9;Vélez Sarsfield;Central Córdoba (SdE)
+Clausura;9;Platense;Newell's Old Boys
+Clausura;9;Independiente;Lanús
+Clausura;9;Unión;Boca Juniors
+Clausura;9;Talleres (C);Belgrano
+Clausura;10;Racing Club;Instituto
+Clausura;10;Argentinos Juniors;Banfield
+Clausura;10;Tigre;Rosario Central
+Clausura;10;Gimnasia y Esgrima (M);Atlético Tucumán
+Clausura;10;Godoy Cruz;Sarmiento (J)
+Clausura;10;Gimnasia y Esgrima (LP);Deportivo Riestra
+Clausura;10;Belgrano;Huracán
+Clausura;10;Unión;Independiente
+Clausura;10;Lanús;Platense
+Clausura;10;Newell's Old Boys;Vélez Sarsfield
+Clausura;10;Central Córdoba (SdE);Independiente Rivadavia
+Clausura;10;Defensa y Justicia;Deportivo Madryn
+Clausura;10;Barracas Central;Estudiantes (LP)
+Clausura;10;San Lorenzo;Talleres (C)
+Clausura;10;River Plate;Boca Juniors
+Clausura;11;Deportivo Riestra;Belgrano
+Clausura;11;Sarmiento (J);Gimnasia y Esgrima (LP)
+Clausura;11;Atlético Tucumán;Godoy Cruz
+Clausura;11;Rosario Central;Gimnasia y Esgrima (M)
+Clausura;11;Banfield;Tigre
+Clausura;11;Instituto;Argentinos Juniors
+Clausura;11;Boca Juniors;Racing Club
+Clausura;11;Talleres (C);Barracas Central
+Clausura;11;Estudiantes (LP);Defensa y Justicia
+Clausura;11;Deportivo Madryn;Central Córdoba (SdE)
+Clausura;11;Independiente Rivadavia;Newell's Old Boys
+Clausura;11;Vélez Sarsfield;Lanús
+Clausura;11;Platense;Unión
+Clausura;11;Independiente;River Plate
+Clausura;11;Huracán;San Lorenzo
+Clausura;12;Argentinos Juniors;Boca Juniors
+Clausura;12;Tigre;Instituto
+Clausura;12;Gimnasia y Esgrima (M);Banfield
+Clausura;12;Godoy Cruz;Rosario Central
+Clausura;12;Gimnasia y Esgrima (LP);Atlético Tucumán
+Clausura;12;Belgrano;Sarmiento (J)
+Clausura;12;San Lorenzo;Deportivo Riestra
+Clausura;12;River Plate;Platense
+Clausura;12;Unión;Vélez Sarsfield
+Clausura;12;Lanús;Independiente Rivadavia
+Clausura;12;Newell's Old Boys;Deportivo Madryn
+Clausura;12;Central Córdoba (SdE);Estudiantes (LP)
+Clausura;12;Defensa y Justicia;Talleres (C)
+Clausura;12;Barracas Central;Huracán
+Clausura;12;Independiente;Racing Club
+Clausura;13;Sarmiento (J);San Lorenzo
+Clausura;13;Atlético Tucumán;Belgrano
+Clausura;13;Rosario Central;Gimnasia y Esgrima (LP)
+Clausura;13;Banfield;Godoy Cruz
+Clausura;13;Instituto;Gimnasia y Esgrima (M)
+Clausura;13;Boca Juniors;Tigre
+Clausura;13;Argentinos Juniors;Independiente
+Clausura;13;Huracán;Defensa y Justicia
+Clausura;13;Talleres (C);Central Córdoba (SdE)
+Clausura;13;Estudiantes (LP);Newell's Old Boys
+Clausura;13;Deportivo Madryn;Lanús
+Clausura;13;Independiente Rivadavia;Unión
+Clausura;13;Vélez Sarsfield;River Plate
+Clausura;13;Racing Club;Platense
+Clausura;13;Deportivo Riestra;Barracas Central
+Clausura;14;Tigre;Independiente
+Clausura;14;Gimnasia y Esgrima (M);Boca Juniors
+Clausura;14;Godoy Cruz;Instituto
+Clausura;14;Gimnasia y Esgrima (LP);Banfield
+Clausura;14;Belgrano;Rosario Central
+Clausura;14;San Lorenzo;Atlético Tucumán
+Clausura;14;Barracas Central;Sarmiento (J)
+Clausura;14;Racing Club;Vélez Sarsfield
+Clausura;14;River Plate;Independiente Rivadavia
+Clausura;14;Unión;Deportivo Madryn
+Clausura;14;Lanús;Estudiantes (LP)
+Clausura;14;Newell's Old Boys;Talleres (C)
+Clausura;14;Central Córdoba (SdE);Huracán
+Clausura;14;Defensa y Justicia;Deportivo Riestra
+Clausura;14;Platense;Argentinos Juniors
+Clausura;15;Atlético Tucumán;Barracas Central
+Clausura;15;Rosario Central;San Lorenzo
+Clausura;15;Banfield;Talleres (C)
+Clausura;15;Instituto;Gimnasia y Esgrima (LP)
+Clausura;15;Boca Juniors;Godoy Cruz
+Clausura;15;Independiente;Gimnasia y Esgrima (M)
+Clausura;15;Platense;Tigre
+Clausura;15;Deportivo Riestra;Central Córdoba (SdE)
+Clausura;15;Huracán;Newell's Old Boys
+Clausura;15;Belgrano;Lanús
+Clausura;15;Estudiantes (LP);Unión
+Clausura;15;Deportivo Madryn;River Plate
+Clausura;15;Independiente Rivadavia;Racing Club
+Clausura;15;Vélez Sarsfield;Argentinos Juniors
+Clausura;15;Defensa y Justicia;Sarmiento (J)

@@ -40,7 +40,7 @@ ES = [("Oitavas de final", "Octavos de final"), ("Quartas de final", "Cuartos de
       ("Promoção", "Promoción"), ("Repescagem", "Repechaje"), ("Final do 1º acesso", "Final por el primer ascenso"),
       ("Final do acesso", "Final por el ascenso"), ("Desfiliação", "Desafiliación"), ("Final do Reducido", "Final del Reducido"),
       ("Final da Reválida", "Final de la Reválida"), ("º jogo", "º partido"), ("Jogos", "Partidos"), ("Chave", "Cuadro"),
-      (" Data ", " Fecha ")]
+      ("Clássicos", "Clásicos"), (" Data ", " Fecha ")]
 
 
 def spanish(line):
@@ -145,16 +145,20 @@ SHORT = {"Bonaerense Pampeana Norte": "Pampeana Norte", "Bonaerense Pampeana Sur
 
 # the 2027 promotions (La Gaceta 22/10/2026, Jujuy al Momento 26/10/2026; the representatives: 21/11/2026 the user,
 # "vamos do seu critério": the losers of the access finals): two legs, the lower club at home first, a level aggregate
-# keeps the upper club (TC_F_BETTER, no extra time, no penalties). ("fil", dir, n): the n-th from the bottom among the
-# clubs of direct (1) / indirect (0) filiation of the leagues of the cup's group 0.
+# keeps the upper club (TC_F_BETTER, no extra time, no penalties). From the first season, which has the 2027 clubs and rules.
+# 25/12/2026 (the user, after a New Year in game; Dec. 2026's press): each zone's 16th -- the 3rd from the bottom, over the two
+# relegated -- v a rival by its filiation, direct: the B Metro, indirect: the Federal A ("rival": fl26swiss fil_rival, group 0).
+# The rivals: the loser of the B's Reducido final and of the Reválida's; when both 16ths are of one filiation, the second plays the
+# best of that Reducido's (Reválida's) beaten semi-finalists [adaptação: no rule out for that case]
+PM_GROUP = [Bt(PN, 3), Bt(PNB, 3), Ls(6, "BM-RED"), ("camp", "BM-RED", 3), Ls(0, "FA-REVF"), ("camp", "FA-REV", 3)]
 PROMOS = [
-    dict(code="PM-PNBM", name="Promoção com a B Metro", host=PN, et=False, pens=False, tier=2, fill="12-14", start=2027,
-         rounds=[(2, 0, "12-16", "12-20")], names=["Promoção"], groups=[[T(PN, 1), T(PNB, 1)]],
-         ties=[(0, ("fil", 1, 3), Ls(6, "BM-RED"))], rtie=[(0, 2, 3)]),
-    dict(code="PM-PNFA", name="Promoção com o Federal A", host=PN, et=False, pens=False, tier=2, fill="12-14", start=2027,
-         rounds=[(2, 0, "12-16", "12-20")], names=["Promoção"], groups=[[T(PN, 1), T(PNB, 1)]],
-         ties=[(0, ("fil", 0, 3), Ls(0, "FA-REVF"))], rtie=[(0, 2, 3)]),
-    dict(code="PM-BMC", name="Promoção com a Primera C", host=BM, et=False, pens=False, tier=3, fill="12-14", start=2027,
+    dict(code="PM-PNBM", name="Promoción Zona A", host=PN, et=False, pens=False, tier=2, fill="12-14",
+         rounds=[(2, 0, "12-16", "12-20")], names=["Promoción"], groups=[PM_GROUP],
+         ties=[(0, Bt(PN, 3), ("rival", 0))], rtie=[(0, 2, 3)]),
+    dict(code="PM-PNFA", name="Promoción Zona B", host=PN, et=False, pens=False, tier=2, fill="12-14",
+         rounds=[(2, 0, "12-16", "12-20")], names=["Promoción"], groups=[PM_GROUP],
+         ties=[(0, Bt(PNB, 3), ("rival", 1))], rtie=[(0, 2, 3)]),
+    dict(code="PM-BMC", name="Promoção com a Primera C", host=BM, et=False, pens=False, tier=3, fill="12-14",
          rounds=[(2, 0, "12-16", "12-20")], names=["Promoção"],
          ties=[(0, Bt(BM, 3), Ls(11, "PC-RED"))], rtie=[(0, 3, 4)]),
 ]
@@ -171,11 +175,14 @@ SUD_MORE = (67, 168)                # Chile, Colombia: the next places, alternat
 # their ranks change. fl26swiss takes, from a place's rank down, the first club with no Libertadores place (lpre_fill: a
 # Libertadores phase skips the clubs reserved for it; the modern Sudamericana's ccup_fill skips lib_taken and the
 # qualifying's clubs), so
-#   - the qualifying (phase 2, the lpre with feed=8; classic: uefa <LPF> <rank> 4 0): from the annual table's 9th -- the
-#     2028 rule of prueba17: a 9th with a place gives it to the 10th, and so on;
-#   - the Sudamericana: from the 3rd -- the six best of the annual table with no Libertadores place (the 1st and 2nd always
-#     have one: a champion's, or the table's ARG 4-5), the 3rd among them since the 9th took the qualifying.
-LIBQ_FROM, SUD_FROM = 9, 3
+#   - the qualifying (phase 2, the lpre with feed=8; classic: uefa <LPF> <rank> 4 0): from the annual table's 3rd: a 3rd
+#     with a place gives it to the 4th, and so on;
+#   - the Sudamericana: from the 4th -- the next six of the annual table with no Libertadores place.
+# 25/12/2026: until then the 9th and the 3rd (prueba17), a rule the clubs voted down ("va a seguir el formato que teniamos":
+# Infobae 29/10/2026, La Gaceta)
+LIBQ_FROM, SUD_FROM = 3, 4
+LIB_KO = 10                     # the Libertadores' knockout
+SUD_KO = 622                    # the knockout of the world's Copa Sudamericana (its ccup line)
 
 
 def lpf_ranks(line, first, lpf):
@@ -192,6 +199,20 @@ def lpf_ranks(line, first, lpf):
             k += 1
         out.append(e)
     return line[:m.start(1)] + ",".join(out) + line[m.end(1):], k
+
+
+def own_regional_lines(seen, pending, merge_regional):
+    """22/12/2026: the world-file lines of fl26join's regional mover that a world without
+    the earlier countries' rules (Uruguay's, #178, write `jline fl26_join_regional` and `jline fl26_join_rflags`
+    first) does not have, so the Argentine pyramid's go on their own lines instead of being merged into those.
+    seen: what the merge found ("regional", "rflags"); pending: the Argentine lists; merge_regional: andeskit's
+    (Kit.merge_regional). Until now such a world stopped the Build ("Uruguay's rules first")."""
+    out = []
+    if "regional" not in seen:
+        out.append("jline fl26_join_regional " + " ".join(str(x) for x in merge_regional([0, 0, 0, 0, 0], pending["regional"])))
+    if "rflags" not in seen and pending.get("rflags"):
+        out.append("jline fl26_join_rflags " + " ".join(str(x) for x in pending["rflags"]))
+    return out
 
 
 def modern_suda(line):
@@ -222,7 +243,7 @@ def apply(pl, root, base, log=print):
     CUPS = [dict(c) for c in BASE_CUPS] + regional.cups() + [dict(c) for c in ti.CUPS] + [dict(c) for c in fa.CUPS] \
         + [dict(c) for c in copas.CUPS]
     by = {L["name"]: L for L in pl["leagues"]}
-    data = json.load(open(os.path.join(HERE, "argentina2026.json"), encoding="utf-8"))
+    data = json.load(open(os.path.join(HERE, "argentina2027.json"), encoding="utf-8"))
     db = os.path.join(root, "common", "etc", "pesdb")
     comp, regs, ents = (M.load(db, n) for n in ("Competition.bin", "CompetitionRegulation.bin", "CompetitionEntry.bin"))
     rows = [regs[i * M.REG:(i + 1) * M.REG] for i in range(len(regs) // M.REG)]
@@ -243,6 +264,13 @@ def apply(pl, root, base, log=print):
     libc = next(x for x in crow if M.comp_cid(x) == E.LIB_CID)
     lines = []
     pending = {}      # the lists merged into the earlier countries' lines at the end
+
+    # ---- 0. the first season's clubs of the LPF (lpf.START_SWAPS: the 2027 promoted and relegated)
+    ents, gnames = bytearray(ents), {}
+    for d in (db, base):
+        for tid, (nm, _ab) in B.game_clubs(d).items():
+            gnames.setdefault(tid, nm)
+    lpf.start_swaps(by, ents, gnames, log)
 
     # ---- 1. the zones
     zone_of = {}
@@ -296,14 +324,10 @@ def apply(pl, root, base, log=print):
     # ---- 2. the knockouts (and the interzonal matches, whose pairs are team ids of this build)
     lpf_ids = [int.from_bytes(ents[i * M.ENT:i * M.ENT + 4], "little") for i in range(len(ents) // M.ENT)
                if M.ent_cid(ents[i * M.ENT:(i + 1) * M.ENT]) == 22]
-    gnames = {}
-    for d in (db, base):
-        for tid, (nm, _ab) in B.game_clubs(d).items():
-            gnames.setdefault(tid, nm)
     lpf_tid = {gnames.get(t): t for t in lpf_ids}
     cl = [(0, ("team", lpf_tid[lpf.GAME_NAME[b]]), ("team", lpf_tid[lpf.GAME_NAME[a]])) for a, b in lpf.PAIRS]
-    clasicos = dict(code="LPF-CL", name="Clássicos (2º jogo)", host="LPF", et=False, pens=False, tier=1, fill="10-25",
-                    rounds=[(1, 0, lpf.CLASICOS_DAY, None)], names=["Clássicos"], ties=cl, rtie=[], izone=["LPF"])
+    clasicos = dict(code="LPF-CL", name="Clássicos", host="LPF", logo="LPF.png", et=False, pens=False, tier=1, fill="10-25",
+                    rounds=[(1, 0, lpf.CLAUSURA[-1], None)], names=["Clássicos"], ties=cl, rtie=[], izone=["LPF"])
     CUPS[:] = [c for c in CUPS if not c.get("izone") and not c["code"].startswith("PM-") and not c["code"].startswith("LPF-")]         + iz.cups(by, {k: v2 for k, v in lpf.GAME_NAME.items() for v2 in [lpf_tid.get(v)] if v2}) + PROMOS + lpf.CUPS + [clasicos]
     rid_of = {}
     new_c, new_r = bytearray(), bytearray()
@@ -345,7 +369,9 @@ def apply(pl, root, base, log=print):
         g = bytearray(src)
         g[M.R_ID:M.R_ID + 2] = r.to_bytes(2, "little")
         M.set_reg_cid(g, cid)
-        M.put_names(g, 0, c["name"] if c.get("own") else "%s - %s" % (host["name"], c["name"]))   # a competition of its own: its name alone
+        # 25/12/2026: a competition without an emblem shows its name in the list, and one of 42 bytes came out blank (40 did not)
+        nm = c["name"] if c.get("own") else "%s - %s" % (host["name"], c["name"])
+        M.put_names(g, 0, spanish(nm).replace("por el primer ascenso", "por el ascenso") if SPANISH else nm)   # a competition of its own: its name alone
         g[M.R_TEAMS] &= ~0x3f
         v = int.from_bytes(g[0x10:0x14], "little") & ~((1 << BIT_AWAY) | (1 << BIT_ET) | (1 << BIT_PENS))
         v |= (1 << BIT_ET if c["et"] else 0) | (1 << BIT_PENS if c["pens"] else 0)
@@ -379,6 +405,10 @@ def apply(pl, root, base, log=print):
             return 0x70000000 | s[1] << 8 | s[2]
         if s[0] == "fil":
             return 0x60000000 | s[1] << 7 | s[2]
+        if s[0] == "rival":                              # the rival by filiation of group 0's place 0 / 1
+            return 0x60001000 | s[1]
+        if s[0] == "camp":                               # a cup's clubs by campaign, the n-th
+            return 0xF0000000 | rid_of[s[1]] << 8 | s[2]
         if s[0] == "team":                               # a fixed club (the interzonal pairs)
             return 0x50000000 | s[1]
         if s[0] == "r":
@@ -395,6 +425,8 @@ def apply(pl, root, base, log=print):
             # The cup keeps its competition and regulation rows above, so the comp / reg ids are those of the world
             # tested in game (dropping them shifts every id after them); it has no lines: no matches, no item.
             lines.append("sline fl26_swiss_l27 %d %s" % (LPF, " ".join(str(lpf_tid[lpf.GAME_NAME[x]]) for p in lpf.L27 for x in p)))
+            lines.append("sline fl26_swiss_l27fx %d %d %s" % (LPF, lpf.FIXTURE_YEAR, " ".join(
+                str(lpf_tid[lpf.GAME_NAME[x]]) for m in lpf.fixture() for x in m)))      # 22/12/2026: the first season's real fixture
             lines.append("sline fl26_swiss_ldates %d %d %s" % (LPF, len(lpf.DATES_27), " ".join(str(gd(x)) for x in lpf.DATES_27)))
             lines.append("sline fl26_swiss_lhalf %d %d 0 14 0 0 0" % (lpf.HA, LPF))   # the Apertura, then the Clausura (halves 11 / 12:
             lines.append("sline fl26_swiss_lhalf %d %d 15 29 0 0 0" % (lpf.HC, LPF))   # nissin's numbers, the other countries use 1-10)
@@ -426,10 +458,10 @@ def apply(pl, root, base, log=print):
                     tid_of.setdefault(nm, int(t))
                     if nm.endswith(" (ARG)"):
                         tid_of.setdefault(nm[:-6], int(t))
-            miss = [nm for pr in pairs for nm in pr if nm not in tid_of]
+            miss = [nm for pr in pairs for nm in pr if isinstance(nm, str) and nm not in tid_of]
             if miss:
                 raise SystemExit("%s %d: club(s) not in this world: %s" % (c["code"], yr, miss))
-            y = [c["rid"], yr, len(pairs)] + [0x50000000 | tid_of[nm] for pr in pairs for nm in pr]
+            y = [c["rid"], yr, len(pairs)] + [0x50000000 | tid_of[nm] if isinstance(nm, str) else enc(nm, c) for pr in pairs for nm in pr]
             lines.append("sline fl26_swiss_tcupy " + " ".join(str(x) for x in y))
             if c.get("derbies"):   # prueba 3 (09/12/2026): the clasicos in opposite halves of the first round (fl26swiss tcderby)
                 miss = [nm for pr in c["derbies"] for nm in pr if nm not in tid_of]
@@ -545,7 +577,7 @@ def apply(pl, root, base, log=print):
     # 3 green, 4 amber, 5 red). The Primera Nacional's last two of each zone go down (AFA 2026, Boletín 6823; fl26join
     # sends places 17 and 18 down), the C's last plays the desafiliación.
     UP, PO, DN = 3, 4, 5
-    paint = [(z, 0, 0, [(1, 1, UP), (2, 8, PO), (102, 101, DN)]) for z in (PN, PNB)]     # final; Reducido; down
+    paint = [(z, 0, 0, [(1, 1, UP), (2, 8, PO), (103, 103, 6), (102, 101, DN)]) for z in (PN, PNB)]   # final; Reducido; promotion; down
     paint += [(BM, 0, 0, [(1, 1, UP), (2, 9, PO), (102, 101, DN)])]                       # up; Reducido; down
     paint += [(z, 0, 0, [(1, 1, UP), (2, 7, PO), (101, 101, DN)]) for z in (PC, PCB)]     # final; Reducido; desafiliación
     paint += [(z, 0, 0, [(1, 1, UP), (2, 4, PO)]) for z in (PR, PRB)]                     # final; Reducido
@@ -633,6 +665,11 @@ def apply(pl, root, base, log=print):
                 direct.append(tid)
             if h:
                 homes.append((tid, h))
+    for nm in (x for p in lpf.PAIRS for x in p):     # 25/12/2026: the LPF's clubs too (they had neither)
+        pv = lpf.INDIRECT.get(nm)
+        if pv is None:
+            direct.append(lpf_tid[lpf.GAME_NAME[nm]])
+        homes.append((lpf_tid[lpf.GAME_NAME[nm]], regional_host[prov_region[norm(pv)]] if pv else promo_a))
     for rid, t, up, down in tiers:
         slot = 255 if rid == LPF else next(L["slot"] for L in by.values() if L["rid"] == rid)
         groups += [rid, t, 0, up, down, slot]
@@ -726,6 +763,9 @@ def apply(pl, root, base, log=print):
             if p is not None:
                 seed += [tid, y, p, lpf.PROM_PJ[y]]
     lines.append("jline fl26_join_rprom %d 2 %d %s" % (LPF, len(seed) // 4, " ".join(str(x) for x in seed)))
+    lines.append("sline fl26_swiss_forder %d %d %s" % (LPF, lpf.FIRST_YEAR, " ".join(str(lpf_tid[lpf.GAME_NAME[x]]) for x in lpf.FIRST_ORDER)))
+    lines.append("sline fl26_swiss_fholder %d %d %d" % (SUD_KO, lpf.FIRST_YEAR, lpf_tid[lpf.GAME_NAME[lpf.FIRST_HOLDER]]))
+    lines.append("sline fl26_swiss_fholder %d %d %d" % (LIB_KO, lpf.FIRST_YEAR, lpf.FIRST_LIB_HOLDER))
     lines.append("sline fl26_swiss_filiation " + " ".join(str(x) for x in sorted(set(direct))))
     inv = [x for c in CUPS if c.get("invite") for x in (c["rid"],) + tuple(c["invite"])]
     pending["rinvite"] = inv
@@ -799,6 +839,7 @@ def apply(pl, root, base, log=print):
             seen.add("regional")
         elif key == "jline fl26_join_rflags":
             l = l + " " + " ".join(str(x) for x in pending["rflags"])
+            seen.add("rflags")
         elif key == "jline fl26_join_rzones":
             v0 = K.Kit.ints(l, key)
             l = key + " " + " ".join(str(x) for x in [v0[0] + pending["rzones"][0]] + v0[1:] + pending["rzones"][1:])
@@ -822,8 +863,11 @@ def apply(pl, root, base, log=print):
         elif l.startswith("confsubnames "):
             l = l + "|" + "|".join(folds)
         new.append(l)
-    if "regional" not in seen:
-        raise B.BuildError("argentina: the world file has no fl26_join_regional line (Uruguay's rules first)")
+    alone = own_regional_lines(seen, pending, K.Kit.merge_regional)
+    if alone:
+        log("argentina: no earlier country's regional line (a world without Uruguay's rules): the "
+            "Argentine pyramid's own")
+    new += alone
     for name, key in (("rzones", "jline fl26_join_rzones"), ("rlate", "jline fl26_join_rlate"), ("rlast", "jline fl26_join_rlast"),
                       ("rinvite", "jline fl26_join_rinvite"), ("rsleep", "jline fl26_join_rsleep")):
         if name not in seen and pending.get(name):

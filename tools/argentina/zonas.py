@@ -18,7 +18,7 @@ import re, sys
 # Places by the zpaint kinds (3 up, 4 play-off, 5 down): the texts of each league family, by the start of the league's
 # name in the world file -- the longest start first. From __init__.py's paint block (prueba 6, AFA 2026).
 ASCENSO = [
-    ("Primera Nacional", {"ascenso": "Final", "reducido": "Reducido", "descenso": "Descenso"}),
+    ("Primera Nacional", {"ascenso": "Final", "reducido": "Reducido", "promocion": "Promoción", "descenso": "Descenso"}),
     ("Primera B Metropolitana", {"ascenso": "Ascenso", "reducido": "Reducido", "descenso": "Descenso"}),
     ("Primera C", {"ascenso": "Final", "reducido": "Reducido", "descenso": "Desafiliación"}),
     ("Torneo Promocional Amateur", {"ascenso": "Final", "reducido": "Reducido"}),
@@ -26,7 +26,7 @@ ASCENSO = [
     ("Torneo Federal A Reválida", {"reducido": "2ª etapa", "descenso": "Descenso"}),
     ("Torneo Federal A", {"ascenso": "2ª fase", "reducido": "Mejores 5º"}),
 ]
-KIND_COLOUR = {"ascenso": "verde", "reducido": "ambar", "descenso": "rojo"}
+KIND_COLOUR = {"ascenso": "verde", "reducido": "ambar", "promocion": "naranja", "descenso": "rojo"}
 # the LPF's exact colours (the user, 15/12/2026: the official graphic's palette)
 LPF_COLOUR = {"libertadores": "#3B8BE0", "prelibertadores": "#5EC3F0", "sudamericana": "#1FB58F", "playoffs": "#E8A23A",
               "descenso": "#E04848"}
@@ -53,7 +53,7 @@ HEAD = """\
 #
 # <competición>: * (todas), el número de la competición (reg), o reg:anual (su tabla), reg:promedios, reg:grupo,
 #   reg:<mitad> (el número de la mitad: el primero de las líneas "sline fl26_swiss_lhalf" del mundo).
-# <tipo de zona> (las zonas que fl26swiss calcula solo): copa1 copa2 copa3 ascenso reducido descenso, o la copa:
+# <tipo de zona> (las zonas que fl26swiss calcula solo): copa1 copa2 copa3 ascenso reducido promocion descenso, o la copa:
 #   champions europa conference libertadores sudamericana afc1 afc2 afc3 caf1 caf2 concacaf ofc, y prelibertadores
 #   (los que entran a una fase previa de la Libertadores; sin línea propia, usan la de libertadores).
 # <color>: azul naranja turquesa verde ambar rojo blanco negro, el número de la paleta del juego (0 a 79), o #RRGGBB
@@ -112,7 +112,7 @@ def make(world):
         out.append("#      número del puesto en descenso). Vistas: %d:anual (la tabla anual), %s%d:promedios." % (
             lpf, "".join("%d:%d (%s), " % (lpf, x, n) for x, n in zip(h, ("Apertura", "Clausura"))), lpf))
         out.append("tipo ; %d ; libertadores ; %s ; Libertadores" % (lpf, LPF_COLOUR["libertadores"]))
-        out.append("tipo ; %d ; prelibertadores ; %s ; Prelibertadores    # la fase previa (el 9º de la anual)" % (
+        out.append("tipo ; %d ; prelibertadores ; %s ; Prelibertadores    # la fase previa (el 3º de la anual)" % (
             lpf, LPF_COLOUR["prelibertadores"]))
         out.append("tipo ; %d ; sudamericana ; %s ; Sudamericana" % (lpf, LPF_COLOUR["sudamericana"]))
         out.append("tipo ; %d ; copa1 ; %s ; Libertadores" % (lpf, LPF_COLOUR["libertadores"]))
@@ -130,7 +130,7 @@ def make(world):
         out.append("")
         out.append("# ---- Ascenso: qué es cada zona (los puestos los da el mundo, líneas zpaint)")
         for reg, nm, texts in asc:
-            for kind in ("ascenso", "reducido", "descenso"):
+            for kind in ("ascenso", "reducido", "promocion", "descenso"):
                 if kind in texts:
                     out.append("tipo ; %d ; %s ; %s ; %s    # %s" % (reg, kind, KIND_COLOUR[kind], texts[kind], nm))
     out.append("")

@@ -30,7 +30,7 @@ def zone_name(reg, zn):
 
 
 def cups():
-    data = json.load(open(os.path.join(HERE, "argentina2026.json"), encoding="utf-8"))
+    data = json.load(open(os.path.join(HERE, "argentina2027.json"), encoding="utf-8"))
     out, finals = [], {}
     for reg, zs in data["regional"]["regioes"].items():
         zones = sorted(zs, key=lambda z: int(z.split()[-1]))
@@ -44,8 +44,8 @@ def cups():
         if reg in ("Norte",):
             direct = [T(z, p) for z in Z for p in (1, 2)]
         elif reg == "Litoral Norte":                  # 1st and 2nd of the zones of 3+, the best 3rd of the zones of 4, Zona 1's winner
-            groups = [[T(z, 3) for z in z4]]
-            direct = [T(z, p) for z in z4 + z3 for p in (1, 2)] + [("r", 0, 1)] + [T(z, 1) for z in z2]
+            groups = [[T(z, 3) for z in z4]] if z2 else []   # 22/12/2026: with no zone of 2 the eight zones' 1st and 2nd are 16
+            direct = [T(z, p) for z in z4 + z3 for p in (1, 2)] + ([("r", 0, 1)] if z2 else []) + [T(z, 1) for z in z2]
         elif reg == "Litoral Sur":                    # 1st and 2nd of all, the two best 3rds of the zones of 4
             groups = [[T(z, 3) for z in z4]]
             direct = [T(z, p) for z in Z for p in (1, 2)] + [("r", 0, 1), ("r", 0, 2)]
@@ -59,6 +59,11 @@ def cups():
         elif reg == "Cuyo":                           # the leaders of the zones of 4 to the 3rd round (guide 3.6b)
             direct = [T(z, 1) for z in z4]
             second = [T(z, 2) for z in z4] + [T(z, p) for z in z3 for p in (1, 2)]
+            b = 16 - 3 * len(z4) - 2 * len(z3)        # 22/12/2026: the best leaders of the zones of 3 the 3rd round's eight still need
+            if b:
+                groups = [[T(z, 1) for z in z3]]
+                direct += [("r", 0, n) for n in range(1, b + 1)]
+                second = [T(z, 2) for z in z4 + z3] + [("r", 0, n) for n in range(b + 1, len(z3) + 1)]
         elif reg == "Bonaerense Pampeana Sur":
             # the leaders of the zones of 4 and the two best leaders of the zones of 3 to the 3rd round; the 2nds of the
             # zones of 4, the other leaders of the zones of 3 and the three best 2nds of the zones of 3 to the 2nd
@@ -66,9 +71,9 @@ def cups():
             direct = [T(z, 1) for z in z4] + [("r", 0, 1), ("r", 0, 2)]
             second = [T(z, 2) for z in z4] + [("r", 0, n) for n in range(3, len(z3) + 1)] + [("r", 1, n) for n in (1, 2, 3)]
         else:                                          # Patagónica: 1st and 2nd of the zones of 4 to the 3rd round;
-            groups = [[T(z, 2) for z in z3]]          # the leaders of the zones of 3 and the five best 2nds to the 2nd
+            groups = [[T(z, 2) for z in z3]]          # the leaders of the zones of 3 and their best 2nds (five in 2026) to the 2nd
             direct = [T(z, p) for z in z4 for p in (1, 2)]
-            second = [T(z, 1) for z in z3] + [("r", 0, n) for n in range(1, 6)]
+            second = [T(z, 1) for z in z3] + [("r", 0, n) for n in range(1, 2 * (16 - len(direct)) - len(z3) + 1)]
         ties, rounds, names = [], [], []
         r = 0
         if second:                                     # the 2nd round, then its winners join the direct ones

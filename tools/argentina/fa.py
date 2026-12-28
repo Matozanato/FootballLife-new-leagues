@@ -127,6 +127,9 @@ RLAST = [(RVA, 2, 4, 2026, 2026), (RVB, 2, 4, 2026, 2026), (RVA, 3, 4, 2027, 0),
 # ledger), and this package's own matching by name (argentina2026.json, copas.CA_2026). False: the recipe's names.
 REAL_NAMES = True
 NAMES = {
+    "Asociación Cultural y Deportiv": "Altos Hornos Zapla",          # 22/12/2026: the four up from the Regional
+    "Club Deportivo Juventud Unida": "Juventud Unida (Gualeguaychú)",
+    "Sport Club Pacífico": "Pacífico (General Alvear)",
     "Argentino (MM)": "Argentino (Monte Maíz)",
     "Atenas (RC)": "Atenas (Río Cuarto)",
     "Bartolomé Mitre (P)": "Bartolomé Mitre",
