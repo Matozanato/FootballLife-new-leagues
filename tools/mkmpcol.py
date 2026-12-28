@@ -28,7 +28,10 @@ What changes, in the AP2 (Flash-like) movie inside the layout's TXP2 container:
     of the container and repointing it left the screen empty in the game);
   - (0.3.0) each row also gets flZone, the zone strip on its left edge (ZONE_CELL): the DLL
     colours it by the row's place (Europe, up, play-off, down). A new name starts on a multiple
-    of 4 in the string table: the game finds a cell only by such a name.
+    of 4 in the string table: the game finds a cell only by such a name;
+  - (lab 15/12/2026) the points column's band, flPtsBand, under num_Points, and the legend's cells,
+    flLegC0..4 / flLegT0..4, under the table (PTS_BAND, style_cells): fl26swiss.dll fills them from
+    the user's modules\fl26zonas.txt.
 Each new cell goes after the last of its frame's tags, the header cell before num_MatchesPlayed:
 placed after it, it was never found (2026-10-21). The layout is checked against the one this was
 made for (sprites, cells, x positions) first; another one is left as it is.
@@ -62,6 +65,22 @@ ROW_SPRITE, HEAD_SPRITE = 16, 15
 # ZONE_X/ZONE_Y stay where they were measured
 ZONE_CELL, ZONE_DEPTH = "flZone", 22
 ZONE_X, ZONE_Y, ZONE_A, ZONE_D = -4, -18, 717, 1946
+# the table in the official graphic's style (lab 15/12/2026; fl26swiss.c zt_points, zt_legend):
+#   - flPtsBand, the points column's band: a copy of num_Points at depth 12 -- over the plate (1), under the number (13)
+#     -- at the number's x in frame 0 and in frame 3, at flZone's y; the DLL fills it with full blocks at flZone's scale
+#     (as tall as the row) and gives it the number's AlignH, so it is centred on the number whatever its width;
+#   - the legend: LEG_N colour chips (flLegC0..) and texts (flLegT0..), copies of num_Points in frame 0 only, LEG_Y
+#     below the row and LEG_STEP apart from LEG_X; the DLL writes the top row's (choice_0) only, so they show once,
+#     under the table. Measured on the Promedios page at 1920 wide (prueba 18, 2026-12-03): a left-aligned text starts
+#     106 px right of its cell's x (teamName 212 -> 318, num_MatchesPlayed 816 -> 922), a row is 45 px, the table ends at
+#     y 970 and "Atrás" sits at y 1005 from x 100 to 260: the legend from x 330, its middle near y 1010.
+# Only depths the row leaves free, below its last (29, the cursor's rect): cells at depths past the row's own left the
+# standings blank, then crashed the game (docs/research/research-findings.md, 2026-11-01).
+PTS_BAND, PTS_BAND_DEPTH = "flPtsBand", 12
+LEG_N = 5
+LEG_CHIP, LEG_TEXT = "flLegC%d", "flLegT%d"
+LEG_CHIP_DEPTHS, LEG_TEXT_DEPTHS = [2, 4, 6, 8, 10], [18, 20, 24, 26, 28]
+LEG_X, LEG_STEP, LEG_TDX, LEG_Y = 224, 290, 22, 730
 
 # TXP2 header: feature bit -> bytes of its entry
 TXP2_ORDER = [(0x1, 8), (0x2, 4), (0x8, 8), (0x10, 4), (0x40, 8), (0x80, 4), (0x100, 8),
@@ -424,6 +443,51 @@ def zone_cells(m):
     add_cell0(m, ROW_SPRITE, t, sw)
 
 
+def copy_place(m, p, inf, depth, name=None, xy=None, y=None):
+    """a copy of the PLACE_OBJECT at p (a plain one: name, matrix, translation) at depth, with name (an offset in the
+    string table), at xy (px), or with only its y moved; -> (tag bytes, its byte swaps)"""
+    w, size, t = m.tag(p)
+    flags = struct.unpack_from('<I', t, 4)[0]
+    if flags & 0x80007800 or 'tx' not in inf or inf['end'] != p + 4 + size:
+        raise Unknown("the tag at %d is not a plain one" % p)
+    sw = m.swaps_in(p, 4 + size)
+    struct.pack_into('<H', t, 8, depth)
+    if name is not None:
+        if 'name_field' not in inf:
+            raise Unknown("the tag at %d has no name" % p)
+        struct.pack_into('<H', t, inf['name_field'] - p, name)
+    if xy is not None:
+        struct.pack_into('<ii', t, inf['tx'] - p, int(round(xy[0] * 20)), int(round(xy[1] * 20)))
+    elif y is not None:
+        struct.pack_into('<i', t, inf['tx'] - p + 4, int(round(y * 20)))
+    return t, sw
+
+
+def style_cells(m):
+    """the points band and the legend (see PTS_BAND): flPtsBand in frames 0 and 3, the legend's cells in frame 0"""
+    _, sub = m.sprite(ROW_SPRITE)
+    tl = m.tags_of(sub)
+    used = {m.place_info(p)['depth'] for p, tid, _ in tl if tid == 0x7f}
+    ours = [PTS_BAND_DEPTH] + LEG_CHIP_DEPTHS + LEG_TEXT_DEPTHS
+    taken = [d for d in ours if d in used]
+    if taken:
+        raise Unknown("depths %s are taken in the row" % taken)
+    if max(ours) > max(used):
+        raise Unknown("depth %d is past the row's last, %d" % (max(ours), max(used)))
+    name = m.name_offset(PTS_BAND)
+    _, _, _, _, create, update, _ = m.cells(ROW_SPRITE, ["num_Points"])
+    c, sc = copy_place(m, *create["num_Points"], PTS_BAND_DEPTH, name=name, y=ZONE_Y)
+    u, su = copy_place(m, *update["num_Points"], PTS_BAND_DEPTH, y=ZONE_Y)
+    m.add_cell(ROW_SPRITE, c, u, sc, su)
+    for k in range(LEG_N):
+        for fmt, depth, x in ((LEG_CHIP, LEG_CHIP_DEPTHS[k], LEG_X + k * LEG_STEP),
+                              (LEG_TEXT, LEG_TEXT_DEPTHS[k], LEG_X + k * LEG_STEP + LEG_TDX)):
+            name = m.name_offset(fmt % k)
+            _, _, _, _, create, _, _ = m.cells(ROW_SPRITE, ["num_Points"])
+            t, sw = copy_place(m, *create["num_Points"], depth, name=name, xy=(x, LEG_Y))
+            add_cell0(m, ROW_SPRITE, t, sw)
+
+
 def check(m):
     """the layout this was made for: the seven columns of the rows at the game's x, nothing of ours"""
     if m.find_string(NEW_NUM) is not None or m.find_string(NEW_HEAD) is not None:
@@ -445,6 +509,7 @@ def mp_edit(m):
         columns(m, ROW_SPRITE, "num_", True)
         columns(m, HEAD_SPRITE, "title_", False)
         zone_cells(m)
+        style_cells(m)
     finally:
         XS_ON[1] -= MP_DX
         XS_OFF[1] -= MP_DX
@@ -539,6 +604,16 @@ def has_zones(path):
     got = []
     try:
         rebuild(open(path, "rb").read(), lambda m: got.append(m.find_string(ZONE_CELL) is not None))
+    except Exception:
+        return False
+    return bool(got and got[0])
+
+
+def has_style(path):
+    """a layout this wrote with the points band and the legend (lab 15/12/2026); one of 0.3.0's has the strip only"""
+    got = []
+    try:
+        rebuild(open(path, "rb").read(), lambda m: got.append(m.find_string(PTS_BAND) is not None))
     except Exception:
         return False
     return bool(got and got[0])

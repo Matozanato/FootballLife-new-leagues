@@ -10,6 +10,9 @@ the game cannot express with leagues alone live in `tools/argentina` and run ins
 - **A league package**, `Argentina-2026.fl26pack` (89 leagues, 362 clubs' squads): **2. My world** → **+ Add...** →
   the package → **Add** → **Build and install**. Then start a NEW Master League. The package carries the recipe key
   `country_rules: ["argentina"]` (`lbpackage.export` / `add`; `remove` takes it out again).
+- **The 2027 clubs.** The rules of the first season are 2027's, so the recipe needs the 2027 clubs. A recipe with the
+  package's 2026 clubs is converted with `python tools/argentina/recipe_2027.py <recipe.json> <out.json>` (each club keeps
+  its kits, players and ids); without it Build stops and says so.
 - **A recipe**: any recipe whose leagues are these, plus `"country_rules": ["argentina"]`.
 
 Needs: FL 2027, the NewLife Database 1.6b4, and the modules of this branch (fl26swiss, fl26join, fl26confgroups,
@@ -17,14 +20,14 @@ fl26chain, and their Lua).
 
 ## What is in it
 
-| Division | Format (2026) |
+| Division | Format (2027, from the first season) |
 |---|---|
-| Liga Profesional (the game's, reg 30) | 30 clubs. Apertura (rounds 1-15) and Clausura (16-30) on their own tables, the second clásico round; play-offs of 16 in each half; the Trofeo de Campeones (and its tie-break of the runners-up); relegation by promedio |
-| Primera Nacional | 2 zones of 18; the 1st promotion final; the Reducido (the final's loser in the 2nd phase) and its final; interzonal matches |
-| Primera B Metropolitana | 22 clubs; the Reducido of the 2nd to the 9th, reseeded each round |
+| Liga Profesional (the game's, reg 30) | 30 clubs in one table. Apertura (rounds 1-15) and Clausura (16-30) on their own tables, one clásico a date; the first season on the AFA's real fixture, the later ones in its shape; play-offs of 16 in each half; the Trofeo de Campeones (and its tie-break of the runners-up); relegation by promedio |
+| Primera Nacional | 2 zones of 18; the 1st promotion final; the Reducido (the final's loser in the 2nd phase) and its final; interzonal matches; the 17th and 18th of each zone go down, the 16th plays the promotion: a club of direct filiation v the B Metropolitana's, of indirect v the Federal A's |
+| Primera B Metropolitana | 23 clubs; the Reducido of the 2nd to the 9th, reseeded each round; two down, the 3rd from the bottom plays the promotion v the Primera C's |
 | Federal A | 4 zones; the 2nd phase (Zona Campeonato) and the Reválida as leagues that start mid-season; their knockouts |
 | Primera C | 2 zones; the final, the Reducido, the desafiliación and the promotion v the Promocional; interzonal matches |
-| Torneo Argentino del Interior | from 2027: 4 zones of 16, play-offs and repescagem (2026: asleep) |
+| Torneo Argentino del Interior | from 2027: 4 zones of 16, play-offs and repescagem (asleep in the first season) |
 | Torneo Promocional Amateur | 2 zones; the final and the Reducido |
 | Torneo Regional Federal Amateur | 8 regions, 70 zones of 2 to 4 clubs; each region's knockout; the 2026 final stage |
 
@@ -34,13 +37,17 @@ birth in 2027, zones split again in even parts every year.
 
 The cups (`tools/argentina/copas.py`):
 
-- **Copa Argentina** — the game's own competition (49, reg 59) played as a knockout of 64 in six one-match rounds; 2026
-  is the real draw (10/12/2025); from 2027 the LPF's 30 and the quotas of the divisions below. It gives ARG 3.
+- **Copa Argentina** — the game's own competition (49, reg 59) played as a knockout of 64 in six one-match rounds; the
+  first season is the real 2027 draw; then the LPF's 30 and the quotas of the divisions below. It gives ARG 3.
 - **Supercopa Argentina** — the game's own (79, reg 92): the Copa's winner v the Trofeo's (its runner-up when one club
-  won both). 2026: Independiente Rivadavia v Estudiantes.
-- **Supercopa Internacional** — new: the Trofeo's winner v the Liga's champion (annual table). 2026: Estudiantes v
-  Rosario Central.
-- **Recopa de Campeones** — new, from 2027: a triangular of the three winners, 3/2/1/0 points.
+  won both). First season: Boca Juniors v River Plate.
+- **Supercopa Internacional** — new: the Trofeo's winner v the Liga's champion (annual table). First season: River Plate v
+  Boca Juniors.
+- **Recopa de Campeones** — new: a triangular of the three winners, 3/2/1/0 points, in June. First season: Boca Juniors,
+  Estudiantes and Rosario Central. Neutral grounds are not in the world: they are the stadium server's maps.
+
+The career's first year (2026 in the game) is the real 2027 season. How many clubs the B Metropolitana and the Federal A
+have changes from year to year: the Primera Nacional's relegated go to one or the other by their filiation.
 
 All of them are filled on 3 January, so Competition Info shows their clubs and ties from the season's start.
 
@@ -61,7 +68,7 @@ modules' comments.
 2. the world file's lines (below), replacing earlier ones of the same kinds;
 3. the competitions' emblems from `tools/argentina/data/logos`.
 
-Data: `data/argentina2026.json` (the 2026 clubs, zones and filiation, NewLife ids), `c_interzonal_2026.json`,
+Data: `data/argentina2027.json` (the 2027 clubs, zones and filiation, NewLife ids), `fixture_lpf_2027.txt` (the AFA's fixture), `c_interzonal_2026.json`,
 `provincias.json` (the provinces of the Primera Nacional's and Federal A's clubs, from Wikipedia 2026).
 
 Builder rules this needed:

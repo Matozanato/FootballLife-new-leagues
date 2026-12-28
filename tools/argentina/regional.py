@@ -17,6 +17,11 @@ DAYS5 = [("10-18", "10-21"), ("10-25", "11-01"), ("11-08", "11-15"), ("11-22", "
 FINAL_PAIRS = [("Norte", "Cuyo"), ("Litoral Norte", "Litoral Sur"), ("Centro", "Bonaerense Pampeana Norte"),
                ("Bonaerense Pampeana Sur", "Patagónica")]
 ROUND_NAME = {2: "2ª rodada", 3: "3ª rodada", 4: "4ª rodada", 5: "5ª rodada", 6: "6ª rodada"}
+# lab 03/12/2026 (the user, item 5): from 2027 every region's zones of 4-6 clubs (fl26join rzfit), as many as its clubs
+# fill, and a knockout of 8 from the quarter-finals (fl26swiss tcupl): the zones' leaders, then the best 2nds, then the
+# best 3rds when short (points per match, goal difference, goals), 1v8, 4v5, 2v7, 3v6, two legs, penalties
+FIT_FROM, FIT_MIN, FIT_MAX = 2027, 4, 6
+LATE_BRACKET = (1, 8, 4, 5, 2, 7, 3, 6)
 
 
 def zone_name(reg, zn):
@@ -25,7 +30,7 @@ def zone_name(reg, zn):
 
 
 def cups():
-    data = json.load(open(os.path.join(HERE, "argentina2026.json"), encoding="utf-8"))
+    data = json.load(open(os.path.join(HERE, "argentina2027.json"), encoding="utf-8"))
     out, finals = [], {}
     for reg, zs in data["regional"]["regioes"].items():
         zones = sorted(zs, key=lambda z: int(z.split()[-1]))
@@ -39,8 +44,8 @@ def cups():
         if reg in ("Norte",):
             direct = [T(z, p) for z in Z for p in (1, 2)]
         elif reg == "Litoral Norte":                  # 1st and 2nd of the zones of 3+, the best 3rd of the zones of 4, Zona 1's winner
-            groups = [[T(z, 3) for z in z4]]
-            direct = [T(z, p) for z in z4 + z3 for p in (1, 2)] + [("r", 0, 1)] + [T(z, 1) for z in z2]
+            groups = [[T(z, 3) for z in z4]] if z2 else []   # 22/12/2026: with no zone of 2 the eight zones' 1st and 2nd are 16
+            direct = [T(z, p) for z in z4 + z3 for p in (1, 2)] + ([("r", 0, 1)] if z2 else []) + [T(z, 1) for z in z2]
         elif reg == "Litoral Sur":                    # 1st and 2nd of all, the two best 3rds of the zones of 4
             groups = [[T(z, 3) for z in z4]]
             direct = [T(z, p) for z in Z for p in (1, 2)] + [("r", 0, 1), ("r", 0, 2)]
@@ -54,6 +59,11 @@ def cups():
         elif reg == "Cuyo":                           # the leaders of the zones of 4 to the 3rd round (guide 3.6b)
             direct = [T(z, 1) for z in z4]
             second = [T(z, 2) for z in z4] + [T(z, p) for z in z3 for p in (1, 2)]
+            b = 16 - 3 * len(z4) - 2 * len(z3)        # 22/12/2026: the best leaders of the zones of 3 the 3rd round's eight still need
+            if b:
+                groups = [[T(z, 1) for z in z3]]
+                direct += [("r", 0, n) for n in range(1, b + 1)]
+                second = [T(z, 2) for z in z4 + z3] + [("r", 0, n) for n in range(b + 1, len(z3) + 1)]
         elif reg == "Bonaerense Pampeana Sur":
             # the leaders of the zones of 4 and the two best leaders of the zones of 3 to the 3rd round; the 2nds of the
             # zones of 4, the other leaders of the zones of 3 and the three best 2nds of the zones of 3 to the 2nd
@@ -61,9 +71,9 @@ def cups():
             direct = [T(z, 1) for z in z4] + [("r", 0, 1), ("r", 0, 2)]
             second = [T(z, 2) for z in z4] + [("r", 0, n) for n in range(3, len(z3) + 1)] + [("r", 1, n) for n in (1, 2, 3)]
         else:                                          # Patagónica: 1st and 2nd of the zones of 4 to the 3rd round;
-            groups = [[T(z, 2) for z in z3]]          # the leaders of the zones of 3 and the five best 2nds to the 2nd
+            groups = [[T(z, 2) for z in z3]]          # the leaders of the zones of 3 and their best 2nds (five in 2026) to the 2nd
             direct = [T(z, p) for z in z4 for p in (1, 2)]
-            second = [T(z, 1) for z in z3] + [("r", 0, n) for n in range(1, 6)]
+            second = [T(z, 1) for z in z3] + [("r", 0, n) for n in range(1, 2 * (16 - len(direct)) - len(z3) + 1)]
         ties, rounds, names = [], [], []
         r = 0
         if second:                                     # the 2nd round, then its winners join the direct ones
@@ -95,13 +105,21 @@ def cups():
         days = DAYS5 if r == 5 else DAYS4
         assert r <= len(days), (reg, r)
         days = days[len(days) - r:]
+        # from 2027: the quarter-finals first, from a group of the 1st and 2nd of every zone (fl26swiss widens it to the
+        # 3rds when the zones in use are fewer than four); the 2026 rounds before them not played
+        qf, gl = r - 3, len(groups)
+        assert sum(1 for t in ties if t[0] == qf) == 4, (reg, qf)
+        groups = groups + [[T(z, p) for z in Z for p in (1, 2)]]
+        assert len(groups[-1]) <= 24, reg                                 # fl26swiss TC_MAXGM
+        late = (FIT_FROM, qf, [("r", gl, n) for n in LATE_BRACKET])
         code = "RG-" + {"Norte": "N", "Litoral Norte": "LN", "Litoral Sur": "LS", "Centro": "CE", "Cuyo": "CU",
                         "Bonaerense Pampeana Norte": "PN", "Bonaerense Pampeana Sur": "PS"}.get(reg, "PA")
         out.append(dict(code=code, name="Mata-mata regional", host=zone_name(reg, "Zona 1"), hosts=[zone_name(reg, "Zona 1")],
                         et=False, pens=True, tier=5, fill="10-13",
                         rounds=[(2, 1, a, b) for a, b in days], names=names, ties=ties, groups=groups,
                         rtie=[(len(ties) - 1, 4, 4)],                 # the two finalists to the Interior (D10)
-                        invite=(6, 4, 2026)))                         # 2026: the best six not promoted (D11)
+                        invite=(6, 4, 2026),                          # 2026: the best six not promoted (D11)
+                        late=late))
         finals[reg] = (code, len(ties) - 1)
     hosts = [zone_name(reg, "Zona 1") for reg in data["regional"]["regioes"]]
     out.append(dict(code="RG-ETF", name="Etapa final", host=hosts[0], hosts=hosts, et=False, pens=True, tier=5,

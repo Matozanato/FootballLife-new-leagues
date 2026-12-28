@@ -134,7 +134,7 @@ def main():
 
         print("\nThe zone strip")
         z = by.get(M.ZONE_CELL)
-        expect(z is not None and names[-1] == M.ZONE_CELL, "flZone, the last cell of frame 0")
+        expect(z is not None and names.index(M.ZONE_CELL) > names.index(M.NEW_NUM), "flZone in frame 0, after the MP cells")
         if z:
             pts = by["num_Points"]
             expect(z['depth'] == M.ZONE_DEPTH and struct.unpack_from('<ii', m.D, z['tx']) == (M.ZONE_X * 20, M.ZONE_Y * 20),
@@ -143,6 +143,26 @@ def main():
         expect(all(m.find_string(n) % 4 == 0 for n in (M.NEW_NUM, M.NEW_HEAD, M.ZONE_CELL)),
                "our names start on 4 in the string table")
         expect(depths_unique(f0), "no two cells of frame 0 at one depth")
+
+        print("\nThe points band and the legend (lab 15/12/2026)")
+        pts, b = by["num_Points"], by.get(M.PTS_BAND)
+        ty = lambda inf: struct.unpack_from('<i', m.D, inf['tx'] + 4)[0] / 20
+        expect(b is not None and b['depth'] == M.PTS_BAND_DEPTH and pts['depth'] > b['depth'] > by["plate"]['depth'],
+               "flPtsBand at depth %d: over the plate, under num_Points" % M.PTS_BAND_DEPTH)
+        if b:
+            expect(x_of(m, b) == x_of(m, pts) and ty(b) == M.ZONE_Y and b['flags'] == pts['flags'],
+                   "frame 0: at num_Points' x, flZone's y, num_Points' kind of tag")
+            b3 = f3.get(M.PTS_BAND)
+            expect(b3 is not None and x_of(m, b3) == x_of(m, f3["num_Points"]) and ty(b3) == M.ZONE_Y,
+                   "frame 3: moved with num_Points (x %s)" % (b3 and x_of(m, b3)))
+        legend = [(M.LEG_CHIP % k, M.LEG_CHIP_DEPTHS[k], M.LEG_X + k * M.LEG_STEP) for k in range(M.LEG_N)] + \
+                 [(M.LEG_TEXT % k, M.LEG_TEXT_DEPTHS[k], M.LEG_X + k * M.LEG_STEP + M.LEG_TDX) for k in range(M.LEG_N)]
+        expect(all(n in by and by[n]['depth'] == d and x_of(m, by[n]) == x and ty(by[n]) == M.LEG_Y for n, d, x in legend),
+               "%d legend cells at their depths, x and y %d" % (len(legend), M.LEG_Y))
+        expect(all(n not in f3 for n, _, _ in legend), "the legend's cells stay put in frame 3 (no update)")
+        row_last = max(inf['depth'] for n, inf, _ in f0 if n in ("plate", "rect"))
+        expect(max(inf['depth'] for _, inf, _ in f0) == row_last, "no cell past the row's own last depth (%d)" % row_last)
+        expect(all(m.find_string(n) % 4 == 0 for n in [M.PTS_BAND] + [n for n, _, _ in legend]), "their names start on 4")
 
         print("\nThe header")
         hh = [(n, inf) for n, inf, _ in frame_cells(m, M.HEAD_SPRITE, 0)]
@@ -214,6 +234,19 @@ def main():
             leaguebuilder.mp_for_world(world, game, lines3.append)
             expect(M.has_zones(made) and open(made, "rb").read() == before,
                    "made again, with the strip (%s)" % "; ".join(lines3))
+            print("\nA world built before 15/12/2026 (the strip, no band nor legend), switched on")
+            sc = M.style_cells
+            M.style_cells = lambda mm: None
+            try:
+                old30 = M.make(data)
+            finally:
+                M.style_cells = sc
+            open(made, "wb").write(old30)
+            expect(M.has_zones(made) and not M.has_style(made), "the 0.3.0 layout: has_zones, not has_style")
+            lines4 = []
+            leaguebuilder.mp_for_world(world, game, lines4.append)
+            expect(M.has_style(made) and open(made, "rb").read() == before,
+                   "made again, with the band and the legend (%s)" % "; ".join(lines4))
             om = os.path.join(tmp, "gameworld", *M.PACKAGE.split("/"))
             os.makedirs(os.path.dirname(om))
             open(om, "wb").write(data)
