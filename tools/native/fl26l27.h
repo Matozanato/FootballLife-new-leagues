@@ -252,4 +252,98 @@ static int l27_parse(const uint32_t* v, int n, uint16_t* reg, l27_pairs_t* P)
   *reg = (uint16_t)v[0];
   return 1;
 }
+
+/* ---- a season's fixture given by the world file (22/12/2026, the user: "que la primera temporada use estos partidos y
+ * localías por fecha; desde la segunda, sorteo normal"): `sline fl26_swiss_l27fx <reg> <year> (<home> <away>) x 450`, team
+ * ids, the thirty matchdays in order. A real fixture spreads the clasicos over the dates (one a date in 2027), so l27_check
+ * does not fit it: l27_fx_check asks what the grid and the tables need. */
+#define L27_FX_LINE (2 + 2 * L27_MDS * L27_PAIRS)
+typedef struct { uint16_t reg, year; l27_season_t S; } l27_fx_t;
+
+static int l27_fx_parse(const uint32_t* v, int n, l27_fx_t* F)
+{
+  if (!v || n != L27_FX_LINE || !v[0] || v[0] > 0xffff || !v[1] || v[1] > 0xffff) return 0;
+  memset(F, 0, sizeof *F);
+  F->reg = (uint16_t)v[0]; F->year = (uint16_t)v[1];
+  for (int k = 0; k < L27_MDS * L27_PAIRS; k++) {
+    F->S.home[k / L27_PAIRS][k % L27_PAIRS] = v[2 + 2 * k];
+    F->S.away[k / L27_PAIRS][k % L27_PAIRS] = v[3 + 2 * k];
+  }
+  return 1;
+}
+
+/* the given fixture against the clubs of the clasico pairs P: 0 when sound -- 1 a club twice, missing or not of P on a
+   matchday, 2 a pair not met once (a clasico pair twice), 3 a clasico twice in one half or with the same home club, 4 a
+   club not 15 home. A half has one cell a pair, so no pair may meet twice in it */
+static int l27_fx_check(const l27_pairs_t* P, const l27_season_t* S)
+{
+  static uint8_t met[2][L27_CLUBS][L27_CLUBS];                                /* [half][home][away] */
+  int homes[L27_CLUBS] = { 0 };
+  memset(met, 0, sizeof met);
+  for (int md = 0; md < L27_MDS; md++) {
+    int seen[L27_CLUBS] = { 0 };
+    for (int m = 0; m < L27_PAIRS; m++) {
+      int h = -1, a = -1;
+      for (int p = 0; p < L27_PAIRS; p++) {
+        if (P->a[p] == S->home[md][m]) h = 2 * p; if (P->b[p] == S->home[md][m]) h = 2 * p + 1;
+        if (P->a[p] == S->away[md][m]) a = 2 * p; if (P->b[p] == S->away[md][m]) a = 2 * p + 1;
+      }
+      if (h < 0 || a < 0 || h == a || seen[h]++ || seen[a]++) return 1;
+      met[md / L27_HALF][h][a]++; homes[h]++;
+    }
+  }
+  for (int i = 0; i < L27_CLUBS; i++) {
+    for (int j = i + 1; j < L27_CLUBS; j++) {
+      int x0 = met[0][i][j], y0 = met[0][j][i], x1 = met[1][i][j], y1 = met[1][j][i], pair = (i ^ 1) == j;
+      if (x0 + y0 + x1 + y1 != (pair ? 2 : 1)) return 2;
+      if (pair && (x0 + y0 != 1 || x0 + x1 != 1)) return 3;
+    }
+    if (homes[i] != L27_HALF) return 4;
+  }
+  return 0;
+}
+
+/* 25/12/2026 (the user: "un clásico por fecha en todas las temporadas"): a later season in the shape of the given fixture F.
+ * base are F's pairs, P this season's: l27_resolve keeps a pair's place, so the club at a place of P plays the matches of
+ * the club at that place of base. The rest changes: home and away swap every other year (a pair that meets once a year
+ * takes turns), and by the seed the dates of the two halves turn together, may run backwards, and the halves may trade
+ * places. Of those 60 forms, from the seed's on, the first whose longest home or away run is no longer than F's own.
+ * 1 when a sound season was built (l27_fx_check). */
+static int l27_fx_run(const l27_pairs_t* P, const l27_season_t* S)
+{
+  int best = 0;
+  for (int c = 0; c < L27_CLUBS; c++) {
+    uint32_t t = c & 1 ? P->b[c / 2] : P->a[c / 2];
+    signed char q[L27_MDS];
+    for (int md = 0; md < L27_MDS; md++) q[md] = l27_has(S->home[md], L27_PAIRS, t) ? 1 : -1;
+    int r = l27_run(q, L27_MDS);
+    if (r > best) best = r;
+  }
+  return best;
+}
+static int l27_fx_next(const l27_pairs_t* base, const l27_fx_t* F, const l27_pairs_t* P, int year, uint32_t seed, l27_season_t* S)
+{
+  if (!l27_valid(base) || !l27_valid(P) || l27_fx_check(base, &F->S)) return 0;
+  int most = l27_fx_run(base, &F->S), swap = (year - F->year) & 1;
+  uint32_t s = seed ^ 0x5bd1e995u;
+  for (int i = 0; i < 4; i++) l27_rand(&s);
+  int first = (int)(l27_rand(&s) % (4 * L27_HALF));
+  for (int v = 0; v < 4 * L27_HALF; v++) {
+    int form = (first + v) % (4 * L27_HALF), turn = form / 4, back = form & 1, halves = form >> 1 & 1;
+    memset(S, 0, sizeof *S);
+    for (int md = 0; md < L27_MDS; md++) {
+      int d = (md % L27_HALF + turn) % L27_HALF, h = (md / L27_HALF) ^ halves;
+      int from = h * L27_HALF + (back ? L27_HALF - 1 - d : d);
+      for (int m = 0; m < L27_PAIRS; m++) {
+        uint32_t x[2] = { F->S.home[from][m], F->S.away[from][m] }, y[2] = { 0, 0 };
+        for (int z = 0; z < 2; z++)
+          for (int p = 0; p < L27_PAIRS; p++) { if (base->a[p] == x[z]) y[z] = P->a[p]; if (base->b[p] == x[z]) y[z] = P->b[p]; }
+        S->home[md][m] = y[swap]; S->away[md][m] = y[!swap];
+      }
+    }
+    S->maxrun = l27_fx_run(P, S);
+    if (S->maxrun <= most) return !l27_fx_check(P, S);
+  }
+  return 0;                                          /* never: the fixture's own form is one of them */
+}
 #endif

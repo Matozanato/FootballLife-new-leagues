@@ -2177,6 +2177,15 @@ static int rcl_find(const rcl_t* c, int n, uint32_t club)
   for (int i = 0; i < n; i++) if (cpo_same(c[i].club, club)) return i;
   return -1;
 }
+/* 25/12/2026: a phase's last places go down, but not a club that has gone up this New Year -- in a short zone a club can be among
+   the last and still be in the knockouts that follow (the Federal A's Reválida: the 5th of five went up by the promotion, was
+   sent down here, and the division above ended a club short). The next one above goes instead */
+static int rcl_gone_up(const rcl_t* x, int place, uint32_t reg)
+{
+  if (x->tier >= g_rg[x->g].tier) return 0;
+  logf("new year: regional -- %08x (place %d of %u) has gone up: passed over", x->club, place, (unsigned)reg);
+  return 1;
+}
 /* LAB-URU-PROM (part 2) */
 /* the New Year: each league's season kept, its ndown worst to their tier (the tie-break's loser among them) */
 static void pr2_newyear(rcl_t* c, int n, int season, HMODULE sw)
@@ -2546,6 +2555,7 @@ static void regional_exchange(const uint16_t* closed, int nclosed, unsigned char
         logf("new year: regional -- %08x (place %d of %u) plays at tier %u already: passed over", c[i].club, j + 1, g_rl_reg[k], g_rg[c[i].g].tier);
         continue;
       }
+      if (rcl_gone_up(&c[i], j + 1, g_rl_reg[k])) continue;
       c[i].tier = g_rl_tier[k]; took++;
       logf("new year: regional -- %08x (place %d of %u) to tier %u", c[i].club, j + 1, g_rl_reg[k], g_rl_tier[k]);
     }
@@ -2575,6 +2585,7 @@ static void regional_exchange(const uint16_t* closed, int nclosed, unsigned char
       for (int q = 0; q < g_rlh_k[k] && !mine; q++) mine = h == g_rlh_home[k][q];
       int i = mine ? rcl_find(c, n, t[j]) : -1;
       if (i < 0) continue;
+      if (rcl_gone_up(&c[i], j + 1, g_rlh_reg[k])) continue;
       c[i].tier = g_rlh_tier[k]; took++;
       logf("new year: regional -- %08x (place %d of %u, its region) to tier %u", c[i].club, j + 1, g_rlh_reg[k], g_rlh_tier[k]);
     }

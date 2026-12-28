@@ -2466,6 +2466,52 @@ static final_t* assoc_seed(uint16_t source)
   return f;
 }
 
+/* 25/12/2026 (the user: the real entrants of the 2027 cups in a career's first season, which has no table of the year before):
+   `sline fl26_swiss_forder <league> <year> <team ids>` -- the clubs that go first in that season's order, the rest behind by squad
+   strength; `sline fl26_swiss_fholder <cup> <year> <team id>` -- that cup's champion of the year before (lib9_titleholders) */
+#define FORDER_MAX 8
+static struct { uint16_t reg, year; int n; uint32_t id[FINAL_MAX]; } g_forder[FORDER_MAX], g_fholder[FORDER_MAX];
+static int g_nforder = 0, g_nfholder = 0;
+static int rc_cal_year(void);
+__declspec(dllexport) int fl26_swiss_forder(const uint32_t* v, int n)
+{
+  if (!v || n < 3 || n - 2 > FINAL_MAX || g_nforder >= FORDER_MAX) return g_nforder;
+  g_forder[g_nforder].reg = (uint16_t)v[0]; g_forder[g_nforder].year = (uint16_t)v[1]; g_forder[g_nforder].n = n - 2;
+  for (int i = 2; i < n; i++) g_forder[g_nforder].id[i - 2] = v[i];
+  logf("fl26swiss: forder -- league %u, season %u: %d club(s) in a given order", (unsigned)v[0], (unsigned)v[1], n - 2);
+  return ++g_nforder;
+}
+__declspec(dllexport) int fl26_swiss_fholder(const uint32_t* v, int n)
+{
+  if (!v || n != 3 || g_nfholder >= FORDER_MAX) return g_nfholder;
+  g_fholder[g_nfholder].reg = (uint16_t)v[0]; g_fholder[g_nfholder].year = (uint16_t)v[1]; g_fholder[g_nfholder].id[0] = v[2];
+  logf("fl26swiss: fholder -- cup %u, season %u: the champion before it is team %u", (unsigned)v[0], (unsigned)v[1], (unsigned)v[2]);
+  return ++g_nfholder;
+}
+static void forder_apply(uint16_t reg, uint32_t* club, int* str, unsigned n)
+{
+  for (int g = 0; g < g_nforder; g++) {
+    if (g_forder[g].reg != reg || g_forder[g].year != rc_cal_year()) continue;
+    unsigned at = 0;
+    for (int i = 0; i < g_forder[g].n; i++)
+      for (unsigned k = at; k < n; k++) {
+        if (club[k] >> 14 != g_forder[g].id[i]) continue;
+        uint32_t c = club[k]; int s = str[k];
+        for (; k > at; k--) { club[k] = club[k - 1]; str[k] = str[k - 1]; }
+        club[at] = c; str[at++] = s;
+        break;
+      }
+    logf("fl26swiss: forder -- league %u: %u of %d given club(s) first", (unsigned)reg, at, g_forder[g].n);
+  }
+}
+static uint32_t club_of_id(uint32_t id);
+static uint32_t fholder_club(uint16_t cup)
+{
+  for (int g = 0; g < g_nfholder; g++)
+    if (g_fholder[g].reg == cup && g_fholder[g].year == rc_cal_year()) return club_of_id(g_fholder[g].id[0]);
+  return 0;
+}
+
 /* the league's clubs, strongest first; worked out once per summer */
 static final_t* seed_of(uint16_t reg)
 {
@@ -2495,6 +2541,7 @@ static final_t* seed_of(uint16_t reg)
     }
   }
   f->n = known ? (uint16_t)n : 0;
+  if (known) forder_apply(reg, f->club, str, n);
   if (!known) { logf("fl26swiss: first season -- reg %u: no squad could be read; list order stands", (unsigned)reg); return 0; }
   state_store();
   if (n < 3) return f;
@@ -6450,6 +6497,8 @@ static unsigned lib9_titleholders(uint32_t holder[2])
     sk >= 0 ? kept_conmebol_holder(g_ccup[sk].ko)
             : kept_conmebol_holder(CUPWIN_LIB_RUNNER)
   };
+  if (!candidate[0]) candidate[0] = fholder_club(10);
+  if (!candidate[1] && sk >= 0) candidate[1] = fholder_club(g_ccup[sk].ko);
   unsigned n = 0;
   for (int h = 0; h < 2; h++) {
     uint32_t club = candidate[h];
@@ -13197,11 +13246,50 @@ static int tc_pending(const tcup_t* c, uint32_t s, int year, int depth)
     for (int j = 0; j < c->gn[g]; j++) if (tc_pending(c, c->gs[g][j], year, depth + 1)) return 1;
     return 0;
   }
+  if (p == 0x60000000u && (s & 0x1000u)) {              /* a rival by filiation: every candidate decided */
+    for (int j = 2; c->ng && j < c->gn[0]; j++) if (tc_pending(c, c->gs[0][j], year, depth + 1)) return 1;
+    return 0;
+  }
   if (p == 0xE0000000u && ((s >> 16) & 0xff) == 2) {
     int id = (int)((s >> 8) & 0xff);
     if (id < 0 || id >= GD_MAX || !g_gd[id].used) return 0;
     gd_member(c, id, 0, year);                          /* makes the draw when its field is complete */
     return !(g_gd[id].cyear == year || g_gd[id].ryear == year);
+  }
+  return 0;
+}
+/* 25/12/2026 (in game: the Federal A's 2nd phase had its last round on day 284, the day its quarter-finals were made: they took the
+   table of a round before, a club of theirs was then 5th and entered the next cup twice, met itself in the final, and the
+   Primera Nacional began 2028 with 35): a table a round takes a place from has matches of this year still to play, and they
+   are its last (no more than its clubs: two rounds). A cup made in the middle of a season is not held */
+static int tc_table_open(uint16_t lg, int year)
+{
+  const unsigned char* bs = (const unsigned char*)(g_base + MATCH_BASE_SITE);
+  const unsigned char* cs = (const unsigned char*)(g_base + MATCH_CAP_SITE);
+  if (bs[0] != 0x48 || bs[1] != 0x8d || bs[2] != 0x88 || cs[0] != 0x81 || cs[1] != 0xff) return 0;
+  uint32_t base = *(const uint32_t*)(bs + 3), cap = *(const uint32_t*)(cs + 2);
+  unsigned char* o = (unsigned char*)((owner_fn)(uintptr_t)(g_base + OWNER_RVA))();
+  unsigned char* blk = o ? *(unsigned char**)(o + 0x48) : 0;
+  unsigned char* rec = find_rec(lg);
+  if (!blk || !rec || !cap || cap > 200000) return 0;
+  unsigned left = 0;
+  for (uint32_t i = 0; i < cap; i++) {
+    const unsigned char* m = blk + base + (size_t)i * MATCH_STRIDE;
+    if (*(const uint16_t*)m != 0xffff && *(const uint16_t*)(m + 4) == lg && *(const uint16_t*)(m + 8) == year && !(m[7] & 0x40)) left++;
+  }
+  return left && left <= rec_count(rec);
+}
+static uint16_t tc_waits_table(const tcup_t* c, uint32_t s, int year)   /* the league source s waits for, or 0 */
+{
+  s &= ~TC_SRC_SEED;
+  uint32_t p = s & 0xf0000000u;
+  uint16_t lg = (uint16_t)((s >> 8) & 0xffff);
+  if (p == TC_SRC_TAB) return tc_table_open(lg, year) ? lg : 0;
+  int g = p == TC_SRC_RANK ? (int)((s >> 8) & 0xff) : p == 0x60000000u ? 0 : -1;
+  for (int j = 0; g >= 0 && g < c->ng && j < c->gn[g]; j++) {
+    uint32_t q = c->gs[g][j] & ~TC_SRC_SEED;
+    lg = (uint16_t)((q >> 8) & 0xffff);
+    if ((q & 0xf0000000u) == TC_SRC_TAB && tc_table_open(lg, year)) return lg;
   }
   return 0;
 }
@@ -14147,6 +14235,19 @@ static void tcup_tick(void)
         }
         continue;
       }
+      if (d < c->day[r][0] - 2) {                    /* 25/12/2026: a league's last matches not played yet: another day */
+        uint16_t lg = 0;
+        for (int t = 0; t < c->nt && !lg; t++) {
+          if (c->t[t].round != r || (c->y1 == year && t < c->n1 && c->a1[t] && c->b1[t])) continue;
+          lg = tc_waits_table(c, tc_tie_src(c, t, 0, year), year);
+          if (!lg) lg = tc_waits_table(c, tc_tie_src(c, t, 1, year), year);
+        }
+        if (lg) {
+          static int said = 0;
+          if (said++ < 60) logf("fl26swiss: tcup -- day %d: reg %u round %d waits for the last matches of league %u", d, (unsigned)c->reg, r + 1, (unsigned)lg);
+          continue;
+        }
+      }
       tc_make(c, r, year);
     }
     if (c->champ_year != year && (c->flags & TC_F_TRI) && c->nt == 3 && tc_fresh(c, c->nr - 1, year)) {   /* lab 23/11/2026 */
@@ -14541,14 +14642,28 @@ __declspec(dllexport) int fl26_swiss_filiation(const uint32_t* v, int n)
   return g_nfil;
 }
 static int fil_direct(uint32_t c) { for (int i = 0; i < g_nfil; i++) if ((g_fil[i] >> 14) == (c >> 14)) return 1; return 0; }
+/* 25/12/2026 (the user: "juega el 16º de CADA zona, con el rival según afiliación"): 0x60001000 | seat -- the rival of the seat-th of
+   two places. Group 0 = [place 0, place 1, the two rivals for a club of direct filiation, the two for one of indirect]: the first of
+   its filiation's; the second for place 1 when both places are of one filiation, so that no rival is asked twice */
+static uint32_t fil_rival(const tcup_t* c, int seat)
+{
+  if (!c->ng || c->gn[0] < 6) return 0;
+  int year = rc_cal_year();
+  uint32_t a = tc_source(c, c->gs[0][0], year, 0, 0), b = tc_source(c, c->gs[0][1], year, 0, 0);
+  if (!a || !b) return 0;
+  int da = fil_direct(a), db = fil_direct(b), dir = seat ? db : da;
+  return tc_source(c, c->gs[0][(dir ? 2 : 4) + (seat && da == db)], year, 0, 0);
+}
 static uint32_t tc_fil_source(const tcup_t* c, uint32_t s)
 {
+  if (s & 0x1000u) return fil_rival(c, (int)(s & 1));
   int dir = (s >> 7) & 1, want = (int)(s & 0x7f);
   if (!c->ng || want < 1) return 0;
   uint32_t cl[96]; tc_key_t ky[96]; int m = 0;
   for (int j = 0; j < c->gn[0]; j++) {
     if ((c->gs[0][j] & 0xf0000000u) != TC_SRC_TAB) continue;
-    unsigned char* rec = find_rec((uint16_t)((c->gs[0][j] >> 8) & 0xffff));
+    uint16_t lg = (uint16_t)((c->gs[0][j] >> 8) & 0xffff);
+    unsigned char* rec = find_rec(lg);
     unsigned nl = rec ? rec_count(rec) : 0;
     for (unsigned q = 0; q < nl && m < 96; q++) {
       uint32_t x = canon_club(rec_clubs(rec)[q]);
@@ -14759,6 +14874,28 @@ __declspec(dllexport) int fl26_swiss_l27(const uint32_t* v, int n)
   return g_nl27;
 }
 static int l27_of(uint16_t reg) { for (int i = 0; i < g_nl27; i++) if (g_l27[i].reg == reg) return i; return -1; }
+/* 22/12/2026: one season's fixture as data (fl26l27.h l27fx): that year these matches, any other year the draw */
+static l27_fx_t g_l27fx; static int g_nl27fx = 0;
+__declspec(dllexport) int fl26_swiss_l27fx(const uint32_t* v, int n)
+{
+  g_nl27fx = l27_fx_parse(v, n, &g_l27fx);
+  if (!g_nl27fx) logf("fl26swiss: l27fx -- bad line (%d values, want %d)", n, L27_FX_LINE);
+  else logf("fl26swiss: l27fx -- reg %u: the fixture of %u given", (unsigned)g_l27fx.reg, (unsigned)g_l27fx.year);
+  return g_nl27fx;
+}
+/* that fixture for reg's season when it is sound for its clubs now (else said, and the draw plays) */
+static int l27_given(int i, int year, const uint32_t* tid, int m)
+{
+  if (!g_nl27fx || g_l27fx.reg != g_l27[i].reg || g_l27fx.year != year) return 0;
+  l27_pairs_t Q; l27_info_t inf;
+  if (!l27_resolve(&g_l27[i].base, tid, m, &Q, &inf) || inf.promoted) {
+    logf("fl26swiss: l27fx -- ATTENTION reg %u: the clubs of %d are not the given fixture's; drawn", (unsigned)g_l27fx.reg, year);
+    return 0;
+  }
+  int bad = l27_fx_check(&g_l27[i].base, &g_l27fx.S);
+  if (bad) logf("fl26swiss: l27fx -- ATTENTION reg %u: the given fixture failed its check %d; drawn", (unsigned)g_l27fx.reg, bad);
+  return !bad;
+}
 static int l27_any_reg(void) { return g_nl27 > 0 ? (int)g_l27[0].reg : 0; }   /* prueba 5: career_seed's fixture */
 /* last season's pairs: the kept ones when there are, else the world file's */
 static int l27_prev(int i, l27_pairs_t* p)
@@ -14788,6 +14925,7 @@ static void l27_put(l27put_t* P, int md, uint32_t home, uint32_t away)
   x->md = (uint32_t)md; x->side = 0;                 /* side 0 at (i,j): i at home */
   y->md = (uint32_t)md; y->side = 1;
 }
+static int libr_year(void);
 static int l27_build(void* ctx, uint16_t id)
 {
   int i = l27_of(id);
@@ -14822,13 +14960,24 @@ static int l27_build(void* ctx, uint16_t id)
   }
   unsigned char* rec = find_rec(id);
   int year = rec ? *(uint16_t*)(rec + 0x2fc) : 0;
+  if (!year || year == 0xffff) year = libr_year();   /* the league is in no season yet while its fixture is built: the game date's year */
   LARGE_INTEGER qpc; QueryPerformanceCounter(&qpc);
   uint32_t seed = 2166136261u;                       /* a new draw every season (and every build) */
   uint32_t mix[4] = { (uint32_t)year, (uint32_t)abs_day(), (uint32_t)qpc.LowPart, GetTickCount() };
   for (int k = 0; k < 16; k++) { seed ^= ((unsigned char*)mix)[k]; seed *= 16777619u; }
   l27_draw_t d; l27_draw(seed, &d);
   static l27_season_t S;
-  int bad = !l27_season(&P, &d, &S) ? -1 : l27_check(&P, &S);
+  int given = l27_given(i, year, tid, m);
+  if (given) { S = g_l27fx.S; P = g_l27[i].base; }
+  /* 25/12/2026 (the user: "un clásico por fecha en todas las temporadas"): the later seasons are the given fixture's shape */
+  else if (g_nl27fx && g_l27fx.reg == g_l27[i].reg && year > g_l27fx.year) {
+    if (l27_fx_next(&g_l27[i].base, &g_l27fx, &P, year, seed, &S)) {
+      given = 2;
+      logf("fl26swiss: lpf27 -- reg %u, season %d: one clasico a date, from the fixture of %u (seed %08x, longest home or away run %d)",
+           (unsigned)id, year, (unsigned)g_l27fx.year, seed, S.maxrun);
+    } else logf("fl26swiss: lpf27 -- ATTENTION reg %u: the fixture of %u gives no season %d; drawn", (unsigned)id, (unsigned)g_l27fx.year, year);
+  }
+  int bad = given ? 0 : !l27_season(&P, &d, &S) ? -1 : l27_check(&P, &S);
   if (bad) {
     logf("fl26swiss: lpf27 -- ATTENTION reg %u: the season drawn (seed %08x) failed its own check %d; the game's own round "
          "robin plays it", (unsigned)id, seed, bad);
@@ -14841,11 +14990,13 @@ static int l27_build(void* ctx, uint16_t id)
     for (int k = 0; k < L27_PAIRS; k++) l27_put(&put, md, S.home[md][k], S.away[md][k]);
   if (put.bad) logf("fl26swiss: lpf27 -- ATTENTION reg %u: %d match(es) did not fit the grid", (unsigned)id, put.bad);
   *(uint32_t*)((unsigned char*)ctx + OFF_MATCHDAYS) = L27_MDS;
-  logf("fl26swiss: lpf27 -- reg %u, season %d: %d matches on %d matchdays, the clasicos on date %d of the Apertura and "
+  if (given) logf("fl26swiss: lpf27 -- reg %u, season %d: %d matches on %d matchdays, the world file's fixture%s (l27fx)",
+                  (unsigned)id, year, L27_MDS * L27_PAIRS - put.bad, L27_MDS, given == 2 ? "'s shape" : "");
+  else logf("fl26swiss: lpf27 -- reg %u, season %d: %d matches on %d matchdays, the clasicos on date %d of the Apertura and "
        "of the Clausura (seed %08x)", (unsigned)id, year, L27_MDS * L27_PAIRS - put.bad, L27_MDS, S.k + 1, seed);
-  logf("fl26swiss: lpf27 --   pairs from %s: %d down, %d up, %d rival(s) inherited; nobody 3 home or away in a row: %s",
-       kept ? "last season" : "the world file", inf.departed, inf.promoted, inf.orphans, S.maxrun <= 2 ? "yes" : "NO");
-  {
+  if (given != 1) logf("fl26swiss: lpf27 --   pairs from %s: %d down, %d up, %d rival(s) inherited; nobody 3 home or away in a row: %s",
+       kept ? "last season" : "the world file", inf.departed, inf.promoted, inf.orphans, S.maxrun <= 2 ? "yes" : "no");
+  if (!given) {
     char line[400]; int q = 0; line[0] = 0;
     for (int k = 0; k < L27_PAIRS && q < (int)sizeof line - 24; k++)
       q += snprintf(line + q, sizeof line - (size_t)q, " %u-%u", S.home[S.k][k], S.away[S.k][k]);
@@ -28884,10 +29035,10 @@ static void* mp_child(void* widget, const char* name)
  * The palette, read in FL26 2.2 on 2026-11-01 (the ranking numbers drawn in each index): 70 blue
  * (0,125,255), 3 orange (244,78,0), 34 teal (2,163,174), 62 green (0,255,0), 67 amber
  * (255,189,0), 72 red (208,8,8). Without that layout the cell is not found and nothing is done. */
-enum { ZONE_CL, ZONE_EL, ZONE_ECL, ZONE_UP, ZONE_PO, ZONE_DOWN, ZONE_N };
+enum { ZONE_CL, ZONE_EL, ZONE_ECL, ZONE_UP, ZONE_PO, ZONE_DOWN, ZONE_PROMO, ZONE_N };   /* PROMO: the promotion against the division below */
 _Static_assert(ZONE_CL == 0, "ccup_champs compares zone_code with 0");
-static const int ZONE_COLOUR[ZONE_N] = { 70, 3, 34, 62, 67, 72 };
-static const char* const ZONE_NAME[ZONE_N] = { "top continental cup (blue)", "second continental cup (orange)", "third continental cup (teal)", "up", "play-off", "down" };
+static const int ZONE_COLOUR[ZONE_N] = { 70, 3, 34, 62, 67, 72, 3 };
+static const char* const ZONE_NAME[ZONE_N] = { "top continental cup (blue)", "second continental cup (orange)", "third continental cup (teal)", "up", "play-off", "down", "promotion" };
 #define ZONE_SCALE 1.85f        /* 1.0: a 7 x 14 px block at 1152 wide; at 1920 the rows are 45 px apart and 1.9 drew 43-45 px, the last row 2 px past the table edge (FL27, 2026-11-01); 1.85: 43 px */
 #define ZCOL_RVA   0xe48a80u    /* setColor(widget, index, keep) */
 #define ZDB_RVA    0x14b6a60u   /* the competitions' owner */
@@ -29164,7 +29315,7 @@ static int annual_down(uint16_t reg, unsigned i)
  * the game's own reading (zcomp below) painted nothing or the wrong rows there.
  *   sline fl26_swiss_zpaint <reg> <first year> <last year> <n> (<from> <to> <zone>) x n
  * Places from 1; 101 and up count from the bottom (101 the last, 102 the one above it) -- the zones are evened out every
- * New Year, so their sizes change. Zone: 3 up (green), 4 play-off (amber), 5 down (red). Years: 0 = no bound. A place no
+ * New Year, so their sizes change. Zone: 3 up (green), 4 play-off (amber), 5 down (red), 6 the promotion. Years: 0 = no bound. A place no
  * range names is left blank. */
 #define ZP_MAX 64
 #define ZP_RANGES 8
@@ -29285,7 +29436,7 @@ static void cell_set(void* w, const char* s)
  *   ajuste ; banda ; <glyphs> [; <scale>] | glifo ; <glyph> [; <scale>] | texto ; <colour> [; <scale>]
  *          | leyenda ; si/no | rojo ; si/no | exactos ; si/no
  * <comp>: * | <reg> | <reg>:anual | <reg>:promedios | <reg>:grupo | <reg>:<half id> (the lhalf lines'). <kind>: copa1
- * copa2 copa3 ascenso reducido descenso; <cup>: champions europa conference libertadores sudamericana afc1 afc2 afc3 caf1
+ * copa2 copa3 ascenso reducido descenso promocion; <cup>: champions europa conference libertadores sudamericana afc1 afc2 afc3 caf1
  * caf2 concacaf ofc (zone_fam), prelibertadores (a place into a Libertadores pre-round; without a line, libertadores'). <colour>: a palette index under 0x50, or azul naranja turquesa verde ambar rojo blanco
  * negro (the indices read in game, research-findings: 70 3 34 62 67 72 1 0), or #RRGGBB (lab 15/12/2026, the user's
  * exact LPF colours: written into one of the palette's free test entries, zt_idx; "ajuste ; exactos ; no" gives those
@@ -29317,8 +29468,8 @@ static ztp_t g_ztp[ZTP_MAX]; static int g_nztp;
 static char g_zt_band[16], g_zt_glyph[16];
 static float g_zt_band_scale, g_zt_glyph_scale, g_zt_text_scale;   /* 0: as the layout has it */
 static int g_zt_text_col, g_zt_legend, g_zt_red, g_zt_exact, g_zt_said;
-static const char* const ZK_WORD[ZONE_N] = { "copa1", "copa2", "copa3", "ascenso", "reducido", "descenso" };
-static const char* const ZK_TEXT[ZONE_N] = { "Copa principal", "Copa secundaria", "Tercera copa", "Ascenso", "Play-off", "Descenso" };
+static const char* const ZK_WORD[ZONE_N] = { "copa1", "copa2", "copa3", "ascenso", "reducido", "descenso", "promocion" };
+static const char* const ZK_TEXT[ZONE_N] = { "Copa principal", "Copa secundaria", "Tercera copa", "Ascenso", "Play-off", "Descenso", "Promoci\xc3\xb3n" };
 static const char* const ZF_WORD[ZF_N] = { "", "champions", "europa", "conference", "libertadores", "sudamericana",
                                            "afc1", "afc2", "afc3", "caf1", "caf2", "concacaf", "ofc", "prelibertadores" };
 static const char* const ZF_TEXT[ZF_N] = { "", "Champions", "Europa League", "Conference", "Libertadores", "Sudamericana",
