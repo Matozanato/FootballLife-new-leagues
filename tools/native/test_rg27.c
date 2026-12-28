@@ -65,6 +65,9 @@ static int fl_id(const char* key, int dflt)
   return dflt;
 }
 static int RG0 = 310;   /* the first of the eight regs (FL_IDS rg0) */
+/* 22/12/2026: the eight regs need not follow each other -- a world built on another's free ids
+   has them apart (735, 736, 739, ...): FL_IDS rg1..rg7, else rg0 + 1..7 as before */
+static int RG[8];
 static int read_world(const char* path)
 {
   FILE* f = fopen(path, "rb");
@@ -88,8 +91,9 @@ static int read_world(const char* path)
     if (strcmp(name, "fl26_swiss_tcup") && !tl) continue;
     char* p = line + off; uint32_t v[MAXV]; int n = 0;
     while (*p && n < MAXV) { char* e; unsigned long x = strtoul(p, &e, 10); if (e == p) break; v[n++] = (uint32_t)x; p = e; }
-    if (n < 1 || (int)v[0] < RG0 || (int)v[0] > RG0 + 7) continue;
-    int k = (int)v[0] - RG0;
+    int k = 0;
+    while (n >= 1 && k < 8 && RG[k] != (int)v[0]) k++;
+    if (n < 1 || k == 8) continue;
     if (tl) { memcpy(W_TL[k], v, sizeof(uint32_t) * (size_t)n); N_TL[k] = n; }
     else { memcpy(W_TC[k], v, sizeof(uint32_t) * (size_t)n); N_TC[k] = n; }
   }
@@ -175,7 +179,7 @@ static const char* nm(uint16_t r) { return r < 2048 && NAME[r][0] ? NAME[r] : "?
 
 static void region(int k, int trials)
 {
-  uint16_t reg = (uint16_t)(RG0 + k);
+  uint16_t reg = (uint16_t)RG[k];
   int nr = 0, nt = 0;
   if (!sw_shape(reg, &nr, &nt)) { FAIL("reg %u: no cup", reg); return; }
   int qf = sw_first(reg, 2027), f26 = sw_first(reg, 2026);
@@ -327,7 +331,8 @@ int main(int argc, char** argv)
 {
   setvbuf(stdout, NULL, _IONBF, 0);
   RG0 = fl_id("rg0", 310);
-  if (argc < 2 || !read_world(argv[1])) { printf("FAIL: usage test_rg27 <fl26world.txt> [trials] [seed] (the eight tcup lines 310-317)\n"); return 1; }
+  for (int k = 0; k < 8; k++) { char key[4] = { 'r', 'g', (char)('0' + k), 0 }; RG[k] = k ? fl_id(key, RG0 + k) : RG0; }
+  if (argc < 2 || !read_world(argv[1])) { printf("FAIL: usage test_rg27 <fl26world.txt> [trials] [seed] (the eight tcup lines 310-317, or FL_IDS rg0..rg7)\n"); return 1; }
   int trials = argc > 2 ? atoi(argv[2]) : 200;
   if (argc > 3) rs = (uint32_t)strtoul(argv[3], 0, 10);
   g_logf = fopen("test_rg27.log", "w");
@@ -344,12 +349,12 @@ int main(int argc, char** argv)
   sw_init((uint64_t)(uintptr_t)IMG);
   if (fl26_swiss_lphase(W_LP, N_LP) <= 0) FAIL("fl26swiss refused the world's lphase lines");
   for (int k = 0; k < 8; k++) {
-    if (fl26_swiss_tcup(W_TC[k], N_TC[k]) != k + 1) FAIL("fl26swiss refused the tcup line of reg %d", RG0 + k);
-    if (!N_TL[k]) FAIL("reg %d has no tcupl line", RG0 + k);
-    else if (fl26_swiss_tcupl(W_TL[k], N_TL[k]) != 4) FAIL("fl26swiss refused the tcupl line of reg %d", RG0 + k);
+    if (fl26_swiss_tcup(W_TC[k], N_TC[k]) != k + 1) FAIL("fl26swiss refused the tcup line of reg %d", RG[k]);
+    if (!N_TL[k]) FAIL("reg %d has no tcupl line", RG[k]);
+    else if (fl26_swiss_tcupl(W_TL[k], N_TL[k]) != 4) FAIL("fl26swiss refused the tcupl line of reg %d", RG[k]);
   }
   {   /* a bad tcupl: not the round's ties */
-    uint32_t bad[] = { (uint32_t)RG0, 2027, 1, 3, 1, 2, 3, 4, 5, 6 };
+    uint32_t bad[] = { (uint32_t)RG[0], 2027, 1, 3, 1, 2, 3, 4, 5, 6 };
     if (fl26_swiss_tcupl(bad, 10) != 0) FAIL("a tcupl line with 3 ties for a round of 4 was taken");
   }
   sw_log(g_logf, 1);

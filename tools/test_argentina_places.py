@@ -6,12 +6,13 @@ The recipe's places keep their count; tools/argentina only moves their ranks (lp
 
   - Libertadores groups: the Apertura's, the Clausura's and the Copa Argentina's champions, the annual table's 1st and 2nd
     with no place (uefa lines, as before);
-  - Libertadores phase 2 (the lpre with feed=8): the annual table's 9th, the next one when the 9th has a place (prueba17);
-  - Copa Sudamericana (the modern one, ccup with 8 groups): from the 3rd -- the six best with no Libertadores place.
+  - Libertadores phase 2 (the lpre with feed=8): the annual table's 3rd, the next one when the 3rd has a place;
+  - Copa Sudamericana (the modern one, ccup with 8 groups): from the 4th -- the six best with no Libertadores place.
 
 Without an argument: the rewrite on nissin's own lines (the CONMEBOL world of #178). With a built world: its LPF places
 counted (5 + 1 + 6, the recipe's) and the standings' zone strip asked of fl26swiss.c itself (zone_access, built natively
-with zig): blue 1, 2 and 9, orange 3-8, nothing else -- what the user saw of prueba17 (blue 1-2-9).
+with zig): blue 1, 2 and 3, orange 4-9, nothing else.
+28/12/2026: until 25/12/2026 the 9th and the 3rd, a rule the clubs voted down (tools/argentina LIBQ_FROM, SUD_FROM).
 """
 import os, re, shutil, subprocess, sys, tempfile
 
@@ -45,11 +46,11 @@ RECOPA = "ccup 258 ko=258 groups=0 entry=10:0,257:0 fill=42 national=1 days=49,5
 
 check(A.modern_suda(SUD) and not A.modern_suda(RECOPA) and not A.modern_suda(LIBQ), "the modern Sudamericana's line is told apart")
 s2, k = A.lpf_ranks(SUD, A.SUD_FROM, LPF)
-check(k == 6 and lpf_tokens(s2) == ["30:%d" % r for r in range(3, 9)], "Sudamericana: the LPF's six from the 3rd (%s)" % lpf_tokens(s2))
+check(k == 6 and lpf_tokens(s2) == ["30:%d" % r for r in range(4, 10)], "Sudamericana: the LPF's six from the 4th (%s)" % lpf_tokens(s2))
 check(s2.replace(",".join(lpf_tokens(s2)), "") == SUD.replace(",".join(lpf_tokens(SUD)), ""), "Sudamericana: nothing else of the line changed")
 q2, k = A.lpf_ranks(LIBQ, A.LIBQ_FROM, LPF)
-check(k == 1 and lpf_tokens(q2) == ["30:9"], "phase 2: ARG 6 the annual table's 9th (%s)" % lpf_tokens(q2))
-check(q2.replace("30:9", "30:6") == LIBQ, "phase 2: nothing else of the line changed (its order, the alt= indexes)")
+check(k == 1 and lpf_tokens(q2) == ["30:3"], "phase 2: ARG 6 the annual table's 3rd (%s)" % lpf_tokens(q2))
+check(q2.replace("30:3", "30:6") == LIBQ, "phase 2: nothing else of the line changed (its order, the alt= indexes)")
 check(A.lpf_ranks(F1, A.LIBQ_FROM, LPF) == (F1, 0), "phase 1 (no LPF place) left alone")
 w, k = A.lpf_ranks("ccup 9 ko=9 groups=8 entry=30:0,30:250,30:255,30:4,300:1 fill=1", 1, LPF)
 check(k == 1 and "30:0,30:250,30:255,30:1,300:1" in w, "a winner's 0 and the special ranks kept; another league's 300 is not the LPF")
@@ -121,8 +122,8 @@ if len(sys.argv) > 1:
     s = [t for l in L if A.modern_suda(l) for t in lpf_tokens(l)]
     other = [t for l in L if (l.startswith("lpre ") or l.startswith("ccup ")) and not A.modern_suda(l)
              and not (l.startswith("lpre ") and re.search(r"\sfeed=8(\s|$)", l)) for t in lpf_tokens(l)]
-    check(q == ["30:9"], "Libertadores phase 2: the 9th (%s)" % q)
-    check(s == ["30:%d" % r for r in range(3, 9)], "Copa Sudamericana: the six from the 3rd (%s)" % s)
+    check(q == ["30:3"], "Libertadores phase 2: the 3rd (%s)" % q)
+    check(s == ["30:%d" % r for r in range(4, 10)], "Copa Sudamericana: the six from the 4th (%s)" % s)
     check(not other, "no LPF place in another continental line (%s)" % other)
     check(len(groups) + len(q) + len(s) == 12, "12 places in all, the recipe's 5 + 1 + 6 (none added)")
     z = zones(world)
@@ -130,10 +131,10 @@ if len(sys.argv) > 1:
         print("SKIPPED the zone strip: no zig")
     else:
         cl, el, v, (flib, fpre, fsud), fams = z
-        want = [cl if r in (1, 2, 9) else el if 3 <= r <= 8 else -1 for r in range(1, 17)]
+        want = [cl if r in (1, 2, 3) else el if 4 <= r <= 9 else -1 for r in range(1, 17)]
         show = lambda xs: " ".join("B" if x == cl else "O" if x == el else "-" if x == -1 else str(x) for x in xs)
         check(v == want, "the LPF's zone strip, rows 1-16: %s (wanted %s)" % (show(v), show(want)))
-        wantf = [flib if r in (1, 2) else fpre if r == 9 else fsud if 3 <= r <= 8 else 0 for r in range(1, 17)]
+        wantf = [flib if r in (1, 2) else fpre if r == 3 else fsud if 4 <= r <= 9 else 0 for r in range(1, 17)]
         showf = lambda xs: " ".join("L" if x == flib else "P" if x == fpre else "S" if x == fsud else "-" if x == 0 else str(x) for x in xs)
         check(fams == wantf, "its cups, rows 1-16 (L Libertadores, P its pre-round, S Sudamericana): %s (wanted %s)" % (showf(fams), showf(wantf)))
 

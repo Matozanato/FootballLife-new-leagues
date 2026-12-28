@@ -42,7 +42,7 @@ void sw_init(uint64_t base); int sw_absday(void); int sw_l27_build(void* ctx, ui
 int sw_view_on(void); int sw_view_hid(void); int sw_current(uint16_t reg); void sw_screen(void* self);
 void sw_menu_choice(int half, uint16_t host, uint32_t comp); void sw_restype_setup(void* tramp, uint16_t cupreg);
 uint32_t sw_restype(uint32_t id); void sw_log(FILE* f, int echo); int sw_log_has(const char* what); void sw_lhv_check(void);
-int fl26_swiss_l27(const uint32_t* v, int n); int fl26_swiss_ldates(const uint32_t* v, int n);
+int fl26_swiss_l27(const uint32_t* v, int n); int fl26_swiss_l27fx(const uint32_t* v, int n); int fl26_swiss_ldates(const uint32_t* v, int n);
 int fl26_swiss_lhalf(const uint32_t* v, int n); int fl26_swiss_season_year(void);
 /* fl26join.c (test_season27_jn.c) */
 void jn_init(uint64_t base); void jn_exchange(const uint16_t* closed, int n, unsigned char* blk); void jn_log(FILE* f, int echo);
@@ -111,6 +111,7 @@ static FILE* g_logf;
 static const int MONTH0[13] = { 0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334, 365 };
 
 /* ---- the world file ---- */
+static uint32_t W_FX[1024]; static int N_FX;   /* 22/12/2026: a season's fixture given (l27fx) */
 static uint32_t W_L27[64], W_LD[64], W_LH[4][16], W_PROM[400]; static int N_L27, N_LD, N_LH, NLH[4], N_PROM;
 static uint32_t W_TC[2][64]; static int N_TC[2];   /* the Primera Nacional's finals: tcup 300 and 302 */
 static uint32_t W_RZ[4096], W_RG[8192]; static int N_RZ, N_RG;   /* lab 02/12/2026: the zones kept even, by distance */
@@ -126,6 +127,7 @@ static int read_world(const char* path)
     if (sscanf(line, "sline %63s %n", name, &off) == 1 || sscanf(line, "jline %63s %n", name, &off) == 1) {
       unsigned a0 = 0, a1 = 0; sscanf(line + off, "%u %u", &a0, &a1);   /* 08/12/2026: the world of all the countries has others' */
       if (!strcmp(name, "fl26_swiss_l27")) { dst = W_L27; nd = &N_L27; cap = 64; }
+      else if (!strcmp(name, "fl26_swiss_l27fx")) { dst = W_FX; nd = &N_FX; cap = 1024; }
       else if (!strcmp(name, "fl26_swiss_ldates") && a0 == LPF) { dst = W_LD; nd = &N_LD; cap = 64; }
       else if (!strcmp(name, "fl26_swiss_lhalf") && a1 == LPF && N_LH < 4) { dst = W_LH[N_LH]; nd = &NLH[N_LH]; cap = 16; N_LH++; }
       else if (!strcmp(name, "fl26_join_rprom")) { dst = W_PROM; nd = &N_PROM; cap = 400; }
@@ -627,6 +629,15 @@ static int build_season(uint32_t* list, int n, const uint32_t* down, const uint3
         both[i][j]++;
       }
   if (bad) FAIL("%d grid cell(s) not consistent", bad);
+  int given = N_FX == 902 && (int)W_FX[1] == g_year;                 /* the season given: match by match as the file has it */
+  int shape = N_FX == 902 && (int)W_FX[1] <= g_year;                 /* 25/12/2026: and the later ones in its shape, one clasico a date */
+  if (given) {
+    int hit = 0;
+    for (int q = 0; q < 450; q++)
+      for (int k = 0; k < cnt[q / 15]; k++) hit += list[home[q / 15][k]] >> 14 == W_FX[2 + 2 * q] && list[away[q / 15][k]] >> 14 == W_FX[3 + 2 * q];
+    if (hit != 450) FAIL("%d of the 450 matches of the given fixture", hit);
+    printf("  %d: the world file's fixture, %d of 450 matches on their date and ground\n", g_year, hit);
+  }
   int total = 0;
   for (int md = 0; md < 30; md++) {
     total += cnt[md];
@@ -644,13 +655,18 @@ static int build_season(uint32_t* list, int n, const uint32_t* down, const uint3
         if (np < 15) { pa[np] = i; pb[np] = j; np++; }
         int m0 = legmd[0][i][j], m1 = legmd[1][i][j];
         if (k0 < 0) k0 = m0;
-        if (m0 != k0 || m1 != 15 + k0) FAIL("clasico %u-%u on matchdays %d and %d (the others on %d and %d)", list[i] >> 14, list[j] >> 14, m0 + 1, m1 + 1, k0 + 1, k0 + 16);
+        if (shape ? m1 != 15 + m0 : m0 != k0 || m1 != 15 + k0) FAIL("clasico %u-%u on matchdays %d and %d (the others on %d and %d)", list[i] >> 14, list[j] >> 14, m0 + 1, m1 + 1, k0 + 1, k0 + 16);
         uint32_t s0 = ((cell_t*)((vec_t*)L[0].b)[i].b)[j].side, s1 = ((cell_t*)((vec_t*)L[1].b)[i].b)[j].side;
         if (s0 == s1) FAIL("clasico %u-%u: the same home club in both halves", list[i] >> 14, list[j] >> 14);
       }
       if (both[i][j] > 2) FAIL("%u and %u meet %d times", list[i] >> 14, list[j] >> 14, both[i][j]);
     }
   if (np != 15) FAIL("%d clasico pairs", np);
+  if (shape) {
+    int on[15] = { 0 };
+    for (int p = 0; p < np; p++) on[legmd[0][pa[p]][pb[p]] % 15]++;
+    for (int d = 0; d < 15; d++) if (on[d] != 1) FAIL("date %d of the Apertura: %d clasico(s), not one", d + 1, on[d]);
+  }
   int deg[30] = { 0 };
   for (int p = 0; p < np; p++) { deg[pa[p]]++; deg[pb[p]]++; }
   for (int c = 0; c < n; c++) if (deg[c] != 1) { FAIL("club %u in %d clasico pairs", list[c] >> 14, deg[c]); break; }
@@ -667,7 +683,7 @@ static int build_season(uint32_t* list, int n, const uint32_t* down, const uint3
         }
     if (h != 15 || hh[0] < 7 || hh[0] > 8 || hh[1] < 7 || hh[1] > 8) FAIL("club %u: %d home (%d + %d)", list[c] >> 14, h, hh[0], hh[1]);
   }
-  if (worst > 2) FAIL("a club three home or three away in a row (%d)", worst);
+  if (worst > (shape ? 3 : 2)) FAIL("a club three home or three away in a row (%d)", worst);
   /* the pairs against last season's */
   int kept = 0, inherited = 0, newpair = 0;
   if (g_have_pairs) {
@@ -706,7 +722,8 @@ static int build_season(uint32_t* list, int n, const uint32_t* down, const uint3
       m[10] = (unsigned char)mo; m[11] = (unsigned char)(d - MONTH0[mo - 1] + 1);
       *(uint32_t*)(m + 0x14) = list[home[md][k]]; *(uint32_t*)(m + 0x18) = list[away[md][k]];
     }
-  printf("  %d: fixture of %d matches on 30 matchdays, the clasicos on date %d of each half, longest home/away run %d",
+  if (shape) printf("  %d: fixture of %d matches on 30 matchdays, one clasico a date, longest home/away run %d", g_year, total, worst);
+  else printf("  %d: fixture of %d matches on 30 matchdays, the clasicos on date %d of each half, longest home/away run %d",
          g_year, total, k0 + 1, worst);
   if (g_year > 2026) printf("; pairs: %d kept, %d inherited, %d new", kept, inherited, newpair);
   printf("\n");
@@ -919,9 +936,10 @@ int main(int argc, char** argv)
 
   /* the world file's lines, as the loader hands them */
   if (fl26_swiss_l27(W_L27, N_L27) != 1) FAIL("fl26_swiss_l27 refused the world file's line");
+  if (N_FX && fl26_swiss_l27fx(W_FX, N_FX) != 1) FAIL("fl26_swiss_l27fx refused the world file's line");
   if (fl26_swiss_ldates(W_LD, N_LD) != 1) FAIL("fl26_swiss_ldates refused the line");
   for (int h = 0; h < N_LH; h++) fl26_swiss_lhalf(W_LH[h], NLH[h]);
-  if (W_LD[1] != 30 || ld(0) != 23 || ld(14) != 121 || ld(15) != 205 || ld(29) != 303) FAIL("the dates are not the 2027 calendar's");   /* prueba 3: the game's day from 0 (were 2 days late) */
+  if (W_LD[1] != 30 || ld(0) != 23 || ld(14) != 128 || ld(15) != 184 || ld(29) != 310) FAIL("the dates are not the 2027 calendar's");   /* prueba 3: the game's day from 0 (were 2 days late) */
   printf("world file: %d clasico pairs, %u dates (%d..%d, %d..%d), halves %u..%u and %u..%u, %d promedio rows\n", (N_L27 - 1) / 2,
          W_LD[1], ld(0), ld(14), ld(15), ld(29), W_LH[0][2], W_LH[0][3], W_LH[1][2], W_LH[1][3], (int)W_PROM[2]);
   {   /* the pyramid: the LPF (a league of the game's) and the Primera Nacional's two zones, the finals that send two up */
@@ -983,12 +1001,14 @@ int main(int argc, char** argv)
   uint32_t down[2] = { 0, 0 }, up[2] = { 0, 0 };
   for (int s = 0; s < seasons; s++) {
     g_year = 2026 + s;
-    *(uint16_t*)(rec_of(LPF) + 0x2fc) = (uint16_t)g_year; *(uint16_t*)(rec_of(Z1) + 0x2fc) = (uint16_t)g_year; *(uint16_t*)(rec_of(Z2) + 0x2fc) = (uint16_t)g_year;
+    *(uint16_t*)(rec_of(LPF) + 0x2fc) = 0xffff;       /* as in the game: in no season while its fixture is built (sider.log: "season 65535") */
+    *(uint16_t*)(rec_of(Z1) + 0x2fc) = (uint16_t)g_year; *(uint16_t*)(rec_of(Z2) + 0x2fc) = (uint16_t)g_year;
     set_day(0);
     g_final_on = 0;                                   /* a new season: no final table yet */
     nl = rec_list(rec_of(LPF), lpf);
     if (g_lpf_out) { FAIL("the LPF was not let into the %d season (sent down the no-movement path with its table final): its fixture asked with no clubs", g_year); nl = 0; g_lpf_out = 0; }
     if (!build_season(lpf, nl, down, up)) break;
+    *(uint16_t*)(rec_of(LPF) + 0x2fc) = (uint16_t)g_year;
     if (s > 0 && !sw_log_has("pairs from last season: 2 down, 2 up"))
       FAIL("the %d fixture was not built over two down and two up (fl26swiss's lpf27 line in test_season27.log)", g_year);
     sw_log(g_logf, 1); jn_log(g_logf, 1);

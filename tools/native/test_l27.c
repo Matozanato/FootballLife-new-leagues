@@ -22,8 +22,60 @@ static const uint32_t PAIRS0[30] = { 2722, 2717, 4995, 2719, 5366, 5657, 1243, 1
 static uint32_t rnd_s = 12345;
 static uint32_t rnd(void) { return l27_rand(&rnd_s); }
 
-int main(void)
+/* 25/12/2026: the world file's fixture (l27fx) as the shape of the later seasons: twenty seasons of two down and two up, many
+   draws each -- sound, one clasico a date in both halves, no longer run than the fixture's own, a pair that meets once at the
+   other's ground the year after, and more than one form in use */
+static void fixture_seasons(const char* world)
 {
+  static char ln[1 << 16]; static uint32_t v[1024]; static l27_fx_t F; l27_pairs_t B; uint16_t reg; int have = 0;
+  FILE* f = fopen(world, "r");
+  while (f && fgets(ln, sizeof ln, f)) {
+    int off = 0, n = 0; char nm[64];
+    if (sscanf(ln, "sline %63s %n", nm, &off) != 1 || strncmp(nm, "fl26_swiss_l27", 14)) continue;
+    for (char *p = ln + off, *e; n < 1024; p = e) { unsigned long x = strtoul(p, &e, 10); if (e == p) break; v[n++] = (uint32_t)x; }
+    if (!strcmp(nm, "fl26_swiss_l27")) have |= l27_parse(v, n, &reg, &B);
+    if (!strcmp(nm, "fl26_swiss_l27fx")) have |= l27_fx_parse(v, n, &F) << 1;
+  }
+  if (f) fclose(f);
+  check(have == 3, "the world file's l27 and l27fx lines");
+  if (have != 3) return;
+  int own = l27_fx_run(&B, &F.S), forms = 0, most = 0; static uint32_t first[400]; static l27_season_t S, L;
+  l27_pairs_t P = B; uint32_t fresh = 90000; L = F.S;
+  for (int y = 1; y <= 20; y++) {
+    uint32_t now[L27_CLUBS]; l27_pairs_t Q; l27_info_t inf;
+    for (int p = 0; p < L27_PAIRS; p++) { now[2 * p] = P.a[p]; now[2 * p + 1] = P.b[p]; }
+    now[rnd() % 15] = fresh++; now[15 + rnd() % 15] = fresh++;
+    check(l27_resolve(&P, now, L27_CLUBS, &Q, &inf), "the pairs of the next season");
+    P = Q;
+    for (int s = 0; s < 200; s++) {
+      check(l27_fx_next(&B, &F, &P, F.year + y, rnd(), &S), "a season in the fixture's shape");
+      check(S.maxrun <= own, "no longer run than the fixture's");
+      if (S.maxrun > most) most = S.maxrun;
+      for (int md = 0; md < L27_MDS; md++) {
+        int c = 0;
+        for (int m = 0; m < L27_PAIRS; m++) for (int p = 0; p < L27_PAIRS; p++)
+          c += (S.home[md][m] == P.a[p] && S.away[md][m] == P.b[p]) || (S.home[md][m] == P.b[p] && S.away[md][m] == P.a[p]);
+        check(c == 1, "one clasico on every date");
+      }
+      uint32_t key = 0; for (int m = 0; m < L27_PAIRS; m++) key = key * 31 + S.home[0][m] * 7 + S.away[0][m];
+      if (y == 1) { int k = 0; while (k < forms && first[k] != key) k++; if (k == forms) first[forms++] = key; }
+    }
+    int same = 0, met = 0;
+    for (int a = 0; a < L27_MDS * L27_PAIRS; a++) for (int b = 0; b < L27_MDS * L27_PAIRS; b++) {
+      uint32_t h = L.home[a / 15][a % 15], w = L.away[a / 15][a % 15], h2 = S.home[b / 15][b % 15], w2 = S.away[b / 15][b % 15];
+      int cl = 0; for (int p = 0; p < L27_PAIRS; p++) cl |= (P.a[p] == h && P.b[p] == w) || (P.b[p] == h && P.a[p] == w);
+      if (!cl) { same += h == h2 && w == w2; met += h == w2 && w == h2; }
+    }
+    check(met > 300 && !same, "a pair's ground changes from a season to the next");
+    L = S;
+  }
+  printf("the fixture's shape: 20 seasons x 200 draws, one clasico a date, %d form(s) seen, longest run %d (the fixture's own %d)\n", forms, most, own);
+  check(forms >= 4, "more than one form");
+}
+
+int main(int argc, char** argv)
+{
+  if (argc > 1) fixture_seasons(argv[1]);
   l27_pairs_t P;
   uint16_t reg;
   uint32_t line[31]; line[0] = 30; memcpy(line + 1, PAIRS0, sizeof PAIRS0);

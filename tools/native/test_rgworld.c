@@ -120,14 +120,18 @@ static void draw_table(uint16_t id)
 static uint32_t table_at(uint32_t rid, int pos)
 {
   unsigned char* t = tab_of((uint16_t)rid);
+  if (t && pos > 0x80 && pos < 0xc0) pos = (int)*(uint32_t*)(t + 0x3c0) - (pos & 0x7f) + 1;     /* 0x80 | n: the n-th from the bottom */
   if (!t || pos < 1 || (uint32_t)pos > *(uint32_t*)(t + 0x3c0)) return 0;
   return *(uint32_t*)(t + (pos - 1) * 20);
 }
 
 /* ---- the world file: the New Year's lines (given to fl26join as the loader does), the cups' ties, the phases ---- */
-typedef struct { uint32_t rid, nt, tier, host; uint8_t rd[256]; uint32_t a[256], b[256]; } cup_t;
+typedef struct { uint32_t ng, gn[8], gs[8][64]; } grp_t;                   /* the groups a line ends with (0x4: the n-th ranked of one) */
+typedef struct { uint32_t rid, nt, tier, host, from, until; uint8_t rd[256]; uint32_t a[256], b[256]; grp_t g;
+                 uint32_t ly, lr, ln, la[16], lb[16]; } cup_t;             /* its late format (sline fl26_swiss_tcupl) */
 static cup_t CUP[400]; static int NCUP;
-typedef struct { uint32_t rid, n, src[64]; } ph_t;
+typedef struct { uint32_t rid, n, src[64]; grp_t g; } ph_t;
+static uint32_t FIL[1024]; static int NFIL;      /* the clubs of direct filiation */
 static ph_t PH[200]; static int NPH;
 static uint32_t W[1 << 16];
 static int parse_nums(const char* p, uint32_t* v, int cap)
@@ -135,6 +139,16 @@ static int parse_nums(const char* p, uint32_t* v, int cap)
   int n = 0;
   while (*p && n < cap) { char* e; unsigned long x = strtoul(p, &e, 10); if (e == p) break; v[n++] = (uint32_t)x; p = e; }
   return n;
+}
+static void parse_groups(const uint32_t* v, int n, int p, grp_t* g)
+{
+  memset(g, 0, sizeof *g);
+  if (p >= n) return;
+  g->ng = v[p] > 8 ? 8 : v[p]; p++;
+  for (uint32_t k = 0; k < g->ng && p < n; k++) {
+    uint32_t m = v[p++]; g->gn[k] = m > 64 ? 64 : m;
+    for (uint32_t j = 0; j < m && p < n; j++, p++) if (j < 64) g->gs[k][j] = v[p];
+  }
 }
 typedef int (*jfn)(const uint32_t*, int);
 static const struct { const char* name; jfn fn; } JL[] = {
@@ -164,18 +178,30 @@ static int read_world(const char* path)
     if (!strcmp(name, "fl26_swiss_tcup") && NCUP < 400) {
       int n = parse_nums(line + off, W, 1 << 16);
       if (n < 5) continue;
-      cup_t* c = &CUP[NCUP]; c->rid = W[0]; c->tier = W[2] & 0xff; c->host = 0;
+      cup_t* c = &CUP[NCUP]; c->rid = W[0]; c->tier = W[2] & 0xff; c->host = 0; c->until = (W[2] >> 16) & 0xfff; c->from = (W[4] >> 16) & 0xfff;
       int p = 4 + 3 * (int)W[3];
       if (p >= n) continue;
       c->nt = W[p++] > 256 ? 256 : W[p - 1];
       for (uint32_t k = 0; k < c->nt && p + 2 < n + 1; k++, p += 3) { c->rd[k] = (uint8_t)W[p]; c->a[k] = W[p + 1]; c->b[k] = W[p + 2]; }
+      parse_groups(W, n, p, &c->g);
       NCUP++;
+    } else if (!strcmp(name, "fl26_swiss_tcupl")) {   /* <reg> <year> <round> <n> <A B> x n: from that year on, that round first */
+      int n = parse_nums(line + off, W, 1 << 16);
+      for (int i = 0; i < NCUP; i++) {
+        cup_t* c = &CUP[i];
+        if (n < 4 || c->rid != W[0] || W[3] > 16 || n != 4 + 2 * (int)W[3]) continue;
+        c->ly = W[1]; c->lr = W[2]; c->ln = W[3];
+        for (uint32_t k = 0; k < c->ln; k++) { c->la[k] = W[4 + 2 * k]; c->lb[k] = W[5 + 2 * k]; }
+      }
     } else if (!strcmp(name, "fl26_swiss_mphase") && NPH < 200) {
       int n = parse_nums(line + off, W, 1 << 16);
       if (n < 4) continue;
       ph_t* q = &PH[NPH]; q->rid = W[0]; q->n = W[3] > 64 ? 64 : W[3];
       for (uint32_t k = 0; k < q->n && 4 + k < (uint32_t)n; k++) q->src[k] = W[4 + k];
+      parse_groups(W, n, 4 + (int)W[3], &q->g);
       NPH++;
+    } else if (!strcmp(name, "fl26_swiss_filiation")) {
+      NFIL = parse_nums(line + off, FIL, 1024);
     }
   }
   fclose(f);
@@ -224,9 +250,60 @@ typedef struct { uint32_t w, l; int done; } res_t;
 static res_t RES[400][256];
 static cup_t* cup_of(uint32_t rid) { for (int i = 0; i < NCUP; i++) if (CUP[i].rid == rid) return &CUP[i]; return 0; }
 static int tie_play(cup_t* c, uint32_t k, int depth);
+static uint32_t side(cup_t* c, uint32_t v, int depth);
+/* a club's row in table rid: its place (0: not there), its points in *pts */
+static int row_of(uint32_t rid, uint32_t x, int* pts)
+{
+  unsigned char* t = tab_of((uint16_t)rid);
+  uint32_t n = t ? *(uint32_t*)(t + 0x3c0) : 0;
+  for (uint32_t i = 0; i < n; i++) if (*(uint32_t*)(t + i * 20) == x) { *pts = t[i * 20 + 8]; return (int)i + 1; }
+  return 0;
+}
+/* the n-th ranked of a group: by place, then points (0x4) */
+static uint32_t ranked(cup_t* c, const grp_t* g, uint32_t v, int depth)
+{
+  uint32_t k = (v >> 8) & 0xff, cl[64]; int pl[64], pt[64], m = 0;
+  if (k >= g->ng) return 0;
+  for (uint32_t j = 0; j < g->gn[k]; j++) {
+    uint32_t x = side(c, g->gs[k][j], depth + 1);
+    if (!x) continue;
+    if (c && c->ly && (uint32_t)g_year >= c->ly && (g->gs[k][j] >> 28) == 1) {   /* the late format: only a club its zone lists now, as fl26swiss's (an emptied zone keeps its last table) */
+      unsigned char* z = rec_of((uint16_t)((g->gs[k][j] >> 8) & 0xfffff)); uint32_t l[48]; int n = z ? rec_list(z, l) : 0, in = 0;
+      for (int i = 0; i < n; i++) in |= l[i] == x;
+      if (!in) continue;
+    }
+    int p2 = 0, q = (g->gs[k][j] >> 28) == 1 ? row_of((g->gs[k][j] >> 8) & 0xfffff, x, &p2) : 0, i = m++;
+    while (i > 0 && (q < pl[i - 1] || (q == pl[i - 1] && p2 > pt[i - 1]))) { cl[i] = cl[i - 1]; pl[i] = pl[i - 1]; pt[i] = pt[i - 1]; i--; }
+    cl[i] = x; pl[i] = q; pt[i] = p2;
+  }
+  int want = (int)(v & 0xff);
+  return want >= 1 && want <= m ? cl[want - 1] : 0;
+}
+/* fl26swiss's fil_rival: group 0 = [place 0, place 1, two rivals for a direct club, two for an indirect one] */
+static int tie_play(cup_t* c, uint32_t k, int depth);
+static uint32_t side(cup_t* c, uint32_t v, int depth);
+static int sw_tcup_rank(uint32_t reg, uint32_t* lst, int cap);
+static int g_promo_down;                       /* promotions given to a club the table sends down, or with a rival of another filiation's league */
+static int is_direct(uint32_t x) { for (int q = 0; q < NFIL; q++) if (FIL[q] == x >> 14) return 1; return 0; }
+static uint32_t rival(cup_t* c, uint32_t v, int depth)
+{
+  if (!(v & 0x1000) || !c->g.ng || c->g.gn[0] < 6) return 0;
+  uint32_t p[2] = { side(c, c->g.gs[0][0], depth + 1), side(c, c->g.gs[0][1], depth + 1) };
+  if (!p[0] || !p[1]) return 0;
+  int seat = (int)(v & 1), d[2] = { is_direct(p[0]), is_direct(p[1]) };
+  uint32_t x = side(c, c->g.gs[0][(d[seat] ? 2 : 4) + (seat && d[0] == d[1])], depth + 1);
+  for (int z = 0; z < 2; z++) {
+    unsigned char* t = tab_of((uint16_t)((c->g.gs[0][z] >> 8) & 0xffff)); int n = t ? (int)*(uint32_t*)(t + 0x3c0) : 0;
+    for (int i = n - 2; i >= 0 && i < n; i++) g_promo_down += *(uint32_t*)(t + i * 20) == p[z];
+  }
+  if (x && x >> 14 < 200000 && is_direct(x) != d[seat]) {   /* the made-up LPF clubs have no home in the world file */ g_promo_down++; if (getenv("RW_DIAG")) printf("  %d: cup %u: %08x (%s) v %08x, of the other filiation\n", g_year, c->rid, p[seat], d[seat] ? "direct" : "indirect", x); }
+  if (getenv("RW_DIAG")) printf("  %d: cup %u: %08x (%s) v %08x\n", g_year, c->rid, p[seat], d[seat] ? "direct" : "indirect", x);
+  return x;
+}
 static uint32_t side(cup_t* c, uint32_t v, int depth)
 {
   uint32_t kind = v >> 28;
+  if (kind == 2 || kind == 3) v &= ~0x0f000000u;            /* its flags (TC_SRC_SEED ...): the tie of another cup was not found */
   if (kind == 0xA) v &= ~0x0f000000u;          /* prueba 7: fl26swiss's flags on a last-table source (TC_SRC_ANY) */
   if (kind == 1 || kind == 9 || kind == 0xA) return table_at((v >> 8) & 0xfffff, (int)(v & 0xff));   /* a place (this or last season, by strength) */
   if (kind == 5) return (v & 0x0fffffff) << 14;                                                     /* a fixed club */
@@ -237,11 +314,43 @@ static uint32_t side(cup_t* c, uint32_t v, int depth)
     res_t* r = &RES[o - CUP][v & 0xff];
     return kind == 2 ? r->w : r->l;
   }
+  if (kind == 4 && c && depth < 40) return ranked(c, &c->g, v, depth);
+  if (kind == 6 && c) return rival(c, v, depth);
+  if (kind == 0xF) {                                                                                 /* a cup's clubs by campaign, the n-th */
+    uint32_t l[64]; int n = sw_tcup_rank((v >> 8) & 0xffff, l, 64), w = (int)(v & 0xff);
+    return w >= 1 && w <= n ? l[w - 1] : 0;
+  }
   return 0;                                                                                          /* fl26swiss's own (halves, groups, draws) */
 }
 /* a side of fl26swiss's own (a half's champion, a group's best, a draw's seat): a club of the cup's tier in its country -- the
-   country of its host league, else of a league its sources name. The game's tcup decides every tie; so does this */
+   country of its host league, else of a league its sources name. The game's tcup decides every tie; so does this.
+   28/12/2026: of the leagues the cup's own sources name when it names any, and never a club already in the cup: the tier alone
+   took clubs of the Promocional (tier 5, as the Regional) into the Regional's knockouts, and they went up to the Primera C */
 static int g_fallback = 0;
+static uint32_t cup_league(uint32_t v)          /* the league of a table source, or 0 */
+{
+  uint32_t kind = v >> 28;
+  if (kind == 0xA) v &= ~0x0f000000u;
+  return kind == 1 || kind == 9 || kind == 0xA ? (v >> 8) & 0xfffff : 0;
+}
+static int cup_names(const cup_t* c, uint32_t rid)   /* 1 the cup names the league, 0 it names others, -1 it names none */
+{
+  int any = 0;
+  for (uint32_t k = 0; k < c->nt; k++)
+    for (int s = 0; s < 2; s++) { uint32_t l = cup_league(s ? c->b[k] : c->a[k]); if (l && l == rid) return 1; any |= l != 0; }
+  return any ? 0 : -1;
+}
+static int cup_has(cup_t* c, uint32_t x)
+{
+  for (uint32_t k = 0; k < c->nt; k++) {
+    res_t* r = &RES[c - CUP][k];
+    if (r->done > 0 && (r->w == x || r->l == x)) return 1;
+    for (int s = 0; s < 2; s++) { uint32_t v = s ? c->b[k] : c->a[k]; if (cup_league(v) && side(c, v, 0) == x) return 1; }
+  }
+  for (uint32_t k = 0; c->ly && (uint32_t)g_year >= c->ly && k < c->ln; k++)   /* the late format's seats, from its general table */
+    if (side(c, c->la[k], 0) == x || side(c, c->lb[k], 0) == x) return 1;
+  return 0;
+}
 static uint32_t stand_in(cup_t* c, uint32_t not_this)
 {
   int region = -1;
@@ -257,9 +366,9 @@ static uint32_t stand_in(cup_t* c, uint32_t not_this)
   static uint32_t pool[4096]; int m = 0;
   for (int g = 0; g < g_nrg; g++) {
     lg_t* L = lg_of(g_rg[g].reg);
-    if (!L || L->region != region || g_rg[g].tier != c->tier) continue;
+    if (!L || L->region != region || g_rg[g].tier != c->tier || !cup_names(c, L->rid)) continue;
     unsigned char* r = rec_of(g_rg[g].reg); uint32_t l[48]; int n = r ? rec_list(r, l) : 0;
-    for (int i = 0; i < n && m < 4096; i++) if (l[i] != not_this) pool[m++] = l[i];
+    for (int i = 0; i < n && m < 4096; i++) if (l[i] != not_this && !cup_has(c, l[i])) pool[m++] = l[i];
   }
   if (!m) return 0;
   g_fallback++;
@@ -270,7 +379,15 @@ static int tie_play(cup_t* c, uint32_t k, int depth)
   res_t* r = &RES[c - CUP][k];
   if (r->done) return r->done > 0;
   if (depth > 40) return 0;
-  uint32_t a = side(c, c->a[k], depth), b = side(c, c->b[k], depth);
+  if ((c->until && (uint32_t)g_year > c->until) || (c->from && (uint32_t)g_year < c->from)) return 0;   /* not played this season */
+  uint32_t va = c->a[k], vb = c->b[k];
+  if (c->ly && (uint32_t)g_year >= c->ly) {   /* the late format: the rounds before its first are not played, that one has its own sources */
+    if (c->rd[k] < c->lr) return 0;
+    uint32_t at = 0;
+    for (uint32_t q = 0; q < k; q++) at += c->rd[q] == c->lr;
+    if (c->rd[k] == c->lr && at < c->ln) { va = c->la[at]; vb = c->lb[at]; }
+  }
+  uint32_t a = side(c, va, depth), b = side(c, vb, depth);
   uint32_t keep = rs; rs = (rs0 * 2654435761u) ^ (c->rid * 40503u) ^ (k * 374761393u) ^ ((uint32_t)g_year * 2246822519u); if (!rs) rs = 1;
   for (int q = 0; q < 4; q++) rnd();          /* a tie's draw from (seed, cup, tie, season) alone, as a table's */
   if (!a) a = stand_in(c, b);
@@ -294,15 +411,19 @@ static int sw_tcup_rank(uint32_t reg, uint32_t* lst, int cap)
 {
   cup_t* c = cup_of(reg);
   if (!c) return 0;
-  int m = 0;
-  for (int k = (int)c->nt - 1; k >= 0; k--) {
-    if (!tie_play(c, (uint32_t)k, 0)) continue;
+  int m = 0, deep[512];                        /* by the round each reached, one more for its winner, as fl26swiss's */
+  for (uint32_t k = 0; k < c->nt; k++) {
+    if (!tie_play(c, k, 0)) continue;
     uint32_t two[2] = { RES[c - CUP][k].w, RES[c - CUP][k].l };
     for (int s = 0; s < 2; s++) {
-      int had = 0; for (int i = 0; i < m; i++) had |= lst[i] == two[s];
-      if (!had && m < cap) lst[m++] = two[s];
+      int d = c->rd[k] + 1 + !s, i = 0;
+      while (i < m && lst[i] != two[s]) i++;
+      if (i == m) { if (m >= cap || m >= 512) continue; lst[m] = two[s]; deep[m++] = d; }
+      else if (d > deep[i]) deep[i] = d;
     }
   }
+  for (int i = 1; i < m; i++)
+    for (int j = i; j > 0 && deep[j] > deep[j - 1]; j--) { int t = deep[j]; deep[j] = deep[j - 1]; deep[j - 1] = t; uint32_t u = lst[j]; lst[j] = lst[j - 1]; lst[j - 1] = u; }
   return m;
 }
 static int sw_zero(void) { return 0; }
@@ -323,12 +444,17 @@ static void fill_phases(void)
 {
   for (int q = 0; q < NPH; q++) {
     unsigned char* r = rec_of((uint16_t)PH[q].rid);
-    if (!r) continue;
+    if (!r) r = rec_add((uint16_t)PH[q].rid);   /* a phase is not in the plan's leagues */
+    if (!r) { FAIL("no record left for the phase %u", PH[q].rid); continue; }
     uint32_t h[48]; int m = 0;
     for (uint32_t k = 0; k < PH[q].n && m < 48; k++) {
-      uint32_t x = side(0, PH[q].src[k], 0);
-      int had = 0; for (int i = 0; i < m; i++) had |= h[i] == x;
-      if (x && !had) h[m++] = x;
+      uint32_t v = PH[q].src[k], rest = v >> 28 == 1 && (v & 0x40);       /* the rest of a zone from place p */
+      for (int p = rest ? (int)(v & 0x3f) : 0; ; p++) {
+        uint32_t x = rest ? table_at((v >> 8) & 0xfffff, p) : v >> 28 == 4 ? ranked(0, &PH[q].g, v, 0) : side(0, v, 0);
+        int had = 0; for (int i = 0; i < m; i++) had |= h[i] == x;
+        if (x && !had && m < 48) h[m++] = x;
+        if (!rest || !x) break;
+      }
     }
     rec_set_list(r, h, m);
     draw_table((uint16_t)PH[q].rid);
@@ -377,7 +503,10 @@ int main(int argc, char** argv)
     snprintf(L->country, sizeof L->country, "(game's league)"); snprintf(L->name, sizeof L->name, "league %u", L->rid);
     unsigned char* r = rec_add(L->rid);
     uint32_t h[48];
-    for (int i = 0; i < L->n0 && i < 48; i++) h[i] = (uint32_t)(200000 + 100 * extra + i) << 14;
+    for (int i = 0; i < L->n0 && i < 48; i++) {
+      h[i] = (uint32_t)(200000 + 100 * extra + i) << 14;
+      if (i % 3 && NFIL && NFIL < 1024) FIL[NFIL++] = h[i] >> 14;      /* two of three of direct filiation, about as the real LPF */
+    }
     if (r) { rec_set_list(r, h, L->n0); *(uint32_t*)(r + 0x30c) = (*(uint32_t*)(r + 0x30c) & ~(63u << 7)) | ((uint32_t)L->region << 7); }
     printf("  league %u of the pyramid is not in the plan (a league of the game's): %d made-up clubs, region %d\n", L->rid, L->n0, L->region);
     extra++;
@@ -429,6 +558,15 @@ int main(int argc, char** argv)
         else if (s == seasons - 1) printf("  (not judged) %s: %s has %d club(s) after %d seasons, %d in the plan\n", L->country, L->name, n, seasons, L->n0);
       }
     }
+    /* RW_SUM=<rid>+<rid>...=<clubs>~<how far>,... : the clubs of a division's zones together, every season */
+    for (const char* q = getenv("RW_SUM"); q && *q; ) {
+      int sum = 0, want, tol; char* e; const char* q0 = q;
+      for (;;) { unsigned char* r = rec_of((uint16_t)strtoul(q, &e, 10)); uint32_t l[48]; if (r) sum += rec_list(r, l); q = e; if (*q != '+') break; q++; }
+      want = *q == '=' ? (int)strtol(q + 1, &e, 10) : 0; tol = *e == '~' ? (int)strtol(e + 1, &e, 10) : 0;
+      printf("  %.*s: %d club(s)\n", (int)(q - q0), q0, sum);
+      if (sum < want - tol || sum > want + tol) FAIL("%.*s: %d clubs after season %d, %d wanted (%d either way)", (int)(q - q0), q0, sum, g_year, want, tol);
+      q = *e == ',' ? e + 1 : 0;
+    }
     for (int R = 0; R < 64; R++) if (tot[R] != tot0[R] && in_judged(R, jr, njr)) FAIL("region %d: %d clubs, %d at the start", R, tot[R], tot0[R]);
     {   /* the clubs of a judged region that are on no list now: where they were (RW_GONE=1) */
       static uint16_t was[TID_CAP]; static int first = 1;
@@ -457,6 +595,7 @@ int main(int argc, char** argv)
     if (strcmp(last, L->country)) { printf("  %s\n", L->country); snprintf(last, sizeof last, "%s", L->country); }
     printf("    %-36s %2d clubs (plan %2d)%s\n", L->name, n, L->n0, n == L->n0 ? "" : "  <-- CHANGED");
   }
+  if (g_promo_down) FAIL("%d promotion(s) with a club the table had sent down or a rival of the other filiation", g_promo_down);
   if (lg) fclose(lg);
   printf("%d league(s) judged, %d undecided tie(s) in %d seasons; %d side(s) of fl26swiss's own stood in for by a club of the cup's tier\n",
          judged_leagues, undecided_total, seasons, g_fallback);
