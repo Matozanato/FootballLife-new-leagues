@@ -54,6 +54,7 @@ static void f_winner(uint32_t* o, uint16_t id) { unsigned char* r = REC[id]; *o 
 static void f_free(void* t, uint16_t id) { (void)t; (void)id; }
 static char f_set(uint64_t id, u32vec* l, uint64_t f) { (void)id; (void)l; (void)f; longjmp(out, 1); }
 static void stub(uint32_t rva, void* fn) { unsigned char* p = (unsigned char*)g_base + rva; p[0] = 0xFF; p[1] = 0x25; *(uint32_t*)(p + 2) = 0; *(uint64_t*)(p + 6) = (uint64_t)(uintptr_t)fn; }
+static uint16_t SREG, SKO;    /* the Copa Sudamericana of the world under test and its knockout */
 static int lgi(uint16_t r) { for (int i = 0; i < nl; i++) if (lgr[i] == r) return i; return -1; }
 static int in_lg(uint16_t r, uint32_t c) { int i = lgi(r); return i >= 0 && has_club(lgc[i], (unsigned)lgn[i], c); }
 static const char* nm(uint32_t c) { return (c & 0x3fff) < (uint32_t)nt ? NAME[c & 0x3fff] : "?"; }
@@ -129,15 +130,15 @@ int main(int argc, char** argv)
       int g = (strstr(line, " po=1") ? 1 : 0) + (strstr(line, " feed=8") ? 2 : 0) + (strstr(line, " poko=1") ? 4 : 0); if (g) { fl[nfl++] = r; fl[nfl++] = g; }
       if (strstr(line, " single=1")) sg[nsg++] = r;
       uint16_t x[64]; int y = 0; args(line, x, &y, " alt=", 3); for (int i = 0; i < y; i += 3) { al[nal++] = r; al[nal++] = x[i]; al[nal++] = x[i + 1]; al[nal++] = x[i + 2]; }
-    } else if (!strncmp(line, "ccup 621 ", 9)) {
-      cc[ncc++] = 621; cc[ncc++] = 622; cc[ncc++] = 8; int at = ncc++, m = 0; args(line, cc + ncc, &m, "entry=", 2); cc[at] = m / 2; ncc += m; ccc++;
+    } else if (!strncmp(line, "ccup ", 5) && strstr(line, " groups=8 ") && strstr(line, "8:255")) {
+      SREG = (uint16_t)atoi(line + 5); SKO = (uint16_t)atoi(strstr(line, " ko=") + 4); cc[ncc++] = SREG; cc[ncc++] = SKO; cc[ncc++] = 8; int at = ncc++, m = 0; args(line, cc + ncc, &m, "entry=", 2); cc[at] = m / 2; ncc += m; ccc++;
     } else if (!strncmp(line, "sline fl26_swiss_forder ", 24)) { int m = 0; for (char* q = line + 24, *e;; q = e) { uint32_t x = strtoul(q, &e, 10); if (e == q) break; v[m++] = x; } fl26_swiss_forder(v, m); }
     else if (!strncmp(line, "sline fl26_swiss_fholder ", 25)) { int m = 0; for (char* q = line + 25, *e;; q = e) { uint32_t x = strtoul(q, &e, 10); if (e == q) break; v[m++] = x; } fl26_swiss_fholder(v, m); }
   }
   fclose(f);
   fl26_swiss_access(acc, na / 4); fl26_swiss_ccup(cc, ccc); fl26_swiss_lpre(lp, clp); fl26_swiss_lpre_single(sg, nsg); fl26_swiss_lpre_flags(fl, nfl / 2); fl26_swiss_lpre_alt(al, nal / 4);
   for (int i = 0; i < g_nlpre; i++) { rec_new(g_lpre[i].reg); for (int k = 0; k < 19; k++) rec_new((uint16_t)(g_lpre[i].reg + 1024 * (k + 1))); }
-  rec_new(622); rec_new(621); for (int g = 0; g < 8; g++) rec_new((uint16_t)(621 + 1024 * (g + 1))); rec_new(9); rec_new(8);
+  rec_new(SKO); rec_new(SREG); for (int g = 0; g < 8; g++) rec_new((uint16_t)(SREG + 1024 * (g + 1))); rec_new(9); rec_new(8);
   if (!g_nforder || !g_nfholder || g_nccup != 1 || !modern_conmebol() || modern_suda_ccup() != 0) { FAIL("the world: %d order(s), %d holder(s), %d Sudamericana", g_nforder, g_nfholder, g_nccup); return 1; }
   int p2 = -1; for (int i = 0; i < g_nlpre; i++) if (g_lpre[i].feed8) p2 = i;
   uint32_t G[8], S[8], H = 0, P2, x[64]; int ng = 0, ns = 0;
@@ -179,7 +180,7 @@ int main(int argc, char** argv)
     final_t* s = seed_of(30); int bad = 0; for (unsigned i = 1; s && i < s->n; i++) bad += club_strength(BLKT, s->club[i - 1]) < club_strength(BLKT, s->club[i]);
     if (!s || bad) FAIL("career %d: 2027's order is not the squads'", t);
     clear(); *(uint16_t*)(BLKT + TODAY_OFF + 8) = 2026;                                    /* a champion the career has kept goes before the given one */
-    uint32_t kept = lgc[lgi(30)][rnd(30)]; cupwin_t* cw = &g_cupwin[g_ncupwin++]; cw->reg = 622; cw->day = abs_day(); cw->club = kept;
+    uint32_t kept = lgc[lgi(30)][rnd(30)]; cupwin_t* cw = &g_cupwin[g_ncupwin++]; cw->reg = SKO; cw->day = abs_day(); cw->club = kept;
     lib9_titleholders(w0); if (!same_club(w0[1], kept)) FAIL("career %d: the kept champion does not count", t);
   }
   printf("%d careers, %d clubs; %d with one more Argentine club in the groups\n", rounds, nt, spare[0]);

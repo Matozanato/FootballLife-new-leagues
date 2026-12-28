@@ -182,7 +182,6 @@ SUD_MORE = (67, 168)                # Chile, Colombia: the next places, alternat
 # Infobae 29/10/2026, La Gaceta)
 LIBQ_FROM, SUD_FROM = 3, 4
 LIB_KO = 10                     # the Libertadores' knockout
-SUD_KO = 622                    # the knockout of the world's Copa Sudamericana (its ccup line)
 
 
 def lpf_ranks(line, first, lpf):
@@ -219,6 +218,12 @@ def modern_suda(line):
     """the modern Copa Sudamericana's ccup line: 8 groups, the Libertadores phase 3's losers in it (fl26swiss modern_suda_ccup)"""
     m = re.search(r"entry=([0-9:,]+)", line)
     return line.startswith("ccup ") and " groups=8 " in line + " " and bool(m) and "8:255" in m.group(1).split(",")
+
+
+def sud_holder(line, tid):
+    """the first season's champion of the Copa Sudamericana, on the knockout regulation (ko=) of this world's own ccup line"""
+    from . import lpf
+    return "sline fl26_swiss_fholder %s %d %d" % (re.search(r"\sko=(\d+)", line).group(1), lpf.FIRST_YEAR, tid)
 
 
 def sud_field(line):
@@ -764,7 +769,7 @@ def apply(pl, root, base, log=print):
                 seed += [tid, y, p, lpf.PROM_PJ[y]]
     lines.append("jline fl26_join_rprom %d 2 %d %s" % (LPF, len(seed) // 4, " ".join(str(x) for x in seed)))
     lines.append("sline fl26_swiss_forder %d %d %s" % (LPF, lpf.FIRST_YEAR, " ".join(str(lpf_tid[lpf.GAME_NAME[x]]) for x in lpf.FIRST_ORDER)))
-    lines.append("sline fl26_swiss_fholder %d %d %d" % (SUD_KO, lpf.FIRST_YEAR, lpf_tid[lpf.GAME_NAME[lpf.FIRST_HOLDER]]))
+    pending["sud_holder"] = lpf_tid[lpf.GAME_NAME[lpf.FIRST_HOLDER]]      # its line in the merge below: the cup's ids are the world's
     lines.append("sline fl26_swiss_fholder %d %d %d" % (LIB_KO, lpf.FIRST_YEAR, lpf.FIRST_LIB_HOLDER))
     lines.append("sline fl26_swiss_filiation " + " ".join(str(x) for x in sorted(set(direct))))
     inv = [x for c in CUPS if c.get("invite") for x in (c["rid"],) + tuple(c["invite"])]
@@ -857,6 +862,7 @@ def apply(pl, root, base, log=print):
         elif modern_suda(l):                                          # 08/12/2026: the modern Copa Sudamericana
             l, k = lpf_ranks(l, SUD_FROM, LPF)
             given[9] += k
+            new.append(sud_holder(l, pending["sud_holder"]))
         elif l.startswith("confsub slots="):
             l = l + "," + ",".join(fsub)
             seen.add("confsub")

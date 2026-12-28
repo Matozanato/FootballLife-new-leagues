@@ -48,6 +48,7 @@ check(A.modern_suda(SUD) and not A.modern_suda(RECOPA) and not A.modern_suda(LIB
 s2, k = A.lpf_ranks(SUD, A.SUD_FROM, LPF)
 check(k == 6 and lpf_tokens(s2) == ["30:%d" % r for r in range(4, 10)], "Sudamericana: the LPF's six from the 4th (%s)" % lpf_tokens(s2))
 check(s2.replace(",".join(lpf_tokens(s2)), "") == SUD.replace(",".join(lpf_tokens(SUD)), ""), "Sudamericana: nothing else of the line changed")
+check(A.sud_holder(SUD, 139) == "sline fl26_swiss_fholder 257 2026 139", "the first season's champion on this world's knockout (ko=257)")
 q2, k = A.lpf_ranks(LIBQ, A.LIBQ_FROM, LPF)
 check(k == 1 and lpf_tokens(q2) == ["30:3"], "phase 2: ARG 6 the annual table's 3rd (%s)" % lpf_tokens(q2))
 check(q2.replace("30:3", "30:6") == LIBQ, "phase 2: nothing else of the line changed (its order, the alt= indexes)")
