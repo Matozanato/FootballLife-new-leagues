@@ -1,0 +1,5816 @@
+{
+ "edicao": 2026,
+ "regulamentos": {
+  "A": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_A.pdf",
+  "B": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf"
+ },
+ "circular_2027": "https://ofi.com.uy/news/images/circulares/2829_Eliminatorias_Departamentales_Copa_Clubes_Sustituye_Circular_2828.pdf",
+ "fonte_rivera": "https://diarionorte.com.uy/deportes/en-cuatro-canchas-en-simultaneo-se-define-hoy-la-primera-fase-del-campeonato-rivera-79352.html",
+ "boletins": {
+  "a-20260506_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha1": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260506_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha1.pdf",
+  "a-20260508_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_Fecha1": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260508_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_Fecha1.pdf",
+  "a-20260513_Boletin_de_Copa_Nacional_de_Clubes_DivA_Fecha2": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260513_Boletin_de_Copa_Nacional_de_Clubes_DivA_Fecha2.pdf",
+  "a-20260515_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha2_Modificacion": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260515_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha2_Modificacion.pdf",
+  "a-20260520_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha3": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260520_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha3.pdf",
+  "a-20260522_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha3_Modificacion": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260522_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha3_Modificacion.pdf",
+  "a-20260527_Boletin_de_Copa_Nacional_de_Clubes_DivA_Fecha4": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260527_Boletin_de_Copa_Nacional_de_Clubes_DivA_Fecha4.pdf",
+  "a-20260603_Boletin_de_Copa_Nacional_de_Clubes_DivA": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260603_Boletin_de_Copa_Nacional_de_Clubes_DivA.pdf",
+  "a-20260605_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha5_Modificacion": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260605_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha5_Modificacion.pdf",
+  "a-20260610_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha6": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260610_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha6.pdf",
+  "a-20260612_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_Fecha6": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260612_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_Fecha6.pdf",
+  "a-20260617_Boletin_Copa_Nacional_de_Clubes_DivA_OctavosdeFinal_Ida": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260617_Boletin_Copa_Nacional_de_Clubes_DivA_OctavosdeFinal_Ida.pdf",
+  "a-20260618_Boletin_Segunda_Modificacion_Copa_Nacional_de_Clubes_DivA_OctavosdeFinal_Ida": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260618_Boletin_Segunda_Modificacion_Copa_Nacional_de_Clubes_DivA_OctavosdeFinal_Ida.pdf",
+  "a-20260618_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_OctavosdeFinal_Ida": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260618_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_OctavosdeFinal_Ida.pdf",
+  "a-20260623_Boletin_Copa_Nacional_de_Clubes_DivA_OctavosdeFinal_Vuelta": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260623_Boletin_Copa_Nacional_de_Clubes_DivA_OctavosdeFinal_Vuelta.pdf",
+  "a-20260626_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_OctavosdeFinal_Vuelta": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260626_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_OctavosdeFinal_Vuelta.pdf",
+  "a-20260630_Boletin_Copa_Nacional_de_Clubes_DivA_CuartosdeFinal_Ida": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260630_Boletin_Copa_Nacional_de_Clubes_DivA_CuartosdeFinal_Ida.pdf",
+  "a-20260630_Boletin_Copa_Nacional_de_Clubes_DivA_Permanencia_Ida": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260630_Boletin_Copa_Nacional_de_Clubes_DivA_Permanencia_Ida.pdf",
+  "a-20260707_Boletin_Copa_Nacional_de_Clubes_DivA_CuartosdeFinal_Vuelta": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260707_Boletin_Copa_Nacional_de_Clubes_DivA_CuartosdeFinal_Vuelta.pdf",
+  "a-20260707_Boletin_Copa_Nacional_de_Clubes_DivA_Permanencia_Vuelta": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260707_Boletin_Copa_Nacional_de_Clubes_DivA_Permanencia_Vuelta.pdf",
+  "a-20260710_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_CuartosdeFinal_Vuelta": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260710_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_CuartosdeFinal_Vuelta.pdf",
+  "a-20260710_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_Permanencia_Vuelta": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260710_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_Permanencia_Vuelta.pdf",
+  "a-20260714_Boletin_Copa_Nacional_de_Clubes_DivA_Semifinales_Ida": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260714_Boletin_Copa_Nacional_de_Clubes_DivA_Semifinales_Ida.pdf",
+  "a-20260722_Boletin_Copa_Nacional_de_Clubes_DivA_Semifinales_Vuelta": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260722_Boletin_Copa_Nacional_de_Clubes_DivA_Semifinales_Vuelta.pdf",
+  "a-20260724_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_Semifinales_Vuelta": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260724_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_Semifinales_Vuelta.pdf",
+  "a-20260729_Boletin_Copa_Nacional_de_Clubes_DivA_Final_Ida": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260729_Boletin_Copa_Nacional_de_Clubes_DivA_Final_Ida.pdf",
+  "a-20260731_Boletin_Copa_Nacional_de_Clubes_DivA_Final_Ida_Modificacion": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260731_Boletin_Copa_Nacional_de_Clubes_DivA_Final_Ida_Modificacion.pdf",
+  "a-20260804_Boletin_Copa_Nacional_de_Clubes_DivA_Final_Vuelta": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260804_Boletin_Copa_Nacional_de_Clubes_DivA_Final_Vuelta.pdf",
+  "b-20260422_Boletin_Copa_Nacional_de_Clubes_DivB_Fase_Preliminar_Ida": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260422_Boletin_Copa_Nacional_de_Clubes_DivB_Fase_Preliminar_Ida.pdf",
+  "b-20260424_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fase_Preliminar_Ida": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260424_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fase_Preliminar_Ida.pdf",
+  "b-20260429_Boletin_Copa_Nacional_de_Clubes_DivB_Fase_Preliminar_Vuelta": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260429_Boletin_Copa_Nacional_de_Clubes_DivB_Fase_Preliminar_Vuelta.pdf",
+  "b-20260513_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha1": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260513_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha1.pdf",
+  "b-20260515_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha1_Modificacion": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260515_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha1_Modificacion.pdf",
+  "b-20260520_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha2": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260520_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha2.pdf",
+  "b-20260522_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha2_Modificacion": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260522_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha2_Modificacion.pdf",
+  "b-20260527_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha3": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260527_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha3.pdf",
+  "b-20260603_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha4": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260603_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha4.pdf",
+  "b-20260605_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha4_Modificacion": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260605_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha4_Modificacion.pdf",
+  "b-20260610_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha5": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260610_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha5.pdf",
+  "b-20260612_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fecha5": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260612_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fecha5.pdf",
+  "b-20260617_Boletin_de_Copa_Nacional_de_Clubes_DivB_Fecha6": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260617_Boletin_de_Copa_Nacional_de_Clubes_DivB_Fecha6.pdf",
+  "b-20260618_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fecha6": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260618_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fecha6.pdf",
+  "b-20260623_Boletin_de_Copa_Nacional_de_Clubes_DivB_Repechaje": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260623_Boletin_de_Copa_Nacional_de_Clubes_DivB_Repechaje.pdf",
+  "b-20260630_Boletin_Copa_Nacional_de_Clubes_DivB_OctavosdeFinal_Ida": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260630_Boletin_Copa_Nacional_de_Clubes_DivB_OctavosdeFinal_Ida.pdf",
+  "b-20260707_Boletin_Copa_Nacional_de_Clubes_DivB_OctavosdeFinal_Vuelta": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260707_Boletin_Copa_Nacional_de_Clubes_DivB_OctavosdeFinal_Vuelta.pdf",
+  "b-20260710_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_OctavosdeFinal_Vuelta": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260710_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_OctavosdeFinal_Vuelta.pdf",
+  "b-20260715_Boletin_Copa_Nacional_de_Clubes_DivB_CuartosdeFinal_Ida": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260715_Boletin_Copa_Nacional_de_Clubes_DivB_CuartosdeFinal_Ida.pdf",
+  "b-20260722_Boletin_Copa_Nacional_de_Clubes_DivB_CuartosdeFinal_PartidoAtrasado_y_Vuelta": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260722_Boletin_Copa_Nacional_de_Clubes_DivB_CuartosdeFinal_PartidoAtrasado_y_Vuelta.pdf",
+  "b-20260724_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_CuartosdeFinal_PartidoAtrasado_y_Vueltas": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260724_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_CuartosdeFinal_PartidoAtrasado_y_Vueltas.pdf",
+  "b-20260729_Boletin_Copa_Nacional_de_Clubes_DivB_CuartosdeFinal_PartidoAtrasado_UniversalvsCeibal_Vuelta": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260729_Boletin_Copa_Nacional_de_Clubes_DivB_CuartosdeFinal_PartidoAtrasado_UniversalvsCeibal_Vuelta.pdf",
+  "b-20260804_Boletin_Copa_Nacional_de_Clubes_DivB_Semis_Ida": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260804_Boletin_Copa_Nacional_de_Clubes_DivB_Semis_Ida.pdf",
+  "b-20260812_Boletin_Copa_Nacional_de_Clubes_DivB_Semifinales_Vuelta": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260812_Boletin_Copa_Nacional_de_Clubes_DivB_Semifinales_Vuelta.pdf",
+  "b-20260814_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Semifinal_Vuelta": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260814_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Semifinal_Vuelta.pdf",
+  "b-20260819_Boletin_Copa_Nacional_de_Clubes_DivB_Final_Ida": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260819_Boletin_Copa_Nacional_de_Clubes_DivB_Final_Ida.pdf",
+  "b-20260821_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Final_Ida": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260821_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Final_Ida.pdf",
+  "b-20260826_Boletin_Copa_Nacional_de_Clubes_DivB_Final_Vuelta": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/20260826_Boletin_Copa_Nacional_de_Clubes_DivB_Final_Vuelta.pdf"
+ },
+ "clubes": [
+  {
+   "id": 78800,
+   "comet": "ARSENAL - SALTO",
+   "nome": "Arsenal",
+   "cidade": "Salto",
+   "departamento_competitivo": "Salto",
+   "divisao_2026": "A"
+  },
+  {
+   "id": 78801,
+   "comet": "ATENAS - TALA",
+   "nome": "Atenas",
+   "cidade": "Tala",
+   "departamento_competitivo": "Canelones",
+   "divisao_2026": "A"
+  },
+  {
+   "id": 78802,
+   "comet": "ATLETICO FLORIDA - FLORIDA",
+   "nome": "Atlético Florida",
+   "cidade": "Florida",
+   "departamento_competitivo": "Florida",
+   "divisao_2026": "A"
+  },
+  {
+   "id": 78803,
+   "comet": "BARRIO OLIMPICO - MINAS",
+   "nome": "Barrio Olímpico",
+   "cidade": "Minas",
+   "departamento_competitivo": "Lavalleja",
+   "divisao_2026": "A"
+  },
+  {
+   "id": 78804,
+   "comet": "BELLA VISTA - PAYSANDU",
+   "nome": "Bella Vista",
+   "cidade": "Paysandú",
+   "departamento_competitivo": "Paysandú",
+   "divisao_2026": "A"
+  },
+  {
+   "id": 78805,
+   "comet": "CAMPANA DE LIBERTAD - SAN JOSE",
+   "nome": "Campana",
+   "cidade": "Libertad",
+   "departamento_competitivo": "San José",
+   "divisao_2026": "A"
+  },
+  {
+   "id": 78806,
+   "comet": "CERRO ARROZAL 33 - VERGARA",
+   "nome": "Cerro Arrozal",
+   "cidade": "Vergara",
+   "departamento_competitivo": "Cerro Largo",
+   "divisao_2026": "A"
+  },
+  {
+   "id": 78807,
+   "comet": "ESTUDIANTES - TACUAREMBO",
+   "nome": "Estudiantes",
+   "cidade": "Tacuarembó",
+   "departamento_competitivo": "Tacuarembó",
+   "divisao_2026": "A"
+  },
+  {
+   "id": 78808,
+   "comet": "FERRO CARRIL - SALTO",
+   "nome": "Ferro Carril",
+   "cidade": "Salto",
+   "departamento_competitivo": "Salto",
+   "divisao_2026": "A"
+  },
+  {
+   "id": 78809,
+   "comet": "GLADIADOR - SALTO",
+   "nome": "Gladiador",
+   "cidade": "Salto",
+   "departamento_competitivo": "Salto",
+   "divisao_2026": "A"
+  },
+  {
+   "id": 78810,
+   "comet": "HURACAN - T.TRES",
+   "nome": "Huracán",
+   "cidade": "Treinta y Tres",
+   "departamento_competitivo": "Treinta y Tres",
+   "divisao_2026": "A"
+  },
+  {
+   "id": 78811,
+   "comet": "INDEPENDIENTE - TRINIDAD",
+   "nome": "Independiente",
+   "cidade": "Trinidad",
+   "departamento_competitivo": "Flores",
+   "divisao_2026": "A"
+  },
+  {
+   "id": 78812,
+   "comet": "ITUZAINGO - MALDONADO",
+   "nome": "Ituzaingó",
+   "cidade": "Punta del Este",
+   "departamento_competitivo": "Maldonado",
+   "divisao_2026": "A"
+  },
+  {
+   "id": 78813,
+   "comet": "JUVENTUD - COLONIA",
+   "nome": "Juventud",
+   "cidade": "Colonia",
+   "departamento_competitivo": "Colonia",
+   "divisao_2026": "A"
+  },
+  {
+   "id": 78814,
+   "comet": "LAURELES - F.BENTOS",
+   "nome": "Laureles",
+   "cidade": "Fray Bentos",
+   "departamento_competitivo": "Río Negro",
+   "divisao_2026": "A"
+  },
+  {
+   "id": 78815,
+   "comet": "LAVALLEJA - MINAS",
+   "nome": "Lavalleja",
+   "cidade": "Minas",
+   "departamento_competitivo": "Lavalleja",
+   "divisao_2026": "A"
+  },
+  {
+   "id": 78816,
+   "comet": "LAVALLEJA - ROCHA",
+   "nome": "Lavalleja",
+   "cidade": "Rocha",
+   "departamento_competitivo": "Rocha",
+   "divisao_2026": "A"
+  },
+  {
+   "id": 78817,
+   "comet": "LIBERTAD DE S.CARLOS - MALDONADO",
+   "nome": "Libertad",
+   "cidade": "San Carlos",
+   "departamento_competitivo": "Maldonado",
+   "divisao_2026": "A"
+  },
+  {
+   "id": 78818,
+   "comet": "NACIONAL - FLORIDA",
+   "nome": "Nacional",
+   "cidade": "Florida",
+   "departamento_competitivo": "Florida",
+   "divisao_2026": "A"
+  },
+  {
+   "id": 78819,
+   "comet": "NACIONAL - N.HELVECIA",
+   "nome": "Nacional",
+   "cidade": "Nueva Helvecia",
+   "departamento_competitivo": "Colonia",
+   "divisao_2026": "A"
+  },
+  {
+   "id": 78820,
+   "comet": "PEÑAROL - RIVERA",
+   "nome": "Peñarol",
+   "cidade": "Rivera",
+   "departamento_competitivo": "Rivera",
+   "divisao_2026": "A"
+  },
+  {
+   "id": 78821,
+   "comet": "POLANCOS - N.PALMIRA",
+   "nome": "Polancos",
+   "cidade": "Nueva Palmira",
+   "departamento_competitivo": "Colonia",
+   "divisao_2026": "A"
+  },
+  {
+   "id": 78822,
+   "comet": "PORONGOS - TRINIDAD",
+   "nome": "Porongos",
+   "cidade": "Trinidad",
+   "departamento_competitivo": "Flores",
+   "divisao_2026": "A"
+  },
+  {
+   "id": 78823,
+   "comet": "RACING - DURAZNO",
+   "nome": "Racing",
+   "cidade": "Durazno",
+   "departamento_competitivo": "Durazno",
+   "divisao_2026": "A"
+  },
+  {
+   "id": 78824,
+   "comet": "RIO NEGRO - SAN JOSE",
+   "nome": "Río Negro",
+   "cidade": "San José",
+   "departamento_competitivo": "San José",
+   "divisao_2026": "A"
+  },
+  {
+   "id": 78825,
+   "comet": "SAN BAUTISTA VIDA NUEVA - TALA",
+   "nome": "San Bautista Vida Nueva",
+   "cidade": "San Bautista",
+   "departamento_competitivo": "Canelones",
+   "divisao_2026": "A"
+  },
+  {
+   "id": 78826,
+   "comet": "SAN CARLOS - COLONIA",
+   "nome": "San Carlos",
+   "cidade": "Colonia",
+   "departamento_competitivo": "Colonia",
+   "divisao_2026": "A"
+  },
+  {
+   "id": 78827,
+   "comet": "SAN CARLOS - MALDONADO",
+   "nome": "San Carlos",
+   "cidade": "San Carlos",
+   "departamento_competitivo": "Maldonado",
+   "divisao_2026": "A"
+  },
+  {
+   "id": 78828,
+   "comet": "SPORTIVO BARRACAS - DOLORES",
+   "nome": "Sportivo Barracas",
+   "cidade": "Dolores",
+   "departamento_competitivo": "Soriano",
+   "divisao_2026": "A"
+  },
+  {
+   "id": 78829,
+   "comet": "UNIVERSITARIO - SALTO",
+   "nome": "Universitario",
+   "cidade": "Salto",
+   "departamento_competitivo": "Salto",
+   "divisao_2026": "A"
+  },
+  {
+   "id": 78830,
+   "comet": "URUGUAY - BELLA UNION",
+   "nome": "Atlético Uruguay",
+   "cidade": "Bella Unión",
+   "departamento_competitivo": "Artigas",
+   "divisao_2026": "A"
+  },
+  {
+   "id": 78831,
+   "comet": "WANDERERS - DURAZNO",
+   "nome": "Wanderers",
+   "cidade": "Durazno",
+   "departamento_competitivo": "Durazno",
+   "divisao_2026": "A"
+  },
+  {
+   "id": 78832,
+   "comet": "18 DE JULIO - F.BENTOS",
+   "nome": "18 de Julio",
+   "cidade": "Fray Bentos",
+   "departamento_competitivo": "Río Negro",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78833,
+   "comet": "ATL. FERNANDINO - MALDONADO",
+   "nome": "Atlético Fernandino",
+   "cidade": "Maldonado",
+   "departamento_competitivo": "Maldonado",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78834,
+   "comet": "BARRIO ALBISU - COL.AGRARIAS SALTO",
+   "nome": "Barrio Albisu",
+   "cidade": "Colonias Agrarias",
+   "departamento_competitivo": "Salto",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78835,
+   "comet": "CANDIL - FLORIDA",
+   "nome": "Candil",
+   "cidade": "Florida",
+   "departamento_competitivo": "Florida",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78836,
+   "comet": "CEIBAL - SALTO",
+   "nome": "Ceibal",
+   "cidade": "Salto",
+   "departamento_competitivo": "Salto",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78837,
+   "comet": "CENTRAL - SAN JOSE",
+   "nome": "Central",
+   "cidade": "San José",
+   "departamento_competitivo": "San José",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78838,
+   "comet": "CHACARITA - TRINIDAD",
+   "nome": "Chacarita",
+   "cidade": "Trinidad",
+   "departamento_competitivo": "Flores",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78839,
+   "comet": "COLON - CARDONA",
+   "nome": "Colón",
+   "cidade": "Cardona",
+   "departamento_competitivo": "Soriano",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78840,
+   "comet": "COLON DE SAN CARLOS - MALDONADO",
+   "nome": "Colón de San Carlos",
+   "cidade": "San Carlos",
+   "departamento_competitivo": "Maldonado",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78841,
+   "comet": "CUAREIM - BELLA UNION",
+   "nome": "Cuareim",
+   "cidade": "Bella Unión",
+   "departamento_competitivo": "Artigas",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78842,
+   "comet": "EL GENERAL - COLONIA",
+   "nome": "El General",
+   "cidade": "Colonia",
+   "departamento_competitivo": "Colonia",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78843,
+   "comet": "FERROCARRILERO - EMP.OLMOS",
+   "nome": "Ferrocarrilero",
+   "cidade": "Empalme Olmos",
+   "departamento_competitivo": "Canelones",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78844,
+   "comet": "FRATERNIDAD - CENTRO SORIANO",
+   "nome": "Fraternidad",
+   "cidade": "José E. Rodó",
+   "departamento_competitivo": "Soriano",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78845,
+   "comet": "FRATERNIDAD - SARANDI GRANDE",
+   "nome": "Fraternidad",
+   "cidade": "Sarandí Grande",
+   "departamento_competitivo": "Florida",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78846,
+   "comet": "HORQUETA WANDERERS - COLONIA",
+   "nome": "Horqueta Wanderers",
+   "cidade": "Colonia",
+   "departamento_competitivo": "Colonia",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78847,
+   "comet": "HURACAN - COLONIA",
+   "nome": "Huracán",
+   "cidade": "Estanzuela",
+   "departamento_competitivo": "Colonia",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78848,
+   "comet": "INDEPENDIENTE - J.LACAZE",
+   "nome": "Independiente",
+   "cidade": "Juan Lacaze",
+   "departamento_competitivo": "Colonia",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78849,
+   "comet": "INDEPENDIENTE - MERCEDES",
+   "nome": "Independiente",
+   "cidade": "Mercedes",
+   "departamento_competitivo": "Soriano",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78850,
+   "comet": "JUANICO - CANELONES",
+   "nome": "Juanicó",
+   "cidade": "Juanicó",
+   "departamento_competitivo": "Canelones",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78851,
+   "comet": "JUVENIL 16 - PANDO",
+   "nome": "Juvenil 16",
+   "cidade": "Pando",
+   "departamento_competitivo": "Canelones",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78852,
+   "comet": "JUVENTUD UNIDA - LIBERTAD",
+   "nome": "Juventud Unida",
+   "cidade": "Libertad",
+   "departamento_competitivo": "San José",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78853,
+   "comet": "LA CORONILLA - CHUY",
+   "nome": "La Coronilla",
+   "cidade": "Chuy",
+   "departamento_competitivo": "Rocha",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78854,
+   "comet": "LA CUCHILLA - AIGUA",
+   "nome": "La Cuchilla",
+   "cidade": "Aiguá",
+   "departamento_competitivo": "Maldonado",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78855,
+   "comet": "LA FLORESTA - SOCA",
+   "nome": "La Floresta",
+   "cidade": "Estación La Floresta",
+   "departamento_competitivo": "Canelones",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78856,
+   "comet": "LA KMORRA - SARANDI GRANDE",
+   "nome": "La Kmorra",
+   "cidade": "Sarandí Grande",
+   "departamento_competitivo": "Florida",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78857,
+   "comet": "LARRAÑAGA - CARDONA",
+   "nome": "Larrañaga",
+   "cidade": "Colonia Larrañaga",
+   "departamento_competitivo": "Soriano",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78858,
+   "comet": "LIBERTAD - DOLORES",
+   "nome": "Libertad",
+   "cidade": "Dolores",
+   "departamento_competitivo": "Soriano",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78859,
+   "comet": "LIBERTAD - P.TOROS",
+   "nome": "Libertad",
+   "cidade": "Paso de los Toros",
+   "departamento_competitivo": "Tacuarembó",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78860,
+   "comet": "MENDOZA - FLORIDA",
+   "nome": "Mendoza",
+   "cidade": "Mendoza",
+   "departamento_competitivo": "Florida",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78861,
+   "comet": "NACIONAL - CARDONA",
+   "nome": "Nacional",
+   "cidade": "Cardona",
+   "departamento_competitivo": "Soriano",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78862,
+   "comet": "NACIONAL - MINAS",
+   "nome": "Nacional",
+   "cidade": "Minas",
+   "departamento_competitivo": "Lavalleja",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78863,
+   "comet": "NACIONAL - SALTO",
+   "nome": "Nacional",
+   "cidade": "Salto",
+   "departamento_competitivo": "Salto",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78864,
+   "comet": "NACIONAL - TALA",
+   "nome": "Nacional",
+   "cidade": "Tala",
+   "departamento_competitivo": "Canelones",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78865,
+   "comet": "NACIONAL DE LA PAZ C.P. - HELVETICA",
+   "nome": "Nacional de La Paz",
+   "cidade": "La Paz",
+   "departamento_competitivo": "Colonia",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78866,
+   "comet": "OBREROS UNIDOS - GUICHON",
+   "nome": "Obreros Unidos",
+   "cidade": "Guichón",
+   "departamento_competitivo": "Paysandú",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78867,
+   "comet": "OLMOS - SOCA",
+   "nome": "Olmos",
+   "cidade": "Olmos",
+   "departamento_competitivo": "Canelones",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78868,
+   "comet": "ORIENTAL DE RODRIGUEZ - E.PAULLIER",
+   "nome": "Oriental",
+   "cidade": "Rodríguez",
+   "departamento_competitivo": "San José",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78869,
+   "comet": "PEÑAROL DE OMBUES - CENTRO COLONIA",
+   "nome": "Peñarol de Ombúes",
+   "cidade": "Ombúes de Lavalle",
+   "departamento_competitivo": "Colonia",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78870,
+   "comet": "PIRIAPOLIS - Z.OESTE MALDONADO",
+   "nome": "Piriápolis",
+   "cidade": "Piriápolis",
+   "departamento_competitivo": "Maldonado",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78871,
+   "comet": "PUNTA DEL ESTE - MALDONADO",
+   "nome": "Punta del Este",
+   "cidade": "Punta del Este",
+   "departamento_competitivo": "Maldonado",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78872,
+   "comet": "QUILMES - FLORIDA",
+   "nome": "Quilmes",
+   "cidade": "Florida",
+   "departamento_competitivo": "Florida",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78873,
+   "comet": "SAN LORENZO - YOUNG",
+   "nome": "San Lorenzo",
+   "cidade": "Young",
+   "departamento_competitivo": "Río Negro",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78874,
+   "comet": "SPORTIVO YI - DURAZNO",
+   "nome": "Sportivo Yí",
+   "cidade": "Durazno",
+   "departamento_competitivo": "Durazno",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78875,
+   "comet": "TABARE DEL NORTE - B.BRUM",
+   "nome": "Tabaré del Norte",
+   "cidade": "Baltasar Brum",
+   "departamento_competitivo": "Artigas",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78876,
+   "comet": "TREINTA Y TRES - T.TRES",
+   "nome": "Treinta y Tres",
+   "cidade": "Treinta y Tres",
+   "departamento_competitivo": "Treinta y Tres",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78877,
+   "comet": "TULIPAN - F.BENTOS",
+   "nome": "Tulipán",
+   "cidade": "Fray Bentos",
+   "departamento_competitivo": "Río Negro",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78878,
+   "comet": "UNION BARRIO COYA - VARELA",
+   "nome": "Unión Barrio Coya",
+   "cidade": "José Pedro Varela",
+   "departamento_competitivo": "Lavalleja",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78879,
+   "comet": "UNIVERSAL - SAN JOSE",
+   "nome": "Universal",
+   "cidade": "San José",
+   "departamento_competitivo": "San José",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78880,
+   "comet": "URUGUAYO - CARMELO",
+   "nome": "Uruguayo",
+   "cidade": "Carmelo",
+   "departamento_competitivo": "Colonia",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78881,
+   "comet": "URUGUAYO - CENTRO COLONIA",
+   "nome": "Uruguayo",
+   "cidade": "Miguelete",
+   "departamento_competitivo": "Colonia",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78882,
+   "comet": "VIDA NUEVA SAN JACINTO - TALA",
+   "nome": "Vida Nueva",
+   "cidade": "San Jacinto",
+   "departamento_competitivo": "Canelones",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78883,
+   "comet": "WANDERERS - STA.LUCIA CANELONES",
+   "nome": "Wanderers",
+   "cidade": "Santa Lucía",
+   "departamento_competitivo": "Canelones",
+   "divisao_2026": "B"
+  },
+  {
+   "id": 78884,
+   "comet": "BOLA OCHO - RIVERA",
+   "nome": "Bola Ocho",
+   "cidade": "Rivera",
+   "departamento_competitivo": "Rivera",
+   "divisao_2026": "Rivera"
+  }
+ ],
+ "jogos": {
+  "A": [
+   {
+    "comet": 362708060,
+    "fase": "grupos",
+    "serie": "A",
+    "rodada": 1,
+    "local": 78804,
+    "visitante": 78800,
+    "data": "2026-05-10",
+    "hora": "14:30",
+    "boletim": "a-20260508_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_Fecha1",
+    "gols": [
+     1,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-posiciones-y-proxima-fecha-de-copa-a-3/"
+   },
+   {
+    "comet": 362708059,
+    "fase": "grupos",
+    "serie": "A",
+    "rodada": 1,
+    "local": 78808,
+    "visitante": 78820,
+    "data": "2026-05-10",
+    "hora": "16:15",
+    "boletim": "a-20260508_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_Fecha1",
+    "gols": [
+     5,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-posiciones-y-proxima-fecha-de-copa-a-3/"
+   },
+   {
+    "comet": 362712426,
+    "fase": "grupos",
+    "serie": "B",
+    "rodada": 1,
+    "local": 78830,
+    "visitante": 78829,
+    "data": "2026-05-09",
+    "hora": "15:00",
+    "boletim": "a-20260508_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_Fecha1",
+    "gols": [
+     1,
+     3
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-posiciones-y-proxima-fecha-de-copa-a-3/"
+   },
+   {
+    "comet": 362712425,
+    "fase": "grupos",
+    "serie": "B",
+    "rodada": 1,
+    "local": 78809,
+    "visitante": 78807,
+    "data": "2026-05-10",
+    "hora": "14:00",
+    "boletim": "a-20260508_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_Fecha1",
+    "gols": [
+     2,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-posiciones-y-proxima-fecha-de-copa-a-3/"
+   },
+   {
+    "comet": 362721383,
+    "fase": "grupos",
+    "serie": "C",
+    "rodada": 1,
+    "local": 78814,
+    "visitante": 78819,
+    "data": "2026-05-09",
+    "hora": "16:00",
+    "boletim": "a-20260508_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_Fecha1",
+    "gols": [
+     1,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-posiciones-y-proxima-fecha-de-copa-a-3/"
+   },
+   {
+    "comet": 362721382,
+    "fase": "grupos",
+    "serie": "C",
+    "rodada": 1,
+    "local": 78826,
+    "visitante": 78813,
+    "data": "2026-05-09",
+    "hora": "20:00",
+    "boletim": "a-20260508_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_Fecha1",
+    "gols": [
+     1,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-posiciones-y-proxima-fecha-de-copa-a-3/"
+   },
+   {
+    "comet": 362727947,
+    "fase": "grupos",
+    "serie": "D",
+    "rodada": 1,
+    "local": 78821,
+    "visitante": 78828,
+    "data": "2026-05-09",
+    "hora": "19:30",
+    "boletim": "a-20260508_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_Fecha1",
+    "gols": [
+     2,
+     2
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22A%22_2026"
+   },
+   {
+    "comet": 362727948,
+    "fase": "grupos",
+    "serie": "D",
+    "rodada": 1,
+    "local": 78811,
+    "visitante": 78822,
+    "data": "2026-05-10",
+    "hora": "16:00",
+    "boletim": "a-20260508_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_Fecha1",
+    "gols": [
+     1,
+     2
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-posiciones-y-proxima-fecha-de-copa-a-3/"
+   },
+   {
+    "comet": 362731536,
+    "fase": "grupos",
+    "serie": "E",
+    "rodada": 1,
+    "local": 78818,
+    "visitante": 78802,
+    "data": "2026-05-09",
+    "hora": "17:30",
+    "boletim": "a-20260508_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_Fecha1",
+    "gols": [
+     2,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-posiciones-y-proxima-fecha-de-copa-a-3/"
+   },
+   {
+    "comet": 362731535,
+    "fase": "grupos",
+    "serie": "E",
+    "rodada": 1,
+    "local": 78823,
+    "visitante": 78801,
+    "data": "2026-05-10",
+    "hora": "16:15",
+    "boletim": "a-20260508_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_Fecha1",
+    "gols": [
+     2,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-posiciones-y-proxima-fecha-de-copa-a-3/"
+   },
+   {
+    "comet": 362736781,
+    "fase": "grupos",
+    "serie": "F",
+    "rodada": 1,
+    "local": 78805,
+    "visitante": 78831,
+    "data": "2026-05-09",
+    "hora": "19:00",
+    "boletim": "a-20260508_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_Fecha1",
+    "gols": [
+     0,
+     3
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-posiciones-y-proxima-fecha-de-copa-a-3/"
+   },
+   {
+    "comet": 362736782,
+    "fase": "grupos",
+    "serie": "F",
+    "rodada": 1,
+    "local": 78825,
+    "visitante": 78824,
+    "data": "2026-05-10",
+    "hora": "15:30",
+    "boletim": "a-20260508_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_Fecha1",
+    "gols": [
+     0,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-posiciones-y-proxima-fecha-de-copa-a-3/"
+   },
+   {
+    "comet": 362743872,
+    "fase": "grupos",
+    "serie": "G",
+    "rodada": 1,
+    "local": 78812,
+    "visitante": 78817,
+    "data": "2026-05-10",
+    "hora": "15:30",
+    "boletim": "a-20260508_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_Fecha1",
+    "gols": [
+     2,
+     2
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-posiciones-y-proxima-fecha-de-copa-a-3/"
+   },
+   {
+    "comet": 362743871,
+    "fase": "grupos",
+    "serie": "G",
+    "rodada": 1,
+    "local": 78803,
+    "visitante": 78816,
+    "data": "2026-05-09",
+    "hora": "19:00",
+    "boletim": "a-20260508_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_Fecha1",
+    "gols": [
+     1,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-posiciones-y-proxima-fecha-de-copa-a-3/"
+   },
+   {
+    "comet": 362754301,
+    "fase": "grupos",
+    "serie": "H",
+    "rodada": 1,
+    "local": 78815,
+    "visitante": 78827,
+    "data": "2026-05-09",
+    "hora": "15:00",
+    "boletim": "a-20260508_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_Fecha1",
+    "gols": [
+     0,
+     3
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-posiciones-y-proxima-fecha-de-copa-a-3/"
+   },
+   {
+    "comet": 362754300,
+    "fase": "grupos",
+    "serie": "H",
+    "rodada": 1,
+    "local": 78810,
+    "visitante": 78806,
+    "data": "2026-05-09",
+    "hora": "15:30",
+    "boletim": "a-20260508_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_Fecha1",
+    "gols": [
+     3,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-posiciones-y-proxima-fecha-de-copa-a-3/"
+   },
+   {
+    "comet": 362708061,
+    "fase": "grupos",
+    "serie": "A",
+    "rodada": 2,
+    "local": 78820,
+    "visitante": 78800,
+    "data": "2026-05-17",
+    "hora": "15:30",
+    "boletim": "a-20260515_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha2_Modificacion",
+    "gols": [
+     0,
+     3
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-2da-fecha/"
+   },
+   {
+    "comet": 362708062,
+    "fase": "grupos",
+    "serie": "A",
+    "rodada": 2,
+    "local": 78808,
+    "visitante": 78804,
+    "data": "2026-05-17",
+    "hora": "16:15",
+    "boletim": "a-20260515_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha2_Modificacion",
+    "gols": [
+     2,
+     2
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-2da-fecha/"
+   },
+   {
+    "comet": 362712428,
+    "fase": "grupos",
+    "serie": "B",
+    "rodada": 2,
+    "local": 78809,
+    "visitante": 78830,
+    "data": "2026-05-17",
+    "hora": "14:00",
+    "boletim": "a-20260515_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha2_Modificacion",
+    "gols": [
+     4,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-2da-fecha/"
+   },
+   {
+    "comet": 362712427,
+    "fase": "grupos",
+    "serie": "B",
+    "rodada": 2,
+    "local": 78807,
+    "visitante": 78829,
+    "data": "2026-05-17",
+    "hora": "15:30",
+    "boletim": "a-20260515_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha2_Modificacion",
+    "gols": [
+     2,
+     2
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-2da-fecha/"
+   },
+   {
+    "comet": 362721385,
+    "fase": "grupos",
+    "serie": "C",
+    "rodada": 2,
+    "local": 78826,
+    "visitante": 78814,
+    "data": "2026-05-16",
+    "hora": "18:00",
+    "boletim": "a-20260515_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha2_Modificacion",
+    "gols": [
+     0,
+     2
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-2da-fecha/"
+   },
+   {
+    "comet": 362721384,
+    "fase": "grupos",
+    "serie": "C",
+    "rodada": 2,
+    "local": 78813,
+    "visitante": 78819,
+    "data": "2026-05-17",
+    "hora": "15:00",
+    "boletim": "a-20260515_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha2_Modificacion",
+    "gols": [
+     1,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-2da-fecha/"
+   },
+   {
+    "comet": 362727950,
+    "fase": "grupos",
+    "serie": "D",
+    "rodada": 2,
+    "local": 78821,
+    "visitante": 78811,
+    "data": "2026-05-16",
+    "hora": "19:30",
+    "boletim": "a-20260515_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha2_Modificacion",
+    "gols": [
+     1,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-2da-fecha/"
+   },
+   {
+    "comet": 362727949,
+    "fase": "grupos",
+    "serie": "D",
+    "rodada": 2,
+    "local": 78828,
+    "visitante": 78822,
+    "data": "2026-05-17",
+    "hora": "15:30",
+    "boletim": "a-20260515_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha2_Modificacion",
+    "gols": [
+     0,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-2da-fecha/"
+   },
+   {
+    "comet": 362731537,
+    "fase": "grupos",
+    "serie": "E",
+    "rodada": 2,
+    "local": 78801,
+    "visitante": 78802,
+    "data": "2026-05-16",
+    "hora": "15:30",
+    "boletim": "a-20260515_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha2_Modificacion",
+    "gols": [
+     2,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-2da-fecha/"
+   },
+   {
+    "comet": 362731538,
+    "fase": "grupos",
+    "serie": "E",
+    "rodada": 2,
+    "local": 78823,
+    "visitante": 78818,
+    "data": "2026-05-16",
+    "hora": "17:15",
+    "boletim": "a-20260515_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha2_Modificacion",
+    "gols": [
+     1,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-2da-fecha/"
+   },
+   {
+    "comet": 362736783,
+    "fase": "grupos",
+    "serie": "F",
+    "rodada": 2,
+    "local": 78831,
+    "visitante": 78824,
+    "data": "2026-05-16",
+    "hora": "15:00",
+    "boletim": "a-20260515_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha2_Modificacion",
+    "gols": [
+     1,
+     2
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-2da-fecha/"
+   },
+   {
+    "comet": 362736784,
+    "fase": "grupos",
+    "serie": "F",
+    "rodada": 2,
+    "local": 78805,
+    "visitante": 78825,
+    "data": "2026-05-17",
+    "hora": "15:30",
+    "boletim": "a-20260515_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha2_Modificacion",
+    "gols": [
+     3,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-2da-fecha/"
+   },
+   {
+    "comet": 362743873,
+    "fase": "grupos",
+    "serie": "G",
+    "rodada": 2,
+    "local": 78816,
+    "visitante": 78817,
+    "data": "2026-05-16",
+    "hora": "15:00",
+    "boletim": "a-20260515_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha2_Modificacion",
+    "gols": [
+     0,
+     2
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-2da-fecha/"
+   },
+   {
+    "comet": 362743874,
+    "fase": "grupos",
+    "serie": "G",
+    "rodada": 2,
+    "local": 78803,
+    "visitante": 78812,
+    "data": "2026-05-16",
+    "hora": "16:30",
+    "boletim": "a-20260515_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha2_Modificacion",
+    "gols": [
+     3,
+     2
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-2da-fecha/"
+   },
+   {
+    "comet": 362754303,
+    "fase": "grupos",
+    "serie": "H",
+    "rodada": 2,
+    "local": 78810,
+    "visitante": 78815,
+    "data": "2026-05-16",
+    "hora": "15:30",
+    "boletim": "a-20260515_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha2_Modificacion",
+    "gols": [
+     0,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-2da-fecha/"
+   },
+   {
+    "comet": 362754302,
+    "fase": "grupos",
+    "serie": "H",
+    "rodada": 2,
+    "local": 78806,
+    "visitante": 78827,
+    "data": "2026-05-17",
+    "hora": "15:00",
+    "boletim": "a-20260515_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha2_Modificacion",
+    "gols": [
+     0,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-2da-fecha/"
+   },
+   {
+    "comet": 362708064,
+    "fase": "grupos",
+    "serie": "A",
+    "rodada": 3,
+    "local": 78800,
+    "visitante": 78808,
+    "data": "2026-05-24",
+    "hora": "14:00",
+    "boletim": "a-20260522_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha3_Modificacion",
+    "gols": [
+     1,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-los-resultados-y-posiciones-de-la-3era-fecha-de-copa-a/"
+   },
+   {
+    "comet": 362708063,
+    "fase": "grupos",
+    "serie": "A",
+    "rodada": 3,
+    "local": 78804,
+    "visitante": 78820,
+    "data": "2026-05-24",
+    "hora": "15:00",
+    "boletim": "a-20260522_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha3_Modificacion",
+    "gols": [
+     3,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-los-resultados-y-posiciones-de-la-3era-fecha-de-copa-a/",
+    "administrativo": "Desistência por intervenção no clube. Ausente nas duas edições seguintes."
+   },
+   {
+    "comet": 362712429,
+    "fase": "grupos",
+    "serie": "B",
+    "rodada": 3,
+    "local": 78830,
+    "visitante": 78807,
+    "data": "2026-05-24",
+    "hora": "14:00",
+    "boletim": "a-20260522_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha3_Modificacion",
+    "gols": [
+     1,
+     2
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-los-resultados-y-posiciones-de-la-3era-fecha-de-copa-a/"
+   },
+   {
+    "comet": 362712430,
+    "fase": "grupos",
+    "serie": "B",
+    "rodada": 3,
+    "local": 78829,
+    "visitante": 78809,
+    "data": "2026-05-24",
+    "hora": "16:15",
+    "boletim": "a-20260522_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha3_Modificacion",
+    "gols": [
+     0,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-los-resultados-y-posiciones-de-la-3era-fecha-de-copa-a/"
+   },
+   {
+    "comet": 362721386,
+    "fase": "grupos",
+    "serie": "C",
+    "rodada": 3,
+    "local": 78814,
+    "visitante": 78813,
+    "data": "2026-05-23",
+    "hora": "16:00",
+    "boletim": "a-20260522_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha3_Modificacion",
+    "gols": [
+     1,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-los-resultados-y-posiciones-de-la-3era-fecha-de-copa-a/"
+   },
+   {
+    "comet": 362721387,
+    "fase": "grupos",
+    "serie": "C",
+    "rodada": 3,
+    "local": 78819,
+    "visitante": 78826,
+    "data": "2026-05-23",
+    "hora": "16:00",
+    "boletim": "a-20260522_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha3_Modificacion",
+    "gols": [
+     1,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-los-resultados-y-posiciones-de-la-3era-fecha-de-copa-a/"
+   },
+   {
+    "comet": 362727952,
+    "fase": "grupos",
+    "serie": "D",
+    "rodada": 3,
+    "local": 78822,
+    "visitante": 78821,
+    "data": "2026-05-23",
+    "hora": "17:00",
+    "boletim": "a-20260522_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha3_Modificacion",
+    "gols": [
+     3,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-los-resultados-y-posiciones-de-la-3era-fecha-de-copa-a/"
+   },
+   {
+    "comet": 362727951,
+    "fase": "grupos",
+    "serie": "D",
+    "rodada": 3,
+    "local": 78811,
+    "visitante": 78828,
+    "data": "2026-05-24",
+    "hora": "17:00",
+    "boletim": "a-20260522_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha3_Modificacion",
+    "gols": [
+     3,
+     3
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-los-resultados-y-posiciones-de-la-3era-fecha-de-copa-a/"
+   },
+   {
+    "comet": 362731539,
+    "fase": "grupos",
+    "serie": "E",
+    "rodada": 3,
+    "local": 78818,
+    "visitante": 78801,
+    "data": "2026-05-23",
+    "hora": "16:30",
+    "boletim": "a-20260522_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha3_Modificacion",
+    "gols": [
+     1,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-los-resultados-y-posiciones-de-la-3era-fecha-de-copa-a/"
+   },
+   {
+    "comet": 362731540,
+    "fase": "grupos",
+    "serie": "E",
+    "rodada": 3,
+    "local": 78802,
+    "visitante": 78823,
+    "data": "2026-05-24",
+    "hora": "15:30",
+    "boletim": "a-20260522_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha3_Modificacion",
+    "gols": [
+     1,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-los-resultados-y-posiciones-de-la-3era-fecha-de-copa-a/"
+   },
+   {
+    "comet": 362736785,
+    "fase": "grupos",
+    "serie": "F",
+    "rodada": 3,
+    "local": 78825,
+    "visitante": 78831,
+    "data": "2026-05-23",
+    "hora": "15:30",
+    "boletim": "a-20260522_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha3_Modificacion",
+    "gols": [
+     1,
+     2
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-los-resultados-y-posiciones-de-la-3era-fecha-de-copa-a/"
+   },
+   {
+    "comet": 362736786,
+    "fase": "grupos",
+    "serie": "F",
+    "rodada": 3,
+    "local": 78824,
+    "visitante": 78805,
+    "data": "2026-05-24",
+    "hora": "15:00",
+    "boletim": "a-20260522_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha3_Modificacion",
+    "gols": [
+     2,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-los-resultados-y-posiciones-de-la-3era-fecha-de-copa-a/"
+   },
+   {
+    "comet": 362743875,
+    "fase": "grupos",
+    "serie": "G",
+    "rodada": 3,
+    "local": 78812,
+    "visitante": 78816,
+    "data": "2026-05-23",
+    "hora": "15:30",
+    "boletim": "a-20260522_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha3_Modificacion",
+    "gols": [
+     0,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-los-resultados-y-posiciones-de-la-3era-fecha-de-copa-a/"
+   },
+   {
+    "comet": 362743876,
+    "fase": "grupos",
+    "serie": "G",
+    "rodada": 3,
+    "local": 78817,
+    "visitante": 78803,
+    "data": "2026-05-24",
+    "hora": "15:30",
+    "boletim": "a-20260522_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha3_Modificacion",
+    "gols": [
+     2,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-los-resultados-y-posiciones-de-la-3era-fecha-de-copa-a/"
+   },
+   {
+    "comet": 362754304,
+    "fase": "grupos",
+    "serie": "H",
+    "rodada": 3,
+    "local": 78815,
+    "visitante": 78806,
+    "data": "2026-05-23",
+    "hora": "15:30",
+    "boletim": "a-20260522_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha3_Modificacion",
+    "gols": [
+     1,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-los-resultados-y-posiciones-de-la-3era-fecha-de-copa-a/"
+   },
+   {
+    "comet": 362754305,
+    "fase": "grupos",
+    "serie": "H",
+    "rodada": 3,
+    "local": 78827,
+    "visitante": 78810,
+    "data": "2026-05-23",
+    "hora": "15:00",
+    "boletim": "a-20260522_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha3_Modificacion",
+    "gols": [
+     6,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-los-resultados-y-posiciones-de-la-3era-fecha-de-copa-a/"
+   },
+   {
+    "comet": 362708065,
+    "fase": "grupos",
+    "serie": "A",
+    "rodada": 4,
+    "local": 78820,
+    "visitante": 78808,
+    "data": "2026-05-31",
+    "hora": "15:30",
+    "boletim": "a-20260527_Boletin_de_Copa_Nacional_de_Clubes_DivA_Fecha4",
+    "gols": [
+     0,
+     3
+    ],
+    "fonte_placar": "https://www.eltelegrafo.com/2026/06/penarol-de-rivera-sancionado-bella-vista-sumo-tres-puntos/",
+    "administrativo": "Desistência por intervenção no clube. Ausente nas duas edições seguintes."
+   },
+   {
+    "comet": 362708066,
+    "fase": "grupos",
+    "serie": "A",
+    "rodada": 4,
+    "local": 78800,
+    "visitante": 78804,
+    "data": "2026-05-31",
+    "hora": "18:30",
+    "boletim": "a-20260527_Boletin_de_Copa_Nacional_de_Clubes_DivA_Fecha4",
+    "gols": [
+     3,
+     0
+    ],
+    "fonte_placar": "https://www.eltelegrafo.com/2026/06/bella-vista-fue-superado-por-un-arsenal-contundente/"
+   },
+   {
+    "comet": 362712432,
+    "fase": "grupos",
+    "serie": "B",
+    "rodada": 4,
+    "local": 78829,
+    "visitante": 78830,
+    "data": "2026-05-30",
+    "hora": "16:30",
+    "boletim": "a-20260527_Boletin_de_Copa_Nacional_de_Clubes_DivA_Fecha4",
+    "gols": [
+     4,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-y-posiciones-de-4ta-fecha-de-copa-a/"
+   },
+   {
+    "comet": 362712431,
+    "fase": "grupos",
+    "serie": "B",
+    "rodada": 4,
+    "local": 78807,
+    "visitante": 78809,
+    "data": "2026-05-31",
+    "hora": "14:00",
+    "boletim": "a-20260527_Boletin_de_Copa_Nacional_de_Clubes_DivA_Fecha4",
+    "gols": [
+     0,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-y-posiciones-de-4ta-fecha-de-copa-a/"
+   },
+   {
+    "comet": 362721388,
+    "fase": "grupos",
+    "serie": "C",
+    "rodada": 4,
+    "local": 78813,
+    "visitante": 78826,
+    "data": "2026-05-31",
+    "hora": "15:00",
+    "boletim": "a-20260527_Boletin_de_Copa_Nacional_de_Clubes_DivA_Fecha4",
+    "gols": [
+     2,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-y-posiciones-de-4ta-fecha-de-copa-a/"
+   },
+   {
+    "comet": 362721389,
+    "fase": "grupos",
+    "serie": "C",
+    "rodada": 4,
+    "local": 78819,
+    "visitante": 78814,
+    "data": "2026-05-31",
+    "hora": "15:00",
+    "boletim": "a-20260527_Boletin_de_Copa_Nacional_de_Clubes_DivA_Fecha4",
+    "gols": [
+     0,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-y-posiciones-de-4ta-fecha-de-copa-a/"
+   },
+   {
+    "comet": 362727953,
+    "fase": "grupos",
+    "serie": "D",
+    "rodada": 4,
+    "local": 78828,
+    "visitante": 78821,
+    "data": "2026-05-31",
+    "hora": "15:00",
+    "boletim": "a-20260527_Boletin_de_Copa_Nacional_de_Clubes_DivA_Fecha4",
+    "gols": [
+     0,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-y-posiciones-de-4ta-fecha-de-copa-a/"
+   },
+   {
+    "comet": 362727954,
+    "fase": "grupos",
+    "serie": "D",
+    "rodada": 4,
+    "local": 78822,
+    "visitante": 78811,
+    "data": "2026-05-31",
+    "hora": "15:30",
+    "boletim": "a-20260527_Boletin_de_Copa_Nacional_de_Clubes_DivA_Fecha4",
+    "gols": [
+     1,
+     2
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-y-posiciones-de-4ta-fecha-de-copa-a/"
+   },
+   {
+    "comet": 362731541,
+    "fase": "grupos",
+    "serie": "E",
+    "rodada": 4,
+    "local": 78801,
+    "visitante": 78823,
+    "data": "2026-05-31",
+    "hora": "15:00",
+    "boletim": "a-20260527_Boletin_de_Copa_Nacional_de_Clubes_DivA_Fecha4",
+    "gols": [
+     0,
+     3
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-y-posiciones-de-4ta-fecha-de-copa-a/"
+   },
+   {
+    "comet": 362731542,
+    "fase": "grupos",
+    "serie": "E",
+    "rodada": 4,
+    "local": 78802,
+    "visitante": 78818,
+    "data": "2026-05-31",
+    "hora": "15:30",
+    "boletim": "a-20260527_Boletin_de_Copa_Nacional_de_Clubes_DivA_Fecha4",
+    "gols": [
+     1,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-y-posiciones-de-4ta-fecha-de-copa-a/"
+   },
+   {
+    "comet": 362736788,
+    "fase": "grupos",
+    "serie": "F",
+    "rodada": 4,
+    "local": 78824,
+    "visitante": 78825,
+    "data": "2026-05-30",
+    "hora": "16:00",
+    "boletim": "a-20260527_Boletin_de_Copa_Nacional_de_Clubes_DivA_Fecha4",
+    "gols": [
+     3,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-y-posiciones-de-4ta-fecha-de-copa-a/"
+   },
+   {
+    "comet": 362736787,
+    "fase": "grupos",
+    "serie": "F",
+    "rodada": 4,
+    "local": 78831,
+    "visitante": 78805,
+    "data": "2026-05-31",
+    "hora": "15:30",
+    "boletim": "a-20260527_Boletin_de_Copa_Nacional_de_Clubes_DivA_Fecha4",
+    "gols": [
+     1,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-y-posiciones-de-4ta-fecha-de-copa-a/"
+   },
+   {
+    "comet": 362743877,
+    "fase": "grupos",
+    "serie": "G",
+    "rodada": 4,
+    "local": 78816,
+    "visitante": 78803,
+    "data": "2026-05-30",
+    "hora": "15:00",
+    "boletim": "a-20260527_Boletin_de_Copa_Nacional_de_Clubes_DivA_Fecha4",
+    "gols": [
+     0,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-y-posiciones-de-4ta-fecha-de-copa-a/"
+   },
+   {
+    "comet": 362743878,
+    "fase": "grupos",
+    "serie": "G",
+    "rodada": 4,
+    "local": 78817,
+    "visitante": 78812,
+    "data": "2026-05-31",
+    "hora": "15:30",
+    "boletim": "a-20260527_Boletin_de_Copa_Nacional_de_Clubes_DivA_Fecha4",
+    "gols": [
+     2,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-y-posiciones-de-4ta-fecha-de-copa-a/"
+   },
+   {
+    "comet": 362754306,
+    "fase": "grupos",
+    "serie": "H",
+    "rodada": 4,
+    "local": 78806,
+    "visitante": 78810,
+    "data": "2026-05-31",
+    "hora": "15:00",
+    "boletim": "a-20260527_Boletin_de_Copa_Nacional_de_Clubes_DivA_Fecha4",
+    "gols": [
+     1,
+     2
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-y-posiciones-de-4ta-fecha-de-copa-a/"
+   },
+   {
+    "comet": 362754307,
+    "fase": "grupos",
+    "serie": "H",
+    "rodada": 4,
+    "local": 78827,
+    "visitante": 78815,
+    "data": "2026-05-31",
+    "hora": "15:00",
+    "boletim": "a-20260527_Boletin_de_Copa_Nacional_de_Clubes_DivA_Fecha4",
+    "gols": [
+     2,
+     3
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-y-posiciones-de-4ta-fecha-de-copa-a/"
+   },
+   {
+    "comet": 362708069,
+    "fase": "grupos",
+    "serie": "A",
+    "rodada": 5,
+    "local": 78820,
+    "visitante": 78804,
+    "data": null,
+    "hora": null,
+    "boletim": "a-20260605_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha5_Modificacion",
+    "gols": [
+     0,
+     3
+    ],
+    "fonte_placar": "https://www.eltelegrafo.com/2026/06/penarol-de-rivera-sancionado-bella-vista-sumo-tres-puntos/",
+    "administrativo": "Desistência por intervenção no clube. Ausente nas duas edições seguintes."
+   },
+   {
+    "comet": 362708070,
+    "fase": "grupos",
+    "serie": "A",
+    "rodada": 5,
+    "local": 78808,
+    "visitante": 78800,
+    "data": "2026-06-06",
+    "hora": "14:00",
+    "boletim": "a-20260605_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha5_Modificacion",
+    "gols": [
+     3,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-de-copa-a-3/"
+   },
+   {
+    "comet": 362712436,
+    "fase": "grupos",
+    "serie": "B",
+    "rodada": 5,
+    "local": 78809,
+    "visitante": 78829,
+    "data": "2026-06-06",
+    "hora": "17:00",
+    "boletim": "a-20260605_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha5_Modificacion",
+    "gols": [
+     0,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-de-copa-a-3/"
+   },
+   {
+    "comet": 362712435,
+    "fase": "grupos",
+    "serie": "B",
+    "rodada": 5,
+    "local": 78807,
+    "visitante": 78830,
+    "data": "2026-06-07",
+    "hora": "13:30",
+    "boletim": "a-20260605_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha5_Modificacion",
+    "gols": [
+     4,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-de-copa-a-3/"
+   },
+   {
+    "comet": 362721393,
+    "fase": "grupos",
+    "serie": "C",
+    "rodada": 5,
+    "local": 78826,
+    "visitante": 78819,
+    "data": "2026-06-07",
+    "hora": "15:00",
+    "boletim": "a-20260605_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha5_Modificacion",
+    "gols": [
+     4,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-de-copa-a-3/"
+   },
+   {
+    "comet": 362721392,
+    "fase": "grupos",
+    "serie": "C",
+    "rodada": 5,
+    "local": 78813,
+    "visitante": 78814,
+    "data": "2026-06-07",
+    "hora": "16:00",
+    "boletim": "a-20260605_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha5_Modificacion",
+    "gols": [
+     1,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-de-copa-a-3/"
+   },
+   {
+    "comet": 362727958,
+    "fase": "grupos",
+    "serie": "D",
+    "rodada": 5,
+    "local": 78821,
+    "visitante": 78822,
+    "data": "2026-06-07",
+    "hora": "15:00",
+    "boletim": "a-20260605_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha5_Modificacion",
+    "gols": [
+     0,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-de-copa-a-3/"
+   },
+   {
+    "comet": 362727957,
+    "fase": "grupos",
+    "serie": "D",
+    "rodada": 5,
+    "local": 78828,
+    "visitante": 78811,
+    "data": "2026-06-07",
+    "hora": "15:30",
+    "boletim": "a-20260605_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha5_Modificacion",
+    "gols": [
+     0,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-de-copa-a-3/"
+   },
+   {
+    "comet": 362731545,
+    "fase": "grupos",
+    "serie": "E",
+    "rodada": 5,
+    "local": 78801,
+    "visitante": 78818,
+    "data": "2026-06-07",
+    "hora": "16:00",
+    "boletim": "a-20260605_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha5_Modificacion",
+    "gols": [
+     0,
+     2
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-de-copa-a-3/"
+   },
+   {
+    "comet": 362731546,
+    "fase": "grupos",
+    "serie": "E",
+    "rodada": 5,
+    "local": 78823,
+    "visitante": 78802,
+    "data": "2026-06-07",
+    "hora": "17:15",
+    "boletim": "a-20260605_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha5_Modificacion",
+    "gols": [
+     0,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-de-copa-a-3/"
+   },
+   {
+    "comet": 362736791,
+    "fase": "grupos",
+    "serie": "F",
+    "rodada": 5,
+    "local": 78831,
+    "visitante": 78825,
+    "data": "2026-06-07",
+    "hora": "15:00",
+    "boletim": "a-20260605_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha5_Modificacion",
+    "gols": [
+     3,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-de-copa-a-3/"
+   },
+   {
+    "comet": 362736792,
+    "fase": "grupos",
+    "serie": "F",
+    "rodada": 5,
+    "local": 78805,
+    "visitante": 78824,
+    "data": "2026-06-07",
+    "hora": "15:30",
+    "boletim": "a-20260605_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha5_Modificacion",
+    "gols": [
+     1,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-de-copa-a-3/"
+   },
+   {
+    "comet": 362743881,
+    "fase": "grupos",
+    "serie": "G",
+    "rodada": 5,
+    "local": 78816,
+    "visitante": 78812,
+    "data": "2026-06-06",
+    "hora": "15:00",
+    "boletim": "a-20260605_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha5_Modificacion",
+    "gols": [
+     3,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-de-copa-a-3/"
+   },
+   {
+    "comet": 362743882,
+    "fase": "grupos",
+    "serie": "G",
+    "rodada": 5,
+    "local": 78803,
+    "visitante": 78817,
+    "data": "2026-06-06",
+    "hora": "15:30",
+    "boletim": "a-20260605_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha5_Modificacion",
+    "gols": [
+     1,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-de-copa-a-3/"
+   },
+   {
+    "comet": 362754310,
+    "fase": "grupos",
+    "serie": "H",
+    "rodada": 5,
+    "local": 78806,
+    "visitante": 78815,
+    "data": "2026-06-07",
+    "hora": "15:00",
+    "boletim": "a-20260605_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha5_Modificacion",
+    "gols": [
+     1,
+     2
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22A%22_2026"
+   },
+   {
+    "comet": 362754311,
+    "fase": "grupos",
+    "serie": "H",
+    "rodada": 5,
+    "local": 78810,
+    "visitante": 78827,
+    "data": "2026-06-07",
+    "hora": "15:30",
+    "boletim": "a-20260605_Boletin_Copa_Nacional_de_Clubes_DivA_Fecha5_Modificacion",
+    "gols": [
+     1,
+     2
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-de-copa-a-3/"
+   },
+   {
+    "comet": 362708068,
+    "fase": "grupos",
+    "serie": "A",
+    "rodada": 6,
+    "local": 78804,
+    "visitante": 78808,
+    "data": "2026-06-13",
+    "hora": "16:00",
+    "boletim": "a-20260612_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_Fecha6",
+    "gols": [
+     0,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-clasificados-y-cruces-de-copa-a/"
+   },
+   {
+    "comet": 362712433,
+    "fase": "grupos",
+    "serie": "B",
+    "rodada": 6,
+    "local": 78829,
+    "visitante": 78807,
+    "data": "2026-06-14",
+    "hora": "15:30",
+    "boletim": "a-20260612_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_Fecha6",
+    "gols": [
+     2,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-clasificados-y-cruces-de-copa-a/"
+   },
+   {
+    "comet": 362712434,
+    "fase": "grupos",
+    "serie": "B",
+    "rodada": 6,
+    "local": 78830,
+    "visitante": 78809,
+    "data": "2026-06-14",
+    "hora": "15:30",
+    "boletim": "a-20260612_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_Fecha6",
+    "gols": [
+     0,
+     4
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-clasificados-y-cruces-de-copa-a/"
+   },
+   {
+    "comet": 362721390,
+    "fase": "grupos",
+    "serie": "C",
+    "rodada": 6,
+    "local": 78819,
+    "visitante": 78813,
+    "data": "2026-06-14",
+    "hora": "16:00",
+    "boletim": "a-20260612_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_Fecha6",
+    "gols": [
+     1,
+     3
+    ],
+    "fonte_placar": "https://nacionalnh1910.com/partidos"
+   },
+   {
+    "comet": 362721391,
+    "fase": "grupos",
+    "serie": "C",
+    "rodada": 6,
+    "local": 78814,
+    "visitante": 78826,
+    "data": "2026-06-14",
+    "hora": "16:00",
+    "boletim": "a-20260612_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_Fecha6",
+    "gols": [
+     2,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-clasificados-y-cruces-de-copa-a/"
+   },
+   {
+    "comet": 362727955,
+    "fase": "grupos",
+    "serie": "D",
+    "rodada": 6,
+    "local": 78822,
+    "visitante": 78828,
+    "data": "2026-06-13",
+    "hora": "14:00",
+    "boletim": "a-20260612_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_Fecha6",
+    "gols": [
+     2,
+     3
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-clasificados-y-cruces-de-copa-a/"
+   },
+   {
+    "comet": 362727956,
+    "fase": "grupos",
+    "serie": "D",
+    "rodada": 6,
+    "local": 78811,
+    "visitante": 78821,
+    "data": "2026-06-13",
+    "hora": "14:00",
+    "boletim": "a-20260612_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_Fecha6",
+    "gols": [
+     0,
+     4
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-clasificados-y-cruces-de-copa-a/"
+   },
+   {
+    "comet": 362731543,
+    "fase": "grupos",
+    "serie": "E",
+    "rodada": 6,
+    "local": 78802,
+    "visitante": 78801,
+    "data": "2026-06-13",
+    "hora": "15:30",
+    "boletim": "a-20260612_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_Fecha6",
+    "gols": [
+     2,
+     2
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-clasificados-y-cruces-de-copa-a/"
+   },
+   {
+    "comet": 362731544,
+    "fase": "grupos",
+    "serie": "E",
+    "rodada": 6,
+    "local": 78818,
+    "visitante": 78823,
+    "data": "2026-06-13",
+    "hora": "15:30",
+    "boletim": "a-20260612_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_Fecha6",
+    "gols": [
+     0,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-clasificados-y-cruces-de-copa-a/"
+   },
+   {
+    "comet": 362736790,
+    "fase": "grupos",
+    "serie": "F",
+    "rodada": 6,
+    "local": 78825,
+    "visitante": 78805,
+    "data": "2026-06-13",
+    "hora": "15:30",
+    "boletim": "a-20260612_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_Fecha6",
+    "gols": [
+     1,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-clasificados-y-cruces-de-copa-a/"
+   },
+   {
+    "comet": 362736789,
+    "fase": "grupos",
+    "serie": "F",
+    "rodada": 6,
+    "local": 78824,
+    "visitante": 78831,
+    "data": "2026-06-14",
+    "hora": "15:30",
+    "boletim": "a-20260612_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_Fecha6",
+    "gols": [
+     0,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-clasificados-y-cruces-de-copa-a/"
+   },
+   {
+    "comet": 362743879,
+    "fase": "grupos",
+    "serie": "G",
+    "rodada": 6,
+    "local": 78817,
+    "visitante": 78816,
+    "data": "2026-06-14",
+    "hora": "13:30",
+    "boletim": "a-20260612_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_Fecha6",
+    "gols": [
+     2,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-clasificados-y-cruces-de-copa-a/"
+   },
+   {
+    "comet": 362743880,
+    "fase": "grupos",
+    "serie": "G",
+    "rodada": 6,
+    "local": 78812,
+    "visitante": 78803,
+    "data": "2026-06-14",
+    "hora": "13:30",
+    "boletim": "a-20260612_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_Fecha6",
+    "gols": [
+     0,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-clasificados-y-cruces-de-copa-a/"
+   },
+   {
+    "comet": 362754309,
+    "fase": "grupos",
+    "serie": "H",
+    "rodada": 6,
+    "local": 78815,
+    "visitante": 78810,
+    "data": "2026-06-13",
+    "hora": "15:30",
+    "boletim": "a-20260612_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_Fecha6",
+    "gols": [
+     1,
+     2
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-clasificados-y-cruces-de-copa-a/"
+   },
+   {
+    "comet": 362754308,
+    "fase": "grupos",
+    "serie": "H",
+    "rodada": 6,
+    "local": 78827,
+    "visitante": 78806,
+    "data": "2026-06-14",
+    "hora": "15:30",
+    "boletim": "a-20260612_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_Fecha6",
+    "gols": [
+     2,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-clasificados-y-cruces-de-copa-a/"
+   },
+   {
+    "comet": 378519026,
+    "fase": "oitavas",
+    "serie": null,
+    "rodada": 1,
+    "local": 78829,
+    "visitante": 78808,
+    "data": "2026-06-21",
+    "hora": "15:30",
+    "boletim": "a-20260618_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_OctavosdeFinal_Ida",
+    "gols": [
+     0,
+     0
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22A%22_2026"
+   },
+   {
+    "comet": 378519027,
+    "fase": "oitavas",
+    "serie": null,
+    "rodada": 1,
+    "local": 78804,
+    "visitante": 78809,
+    "data": "2026-06-21",
+    "hora": "14:00",
+    "boletim": "a-20260618_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_OctavosdeFinal_Ida",
+    "gols": [
+     0,
+     0
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22A%22_2026"
+   },
+   {
+    "comet": 378519029,
+    "fase": "oitavas",
+    "serie": null,
+    "rodada": 1,
+    "local": 78813,
+    "visitante": 78828,
+    "data": "2026-06-20",
+    "hora": "17:00",
+    "boletim": "a-20260618_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_OctavosdeFinal_Ida",
+    "gols": [
+     1,
+     1
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22A%22_2026"
+   },
+   {
+    "comet": 378519028,
+    "fase": "oitavas",
+    "serie": null,
+    "rodada": 1,
+    "local": 78822,
+    "visitante": 78814,
+    "data": "2026-06-21",
+    "hora": "15:30",
+    "boletim": "a-20260618_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_OctavosdeFinal_Ida",
+    "gols": [
+     1,
+     0
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22A%22_2026"
+   },
+   {
+    "comet": 378519030,
+    "fase": "oitavas",
+    "serie": null,
+    "rodada": 1,
+    "local": 78831,
+    "visitante": 78823,
+    "data": "2026-06-21",
+    "hora": "15:00",
+    "boletim": "a-20260618_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_OctavosdeFinal_Ida",
+    "gols": [
+     0,
+     1
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22A%22_2026"
+   },
+   {
+    "comet": 378519031,
+    "fase": "oitavas",
+    "serie": null,
+    "rodada": 1,
+    "local": 78818,
+    "visitante": 78824,
+    "data": "2026-06-20",
+    "hora": "15:30",
+    "boletim": "a-20260618_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_OctavosdeFinal_Ida",
+    "gols": [
+     1,
+     4
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22A%22_2026"
+   },
+   {
+    "comet": 378519033,
+    "fase": "oitavas",
+    "serie": null,
+    "rodada": 1,
+    "local": 78803,
+    "visitante": 78827,
+    "data": "2026-06-20",
+    "hora": "15:00",
+    "boletim": "a-20260618_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_OctavosdeFinal_Ida",
+    "gols": [
+     2,
+     0
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22A%22_2026"
+   },
+   {
+    "comet": 378519032,
+    "fase": "oitavas",
+    "serie": null,
+    "rodada": 1,
+    "local": 78815,
+    "visitante": 78817,
+    "data": "2026-06-21",
+    "hora": "14:00",
+    "boletim": "a-20260618_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_OctavosdeFinal_Ida",
+    "gols": [
+     0,
+     1
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22A%22_2026"
+   },
+   {
+    "comet": 378519034,
+    "fase": "oitavas",
+    "serie": null,
+    "rodada": 2,
+    "local": 78808,
+    "visitante": 78829,
+    "data": "2026-06-28",
+    "hora": "13:00",
+    "boletim": "a-20260626_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_OctavosdeFinal_Vuelta",
+    "gols": [
+     1,
+     0
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22A%22_2026"
+   },
+   {
+    "comet": 378519035,
+    "fase": "oitavas",
+    "serie": null,
+    "rodada": 2,
+    "local": 78809,
+    "visitante": 78804,
+    "data": "2026-06-28",
+    "hora": "15:30",
+    "boletim": "a-20260626_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_OctavosdeFinal_Vuelta",
+    "gols": [
+     2,
+     1
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22A%22_2026"
+   },
+   {
+    "comet": 378519036,
+    "fase": "oitavas",
+    "serie": null,
+    "rodada": 2,
+    "local": 78814,
+    "visitante": 78822,
+    "data": "2026-06-27",
+    "hora": "17:00",
+    "boletim": "a-20260626_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_OctavosdeFinal_Vuelta",
+    "gols": [
+     1,
+     0
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22A%22_2026",
+    "penaltis": [
+     5,
+     6
+    ]
+   },
+   {
+    "comet": 378519037,
+    "fase": "oitavas",
+    "serie": null,
+    "rodada": 2,
+    "local": 78828,
+    "visitante": 78813,
+    "data": "2026-06-28",
+    "hora": "14:00",
+    "boletim": "a-20260626_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_OctavosdeFinal_Vuelta",
+    "gols": [
+     4,
+     2
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22A%22_2026"
+   },
+   {
+    "comet": 378519038,
+    "fase": "oitavas",
+    "serie": null,
+    "rodada": 2,
+    "local": 78823,
+    "visitante": 78831,
+    "data": "2026-06-27",
+    "hora": "14:00",
+    "boletim": "a-20260626_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_OctavosdeFinal_Vuelta",
+    "gols": [
+     0,
+     2
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22A%22_2026"
+   },
+   {
+    "comet": 378519039,
+    "fase": "oitavas",
+    "serie": null,
+    "rodada": 2,
+    "local": 78824,
+    "visitante": 78818,
+    "data": "2026-06-28",
+    "hora": "17:15",
+    "boletim": "a-20260626_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_OctavosdeFinal_Vuelta",
+    "gols": [
+     1,
+     2
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22A%22_2026"
+   },
+   {
+    "comet": 378519041,
+    "fase": "oitavas",
+    "serie": null,
+    "rodada": 2,
+    "local": 78827,
+    "visitante": 78803,
+    "data": "2026-06-28",
+    "hora": "15:00",
+    "boletim": "a-20260626_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_OctavosdeFinal_Vuelta",
+    "gols": [
+     2,
+     0
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22A%22_2026",
+    "penaltis": [
+     4,
+     3
+    ]
+   },
+   {
+    "comet": 378519040,
+    "fase": "oitavas",
+    "serie": null,
+    "rodada": 2,
+    "local": 78817,
+    "visitante": 78815,
+    "data": "2026-06-28",
+    "hora": "15:30",
+    "boletim": "a-20260626_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_OctavosdeFinal_Vuelta",
+    "gols": [
+     5,
+     0
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22A%22_2026"
+   },
+   {
+    "comet": 378519045,
+    "fase": "quartas",
+    "serie": null,
+    "rodada": 1,
+    "local": 78824,
+    "visitante": 78808,
+    "data": "2026-07-04",
+    "hora": "14:30",
+    "boletim": "a-20260630_Boletin_Copa_Nacional_de_Clubes_DivA_CuartosdeFinal_Ida",
+    "gols": [
+     0,
+     2
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22A%22_2026"
+   },
+   {
+    "comet": 378519042,
+    "fase": "quartas",
+    "serie": null,
+    "rodada": 1,
+    "local": 78822,
+    "visitante": 78817,
+    "data": "2026-07-04",
+    "hora": "17:00",
+    "boletim": "a-20260630_Boletin_Copa_Nacional_de_Clubes_DivA_CuartosdeFinal_Ida",
+    "gols": [
+     1,
+     1
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22A%22_2026"
+   },
+   {
+    "comet": 378519043,
+    "fase": "quartas",
+    "serie": null,
+    "rodada": 1,
+    "local": 78827,
+    "visitante": 78828,
+    "data": "2026-07-05",
+    "hora": "14:30",
+    "boletim": "a-20260630_Boletin_Copa_Nacional_de_Clubes_DivA_CuartosdeFinal_Ida",
+    "gols": [
+     1,
+     0
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22A%22_2026"
+   },
+   {
+    "comet": 378519044,
+    "fase": "quartas",
+    "serie": null,
+    "rodada": 1,
+    "local": 78831,
+    "visitante": 78809,
+    "data": "2026-07-05",
+    "hora": "17:00",
+    "boletim": "a-20260630_Boletin_Copa_Nacional_de_Clubes_DivA_CuartosdeFinal_Ida",
+    "gols": [
+     3,
+     2
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22A%22_2026"
+   },
+   {
+    "comet": 382568899,
+    "fase": "permanencia",
+    "serie": null,
+    "rodada": 1,
+    "local": 78818,
+    "visitante": 78803,
+    "data": "2026-07-04",
+    "hora": "15:30",
+    "boletim": "a-20260630_Boletin_Copa_Nacional_de_Clubes_DivA_Permanencia_Ida",
+    "gols": [
+     1,
+     0
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22A%22_2026"
+   },
+   {
+    "comet": 382568900,
+    "fase": "permanencia",
+    "serie": null,
+    "rodada": 1,
+    "local": 78823,
+    "visitante": 78814,
+    "data": "2026-07-04",
+    "hora": "15:30",
+    "boletim": "a-20260630_Boletin_Copa_Nacional_de_Clubes_DivA_Permanencia_Ida",
+    "gols": [
+     4,
+     2
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22A%22_2026"
+   },
+   {
+    "comet": 378519047,
+    "fase": "quartas",
+    "serie": null,
+    "rodada": 2,
+    "local": 78828,
+    "visitante": 78827,
+    "data": "2026-07-11",
+    "hora": "14:30",
+    "boletim": "a-20260710_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_CuartosdeFinal_Vuelta",
+    "gols": [
+     3,
+     0
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22A%22_2026"
+   },
+   {
+    "comet": 378519046,
+    "fase": "quartas",
+    "serie": null,
+    "rodada": 2,
+    "local": 78817,
+    "visitante": 78822,
+    "data": "2026-07-11",
+    "hora": "17:00",
+    "boletim": "a-20260710_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_CuartosdeFinal_Vuelta",
+    "gols": [
+     2,
+     2
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22A%22_2026",
+    "penaltis": [
+     14,
+     13
+    ]
+   },
+   {
+    "comet": 378519049,
+    "fase": "quartas",
+    "serie": null,
+    "rodada": 2,
+    "local": 78808,
+    "visitante": 78824,
+    "data": "2026-07-12",
+    "hora": "14:30",
+    "boletim": "a-20260710_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_CuartosdeFinal_Vuelta",
+    "gols": [
+     1,
+     0
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22A%22_2026"
+   },
+   {
+    "comet": 378519048,
+    "fase": "quartas",
+    "serie": null,
+    "rodada": 2,
+    "local": 78809,
+    "visitante": 78831,
+    "data": "2026-07-12",
+    "hora": "17:00",
+    "boletim": "a-20260710_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_CuartosdeFinal_Vuelta",
+    "gols": [
+     2,
+     3
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22A%22_2026"
+   },
+   {
+    "comet": 382568901,
+    "fase": "permanencia",
+    "serie": null,
+    "rodada": 2,
+    "local": 78803,
+    "visitante": 78818,
+    "data": "2026-07-11",
+    "hora": "15:30",
+    "boletim": "a-20260710_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_Permanencia_Vuelta",
+    "gols": [
+     0,
+     0
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22A%22_2026"
+   },
+   {
+    "comet": 382568902,
+    "fase": "permanencia",
+    "serie": null,
+    "rodada": 2,
+    "local": 78814,
+    "visitante": 78823,
+    "data": "2026-07-12",
+    "hora": "15:00",
+    "boletim": "a-20260710_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_Permanencia_Vuelta",
+    "gols": [
+     0,
+     1
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22A%22_2026"
+   },
+   {
+    "comet": 378519051,
+    "fase": "semis",
+    "serie": null,
+    "rodada": 1,
+    "local": 78828,
+    "visitante": 78831,
+    "data": "2026-07-18",
+    "hora": "15:00",
+    "boletim": "a-20260714_Boletin_Copa_Nacional_de_Clubes_DivA_Semifinales_Ida",
+    "gols": [
+     1,
+     0
+    ],
+    "fonte_placar": "https://portaldeyoung.uy/index.php/2026/07/20/asi-se-jugo-la-copa-ofi-en-sus-dos-divisionales-este-fin-de-semana/"
+   },
+   {
+    "comet": 378519050,
+    "fase": "semis",
+    "serie": null,
+    "rodada": 1,
+    "local": 78817,
+    "visitante": 78808,
+    "data": "2026-07-18",
+    "hora": "17:15",
+    "boletim": "a-20260714_Boletin_Copa_Nacional_de_Clubes_DivA_Semifinales_Ida",
+    "gols": [
+     1,
+     1
+    ],
+    "fonte_placar": "https://portaldeyoung.uy/index.php/2026/07/20/asi-se-jugo-la-copa-ofi-en-sus-dos-divisionales-este-fin-de-semana/"
+   },
+   {
+    "comet": 378519052,
+    "fase": "semis",
+    "serie": null,
+    "rodada": 2,
+    "local": 78808,
+    "visitante": 78817,
+    "data": "2026-07-26",
+    "hora": "14:30",
+    "boletim": "a-20260724_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_Semifinales_Vuelta",
+    "gols": [
+     1,
+     1
+    ],
+    "fonte_placar": "https://www.youtube.com/watch?v=tABMLDl6UAA",
+    "penaltis": [
+     1,
+     3
+    ]
+   },
+   {
+    "comet": 378519053,
+    "fase": "semis",
+    "serie": null,
+    "rodada": 2,
+    "local": 78831,
+    "visitante": 78828,
+    "data": "2026-07-26",
+    "hora": "17:00",
+    "boletim": "a-20260724_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivA_Semifinales_Vuelta",
+    "gols": [
+     1,
+     2
+    ],
+    "fonte_placar": "https://domingosdepasionrsc.blogspot.com/2026_07_26_archive.html"
+   },
+   {
+    "comet": 378519054,
+    "fase": "final",
+    "serie": null,
+    "rodada": 1,
+    "local": 78817,
+    "visitante": 78828,
+    "data": "2026-08-02",
+    "hora": "15:00",
+    "boletim": "a-20260731_Boletin_Copa_Nacional_de_Clubes_DivA_Final_Ida_Modificacion",
+    "gols": [
+     1,
+     0
+    ],
+    "fonte_placar": "https://www.youtube.com/watch?v=ieDbUl43bZc"
+   },
+   {
+    "comet": 378519055,
+    "fase": "final",
+    "serie": null,
+    "rodada": 2,
+    "local": 78828,
+    "visitante": 78817,
+    "data": "2026-08-09",
+    "hora": "15:00",
+    "boletim": "a-20260804_Boletin_Copa_Nacional_de_Clubes_DivA_Final_Vuelta",
+    "gols": [
+     0,
+     2
+    ],
+    "fonte_placar": "https://www.montevideo.com.uy/Deportes/Libertad-de-San-Carlos-se-corono-campeon-de-la-Copa-Nacional-de-Clubes-de-la-OFI-uc971272"
+   },
+   {
+    "comet": null,
+    "fase": "grupos",
+    "serie": "A",
+    "rodada": 6,
+    "local": 78800,
+    "visitante": 78820,
+    "data": null,
+    "hora": null,
+    "boletim": null,
+    "gols": [
+     3,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-clasificados-y-cruces-de-copa-a/",
+    "administrativo": "Desistência por intervenção no clube. Ausente nas duas edições seguintes."
+   }
+  ],
+  "B": [
+   {
+    "comet": 356509200,
+    "fase": "preliminar",
+    "serie": null,
+    "rodada": 1,
+    "local": 78841,
+    "visitante": 78834,
+    "data": "2026-04-26",
+    "hora": "16:00",
+    "boletim": "b-20260424_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fase_Preliminar_Ida",
+    "gols": [
+     4,
+     3
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026"
+   },
+   {
+    "comet": 356509782,
+    "fase": "preliminar",
+    "serie": null,
+    "rodada": 1,
+    "local": 78873,
+    "visitante": 78877,
+    "data": "2026-04-25",
+    "hora": "15:30",
+    "boletim": "b-20260424_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fase_Preliminar_Ida",
+    "gols": [
+     3,
+     0
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026"
+   },
+   {
+    "comet": 356510469,
+    "fase": "preliminar",
+    "serie": null,
+    "rodada": 1,
+    "local": 78858,
+    "visitante": 78839,
+    "data": "2026-04-25",
+    "hora": "19:00",
+    "boletim": "b-20260424_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fase_Preliminar_Ida",
+    "gols": [
+     0,
+     1
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026"
+   },
+   {
+    "comet": 356514203,
+    "fase": "preliminar",
+    "serie": null,
+    "rodada": 1,
+    "local": 78857,
+    "visitante": 78837,
+    "data": "2026-04-26",
+    "hora": "15:30",
+    "boletim": "b-20260424_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fase_Preliminar_Ida",
+    "gols": [
+     1,
+     3
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026"
+   },
+   {
+    "comet": 356513764,
+    "fase": "preliminar",
+    "serie": null,
+    "rodada": 1,
+    "local": 78848,
+    "visitante": 78842,
+    "data": "2026-04-25",
+    "hora": "18:00",
+    "boletim": "b-20260424_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fase_Preliminar_Ida",
+    "gols": [
+     1,
+     2
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026"
+   },
+   {
+    "comet": 356517128,
+    "fase": "preliminar",
+    "serie": null,
+    "rodada": 1,
+    "local": 78847,
+    "visitante": 78861,
+    "data": "2026-04-25",
+    "hora": "20:00",
+    "boletim": "b-20260424_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fase_Preliminar_Ida",
+    "gols": [
+     0,
+     10
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026"
+   },
+   {
+    "comet": 356517467,
+    "fase": "preliminar",
+    "serie": null,
+    "rodada": 1,
+    "local": 78868,
+    "visitante": 78865,
+    "data": "2026-04-26",
+    "hora": "15:30",
+    "boletim": "b-20260424_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fase_Preliminar_Ida",
+    "gols": [
+     1,
+     1
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026"
+   },
+   {
+    "comet": 358240610,
+    "fase": "preliminar",
+    "serie": null,
+    "rodada": 1,
+    "local": 78882,
+    "visitante": 78835,
+    "data": "2026-04-26",
+    "hora": "15:30",
+    "boletim": "b-20260424_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fase_Preliminar_Ida",
+    "gols": [
+     2,
+     0
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026"
+   },
+   {
+    "comet": 356518139,
+    "fase": "preliminar",
+    "serie": null,
+    "rodada": 1,
+    "local": 78856,
+    "visitante": 78883,
+    "data": "2026-04-26",
+    "hora": "16:00",
+    "boletim": "b-20260424_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fase_Preliminar_Ida",
+    "gols": [
+     2,
+     1
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026"
+   },
+   {
+    "comet": 356747579,
+    "fase": "preliminar",
+    "serie": null,
+    "rodada": 1,
+    "local": 78840,
+    "visitante": 78867,
+    "data": "2026-04-26",
+    "hora": "15:30",
+    "boletim": "b-20260424_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fase_Preliminar_Ida",
+    "gols": [
+     2,
+     3
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026"
+   },
+   {
+    "comet": 356746687,
+    "fase": "preliminar",
+    "serie": null,
+    "rodada": 1,
+    "local": 78860,
+    "visitante": 78864,
+    "data": "2026-04-26",
+    "hora": "15:00",
+    "boletim": "b-20260424_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fase_Preliminar_Ida",
+    "gols": [
+     0,
+     0
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026"
+   },
+   {
+    "comet": 356519363,
+    "fase": "preliminar",
+    "serie": null,
+    "rodada": 1,
+    "local": 78855,
+    "visitante": 78871,
+    "data": "2026-04-26",
+    "hora": "15:30",
+    "boletim": "b-20260424_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fase_Preliminar_Ida",
+    "gols": [
+     1,
+     1
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026"
+   },
+   {
+    "comet": 356519702,
+    "fase": "preliminar",
+    "serie": null,
+    "rodada": 1,
+    "local": 78854,
+    "visitante": 78878,
+    "data": "2026-04-26",
+    "hora": "16:00",
+    "boletim": "b-20260424_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fase_Preliminar_Ida",
+    "gols": [
+     1,
+     2
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026"
+   },
+   {
+    "comet": 356509201,
+    "fase": "preliminar",
+    "serie": null,
+    "rodada": 2,
+    "local": 78834,
+    "visitante": 78841,
+    "data": "2026-05-03",
+    "hora": "15:30",
+    "boletim": "b-20260429_Boletin_Copa_Nacional_de_Clubes_DivB_Fase_Preliminar_Vuelta",
+    "gols": [
+     1,
+     0
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026",
+    "penaltis": [
+     4,
+     2
+    ]
+   },
+   {
+    "comet": 356509783,
+    "fase": "preliminar",
+    "serie": null,
+    "rodada": 2,
+    "local": 78877,
+    "visitante": 78873,
+    "data": "2026-05-03",
+    "hora": "15:30",
+    "boletim": "b-20260429_Boletin_Copa_Nacional_de_Clubes_DivB_Fase_Preliminar_Vuelta",
+    "gols": [
+     2,
+     1
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026"
+   },
+   {
+    "comet": 356510470,
+    "fase": "preliminar",
+    "serie": null,
+    "rodada": 2,
+    "local": 78839,
+    "visitante": 78858,
+    "data": "2026-05-03",
+    "hora": "15:30",
+    "boletim": "b-20260429_Boletin_Copa_Nacional_de_Clubes_DivB_Fase_Preliminar_Vuelta",
+    "gols": [
+     3,
+     3
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026"
+   },
+   {
+    "comet": 356514204,
+    "fase": "preliminar",
+    "serie": null,
+    "rodada": 2,
+    "local": 78837,
+    "visitante": 78857,
+    "data": "2026-05-03",
+    "hora": "15:30",
+    "boletim": "b-20260429_Boletin_Copa_Nacional_de_Clubes_DivB_Fase_Preliminar_Vuelta",
+    "gols": [
+     2,
+     0
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026"
+   },
+   {
+    "comet": 356513765,
+    "fase": "preliminar",
+    "serie": null,
+    "rodada": 2,
+    "local": 78842,
+    "visitante": 78848,
+    "data": "2026-05-03",
+    "hora": "15:30",
+    "boletim": "b-20260429_Boletin_Copa_Nacional_de_Clubes_DivB_Fase_Preliminar_Vuelta",
+    "gols": [
+     0,
+     1
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026",
+    "penaltis": [
+     6,
+     5
+    ]
+   },
+   {
+    "comet": 356517129,
+    "fase": "preliminar",
+    "serie": null,
+    "rodada": 2,
+    "local": 78861,
+    "visitante": 78847,
+    "data": "2026-05-03",
+    "hora": "13:15",
+    "boletim": "b-20260429_Boletin_Copa_Nacional_de_Clubes_DivB_Fase_Preliminar_Vuelta",
+    "gols": [
+     2,
+     1
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026"
+   },
+   {
+    "comet": 356517468,
+    "fase": "preliminar",
+    "serie": null,
+    "rodada": 2,
+    "local": 78865,
+    "visitante": 78868,
+    "data": "2026-05-03",
+    "hora": "15:30",
+    "boletim": "b-20260429_Boletin_Copa_Nacional_de_Clubes_DivB_Fase_Preliminar_Vuelta",
+    "gols": [
+     0,
+     1
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026"
+   },
+   {
+    "comet": 358240611,
+    "fase": "preliminar",
+    "serie": null,
+    "rodada": 2,
+    "local": 78835,
+    "visitante": 78882,
+    "data": "2026-05-03",
+    "hora": "15:30",
+    "boletim": "b-20260429_Boletin_Copa_Nacional_de_Clubes_DivB_Fase_Preliminar_Vuelta",
+    "gols": [
+     1,
+     2
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026"
+   },
+   {
+    "comet": 356518140,
+    "fase": "preliminar",
+    "serie": null,
+    "rodada": 2,
+    "local": 78883,
+    "visitante": 78856,
+    "data": "2026-05-03",
+    "hora": "15:30",
+    "boletim": "b-20260429_Boletin_Copa_Nacional_de_Clubes_DivB_Fase_Preliminar_Vuelta",
+    "gols": [
+     4,
+     0
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026"
+   },
+   {
+    "comet": 356747580,
+    "fase": "preliminar",
+    "serie": null,
+    "rodada": 2,
+    "local": 78867,
+    "visitante": 78840,
+    "data": "2026-05-03",
+    "hora": "15:30",
+    "boletim": "b-20260429_Boletin_Copa_Nacional_de_Clubes_DivB_Fase_Preliminar_Vuelta",
+    "gols": [
+     1,
+     1
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026"
+   },
+   {
+    "comet": 356746688,
+    "fase": "preliminar",
+    "serie": null,
+    "rodada": 2,
+    "local": 78864,
+    "visitante": 78860,
+    "data": "2026-05-03",
+    "hora": "15:30",
+    "boletim": "b-20260429_Boletin_Copa_Nacional_de_Clubes_DivB_Fase_Preliminar_Vuelta",
+    "gols": [
+     4,
+     1
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026"
+   },
+   {
+    "comet": 356519364,
+    "fase": "preliminar",
+    "serie": null,
+    "rodada": 2,
+    "local": 78871,
+    "visitante": 78855,
+    "data": "2026-05-03",
+    "hora": "15:30",
+    "boletim": "b-20260429_Boletin_Copa_Nacional_de_Clubes_DivB_Fase_Preliminar_Vuelta",
+    "gols": [
+     2,
+     1
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026"
+   },
+   {
+    "comet": 356519703,
+    "fase": "preliminar",
+    "serie": null,
+    "rodada": 2,
+    "local": 78878,
+    "visitante": 78854,
+    "data": "2026-05-03",
+    "hora": "15:30",
+    "boletim": "b-20260429_Boletin_Copa_Nacional_de_Clubes_DivB_Fase_Preliminar_Vuelta",
+    "gols": [
+     1,
+     0
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026"
+   },
+   {
+    "comet": 365261683,
+    "fase": "grupos",
+    "serie": "A",
+    "rodada": 1,
+    "local": 78875,
+    "visitante": 78841,
+    "data": "2026-05-17",
+    "hora": "15:30",
+    "boletim": "b-20260515_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha1_Modificacion",
+    "gols": [
+     2,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-de-copa-b/"
+   },
+   {
+    "comet": 365261684,
+    "fase": "grupos",
+    "serie": "A",
+    "rodada": 1,
+    "local": 78834,
+    "visitante": 78863,
+    "data": "2026-05-17",
+    "hora": "19:00",
+    "boletim": "b-20260515_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha1_Modificacion",
+    "gols": [
+     1,
+     7
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-de-copa-b/"
+   },
+   {
+    "comet": 365262739,
+    "fase": "grupos",
+    "serie": "B",
+    "rodada": 1,
+    "local": 78866,
+    "visitante": 78836,
+    "data": "2026-05-16",
+    "hora": "16:00",
+    "boletim": "b-20260515_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha1_Modificacion",
+    "gols": [
+     1,
+     2
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-de-copa-b/"
+   },
+   {
+    "comet": 365262738,
+    "fase": "grupos",
+    "serie": "B",
+    "rodada": 1,
+    "local": 78832,
+    "visitante": 78849,
+    "data": "2026-05-17",
+    "hora": "15:30",
+    "boletim": "b-20260515_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha1_Modificacion",
+    "gols": [
+     5,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-de-copa-b/"
+   },
+   {
+    "comet": 365265642,
+    "fase": "grupos",
+    "serie": "C",
+    "rodada": 1,
+    "local": 78846,
+    "visitante": 78842,
+    "data": "2026-05-16",
+    "hora": "15:00",
+    "boletim": "b-20260515_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha1_Modificacion",
+    "gols": [
+     1,
+     2
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-de-copa-b/"
+   },
+   {
+    "comet": 365265643,
+    "fase": "grupos",
+    "serie": "C",
+    "rodada": 1,
+    "local": 78844,
+    "visitante": 78880,
+    "data": "2026-05-16",
+    "hora": "18:00",
+    "boletim": "b-20260515_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha1_Modificacion",
+    "gols": [
+     4,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-de-copa-b/"
+   },
+   {
+    "comet": 365267211,
+    "fase": "grupos",
+    "serie": "D",
+    "rodada": 1,
+    "local": 78852,
+    "visitante": 78879,
+    "data": "2026-05-16",
+    "hora": "19:00",
+    "boletim": "b-20260515_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha1_Modificacion",
+    "gols": [
+     2,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-de-copa-b/"
+   },
+   {
+    "comet": 365267210,
+    "fase": "grupos",
+    "serie": "D",
+    "rodada": 1,
+    "local": 78881,
+    "visitante": 78839,
+    "data": "2026-05-16",
+    "hora": "21:00",
+    "boletim": "b-20260515_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha1_Modificacion",
+    "gols": [
+     0,
+     2
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-de-copa-b/"
+   },
+   {
+    "comet": 365270426,
+    "fase": "grupos",
+    "serie": "E",
+    "rodada": 1,
+    "local": 78850,
+    "visitante": 78869,
+    "data": "2026-05-16",
+    "hora": "17:30",
+    "boletim": "b-20260515_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha1_Modificacion",
+    "gols": [
+     1,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-de-copa-b/"
+   },
+   {
+    "comet": 365270427,
+    "fase": "grupos",
+    "serie": "E",
+    "rodada": 1,
+    "local": 78837,
+    "visitante": 78861,
+    "data": "2026-05-17",
+    "hora": "15:30",
+    "boletim": "b-20260515_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha1_Modificacion",
+    "gols": [
+     0,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-de-copa-b/"
+   },
+   {
+    "comet": 365274545,
+    "fase": "grupos",
+    "serie": "F",
+    "rodada": 1,
+    "local": 78838,
+    "visitante": 78874,
+    "data": "2026-05-17",
+    "hora": "15:00",
+    "boletim": "b-20260515_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha1_Modificacion",
+    "gols": [
+     0,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-de-copa-b/"
+   },
+   {
+    "comet": 365274546,
+    "fase": "grupos",
+    "serie": "F",
+    "rodada": 1,
+    "local": 78859,
+    "visitante": 78873,
+    "data": "2026-05-17",
+    "hora": "16:00",
+    "boletim": "b-20260515_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha1_Modificacion",
+    "gols": [
+     2,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-de-copa-b/"
+   },
+   {
+    "comet": 365276082,
+    "fase": "grupos",
+    "serie": "G",
+    "rodada": 1,
+    "local": 78872,
+    "visitante": 78883,
+    "data": "2026-05-16",
+    "hora": "17:30",
+    "boletim": "b-20260515_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha1_Modificacion",
+    "gols": [
+     1,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-de-copa-b/"
+   },
+   {
+    "comet": 365276083,
+    "fase": "grupos",
+    "serie": "G",
+    "rodada": 1,
+    "local": 78845,
+    "visitante": 78868,
+    "data": "2026-05-17",
+    "hora": "15:30",
+    "boletim": "b-20260515_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha1_Modificacion",
+    "gols": [
+     1,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-de-copa-b/"
+   },
+   {
+    "comet": 365278835,
+    "fase": "grupos",
+    "serie": "H",
+    "rodada": 1,
+    "local": 78864,
+    "visitante": 78870,
+    "data": "2026-05-16",
+    "hora": "18:00",
+    "boletim": "b-20260515_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha1_Modificacion",
+    "gols": [
+     2,
+     3
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-de-copa-b/"
+   },
+   {
+    "comet": 365278834,
+    "fase": "grupos",
+    "serie": "H",
+    "rodada": 1,
+    "local": 78871,
+    "visitante": 78851,
+    "data": "2026-05-17",
+    "hora": "15:00",
+    "boletim": "b-20260515_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha1_Modificacion",
+    "gols": [
+     2,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-de-copa-b/"
+   },
+   {
+    "comet": 365280328,
+    "fase": "grupos",
+    "serie": "I",
+    "rodada": 1,
+    "local": 78867,
+    "visitante": 78843,
+    "data": "2026-05-17",
+    "hora": "15:00",
+    "boletim": "b-20260515_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha1_Modificacion",
+    "gols": [
+     0,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-de-copa-b/"
+   },
+   {
+    "comet": 365280327,
+    "fase": "grupos",
+    "serie": "I",
+    "rodada": 1,
+    "local": 78882,
+    "visitante": 78833,
+    "data": "2026-05-17",
+    "hora": "15:30",
+    "boletim": "b-20260515_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha1_Modificacion",
+    "gols": [
+     3,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-de-copa-b/"
+   },
+   {
+    "comet": 365281594,
+    "fase": "grupos",
+    "serie": "J",
+    "rodada": 1,
+    "local": 78862,
+    "visitante": 78853,
+    "data": "2026-05-17",
+    "hora": "15:30",
+    "boletim": "b-20260515_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha1_Modificacion",
+    "gols": [
+     2,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-de-copa-b/"
+   },
+   {
+    "comet": 365281595,
+    "fase": "grupos",
+    "serie": "J",
+    "rodada": 1,
+    "local": 78876,
+    "visitante": 78878,
+    "data": "2026-05-17",
+    "hora": "15:30",
+    "boletim": "b-20260515_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha1_Modificacion",
+    "gols": [
+     1,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-de-copa-b/"
+   },
+   {
+    "comet": 365261686,
+    "fase": "grupos",
+    "serie": "A",
+    "rodada": 2,
+    "local": 78875,
+    "visitante": 78834,
+    "data": "2026-05-24",
+    "hora": "15:30",
+    "boletim": "b-20260522_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha2_Modificacion",
+    "gols": [
+     3,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todo-lo-que-paso-en-la-copa-b/"
+   },
+   {
+    "comet": 365261685,
+    "fase": "grupos",
+    "serie": "A",
+    "rodada": 2,
+    "local": 78841,
+    "visitante": 78863,
+    "data": "2026-05-24",
+    "hora": "16:15",
+    "boletim": "b-20260522_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha2_Modificacion",
+    "gols": [
+     1,
+     2
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todo-lo-que-paso-en-la-copa-b/"
+   },
+   {
+    "comet": 365262740,
+    "fase": "grupos",
+    "serie": "B",
+    "rodada": 2,
+    "local": 78849,
+    "visitante": 78836,
+    "data": "2026-05-24",
+    "hora": "15:30",
+    "boletim": "b-20260522_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha2_Modificacion",
+    "gols": [
+     1,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todo-lo-que-paso-en-la-copa-b/"
+   },
+   {
+    "comet": 365262741,
+    "fase": "grupos",
+    "serie": "B",
+    "rodada": 2,
+    "local": 78832,
+    "visitante": 78866,
+    "data": "2026-05-24",
+    "hora": "15:30",
+    "boletim": "b-20260522_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha2_Modificacion",
+    "gols": [
+     1,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todo-lo-que-paso-en-la-copa-b/"
+   },
+   {
+    "comet": 365265644,
+    "fase": "grupos",
+    "serie": "C",
+    "rodada": 2,
+    "local": 78842,
+    "visitante": 78880,
+    "data": "2026-05-23",
+    "hora": "15:00",
+    "boletim": "b-20260522_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha2_Modificacion",
+    "gols": [
+     3,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todo-lo-que-paso-en-la-copa-b/"
+   },
+   {
+    "comet": 365265645,
+    "fase": "grupos",
+    "serie": "C",
+    "rodada": 2,
+    "local": 78846,
+    "visitante": 78844,
+    "data": "2026-05-23",
+    "hora": "15:00",
+    "boletim": "b-20260522_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha2_Modificacion",
+    "gols": [
+     0,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todo-lo-que-paso-en-la-copa-b/"
+   },
+   {
+    "comet": 365267213,
+    "fase": "grupos",
+    "serie": "D",
+    "rodada": 2,
+    "local": 78881,
+    "visitante": 78852,
+    "data": "2026-05-23",
+    "hora": "21:00",
+    "boletim": "b-20260522_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha2_Modificacion",
+    "gols": [
+     0,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todo-lo-que-paso-en-la-copa-b/"
+   },
+   {
+    "comet": 365267212,
+    "fase": "grupos",
+    "serie": "D",
+    "rodada": 2,
+    "local": 78839,
+    "visitante": 78879,
+    "data": "2026-05-24",
+    "hora": "15:00",
+    "boletim": "b-20260522_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha2_Modificacion",
+    "gols": [
+     1,
+     2
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todo-lo-que-paso-en-la-copa-b/"
+   },
+   {
+    "comet": 365270428,
+    "fase": "grupos",
+    "serie": "E",
+    "rodada": 2,
+    "local": 78869,
+    "visitante": 78861,
+    "data": "2026-05-24",
+    "hora": "15:30",
+    "boletim": "b-20260522_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha2_Modificacion",
+    "gols": [
+     2,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todo-lo-que-paso-en-la-copa-b/"
+   },
+   {
+    "comet": 365270429,
+    "fase": "grupos",
+    "serie": "E",
+    "rodada": 2,
+    "local": 78850,
+    "visitante": 78837,
+    "data": "2026-05-24",
+    "hora": "16:00",
+    "boletim": "b-20260522_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha2_Modificacion",
+    "gols": [
+     0,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todo-lo-que-paso-en-la-copa-b/"
+   },
+   {
+    "comet": 365274547,
+    "fase": "grupos",
+    "serie": "F",
+    "rodada": 2,
+    "local": 78874,
+    "visitante": 78873,
+    "data": "2026-05-23",
+    "hora": "16:00",
+    "boletim": "b-20260522_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha2_Modificacion",
+    "gols": [
+     1,
+     3
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todo-lo-que-paso-en-la-copa-b/"
+   },
+   {
+    "comet": 365274548,
+    "fase": "grupos",
+    "serie": "F",
+    "rodada": 2,
+    "local": 78838,
+    "visitante": 78859,
+    "data": "2026-05-24",
+    "hora": "14:00",
+    "boletim": "b-20260522_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha2_Modificacion",
+    "gols": [
+     2,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todo-lo-que-paso-en-la-copa-b/"
+   },
+   {
+    "comet": 365276085,
+    "fase": "grupos",
+    "serie": "G",
+    "rodada": 2,
+    "local": 78872,
+    "visitante": 78845,
+    "data": "2026-05-23",
+    "hora": "18:30",
+    "boletim": "b-20260522_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha2_Modificacion",
+    "gols": [
+     6,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todo-lo-que-paso-en-la-copa-b/"
+   },
+   {
+    "comet": 365276084,
+    "fase": "grupos",
+    "serie": "G",
+    "rodada": 2,
+    "local": 78883,
+    "visitante": 78868,
+    "data": "2026-05-24",
+    "hora": "15:30",
+    "boletim": "b-20260522_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha2_Modificacion",
+    "gols": [
+     2,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todo-lo-que-paso-en-la-copa-b/"
+   },
+   {
+    "comet": 365278837,
+    "fase": "grupos",
+    "serie": "H",
+    "rodada": 2,
+    "local": 78871,
+    "visitante": 78864,
+    "data": "2026-05-24",
+    "hora": "15:00",
+    "boletim": "b-20260522_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha2_Modificacion",
+    "gols": [
+     0,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todo-lo-que-paso-en-la-copa-b/"
+   },
+   {
+    "comet": 365278836,
+    "fase": "grupos",
+    "serie": "H",
+    "rodada": 2,
+    "local": 78851,
+    "visitante": 78870,
+    "data": "2026-05-24",
+    "hora": "15:30",
+    "boletim": "b-20260522_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha2_Modificacion",
+    "gols": [
+     2,
+     5
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todo-lo-que-paso-en-la-copa-b/"
+   },
+   {
+    "comet": 365280329,
+    "fase": "grupos",
+    "serie": "I",
+    "rodada": 2,
+    "local": 78833,
+    "visitante": 78843,
+    "data": "2026-05-24",
+    "hora": "15:30",
+    "boletim": "b-20260522_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha2_Modificacion",
+    "gols": [
+     3,
+     4
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todo-lo-que-paso-en-la-copa-b/"
+   },
+   {
+    "comet": 365280330,
+    "fase": "grupos",
+    "serie": "I",
+    "rodada": 2,
+    "local": 78882,
+    "visitante": 78867,
+    "data": "2026-05-24",
+    "hora": "15:30",
+    "boletim": "b-20260522_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha2_Modificacion",
+    "gols": [
+     2,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todo-lo-que-paso-en-la-copa-b/"
+   },
+   {
+    "comet": 365281596,
+    "fase": "grupos",
+    "serie": "J",
+    "rodada": 2,
+    "local": 78853,
+    "visitante": 78878,
+    "data": "2026-05-24",
+    "hora": "15:00",
+    "boletim": "b-20260522_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha2_Modificacion",
+    "gols": [
+     0,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todo-lo-que-paso-en-la-copa-b/"
+   },
+   {
+    "comet": 365281597,
+    "fase": "grupos",
+    "serie": "J",
+    "rodada": 2,
+    "local": 78862,
+    "visitante": 78876,
+    "data": "2026-05-24",
+    "hora": "15:30",
+    "boletim": "b-20260522_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha2_Modificacion",
+    "gols": [
+     3,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todo-lo-que-paso-en-la-copa-b/"
+   },
+   {
+    "comet": 365261688,
+    "fase": "grupos",
+    "serie": "A",
+    "rodada": 3,
+    "local": 78863,
+    "visitante": 78875,
+    "data": "2026-05-31",
+    "hora": "16:00",
+    "boletim": "b-20260527_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha3",
+    "gols": [
+     1,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-y-posiciones-de-copa-b/"
+   },
+   {
+    "comet": 365261687,
+    "fase": "grupos",
+    "serie": "A",
+    "rodada": 3,
+    "local": 78834,
+    "visitante": 78841,
+    "data": "2026-05-31",
+    "hora": "20:45",
+    "boletim": "b-20260527_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha3",
+    "gols": [
+     1,
+     2
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-y-posiciones-de-copa-b/"
+   },
+   {
+    "comet": 365262742,
+    "fase": "grupos",
+    "serie": "B",
+    "rodada": 3,
+    "local": 78866,
+    "visitante": 78849,
+    "data": "2026-05-31",
+    "hora": "15:15",
+    "boletim": "b-20260527_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha3",
+    "gols": [
+     2,
+     2
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-y-posiciones-de-copa-b/"
+   },
+   {
+    "comet": 365262743,
+    "fase": "grupos",
+    "serie": "B",
+    "rodada": 3,
+    "local": 78836,
+    "visitante": 78832,
+    "data": "2026-05-31",
+    "hora": "15:30",
+    "boletim": "b-20260527_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha3",
+    "gols": [
+     1,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-y-posiciones-de-copa-b/"
+   },
+   {
+    "comet": 365265647,
+    "fase": "grupos",
+    "serie": "C",
+    "rodada": 3,
+    "local": 78880,
+    "visitante": 78846,
+    "data": "2026-05-30",
+    "hora": "18:00",
+    "boletim": "b-20260527_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha3",
+    "gols": [
+     1,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-y-posiciones-de-copa-b/"
+   },
+   {
+    "comet": 365265646,
+    "fase": "grupos",
+    "serie": "C",
+    "rodada": 3,
+    "local": 78844,
+    "visitante": 78842,
+    "data": "2026-05-31",
+    "hora": "15:30",
+    "boletim": "b-20260527_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha3",
+    "gols": [
+     2,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-y-posiciones-de-copa-b/"
+   },
+   {
+    "comet": 365267214,
+    "fase": "grupos",
+    "serie": "D",
+    "rodada": 3,
+    "local": 78852,
+    "visitante": 78839,
+    "data": "2026-05-31",
+    "hora": "15:00",
+    "boletim": "b-20260527_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha3",
+    "gols": [
+     1,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-y-posiciones-de-copa-b/"
+   },
+   {
+    "comet": 365267215,
+    "fase": "grupos",
+    "serie": "D",
+    "rodada": 3,
+    "local": 78879,
+    "visitante": 78881,
+    "data": "2026-05-31",
+    "hora": "15:00",
+    "boletim": "b-20260527_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha3",
+    "gols": [
+     7,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-y-posiciones-de-copa-b/"
+   },
+   {
+    "comet": 365270431,
+    "fase": "grupos",
+    "serie": "E",
+    "rodada": 3,
+    "local": 78861,
+    "visitante": 78850,
+    "data": "2026-05-31",
+    "hora": "15:30",
+    "boletim": "b-20260527_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha3",
+    "gols": [
+     1,
+     2
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-y-posiciones-de-copa-b/"
+   },
+   {
+    "comet": 365270430,
+    "fase": "grupos",
+    "serie": "E",
+    "rodada": 3,
+    "local": 78837,
+    "visitante": 78869,
+    "data": "2026-05-31",
+    "hora": "18:30",
+    "boletim": "b-20260527_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha3",
+    "gols": [
+     4,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-y-posiciones-de-copa-b/"
+   },
+   {
+    "comet": 365274550,
+    "fase": "grupos",
+    "serie": "F",
+    "rodada": 3,
+    "local": 78873,
+    "visitante": 78838,
+    "data": "2026-05-30",
+    "hora": "16:00",
+    "boletim": "b-20260527_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha3",
+    "gols": [
+     3,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-y-posiciones-de-copa-b/"
+   },
+   {
+    "comet": 365274549,
+    "fase": "grupos",
+    "serie": "F",
+    "rodada": 3,
+    "local": 78859,
+    "visitante": 78874,
+    "data": "2026-05-31",
+    "hora": "16:30",
+    "boletim": "b-20260527_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha3",
+    "gols": [
+     1,
+     2
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-y-posiciones-de-copa-b/"
+   },
+   {
+    "comet": 365276086,
+    "fase": "grupos",
+    "serie": "G",
+    "rodada": 3,
+    "local": 78845,
+    "visitante": 78883,
+    "data": "2026-05-30",
+    "hora": "16:00",
+    "boletim": "b-20260527_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha3",
+    "gols": [
+     1,
+     3
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-y-posiciones-de-copa-b/"
+   },
+   {
+    "comet": 365276087,
+    "fase": "grupos",
+    "serie": "G",
+    "rodada": 3,
+    "local": 78868,
+    "visitante": 78872,
+    "data": "2026-05-31",
+    "hora": "15:30",
+    "boletim": "b-20260527_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha3",
+    "gols": [
+     0,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-y-posiciones-de-copa-b/"
+   },
+   {
+    "comet": 365278839,
+    "fase": "grupos",
+    "serie": "H",
+    "rodada": 3,
+    "local": 78870,
+    "visitante": 78871,
+    "data": "2026-05-30",
+    "hora": "15:30",
+    "boletim": "b-20260527_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha3",
+    "gols": [
+     2,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-y-posiciones-de-copa-b/"
+   },
+   {
+    "comet": 365278838,
+    "fase": "grupos",
+    "serie": "H",
+    "rodada": 3,
+    "local": 78864,
+    "visitante": 78851,
+    "data": "2026-05-31",
+    "hora": "17:00",
+    "boletim": "b-20260527_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha3",
+    "gols": [
+     1,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-y-posiciones-de-copa-b/"
+   },
+   {
+    "comet": 365280331,
+    "fase": "grupos",
+    "serie": "I",
+    "rodada": 3,
+    "local": 78867,
+    "visitante": 78833,
+    "data": "2026-05-31",
+    "hora": "15:00",
+    "boletim": "b-20260527_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha3",
+    "gols": [
+     2,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-y-posiciones-de-copa-b/"
+   },
+   {
+    "comet": 365280332,
+    "fase": "grupos",
+    "serie": "I",
+    "rodada": 3,
+    "local": 78843,
+    "visitante": 78882,
+    "data": "2026-05-31",
+    "hora": "15:00",
+    "boletim": "b-20260527_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha3",
+    "gols": [
+     0,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-y-posiciones-de-copa-b/"
+   },
+   {
+    "comet": 365281598,
+    "fase": "grupos",
+    "serie": "J",
+    "rodada": 3,
+    "local": 78876,
+    "visitante": 78853,
+    "data": "2026-05-30",
+    "hora": "15:30",
+    "boletim": "b-20260527_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha3",
+    "gols": [
+     2,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-y-posiciones-de-copa-b/"
+   },
+   {
+    "comet": 365281599,
+    "fase": "grupos",
+    "serie": "J",
+    "rodada": 3,
+    "local": 78878,
+    "visitante": 78862,
+    "data": "2026-05-30",
+    "hora": "15:30",
+    "boletim": "b-20260527_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha3",
+    "gols": [
+     2,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-y-posiciones-de-copa-b/"
+   },
+   {
+    "comet": 365261690,
+    "fase": "grupos",
+    "serie": "A",
+    "rodada": 4,
+    "local": 78863,
+    "visitante": 78834,
+    "data": "2026-06-06",
+    "hora": "16:30",
+    "boletim": "b-20260605_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha4_Modificacion",
+    "gols": [
+     7,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-posiciones-de-copa-b/"
+   },
+   {
+    "comet": 365261689,
+    "fase": "grupos",
+    "serie": "A",
+    "rodada": 4,
+    "local": 78841,
+    "visitante": 78875,
+    "data": "2026-06-07",
+    "hora": "15:30",
+    "boletim": "b-20260605_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha4_Modificacion",
+    "gols": [
+     1,
+     2
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-posiciones-de-copa-b/"
+   },
+   {
+    "comet": 365262744,
+    "fase": "grupos",
+    "serie": "B",
+    "rodada": 4,
+    "local": 78849,
+    "visitante": 78832,
+    "data": "2026-06-06",
+    "hora": "15:00",
+    "boletim": "b-20260605_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha4_Modificacion",
+    "gols": [
+     2,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-posiciones-de-copa-b/"
+   },
+   {
+    "comet": 365262745,
+    "fase": "grupos",
+    "serie": "B",
+    "rodada": 4,
+    "local": 78836,
+    "visitante": 78866,
+    "data": "2026-06-06",
+    "hora": "15:00",
+    "boletim": "b-20260605_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha4_Modificacion",
+    "gols": [
+     2,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-posiciones-de-copa-b/"
+   },
+   {
+    "comet": 365265649,
+    "fase": "grupos",
+    "serie": "C",
+    "rodada": 4,
+    "local": 78880,
+    "visitante": 78844,
+    "data": "2026-06-06",
+    "hora": "18:00",
+    "boletim": "b-20260605_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha4_Modificacion",
+    "gols": [
+     0,
+     4
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-posiciones-de-copa-b/"
+   },
+   {
+    "comet": 365265648,
+    "fase": "grupos",
+    "serie": "C",
+    "rodada": 4,
+    "local": 78842,
+    "visitante": 78846,
+    "data": "2026-06-07",
+    "hora": "17:30",
+    "boletim": "b-20260605_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha4_Modificacion",
+    "gols": [
+     3,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-posiciones-de-copa-b/"
+   },
+   {
+    "comet": 365267216,
+    "fase": "grupos",
+    "serie": "D",
+    "rodada": 4,
+    "local": 78839,
+    "visitante": 78881,
+    "data": "2026-06-06",
+    "hora": "15:30",
+    "boletim": "b-20260605_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha4_Modificacion",
+    "gols": [
+     3,
+     0
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026"
+   },
+   {
+    "comet": 365267217,
+    "fase": "grupos",
+    "serie": "D",
+    "rodada": 4,
+    "local": 78879,
+    "visitante": 78852,
+    "data": "2026-06-07",
+    "hora": "15:30",
+    "boletim": "b-20260605_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha4_Modificacion",
+    "gols": [
+     0,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-posiciones-de-copa-b/"
+   },
+   {
+    "comet": 365270432,
+    "fase": "grupos",
+    "serie": "E",
+    "rodada": 4,
+    "local": 78869,
+    "visitante": 78850,
+    "data": "2026-06-07",
+    "hora": "15:30",
+    "boletim": "b-20260605_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha4_Modificacion",
+    "gols": [
+     1,
+     3
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-posiciones-de-copa-b/"
+   },
+   {
+    "comet": 365270433,
+    "fase": "grupos",
+    "serie": "E",
+    "rodada": 4,
+    "local": 78861,
+    "visitante": 78837,
+    "data": "2026-06-07",
+    "hora": "15:30",
+    "boletim": "b-20260605_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha4_Modificacion",
+    "gols": [
+     1,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-posiciones-de-copa-b/"
+   },
+   {
+    "comet": 365274551,
+    "fase": "grupos",
+    "serie": "F",
+    "rodada": 4,
+    "local": 78874,
+    "visitante": 78838,
+    "data": "2026-06-06",
+    "hora": "16:00",
+    "boletim": "b-20260605_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha4_Modificacion",
+    "gols": [
+     1,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-posiciones-de-copa-b/"
+   },
+   {
+    "comet": 365274552,
+    "fase": "grupos",
+    "serie": "F",
+    "rodada": 4,
+    "local": 78873,
+    "visitante": 78859,
+    "data": "2026-06-07",
+    "hora": "16:00",
+    "boletim": "b-20260605_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha4_Modificacion",
+    "gols": [
+     4,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-posiciones-de-copa-b/"
+   },
+   {
+    "comet": 365276088,
+    "fase": "grupos",
+    "serie": "G",
+    "rodada": 4,
+    "local": 78883,
+    "visitante": 78872,
+    "data": "2026-06-07",
+    "hora": "15:30",
+    "boletim": "b-20260605_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha4_Modificacion",
+    "gols": [
+     1,
+     2
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-posiciones-de-copa-b/"
+   },
+   {
+    "comet": 365276089,
+    "fase": "grupos",
+    "serie": "G",
+    "rodada": 4,
+    "local": 78868,
+    "visitante": 78845,
+    "data": "2026-06-07",
+    "hora": "15:30",
+    "boletim": "b-20260605_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha4_Modificacion",
+    "gols": [
+     3,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-posiciones-de-copa-b/"
+   },
+   {
+    "comet": 365278841,
+    "fase": "grupos",
+    "serie": "H",
+    "rodada": 4,
+    "local": 78870,
+    "visitante": 78864,
+    "data": "2026-06-06",
+    "hora": "15:00",
+    "boletim": "b-20260605_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha4_Modificacion",
+    "gols": [
+     0,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-posiciones-de-copa-b/"
+   },
+   {
+    "comet": 365278840,
+    "fase": "grupos",
+    "serie": "H",
+    "rodada": 4,
+    "local": 78851,
+    "visitante": 78871,
+    "data": "2026-06-07",
+    "hora": "14:00",
+    "boletim": "b-20260605_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha4_Modificacion",
+    "gols": [
+     1,
+     2
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026"
+   },
+   {
+    "comet": 365280334,
+    "fase": "grupos",
+    "serie": "I",
+    "rodada": 4,
+    "local": 78843,
+    "visitante": 78867,
+    "data": "2026-06-07",
+    "hora": "15:00",
+    "boletim": "b-20260605_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha4_Modificacion",
+    "gols": [
+     1,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-posiciones-de-copa-b/"
+   },
+   {
+    "comet": 365280333,
+    "fase": "grupos",
+    "serie": "I",
+    "rodada": 4,
+    "local": 78833,
+    "visitante": 78882,
+    "data": "2026-06-07",
+    "hora": "15:30",
+    "boletim": "b-20260605_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha4_Modificacion",
+    "gols": [
+     0,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-posiciones-de-copa-b/"
+   },
+   {
+    "comet": 365281601,
+    "fase": "grupos",
+    "serie": "J",
+    "rodada": 4,
+    "local": 78878,
+    "visitante": 78876,
+    "data": "2026-06-05",
+    "hora": "21:00",
+    "boletim": "b-20260605_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha4_Modificacion",
+    "gols": [
+     1,
+     2
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-posiciones-de-copa-b/"
+   },
+   {
+    "comet": 365281600,
+    "fase": "grupos",
+    "serie": "J",
+    "rodada": 4,
+    "local": 78853,
+    "visitante": 78862,
+    "data": "2026-06-07",
+    "hora": "15:00",
+    "boletim": "b-20260605_Boletin_Copa_Nacional_de_Clubes_DivB_Fecha4_Modificacion",
+    "gols": [
+     0,
+     3
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-posiciones-de-copa-b/"
+   },
+   {
+    "comet": 365261693,
+    "fase": "grupos",
+    "serie": "A",
+    "rodada": 5,
+    "local": 78841,
+    "visitante": 78834,
+    "data": "2026-06-14",
+    "hora": "13:30",
+    "boletim": "b-20260612_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fecha5",
+    "gols": [
+     3,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-de-copa-b-2/"
+   },
+   {
+    "comet": 365261694,
+    "fase": "grupos",
+    "serie": "A",
+    "rodada": 5,
+    "local": 78875,
+    "visitante": 78863,
+    "data": "2026-06-14",
+    "hora": "15:30",
+    "boletim": "b-20260612_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fecha5",
+    "gols": [
+     0,
+     6
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-de-copa-b-2/"
+   },
+   {
+    "comet": 365262749,
+    "fase": "grupos",
+    "serie": "B",
+    "rodada": 5,
+    "local": 78832,
+    "visitante": 78836,
+    "data": "2026-06-13",
+    "hora": "15:00",
+    "boletim": "b-20260612_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fecha5",
+    "gols": [
+     2,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-de-copa-b-2/"
+   },
+   {
+    "comet": 365262748,
+    "fase": "grupos",
+    "serie": "B",
+    "rodada": 5,
+    "local": 78849,
+    "visitante": 78866,
+    "data": "2026-06-14",
+    "hora": "15:30",
+    "boletim": "b-20260612_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fecha5",
+    "gols": [
+     0,
+     2
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-de-copa-b-2/"
+   },
+   {
+    "comet": 365265652,
+    "fase": "grupos",
+    "serie": "C",
+    "rodada": 5,
+    "local": 78842,
+    "visitante": 78844,
+    "data": "2026-06-14",
+    "hora": "15:00",
+    "boletim": "b-20260612_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fecha5",
+    "gols": [
+     2,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-de-copa-b-2/"
+   },
+   {
+    "comet": 365265653,
+    "fase": "grupos",
+    "serie": "C",
+    "rodada": 5,
+    "local": 78846,
+    "visitante": 78880,
+    "data": "2026-06-14",
+    "hora": "15:00",
+    "boletim": "b-20260612_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fecha5",
+    "gols": [
+     2,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-de-copa-b-2/"
+   },
+   {
+    "comet": 365267218,
+    "fase": "grupos",
+    "serie": "D",
+    "rodada": 5,
+    "local": 78839,
+    "visitante": 78852,
+    "data": "2026-06-13",
+    "hora": "15:30",
+    "boletim": "b-20260612_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fecha5",
+    "gols": [
+     0,
+     1
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026"
+   },
+   {
+    "comet": 365267219,
+    "fase": "grupos",
+    "serie": "D",
+    "rodada": 5,
+    "local": 78881,
+    "visitante": 78879,
+    "data": "2026-06-14",
+    "hora": "11:45",
+    "boletim": "b-20260612_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fecha5",
+    "gols": [
+     2,
+     5
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-de-copa-b-2/"
+   },
+   {
+    "comet": 365270436,
+    "fase": "grupos",
+    "serie": "E",
+    "rodada": 5,
+    "local": 78869,
+    "visitante": 78837,
+    "data": "2026-06-14",
+    "hora": "16:00",
+    "boletim": "b-20260612_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fecha5",
+    "gols": [
+     0,
+     2
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-de-copa-b-2/"
+   },
+   {
+    "comet": 365270437,
+    "fase": "grupos",
+    "serie": "E",
+    "rodada": 5,
+    "local": 78850,
+    "visitante": 78861,
+    "data": "2026-06-14",
+    "hora": "16:00",
+    "boletim": "b-20260612_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fecha5",
+    "gols": [
+     3,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-de-copa-b-2/"
+   },
+   {
+    "comet": 365274555,
+    "fase": "grupos",
+    "serie": "F",
+    "rodada": 5,
+    "local": 78874,
+    "visitante": 78859,
+    "data": "2026-06-13",
+    "hora": "18:00",
+    "boletim": "b-20260612_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fecha5",
+    "gols": [
+     2,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-de-copa-b-2/"
+   },
+   {
+    "comet": 365274556,
+    "fase": "grupos",
+    "serie": "F",
+    "rodada": 5,
+    "local": 78838,
+    "visitante": 78873,
+    "data": "2026-06-14",
+    "hora": "15:00",
+    "boletim": "b-20260612_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fecha5",
+    "gols": [
+     0,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-de-copa-b-2/"
+   },
+   {
+    "comet": 365276093,
+    "fase": "grupos",
+    "serie": "G",
+    "rodada": 5,
+    "local": 78872,
+    "visitante": 78868,
+    "data": "2026-06-13",
+    "hora": "16:00",
+    "boletim": "b-20260612_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fecha5",
+    "gols": [
+     3,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-de-copa-b-2/"
+   },
+   {
+    "comet": 365276092,
+    "fase": "grupos",
+    "serie": "G",
+    "rodada": 5,
+    "local": 78883,
+    "visitante": 78845,
+    "data": "2026-06-14",
+    "hora": "15:30",
+    "boletim": "b-20260612_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fecha5",
+    "gols": [
+     5,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-de-copa-b-2/"
+   },
+   {
+    "comet": 365278844,
+    "fase": "grupos",
+    "serie": "H",
+    "rodada": 5,
+    "local": 78851,
+    "visitante": 78864,
+    "data": "2026-06-14",
+    "hora": "15:00",
+    "boletim": "b-20260612_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fecha5",
+    "gols": [
+     1,
+     3
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026"
+   },
+   {
+    "comet": 365278845,
+    "fase": "grupos",
+    "serie": "H",
+    "rodada": 5,
+    "local": 78871,
+    "visitante": 78870,
+    "data": "2026-06-14",
+    "hora": "15:00",
+    "boletim": "b-20260612_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fecha5",
+    "gols": [
+     2,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-de-copa-b-2/"
+   },
+   {
+    "comet": 365280337,
+    "fase": "grupos",
+    "serie": "I",
+    "rodada": 5,
+    "local": 78833,
+    "visitante": 78867,
+    "data": "2026-06-14",
+    "hora": "15:30",
+    "boletim": "b-20260612_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fecha5",
+    "gols": [
+     0,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-de-copa-b-2/"
+   },
+   {
+    "comet": 365280338,
+    "fase": "grupos",
+    "serie": "I",
+    "rodada": 5,
+    "local": 78882,
+    "visitante": 78843,
+    "data": "2026-06-14",
+    "hora": "15:30",
+    "boletim": "b-20260612_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fecha5",
+    "gols": [
+     3,
+     2
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-de-copa-b-2/"
+   },
+   {
+    "comet": 365281604,
+    "fase": "grupos",
+    "serie": "J",
+    "rodada": 5,
+    "local": 78853,
+    "visitante": 78876,
+    "data": "2026-06-14",
+    "hora": "15:00",
+    "boletim": "b-20260612_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fecha5",
+    "gols": [
+     1,
+     3
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-de-copa-b-2/"
+   },
+   {
+    "comet": 365281605,
+    "fase": "grupos",
+    "serie": "J",
+    "rodada": 5,
+    "local": 78862,
+    "visitante": 78878,
+    "data": "2026-06-14",
+    "hora": "15:00",
+    "boletim": "b-20260612_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fecha5",
+    "gols": [
+     2,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-todos-los-resultados-de-copa-b-2/"
+   },
+   {
+    "comet": 365261691,
+    "fase": "grupos",
+    "serie": "A",
+    "rodada": 6,
+    "local": 78863,
+    "visitante": 78841,
+    "data": "2026-06-21",
+    "hora": "15:30",
+    "boletim": "b-20260618_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fecha6",
+    "gols": [
+     4,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-y-clasificados-de-copa-b/"
+   },
+   {
+    "comet": 365261692,
+    "fase": "grupos",
+    "serie": "A",
+    "rodada": 6,
+    "local": 78834,
+    "visitante": 78875,
+    "data": "2026-06-21",
+    "hora": "15:30",
+    "boletim": "b-20260618_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fecha6",
+    "gols": [
+     3,
+     5
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-y-clasificados-de-copa-b/"
+   },
+   {
+    "comet": 365262746,
+    "fase": "grupos",
+    "serie": "B",
+    "rodada": 6,
+    "local": 78836,
+    "visitante": 78849,
+    "data": "2026-06-21",
+    "hora": "15:30",
+    "boletim": "b-20260618_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fecha6",
+    "gols": [
+     1,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-y-clasificados-de-copa-b/"
+   },
+   {
+    "comet": 365262747,
+    "fase": "grupos",
+    "serie": "B",
+    "rodada": 6,
+    "local": 78866,
+    "visitante": 78832,
+    "data": "2026-06-21",
+    "hora": "15:30",
+    "boletim": "b-20260618_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fecha6",
+    "gols": [
+     1,
+     3
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-y-clasificados-de-copa-b/"
+   },
+   {
+    "comet": 365265650,
+    "fase": "grupos",
+    "serie": "C",
+    "rodada": 6,
+    "local": 78880,
+    "visitante": 78842,
+    "data": "2026-06-20",
+    "hora": "15:30",
+    "boletim": "b-20260618_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fecha6",
+    "gols": [
+     0,
+     7
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-y-clasificados-de-copa-b/"
+   },
+   {
+    "comet": 365265651,
+    "fase": "grupos",
+    "serie": "C",
+    "rodada": 6,
+    "local": 78844,
+    "visitante": 78846,
+    "data": "2026-06-20",
+    "hora": "15:30",
+    "boletim": "b-20260618_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fecha6",
+    "gols": [
+     4,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-y-clasificados-de-copa-b/"
+   },
+   {
+    "comet": 365267220,
+    "fase": "grupos",
+    "serie": "D",
+    "rodada": 6,
+    "local": 78852,
+    "visitante": 78881,
+    "data": "2026-06-21",
+    "hora": "15:00",
+    "boletim": "b-20260618_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fecha6",
+    "gols": [
+     9,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-y-clasificados-de-copa-b/"
+   },
+   {
+    "comet": 365267221,
+    "fase": "grupos",
+    "serie": "D",
+    "rodada": 6,
+    "local": 78879,
+    "visitante": 78839,
+    "data": "2026-06-21",
+    "hora": "15:30",
+    "boletim": "b-20260618_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fecha6",
+    "gols": [
+     2,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-y-clasificados-de-copa-b/"
+   },
+   {
+    "comet": 365270434,
+    "fase": "grupos",
+    "serie": "E",
+    "rodada": 6,
+    "local": 78861,
+    "visitante": 78869,
+    "data": "2026-06-21",
+    "hora": "15:30",
+    "boletim": "b-20260618_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fecha6",
+    "gols": [
+     0,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-y-clasificados-de-copa-b/"
+   },
+   {
+    "comet": 365270435,
+    "fase": "grupos",
+    "serie": "E",
+    "rodada": 6,
+    "local": 78837,
+    "visitante": 78850,
+    "data": "2026-06-21",
+    "hora": "15:30",
+    "boletim": "b-20260618_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fecha6",
+    "gols": [
+     1,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-y-clasificados-de-copa-b/"
+   },
+   {
+    "comet": 365274554,
+    "fase": "grupos",
+    "serie": "F",
+    "rodada": 6,
+    "local": 78859,
+    "visitante": 78838,
+    "data": "2026-06-20",
+    "hora": "16:30",
+    "boletim": "b-20260618_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fecha6",
+    "gols": [
+     3,
+     2
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-y-clasificados-de-copa-b/"
+   },
+   {
+    "comet": 365274553,
+    "fase": "grupos",
+    "serie": "F",
+    "rodada": 6,
+    "local": 78873,
+    "visitante": 78874,
+    "data": "2026-06-21",
+    "hora": "15:30",
+    "boletim": "b-20260618_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fecha6",
+    "gols": [
+     1,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-y-clasificados-de-copa-b/"
+   },
+   {
+    "comet": 365276091,
+    "fase": "grupos",
+    "serie": "G",
+    "rodada": 6,
+    "local": 78845,
+    "visitante": 78872,
+    "data": "2026-06-20",
+    "hora": "15:00",
+    "boletim": "b-20260618_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fecha6",
+    "gols": [
+     0,
+     5
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-y-clasificados-de-copa-b/"
+   },
+   {
+    "comet": 365276090,
+    "fase": "grupos",
+    "serie": "G",
+    "rodada": 6,
+    "local": 78868,
+    "visitante": 78883,
+    "data": "2026-06-21",
+    "hora": "15:30",
+    "boletim": "b-20260618_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fecha6",
+    "gols": [
+     2,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-y-clasificados-de-copa-b/"
+   },
+   {
+    "comet": 365278842,
+    "fase": "grupos",
+    "serie": "H",
+    "rodada": 6,
+    "local": 78870,
+    "visitante": 78851,
+    "data": "2026-06-21",
+    "hora": "15:00",
+    "boletim": "b-20260618_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fecha6",
+    "gols": [
+     4,
+     0
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-y-clasificados-de-copa-b/"
+   },
+   {
+    "comet": 365278843,
+    "fase": "grupos",
+    "serie": "H",
+    "rodada": 6,
+    "local": 78864,
+    "visitante": 78871,
+    "data": "2026-06-21",
+    "hora": "15:00",
+    "boletim": "b-20260618_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fecha6",
+    "gols": [
+     0,
+     2
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-y-clasificados-de-copa-b/"
+   },
+   {
+    "comet": 365280335,
+    "fase": "grupos",
+    "serie": "I",
+    "rodada": 6,
+    "local": 78843,
+    "visitante": 78833,
+    "data": "2026-06-21",
+    "hora": "15:30",
+    "boletim": "b-20260618_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fecha6",
+    "gols": [
+     3,
+     0
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026"
+   },
+   {
+    "comet": 365280336,
+    "fase": "grupos",
+    "serie": "I",
+    "rodada": 6,
+    "local": 78867,
+    "visitante": 78882,
+    "data": "2026-06-21",
+    "hora": "15:30",
+    "boletim": "b-20260618_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fecha6",
+    "gols": [
+     1,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-y-clasificados-de-copa-b/"
+   },
+   {
+    "comet": 365281602,
+    "fase": "grupos",
+    "serie": "J",
+    "rodada": 6,
+    "local": 78878,
+    "visitante": 78853,
+    "data": "2026-06-21",
+    "hora": "15:30",
+    "boletim": "b-20260618_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fecha6",
+    "gols": [
+     3,
+     2
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-y-clasificados-de-copa-b/"
+   },
+   {
+    "comet": 365281603,
+    "fase": "grupos",
+    "serie": "J",
+    "rodada": 6,
+    "local": 78876,
+    "visitante": 78862,
+    "data": "2026-06-21",
+    "hora": "15:30",
+    "boletim": "b-20260618_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Fecha6",
+    "gols": [
+     1,
+     1
+    ],
+    "fonte_placar": "https://futbolflorida.com/copadeclubes-resultados-y-clasificados-de-copa-b/"
+   },
+   {
+    "comet": 380712319,
+    "fase": "repechaje",
+    "serie": null,
+    "rodada": 1,
+    "local": 78836,
+    "visitante": 78874,
+    "data": "2026-06-28",
+    "hora": "15:30",
+    "boletim": "b-20260623_Boletin_de_Copa_Nacional_de_Clubes_DivB_Repechaje",
+    "gols": [
+     2,
+     1
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026"
+   },
+   {
+    "comet": 380712317,
+    "fase": "repechaje",
+    "serie": null,
+    "rodada": 1,
+    "local": 78879,
+    "visitante": 78837,
+    "data": "2026-06-27",
+    "hora": "16:00",
+    "boletim": "b-20260623_Boletin_de_Copa_Nacional_de_Clubes_DivB_Repechaje",
+    "gols": [
+     2,
+     0
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026"
+   },
+   {
+    "comet": 380712320,
+    "fase": "repechaje",
+    "serie": null,
+    "rodada": 1,
+    "local": 78843,
+    "visitante": 78883,
+    "data": "2026-06-28",
+    "hora": "15:00",
+    "boletim": "b-20260623_Boletin_de_Copa_Nacional_de_Clubes_DivB_Repechaje",
+    "gols": [
+     1,
+     1
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026",
+    "penaltis": [
+     3,
+     2
+    ]
+   },
+   {
+    "comet": 380712318,
+    "fase": "repechaje",
+    "serie": null,
+    "rodada": 1,
+    "local": 78871,
+    "visitante": 78878,
+    "data": "2026-06-28",
+    "hora": "15:00",
+    "boletim": "b-20260623_Boletin_de_Copa_Nacional_de_Clubes_DivB_Repechaje",
+    "gols": [
+     1,
+     1
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026",
+    "penaltis": [
+     4,
+     3
+    ]
+   },
+   {
+    "comet": 382569232,
+    "fase": "oitavas",
+    "serie": null,
+    "rodada": 1,
+    "local": 78875,
+    "visitante": 78873,
+    "data": "2026-07-05",
+    "hora": "15:30",
+    "boletim": "b-20260630_Boletin_Copa_Nacional_de_Clubes_DivB_OctavosdeFinal_Ida",
+    "gols": [
+     1,
+     3
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026"
+   },
+   {
+    "comet": 382569229,
+    "fase": "oitavas",
+    "serie": null,
+    "rodada": 1,
+    "local": 78836,
+    "visitante": 78863,
+    "data": "2026-07-05",
+    "hora": "15:30",
+    "boletim": "b-20260630_Boletin_Copa_Nacional_de_Clubes_DivB_OctavosdeFinal_Ida",
+    "gols": [
+     0,
+     1
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026"
+   },
+   {
+    "comet": 382569230,
+    "fase": "oitavas",
+    "serie": null,
+    "rodada": 1,
+    "local": 78832,
+    "visitante": 78842,
+    "data": "2026-07-05",
+    "hora": "15:00",
+    "boletim": "b-20260630_Boletin_Copa_Nacional_de_Clubes_DivB_OctavosdeFinal_Ida",
+    "gols": [
+     1,
+     0
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026"
+   },
+   {
+    "comet": 382569231,
+    "fase": "oitavas",
+    "serie": null,
+    "rodada": 1,
+    "local": 78879,
+    "visitante": 78844,
+    "data": "2026-07-04",
+    "hora": "20:00",
+    "boletim": "b-20260630_Boletin_Copa_Nacional_de_Clubes_DivB_OctavosdeFinal_Ida",
+    "gols": [
+     3,
+     0
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026"
+   },
+   {
+    "comet": 382569235,
+    "fase": "oitavas",
+    "serie": null,
+    "rodada": 1,
+    "local": 78850,
+    "visitante": 78882,
+    "data": "2026-07-05",
+    "hora": "15:30",
+    "boletim": "b-20260630_Boletin_Copa_Nacional_de_Clubes_DivB_OctavosdeFinal_Ida",
+    "gols": [
+     1,
+     0
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026"
+   },
+   {
+    "comet": 382569233,
+    "fase": "oitavas",
+    "serie": null,
+    "rodada": 1,
+    "local": 78843,
+    "visitante": 78872,
+    "data": "2026-07-05",
+    "hora": "15:00",
+    "boletim": "b-20260630_Boletin_Copa_Nacional_de_Clubes_DivB_OctavosdeFinal_Ida",
+    "gols": [
+     2,
+     1
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026"
+   },
+   {
+    "comet": 382569234,
+    "fase": "oitavas",
+    "serie": null,
+    "rodada": 1,
+    "local": 78871,
+    "visitante": 78852,
+    "data": "2026-07-05",
+    "hora": "15:00",
+    "boletim": "b-20260630_Boletin_Copa_Nacional_de_Clubes_DivB_OctavosdeFinal_Ida",
+    "gols": [
+     2,
+     0
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026"
+   },
+   {
+    "comet": 382569236,
+    "fase": "oitavas",
+    "serie": null,
+    "rodada": 1,
+    "local": 78862,
+    "visitante": 78870,
+    "data": "2026-07-04",
+    "hora": "15:30",
+    "boletim": "b-20260630_Boletin_Copa_Nacional_de_Clubes_DivB_OctavosdeFinal_Ida",
+    "gols": [
+     2,
+     2
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026"
+   },
+   {
+    "comet": 382569237,
+    "fase": "oitavas",
+    "serie": null,
+    "rodada": 2,
+    "local": 78863,
+    "visitante": 78836,
+    "data": "2026-07-11",
+    "hora": "16:00",
+    "boletim": "b-20260710_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_OctavosdeFinal_Vuelta",
+    "gols": [
+     0,
+     1
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026",
+    "penaltis": [
+     4,
+     5
+    ]
+   },
+   {
+    "comet": 382569240,
+    "fase": "oitavas",
+    "serie": null,
+    "rodada": 2,
+    "local": 78873,
+    "visitante": 78875,
+    "data": "2026-07-11",
+    "hora": "15:30",
+    "boletim": "b-20260710_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_OctavosdeFinal_Vuelta",
+    "gols": [
+     3,
+     1
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026"
+   },
+   {
+    "comet": 382569239,
+    "fase": "oitavas",
+    "serie": null,
+    "rodada": 2,
+    "local": 78844,
+    "visitante": 78879,
+    "data": "2026-07-12",
+    "hora": "18:30",
+    "boletim": "b-20260710_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_OctavosdeFinal_Vuelta",
+    "gols": [
+     0,
+     2
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026"
+   },
+   {
+    "comet": 382569238,
+    "fase": "oitavas",
+    "serie": null,
+    "rodada": 2,
+    "local": 78842,
+    "visitante": 78832,
+    "data": "2026-07-12",
+    "hora": "15:00",
+    "boletim": "b-20260710_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_OctavosdeFinal_Vuelta",
+    "gols": [
+     1,
+     1
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026"
+   },
+   {
+    "comet": 382569242,
+    "fase": "oitavas",
+    "serie": null,
+    "rodada": 2,
+    "local": 78852,
+    "visitante": 78871,
+    "data": "2026-07-12",
+    "hora": "14:00",
+    "boletim": "b-20260710_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_OctavosdeFinal_Vuelta",
+    "gols": [
+     2,
+     0
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026",
+    "penaltis": [
+     4,
+     5
+    ]
+   },
+   {
+    "comet": 382569241,
+    "fase": "oitavas",
+    "serie": null,
+    "rodada": 2,
+    "local": 78872,
+    "visitante": 78843,
+    "data": "2026-07-11",
+    "hora": "15:00",
+    "boletim": "b-20260710_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_OctavosdeFinal_Vuelta",
+    "gols": [
+     3,
+     0
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026"
+   },
+   {
+    "comet": 382569243,
+    "fase": "oitavas",
+    "serie": null,
+    "rodada": 2,
+    "local": 78882,
+    "visitante": 78850,
+    "data": "2026-07-12",
+    "hora": "15:30",
+    "boletim": "b-20260710_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_OctavosdeFinal_Vuelta",
+    "gols": [
+     2,
+     1
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026",
+    "penaltis": [
+     1,
+     4
+    ]
+   },
+   {
+    "comet": 382569244,
+    "fase": "oitavas",
+    "serie": null,
+    "rodada": 2,
+    "local": 78870,
+    "visitante": 78862,
+    "data": "2026-07-12",
+    "hora": "15:00",
+    "boletim": "b-20260710_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_OctavosdeFinal_Vuelta",
+    "gols": [
+     0,
+     5
+    ],
+    "fonte_placar": "https://es.wikipedia.org/wiki/Copa_Nacional_de_Clubes_%22B%22_2026"
+   },
+   {
+    "comet": 382569245,
+    "fase": "quartas",
+    "serie": null,
+    "rodada": 1,
+    "local": 78836,
+    "visitante": 78879,
+    "data": "2026-07-26",
+    "hora": "18:00",
+    "boletim": "b-20260724_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_CuartosdeFinal_PartidoAtrasado_y_Vueltas",
+    "gols": [
+     2,
+     2
+    ],
+    "fonte_placar": "https://radiolibertadores.com/copa-de-clubes-de-ofi-divisional-b-ceibal-empato-con-universal/"
+   },
+   {
+    "comet": 382569248,
+    "fase": "quartas",
+    "serie": null,
+    "rodada": 1,
+    "local": 78872,
+    "visitante": 78832,
+    "data": "2026-07-18",
+    "hora": "15:00",
+    "boletim": "b-20260715_Boletin_Copa_Nacional_de_Clubes_DivB_CuartosdeFinal_Ida",
+    "gols": [
+     3,
+     1
+    ],
+    "fonte_placar": "https://portaldeyoung.uy/index.php/2026/07/20/asi-se-jugo-la-copa-ofi-en-sus-dos-divisionales-este-fin-de-semana/"
+   },
+   {
+    "comet": 382569246,
+    "fase": "quartas",
+    "serie": null,
+    "rodada": 1,
+    "local": 78871,
+    "visitante": 78873,
+    "data": "2026-07-18",
+    "hora": "15:00",
+    "boletim": "b-20260715_Boletin_Copa_Nacional_de_Clubes_DivB_CuartosdeFinal_Ida",
+    "gols": [
+     1,
+     3
+    ],
+    "fonte_placar": "https://portaldeyoung.uy/index.php/2026/07/20/asi-se-jugo-la-copa-ofi-en-sus-dos-divisionales-este-fin-de-semana/"
+   },
+   {
+    "comet": 382569247,
+    "fase": "quartas",
+    "serie": null,
+    "rodada": 1,
+    "local": 78850,
+    "visitante": 78862,
+    "data": "2026-07-18",
+    "hora": "18:00",
+    "boletim": "b-20260715_Boletin_Copa_Nacional_de_Clubes_DivB_CuartosdeFinal_Ida",
+    "gols": [
+     2,
+     0
+    ],
+    "fonte_placar": "https://domingosdepasionrsc.blogspot.com/2026_07_26_archive.html"
+   },
+   {
+    "comet": 382569252,
+    "fase": "quartas",
+    "serie": null,
+    "rodada": 2,
+    "local": 78832,
+    "visitante": 78872,
+    "data": "2026-07-26",
+    "hora": "15:00",
+    "boletim": "b-20260724_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_CuartosdeFinal_PartidoAtrasado_y_Vueltas",
+    "gols": [
+     0,
+     0
+    ],
+    "fonte_placar": "https://domingosdepasionrsc.blogspot.com/2026_07_26_archive.html"
+   },
+   {
+    "comet": 382569250,
+    "fase": "quartas",
+    "serie": null,
+    "rodada": 2,
+    "local": 78873,
+    "visitante": 78871,
+    "data": "2026-07-25",
+    "hora": "16:00",
+    "boletim": "b-20260724_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_CuartosdeFinal_PartidoAtrasado_y_Vueltas",
+    "gols": [
+     2,
+     0
+    ],
+    "fonte_placar": "https://domingosdepasionrsc.blogspot.com/2026_07_26_archive.html"
+   },
+   {
+    "comet": 382569251,
+    "fase": "quartas",
+    "serie": null,
+    "rodada": 2,
+    "local": 78862,
+    "visitante": 78850,
+    "data": "2026-07-25",
+    "hora": "15:00",
+    "boletim": "b-20260724_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_CuartosdeFinal_PartidoAtrasado_y_Vueltas",
+    "gols": [
+     0,
+     3
+    ],
+    "fonte_placar": "https://domingosdepasionrsc.blogspot.com/2026_07_26_archive.html"
+   },
+   {
+    "comet": 382569249,
+    "fase": "quartas",
+    "serie": null,
+    "rodada": 2,
+    "local": 78879,
+    "visitante": 78836,
+    "data": "2026-08-02",
+    "hora": "16:00",
+    "boletim": "b-20260729_Boletin_Copa_Nacional_de_Clubes_DivB_CuartosdeFinal_PartidoAtrasado_UniversalvsCeibal_Vuelta",
+    "gols": [
+     2,
+     2
+    ],
+    "fonte_placar": "https://www.deprimera.uy/2026/08/copa-b-ceibal-por-penales-ascendio-y-es.html",
+    "penaltis": [
+     4,
+     5
+    ]
+   },
+   {
+    "comet": 382569253,
+    "fase": "semis",
+    "serie": null,
+    "rodada": 1,
+    "local": 78836,
+    "visitante": 78872,
+    "data": "2026-08-09",
+    "hora": "15:00",
+    "boletim": "b-20260804_Boletin_Copa_Nacional_de_Clubes_DivB_Semis_Ida",
+    "gols": [
+     3,
+     2
+    ],
+    "fonte_placar": "https://www.cw33florida.com.uy/index.php/deportodo/36720-ofi-b-quilmes-perdio-3-2-ante-ceibal-y-define-la-semifinal-en-florida"
+   },
+   {
+    "comet": 382569254,
+    "fase": "semis",
+    "serie": null,
+    "rodada": 1,
+    "local": 78873,
+    "visitante": 78850,
+    "data": "2026-08-08",
+    "hora": "16:00",
+    "boletim": "b-20260804_Boletin_Copa_Nacional_de_Clubes_DivB_Semis_Ida",
+    "gols": [
+     2,
+     0
+    ],
+    "fonte_placar": "https://www.cw33florida.com.uy/index.php/deportodo/36720-ofi-b-quilmes-perdio-3-2-ante-ceibal-y-define-la-semifinal-en-florida"
+   },
+   {
+    "comet": 382569255,
+    "fase": "semis",
+    "serie": null,
+    "rodada": 2,
+    "local": 78872,
+    "visitante": 78836,
+    "data": "2026-08-15",
+    "hora": "15:00",
+    "boletim": "b-20260814_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Semifinal_Vuelta",
+    "gols": [
+     1,
+     1
+    ],
+    "fonte_placar": "https://domingosdepasionrsc.blogspot.com/2026_08_16_archive.html"
+   },
+   {
+    "comet": 382569256,
+    "fase": "semis",
+    "serie": null,
+    "rodada": 2,
+    "local": 78850,
+    "visitante": 78873,
+    "data": "2026-08-15",
+    "hora": "17:00",
+    "boletim": "b-20260814_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Semifinal_Vuelta",
+    "gols": [
+     2,
+     0
+    ],
+    "fonte_placar": "https://www.deprimera.uy/2026/08/copa-b-el-final-de-un-sueno.html",
+    "penaltis": [
+     4,
+     3
+    ]
+   },
+   {
+    "comet": 382569257,
+    "fase": "final",
+    "serie": null,
+    "rodada": 1,
+    "local": 78850,
+    "visitante": 78836,
+    "data": "2026-08-23",
+    "hora": "15:00",
+    "boletim": "b-20260821_Boletin_de_Modificacion_Copa_Nacional_de_Clubes_DivB_Final_Ida",
+    "gols": [
+     2,
+     1
+    ],
+    "fonte_placar": "https://documentos.diputados.gub.uy/docs/L50/Diario/d4647.pdf"
+   },
+   {
+    "comet": 382569258,
+    "fase": "final",
+    "serie": null,
+    "rodada": 2,
+    "local": 78836,
+    "visitante": 78850,
+    "data": "2026-08-30",
+    "hora": "17:30",
+    "boletim": "b-20260826_Boletin_Copa_Nacional_de_Clubes_DivB_Final_Vuelta",
+    "gols": [
+     1,
+     1
+    ],
+    "fonte_placar": "https://www.youtube.com/watch?v=4Kp-sr6acGU"
+   }
+  ]
+ },
+ "vagas_departamentais_projetadas_2027": [
+  78830,
+  78825,
+  78806,
+  78813,
+  78874,
+  78811,
+  78802,
+  78803,
+  78812,
+  78804,
+  78814,
+  78884,
+  78816,
+  78829,
+  78805,
+  78849,
+  78807,
+  78810
+ ],
+ "divergencias": [
+  "Os 18 ocupantes departamentais são provisórios. A OFI recebe as indicações até 20/12 e permite decidir as eliminatórias até 10/01. As sementes reproduzem o representante departamental de 2026 quando segue disponível. Durazno, Florida, Salto e Soriano usam outro clube do departamento porque os representantes anteriores já estão classificados.",
+  "Peñarol de Rivera saiu na terceira rodada, perdeu os quatro jogos restantes por 3–0 e cumpre exclusão de duas edições. Bola Ocho, semifinalista de Rivera em 27/11, ocupa a projeção de 2027.",
+  "A OFI registra Cerro Arrozal 33 em Vergara; a representação competitiva de 2026 foi por Cerro Largo.",
+  "O regulamento B recebe 13 perdedores na preliminar e reintegra o melhor. A lista inicial de sedes foi alterada nos boletins.",
+  "Em caso de diferença entre cobertura ao vivo e placar final, prevalece o placar de encerramento. Arsenal–Bella Vista terminou 3–0 e Nacional NH–Juventud, 1–3."
+ ],
+ "decisoes_grupos": {
+  "B": {
+   "J": {
+    "fonte": "https://expectativa.uy/repechaje-entre-maragatos/",
+    "descricao": "O Tribunal atribuiu três pontos a Unión Barrio Coya e retirou três de Treinta y Tres. A publicação de encerramento registra saldos +4 e -1. Os placares em campo são preservados.",
+    "pontos_e_saldo": {
+     "78878": [
+      10,
+      4
+     ],
+     "78876": [
+      10,
+      -1
+     ]
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,34 @@
+{
+  "bolivia": {
+    "pais": 145, "principal": 223, "fonte": "https://fbf.com.bo/torneos/division-profesional/",
+    "edicoes": {"223": ["Always Ready","The Strongest","Bolívar La Paz","Club Deportivo Aurora","Oriente Petrolero","Blooming","Independiente Petrolero","Nacional Potosí","San Antonio Bulo Bulo","A.B.B.","Real Potosí","Universitario de Vinto","Real Oruro","GV San José","Real Tomayapo","Guabirá"]}
+  },
+  "chile": {
+    "pais": 147, "principal": 67, "fonte": "https://www.campeonatochileno.cl/ligas/segunda-la-liga-2d/",
+    "edicoes": {"339": ["Brujas de Salamanca","Concón National","Santiago City","Trasandino de Los Andes","Real San Joaquín","Atlético Colina","Provincial Ovalle","Provincial Osorno","Colchagua","Deportes Linares","General Velásquez","Lota Schwager","Santiago Morning","Deportes Rengo"]}
+  },
+  "equador": {
+    "pais": 149, "principal": 224, "fonte": "https://ligapro.ec/tabla-de-posiciones/",
+    "edicoes": {
+      "224": ["Independiente Del Valle","U. Católica del Ecuador","Macará","SD Aucas","LDU Quito","Barcelona SC","Libertad FC","Leones FC","Guayaquil City","CS Emelec","Mushuc Runa","Deportivo Cuenca","Orense SC","Técnico Universitario","Delfín SC","Manta FC"],
+      "341": ["Independiente Juniors","Atlético FC","9 de Octubre","Cuenca Juniors","Vinotinto FC","San Antonio FC","Liga de Portoviejo","Cumbayá FC","Deportivo Santo Domingo","Gualaceo SC","El Nacional","22 de Julio FC"]
+    }
+  },
+  "paraguai": {
+    "pais": 150, "principal": 225, "fonte": "https://www.apf.org.py/intermedia",
+    "edicoes": {"342": ["Club 3 de Noviembre","Club Benjamín Aceval","General Caballero de Mallorquín","Club 12 de Junio","Club Sol de América","Sportivo Carapeguá","Deportivo Capiatá","Encarnación FC","Fernando de la Mora","Guaireña FC","Independiente FBC","Paraguarí AC","Resistencia SC","Deportivo Santaní","Tacuary FBC","Atlético Tembetary"]}
+  },
+  "peru": {
+    "pais": 151, "principal": 226, "fonte": "https://liga1.pe/fixture-y-resultados-del-clausura-liga1-te-apuesto-2026/",
+    "fonte_liga2": "https://liga2.pe/clubes/",
+    "edicoes": {
+      "226": ["UTC Cajamarca","FBC Melgar","Atlético Grau","ADT","Sport Huancayo","Alianza Atlético","Cusco FC","Sporting Cristal","Universitario de Deportes","Juan Pablo II","Deportivo Moquegua","Club Alianza Lima","Sport Boys","FC Cajamarca","Deportivo Garcilaso","Los Chankas","Comerciantes Unidos","Cienciano"],
+      "344": ["Academia Cantolao","ADA Jaén","Alianza Universidad","Ayacucho FC","EGB Tacna","Mannucci","Comerciantes FC","Deportivo Binacional","Deportivo Llacuabamba","Estudiantil CNI","Pirata FC","San Marcos","Deportivo Santos FC","Sport Huancayo","César Vallejo","Unión Comercio","Unión Minas","Universidad San Martín"]
+    }
+  },
+  "uruguai": {
+    "pais": 152, "principal": 227, "fonte": "https://www.auf.org.uy/liga-auf-uruguaya/",
+    "edicoes": {"227": ["Albion FC","Club Atlético Cerro","Club Atlético Progreso","Boston River","Central Español","Cerro Largo FC","Danubio FC","Defensor Sporting","Deportivo Maldonado","Juventud","Liverpool FC","Montevideo City Torque","Montevideo Wanderers","Club Nacional","CA Peñarol","Racing de Montevideo"]},
+    "divisional_d": ["Academia","Deportivo CEM","Dilio Sport","Estudiantes del Plata","Keguay","Liffa","Deportivo Melilla","Montevideo Boca Jrs","Nuevo Casabó","Paso de la Arena","Real Montevideo","Rincón FC"]
+  }
+}

@@ -1,0 +1,2830 @@
+{
+ "clubes": {
+  "ADA Cajabamba": [
+   "Cajamarca",
+   1,
+   "Cajabamba"
+  ],
+  "ADEVIL FC": [
+   "Madre de Dios",
+   1,
+   "Inambari"
+  ],
+  "Academia de Fútbol Pepe": [
+   "Pasco",
+   2,
+   "Palcazú"
+  ],
+  "Alianza Arenal": [
+   "Áncash",
+   1,
+   "Moro"
+  ],
+  "Arsenal - Lawn Tennis": [
+   "Lima",
+   2,
+   "Jesús María"
+  ],
+  "Atlético Chanchamayo": [
+   "Junín",
+   2,
+   "San Ramón"
+  ],
+  "Atlético EVZA": [
+   "Huánuco",
+   1,
+   "Huánuco"
+  ],
+  "Atlético Huracán": [
+   "Moquegua",
+   2,
+   "Moquegua"
+  ],
+  "Atlético Nacional de Iquitos": [
+   "Loreto",
+   1,
+   "Iquitos"
+  ],
+  "Atlético Torino": [
+   "Piura",
+   1,
+   "Pariñas"
+  ],
+  "Bad Boys": [
+   "Ica",
+   2,
+   "San Clemente"
+  ],
+  "Bella Esperanza": [
+   "Lima",
+   1,
+   "Cerro Azul"
+  ],
+  "C.E. San Agustín": [
+   "Junín",
+   1,
+   "San Agustín de Cajas"
+  ],
+  "CEFUT Juliaca FC": [
+   "Puno",
+   2,
+   "Juliaca"
+  ],
+  "Constructores de Uchiza": [
+   "Huánuco",
+   2,
+   "Uchiza"
+  ],
+  "Cruz de Chalpón": [
+   "Lambayeque",
+   2,
+   "Motupe"
+  ],
+  "Deportivo Bancos": [
+   "Ucayali",
+   1,
+   "Callería"
+  ],
+  "Deportivo Cachorro": [
+   "Lambayeque",
+   1,
+   "Motupe"
+  ],
+  "Deportivo Caysa": [
+   "Piura",
+   2,
+   "Chulucanas"
+  ],
+  "Deportivo El Inca": [
+   "La Libertad",
+   2,
+   "Chao"
+  ],
+  "Deportivo Huayruro": [
+   "Cusco",
+   2,
+   "Livitaca"
+  ],
+  "Deportivo Municipal de Atalaya": [
+   "Ucayali",
+   2,
+   "Raimondi"
+  ],
+  "Deportivo Pacifico": [
+   "Tumbes",
+   1,
+   "Zarumilla"
+  ],
+  "Deportivo Sachapuyos": [
+   "Amazonas",
+   1,
+   "Chachapoyas"
+  ],
+  "Domingo Dianderas FC": [
+   "Ica",
+   1,
+   "Chincha Alta"
+  ],
+  "El Combe FC": [
+   "Cajamarca",
+   2,
+   "Cajabamba"
+  ],
+  "Estrella Roja": [
+   "Callao",
+   2,
+   "Callao"
+  ],
+  "FC Defensor Patibamba": [
+   "Ayacucho",
+   2,
+   "Patibamba"
+  ],
+  "FC Sport River": [
+   "La Libertad",
+   1,
+   "Florencia de Mora"
+  ],
+  "Heraldos Negros": [
+   "Huancavelica",
+   2,
+   "Ascensión"
+  ],
+  "Juan Pablo II Amazonas": [
+   "Amazonas",
+   2,
+   "Chachapoyas"
+  ],
+  "Juventud Palmeiras": [
+   "Callao",
+   1,
+   "Mi Perú"
+  ],
+  "La Masía Nace": [
+   "Madre de Dios",
+   2,
+   "Huepetuhe"
+  ],
+  "Leones de Anccaca": [
+   "Puno",
+   1,
+   "Pichacani"
+  ],
+  "Liberty School College": [
+   "Moquegua",
+   1,
+   "Moquegua"
+  ],
+  "Miguel Grau": [
+   "Apurímac",
+   2,
+   "Abancay"
+  ],
+  "Por la Santa FC": [
+   "Ayacucho",
+   1,
+   "Andrés A. Cáceres"
+  ],
+  "Shanao FC": [
+   "San Martín",
+   1,
+   "Shanao"
+  ],
+  "Sociedad Tiro N.° 28": [
+   "Pasco",
+   1,
+   "Tinyahuarco"
+  ],
+  "Sport Huaja": [
+   "San Martín",
+   2,
+   "San José de Sisa"
+  ],
+  "Sport Machete": [
+   "Huancavelica",
+   1,
+   "Lircay"
+  ],
+  "Sport Áncash FC": [
+   "Áncash",
+   2,
+   "Huaraz"
+  ],
+  "UNAP": [
+   "Loreto",
+   2,
+   "Iquitos"
+  ],
+  "Unión Deportivo Chulucanas": [
+   "Tumbes",
+   2,
+   "Aguas Verdes"
+  ],
+  "Unión Minas de Pamputa": [
+   "Apurímac",
+   1,
+   "Coyllurqui"
+  ],
+  "Vendaval Azul": [
+   "Tacna",
+   2,
+   "Alto de la Alianza"
+  ],
+  "Viargoca FC": [
+   "Arequipa",
+   1,
+   "Atico"
+  ],
+  "Vinicunca FC": [
+   "Cusco",
+   1,
+   "Pitumarca"
+  ],
+  "Virgen de la Natividad": [
+   "Tacna",
+   1,
+   "Tacna"
+  ],
+  "Virgen de las Nieves": [
+   "Arequipa",
+   2,
+   "Yanaquihua"
+  ]
+ },
+ "cruces": [
+  [
+   1,
+   "2026-09-12",
+   "Deportivo Sachapuyos",
+   "El Combe FC",
+   1,
+   1,
+   "Kuélap"
+  ],
+  [
+   1,
+   "2026-09-13",
+   "Atlético EVZA",
+   "Deportivo Municipal de Atalaya",
+   2,
+   0,
+   "Heraclio Tapia"
+  ],
+  [
+   1,
+   "2026-09-13",
+   "FC Sport River",
+   "Sport Áncash FC",
+   3,
+   0,
+   "César Acuña Peralta"
+  ],
+  [
+   1,
+   "2026-09-13",
+   "Atlético Torino",
+   "Unión Deportivo Chulucanas",
+   1,
+   0,
+   "Campeonísimo"
+  ],
+  [
+   1,
+   "2026-09-13",
+   "Unión Minas de Pamputa",
+   "FC Defensor Patibamba",
+   3,
+   0,
+   "Nueva Fuerabamba"
+  ],
+  [
+   1,
+   "2026-09-13",
+   "Viargoca FC",
+   "Vendaval Azul",
+   4,
+   2,
+   "Municipal de Atico"
+  ],
+  [
+   1,
+   "2026-09-13",
+   "Por la Santa FC",
+   "Miguel Grau",
+   1,
+   1,
+   "Las Américas"
+  ],
+  [
+   1,
+   "2026-09-13",
+   "Liberty School College",
+   "CEFUT Juliaca FC",
+   0,
+   0,
+   "25 de Noviembre"
+  ],
+  [
+   1,
+   "2026-09-13",
+   "Atlético Nacional de Iquitos",
+   "Sport Huaja",
+   4,
+   1,
+   "Mar. Óscar R. Benavides"
+  ],
+  [
+   1,
+   "2026-09-13",
+   "Shanao FC",
+   "Deportivo El Inca",
+   1,
+   1,
+   "Hildebrando Salazar S."
+  ],
+  [
+   1,
+   "2026-09-13",
+   "Deportivo Bancos",
+   "UNAP",
+   2,
+   1,
+   "Aliardo Soria"
+  ],
+  [
+   1,
+   "2026-09-13",
+   "Vinicunca FC",
+   "La Masía Nace",
+   7,
+   0,
+   "Túpac Amaru"
+  ],
+  [
+   1,
+   "2026-09-13",
+   "Virgen de la Natividad",
+   "Atlético Huracán",
+   1,
+   0,
+   "Jorge Basadre"
+  ],
+  [
+   1,
+   "2026-09-13",
+   "Sociedad Tiro N.° 28",
+   "Constructores de Uchiza",
+   2,
+   1,
+   "La Amistad"
+  ],
+  [
+   1,
+   "2026-09-13",
+   "Leones de Anccaca",
+   "Virgen de las Nieves",
+   2,
+   0,
+   "Monumental de la UNA"
+  ],
+  [
+   1,
+   "2026-09-13",
+   "C.E. San Agustín",
+   "Academia de Fútbol Pepe",
+   5,
+   0,
+   "Monumental de Jauja"
+  ],
+  [
+   1,
+   "2026-09-13",
+   "Deportivo Cachorro",
+   "Deportivo Caysa",
+   3,
+   2,
+   "Francisco Mendoza P."
+  ],
+  [
+   1,
+   "2026-09-13",
+   "ADA Cajabamba",
+   "Juan Pablo II Amazonas",
+   4,
+   2,
+   "Germán Contreras Jara"
+  ],
+  [
+   1,
+   "2026-09-13",
+   "Alianza Arenal",
+   "Arsenal - Lawn Tennis",
+   4,
+   0,
+   "Municipal de Moro"
+  ],
+  [
+   1,
+   "2026-09-13",
+   "Bella Esperanza",
+   "Estrella Roja",
+   3,
+   0,
+   "Municipal de Quilmaná"
+  ],
+  [
+   1,
+   "2026-09-13",
+   "Sport Machete",
+   "Atlético Chanchamayo",
+   4,
+   1,
+   "Villa Rica de Oropesa"
+  ],
+  [
+   1,
+   "2026-09-13",
+   "ADEVIL FC",
+   "Deportivo Huayruro",
+   2,
+   0,
+   "IPD de Puerto Maldonado"
+  ],
+  [
+   1,
+   "2026-09-13",
+   "Deportivo Pacifico",
+   "Cruz de Chalpón",
+   2,
+   3,
+   "Mariscal Cáceres"
+  ],
+  [
+   1,
+   "2026-09-13",
+   "Juventud Palmeiras",
+   "Bad Boys",
+   2,
+   1,
+   "Facundo Ramírez Aguilar"
+  ],
+  [
+   1,
+   "2026-09-13",
+   "Domingo Dianderas FC",
+   "Heraldos Negros",
+   4,
+   0,
+   "Félix Castillo Tardío"
+  ],
+  [
+   2,
+   "2026-09-19",
+   "Atlético Huracán",
+   "Viargoca FC",
+   1,
+   1,
+   "25 de Noviembre"
+  ],
+  [
+   2,
+   "2026-09-19",
+   "Heraldos Negros",
+   "C.E. San Agustín",
+   2,
+   1,
+   "Villa Rica de Oropesa"
+  ],
+  [
+   2,
+   "2026-09-20",
+   "Cruz de Chalpón",
+   "ADA Cajabamba",
+   1,
+   1,
+   "Francisco Mendoza P."
+  ],
+  [
+   2,
+   "2026-09-20",
+   "Sport Áncash FC",
+   "Atlético EVZA",
+   1,
+   0,
+   "Rosas Pampa"
+  ],
+  [
+   2,
+   "2026-09-20",
+   "Sport Huaja",
+   "Deportivo Sachapuyos",
+   4,
+   0,
+   "Eladio Tapullima"
+  ],
+  [
+   2,
+   "2026-09-20",
+   "Virgen de las Nieves",
+   "Virgen de la Natividad",
+   2,
+   0,
+   "La Tomilla"
+  ],
+  [
+   2,
+   "2026-09-20",
+   "Deportivo Municipal de Atalaya",
+   "Atlético Nacional de Iquitos",
+   1,
+   0,
+   "Miguel Armas Cachique"
+  ],
+  [
+   2,
+   "2026-09-20",
+   "FC Defensor Patibamba",
+   "Sport Machete",
+   2,
+   1,
+   "Las Américas"
+  ],
+  [
+   2,
+   "2026-09-20",
+   "La Masía Nace",
+   "Leones de Anccaca",
+   0,
+   4,
+   "Municipal de Huepetuhe"
+  ],
+  [
+   2,
+   "2026-09-20",
+   "UNAP",
+   "Shanao FC",
+   2,
+   3,
+   "Mar. Óscar R. Benavides"
+  ],
+  [
+   2,
+   "2026-09-20",
+   "Constructores de Uchiza",
+   "Deportivo Bancos",
+   1,
+   1,
+   "Municipal de Tocache"
+  ],
+  [
+   2,
+   "2026-09-20",
+   "Academia de Fútbol Pepe",
+   "Bella Esperanza",
+   0,
+   0,
+   "Municipal de Oxapampa"
+  ],
+  [
+   2,
+   "2026-09-20",
+   "Estrella Roja",
+   "Domingo Dianderas FC",
+   0,
+   1,
+   "Miguel Grau"
+  ],
+  [
+   2,
+   "2026-09-20",
+   "Deportivo Huayruro",
+   "Unión Minas de Pamputa",
+   2,
+   3,
+   "Municipal de Espinar"
+  ],
+  [
+   2,
+   "2026-09-20",
+   "CEFUT Juliaca FC",
+   "ADEVIL FC",
+   2,
+   0,
+   "Guillermo Briceño R."
+  ],
+  [
+   2,
+   "2026-09-20",
+   "Vendaval Azul",
+   "Liberty School College",
+   2,
+   0,
+   "Jorge Basadre"
+  ],
+  [
+   2,
+   "2026-09-20",
+   "Atlético Chanchamayo",
+   "Sociedad Tiro N.° 28",
+   0,
+   0,
+   "Municipal de San Ramón"
+  ],
+  [
+   2,
+   "2026-09-20",
+   "Miguel Grau",
+   "Vinicunca FC",
+   0,
+   1,
+   "El Olivo"
+  ],
+  [
+   2,
+   "2026-09-20",
+   "Deportivo Caysa",
+   "Deportivo Pacifico",
+   4,
+   4,
+   "Miguel García Esteves"
+  ],
+  [
+   2,
+   "2026-09-20",
+   "Unión Deportivo Chulucanas",
+   "Deportivo Cachorro",
+   3,
+   3,
+   "Mariscal Cáceres"
+  ],
+  [
+   2,
+   "2026-09-20",
+   "Juan Pablo II Amazonas",
+   "Atlético Torino",
+   2,
+   2,
+   "Kuélap"
+  ],
+  [
+   2,
+   "2026-09-20",
+   "El Combe FC",
+   "FC Sport River",
+   1,
+   0,
+   "Germán Contreras Jara"
+  ],
+  [
+   2,
+   "2026-09-20",
+   "Deportivo El Inca",
+   "Alianza Arenal",
+   1,
+   1,
+   "Mansiche"
+  ],
+  [
+   2,
+   "2026-09-20",
+   "Arsenal - Lawn Tennis",
+   "Juventud Palmeiras",
+   5,
+   2,
+   "Municipal de Chorrillos"
+  ],
+  [
+   2,
+   "2026-09-20",
+   "Bad Boys",
+   "Por la Santa FC",
+   3,
+   2,
+   "Teovaldo Pinillos O."
+  ],
+  [
+   3,
+   "2026-09-26",
+   "Viargoca FC",
+   "Virgen de las Nieves",
+   2,
+   0,
+   "Municipal de Ático"
+  ],
+  [
+   3,
+   "2026-09-26",
+   "Liberty School College",
+   "Atlético Huracán",
+   0,
+   1,
+   "25 de Noviembre"
+  ],
+  [
+   3,
+   "2026-09-27",
+   "FC Sport River",
+   "Deportivo El Inca",
+   3,
+   4,
+   "César Acuña Peralta"
+  ],
+  [
+   3,
+   "2026-09-27",
+   "Atlético Torino",
+   "Deportivo Caysa",
+   2,
+   0,
+   "Campeonísimo"
+  ],
+  [
+   3,
+   "2026-09-27",
+   "Unión Minas de Pamputa",
+   "Miguel Grau",
+   2,
+   1,
+   "Nueva Fuerabamba"
+  ],
+  [
+   3,
+   "2026-09-27",
+   "ADEVIL FC",
+   "La Masía Nace",
+   4,
+   0,
+   "Municipal de Mazuko"
+  ],
+  [
+   3,
+   "2026-09-27",
+   "Atlético Nacional de Iquitos",
+   "UNAP",
+   2,
+   0,
+   "Mar. Óscar R. Benavides"
+  ],
+  [
+   3,
+   "2026-09-27",
+   "Deportivo Bancos",
+   "Deportivo Municipal de Atalaya",
+   5,
+   3,
+   "Aliardo Soria"
+  ],
+  [
+   3,
+   "2026-09-27",
+   "Bella Esperanza",
+   "Arsenal - Lawn Tennis",
+   4,
+   0,
+   "Municipal de Quilmaná"
+  ],
+  [
+   3,
+   "2026-09-27",
+   "Sociedad Tiro N.° 28",
+   "Academia de Fútbol Pepe",
+   3,
+   0,
+   "La Amistad"
+  ],
+  [
+   3,
+   "2026-09-27",
+   "Por la Santa FC",
+   "FC Defensor Patibamba",
+   0,
+   1,
+   "Las Américas"
+  ],
+  [
+   3,
+   "2026-09-27",
+   "Vinicunca FC",
+   "Deportivo Huayruro",
+   2,
+   2,
+   "Túpac Amaru"
+  ],
+  [
+   3,
+   "2026-09-27",
+   "Leones de Anccaca",
+   "CEFUT Juliaca FC",
+   2,
+   1,
+   "Monumental de la UNA"
+  ],
+  [
+   3,
+   "2026-09-27",
+   "Virgen de la Natividad",
+   "Vendaval Azul",
+   2,
+   2,
+   "Jorge Basadre"
+  ],
+  [
+   3,
+   "2026-09-27",
+   "C.E. San Agustín",
+   "Atlético Chanchamayo",
+   2,
+   2,
+   "Monumental de Jauja"
+  ],
+  [
+   3,
+   "2026-09-27",
+   "Deportivo Pacifico",
+   "Unión Deportivo Chulucanas",
+   1,
+   3,
+   "Mariscal Cáceres"
+  ],
+  [
+   3,
+   "2026-09-27",
+   "Deportivo Cachorro",
+   "Cruz de Chalpón",
+   3,
+   0,
+   "Francisco Mendoza P."
+  ],
+  [
+   3,
+   "2026-09-27",
+   "Deportivo Sachapuyos",
+   "Juan Pablo II Amazonas",
+   3,
+   3,
+   "Kuélap"
+  ],
+  [
+   3,
+   "2026-09-27",
+   "ADA Cajabamba",
+   "El Combe FC",
+   1,
+   1,
+   "Gérman Contreras Jara"
+  ],
+  [
+   3,
+   "2026-09-27",
+   "Shanao FC",
+   "Sport Huaja",
+   0,
+   0,
+   "Hildebrando Salazar S."
+  ],
+  [
+   3,
+   "2026-09-27",
+   "Alianza Arenal",
+   "Sport Áncash FC",
+   1,
+   2,
+   "Municipal de Moro"
+  ],
+  [
+   3,
+   "2026-09-27",
+   "Sport Machete",
+   "Heraldos Negros",
+   1,
+   1,
+   "Villa Rica de Oropesa"
+  ],
+  [
+   3,
+   "2026-09-27",
+   "Juventud Palmeiras",
+   "Estrella Roja",
+   2,
+   0,
+   "Facundo Ramírez Aguilar"
+  ],
+  [
+   3,
+   "2026-09-27",
+   "Atlético EVZA",
+   "Constructores de Uchiza",
+   2,
+   0,
+   "Heraclio Tapia"
+  ],
+  [
+   3,
+   "2026-09-27",
+   "Domingo Dianderas FC",
+   "Bad Boys",
+   2,
+   1,
+   "Félix Castillo Tardío"
+  ],
+  [
+   4,
+   "2026-09-30",
+   "Constructores de Uchiza",
+   "Atlético EVZA",
+   1,
+   0,
+   "Municipal de Tocache"
+  ],
+  [
+   4,
+   "2026-09-30",
+   "Virgen de las Nieves",
+   "Viargoca FC",
+   1,
+   1,
+   "La Tomilla"
+  ],
+  [
+   4,
+   "2026-09-30",
+   "Miguel Grau",
+   "Unión Minas de Pamputa",
+   1,
+   3,
+   "El Olivo"
+  ],
+  [
+   4,
+   "2026-09-30",
+   "La Masía Nace",
+   "ADEVIL FC",
+   1,
+   2,
+   "Municipal de Huepetuhe"
+  ],
+  [
+   4,
+   "2026-09-30",
+   "UNAP",
+   "Atlético Nacional de Iquitos",
+   3,
+   2,
+   "Mar. Óscar R. Benavides"
+  ],
+  [
+   4,
+   "2026-09-30",
+   "Deportivo Municipal de Atalaya",
+   "Deportivo Bancos",
+   1,
+   1,
+   "Miguel Armas Cachique"
+  ],
+  [
+   4,
+   "2026-09-30",
+   "Arsenal - Lawn Tennis",
+   "Bella Esperanza",
+   2,
+   0,
+   "Municipal de Chorrillos"
+  ],
+  [
+   4,
+   "2026-09-30",
+   "Estrella Roja",
+   "Juventud Palmeiras",
+   1,
+   2,
+   "Facundo Ramírez Aguilar"
+  ],
+  [
+   4,
+   "2026-09-30",
+   "Academia de Fútbol Pepe",
+   "Sociedad Tiro N.° 28",
+   3,
+   2,
+   "Municipal de Oxapampa"
+  ],
+  [
+   4,
+   "2026-09-30",
+   "FC Defensor Patibamba",
+   "Por la Santa FC",
+   1,
+   2,
+   "Las Américas"
+  ],
+  [
+   4,
+   "2026-09-30",
+   "CEFUT Juliaca FC",
+   "Leones de Anccaca",
+   2,
+   2,
+   "Guillermo Briceño R."
+  ],
+  [
+   4,
+   "2026-09-30",
+   "Atlético Huracán",
+   "Liberty School College",
+   2,
+   2,
+   "25 de Noviembre"
+  ],
+  [
+   4,
+   "2026-09-30",
+   "Deportivo Caysa",
+   "Atlético Torino",
+   4,
+   1,
+   "Miguel García Esteves"
+  ],
+  [
+   4,
+   "2026-09-30",
+   "Unión Deportivo Chulucanas",
+   "Deportivo Pacifico",
+   1,
+   2,
+   "Municipal de Papayal"
+  ],
+  [
+   4,
+   "2026-09-30",
+   "El Combe FC",
+   "ADA Cajabamba",
+   2,
+   3,
+   "Germán Contreras Jara"
+  ],
+  [
+   4,
+   "2026-09-30",
+   "Deportivo El Inca",
+   "FC Sport River",
+   3,
+   1,
+   "Mansiche"
+  ],
+  [
+   4,
+   "2026-09-30",
+   "Heraldos Negros",
+   "Sport Machete",
+   2,
+   5,
+   "Villa Rica de Oropesa"
+  ],
+  [
+   4,
+   "2026-09-30",
+   "Atlético Chanchamayo",
+   "C.E. San Agustín",
+   1,
+   1,
+   "Municipal de San Ramón"
+  ],
+  [
+   4,
+   "2026-09-30",
+   "Vendaval Azul",
+   "Virgen de la Natividad",
+   1,
+   3,
+   "Jorge Basadre"
+  ],
+  [
+   4,
+   "2026-09-30",
+   "Sport Huaja",
+   "Shanao FC",
+   1,
+   0,
+   "Eladio Tapullima"
+  ],
+  [
+   4,
+   "2026-09-30",
+   "Cruz de Chalpón",
+   "Deportivo Cachorro",
+   3,
+   1,
+   "Francisco Mendoza P."
+  ],
+  [
+   4,
+   "2026-09-30",
+   "Sport Áncash FC",
+   "Alianza Arenal",
+   2,
+   1,
+   "Rosas Pampa"
+  ],
+  [
+   4,
+   "2026-09-30",
+   "Bad Boys",
+   "Domingo Dianderas FC",
+   1,
+   0,
+   "Teovaldo Pinillos O."
+  ],
+  [
+   4,
+   "2026-10-06",
+   "Deportivo Huayruro",
+   "Vinicunca FC",
+   3,
+   3,
+   "Municipal de Espinar"
+  ],
+  [
+   4,
+   "2026-10-06",
+   "Juan Pablo II Amazonas",
+   "Deportivo Sachapuyos",
+   1,
+   1,
+   "Kuélap"
+  ],
+  [
+   5,
+   "2026-10-11",
+   "FC Sport River",
+   "El Combe FC",
+   3,
+   2,
+   "César Acuña Peralta"
+  ],
+  [
+   5,
+   "2026-10-11",
+   "Atlético EVZA",
+   "Sport Áncash FC",
+   1,
+   0,
+   "Heraclio Tapia"
+  ],
+  [
+   5,
+   "2026-10-11",
+   "Por la Santa FC",
+   "Bad Boys",
+   2,
+   2,
+   "Las Américas"
+  ],
+  [
+   5,
+   "2026-10-11",
+   "Liberty School College",
+   "Vendaval Azul",
+   5,
+   1,
+   "25 de Noviembre"
+  ],
+  [
+   5,
+   "2026-10-11",
+   "Atlético Torino",
+   "Juan Pablo II Amazonas",
+   6,
+   0,
+   "Campeonísimo"
+  ],
+  [
+   5,
+   "2026-10-11",
+   "Unión Minas de Pamputa",
+   "Deportivo Huayruro",
+   5,
+   1,
+   "Nueva Fuerabamba"
+  ],
+  [
+   5,
+   "2026-10-11",
+   "ADEVIL FC",
+   "CEFUT Juliaca FC",
+   2,
+   1,
+   "IPD de Puerto Maldonado"
+  ],
+  [
+   5,
+   "2026-10-11",
+   "Atlético Nacional de Iquitos",
+   "Deportivo Municipal de Atalaya",
+   1,
+   0,
+   "Max Augustín"
+  ],
+  [
+   5,
+   "2026-10-11",
+   "Viargoca FC",
+   "Atlético Huracán",
+   2,
+   0,
+   "Municipal de Atico"
+  ],
+  [
+   5,
+   "2026-10-11",
+   "Deportivo Bancos",
+   "Constructores de Uchiza",
+   3,
+   0,
+   "Aliardo Soria"
+  ],
+  [
+   5,
+   "2026-10-11",
+   "Sociedad Tiro N.° 28",
+   "Atlético Chanchamayo",
+   1,
+   0,
+   "La Amistad"
+  ],
+  [
+   5,
+   "2026-10-11",
+   "Vinicunca FC",
+   "Miguel Grau",
+   3,
+   1,
+   "Túpac Amaru"
+  ],
+  [
+   5,
+   "2026-10-11",
+   "Leones de Anccaca",
+   "La Masía Nace",
+   7,
+   0,
+   "Monumental de la UNA"
+  ],
+  [
+   5,
+   "2026-10-11",
+   "Virgen de la Natividad",
+   "Virgen de las Nieves",
+   1,
+   0,
+   "Jorge Basadre"
+  ],
+  [
+   5,
+   "2026-10-11",
+   "C.E. San Agustín",
+   "Heraldos Negros",
+   1,
+   0,
+   "Monumental de Jauja"
+  ],
+  [
+   5,
+   "2026-10-11",
+   "Deportivo Pacifico",
+   "Deportivo Caysa",
+   2,
+   0,
+   "Mariscal Cáceres"
+  ],
+  [
+   5,
+   "2026-10-11",
+   "Deportivo Cachorro",
+   "Unión Deportivo Chulucanas",
+   2,
+   1,
+   "Sebastián Vilela P."
+  ],
+  [
+   5,
+   "2026-10-11",
+   "ADA Cajabamba",
+   "Cruz de Chalpón",
+   1,
+   0,
+   "Germán Contreras Jara"
+  ],
+  [
+   5,
+   "2026-10-11",
+   "Deportivo Sachapuyos",
+   "Sport Huaja",
+   0,
+   3,
+   "Kuélap"
+  ],
+  [
+   5,
+   "2026-10-11",
+   "Alianza Arenal",
+   "Deportivo El Inca",
+   2,
+   1,
+   "Municipal de Moro"
+  ],
+  [
+   5,
+   "2026-10-11",
+   "Shanao FC",
+   "UNAP",
+   2,
+   1,
+   "Hildebrando Salazar S."
+  ],
+  [
+   5,
+   "2026-10-11",
+   "Bella Esperanza",
+   "Academia de Fútbol Pepe",
+   3,
+   0,
+   "Municipal de Quilmaná"
+  ],
+  [
+   5,
+   "2026-10-11",
+   "Sport Machete",
+   "FC Defensor Patibamba",
+   3,
+   0,
+   "Villa Rica de Oropesa"
+  ],
+  [
+   5,
+   "2026-10-11",
+   "Juventud Palmeiras",
+   "Arsenal - Lawn Tennis",
+   1,
+   0,
+   "Facundo Ramírez Aguilar"
+  ],
+  [
+   5,
+   "2026-10-11",
+   "Domingo Dianderas FC",
+   "Estrella Roja",
+   2,
+   0,
+   "Félix Castillo Tardio"
+  ],
+  [
+   6,
+   "2026-10-17",
+   "Atlético Huracán",
+   "Virgen de la Natividad",
+   3,
+   3,
+   "25 de Noviembre"
+  ],
+  [
+   6,
+   "2026-10-17",
+   "Vendaval Azul",
+   "Viargoca FC",
+   2,
+   1,
+   "Manuel Díaz"
+  ],
+  [
+   6,
+   "2026-10-17",
+   "Deportivo Huayruro",
+   "ADEVIL FC",
+   7,
+   0,
+   "Cajonahuaylla"
+  ],
+  [
+   6,
+   "2026-10-17",
+   "FC Defensor Patibamba",
+   "Unión Minas de Pamputa",
+   1,
+   1,
+   "Las Américas"
+  ],
+  [
+   6,
+   "2026-10-18",
+   "Constructores de Uchiza",
+   "Sociedad Tiro N.° 28",
+   0,
+   2,
+   "Municipal de Tocache"
+  ],
+  [
+   6,
+   "2026-10-18",
+   "Virgen de las Nieves",
+   "Leones de Anccaca",
+   5,
+   0,
+   "La Tomilla"
+  ],
+  [
+   6,
+   "2026-10-18",
+   "La Masía Nace",
+   "Vinicunca FC",
+   1,
+   3,
+   "Municipal de Huepetuhe"
+  ],
+  [
+   6,
+   "2026-10-18",
+   "Deportivo El Inca",
+   "Shanao FC",
+   4,
+   1,
+   "César Acuña Peralta"
+  ],
+  [
+   6,
+   "2026-10-18",
+   "Deportivo Municipal de Atalaya",
+   "Atlético EVZA",
+   1,
+   1,
+   "Miguel Armas Cachique"
+  ],
+  [
+   6,
+   "2026-10-18",
+   "UNAP",
+   "Deportivo Bancos",
+   1,
+   2,
+   "Max Augustín"
+  ],
+  [
+   6,
+   "2026-10-18",
+   "Academia de Fútbol Pepe",
+   "C.E. San Agustín",
+   0,
+   2,
+   "Municipal de Oxapampa"
+  ],
+  [
+   6,
+   "2026-10-18",
+   "CEFUT Juliaca FC",
+   "Liberty School College",
+   3,
+   1,
+   "Guillermo Briceño R."
+  ],
+  [
+   6,
+   "2026-10-18",
+   "Atlético Chanchamayo",
+   "Sport Machete",
+   4,
+   3,
+   "Monumental de Jauja"
+  ],
+  [
+   6,
+   "2026-10-18",
+   "El Combe FC",
+   "Deportivo Sachapuyos",
+   9,
+   1,
+   "Germán Contreras Jara"
+  ],
+  [
+   6,
+   "2026-10-18",
+   "Sport Áncash FC",
+   "FC Sport River",
+   0,
+   0,
+   "Rosas Pampa"
+  ],
+  [
+   6,
+   "2026-10-18",
+   "Miguel Grau",
+   "Por la Santa FC",
+   2,
+   3,
+   "El Olivo"
+  ],
+  [
+   6,
+   "2026-10-18",
+   "Sport Huaja",
+   "Atlético Nacional de Iquitos",
+   1,
+   2,
+   "Eladio Tapullima"
+  ],
+  [
+   6,
+   "2026-10-18",
+   "Juan Pablo II Amazonas",
+   "ADA Cajabamba",
+   0,
+   4,
+   "Kuélap"
+  ],
+  [
+   6,
+   "2026-10-18",
+   "Heraldos Negros",
+   "Domingo Dianderas FC",
+   2,
+   1,
+   "IPD de Huancavelica"
+  ],
+  [
+   6,
+   "2026-10-18",
+   "Unión Deportivo Chulucanas",
+   "Atlético Torino",
+   3,
+   1,
+   "Mariscal Cáceres"
+  ],
+  [
+   6,
+   "2026-10-18",
+   "Deportivo Caysa",
+   "Deportivo Cachorro",
+   2,
+   2,
+   "Miguel García Esteves"
+  ],
+  [
+   6,
+   "2026-10-18",
+   "Cruz de Chalpón",
+   "Deportivo Pacifico",
+   4,
+   1,
+   "Sebastián Vilela P."
+  ],
+  [
+   6,
+   "2026-10-18",
+   "Estrella Roja",
+   "Bella Esperanza",
+   2,
+   3,
+   "Campolo Alcalde ]"
+  ],
+  [
+   6,
+   "2026-10-18",
+   "Arsenal - Lawn Tennis",
+   "Alianza Arenal",
+   3,
+   2,
+   "Municipal de Chorrillos"
+  ],
+  [
+   6,
+   "2026-10-18",
+   "Bad Boys",
+   "Juventud Palmeiras",
+   2,
+   1,
+   "Teobaldo Pinillos O."
+  ]
+ ],
+ "tabela": [
+  [
+   1,
+   "Unión Minas de Pamputa",
+   6,
+   5,
+   1,
+   0,
+   17,
+   6,
+   11,
+   16,
+   64
+  ],
+  [
+   2,
+   "ADA Cajabamba",
+   6,
+   4,
+   2,
+   0,
+   14,
+   6,
+   8,
+   14,
+   90
+  ],
+  [
+   3,
+   "Deportivo Bancos",
+   6,
+   4,
+   2,
+   0,
+   14,
+   7,
+   7,
+   14,
+   54
+  ],
+  [
+   4,
+   "Vinicunca FC",
+   6,
+   4,
+   2,
+   0,
+   19,
+   7,
+   12,
+   14,
+   16
+  ],
+  [
+   5,
+   "Sociedad Tiro N.° 28",
+   6,
+   4,
+   1,
+   1,
+   10,
+   4,
+   6,
+   13,
+   60
+  ],
+  [
+   6,
+   "Leones de Anccaca",
+   6,
+   4,
+   1,
+   1,
+   17,
+   8,
+   9,
+   13,
+   53
+  ],
+  [
+   7,
+   "Bella Esperanza",
+   6,
+   4,
+   1,
+   1,
+   13,
+   4,
+   9,
+   13,
+   43
+  ],
+  [
+   8,
+   "Atlético Nacional de Iquitos",
+   6,
+   4,
+   0,
+   2,
+   11,
+   6,
+   5,
+   12,
+   84
+  ],
+  [
+   9,
+   "Juventud Palmeiras",
+   6,
+   4,
+   0,
+   2,
+   10,
+   9,
+   1,
+   12,
+   57
+  ],
+  [
+   10,
+   "Domingo Dianderas FC",
+   6,
+   4,
+   0,
+   2,
+   10,
+   4,
+   6,
+   12,
+   51
+  ],
+  [
+   11,
+   "ADEVIL FC",
+   6,
+   4,
+   0,
+   2,
+   10,
+   11,
+   -1,
+   12,
+   39
+  ],
+  [
+   12,
+   "Deportivo El Inca",
+   6,
+   3,
+   2,
+   1,
+   14,
+   9,
+   5,
+   11,
+   81
+  ],
+  [
+   13,
+   "Deportivo Cachorro",
+   6,
+   3,
+   2,
+   1,
+   14,
+   11,
+   3,
+   11,
+   78
+  ],
+  [
+   14,
+   "Viargoca FC",
+   6,
+   3,
+   2,
+   1,
+   11,
+   6,
+   5,
+   11,
+   73
+  ],
+  [
+   15,
+   "Virgen de la Natividad",
+   6,
+   3,
+   2,
+   1,
+   10,
+   8,
+   2,
+   11,
+   73
+  ],
+  [
+   16,
+   "C.E. San Agustín",
+   6,
+   3,
+   2,
+   1,
+   12,
+   5,
+   7,
+   11,
+   57
+  ],
+  [
+   17,
+   "Bad Boys",
+   6,
+   3,
+   1,
+   2,
+   10,
+   9,
+   1,
+   10,
+   92
+  ],
+  [
+   18,
+   "Cruz de Chalpón",
+   6,
+   3,
+   1,
+   2,
+   11,
+   9,
+   2,
+   10,
+   89
+  ],
+  [
+   19,
+   "Sport Áncash FC",
+   6,
+   3,
+   1,
+   2,
+   5,
+   6,
+   -1,
+   10,
+   79
+  ],
+  [
+   20,
+   "Sport Machete",
+   6,
+   3,
+   1,
+   2,
+   17,
+   10,
+   7,
+   10,
+   67
+  ],
+  [
+   21,
+   "Atlético EVZA",
+   6,
+   3,
+   1,
+   2,
+   6,
+   3,
+   3,
+   10,
+   62
+  ],
+  [
+   22,
+   "Sport Huaja",
+   6,
+   3,
+   1,
+   2,
+   10,
+   6,
+   4,
+   10,
+   50
+  ],
+  [
+   23,
+   "Atlético Torino",
+   6,
+   3,
+   1,
+   2,
+   13,
+   9,
+   4,
+   10,
+   48
+  ],
+  [
+   24,
+   "Arsenal - Lawn Tennis",
+   6,
+   3,
+   0,
+   3,
+   10,
+   13,
+   -3,
+   9,
+   96
+  ],
+  [
+   25,
+   "CEFUT Juliaca FC",
+   6,
+   2,
+   2,
+   2,
+   9,
+   7,
+   2,
+   8,
+   69
+  ],
+  [
+   26,
+   "El Combe FC",
+   6,
+   2,
+   2,
+   2,
+   16,
+   9,
+   7,
+   8,
+   47
+  ],
+  [
+   27,
+   "Shanao FC",
+   6,
+   2,
+   2,
+   2,
+   7,
+   9,
+   -2,
+   8,
+   39
+  ],
+  [
+   28,
+   "Por la Santa FC",
+   6,
+   2,
+   2,
+   2,
+   10,
+   10,
+   0,
+   8,
+   35
+  ],
+  [
+   29,
+   "Virgen de las Nieves",
+   6,
+   2,
+   1,
+   3,
+   8,
+   6,
+   2,
+   7,
+   83
+  ],
+  [
+   30,
+   "Heraldos Negros",
+   6,
+   2,
+   1,
+   3,
+   7,
+   13,
+   -6,
+   7,
+   79
+  ],
+  [
+   31,
+   "Alianza Arenal",
+   6,
+   2,
+   1,
+   3,
+   11,
+   9,
+   2,
+   7,
+   71
+  ],
+  [
+   32,
+   "FC Defensor Patibamba",
+   6,
+   2,
+   1,
+   3,
+   5,
+   10,
+   -5,
+   7,
+   70
+  ],
+  [
+   33,
+   "FC Sport River",
+   6,
+   2,
+   1,
+   3,
+   10,
+   10,
+   0,
+   7,
+   64
+  ],
+  [
+   34,
+   "Unión Deportivo Chulucanas",
+   6,
+   2,
+   1,
+   3,
+   11,
+   10,
+   1,
+   7,
+   62
+  ],
+  [
+   35,
+   "Vendaval Azul",
+   6,
+   2,
+   1,
+   3,
+   10,
+   15,
+   -5,
+   7,
+   59
+  ],
+  [
+   36,
+   "Deportivo Pacifico",
+   6,
+   2,
+   1,
+   3,
+   12,
+   15,
+   -3,
+   7,
+   41
+  ],
+  [
+   37,
+   "Atlético Chanchamayo",
+   6,
+   1,
+   3,
+   2,
+   8,
+   11,
+   -3,
+   6,
+   65
+  ],
+  [
+   38,
+   "Atlético Huracán",
+   6,
+   1,
+   3,
+   2,
+   7,
+   9,
+   -2,
+   6,
+   42
+  ],
+  [
+   39,
+   "Deportivo Huayruro",
+   6,
+   1,
+   2,
+   3,
+   15,
+   15,
+   0,
+   5,
+   64
+  ],
+  [
+   40,
+   "Deportivo Municipal de Atalaya",
+   6,
+   1,
+   2,
+   3,
+   6,
+   10,
+   -4,
+   5,
+   60
+  ],
+  [
+   41,
+   "Deportivo Caysa",
+   6,
+   1,
+   2,
+   3,
+   12,
+   14,
+   -2,
+   5,
+   48
+  ],
+  [
+   42,
+   "Liberty School College",
+   6,
+   1,
+   2,
+   3,
+   8,
+   9,
+   -1,
+   5,
+   35
+  ],
+  [
+   43,
+   "Academia de Fútbol Pepe",
+   6,
+   1,
+   1,
+   4,
+   3,
+   15,
+   -12,
+   4,
+   52
+  ],
+  [
+   44,
+   "Constructores de Uchiza",
+   6,
+   1,
+   1,
+   4,
+   3,
+   10,
+   -7,
+   4,
+   44
+  ],
+  [
+   45,
+   "UNAP",
+   6,
+   1,
+   0,
+   5,
+   8,
+   13,
+   -5,
+   3,
+   36
+  ],
+  [
+   46,
+   "Juan Pablo II Amazonas",
+   6,
+   0,
+   3,
+   3,
+   8,
+   20,
+   -12,
+   3,
+   16
+  ],
+  [
+   47,
+   "Deportivo Sachapuyos",
+   6,
+   0,
+   3,
+   3,
+   6,
+   21,
+   -15,
+   3,
+   14
+  ],
+  [
+   48,
+   "Miguel Grau",
+   6,
+   0,
+   1,
+   5,
+   6,
+   13,
+   -10,
+   1,
+   8
+  ],
+  [
+   49,
+   "Estrella Roja",
+   6,
+   0,
+   0,
+   6,
+   3,
+   13,
+   -10,
+   0,
+   0
+  ],
+  [
+   50,
+   "La Masía Nace",
+   6,
+   0,
+   0,
+   6,
+   2,
+   27,
+   -25,
+   0,
+   0
+  ]
+ ],
+ "chaves": [
+  [
+   [
+    "2026-10-24",
+    "FC Defensor Patibamba",
+    "Unión Minas de Pamputa",
+    2,
+    2,
+    null,
+    null,
+    "Las Américas , Ayacucho"
+   ],
+   [
+    "2026-11-01",
+    "Unión Minas de Pamputa",
+    "FC Defensor Patibamba",
+    0,
+    0,
+    5,
+    4,
+    "Nueva Fuerabamba , Challhuahuacho"
+   ],
+   [
+    "2026-10-25",
+    "Bad Boys",
+    "C.E. San Agustín",
+    0,
+    1,
+    null,
+    null,
+    "Teobaldo Pinillos Olaechea , Pisco"
+   ],
+   [
+    "2026-10-31",
+    "C.E. San Agustín",
+    "Bad Boys",
+    4,
+    0,
+    null,
+    null,
+    "Monumental de Jauja , Jauja"
+   ],
+   [
+    "2026-10-25",
+    "CEFUT Juliaca FC",
+    "Atlético Nacional de Iquitos",
+    5,
+    0,
+    null,
+    null,
+    "Guillermo Briceño R. , Juliaca"
+   ],
+   [
+    "2026-11-01",
+    "Atlético Nacional de Iquitos",
+    "CEFUT Juliaca FC",
+    4,
+    0,
+    null,
+    null,
+    "Max Augustín , Iquitos"
+   ],
+   [
+    "2026-10-25",
+    "Arsenal - Lawn Tennis",
+    "Juventud Palmeiras",
+    2,
+    2,
+    null,
+    null,
+    "Municipal de Chorrillos , Lima"
+   ],
+   [
+    "2026-11-01",
+    "Juventud Palmeiras",
+    "Arsenal - Lawn Tennis",
+    1,
+    1,
+    3,
+    2,
+    "Facundo Ramírez Aguilar , Callao"
+   ],
+   [
+    "2026-10-25",
+    "Alianza Arenal",
+    "ADA Cajabamba",
+    1,
+    1,
+    null,
+    null,
+    "Municipal de Moro , Moro"
+   ],
+   [
+    "2026-11-01",
+    "ADA Cajabamba",
+    "Alianza Arenal",
+    2,
+    0,
+    null,
+    null,
+    "Germán Contreras Jara , Cajabamba"
+   ],
+   [
+    "2026-10-25",
+    "Cruz de Chalpón",
+    "Virgen de la Natividad",
+    4,
+    0,
+    null,
+    null,
+    "Sebastián Vilela P. , Motupe"
+   ],
+   [
+    "2026-11-01",
+    "Virgen de la Natividad",
+    "Cruz de Chalpón",
+    1,
+    5,
+    null,
+    null,
+    "Jorge Basadre , Tacna"
+   ],
+   [
+    "2026-10-25",
+    "El Combe FC",
+    "Bella Esperanza",
+    2,
+    0,
+    null,
+    null,
+    "Héroes de San Ramón , Cajamarca"
+   ],
+   [
+    "2026-11-01",
+    "Bella Esperanza",
+    "El Combe FC",
+    6,
+    2,
+    null,
+    null,
+    "Municipal de Quilmaná , Quilmaná"
+   ],
+   [
+    "2026-10-25",
+    "Atlético Torino",
+    "Domingo Dianderas FC",
+    1,
+    1,
+    null,
+    null,
+    "Campeonísimo , Talara"
+   ],
+   [
+    "2026-11-01",
+    "Domingo Dianderas FC",
+    "Atlético Torino",
+    3,
+    1,
+    null,
+    null,
+    "Félix Castillo Tardío , Chincha"
+   ],
+   [
+    "2026-10-24",
+    "Heraldos Negros",
+    "Deportivo Bancos",
+    3,
+    0,
+    null,
+    null,
+    "IPD , Huancavelica"
+   ],
+   [
+    "2026-11-01",
+    "Deportivo Bancos",
+    "Heraldos Negros",
+    6,
+    1,
+    null,
+    null,
+    "Aliardo Soria Pérez , Pucallpa"
+   ],
+   [
+    "2026-10-27",
+    "Sport Áncash FC",
+    "Viargoca FC",
+    2,
+    1,
+    null,
+    null,
+    "Rosas Pampa , Huaraz"
+   ],
+   [
+    "2026-11-01",
+    "Viargoca FC",
+    "Sport Áncash FC",
+    2,
+    1,
+    4,
+    1,
+    "Municipal de Atico , Atico"
+   ],
+   [
+    "2026-10-25",
+    "Shanao FC",
+    "Leones de Anccaca",
+    2,
+    0,
+    null,
+    null,
+    "Hildebrando Salazar S. , Lamas"
+   ],
+   [
+    "2026-10-31",
+    "Leones de Anccaca",
+    "Shanao FC",
+    3,
+    0,
+    null,
+    null,
+    "Monumental de la UNA , Puno"
+   ],
+   [
+    "2026-10-25",
+    "Sport Huaja",
+    "ADEVIL FC",
+    5,
+    0,
+    null,
+    null,
+    "Eladio Tapullima , San José de Sisa"
+   ],
+   [
+    "2026-11-01",
+    "ADEVIL FC",
+    "Sport Huaja",
+    2,
+    5,
+    null,
+    null,
+    "IPD , Puerto Maldonado"
+   ],
+   [
+    "2026-10-24",
+    "Virgen de las Nieves",
+    "Vinicunca FC",
+    1,
+    1,
+    null,
+    null,
+    "La Tomilla , Cayma"
+   ],
+   [
+    "2026-10-31",
+    "Vinicunca FC",
+    "Virgen de las Nieves",
+    2,
+    1,
+    null,
+    null,
+    "Túpac Amaru , Sicuani"
+   ],
+   [
+    "2026-10-24",
+    "Sport Machete",
+    "Deportivo Cachorro",
+    5,
+    2,
+    null,
+    null,
+    "IPD , Huancavelica"
+   ],
+   [
+    "2026-11-01",
+    "Deportivo Cachorro",
+    "Sport Machete",
+    2,
+    2,
+    null,
+    null,
+    "Sebastián Vilela P. , Motupe"
+   ],
+   [
+    "2026-10-25",
+    "Por la Santa FC",
+    "Sociedad Tiro N.° 28",
+    0,
+    0,
+    null,
+    null,
+    "Las Américas , San Juan Bautista"
+   ],
+   [
+    "2026-11-01",
+    "Sociedad Tiro N.° 28",
+    "Por la Santa FC",
+    1,
+    1,
+    5,
+    3,
+    "La Amistad , Colquijirca"
+   ],
+   [
+    "2026-10-25",
+    "Atlético EVZA",
+    "Deportivo El Inca",
+    2,
+    3,
+    null,
+    null,
+    "Heraclio Tapia , Huánuco"
+   ],
+   [
+    "2026-11-02",
+    "Deportivo El Inca",
+    "Atlético EVZA",
+    2,
+    1,
+    null,
+    null,
+    "Mansiche , Trujillo"
+   ]
+  ],
+  [
+   [
+    "2026-11-08",
+    "Cruz de Chalpón",
+    "ADA Cajabamba",
+    0,
+    0,
+    null,
+    null,
+    "Sebastián Vilela P. , Motupe"
+   ],
+   [
+    "2026-11-15",
+    "ADA Cajabamba",
+    "Cruz de Chalpón",
+    4,
+    1,
+    null,
+    null,
+    "Germán Contreras Jara , Cajabamba"
+   ],
+   [
+    "2026-11-08",
+    "Sport Huaja",
+    "Leones de Anccaca",
+    2,
+    0,
+    null,
+    null,
+    "Eladio Tapullima , San José de Sisa"
+   ],
+   [
+    "2026-11-15",
+    "Leones de Anccaca",
+    "Sport Huaja",
+    4,
+    1,
+    null,
+    null,
+    "Monumental de la UNA , Puno"
+   ],
+   [
+    "2026-11-08",
+    "C.E. San Agustín",
+    "Unión Minas de Pamputa",
+    1,
+    1,
+    null,
+    null,
+    "Monumental de Jauja , Jauja"
+   ],
+   [
+    "2026-11-15",
+    "Unión Minas de Pamputa",
+    "C.E. San Agustín",
+    3,
+    0,
+    null,
+    null,
+    "Nueva Fuerabamba , Challhuahuacho"
+   ],
+   [
+    "2026-11-08",
+    "Viargoca FC",
+    "Deportivo Bancos",
+    4,
+    1,
+    null,
+    null,
+    "Municipal de Atico , Atico"
+   ],
+   [
+    "2026-11-14",
+    "Deportivo Bancos",
+    "Viargoca FC",
+    2,
+    0,
+    null,
+    null,
+    "Aliardo Soria Pérez , Pucallpa"
+   ],
+   [
+    "2026-11-08",
+    "Sport Machete",
+    "Vinicunca FC",
+    6,
+    1,
+    null,
+    null,
+    "IPD , Huancavelica"
+   ],
+   [
+    "2026-11-14",
+    "Vinicunca FC",
+    "Sport Machete",
+    0,
+    2,
+    null,
+    null,
+    "Túpac Amaru , Sicuani"
+   ],
+   [
+    "2026-11-08",
+    "Deportivo El Inca",
+    "Sociedad Tiro N.° 28",
+    1,
+    3,
+    null,
+    null,
+    "Mansiche , Trujillo"
+   ],
+   [
+    "2026-11-15",
+    "Sociedad Tiro N.° 28",
+    "Deportivo El Inca",
+    1,
+    0,
+    null,
+    null,
+    "Daniel Alcides Carrión , Cerro de Pasco"
+   ],
+   [
+    "2026-11-08",
+    "Juventud Palmeiras",
+    "Atlético Nacional de Iquitos",
+    2,
+    2,
+    null,
+    null,
+    "Facundo Ramírez Aguilar , Callao"
+   ],
+   [
+    "2026-11-15",
+    "Atlético Nacional de Iquitos",
+    "Juventud Palmeiras",
+    2,
+    1,
+    null,
+    null,
+    "Max Augustín , Iquitos"
+   ],
+   [
+    "2026-11-08",
+    "Domingo Dianderas FC",
+    "Bella Esperanza",
+    1,
+    1,
+    null,
+    null,
+    "Félix Castillo Tardío , Chincha"
+   ],
+   [
+    "2026-11-15",
+    "Bella Esperanza",
+    "Domingo Dianderas FC",
+    2,
+    0,
+    null,
+    null,
+    "Municipal de Quilmaná , Quilmaná"
+   ]
+  ],
+  [
+   [
+    "2026-11-20",
+    "Unión Minas de Pamputa",
+    "Atlético Nacional de Iquitos",
+    2,
+    0,
+    null,
+    null,
+    "Hugo Sotil , Lima"
+   ],
+   [
+    "2026-11-20",
+    "ADA Cajabamba",
+    "Bella Esperanza",
+    0,
+    0,
+    4,
+    3,
+    "Hugo Sotil , Lima"
+   ],
+   [
+    "2026-11-22",
+    "Leones de Anccaca",
+    "Viargoca FC",
+    0,
+    2,
+    null,
+    null,
+    "Hugo Sotil , Lima"
+   ],
+   [
+    "2026-11-22",
+    "Sociedad Tiro N.° 28",
+    "Sport Machete",
+    2,
+    1,
+    null,
+    null,
+    "Hugo Sotil , Lima"
+   ]
+  ],
+  [
+   [
+    "2026-11-25",
+    "Unión Minas de Pamputa",
+    "ADA Cajabamba",
+    1,
+    1,
+    7,
+    8,
+    "Hugo Sotil , Lima"
+   ],
+   [
+    "2026-11-25",
+    "Viargoca FC",
+    "Sociedad Tiro N.° 28",
+    2,
+    1,
+    null,
+    null,
+    "Hugo Sotil , Lima"
+   ]
+  ],
+  [
+   [
+    "2026-11-29",
+    "ADA Cajabamba",
+    "Viargoca FC",
+    null,
+    null,
+    null,
+    null,
+    "Hugo Sotil , Lima"
+   ]
+  ]
+ ],
+ "fontes": {
+  "regulamento": "https://fpf.org.pe/wp-content/uploads/2026/06/REGLAMENTO-COPA-PERU-2026.pdf",
+  "calendario": "https://www.futbolperuano.com/copa-peru/noticias/el-fixture-oficial-de-la-etapa-nacional-de-la-copa-peru-2026-596524",
+  "resultados": "https://www.futbolperuano.com/copa-peru/resultados",
+  "transcricao": "https://es.wikipedia.org/wiki/Copa_Per%C3%BA_2026",
+  "final": "https://www.atv.pe/noticia/copa-peru-ada-cajabamba-y-viargoca-fc-jugaran-la-final/",
+  "resolucao_034": "https://www.futbolperuano.com/copa-peru/noticias/se-confirmo-el-ultimo-clasificado-a-octavos-de-final-de-la-copa-peru-2026-610371",
+  "tacna": "https://www.segundaperu.org/2026/09/50-equipos-50-historias-vendaval-azul.html"
+ },
+ "desclassificado": "CEFUT Juliaca FC"
+}

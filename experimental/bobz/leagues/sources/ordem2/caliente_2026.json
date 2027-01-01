@@ -1,0 +1,1019 @@
+{
+  "grupos": {
+    "A": {
+      "tabela": [
+        [
+          "Alianza Atlético",
+          9,
+          3,
+          3,
+          0,
+          0,
+          5,
+          1,
+          4
+        ],
+        [
+          "Carlos A. Mannucci",
+          6,
+          3,
+          2,
+          0,
+          1,
+          6,
+          4,
+          2
+        ],
+        [
+          "César Vallejo",
+          1,
+          3,
+          0,
+          1,
+          2,
+          2,
+          5,
+          -3
+        ],
+        [
+          "Alianza Lima",
+          1,
+          3,
+          0,
+          1,
+          2,
+          2,
+          5,
+          -3
+        ]
+      ],
+      "jogos": [
+        [
+          1,
+          "2026-06-13",
+          "Carlos A. Mannucci",
+          "Alianza Atlético",
+          0,
+          1,
+          "Mansiche"
+        ],
+        [
+          1,
+          "2026-06-14",
+          "César Vallejo",
+          "Alianza Lima",
+          0,
+          0,
+          "César Acuña Peralta"
+        ],
+        [
+          2,
+          "2026-06-19",
+          "Alianza Atlético",
+          "César Vallejo",
+          2,
+          0,
+          "Campeones del 36"
+        ],
+        [
+          2,
+          "2026-06-20",
+          "Carlos A. Mannucci",
+          "Alianza Lima",
+          3,
+          1,
+          "Mansiche"
+        ],
+        [
+          3,
+          "2026-06-28",
+          "César Vallejo",
+          "Carlos A. Mannucci",
+          2,
+          3,
+          "César Acuña Peralta"
+        ],
+        [
+          3,
+          "2026-06-28",
+          "Alianza Lima",
+          "Alianza Atlético",
+          1,
+          2,
+          "Hugo Sotil"
+        ]
+      ]
+    },
+    "B": {
+      "tabela": [
+        [
+          "ADA Jaén",
+          4,
+          2,
+          1,
+          1,
+          0,
+          2,
+          0,
+          2
+        ],
+        [
+          "Juan Pablo II College",
+          2,
+          2,
+          0,
+          2,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          "Comerciantes Unidos",
+          1,
+          2,
+          0,
+          1,
+          1,
+          0,
+          2,
+          -2
+        ]
+      ],
+      "jogos": [
+        [
+          1,
+          "2026-06-11",
+          "ADA Jaén",
+          "Comerciantes Unidos",
+          2,
+          0,
+          "Víctor Montoya Segura"
+        ],
+        [
+          2,
+          "2026-06-20",
+          "Juan Pablo II College",
+          "ADA Jaén",
+          0,
+          0,
+          "C. D. Juan Pablo II"
+        ],
+        [
+          3,
+          "2026-06-27",
+          "Comerciantes Unidos",
+          "Juan Pablo II College",
+          0,
+          0,
+          "Juan Maldonado Gamarra"
+        ]
+      ]
+    },
+    "C": {
+      "tabela": [
+        [
+          "UTC",
+          4,
+          2,
+          1,
+          1,
+          0,
+          5,
+          3,
+          2
+        ],
+        [
+          "Deportivo Llacuabamba",
+          2,
+          2,
+          0,
+          2,
+          0,
+          3,
+          3,
+          0
+        ],
+        [
+          "FC Cajamarca",
+          1,
+          2,
+          0,
+          1,
+          1,
+          2,
+          4,
+          -2
+        ]
+      ],
+      "jogos": [
+        [
+          1,
+          "2026-06-15",
+          "Deportivo Llacuabamba",
+          "UTC",
+          2,
+          2,
+          "Municipal de Huamachuco"
+        ],
+        [
+          2,
+          "2026-06-20",
+          "FC Cajamarca",
+          "Deportivo Llacuabamba",
+          1,
+          1,
+          "Héroes de San Ramón"
+        ],
+        [
+          3,
+          "2026-06-26",
+          "UTC",
+          "FC Cajamarca",
+          3,
+          1,
+          "Héroes de San Ramón"
+        ]
+      ]
+    },
+    "D": {
+      "tabela": [
+        [
+          "Atlético Grau",
+          4,
+          2,
+          1,
+          1,
+          0,
+          4,
+          3,
+          1
+        ],
+        [
+          "Pirata FC",
+          3,
+          2,
+          1,
+          0,
+          1,
+          4,
+          3,
+          1
+        ],
+        [
+          "Universitario",
+          1,
+          2,
+          0,
+          1,
+          1,
+          1,
+          3,
+          -2
+        ]
+      ],
+      "jogos": [
+        [
+          1,
+          "2026-06-12",
+          "Pirata FC",
+          "Universitario",
+          2,
+          0,
+          "Mansiche"
+        ],
+        [
+          2,
+          "2026-06-22",
+          "Atlético Grau",
+          "Pirata FC",
+          3,
+          2,
+          "Ambrosio Maco A."
+        ],
+        [
+          3,
+          "2026-06-26",
+          "Universitario",
+          "Atlético Grau",
+          1,
+          1,
+          "Monumental U"
+        ]
+      ]
+    },
+    "E": {
+      "tabela": [
+        [
+          "Sport Huancayo",
+          7,
+          3,
+          2,
+          1,
+          0,
+          4,
+          2,
+          2
+        ],
+        [
+          "ADT",
+          4,
+          3,
+          1,
+          1,
+          1,
+          3,
+          2,
+          1
+        ],
+        [
+          "Alianza Universidad",
+          4,
+          3,
+          1,
+          1,
+          1,
+          5,
+          5,
+          0
+        ],
+        [
+          "Unión Minas",
+          1,
+          3,
+          0,
+          1,
+          2,
+          2,
+          5,
+          -3
+        ]
+      ],
+      "jogos": [
+        [
+          1,
+          "2026-06-12",
+          "Unión Minas",
+          "ADT",
+          0,
+          0,
+          "Huancayo"
+        ],
+        [
+          1,
+          "2026-06-14",
+          "Alianza Universidad",
+          "Sport Huancayo",
+          1,
+          1,
+          "Heraclio Tapia"
+        ],
+        [
+          2,
+          "2026-06-19",
+          "ADT",
+          "Alianza Universidad",
+          3,
+          1,
+          "Unión Tarma"
+        ],
+        [
+          2,
+          "2026-06-21",
+          "Unión Minas",
+          "Sport Huancayo",
+          1,
+          2,
+          "Huancayo"
+        ],
+        [
+          3,
+          "2026-06-26",
+          "Alianza Universidad",
+          "Unión Minas",
+          3,
+          1,
+          "Heraclio Tapia"
+        ],
+        [
+          3,
+          "2026-06-26",
+          "Sport Huancayo",
+          "ADT",
+          1,
+          0,
+          "Huancayo"
+        ]
+      ]
+    },
+    "F": {
+      "tabela": [
+        [
+          "Cienciano",
+          9,
+          3,
+          3,
+          0,
+          0,
+          6,
+          2,
+          4
+        ],
+        [
+          "Deportivo Garcilaso",
+          4,
+          3,
+          1,
+          1,
+          1,
+          5,
+          3,
+          2
+        ],
+        [
+          "Deportivo Binacional",
+          3,
+          3,
+          1,
+          0,
+          2,
+          5,
+          9,
+          -4
+        ],
+        [
+          "Cusco FC",
+          1,
+          3,
+          0,
+          1,
+          2,
+          4,
+          6,
+          -2
+        ]
+      ],
+      "jogos": [
+        [
+          1,
+          "2026-06-13",
+          "Deportivo Binacional",
+          "Cienciano",
+          0,
+          2,
+          "Guillermo Briceño Rosamedina"
+        ],
+        [
+          1,
+          "2026-06-14",
+          "Deportivo Garcilaso",
+          "Cusco FC",
+          0,
+          0,
+          "Inca Garcilaso de la Vega"
+        ],
+        [
+          2,
+          "2026-06-21",
+          "Cienciano",
+          "Deportivo Garcilaso",
+          2,
+          1,
+          "Inca Garcilaso de la Vega"
+        ],
+        [
+          2,
+          "2026-06-22",
+          "Deportivo Binacional",
+          "Cusco FC",
+          4,
+          3,
+          "Guillermo Briceño Rosamedina"
+        ],
+        [
+          3,
+          "2026-06-28",
+          "Cusco FC",
+          "Cienciano",
+          1,
+          2,
+          "Inca Garcilaso de la Vega"
+        ],
+        [
+          3,
+          "2026-06-29",
+          "Deportivo Garcilaso",
+          "Deportivo Binacional",
+          4,
+          1,
+          "Inca Garcilaso de la Vega"
+        ]
+      ]
+    },
+    "G": {
+      "tabela": [
+        [
+          "Los Chankas",
+          6,
+          2,
+          2,
+          0,
+          0,
+          4,
+          0,
+          4
+        ],
+        [
+          "Santos FC",
+          3,
+          2,
+          1,
+          0,
+          1,
+          2,
+          4,
+          -2
+        ],
+        [
+          "Ayacucho FC",
+          0,
+          2,
+          0,
+          0,
+          2,
+          1,
+          3,
+          -2
+        ]
+      ],
+      "jogos": [
+        [
+          1,
+          "2026-06-14",
+          "Ayacucho FC",
+          "Los Chankas",
+          0,
+          1,
+          "Las Américas"
+        ],
+        [
+          2,
+          "2026-06-21",
+          "Santos FC",
+          "Ayacucho FC",
+          2,
+          1,
+          "Pedro Huamán Román"
+        ],
+        [
+          3,
+          "2026-06-28",
+          "Los Chankas",
+          "Santos FC",
+          3,
+          0,
+          "Los Chankas"
+        ]
+      ]
+    },
+    "H": {
+      "tabela": [
+        [
+          "CD Moquegua",
+          4,
+          2,
+          1,
+          1,
+          0,
+          3,
+          2,
+          1
+        ],
+        [
+          "Bentín Tacna Heroica",
+          3,
+          2,
+          1,
+          0,
+          1,
+          5,
+          5,
+          0
+        ],
+        [
+          "Melgar",
+          1,
+          2,
+          0,
+          1,
+          1,
+          2,
+          3,
+          -1
+        ]
+      ],
+      "jogos": [
+        [
+          1,
+          "2026-06-12",
+          "Bentín Tacna Heroica",
+          "Melgar",
+          3,
+          2,
+          "Jorge Basadre"
+        ],
+        [
+          2,
+          "2026-06-21",
+          "CD Moquegua",
+          "Bentín Tacna Heroica",
+          3,
+          2,
+          "25 de Noviembre"
+        ],
+        [
+          3,
+          "2026-06-29",
+          "Melgar",
+          "CD Moquegua",
+          0,
+          0,
+          "Melgar [ nota. 2 ]"
+        ]
+      ]
+    },
+    "I": {
+      "tabela": [
+        [
+          "Sport Boys",
+          4,
+          2,
+          1,
+          1,
+          0,
+          5,
+          2,
+          3
+        ],
+        [
+          "Academia Cantolao",
+          3,
+          2,
+          1,
+          0,
+          1,
+          4,
+          6,
+          -2
+        ],
+        [
+          "Universidad San Martín",
+          1,
+          2,
+          0,
+          1,
+          1,
+          5,
+          6,
+          -1
+        ]
+      ],
+      "jogos": [
+        [
+          1,
+          "2026-06-13",
+          "Universidad San Martín",
+          "Sport Boys",
+          2,
+          2,
+          "Hugo Sotil"
+        ],
+        [
+          2,
+          "2026-06-20",
+          "Academia Cantolao",
+          "Universidad San Martín",
+          4,
+          3,
+          "Hugo Sotil"
+        ],
+        [
+          3,
+          "2026-06-27",
+          "Sport Boys",
+          "Academia Cantolao",
+          3,
+          0,
+          "Miguel Grau"
+        ]
+      ]
+    },
+    "J": {
+      "tabela": [
+        [
+          "Sporting Cristal",
+          7,
+          3,
+          2,
+          1,
+          0,
+          5,
+          2,
+          3
+        ],
+        [
+          "Comerciantes FC",
+          5,
+          3,
+          1,
+          2,
+          0,
+          2,
+          1,
+          1
+        ],
+        [
+          "Unión Comercio",
+          3,
+          3,
+          1,
+          0,
+          2,
+          3,
+          4,
+          -1
+        ],
+        [
+          "Estudiantil CNI",
+          1,
+          3,
+          0,
+          1,
+          2,
+          2,
+          5,
+          -3
+        ]
+      ],
+      "jogos": [
+        [
+          1,
+          "2026-06-13",
+          "Comerciantes FC",
+          "Sporting Cristal",
+          1,
+          1,
+          "Villa Emprendedora CFC"
+        ],
+        [
+          1,
+          "2026-06-15",
+          "Estudiantil CNI",
+          "Unión Comercio",
+          1,
+          3,
+          "La Gran Saposoa"
+        ],
+        [
+          2,
+          "2026-06-20",
+          "Unión Comercio",
+          "Comerciantes FC",
+          0,
+          1,
+          "Carlos Vidaurre García"
+        ],
+        [
+          2,
+          "2026-06-21",
+          "Estudiantil CNI",
+          "Sporting Cristal",
+          1,
+          2,
+          "Carlos Vidaurre García"
+        ],
+        [
+          3,
+          "2026-06-27",
+          "Comerciantes FC",
+          "Estudiantil CNI",
+          0,
+          0,
+          "Villa Emprendedora CFC"
+        ],
+        [
+          3,
+          "2026-06-27",
+          "Sporting Cristal",
+          "Unión Comercio",
+          2,
+          0,
+          "Alberto Gallardo"
+        ]
+      ]
+    }
+  },
+  "chaves": {
+    "oitavas": [
+      [
+        "2026-07-09",
+        "Atlético Grau",
+        "Carlos A. Mannucci",
+        1,
+        1,
+        8,
+        7,
+        "Ambrosio Maco Arroyo , La Matanza",
+        false
+      ],
+      [
+        "2026-07-10",
+        "Cienciano",
+        "ADT",
+        2,
+        3,
+        null,
+        null,
+        "Inca Garcilaso de la Vega , Cusco",
+        false
+      ],
+      [
+        "2026-07-10",
+        "Alianza Atlético",
+        "Pirata FC",
+        3,
+        2,
+        null,
+        null,
+        "Campeones del 36 , Sullana",
+        false
+      ],
+      [
+        "2026-07-10",
+        "Sport Boys",
+        "Comerciantes FC",
+        1,
+        0,
+        null,
+        null,
+        "Miguel Grau , Callao",
+        false
+      ],
+      [
+        "2026-07-11",
+        "Sport Huancayo",
+        "Los Chankas",
+        3,
+        1,
+        null,
+        null,
+        "IPD Huancayo , Huancayo",
+        false
+      ],
+      [
+        "2026-07-11",
+        "Sporting Cristal",
+        "Bentín Tacna Heroica",
+        1,
+        1,
+        5,
+        4,
+        "Alberto Gallardo , Lima",
+        false
+      ],
+      [
+        "2026-07-12",
+        "CD Moquegua",
+        "Deportivo Garcilaso",
+        0,
+        0,
+        4,
+        2,
+        "25 de Noviembre , Moquegua",
+        false
+      ],
+      [
+        "2026-07-12",
+        "UTC",
+        "ADA Jaén",
+        4,
+        1,
+        null,
+        null,
+        "Héroes de San Ramón , Cajamarca",
+        false
+      ]
+    ],
+    "quartas": [
+      [
+        "2026-08-25",
+        "Alianza Atlético",
+        "UTC",
+        1,
+        1,
+        5,
+        4,
+        "Campeones del 36 , Sullana",
+        false
+      ],
+      [
+        "2026-08-26",
+        "Sporting Cristal",
+        "Sport Huancayo",
+        4,
+        1,
+        null,
+        null,
+        "Alberto Gallardo , Lima",
+        false
+      ],
+      [
+        "2026-08-26",
+        "Atlético Grau",
+        "Sport Boys",
+        2,
+        2,
+        3,
+        4,
+        "Ambrosio Maco Arroyo , La Matanza",
+        false
+      ],
+      [
+        "2026-08-27",
+        "ADT",
+        "CD Moquegua",
+        2,
+        0,
+        null,
+        null,
+        "Unión Tarma , Tarma",
+        false
+      ]
+    ],
+    "semis": [
+      [
+        "2026-09-27",
+        "Sport Boys",
+        "Alianza Atlético",
+        2,
+        5,
+        null,
+        null,
+        "Miguel Grau , Callao",
+        false
+      ],
+      [
+        "2026-10-06",
+        "Alianza Atlético",
+        "Sport Boys",
+        3,
+        0,
+        null,
+        null,
+        "Campeones del 36 , Sullana",
+        false
+      ],
+      [
+        "2026-09-27",
+        "ADT",
+        "Sporting Cristal",
+        0,
+        1,
+        null,
+        null,
+        "Unión Tarma , Tarma",
+        false
+      ],
+      [
+        "2026-10-01",
+        "Sporting Cristal",
+        "ADT",
+        5,
+        0,
+        null,
+        null,
+        "Alberto Gallardo , Lima",
+        false
+      ]
+    ],
+    "final": [
+      [
+        "2026-11-15",
+        "Alianza Atlético",
+        "Sporting Cristal",
+        0,
+        2,
+        null,
+        null,
+        "Estadio Mansiche , Trujillo",
+        true
+      ]
+    ]
+  },
+  "fontes": {
+    "regulamento": "https://fpf.org.pe/wp-content/uploads/2026/06/Reglamento-Copa-Caliente-de-la-Liga-2026-1.pdf",
+    "resultados_lfpp": "https://lfpp.pe/copa-caliente-de-la-liga/",
+    "transcricao": "https://es.wikipedia.org/wiki/Copa_de_la_Liga_2026_(Per%C3%BA%29)",
+    "plano_2027": "https://fpf.org.pe/wp-content/uploads/2026/10/Plan-de-Fortalecimiento-de-Competiciones-y-Desarrollo-del-Talento-2027-2030-1.pdf"
+  }
+}

@@ -1,0 +1,23 @@
+--- a/fl26join.c
++++ b/fl26join.c
+@@ -2176,6 +2176,20 @@
+         }
+       }
+     }
++    if(p->up==228 && p->low==346 && p->n==1) {
++      HMODULE layer=GetModuleHandleA("fl26brasil.dll");
++      ec_table_fn read=layer?(ec_table_fn)(void*)GetProcAddress(layer,"fl26_swiss_ven_table"):NULL;
++      if(read){
++        int year=calendar_closing_year(game_date())-1;
++        rb=read(p->low,year,tb,pb,CAL_MAXCLUBS);
++        if(rb==-2){g_cpair_done[i]=1;continue;}  /* Article 27: administrative designation pending. */
++        if(rb>=0) {
++          ra=read(p->up,year,ta,pa,CAL_MAXCLUBS);
++          if(ra<=0 || rb==0)continue;
++          eligible=NULL;
++        }
++      }
++    }
+     if(p->up==345 && p->low==17408) {
+       HMODULE layer=GetModuleHandleA("fl26brasil.dll");
+       ec_table_fn read=layer?(ec_table_fn)(void*)GetProcAddress(layer,"fl26_swiss_auf_table"):NULL;

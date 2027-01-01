@@ -1,0 +1,484 @@
+{
+  "ano": 2026,
+  "departamento": "La Libertad",
+  "liga": "Pacasmayo",
+  "clubes": [
+    [
+      "SDJ",
+      "Siete de Junio",
+      "San Pedro de Lloc",
+      1
+    ],
+    [
+      "SDM",
+      "Sport Dell Men",
+      "San Pedro de Lloc",
+      2
+    ],
+    [
+      "ADEJ",
+      "ADEJ",
+      "Jequetepeque",
+      1
+    ],
+    [
+      "UBL",
+      "Unión Barrio Lata",
+      "Jequetepeque",
+      2
+    ],
+    [
+      "DJ",
+      "Defensor Juventus",
+      "San José",
+      1
+    ],
+    [
+      "DV",
+      "Defensor Verdún",
+      "San José",
+      2
+    ],
+    [
+      "SB",
+      "Simón Bolívar",
+      "Guadalupe",
+      1
+    ],
+    [
+      "PAL",
+      "Palmeiras FC",
+      "Guadalupe",
+      2
+    ],
+    [
+      "FCI",
+      "FC Independiente",
+      "Pacasmayo",
+      1
+    ],
+    [
+      "LP",
+      "Los Porteños",
+      "Pacasmayo",
+      2
+    ]
+  ],
+  "campos_jogos": [
+    "data",
+    "local",
+    "visitante",
+    "gols_local",
+    "gols_visitante"
+  ],
+  "fase_inicial": [
+    {
+      "rodada": 1,
+      "data_nominal": "2026-04-26",
+      "jogos": [
+        [
+          null,
+          "SDJ",
+          "LP",
+          2,
+          0
+        ],
+        [
+          null,
+          "ADEJ",
+          "PAL",
+          1,
+          0
+        ],
+        [
+          null,
+          "DJ",
+          "UBL",
+          1,
+          0
+        ],
+        [
+          null,
+          "SB",
+          "DV",
+          0,
+          3
+        ],
+        [
+          null,
+          "FCI",
+          "SDM",
+          5,
+          0
+        ]
+      ]
+    },
+    {
+      "rodada": 2,
+      "jogos": [
+        [
+          "2026-05-02",
+          "LP",
+          "SB",
+          4,
+          1
+        ],
+        [
+          "2026-05-03",
+          "SDM",
+          "ADEJ",
+          1,
+          3
+        ],
+        [
+          "2026-05-03",
+          "DV",
+          "FCI",
+          1,
+          0
+        ],
+        [
+          "2026-05-03",
+          "PAL",
+          "DJ",
+          1,
+          1
+        ],
+        [
+          "2026-05-03",
+          "UBL",
+          "SDJ",
+          1,
+          0
+        ]
+      ]
+    },
+    {
+      "rodada": 3,
+      "jogos": [
+        [
+          "2026-05-09",
+          "ADEJ",
+          "LP",
+          0,
+          0
+        ],
+        [
+          "2026-05-09",
+          "SB",
+          "UBL",
+          3,
+          0
+        ],
+        [
+          "2026-05-09",
+          "SDJ",
+          "DV",
+          0,
+          0
+        ],
+        [
+          "2026-05-10",
+          "DJ",
+          "SDM",
+          0,
+          0
+        ],
+        [
+          "2026-05-10",
+          "FCI",
+          "PAL",
+          3,
+          4
+        ]
+      ]
+    },
+    {
+      "rodada": 4,
+      "jogos": [
+        [
+          "2026-05-17",
+          "UBL",
+          "FCI",
+          0,
+          2
+        ],
+        [
+          "2026-05-17",
+          "PAL",
+          "SDJ",
+          3,
+          1
+        ],
+        [
+          "2026-05-17",
+          "SDM",
+          "SB",
+          1,
+          0
+        ],
+        [
+          "2026-05-17",
+          "DV",
+          "ADEJ",
+          1,
+          1
+        ],
+        [
+          "2026-05-17",
+          "LP",
+          "DJ",
+          0,
+          0
+        ]
+      ]
+    }
+  ],
+  "tabela_final_colunas": [
+    "clube",
+    "jogos",
+    "pontos",
+    "gols_pro",
+    "gols_contra"
+  ],
+  "tabela_final": [
+    [
+      "DV",
+      4,
+      8,
+      5,
+      1
+    ],
+    [
+      "ADEJ",
+      4,
+      8,
+      5,
+      2
+    ],
+    [
+      "PAL",
+      4,
+      7,
+      8,
+      6
+    ],
+    [
+      "FCI",
+      4,
+      6,
+      10,
+      5
+    ],
+    [
+      "DJ",
+      4,
+      6,
+      2,
+      1
+    ],
+    [
+      "LP",
+      4,
+      5,
+      4,
+      3
+    ],
+    [
+      "SDJ",
+      4,
+      4,
+      3,
+      4
+    ],
+    [
+      "SDM",
+      4,
+      4,
+      2,
+      8
+    ],
+    [
+      "SB",
+      4,
+      3,
+      4,
+      8
+    ],
+    [
+      "UBL",
+      4,
+      3,
+      1,
+      6
+    ]
+  ],
+  "quartas": [
+    {
+      "posicoes": [
+        1,
+        8
+      ],
+      "clubes": [
+        "DV",
+        "SDM"
+      ],
+      "jogos": [],
+      "avanca": "SDM",
+      "ato": "Avanço administrativo por retirada/sanção noticiada de Defensor Verdún. A decisão formal não foi localizada."
+    },
+    {
+      "posicoes": [
+        2,
+        7
+      ],
+      "clubes": [
+        "ADEJ",
+        "SDJ"
+      ],
+      "jogos": [
+        [
+          "2026-05-24",
+          "SDJ",
+          "ADEJ",
+          0,
+          2
+        ],
+        [
+          "2026-05-27",
+          "ADEJ",
+          "SDJ",
+          2,
+          1
+        ]
+      ],
+      "avanca": "ADEJ"
+    },
+    {
+      "posicoes": [
+        3,
+        6
+      ],
+      "clubes": [
+        "PAL",
+        "LP"
+      ],
+      "jogos": [
+        [
+          "2026-05-24",
+          "LP",
+          "PAL",
+          0,
+          1
+        ],
+        [
+          "2026-05-27",
+          "PAL",
+          "LP",
+          3,
+          0
+        ]
+      ],
+      "avanca": "PAL"
+    },
+    {
+      "posicoes": [
+        4,
+        5
+      ],
+      "clubes": [
+        "FCI",
+        "DJ"
+      ],
+      "jogos": [
+        [
+          "2026-05-24",
+          "DJ",
+          "FCI",
+          0,
+          2
+        ],
+        [
+          "2026-05-27",
+          "FCI",
+          "DJ",
+          1,
+          0
+        ]
+      ],
+      "avanca": "FCI"
+    }
+  ],
+  "finais": [
+    {
+      "jogos": [
+        [
+          "2026-05-31",
+          "PAL",
+          "SDM",
+          1,
+          0
+        ],
+        [
+          "2026-06-03",
+          "SDM",
+          "PAL",
+          0,
+          2
+        ]
+      ],
+      "avanca": "PAL"
+    },
+    {
+      "jogos": [
+        [
+          "2026-05-31",
+          "FCI",
+          "ADEJ",
+          0,
+          0
+        ],
+        [
+          "2026-06-03",
+          "ADEJ",
+          "FCI",
+          3,
+          1
+        ]
+      ],
+      "avanca": "ADEJ"
+    }
+  ],
+  "departamental": [
+    {
+      "vaga": "Pacasmayo 1",
+      "clube": "PAL",
+      "grupo": "A",
+      "pontos_na_serie_final": 6
+    },
+    {
+      "vaga": "Pacasmayo 2",
+      "clube": "ADEJ",
+      "grupo": "A",
+      "pontos_na_serie_final": 4
+    }
+  ],
+  "fontes": {
+    "programacao": "https://www.futboltrujillano.com/copa-peru-2026-este-es-el-fixture-de-la-etapa-provincial-de-pacasmayo-equipos/",
+    "rodada1": "https://www.futboltrujillano.com/copa-peru-provincial-de-pacasmayo-2026-resultados-en-vivo-de-la-primera-fecha/",
+    "rodada2": "https://www.futboltrujillano.com/provincial-copa-peru-de-pacasmayo-2026-resultados-en-vivo-de-la-fecha-2-noticias/",
+    "rodada3": "https://www.futboltrujillano.com/copa-peru-provincial-de-pacasmayo-2026-resultados-en-vivo-de-la-tercera-fecha-y-tabla-de-posiciones/",
+    "programacao3": "https://www.futboltrujillano.com/provincial-copa-peru-de-pacasmayo-2026-programacion-de-los-partidos-de-la-tercera-fecha-noticias/",
+    "rodada4": "https://www.futboltrujillano.com/provincial-de-pacasmayo-2026-resultados-en-vivo-ultima-fecha-de-la-fase-de-grupos/",
+    "tabela": "https://docs.google.com/spreadsheets/d/e/2PACX-1vSVqJgvjFUFeOeh7PXs9HH7R1abD-6JtCKIdGXQVK4MbfOZ4du5jhgVkg4vY8CQxTEUIH3lZITcLe8R/pub?output=csv",
+    "quartas_ida": "https://www.futboltrujillano.com/provincial-de-pacasmayo-2026-resultados-en-vivo-de-los-cuartos-de-final-ida-copa-peru/",
+    "quartas_volta": "https://www.futboltrujillano.com/provincial-de-pacasmayo-2026-resultados-en-vivo-de-los-partidos-de-vuelta-de-los-cuartos-de-final/",
+    "quartas_volta_csv": "https://docs.google.com/spreadsheets/d/e/2PACX-1vRUysgzJTPifjzeAzEBOcmoVuqjJ0fi7VNe0XbG85pkAm2udmd_C30eAT3lMqTC2ZhaRzViOOyzyFk7/pub?output=csv",
+    "finais_ida": "https://www.futboltrujillano.com/provincial-de-pacasmayo-2026-resultados-en-vivo-de-las-finales-de-llaves-y-clasificados-a-la-departamental/",
+    "finais_volta": "https://www.futboltrujillano.com/provincial-de-pacasmayo-2026-palmeiras-es-el-campeon-tras-las-finales-de-vuelta/",
+    "departamental": "https://www.futboltrujillano.com/peru-futbol-peruano-copa-peru-estos-son-los-grupos-de-la-fase-departamenal-en-la-libertad-y-el-fixture-completo-noticias/",
+    "classificacao_e_sancao": "https://undiario.pe/2026/05/22/copa-peru-etapa-provincial-pacasmayo-entra-a-encuentros-definitorios",
+    "sem_apelacao": "https://www.futboltrujillano.com/provincial-de-pacasmayo-2026-programacion-de-los-partidos-de-ida-de-los-cuartos-de-final-copa-peru/",
+    "r1_tabela": "https://docs.google.com/spreadsheets/d/e/2PACX-1vQ814hLhf5Lxx5hQs04BAmJlUasHeUEo5JnoBkvUX8Tc8FRbtvim8VrEqGm3r7TikVYxBSpYMAKTd4g/pub?output=csv"
+  }
+}

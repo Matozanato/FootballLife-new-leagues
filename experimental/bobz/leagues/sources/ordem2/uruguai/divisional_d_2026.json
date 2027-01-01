@@ -1,0 +1,3746 @@
+{
+  "edicao": 2026,
+  "regulamento": "https://www.auf.org.uy/temporada-2026-de-la-divisional-d-auf/",
+  "quartas_oficiais": "https://www.auf.org.uy/archivos/Contenidos/32240/Playoffs.docx.pdf",
+  "clubes": [
+    {
+      "id": 77800,
+      "nome": "Academia FC",
+      "oficial": "Academia Fútbol Club",
+      "sigla": "ACA",
+      "perfil": "https://www.auf.org.uy/academia-fc/",
+      "jogadores": [
+        {
+          "nome": "Ignacio Nuñez",
+          "nome_auf": "IGNACIO NUÑEZ",
+          "jogos": 0,
+          "minutos": 0,
+          "gols": 0,
+          "posicao": "Golero"
+        },
+        {
+          "nome": "CONDINO S.",
+          "nome_auf": "CONDINO S.",
+          "jogos": 11,
+          "minutos": 990,
+          "gols": 0
+        },
+        {
+          "nome": "Facundo Nicolás Fernández Fleitas",
+          "nome_auf": "FACUNDO FERNANDEZ",
+          "jogos": 11,
+          "minutos": 945,
+          "gols": 2,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Anthony Demarco",
+          "nome_auf": "ANTHONY DEMARCO",
+          "jogos": 11,
+          "minutos": 857,
+          "gols": 0
+        },
+        {
+          "nome": "Bruno Sosa Muniz",
+          "nome_auf": "BRUNO SOSA",
+          "jogos": 10,
+          "minutos": 844,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Tabare Da Cunha Sosa",
+          "nome_auf": "Tabaré Da Cunha",
+          "jogos": 9,
+          "minutos": 810,
+          "gols": 0,
+          "fonte_nome": "https://www.auf.org.uy/archivos/Contenidos/31920/Boletin%20de%20Sanciones%20220926.pdf"
+        },
+        {
+          "nome": "Tiago Alvarez",
+          "nome_auf": "TIAGO ALVAREZ",
+          "jogos": 11,
+          "minutos": 784,
+          "gols": 0
+        },
+        {
+          "nome": "Agustín Esposto Morón",
+          "nome_auf": "AGUSTIN ESPOSTO",
+          "jogos": 11,
+          "minutos": 784,
+          "gols": 2,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Rodrigo Téliz Cuello",
+          "nome_auf": "Rodrigo Teliz",
+          "jogos": 9,
+          "minutos": 750,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Victor German Techera Granero",
+          "nome_auf": "VICTOR TECHERA",
+          "jogos": 10,
+          "minutos": 716,
+          "gols": 0,
+          "fonte_nome": "https://www.auf.org.uy/archivos/Contenidos/32093/Boletin%20de%20sanciones%20221026.pdf"
+        },
+        {
+          "nome": "Fabricio Leal",
+          "nome_auf": "FABRICIO LEAL",
+          "jogos": 11,
+          "minutos": 657,
+          "gols": 0
+        },
+        {
+          "nome": "Gonzalo Avellaneda",
+          "nome_auf": "GONZALO AVELLANEDA",
+          "jogos": 11,
+          "minutos": 599,
+          "gols": 0
+        },
+        {
+          "nome": "Emiliano Moitiño",
+          "nome_auf": "EMILIANO MOITIÑO",
+          "jogos": 8,
+          "minutos": 522,
+          "gols": 0
+        },
+        {
+          "nome": "Esteban Nahuel Andrada Almeida",
+          "nome_auf": "Esteban Andrada",
+          "jogos": 7,
+          "minutos": 372,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Líber Daniel Quiñones Prieto",
+          "nome_auf": "Líber Quiñones",
+          "jogos": 6,
+          "minutos": 287,
+          "gols": 2,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Franco Acosta",
+          "nome_auf": "Franco Acosta",
+          "jogos": 6,
+          "minutos": 269,
+          "gols": 0
+        },
+        {
+          "nome": "Valentin Brun Risso",
+          "nome_auf": "VALENTIN BRUN",
+          "jogos": 7,
+          "minutos": 240,
+          "gols": 0,
+          "fonte_nome": "https://www.auf.org.uy/archivos/Contenidos/31920/Boletin%20de%20Sanciones%20220926.pdf"
+        },
+        {
+          "nome": "Santino Chenlo",
+          "nome_auf": "SANTINO CHENLO",
+          "jogos": 8,
+          "minutos": 216,
+          "gols": 0
+        },
+        {
+          "nome": "Juan Vera",
+          "nome_auf": "JUAN VERA",
+          "jogos": 2,
+          "minutos": 106,
+          "gols": 0
+        },
+        {
+          "nome": "RIVOIR F.",
+          "nome_auf": "RIVOIR F.",
+          "jogos": 7,
+          "minutos": 83,
+          "gols": 0
+        },
+        {
+          "nome": "Joaquin Nuñez",
+          "nome_auf": "JOAQUIN NUÑEZ",
+          "jogos": 5,
+          "minutos": 51,
+          "gols": 0
+        },
+        {
+          "nome": "Enzo Bartolic",
+          "nome_auf": "ENZO BARTOLIC",
+          "jogos": 1,
+          "minutos": 22,
+          "gols": 0
+        },
+        {
+          "nome": "Joaquin Alonso",
+          "nome_auf": "JOAQUIN ALONSO",
+          "jogos": 0,
+          "minutos": 0,
+          "gols": 0
+        },
+        {
+          "nome": "BUENO A.",
+          "nome_auf": "BUENO A.",
+          "jogos": 0,
+          "minutos": 0,
+          "gols": 0
+        }
+      ],
+      "fonte_plantel": "https://www.auf.org.uy/historico-planteles/4768/13/",
+      "comissao_auf": [
+        "NICOLAS RENAN RICCIARDI BARQUE",
+        "Facundo Barreto",
+        "BLANCO L.",
+        "CARLOS PIAZZE",
+        "DIEGO PICUN",
+        "FACUNDO CAMPOS",
+        "SANGUINETE L."
+      ]
+    },
+    {
+      "id": 77801,
+      "nome": "Deportivo CEM",
+      "oficial": "Club Atlético Social y Deportivo Centro de Entrenamiento Mundial",
+      "sigla": "CEM",
+      "perfil": "https://www.auf.org.uy/deportivo-cem/",
+      "jogadores": [
+        {
+          "nome": "Leonardo Alexander Marín Valdivia",
+          "nome_auf": "Leonardo Marín",
+          "jogos": 10,
+          "minutos": 862,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Alejandro Isabella",
+          "nome_auf": "Alejandro Isabella",
+          "jogos": 10,
+          "minutos": 853,
+          "gols": 0
+        },
+        {
+          "nome": "Federico Vezozo",
+          "nome_auf": "FEDERICO VEZOZO",
+          "jogos": 9,
+          "minutos": 810,
+          "gols": 0
+        },
+        {
+          "nome": "Matias Adrian Gutierrez Umpierrez",
+          "nome_auf": "Matías Gutiérrez",
+          "jogos": 9,
+          "minutos": 795,
+          "gols": 0,
+          "fonte_nome": "https://www.auf.org.uy/archivos/Contenidos/32040/Booletin%20de%20Sanciones%20141026.pdf"
+        },
+        {
+          "nome": "Guillermo Araujo",
+          "nome_auf": "GUILLERMO ARAUJO",
+          "jogos": 9,
+          "minutos": 672,
+          "gols": 0
+        },
+        {
+          "nome": "Gastón Quiroz Charquero",
+          "nome_auf": "GASTON QUIROZ",
+          "jogos": 8,
+          "minutos": 668,
+          "gols": 2,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Alexandro Rojas",
+          "nome_auf": "Alexandro Rojas",
+          "jogos": 7,
+          "minutos": 574,
+          "gols": 0
+        },
+        {
+          "nome": "Matías Manuel Scotti Suárez",
+          "nome_auf": "SCOTTI M.",
+          "jogos": 7,
+          "minutos": 550,
+          "gols": 3,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Diego Rodriguez",
+          "nome_auf": "DIEGO RODRIGUEZ",
+          "jogos": 5,
+          "minutos": 450,
+          "gols": 0
+        },
+        {
+          "nome": "Christian Rafael Ribeiro Pereira",
+          "nome_auf": "RIBEIRO C.",
+          "jogos": 7,
+          "minutos": 410,
+          "gols": 0,
+          "fonte_nome": "https://www.auf.org.uy/archivos/Contenidos/31965/Boletin%20de%20Sanciones%20011026.pdf"
+        },
+        {
+          "nome": "NUÑEZ M.",
+          "nome_auf": "NUÑEZ M.",
+          "jogos": 7,
+          "minutos": 404,
+          "gols": 0
+        },
+        {
+          "nome": "Cristofer Benjamín De León Duarte",
+          "nome_auf": "Cristofer De León",
+          "jogos": 9,
+          "minutos": 402,
+          "gols": 3,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "ROMERO M.",
+          "nome_auf": "ROMERO M.",
+          "jogos": 5,
+          "minutos": 396,
+          "gols": 0
+        },
+        {
+          "nome": "Mathias Espinosa",
+          "nome_auf": "MATHIAS ESPINOSA",
+          "jogos": 6,
+          "minutos": 386,
+          "gols": 0
+        },
+        {
+          "nome": "FABRA F.",
+          "nome_auf": "FABRA F.",
+          "jogos": 6,
+          "minutos": 319,
+          "gols": 0
+        },
+        {
+          "nome": "GARCIA E.",
+          "nome_auf": "GARCIA E.",
+          "jogos": 7,
+          "minutos": 312,
+          "gols": 0
+        },
+        {
+          "nome": "FERREIRA C.",
+          "nome_auf": "FERREIRA C.",
+          "jogos": 3,
+          "minutos": 248,
+          "gols": 0
+        },
+        {
+          "nome": "MORA B.",
+          "nome_auf": "MORA B.",
+          "jogos": 5,
+          "minutos": 184,
+          "gols": 0
+        },
+        {
+          "nome": "ROCHA B.",
+          "nome_auf": "ROCHA B.",
+          "jogos": 2,
+          "minutos": 180,
+          "gols": 0
+        },
+        {
+          "nome": "Javier Puerto",
+          "nome_auf": "JAVIER PUERTO",
+          "jogos": 2,
+          "minutos": 169,
+          "gols": 0
+        },
+        {
+          "nome": "PEREIRA J.",
+          "nome_auf": "PEREIRA J.",
+          "jogos": 5,
+          "minutos": 141,
+          "gols": 0
+        },
+        {
+          "nome": "VARELA N.",
+          "nome_auf": "VARELA N.",
+          "jogos": 4,
+          "minutos": 117,
+          "gols": 0
+        },
+        {
+          "nome": "Leandro Hobbas",
+          "nome_auf": "LEANDRO HOBBAS",
+          "jogos": 3,
+          "minutos": 105,
+          "gols": 0
+        },
+        {
+          "nome": "FLORES E.",
+          "nome_auf": "FLORES E.",
+          "jogos": 3,
+          "minutos": 93,
+          "gols": 0
+        },
+        {
+          "nome": "Leonardo Leites",
+          "nome_auf": "Leonardo Leites",
+          "jogos": 2,
+          "minutos": 90,
+          "gols": 0
+        },
+        {
+          "nome": "Jonathan Gustavo Palacios Roda",
+          "nome_auf": "JONATHAN PALACIOS",
+          "jogos": 3,
+          "minutos": 81,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Marcos Curbelo",
+          "nome_auf": "MARCOS CURBELO",
+          "jogos": 1,
+          "minutos": 76,
+          "gols": 0
+        },
+        {
+          "nome": "MILLACI C.",
+          "nome_auf": "MILLACI C.",
+          "jogos": 1,
+          "minutos": 65,
+          "gols": 0
+        },
+        {
+          "nome": "PINTOS F.",
+          "nome_auf": "PINTOS F.",
+          "jogos": 2,
+          "minutos": 55,
+          "gols": 0
+        },
+        {
+          "nome": "AMBROSIO A.",
+          "nome_auf": "AMBROSIO A.",
+          "jogos": 1,
+          "minutos": 51,
+          "gols": 0
+        },
+        {
+          "nome": "Thiago Jarque",
+          "nome_auf": "THIAGO JARQUE",
+          "jogos": 2,
+          "minutos": 49,
+          "gols": 0
+        },
+        {
+          "nome": "CANABE T.",
+          "nome_auf": "CANABE T.",
+          "jogos": 2,
+          "minutos": 48,
+          "gols": 0
+        },
+        {
+          "nome": "OSEI K.",
+          "nome_auf": "OSEI K.",
+          "jogos": 2,
+          "minutos": 47,
+          "gols": 0
+        },
+        {
+          "nome": "André Alen",
+          "nome_auf": "André Alen",
+          "jogos": 3,
+          "minutos": 39,
+          "gols": 0
+        },
+        {
+          "nome": "Michel Garcia",
+          "nome_auf": "MICHEL GARCIA",
+          "jogos": 1,
+          "minutos": 25,
+          "gols": 0
+        },
+        {
+          "nome": "Sebastian Aquino",
+          "nome_auf": "SEBASTIAN AQUINO",
+          "jogos": 1,
+          "minutos": 19,
+          "gols": 0
+        },
+        {
+          "nome": "Daniel Menchaca",
+          "nome_auf": "DANIEL MENCHACA",
+          "jogos": 10,
+          "minutos": 0,
+          "gols": 0
+        },
+        {
+          "nome": "ROJAS D.",
+          "nome_auf": "ROJAS D.",
+          "jogos": 0,
+          "minutos": 0,
+          "gols": 0
+        },
+        {
+          "nome": "RODRIGUEZ D.",
+          "nome_auf": "RODRIGUEZ D.",
+          "jogos": 0,
+          "minutos": 0,
+          "gols": 0
+        },
+        {
+          "nome": "FERNANDEZ M.",
+          "nome_auf": "FERNANDEZ M.",
+          "jogos": 0,
+          "minutos": 0,
+          "gols": 0
+        },
+        {
+          "nome": "MONTEIRO SCAYOLA F.",
+          "nome_auf": "MONTEIRO SCAYOLA F.",
+          "jogos": 0,
+          "minutos": 0,
+          "gols": 0
+        },
+        {
+          "nome": "DE LOS SANTOS I.",
+          "nome_auf": "DE LOS SANTOS I.",
+          "jogos": 0,
+          "minutos": 0,
+          "gols": 0
+        },
+        {
+          "nome": "Gabriel Lozano",
+          "nome_auf": "GABRIEL LOZANO",
+          "jogos": 0,
+          "minutos": 0,
+          "gols": 0
+        },
+        {
+          "nome": "Robert Carmona",
+          "nome_auf": "ROBERT CARMONA",
+          "jogos": 0,
+          "minutos": 0,
+          "gols": 0
+        }
+      ],
+      "fonte_plantel": "https://www.auf.org.uy/historico-planteles/4769/13/",
+      "comissao_auf": [
+        "MONICA GRACIELA DA SILVA FAGUNDEZ",
+        "RODRIGUEZ H.",
+        "RICARDO C.",
+        "MUJICA A.",
+        "HUGO ERNESTO FERNANDEZ RAMOS"
+      ]
+    },
+    {
+      "id": 77802,
+      "nome": "Dilio Sport",
+      "oficial": "Club Atlético Dilio Sport",
+      "sigla": "DSP",
+      "perfil": "https://www.auf.org.uy/club-atletico-dilio-sport/",
+      "jogadores": [
+        {
+          "nome": "Rafael Núñez",
+          "nome_auf": "Rafael Núñez",
+          "jogos": 10,
+          "minutos": 900,
+          "gols": 0
+        },
+        {
+          "nome": "Damian Beisso",
+          "nome_auf": "DAMIAN BEISSO",
+          "jogos": 10,
+          "minutos": 900,
+          "gols": 0
+        },
+        {
+          "nome": "Gabriel Ezequiel Caccia Costa",
+          "nome_auf": "Gabriel Caccia",
+          "jogos": 10,
+          "minutos": 821,
+          "gols": 4,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Alexis Damián González Cabrera",
+          "nome_auf": "Alexis González",
+          "jogos": 11,
+          "minutos": 745,
+          "gols": 4,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Santiago Nemeth",
+          "nome_auf": "Santiago Nemeth",
+          "jogos": 9,
+          "minutos": 709,
+          "gols": 0
+        },
+        {
+          "nome": "Facundo Gómez",
+          "nome_auf": "Facundo Gómez",
+          "jogos": 8,
+          "minutos": 651,
+          "gols": 0
+        },
+        {
+          "nome": "Renzo Silva González",
+          "nome_auf": "Renzo Silva",
+          "jogos": 8,
+          "minutos": 642,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Leonardo Gabriel Correa Ferreira",
+          "nome_auf": "LEONARDO CORREA",
+          "jogos": 8,
+          "minutos": 609,
+          "gols": 3,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Andrew Agustín Martínez Colman",
+          "nome_auf": "ANDREW MARTINEZ",
+          "jogos": 10,
+          "minutos": 556,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Natanael Emanuel Carballal Souza",
+          "nome_auf": "NATANAEL CARBALLAL",
+          "jogos": 9,
+          "minutos": 537,
+          "gols": 2,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Jacinto Germán De Lizarza Valls",
+          "nome_auf": "Jacinto de Lizarza",
+          "jogos": 5,
+          "minutos": 437,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Christian Marcelo Rubí Rodríguez",
+          "nome_auf": "RUBI C.",
+          "jogos": 9,
+          "minutos": 421,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Facundo Campoy",
+          "nome_auf": "Facundo Campoy",
+          "jogos": 5,
+          "minutos": 374,
+          "gols": 0
+        },
+        {
+          "nome": "Lucas Pérez",
+          "nome_auf": "Lucas Pérez",
+          "jogos": 6,
+          "minutos": 305,
+          "gols": 0
+        },
+        {
+          "nome": "Agustín Terra",
+          "nome_auf": "Agustín Terra",
+          "jogos": 4,
+          "minutos": 283,
+          "gols": 0
+        },
+        {
+          "nome": "Michael Sebastián Píriz Acosta",
+          "nome_auf": "Michael Píriz",
+          "jogos": 5,
+          "minutos": 271,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Juan Batista",
+          "nome_auf": "Juan Batista",
+          "jogos": 3,
+          "minutos": 243,
+          "gols": 0
+        },
+        {
+          "nome": "Santiago Leonel Silva Ferrer",
+          "nome_auf": "Santiago Silva",
+          "jogos": 7,
+          "minutos": 234,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Ignacio González",
+          "nome_auf": "Ignacio González",
+          "jogos": 3,
+          "minutos": 207,
+          "gols": 0
+        },
+        {
+          "nome": "Lucas Nahuel Peralta Casal",
+          "nome_auf": "LUCAS PERALTA",
+          "jogos": 7,
+          "minutos": 183,
+          "gols": 2,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "David Jope Pereira De Souza",
+          "nome_auf": "DAVID PEREIRA",
+          "jogos": 6,
+          "minutos": 158,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Alan Maciel",
+          "nome_auf": "ALAN MACIEL",
+          "jogos": 3,
+          "minutos": 90,
+          "gols": 0
+        },
+        {
+          "nome": "Lucas Demarco",
+          "nome_auf": "LUCAS DEMARCO",
+          "jogos": 1,
+          "minutos": 90,
+          "gols": 0
+        },
+        {
+          "nome": "Mauricio Benitez",
+          "nome_auf": "MAURICIO BENITEZ",
+          "jogos": 1,
+          "minutos": 90,
+          "gols": 0
+        },
+        {
+          "nome": "BENTANCOR L.",
+          "nome_auf": "BENTANCOR L.",
+          "jogos": 1,
+          "minutos": 77,
+          "gols": 0
+        },
+        {
+          "nome": "Gaston Clavijo",
+          "nome_auf": "GASTON CLAVIJO",
+          "jogos": 2,
+          "minutos": 63,
+          "gols": 0
+        },
+        {
+          "nome": "Matías Moreira",
+          "nome_auf": "Matías Moreira",
+          "jogos": 1,
+          "minutos": 60,
+          "gols": 0
+        },
+        {
+          "nome": "Lucas Reggiardo",
+          "nome_auf": "Lucas Reggiardo",
+          "jogos": 6,
+          "minutos": 54,
+          "gols": 0
+        },
+        {
+          "nome": "Franco Laino",
+          "nome_auf": "Franco Laino",
+          "jogos": 1,
+          "minutos": 44,
+          "gols": 0
+        },
+        {
+          "nome": "Lucas Baptista",
+          "nome_auf": "Lucas Baptista",
+          "jogos": 1,
+          "minutos": 30,
+          "gols": 0
+        },
+        {
+          "nome": "Brian Sequeira",
+          "nome_auf": "BRIAN SEQUEIRA",
+          "jogos": 1,
+          "minutos": 27,
+          "gols": 0
+        },
+        {
+          "nome": "Demian Cuneo",
+          "nome_auf": "DEMIAN CUNEO",
+          "jogos": 1,
+          "minutos": 25,
+          "gols": 0
+        },
+        {
+          "nome": "Lucas Ferreira",
+          "nome_auf": "Lucas Ferreira",
+          "jogos": 1,
+          "minutos": 18,
+          "gols": 0
+        },
+        {
+          "nome": "Leandro Correa",
+          "nome_auf": "LEANDRO CORREA",
+          "jogos": 1,
+          "minutos": 18,
+          "gols": 0
+        },
+        {
+          "nome": "Elian Prieto",
+          "nome_auf": "ELIAN PRIETO",
+          "jogos": 1,
+          "minutos": 18,
+          "gols": 0
+        },
+        {
+          "nome": "Mathias Cartagena",
+          "nome_auf": "MATHIAS CARTAGENA",
+          "jogos": 0,
+          "minutos": 0,
+          "gols": 0
+        },
+        {
+          "nome": "Diego Baldriz",
+          "nome_auf": "Diego Baldriz",
+          "jogos": 0,
+          "minutos": 0,
+          "gols": 0
+        },
+        {
+          "nome": "Jonathan Palacio",
+          "nome_auf": "JONATHAN PALACIO",
+          "jogos": 0,
+          "minutos": 0,
+          "gols": 0
+        }
+      ],
+      "fonte_plantel": "https://www.auf.org.uy/historico-planteles/4812/13/",
+      "comissao_auf": [
+        "NICOLA I.",
+        "Christian Muniz",
+        "JUAN GARCIA",
+        "SANTIAGO AZNAREZ",
+        "VELOZ Y.",
+        "GASTON NUÑEZ"
+      ]
+    },
+    {
+      "id": 77803,
+      "nome": "Estudiantes del Plata",
+      "oficial": "Unión de Deportes de Estudiantes del Plata",
+      "sigla": "EDP",
+      "perfil": "https://www.auf.org.uy/estudiantes-del-plata/",
+      "jogadores": [
+        {
+          "nome": "Nicolás Correa",
+          "nome_auf": "Nicolás Correa",
+          "jogos": 7,
+          "minutos": 630,
+          "gols": 0,
+          "posicao": "Golero"
+        },
+        {
+          "nome": "Facundo Jesús Estefan Retamoza",
+          "nome_auf": "FACUNDO ESTEFAN",
+          "jogos": 11,
+          "minutos": 836,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "LLOREDA Y.",
+          "nome_auf": "LLOREDA Y.",
+          "jogos": 11,
+          "minutos": 817,
+          "gols": 6
+        },
+        {
+          "nome": "Guillermo Damián Benítez Álvez",
+          "nome_auf": "Guillermo Benítez",
+          "jogos": 10,
+          "minutos": 748,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Rodrigo Sebastián Díaz Islas",
+          "nome_auf": "Rodrigo Díaz",
+          "jogos": 10,
+          "minutos": 734,
+          "gols": 5,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Dany Josué Olmedo Monrroy",
+          "nome_auf": "DANY",
+          "jogos": 10,
+          "minutos": 712,
+          "gols": 3,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Enzo Damián Sánchez Pereira",
+          "nome_auf": "Enzo Sánchez",
+          "jogos": 11,
+          "minutos": 656,
+          "gols": 2,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "PATIÑO G.",
+          "nome_auf": "PATIÑO G.",
+          "jogos": 9,
+          "minutos": 544,
+          "gols": 0
+        },
+        {
+          "nome": "Facundo Nahuel Sosa Hernandez",
+          "nome_auf": "Facundo Sosa",
+          "jogos": 7,
+          "minutos": 540,
+          "gols": 0,
+          "fonte_nome": "https://www.auf.org.uy/archivos/Contenidos/32125/Boletin%20de%20Sanciones%20281026.pdf"
+        },
+        {
+          "nome": "Alejandro Monzon Romero",
+          "nome_auf": "Alejandro Monzón",
+          "jogos": 8,
+          "minutos": 434,
+          "gols": 0,
+          "fonte_nome": "https://www.auf.org.uy/archivos/Contenidos/32125/Boletin%20de%20Sanciones%20281026.pdf"
+        },
+        {
+          "nome": "Santiago Martín Garelli Mármol",
+          "nome_auf": "Santiago Garelli",
+          "jogos": 8,
+          "minutos": 428,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Adrian Barboza",
+          "nome_auf": "ADRIAN BARBOZA",
+          "jogos": 5,
+          "minutos": 406,
+          "gols": 0
+        },
+        {
+          "nome": "Juan Ramón Patiño Zúñiga",
+          "nome_auf": "PATIÑO J.",
+          "jogos": 9,
+          "minutos": 315,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Bruno Fabián Brum Segade",
+          "nome_auf": "BRUNO BRUM",
+          "jogos": 10,
+          "minutos": 276,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Maximo Villarreal",
+          "nome_auf": "MAXIMO VILLARREAL",
+          "jogos": 4,
+          "minutos": 270,
+          "gols": 0
+        },
+        {
+          "nome": "Facundo Rico",
+          "nome_auf": "Facundo Rico",
+          "jogos": 3,
+          "minutos": 261,
+          "gols": 0
+        },
+        {
+          "nome": "VIERA W.",
+          "nome_auf": "VIERA W.",
+          "jogos": 4,
+          "minutos": 206,
+          "gols": 0
+        },
+        {
+          "nome": "Estupiñan",
+          "nome_auf": "ESTUPIÑAN",
+          "jogos": 8,
+          "minutos": 202,
+          "gols": 0
+        },
+        {
+          "nome": "Álvaro Amarilla",
+          "nome_auf": "Álvaro Amarilla",
+          "jogos": 2,
+          "minutos": 133,
+          "gols": 0
+        },
+        {
+          "nome": "Mateo Sebastián Dos Santos De los Santos",
+          "nome_auf": "DOS SANTOS M.",
+          "jogos": 5,
+          "minutos": 126,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "GUERRERO J.",
+          "nome_auf": "GUERRERO J.",
+          "jogos": 2,
+          "minutos": 110,
+          "gols": 0
+        },
+        {
+          "nome": "Felipe Parrillo",
+          "nome_auf": "FELIPE PARRILLO",
+          "jogos": 1,
+          "minutos": 90,
+          "gols": 0
+        },
+        {
+          "nome": "Mateo Vila",
+          "nome_auf": "MATEO VILA",
+          "jogos": 2,
+          "minutos": 85,
+          "gols": 0
+        },
+        {
+          "nome": "RODRIGUEZ D.",
+          "nome_auf": "RODRIGUEZ D.",
+          "jogos": 2,
+          "minutos": 74,
+          "gols": 0
+        },
+        {
+          "nome": "Daniel Susluaga",
+          "nome_auf": "DANIEL SUSLUAGA",
+          "jogos": 1,
+          "minutos": 65,
+          "gols": 0
+        },
+        {
+          "nome": "Gastón Olivero",
+          "nome_auf": "Gastón Olivero",
+          "jogos": 3,
+          "minutos": 42,
+          "gols": 0
+        },
+        {
+          "nome": "Rodrigo Domínguez",
+          "nome_auf": "Rodrigo Domínguez",
+          "jogos": 1,
+          "minutos": 30,
+          "gols": 0
+        },
+        {
+          "nome": "Luciano Setaro",
+          "nome_auf": "LUCIANO SETARO",
+          "jogos": 1,
+          "minutos": 25,
+          "gols": 0
+        },
+        {
+          "nome": "PEREA J.",
+          "nome_auf": "PEREA J.",
+          "jogos": 1,
+          "minutos": 24,
+          "gols": 0
+        },
+        {
+          "nome": "VILLAR M.",
+          "nome_auf": "VILLAR M.",
+          "jogos": 1,
+          "minutos": 19,
+          "gols": 0
+        },
+        {
+          "nome": "RICO S.",
+          "nome_auf": "RICO S.",
+          "jogos": 1,
+          "minutos": 12,
+          "gols": 0
+        },
+        {
+          "nome": "Thiago Aguilar",
+          "nome_auf": "Thiago Aguilar",
+          "jogos": 1,
+          "minutos": 12,
+          "gols": 0
+        },
+        {
+          "nome": "AUYANET F.",
+          "nome_auf": "AUYANET F.",
+          "jogos": 1,
+          "minutos": 9,
+          "gols": 0
+        },
+        {
+          "nome": "Juan Bello",
+          "nome_auf": "JUAN BELLO",
+          "jogos": 1,
+          "minutos": 9,
+          "gols": 0
+        },
+        {
+          "nome": "Matias Grajales",
+          "nome_auf": "MATIAS GRAJALES",
+          "jogos": 3,
+          "minutos": 1,
+          "gols": 0
+        },
+        {
+          "nome": "GULARTE D.",
+          "nome_auf": "GULARTE D.",
+          "jogos": 0,
+          "minutos": 0,
+          "gols": 0
+        },
+        {
+          "nome": "Facundo Almeida",
+          "nome_auf": "FACUNDO ALMEIDA",
+          "jogos": 0,
+          "minutos": 0,
+          "gols": 0
+        },
+        {
+          "nome": "Pablo Tovar",
+          "nome_auf": "PABLO TOVAR",
+          "jogos": 0,
+          "minutos": 0,
+          "gols": 0
+        },
+        {
+          "nome": "Gabriel Flores",
+          "nome_auf": "Gabriel Flores",
+          "jogos": 0,
+          "minutos": 0,
+          "gols": 0
+        },
+        {
+          "nome": "Ezequiel Vargas",
+          "nome_auf": "EZEQUIEL VARGAS",
+          "jogos": 0,
+          "minutos": 0,
+          "gols": 0
+        },
+        {
+          "nome": "MUNIZ E.",
+          "nome_auf": "MUNIZ E.",
+          "jogos": 0,
+          "minutos": 0,
+          "gols": 0
+        },
+        {
+          "nome": "German Aranda",
+          "nome_auf": "GERMAN ARANDA",
+          "jogos": 0,
+          "minutos": 0,
+          "gols": 0
+        },
+        {
+          "nome": "GROPPO K.",
+          "nome_auf": "GROPPO K.",
+          "jogos": 1,
+          "minutos": -88,
+          "gols": 0
+        }
+      ],
+      "fonte_plantel": "https://www.auf.org.uy/historico-planteles/4770/13/",
+      "comissao_auf": [
+        "ATAIDES P.",
+        "SILVANA NIELL",
+        "AGUILERA C.",
+        "SORIA R.",
+        "Facundo Rodríguez",
+        "GARCIA Y.",
+        "HECTOR IGNACIO RODRIGUEZ PENA"
+      ]
+    },
+    {
+      "id": 77804,
+      "nome": "Keguay",
+      "oficial": "Club Social y Deportivo Keguay",
+      "sigla": "KEG",
+      "perfil": "https://www.auf.org.uy/csd-keguay/",
+      "jogadores": [
+        {
+          "nome": "Lucas Agustín Pazos Fernández",
+          "nome_auf": "LUCAS PAZOS",
+          "jogos": 11,
+          "minutos": 915,
+          "gols": 7,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Briant Nicolás D'Altoe Davitte",
+          "nome_auf": "BRIANT D'ALTOE",
+          "jogos": 11,
+          "minutos": 833,
+          "gols": 20,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Rafael Sanchez",
+          "nome_auf": "RAFAEL SANCHEZ",
+          "jogos": 9,
+          "minutos": 810,
+          "gols": 0
+        },
+        {
+          "nome": "Joaquin Ferreira",
+          "nome_auf": "JOAQUIN FERREIRA",
+          "jogos": 9,
+          "minutos": 810,
+          "gols": 0
+        },
+        {
+          "nome": "Giuliano Franco Grosso Pérez",
+          "nome_auf": "GIULIANO GROSSO",
+          "jogos": 10,
+          "minutos": 809,
+          "gols": 3,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Juan Mora",
+          "nome_auf": "Juan Mora",
+          "jogos": 10,
+          "minutos": 776,
+          "gols": 0
+        },
+        {
+          "nome": "Iván Tiago Montano Scala",
+          "nome_auf": "Iván Montano",
+          "jogos": 9,
+          "minutos": 751,
+          "gols": 2,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Diego Villar",
+          "nome_auf": "DIEGO VILLAR",
+          "jogos": 9,
+          "minutos": 733,
+          "gols": 1
+        },
+        {
+          "nome": "Tomás Sugo",
+          "nome_auf": "Tomás Sugo",
+          "jogos": 10,
+          "minutos": 692,
+          "gols": 0
+        },
+        {
+          "nome": "Michel Sosa",
+          "nome_auf": "Michel Sosa",
+          "jogos": 10,
+          "minutos": 644,
+          "gols": 0
+        },
+        {
+          "nome": "Diego De Souza",
+          "nome_auf": "DIEGO DE SOUZA",
+          "jogos": 9,
+          "minutos": 530,
+          "gols": 1
+        },
+        {
+          "nome": "Fabrizio Cardozo",
+          "nome_auf": "Fabrizio Cardozo",
+          "jogos": 8,
+          "minutos": 469,
+          "gols": 0
+        },
+        {
+          "nome": "Lucas Abalo",
+          "nome_auf": "LUCAS ABALO",
+          "jogos": 8,
+          "minutos": 400,
+          "gols": 0
+        },
+        {
+          "nome": "Ezequiel Fraga",
+          "nome_auf": "Ezequiel Fraga",
+          "jogos": 8,
+          "minutos": 286,
+          "gols": 0
+        },
+        {
+          "nome": "José Nicolás Arbiza Moraes",
+          "nome_auf": "JOSE ARBIZA",
+          "jogos": 11,
+          "minutos": 278,
+          "gols": 2,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Jorge Olivera",
+          "nome_auf": "Jorge Olivera",
+          "jogos": 6,
+          "minutos": 219,
+          "gols": 0
+        },
+        {
+          "nome": "Fernando José Penas Callaba",
+          "nome_auf": "FERNANDO PENAS",
+          "jogos": 5,
+          "minutos": 195,
+          "gols": 3,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Santiago Cantos",
+          "nome_auf": "Santiago Cantos",
+          "jogos": 2,
+          "minutos": 180,
+          "gols": 0
+        },
+        {
+          "nome": "Braian Fernández",
+          "nome_auf": "Braian Fernández",
+          "jogos": 2,
+          "minutos": 160,
+          "gols": 0
+        },
+        {
+          "nome": "Bruno Pereira",
+          "nome_auf": "BRUNO PEREIRA",
+          "jogos": 4,
+          "minutos": 143,
+          "gols": 1
+        },
+        {
+          "nome": "Rodrigo Lemos",
+          "nome_auf": "Rodrigo Lemos",
+          "jogos": 4,
+          "minutos": 93,
+          "gols": 0
+        },
+        {
+          "nome": "Oscar Brea",
+          "nome_auf": "OSCAR BREA",
+          "jogos": 3,
+          "minutos": 62,
+          "gols": 0
+        },
+        {
+          "nome": "RAMIREZ A.",
+          "nome_auf": "RAMIREZ A.",
+          "jogos": 2,
+          "minutos": 44,
+          "gols": 0
+        },
+        {
+          "nome": "Angelo Montero",
+          "nome_auf": "ANGELO MONTERO",
+          "jogos": 1,
+          "minutos": 44,
+          "gols": 0
+        },
+        {
+          "nome": "Joaquin Muñoz",
+          "nome_auf": "JOAQUIN MUÑOZ",
+          "jogos": 1,
+          "minutos": 20,
+          "gols": 0
+        }
+      ],
+      "fonte_plantel": "https://www.auf.org.uy/historico-planteles/4711/13/",
+      "comissao_auf": [
+        "NICOLAS DANIEL VENER PEÑA",
+        "ALEJANDRO CARBONELL",
+        "OLIVERA A.",
+        "Santiago Fernández",
+        "Jonathan Charquero",
+        "ALVAREZ A.",
+        "GARCIA Y.",
+        "LADUCHE M."
+      ]
+    },
+    {
+      "id": 77805,
+      "nome": "Liffa",
+      "oficial": "Liffa Club",
+      "sigla": "LFA",
+      "perfil": "https://www.auf.org.uy/liffa-club/",
+      "jogadores": [
+        {
+          "nome": "Richard Emmanuel Cáceres Dubovich",
+          "nome_auf": "RICHARD CACERES",
+          "jogos": 11,
+          "minutos": 877,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Maicol Ezequiel Martínez Rodríguez",
+          "nome_auf": "MAICOL MARTINEZ",
+          "jogos": 11,
+          "minutos": 873,
+          "gols": 6,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Alexis Nahuel Carvallo Sánchez",
+          "nome_auf": "Alexis Carvallo",
+          "jogos": 11,
+          "minutos": 848,
+          "gols": 2,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Enzo Velazquez",
+          "nome_auf": "ENZO VELAZQUEZ",
+          "jogos": 10,
+          "minutos": 796,
+          "gols": 0
+        },
+        {
+          "nome": "CACERES C.",
+          "nome_auf": "CACERES C.",
+          "jogos": 10,
+          "minutos": 750,
+          "gols": 1
+        },
+        {
+          "nome": "Mauricio Dos Santos",
+          "nome_auf": "MAURICIO DOS SANTOS",
+          "jogos": 9,
+          "minutos": 748,
+          "gols": 0
+        },
+        {
+          "nome": "Hernán Méndez Correa",
+          "nome_auf": "HERNAN MENDEZ",
+          "jogos": 10,
+          "minutos": 658,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Emiliano Martín Pérez Nieves",
+          "nome_auf": "EMILIANO PEREZ",
+          "jogos": 11,
+          "minutos": 637,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Felipe Acevedo",
+          "nome_auf": "FELIPE ACEVEDO",
+          "jogos": 10,
+          "minutos": 576,
+          "gols": 0
+        },
+        {
+          "nome": "Manuel Altez",
+          "nome_auf": "Manuel Altez",
+          "jogos": 7,
+          "minutos": 540,
+          "gols": 0
+        },
+        {
+          "nome": "Liber Mendez",
+          "nome_auf": "LIBER MENDEZ",
+          "jogos": 8,
+          "minutos": 522,
+          "gols": 0
+        },
+        {
+          "nome": "Leonel Ferreira Pintos-Araújo",
+          "nome_auf": "FERREIRA L.",
+          "jogos": 10,
+          "minutos": 489,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Martín Barlocco",
+          "nome_auf": "Martín Barlocco",
+          "jogos": 4,
+          "minutos": 360,
+          "gols": 0
+        },
+        {
+          "nome": "CAL N.",
+          "nome_auf": "CAL N.",
+          "jogos": 7,
+          "minutos": 282,
+          "gols": 0
+        },
+        {
+          "nome": "FERNANDEZ B.",
+          "nome_auf": "FERNANDEZ B.",
+          "jogos": 5,
+          "minutos": 244,
+          "gols": 0
+        },
+        {
+          "nome": "Pablo Silveira",
+          "nome_auf": "Pablo Silveira",
+          "jogos": 5,
+          "minutos": 194,
+          "gols": 0
+        },
+        {
+          "nome": "Diego Gael Juárez García",
+          "nome_auf": "JUAREZ D.",
+          "jogos": 7,
+          "minutos": 193,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Tomas Roda",
+          "nome_auf": "TOMAS RODA",
+          "jogos": 5,
+          "minutos": 111,
+          "gols": 2
+        },
+        {
+          "nome": "MALLADOTTE S.",
+          "nome_auf": "MALLADOTTE S.",
+          "jogos": 2,
+          "minutos": 56,
+          "gols": 0
+        },
+        {
+          "nome": "Matias Fello",
+          "nome_auf": "MATIAS FELLO",
+          "jogos": 4,
+          "minutos": 48,
+          "gols": 0
+        },
+        {
+          "nome": "MARTINEZ J.",
+          "nome_auf": "MARTINEZ J.",
+          "jogos": 1,
+          "minutos": 45,
+          "gols": 0
+        },
+        {
+          "nome": "Ánderson Agustín Lima Fontes",
+          "nome_auf": "Anderson Lima",
+          "jogos": 5,
+          "minutos": 36,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "MARTINEZ J.",
+          "nome_auf": "MARTINEZ J.",
+          "jogos": 1,
+          "minutos": 14,
+          "gols": 0
+        },
+        {
+          "nome": "Mateo Denis",
+          "nome_auf": "MATEO DENIS",
+          "jogos": 1,
+          "minutos": 3,
+          "gols": 0
+        },
+        {
+          "nome": "Yonatan Ortiz",
+          "nome_auf": "YONATAN ORTIZ",
+          "jogos": 8,
+          "minutos": 0,
+          "gols": 0
+        },
+        {
+          "nome": "FERNANDEZ V.",
+          "nome_auf": "FERNANDEZ V.",
+          "jogos": 1,
+          "minutos": 0,
+          "gols": 0
+        },
+        {
+          "nome": "GONZALEZ E.",
+          "nome_auf": "GONZALEZ E.",
+          "jogos": 0,
+          "minutos": 0,
+          "gols": 0
+        },
+        {
+          "nome": "Samuel Lopez",
+          "nome_auf": "SAMUEL LOPEZ",
+          "jogos": 0,
+          "minutos": 0,
+          "gols": 0
+        },
+        {
+          "nome": "Luciano Caceres",
+          "nome_auf": "LUCIANO CACERES",
+          "jogos": 0,
+          "minutos": 0,
+          "gols": 0
+        },
+        {
+          "nome": "GONZALEZ L.",
+          "nome_auf": "GONZALEZ L.",
+          "jogos": 0,
+          "minutos": 0,
+          "gols": 0
+        },
+        {
+          "nome": "ANDUJAR B.",
+          "nome_auf": "ANDUJAR B.",
+          "jogos": 0,
+          "minutos": 0,
+          "gols": 0
+        },
+        {
+          "nome": "Bautista Rodriguez",
+          "nome_auf": "BAUTISTA RODRIGUEZ",
+          "jogos": 0,
+          "minutos": 0,
+          "gols": 0
+        },
+        {
+          "nome": "ANTONINI B.",
+          "nome_auf": "ANTONINI B.",
+          "jogos": 0,
+          "minutos": 0,
+          "gols": 0
+        },
+        {
+          "nome": "Braulio Garcia",
+          "nome_auf": "BRAULIO GARCIA",
+          "jogos": 0,
+          "minutos": 0,
+          "gols": 0
+        },
+        {
+          "nome": "CORE G.",
+          "nome_auf": "CORE G.",
+          "jogos": 0,
+          "minutos": 0,
+          "gols": 0
+        }
+      ],
+      "fonte_plantel": "https://www.auf.org.uy/historico-planteles/4713/13/",
+      "comissao_auf": [
+        "FAGUNDEZ E.",
+        "LAURA VISCARDI",
+        "BARCELO R.",
+        "RODRIGUEZ G.",
+        "GARCIA Y.",
+        "BERNALES J."
+      ]
+    },
+    {
+      "id": 77806,
+      "nome": "Melilla SAD",
+      "oficial": "Club Deportivo Melilla SAD",
+      "sigla": "MEL",
+      "perfil": "https://www.auf.org.uy/deportivo-melilla-sad/",
+      "jogadores": [
+        {
+          "nome": "John Anthony Álvarez Irigoitía",
+          "nome_auf": "John Álvarez",
+          "jogos": 11,
+          "minutos": 872,
+          "gols": 4,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Facundo Bravo Perdomo",
+          "nome_auf": "Facundo Bravo",
+          "jogos": 11,
+          "minutos": 863,
+          "gols": 2,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Ignacio Amarello",
+          "nome_auf": "IGNACIO AMARELLO",
+          "jogos": 11,
+          "minutos": 817,
+          "gols": 0
+        },
+        {
+          "nome": "Itan Amor",
+          "nome_auf": "Itan Amor",
+          "jogos": 10,
+          "minutos": 810,
+          "gols": 0
+        },
+        {
+          "nome": "Emanuel Machado Bravo",
+          "nome_auf": "Emanuel Machado",
+          "jogos": 10,
+          "minutos": 766,
+          "gols": 2,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Michael Flores",
+          "nome_auf": "Michael Flores",
+          "jogos": 10,
+          "minutos": 713,
+          "gols": 0
+        },
+        {
+          "nome": "Washington Matías Fernández Suárez",
+          "nome_auf": "Washington Fernández",
+          "jogos": 9,
+          "minutos": 655,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Juan Pintos",
+          "nome_auf": "Juan Pintos",
+          "jogos": 8,
+          "minutos": 643,
+          "gols": 0
+        },
+        {
+          "nome": "NUÑEZ M.",
+          "nome_auf": "NUÑEZ M.",
+          "jogos": 9,
+          "minutos": 560,
+          "gols": 0
+        },
+        {
+          "nome": "Ramiro Nehuen Lopetegui",
+          "nome_auf": "LOPETEGUI R.",
+          "jogos": 7,
+          "minutos": 551,
+          "gols": 0,
+          "fonte_nome": "https://www.auf.org.uy/archivos/Contenidos/32093/Boletin%20de%20sanciones%20221026.pdf"
+        },
+        {
+          "nome": "Álvaro Nahuel Fernández Carbone",
+          "nome_auf": "Álvaro Fernández",
+          "jogos": 8,
+          "minutos": 473,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Kevin Celle",
+          "nome_auf": "Kevin Celle",
+          "jogos": 7,
+          "minutos": 371,
+          "gols": 0
+        },
+        {
+          "nome": "Alberto Luis Toloza Correa",
+          "nome_auf": "TOLOZA A.",
+          "jogos": 6,
+          "minutos": 289,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Álvaro Gabriel López Lachaga",
+          "nome_auf": "Álvaro López",
+          "jogos": 7,
+          "minutos": 279,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Bruno Ezequiel Gómez Noguera",
+          "nome_auf": "Bruno Gómez",
+          "jogos": 7,
+          "minutos": 226,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Kevin Pintos",
+          "nome_auf": "Kevin Pintos",
+          "jogos": 5,
+          "minutos": 211,
+          "gols": 0
+        },
+        {
+          "nome": "Matias Nahuel Amaro Casas",
+          "nome_auf": "Matías Amaro",
+          "jogos": 6,
+          "minutos": 181,
+          "gols": 0,
+          "fonte_nome": "https://www.auf.org.uy/archivos/Contenidos/32125/Boletin%20de%20Sanciones%20281026.pdf"
+        },
+        {
+          "nome": "AGUIAR M.",
+          "nome_auf": "AGUIAR M.",
+          "jogos": 4,
+          "minutos": 158,
+          "gols": 0
+        },
+        {
+          "nome": "Jhon Pírez",
+          "nome_auf": "Jhon Pírez",
+          "jogos": 6,
+          "minutos": 146,
+          "gols": 0
+        },
+        {
+          "nome": "Matias Ghiringhelli",
+          "nome_auf": "MATIAS GHIRINGHELLI",
+          "jogos": 1,
+          "minutos": 90,
+          "gols": 0
+        },
+        {
+          "nome": "Enzo Martínez",
+          "nome_auf": "Enzo Martínez",
+          "jogos": 3,
+          "minutos": 74,
+          "gols": 0
+        },
+        {
+          "nome": "Eduard Pintos",
+          "nome_auf": "Eduard Pintos",
+          "jogos": 7,
+          "minutos": 71,
+          "gols": 0
+        },
+        {
+          "nome": "Thiago Escudero",
+          "nome_auf": "Thiago Escudero",
+          "jogos": 4,
+          "minutos": 68,
+          "gols": 0
+        },
+        {
+          "nome": "Edinson Silveira",
+          "nome_auf": "EDINSON SILVEIRA",
+          "jogos": 2,
+          "minutos": 68,
+          "gols": 0
+        },
+        {
+          "nome": "Gerónimo Lain",
+          "nome_auf": "Gerónimo Lain",
+          "jogos": 1,
+          "minutos": 13,
+          "gols": 0
+        },
+        {
+          "nome": "Jesus Furtado",
+          "nome_auf": "JESUS FURTADO",
+          "jogos": 2,
+          "minutos": 10,
+          "gols": 0
+        },
+        {
+          "nome": "Walter Fernández",
+          "nome_auf": "Walter Fernández",
+          "jogos": 0,
+          "minutos": 0,
+          "gols": 0
+        },
+        {
+          "nome": "VASQUEZ J.",
+          "nome_auf": "VASQUEZ J.",
+          "jogos": 0,
+          "minutos": 0,
+          "gols": 0
+        },
+        {
+          "nome": "Lucas Rius",
+          "nome_auf": "LUCAS RIUS",
+          "jogos": 0,
+          "minutos": 0,
+          "gols": 0
+        },
+        {
+          "nome": "Marcos Mendieta",
+          "nome_auf": "Marcos Mendieta",
+          "jogos": 1,
+          "minutos": -78,
+          "gols": 0
+        }
+      ],
+      "fonte_plantel": "https://www.auf.org.uy/historico-planteles/4813/13/",
+      "comissao_auf": [
+        "AQUINO V.",
+        "Fernando de los Santos",
+        "BRIAN CIAURRIZ",
+        "Diego Satorno",
+        "BRUESTLEN W.",
+        "Cristian Costa"
+      ]
+    },
+    {
+      "id": 77807,
+      "nome": "Montevideo Boca Juniors",
+      "oficial": "Club Montevideo Boca Juniors",
+      "sigla": "MBJ",
+      "perfil": "https://www.auf.org.uy/club-montevideo-boca-juniors/",
+      "jogadores": [
+        {
+          "nome": "Aníbal Xavier Busto Almada",
+          "nome_auf": "ANIBAL BUSTO",
+          "jogos": 11,
+          "minutos": 840,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Joaquín Alejo González Macedo",
+          "nome_auf": "Joaquín González",
+          "jogos": 11,
+          "minutos": 749,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "ASPRILLA K.",
+          "nome_auf": "ASPRILLA K.",
+          "jogos": 10,
+          "minutos": 701,
+          "gols": 0
+        },
+        {
+          "nome": "Dylan Vieira",
+          "nome_auf": "DYLAN VIEIRA",
+          "jogos": 10,
+          "minutos": 635,
+          "gols": 0
+        },
+        {
+          "nome": "Diego Fernando Baldizzoni Gadea",
+          "nome_auf": "Diego Baldizzoni",
+          "jogos": 9,
+          "minutos": 625,
+          "gols": 0,
+          "fonte_nome": "https://www.auf.org.uy/archivos/Contenidos/31965/Boletin%20de%20Sanciones%20011026.pdf"
+        },
+        {
+          "nome": "Benjamin Gonzalo Bouzas Indaburo",
+          "nome_auf": "BENJAMIN BOUZAS",
+          "jogos": 9,
+          "minutos": 601,
+          "gols": 0,
+          "fonte_nome": "https://www.auf.org.uy/archivos/Contenidos/32040/Booletin%20de%20Sanciones%20141026.pdf"
+        },
+        {
+          "nome": "David Javier Costa Rotela",
+          "nome_auf": "DAVID COSTA",
+          "jogos": 8,
+          "minutos": 595,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Mauricio Cano",
+          "nome_auf": "MAURICIO CANO",
+          "jogos": 7,
+          "minutos": 577,
+          "gols": 0
+        },
+        {
+          "nome": "GOMEZ J.",
+          "nome_auf": "GOMEZ J.",
+          "jogos": 9,
+          "minutos": 480,
+          "gols": 0
+        },
+        {
+          "nome": "RODRIGUEZ M.",
+          "nome_auf": "RODRIGUEZ M.",
+          "jogos": 6,
+          "minutos": 450,
+          "gols": 0
+        },
+        {
+          "nome": "Diego Nicolás Gómez Cardozo",
+          "nome_auf": "DIEGO GOMEZ",
+          "jogos": 10,
+          "minutos": 420,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "VARELA F.",
+          "nome_auf": "VARELA F.",
+          "jogos": 5,
+          "minutos": 377,
+          "gols": 0
+        },
+        {
+          "nome": "MANSINI G.",
+          "nome_auf": "MANSINI G.",
+          "jogos": 8,
+          "minutos": 363,
+          "gols": 0
+        },
+        {
+          "nome": "Valentino Walter Gutiérrez Montero",
+          "nome_auf": "VALENTINO GUTIERREZ",
+          "jogos": 7,
+          "minutos": 353,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Sebastian Fernandez",
+          "nome_auf": "SEBASTIAN FERNANDEZ",
+          "jogos": 4,
+          "minutos": 306,
+          "gols": 0
+        },
+        {
+          "nome": "Franco Alvez",
+          "nome_auf": "FRANCO ALVEZ",
+          "jogos": 5,
+          "minutos": 269,
+          "gols": 0
+        },
+        {
+          "nome": "Juan Vargas",
+          "nome_auf": "JUAN VARGAS",
+          "jogos": 7,
+          "minutos": 230,
+          "gols": 0
+        },
+        {
+          "nome": "Alex Benjamin Frechero Gallo",
+          "nome_auf": "ALEX FRECHERO",
+          "jogos": 5,
+          "minutos": 219,
+          "gols": 0,
+          "fonte_nome": "https://www.auf.org.uy/archivos/Contenidos/31965/Boletin%20de%20Sanciones%20011026.pdf"
+        },
+        {
+          "nome": "Rodrigo Álvarez",
+          "nome_auf": "Rodrigo Álvarez",
+          "jogos": 5,
+          "minutos": 183,
+          "gols": 0
+        },
+        {
+          "nome": "Elias Leonardo Cruz Celestino",
+          "nome_auf": "ELIAS CRUZ",
+          "jogos": 5,
+          "minutos": 164,
+          "gols": 0,
+          "fonte_nome": "https://www.auf.org.uy/archivos/Contenidos/31965/Boletin%20de%20Sanciones%20011026.pdf"
+        },
+        {
+          "nome": "Mauricio Viera",
+          "nome_auf": "Mauricio Viera",
+          "jogos": 4,
+          "minutos": 153,
+          "gols": 0
+        },
+        {
+          "nome": "FACAL N.",
+          "nome_auf": "FACAL N.",
+          "jogos": 2,
+          "minutos": 144,
+          "gols": 0
+        },
+        {
+          "nome": "SILVEIRA A.",
+          "nome_auf": "SILVEIRA A.",
+          "jogos": 4,
+          "minutos": 130,
+          "gols": 0
+        },
+        {
+          "nome": "ITURRIAGA T.",
+          "nome_auf": "ITURRIAGA T.",
+          "jogos": 4,
+          "minutos": 129,
+          "gols": 0
+        },
+        {
+          "nome": "Isaías Tardáguila Müller",
+          "nome_auf": "ISAIAS TARDAGUILA",
+          "jogos": 3,
+          "minutos": 61,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Jepherson Fua",
+          "nome_auf": "JEPHERSON FUA",
+          "jogos": 2,
+          "minutos": 46,
+          "gols": 0
+        },
+        {
+          "nome": "OLIVERA J.",
+          "nome_auf": "OLIVERA J.",
+          "jogos": 2,
+          "minutos": 33,
+          "gols": 0
+        },
+        {
+          "nome": "Ezequiel Acuña",
+          "nome_auf": "EZEQUIEL ACUÑA",
+          "jogos": 2,
+          "minutos": 31,
+          "gols": 0
+        },
+        {
+          "nome": "Agustin Echinope",
+          "nome_auf": "AGUSTIN ECHINOPE",
+          "jogos": 1,
+          "minutos": 24,
+          "gols": 0
+        },
+        {
+          "nome": "IFRAN C.",
+          "nome_auf": "IFRAN C.",
+          "jogos": 1,
+          "minutos": 12,
+          "gols": 0
+        },
+        {
+          "nome": "Stefano Paleso",
+          "nome_auf": "STEFANO PALESO",
+          "jogos": 0,
+          "minutos": 0,
+          "gols": 0
+        },
+        {
+          "nome": "ORTIZ B.",
+          "nome_auf": "ORTIZ B.",
+          "jogos": 0,
+          "minutos": 0,
+          "gols": 0
+        },
+        {
+          "nome": "ODINI F.",
+          "nome_auf": "ODINI F.",
+          "jogos": 0,
+          "minutos": 0,
+          "gols": 0
+        },
+        {
+          "nome": "MATEU F.",
+          "nome_auf": "MATEU F.",
+          "jogos": 0,
+          "minutos": 0,
+          "gols": 0
+        },
+        {
+          "nome": "Luis Correa",
+          "nome_auf": "Luis Correa",
+          "jogos": 0,
+          "minutos": 0,
+          "gols": 0
+        },
+        {
+          "nome": "Ian Suffo",
+          "nome_auf": "IAN SUFFO",
+          "jogos": 0,
+          "minutos": 0,
+          "gols": 0
+        },
+        {
+          "nome": "Jeremias Caraballo",
+          "nome_auf": "JEREMIAS CARABALLO",
+          "jogos": 0,
+          "minutos": 0,
+          "gols": 0
+        }
+      ],
+      "fonte_plantel": "https://www.auf.org.uy/historico-planteles/4816/13/",
+      "comissao_auf": [
+        "MATIAS CERDEIRA",
+        "CASTRO J.",
+        "VELOZ Y.",
+        "ODINI J.",
+        "FLORENCIA BALDIZZONI",
+        "CASSINA S."
+      ]
+    },
+    {
+      "id": 77808,
+      "nome": "Nuevo Casabó",
+      "oficial": "Club Atlético Nuevo Casabó",
+      "sigla": "NCA",
+      "perfil": "https://www.auf.org.uy/club-atletico-nuevo-casabo/",
+      "jogadores": [
+        {
+          "nome": "Facundo Mallet",
+          "nome_auf": "FACUNDO MALLET",
+          "jogos": 10,
+          "minutos": 831,
+          "gols": 0
+        },
+        {
+          "nome": "Agustín Albarenga Pons",
+          "nome_auf": "AGUSTIN ALBARENGA",
+          "jogos": 11,
+          "minutos": 818,
+          "gols": 6,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Leonardo Ismael Diana Vargas",
+          "nome_auf": "LEONARDO DIANA",
+          "jogos": 10,
+          "minutos": 777,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Mauricio Nahuel Sosa Suárez",
+          "nome_auf": "Mauricio Sosa",
+          "jogos": 10,
+          "minutos": 773,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Lucas Villar",
+          "nome_auf": "Lucas Villar",
+          "jogos": 11,
+          "minutos": 723,
+          "gols": 0
+        },
+        {
+          "nome": "Damian Ramirez",
+          "nome_auf": "DAMIAN RAMIREZ",
+          "jogos": 8,
+          "minutos": 607,
+          "gols": 0
+        },
+        {
+          "nome": "Fabricio Felgueiras",
+          "nome_auf": "FABRICIO FELGUEIRAS",
+          "jogos": 6,
+          "minutos": 540,
+          "gols": 0
+        },
+        {
+          "nome": "Luis Steven Suarez Noble",
+          "nome_auf": "Luis Suárez",
+          "jogos": 9,
+          "minutos": 507,
+          "gols": 0,
+          "fonte_nome": "https://www.auf.org.uy/archivos/Contenidos/32125/Boletin%20de%20Sanciones%20281026.pdf"
+        },
+        {
+          "nome": "Eneas Colina",
+          "nome_auf": "ENEAS COLINA",
+          "jogos": 8,
+          "minutos": 486,
+          "gols": 0
+        },
+        {
+          "nome": "Francisco Esteban Barrios Correa",
+          "nome_auf": "Francisco Barrios",
+          "jogos": 9,
+          "minutos": 468,
+          "gols": 0,
+          "fonte_nome": "https://www.auf.org.uy/archivos/Contenidos/32125/Boletin%20de%20Sanciones%20281026.pdf"
+        },
+        {
+          "nome": "Christian Díaz",
+          "nome_auf": "Christian Díaz",
+          "jogos": 8,
+          "minutos": 451,
+          "gols": 0
+        },
+        {
+          "nome": "Thiago Agustín Pintos Méndez",
+          "nome_auf": "THIAGO PINTOS",
+          "jogos": 9,
+          "minutos": 405,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Mauricio Alfonso",
+          "nome_auf": "Mauricio Alfonso",
+          "jogos": 6,
+          "minutos": 405,
+          "gols": 0
+        },
+        {
+          "nome": "Diego López",
+          "nome_auf": "Diego López",
+          "jogos": 8,
+          "minutos": 383,
+          "gols": 0
+        },
+        {
+          "nome": "Kevin Ferraz",
+          "nome_auf": "KEVIN FERRAZ",
+          "jogos": 7,
+          "minutos": 360,
+          "gols": 0
+        },
+        {
+          "nome": "Lenny Andrés Harguinteguy",
+          "nome_auf": "HARGUINTEGUY L.",
+          "jogos": 5,
+          "minutos": 357,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Maximiliano Moreno",
+          "nome_auf": "Maximiliano Moreno",
+          "jogos": 4,
+          "minutos": 284,
+          "gols": 0
+        },
+        {
+          "nome": "RODRIGUEZ V.",
+          "nome_auf": "RODRIGUEZ V.",
+          "jogos": 7,
+          "minutos": 258,
+          "gols": 0
+        },
+        {
+          "nome": "Lucas Castro",
+          "nome_auf": "LUCAS CASTRO",
+          "jogos": 3,
+          "minutos": 226,
+          "gols": 0
+        },
+        {
+          "nome": "Pablo Barboza",
+          "nome_auf": "PABLO BARBOZA",
+          "jogos": 3,
+          "minutos": 191,
+          "gols": 0
+        },
+        {
+          "nome": "MORA M.",
+          "nome_auf": "MORA M.",
+          "jogos": 2,
+          "minutos": 180,
+          "gols": 0
+        },
+        {
+          "nome": "Andrés Alejandro Cardozo Gómez",
+          "nome_auf": "ANDRES CARDOZO",
+          "jogos": 2,
+          "minutos": 153,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Gonzalo Falcon",
+          "nome_auf": "GONZALO FALCON",
+          "jogos": 3,
+          "minutos": 124,
+          "gols": 0
+        },
+        {
+          "nome": "Facundo Portillo",
+          "nome_auf": "Facundo Portillo",
+          "jogos": 2,
+          "minutos": 117,
+          "gols": 0
+        },
+        {
+          "nome": "Carlos Ferrada",
+          "nome_auf": "Carlos Ferrada",
+          "jogos": 3,
+          "minutos": 83,
+          "gols": 0
+        },
+        {
+          "nome": "Bryan Ruíz",
+          "nome_auf": "Bryan Ruíz",
+          "jogos": 1,
+          "minutos": 77,
+          "gols": 0
+        },
+        {
+          "nome": "Jonatan Gomez",
+          "nome_auf": "JONATAN GOMEZ",
+          "jogos": 2,
+          "minutos": 59,
+          "gols": 0
+        },
+        {
+          "nome": "Anthony Soarez",
+          "nome_auf": "ANTHONY SOAREZ",
+          "jogos": 2,
+          "minutos": 58,
+          "gols": 0
+        },
+        {
+          "nome": "Iván de los Santos",
+          "nome_auf": "Iván de los Santos",
+          "jogos": 2,
+          "minutos": 46,
+          "gols": 0
+        },
+        {
+          "nome": "Juan Pereyra",
+          "nome_auf": "JUAN PEREYRA",
+          "jogos": 1,
+          "minutos": 46,
+          "gols": 0
+        },
+        {
+          "nome": "Antoni Manzanares",
+          "nome_auf": "ANTONI MANZANARES",
+          "jogos": 1,
+          "minutos": 44,
+          "gols": 0
+        },
+        {
+          "nome": "Tiago Brites",
+          "nome_auf": "Tiago Brites",
+          "jogos": 1,
+          "minutos": 30,
+          "gols": 0
+        },
+        {
+          "nome": "Gonzalo Da Silva",
+          "nome_auf": "Gonzalo Da Silva",
+          "jogos": 1,
+          "minutos": 23,
+          "gols": 0
+        },
+        {
+          "nome": "Oscar Vallejo",
+          "nome_auf": "OSCAR VALLEJO",
+          "jogos": 11,
+          "minutos": 0,
+          "gols": 0
+        }
+      ],
+      "fonte_plantel": "https://www.auf.org.uy/historico-planteles/4814/13/",
+      "comissao_auf": [
+        "CORONEL P.",
+        "GONZALO NIERES",
+        "WALTER NESSI",
+        "RODRIGUEZ L."
+      ]
+    },
+    {
+      "id": 77809,
+      "nome": "Paso de la Arena",
+      "oficial": "Centro Social y Deportivo Paso de la Arena",
+      "sigla": "PDA",
+      "perfil": "https://www.auf.org.uy/csyd-paso-de-la-arena/",
+      "jogadores": [
+        {
+          "nome": "Juan David Laguna Palacios",
+          "nome_auf": "LAGUNA J.",
+          "jogos": 11,
+          "minutos": 900,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Emanuel Nicolay Cardozo",
+          "nome_auf": "Emanuel Nicolay",
+          "jogos": 10,
+          "minutos": 810,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Martín Sebastián Salvá Satera",
+          "nome_auf": "Martín Salva",
+          "jogos": 11,
+          "minutos": 751,
+          "gols": 5,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Federico Sansone",
+          "nome_auf": "Federico Sansone",
+          "jogos": 10,
+          "minutos": 709,
+          "gols": 0
+        },
+        {
+          "nome": "Josue Grajales",
+          "nome_auf": "JOSUE GRAJALES",
+          "jogos": 11,
+          "minutos": 705,
+          "gols": 2
+        },
+        {
+          "nome": "Gabriel Kaio Barceló Andrada",
+          "nome_auf": "Gabriel Barceló",
+          "jogos": 9,
+          "minutos": 627,
+          "gols": 9,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Kevin Janchuk",
+          "nome_auf": "Kevin Janchuk",
+          "jogos": 7,
+          "minutos": 575,
+          "gols": 0
+        },
+        {
+          "nome": "Lucas García",
+          "nome_auf": "Lucas García",
+          "jogos": 8,
+          "minutos": 512,
+          "gols": 0
+        },
+        {
+          "nome": "Gary Nahuel Bustos Velázquez",
+          "nome_auf": "GARY BUSTOS",
+          "jogos": 7,
+          "minutos": 497,
+          "gols": 0,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Nahuel Escobar Cibils",
+          "nome_auf": "NAHUEL ESCOBAR",
+          "jogos": 10,
+          "minutos": 463,
+          "gols": 2,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Franco Aranda",
+          "nome_auf": "Franco Aranda",
+          "jogos": 6,
+          "minutos": 450,
+          "gols": 0
+        },
+        {
+          "nome": "Lucas Agustín Amaral Pereira",
+          "nome_auf": "LUCAS AMARAL",
+          "jogos": 6,
+          "minutos": 450,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Gianluca Bentaberry Fernandez",
+          "nome_auf": "Gianluca Bentaberry",
+          "jogos": 5,
+          "minutos": 450,
+          "gols": 0,
+          "fonte_nome": "https://www.auf.org.uy/archivos/Contenidos/31892/Boletin%20de%20sanciones%20170926.pdf"
+        },
+        {
+          "nome": "Agustín Linares",
+          "nome_auf": "Agustín Linares",
+          "jogos": 7,
+          "minutos": 368,
+          "gols": 0
+        },
+        {
+          "nome": "Kléyber Cuesta Padilla",
+          "nome_auf": "CUESTA K.",
+          "jogos": 7,
+          "minutos": 348,
+          "gols": 4,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Thiago Hovanesian",
+          "nome_auf": "THIAGO HOVANESIAN",
+          "jogos": 6,
+          "minutos": 284,
+          "gols": 0
+        },
+        {
+          "nome": "Joel Abraham",
+          "nome_auf": "JOEL ABRAHAM",
+          "jogos": 3,
+          "minutos": 270,
+          "gols": 0
+        },
+        {
+          "nome": "Emiliano Ezequiel Melo Sagradini",
+          "nome_auf": "Emiliano Melo",
+          "jogos": 9,
+          "minutos": 192,
+          "gols": 3,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Richard González",
+          "nome_auf": "Richard González",
+          "jogos": 2,
+          "minutos": 180,
+          "gols": 0
+        },
+        {
+          "nome": "MARTINEZ F.",
+          "nome_auf": "MARTINEZ F.",
+          "jogos": 3,
+          "minutos": 126,
+          "gols": 0
+        },
+        {
+          "nome": "Lucas De Brun",
+          "nome_auf": "LUCAS DE BRUN",
+          "jogos": 2,
+          "minutos": 96,
+          "gols": 0
+        },
+        {
+          "nome": "Balthasar Pesce",
+          "nome_auf": "BALTHASAR PESCE",
+          "jogos": 3,
+          "minutos": 50,
+          "gols": 0
+        },
+        {
+          "nome": "Dennis Brandon Señorini Martínez",
+          "nome_auf": "DENNIS SEÑORINI",
+          "jogos": 2,
+          "minutos": 46,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Bruno Jair Jesús De Britos",
+          "nome_auf": "Bruno Jesús",
+          "jogos": 2,
+          "minutos": 30,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Jose Gularte",
+          "nome_auf": "JOSE GULARTE",
+          "jogos": 1,
+          "minutos": 15,
+          "gols": 0
+        },
+        {
+          "nome": "FERREIRA J.",
+          "nome_auf": "FERREIRA J.",
+          "jogos": 1,
+          "minutos": 8,
+          "gols": 0
+        },
+        {
+          "nome": "Christian Moreno",
+          "nome_auf": "Christian Moreno",
+          "jogos": 0,
+          "minutos": 0,
+          "gols": 0
+        },
+        {
+          "nome": "Christian Falcon",
+          "nome_auf": "CHRISTIAN FALCON",
+          "jogos": 0,
+          "minutos": 0,
+          "gols": 0
+        },
+        {
+          "nome": "Marco Manfredi",
+          "nome_auf": "MARCO MANFREDI",
+          "jogos": 3,
+          "minutos": -2,
+          "gols": 0
+        },
+        {
+          "nome": "Agustin Cruz",
+          "nome_auf": "AGUSTIN CRUZ",
+          "jogos": 3,
+          "minutos": -20,
+          "gols": 0
+        }
+      ],
+      "fonte_plantel": "https://www.auf.org.uy/historico-planteles/4709/13/",
+      "comissao_auf": [
+        "ORIANA CHUY",
+        "JULIO EDUARDO DE LOS SANTOS SEOANE",
+        "SANTIAGO",
+        "Christian Callejas",
+        "CARRION G.",
+        "JOSE O.",
+        "DANIEL MARTINEZ",
+        "VELOZ Y."
+      ]
+    },
+    {
+      "id": 77810,
+      "nome": "Real Montevideo",
+      "oficial": "Club Real Montevideo",
+      "sigla": "RMO",
+      "perfil": "https://www.auf.org.uy/club-real-montevideo/",
+      "jogadores": [
+        {
+          "nome": "Ángel Maciel",
+          "nome_auf": "Ángel Maciel",
+          "jogos": 11,
+          "minutos": 990,
+          "gols": 0
+        },
+        {
+          "nome": "Gonzalo Daniel Olivera Cabrera",
+          "nome_auf": "Gonzalo Olivera",
+          "jogos": 10,
+          "minutos": 900,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Matias Panzacchi Martirene",
+          "nome_auf": "Matías Panzacchi",
+          "jogos": 10,
+          "minutos": 830,
+          "gols": 0,
+          "fonte_nome": "https://www.auf.org.uy/archivos/Contenidos/31965/Boletin%20de%20Sanciones%20011026.pdf"
+        },
+        {
+          "nome": "Nicolas Quintana",
+          "nome_auf": "NICOLAS QUINTANA",
+          "jogos": 11,
+          "minutos": 825,
+          "gols": 0
+        },
+        {
+          "nome": "Brahian Nicolás Bersáis Corbo",
+          "nome_auf": "BRAHIAN BERSAIS",
+          "jogos": 9,
+          "minutos": 810,
+          "gols": 2,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Christian Marcelo Silva De León",
+          "nome_auf": "Christian Silva",
+          "jogos": 10,
+          "minutos": 808,
+          "gols": 4,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Luis Pereira",
+          "nome_auf": "LUIS PEREIRA",
+          "jogos": 10,
+          "minutos": 793,
+          "gols": 0
+        },
+        {
+          "nome": "Glaudston Miranda Do Couto Ferreira",
+          "nome_auf": "MIRANDA DO COUTO G.",
+          "jogos": 11,
+          "minutos": 589,
+          "gols": 5,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Cristian Andrés Herrera Gulloso",
+          "nome_auf": "HERRERA C.",
+          "jogos": 10,
+          "minutos": 584,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Federico Ruiz Lavecchia",
+          "nome_auf": "FEDERICO RUIZ",
+          "jogos": 9,
+          "minutos": 554,
+          "gols": 6,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "José Beau",
+          "nome_auf": "José Beau",
+          "jogos": 9,
+          "minutos": 544,
+          "gols": 0
+        },
+        {
+          "nome": "Esequiel Nicolás Guedes Rosas",
+          "nome_auf": "Esequiel Guedes",
+          "jogos": 7,
+          "minutos": 344,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Gilmar Bolivar",
+          "nome_auf": "GILMAR BOLIVAR",
+          "jogos": 4,
+          "minutos": 283,
+          "gols": 0
+        },
+        {
+          "nome": "Lucas Tabo",
+          "nome_auf": "Lucas Tabo",
+          "jogos": 7,
+          "minutos": 223,
+          "gols": 0
+        },
+        {
+          "nome": "Leandro Aguilera",
+          "nome_auf": "Leandro Aguilera",
+          "jogos": 5,
+          "minutos": 206,
+          "gols": 0
+        },
+        {
+          "nome": "Kahiser Lenis",
+          "nome_auf": "KAHISER LENIS",
+          "jogos": 3,
+          "minutos": 200,
+          "gols": 0
+        },
+        {
+          "nome": "Martín Ortíz",
+          "nome_auf": "Martín Ortíz",
+          "jogos": 4,
+          "minutos": 182,
+          "gols": 0
+        },
+        {
+          "nome": "Federico Amestoy",
+          "nome_auf": "Federico Amestoy",
+          "jogos": 4,
+          "minutos": 157,
+          "gols": 0
+        },
+        {
+          "nome": "Fabrizio Garretano",
+          "nome_auf": "FABRIZIO GARRETANO",
+          "jogos": 3,
+          "minutos": 149,
+          "gols": 0
+        },
+        {
+          "nome": "Ezequiel Lopez Albornoz",
+          "nome_auf": "Ezequiel López",
+          "jogos": 3,
+          "minutos": 127,
+          "gols": 0,
+          "fonte_nome": "https://www.auf.org.uy/archivos/Contenidos/31965/Boletin%20de%20Sanciones%20011026.pdf"
+        },
+        {
+          "nome": "Alfredo Viera",
+          "nome_auf": "Alfredo Viera",
+          "jogos": 4,
+          "minutos": 120,
+          "gols": 0
+        },
+        {
+          "nome": "HERNANDEZ Z.",
+          "nome_auf": "HERNANDEZ Z.",
+          "jogos": 2,
+          "minutos": 108,
+          "gols": 0
+        },
+        {
+          "nome": "KRAUSE A.",
+          "nome_auf": "KRAUSE A.",
+          "jogos": 2,
+          "minutos": 93,
+          "gols": 0
+        },
+        {
+          "nome": "Maximiliano Ferreira",
+          "nome_auf": "Maximiliano Ferreira",
+          "jogos": 1,
+          "minutos": 90,
+          "gols": 0
+        },
+        {
+          "nome": "Cristian Velasquez",
+          "nome_auf": "CRISTIAN VELASQUEZ",
+          "jogos": 2,
+          "minutos": 80,
+          "gols": 0
+        },
+        {
+          "nome": "Edward Orlando Bolaños Angulo",
+          "nome_auf": "BOLAÑOS E.",
+          "jogos": 2,
+          "minutos": 77,
+          "gols": 2,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Rodrigo Hernández",
+          "nome_auf": "Rodrigo Hernández",
+          "jogos": 2,
+          "minutos": 76,
+          "gols": 0
+        },
+        {
+          "nome": "Brian Ludueña",
+          "nome_auf": "Brian Ludueña",
+          "jogos": 4,
+          "minutos": 66,
+          "gols": 0
+        },
+        {
+          "nome": "SANGARE I.",
+          "nome_auf": "SANGARE I.",
+          "jogos": 2,
+          "minutos": 58,
+          "gols": 0
+        },
+        {
+          "nome": "ESTUPIÑAN O.",
+          "nome_auf": "ESTUPIÑAN O.",
+          "jogos": 2,
+          "minutos": 27,
+          "gols": 0
+        },
+        {
+          "nome": "Patrick Saldivia",
+          "nome_auf": "PATRICK SALDIVIA",
+          "jogos": 1,
+          "minutos": 20,
+          "gols": 0
+        },
+        {
+          "nome": "Gastón Vega",
+          "nome_auf": "Gastón Vega",
+          "jogos": 0,
+          "minutos": 0,
+          "gols": 0
+        }
+      ],
+      "fonte_plantel": "https://www.auf.org.uy/historico-planteles/4815/13/",
+      "comissao_auf": [
+        "Fabricio Castro",
+        "FALCON L.",
+        "JORGE WASHINGTON MARTINEZ MENDOZA",
+        "PABLO ALEJANDRO LARMINI MOLINARI",
+        "CAULA D.",
+        "Christian Callejas",
+        "JULIO EDUARDO DE LOS SANTOS SEOANE",
+        "FEDERICO DUARTE",
+        "LERENA N.",
+        "MATHIAS SARAVIA"
+      ]
+    },
+    {
+      "id": 77811,
+      "nome": "Rincón FC",
+      "oficial": "Institución Social y Deportiva Rincón de Carrasco",
+      "sigla": "RIN",
+      "perfil": "https://www.auf.org.uy/rincon-de-carrasco/",
+      "jogadores": [
+        {
+          "nome": "Maximiliano Hoffman",
+          "nome_auf": "MAXIMILIANO HOFFMAN",
+          "jogos": 11,
+          "minutos": 833,
+          "gols": 0
+        },
+        {
+          "nome": "Matías Losada",
+          "nome_auf": "Matías Losada",
+          "jogos": 10,
+          "minutos": 810,
+          "gols": 0
+        },
+        {
+          "nome": "Lucas Ymbert",
+          "nome_auf": "Lucas Ymbert",
+          "jogos": 10,
+          "minutos": 810,
+          "gols": 0
+        },
+        {
+          "nome": "Rodrigo Valentín Castillo Feijó",
+          "nome_auf": "RODRIGO CASTILLO",
+          "jogos": 11,
+          "minutos": 801,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Lucas Agustín Vignone Grispino",
+          "nome_auf": "Lucas Vignone",
+          "jogos": 11,
+          "minutos": 796,
+          "gols": 18,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Juan Pedro Riva Fossati",
+          "nome_auf": "Juan Riva",
+          "jogos": 10,
+          "minutos": 730,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Eduardo Nicolás Silva De León",
+          "nome_auf": "Eduardo Silva",
+          "jogos": 10,
+          "minutos": 620,
+          "gols": 4,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Fabricio Robledo",
+          "nome_auf": "FABRICIO ROBLEDO",
+          "jogos": 8,
+          "minutos": 594,
+          "gols": 0
+        },
+        {
+          "nome": "Sebastián Burgos Santos",
+          "nome_auf": "Sebastián Burgos",
+          "jogos": 9,
+          "minutos": 549,
+          "gols": 5,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Mathías Rodrigo Pintos Chagas",
+          "nome_auf": "Mathías Pintos",
+          "jogos": 6,
+          "minutos": 494,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Mateo Jose Alvarez Diaz",
+          "nome_auf": "MATEO ALVAREZ",
+          "jogos": 9,
+          "minutos": 472,
+          "gols": 0,
+          "fonte_nome": "https://www.auf.org.uy/archivos/Contenidos/31965/Boletin%20de%20Sanciones%20011026.pdf"
+        },
+        {
+          "nome": "Bruno Carracedo",
+          "nome_auf": "Bruno Carracedo",
+          "jogos": 7,
+          "minutos": 411,
+          "gols": 0
+        },
+        {
+          "nome": "Rodrigo Fabián Campanile Sosa",
+          "nome_auf": "Rodrigo Campanile",
+          "jogos": 6,
+          "minutos": 317,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Bruno Sampayo",
+          "nome_auf": "Bruno Sampayo",
+          "jogos": 4,
+          "minutos": 316,
+          "gols": 0
+        },
+        {
+          "nome": "Maicol Ezequiel Rodríguez Alonso",
+          "nome_auf": "Maicol Rodríguez",
+          "jogos": 8,
+          "minutos": 307,
+          "gols": 6,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Jeferson Núñez",
+          "nome_auf": "Jeferson Núñez",
+          "jogos": 6,
+          "minutos": 167,
+          "gols": 1
+        },
+        {
+          "nome": "Diego Aguilera",
+          "nome_auf": "Diego Aguilera",
+          "jogos": 3,
+          "minutos": 147,
+          "gols": 0
+        },
+        {
+          "nome": "Guido Viglianchino",
+          "nome_auf": "VIGLIANCHINO G.",
+          "jogos": 7,
+          "minutos": 118,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Bautista Pereira",
+          "nome_auf": "Bautista Pereira",
+          "jogos": 5,
+          "minutos": 110,
+          "gols": 0
+        },
+        {
+          "nome": "Facundo Hernandez",
+          "nome_auf": "FACUNDO HERNANDEZ",
+          "jogos": 3,
+          "minutos": 93,
+          "gols": 0
+        },
+        {
+          "nome": "Gian Duarte",
+          "nome_auf": "Gian Duarte",
+          "jogos": 1,
+          "minutos": 90,
+          "gols": 0
+        },
+        {
+          "nome": "Luciano Rodrigo Dominguez Nunes",
+          "nome_auf": "LUCIANO DOMINGUEZ",
+          "jogos": 4,
+          "minutos": 89,
+          "gols": 0,
+          "fonte_nome": "https://www.auf.org.uy/archivos/Contenidos/31920/Boletin%20de%20Sanciones%20220926.pdf"
+        },
+        {
+          "nome": "Facundo Giménez",
+          "nome_auf": "Facundo Giménez",
+          "jogos": 4,
+          "minutos": 89,
+          "gols": 0
+        },
+        {
+          "nome": "Martín Amuz",
+          "nome_auf": "Martín Amuz",
+          "jogos": 5,
+          "minutos": 69,
+          "gols": 0
+        },
+        {
+          "nome": "Leandro Ariel Sureda Arroqui",
+          "nome_auf": "LEANDRO SUREDA",
+          "jogos": 2,
+          "minutos": 65,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Kevin Gadea Keuchkarián",
+          "nome_auf": "KEVIN GADEA",
+          "jogos": 4,
+          "minutos": 62,
+          "gols": 1,
+          "fonte_nome": "https://www.rsssf.org/tablesu/uru2026.html"
+        },
+        {
+          "nome": "Juan Dalies",
+          "nome_auf": "Juan Dalies",
+          "jogos": 0,
+          "minutos": 0,
+          "gols": 0
+        },
+        {
+          "nome": "Omar González",
+          "nome_auf": "Omar González",
+          "jogos": 1,
+          "minutos": -73,
+          "gols": 0
+        }
+      ],
+      "fonte_plantel": "https://www.auf.org.uy/historico-planteles/4716/13/",
+      "comissao_auf": [
+        "MAURICIO GARAT",
+        "LAUTARO VILLARES CAJIGA",
+        "DUARTE A.",
+        "SEBASTIAN FALERO",
+        "RODRIGO PEREIRA",
+        "RONDON D.",
+        "CARDOZO M.",
+        "KARAOGHLANIAN M."
+      ]
+    }
+  ],
+  "jogos": [
+    [
+      1,
+      "2026-08-27",
+      77810,
+      77806,
+      4,
+      0,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      1,
+      "2026-08-28",
+      77808,
+      77811,
+      1,
+      7,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      1,
+      "2026-08-28",
+      77809,
+      77804,
+      1,
+      1,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      1,
+      "2026-08-30",
+      77803,
+      77802,
+      1,
+      2,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      1,
+      "2026-08-31",
+      77801,
+      77807,
+      1,
+      2,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      1,
+      "2026-09-01",
+      77800,
+      77805,
+      1,
+      1,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      2,
+      "2026-09-04",
+      77802,
+      77810,
+      1,
+      1,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      2,
+      "2026-09-04",
+      77806,
+      77801,
+      1,
+      0,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      2,
+      "2026-09-05",
+      77807,
+      77809,
+      0,
+      4,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      2,
+      "2026-09-06",
+      77811,
+      77800,
+      5,
+      1,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      2,
+      "2026-09-07",
+      77804,
+      77808,
+      4,
+      0,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      2,
+      "2026-09-08",
+      77805,
+      77803,
+      2,
+      2,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      3,
+      "2026-09-11",
+      77810,
+      77801,
+      6,
+      0,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      3,
+      "2026-09-11",
+      77809,
+      77806,
+      1,
+      0,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      3,
+      "2026-09-12",
+      77800,
+      77804,
+      0,
+      2,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      3,
+      "2026-09-13",
+      77802,
+      77805,
+      3,
+      1,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      3,
+      "2026-09-14",
+      77803,
+      77811,
+      1,
+      4,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      3,
+      "2026-09-15",
+      77808,
+      77807,
+      4,
+      1,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      4,
+      "2026-09-17",
+      77801,
+      77809,
+      0,
+      11,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      4,
+      "2026-09-18",
+      77805,
+      77810,
+      0,
+      2,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      4,
+      "2026-09-18",
+      77804,
+      77803,
+      3,
+      1,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      4,
+      "2026-09-19",
+      77806,
+      77808,
+      4,
+      0,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      4,
+      "2026-09-20",
+      77811,
+      77802,
+      2,
+      0,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      4,
+      "2026-09-21",
+      77807,
+      77800,
+      1,
+      1,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      5,
+      "2026-09-23",
+      77810,
+      77809,
+      0,
+      3,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      5,
+      "2026-09-24",
+      77803,
+      77807,
+      8,
+      0,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      5,
+      "2026-09-25",
+      77802,
+      77804,
+      1,
+      2,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      5,
+      "2026-09-26",
+      77800,
+      77806,
+      0,
+      1,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      5,
+      "2026-09-28",
+      77808,
+      77801,
+      3,
+      3,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      5,
+      "2026-09-29",
+      77805,
+      77811,
+      0,
+      0,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      6,
+      "2026-10-02",
+      77801,
+      77800,
+      2,
+      2,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      6,
+      "2026-10-02",
+      77806,
+      77803,
+      2,
+      2,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      6,
+      "2026-10-02",
+      77809,
+      77808,
+      5,
+      0,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      6,
+      "2026-10-03",
+      77804,
+      77805,
+      2,
+      0,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      6,
+      "2026-10-03",
+      77807,
+      77802,
+      1,
+      7,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      6,
+      "2026-10-08",
+      77811,
+      77810,
+      4,
+      2,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      7,
+      "2026-10-09",
+      77805,
+      77807,
+      1,
+      0,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      7,
+      "2026-10-09",
+      77800,
+      77809,
+      1,
+      2,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      7,
+      "2026-10-10",
+      77803,
+      77801,
+      2,
+      1,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      7,
+      "2026-10-10",
+      77802,
+      77806,
+      0,
+      1,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      7,
+      "2026-10-12",
+      77810,
+      77808,
+      1,
+      1,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      7,
+      "2026-10-13",
+      77811,
+      77804,
+      1,
+      1,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      8,
+      "2026-10-15",
+      77801,
+      77802,
+      1,
+      5,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      8,
+      "2026-10-16",
+      77809,
+      77803,
+      1,
+      1,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      8,
+      "2026-10-16",
+      77806,
+      77805,
+      2,
+      1,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      8,
+      "2026-10-17",
+      77807,
+      77811,
+      0,
+      7,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      8,
+      "2026-10-18",
+      77808,
+      77800,
+      0,
+      2,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      8,
+      "2026-10-19",
+      77804,
+      77810,
+      2,
+      0,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      9,
+      "2026-10-22",
+      77805,
+      77801,
+      3,
+      1,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      9,
+      "2026-10-23",
+      77810,
+      77800,
+      1,
+      0,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      9,
+      "2026-10-23",
+      77803,
+      77808,
+      1,
+      0,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      9,
+      "2026-10-24",
+      77802,
+      77809,
+      1,
+      0,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      9,
+      "2026-10-25",
+      77811,
+      77806,
+      2,
+      0,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      9,
+      "2026-10-26",
+      77804,
+      77807,
+      8,
+      0,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      10,
+      "2026-10-29",
+      77800,
+      77803,
+      1,
+      2,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      10,
+      "2026-10-30",
+      77808,
+      77802,
+      0,
+      2,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      10,
+      "2026-10-30",
+      77807,
+      77810,
+      0,
+      1,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      10,
+      "2026-10-31",
+      77806,
+      77804,
+      0,
+      2,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      10,
+      "2026-10-31",
+      77801,
+      77811,
+      1,
+      9,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      10,
+      "2026-11-01",
+      77809,
+      77805,
+      3,
+      1,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      11,
+      "2026-11-06",
+      77807,
+      77806,
+      1,
+      2,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      11,
+      "2026-11-07",
+      77804,
+      77801,
+      13,
+      0,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      11,
+      "2026-11-07",
+      77811,
+      77809,
+      0,
+      0,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      11,
+      "2026-11-07",
+      77810,
+      77803,
+      5,
+      1,
+      "https://www.rsssf.org/tablesu/uru2026.html"
+    ],
+    [
+      11,
+      "2026-11-08",
+      77805,
+      77808,
+      7,
+      2,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ],
+    [
+      11,
+      "2026-11-08",
+      77802,
+      77800,
+      0,
+      1,
+      "https://www.auf.org.uy/divisional-d-auf/"
+    ]
+  ]
+}

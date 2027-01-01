@@ -1,0 +1,191 @@
+--- a/brasil_regional.h
++++ b/brasil_regional.h
+@@ -1,5 +1,8 @@
+ #define PE_HUANUCO_PROVINCIAL
+ #define PE_AREQUIPA_PROVINCIAL
++#define PE_PAC_LIGA 63084u
++#define PE_PAC_CHAVE 64108u
++#define PE_PAC_DESTINO 63021u
+ #define PE_AMAZONAS_POSICOES
+ #define PE_PROVINCIAL_DIRETA
+ #define PE_BAGUA_POSICOES
+@@ -657,12 +660,14 @@
+                   ((v[2]==2026 && v[5]==54 && v[8]==19) || (v[2]>=2027 && v[5]==60 && v[8]==20));
+   int sb=v && n>=8 && v[6]==6 && ((v[0]==12717 && v[1]==13741 && v[3]==BRREG_STATE && v[5]==72 && v[7]==4) ||
+          ((v[0]==429 || v[0]==1453 || v[0]==2477) && v[0]==v[1] && v[3]==BRREG_TABLE && v[5]==66 && !v[7]));
++  const int pac=v && n>=19 && v[0]==PE_PAC_LIGA && v[1]==PE_PAC_CHAVE &&
++                (v[2]==2026 || v[2]==2027) && v[3]==BRREG_STATE && v[5]==20 && v[6]==1 && v[7]==2 && v[8]==10;
+   const int peru=v && n>=8 && ((v[0]>=63033 && v[0]<63057) || v[0]==63063 || v[0]==63082) && v[1]==v[0]+1024u &&
+                  (v[3]==BRREG_STATE || v[3]==BRREG_DIRECT);
+   const int peru_tabela=v && n>=8 && ((v[0]>=63033 && v[0]<63057) || v[0]==63059 || v[0]==63078 || v[0]==63079) && v[1]==v[0] &&
+                         v[3]==BRREG_TABLE;
+   if (!v || n < 8 ||
+-      !(peru_tabela || sb || (v[0]==ECL_GRUPOS && v[1]==ECL_CHAVE && v[2]>=2027 && v[3]==1 && v[5]==48 && v[6]==4 && v[7]==3) || (v[0]==CH_B && (v[1]==CH_TITULO || v[1]==CH_PERMANENCIA) && v[3]==BRREG_STATE && v[5]==240 && v[6]==1 && v[7]==1) || (v[0]==CH_COPA_GRUPO && v[1]==CH_COPA_FINAL && v[3]==1 && v[5]==48 && v[6]==4 && v[7]==2) || co || ven || ven2 || metro || (v[0]==344 && v[1]==6488 && v[3]==BRREG_STATE && v[5]==144 && v[6]==2 && v[7]==3) || (v[0] >= 1 && v[0] <= 1022 && v[1] >= 1 && v[1] <= 1022) ||
++      !(pac || peru_tabela || sb || (v[0]==ECL_GRUPOS && v[1]==ECL_CHAVE && v[2]>=2027 && v[3]==1 && v[5]==48 && v[6]==4 && v[7]==3) || (v[0]==CH_B && (v[1]==CH_TITULO || v[1]==CH_PERMANENCIA) && v[3]==BRREG_STATE && v[5]==240 && v[6]==1 && v[7]==1) || (v[0]==CH_COPA_GRUPO && v[1]==CH_COPA_FINAL && v[3]==1 && v[5]==48 && v[6]==4 && v[7]==2) || co || ven || ven2 || metro || (v[0]==344 && v[1]==6488 && v[3]==BRREG_STATE && v[5]==144 && v[6]==2 && v[7]==3) || (v[0] >= 1 && v[0] <= 1022 && v[1] >= 1 && v[1] <= 1022) ||
+         (fl27_new_league(v[0]) && v[1] == v[0] + 1024u &&
+          (v[3] == BRREG_STATE || (v[3]==BRREG_DIRECT && v[5]==0 && v[6]==1))) ||
+         (v[0] == 538 && v[1] == 4096 && v[3] == BRREG_STATE && v[5] == 64 && v[6] == 4 && v[7] == 3)) ||
+@@ -750,10 +755,14 @@
+     last = second ? second : first;
+   }
+   if (n != p) return 0;
++  if (pac && ((config.phases[0].count!=3 && config.phases[0].count!=4) ||
++              config.phases[1].count!=2 || !config.phases[0].second ||
++              !config.phases[1].second || config.phases[0].flags ||
++              config.phases[1].flags!=BRREG_FIXED_HOME)) return 0;
+   if (config.nphases) {
+     unsigned last_round = config.phases[config.nphases - 1].count;
+     if (config.active == BRREG_QUALIFIER ? last_round != 4 :
+-        (config.active != BRREG_DROP && last_round != 1 &&
++        (config.active != BRREG_DROP && last_round != 1 && !pac &&
+          !(config.phases[config.nphases-1].flags & BRREG_FINAL_FEED))) return 0;
+   }
+   int accepted = config.nphases ? config.nphases : 1;
+@@ -956,6 +965,44 @@
+   return 1;
+ }
+ 
++static int pc_compara(const br_row_t*,const br_row_t*);
++
++static int pe_pac_tabela_ordem(const br_row_t* a,const br_row_t* b)
++{
++  int ordem=pc_compara(a,b);
++  return ordem?ordem:a->w-b->w;
++}
++
++static void pe_pac_ordenar(br_row_t* tabela,unsigned n)
++{
++  for (unsigned i=1;i<n;i++) {
++    br_row_t linha=tabela[i];
++    unsigned j=i;
++    for (;j && pe_pac_tabela_ordem(&linha,tabela+j-1)>0;j--) tabela[j]=tabela[j-1];
++    tabela[j]=linha;
++  }
++}
++
++/* Os dois ganhadores das finais paralelas são ranqueados pelos pontos nas séries. */
++static int pe_pac_vagas(const brreg_t* config,uint32_t campo[2])
++{
++  const unsigned fase=config->nphases-1;
++  const uint8_t kind=brreg_phase_kind(config,fase);
++  uint32_t vencedores[2];
++  if (config->phases[fase].count!=2 ||
++      !brreg_kind_results(config,kind,&config->phases[fase],vencedores,NULL) ||
++      same_club(vencedores[0],vencedores[1])) return 0;
++  br_row_t campanha[2]={{.club=vencedores[0]},{.club=vencedores[1]}};
++  br_count(campanha,2,&config->cup,1,config->year,config->cup,&kind,1,0);
++  if (campanha[0].played!=2 || campanha[1].played!=2) return 0;
++  /* A edição confirma pontos. Aplicar a ordem geral FPF em empate é projeção. */
++  int ordem=pe_pac_tabela_ordem(campanha,campanha+1);
++  if (!ordem) return 0;
++  unsigned primeiro=ordem<0;
++  campo[0]=vencedores[primeiro];campo[1]=vencedores[1-primeiro];
++  return 1;
++}
++
+ #define AUF_DIV_D 5120u
+ #define AUF_PLAYOFF_D 6144u
+ static int brreg_tables(const brreg_t*, int, br_row_t[BRREG_GROUPS][BRREG_GROUP_SIZE], br_row_t*);
+@@ -1175,6 +1222,7 @@
+       if (!pacena_order(groups[g], count, year)) return 0;
+     } else if (config->league==56320 && config->cup==57344) pc_ordena_grupo(groups[g],count);
+     else if (config->league==50176 || config->league==AUF_C_INICIAL || config->league==AUF_C_FINAL) auf_c_sort(groups[g],count,0);
++    else if (config->league==PE_PAC_LIGA) pe_pac_ordenar(groups[g],count);
+     else if (config->league==344) {
+       if (!pe2_ordem(groups[g],count,&config->league,1,year) && groups[g][0].played==16) return 0;
+     } else if (config->league==429 || config->league==1453 || config->league==2477 || config->league==12717) {
+@@ -1183,6 +1231,7 @@
+     used += count;
+   }
+   if (config->league==AUF_C_INICIAL || config->league==AUF_C_FINAL) auf_c_sort(overall,n,0);
++  else if (config->league==PE_PAC_LIGA) memcpy(overall,groups[0],n*sizeof *overall);
+   else br_sort(overall,n);
+   if (config->ngroups == 1 && linked_table && config->games == n * (n - 1) / 2) {
+     br_state_tiebreaks(overall,n,config->league,(uint16_t)year);
+@@ -2421,8 +2470,9 @@
+           }
+           uint32_t champion;
+           uint32_t primera_c[7];
+-          if ((pc_config(config) && brreg_results(config,0,primera_c,0) && (champion=primera_c[6])) ||
+-              (!pc_config(config) && brreg_results(config, config->cup==PE2_CHAVE?1:r, primera_c, 0) &&
++          if ((config->league==PE_PAC_LIGA && pe_pac_vagas(config,primera_c) && (champion=primera_c[0])) ||
++              (pc_config(config) && brreg_results(config,0,primera_c,0) && (champion=primera_c[6])) ||
++              (config->league!=PE_PAC_LIGA && !pc_config(config) && brreg_results(config, config->cup==PE2_CHAVE?1:r, primera_c, 0) &&
+                (champion=primera_c[0]))) {
+             cupwin_t* entry = cupwin_of(config->cup);
+             if (!entry && g_ncupwin < CUPWIN_MAX) {
+@@ -2443,6 +2493,13 @@
+       uint32_t previous[BRREG_TIES] = {0}, eliminated[BRREG_TIES] = {0}, pairings[BRREG_TIES * 2];
+       if (r && !brreg_results(config, r - 1, previous, eliminated)) break;
+       if (config->cup!=733 && !brreg_tables(config, year, ranks, overall)) break;
++      if (config->league==PE_PAC_LIGA) {
++        /* Empate integral na tabela na fronteira de um seed aguarda o sorteio. */
++        int empate=0;
++        for (unsigned i=1;i<=8;i++)
++          if (!pe_pac_tabela_ordem(overall+i-1,overall+i)) empate=1;
++        if (empate) break;
++      }
+       if (stage->flags & BRREG_OPTIONAL_GROUP) {
+         const br_row_t* grupo=ranks[stage->ref[0][0]>>8];
+         if (grupo[0].pts!=grupo[1].pts) break;
+--- a/copa_peru_locais_runtime.h
++++ b/copa_peru_locais_runtime.h
+@@ -216,7 +216,11 @@
+         if (brreg[i].league!=p->origem || brreg[i].cup!=p->resultado ||
+             brreg[i].first_year!=ano || !brreg[i].nphases) continue;
+         c=brreg[i];c.year=ano;
+-        ok=brreg_results(&c,c.nphases-1,&a,&b);
++        if (p->origem==PE_PAC_LIGA) {
++          uint32_t vagas[2];
++          ok=pe_pac_vagas(&c,vagas);
++          if (ok) {a=vagas[0];b=vagas[1];}
++        } else ok=brreg_results(&c,c.nphases-1,&a,&b);
+         break;
+       }
+     } else ok=brreg_kind_results(&c,kind,&f,&a,&b);
+@@ -444,6 +448,14 @@
+ }
+ #endif
+ 
++static int pe_pac_rota(int ano)
++{
++  for (unsigned i=0;i<pe_local_n;i++)
++    if (pe_locais[i].ano==ano && pe_locais[i].origem==PE_PAC_LIGA &&
++        pe_locais[i].destino==PE_PAC_DESTINO) return 1;
++  return 0;
++}
++
+ static void pe_local_tick(int ano,int dia)
+ {
+ #ifdef PE_AREQUIPA_PROVINCIAL
+@@ -452,8 +464,18 @@
+ #ifdef PE_GRUPOS_SEQUENCIAIS
+   pe_group_tick(ano,dia);
+ #endif
++  /* Relação dos slots da inscrição com a ordem de descoberta da grade de La Libertad. */
++  const unsigned libertad_posicoes[]={12,14,4,3,2,5,7,6,0,8,9,11,10,1,13,15};
++  int ruta_pac=pe_pac_rota(ano);
+   for (unsigned i=0;i<pe_local_n;i++) {
+     const pe_local_t* p=pe_locais+i;
++    if (ruta_pac && p->origem==PE_PAC_DESTINO && p->ano==ano &&
++        br_reg_matches(p->origem,ano,NULL)) {
++      unsigned char* rec=get_rec(p->origem);
++      if (rec && rec_count(rec)==16)
++        pe_local_grade_posicoes(p->origem,libertad_posicoes,16,rec_clubs(rec),ano);
++      continue;
++    }
+ #ifdef PE_AREQUIPA_PROVINCIAL
+     if (p->origem==PE_AREQ_HEX) continue;
+ #endif
+@@ -493,6 +515,11 @@
+     }
+     const brgrid_t* g=brreg_grid(p->origem,p->largura);
+     unsigned slots[32];
++    if (ruta_pac && p->origem==PE_PAC_DESTINO) {
++      if (j==16 && pe_local_grade_posicoes(p->origem,libertad_posicoes,16,times,ano))
++        cperu_listar(p->origem,times,16);
++      continue;
++    }
+ #ifdef PE_AMAZONAS_POSICOES
+     if (p->origem==63023) {
+       if (j==12 && pe_local_grade_posicoes(63023,pe_amazonas_posicoes,12,times,ano))

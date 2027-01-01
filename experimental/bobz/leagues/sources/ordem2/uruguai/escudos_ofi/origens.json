@@ -1,0 +1,596 @@
+{
+ "78808": {
+  "nome": "FERRO CARRIL - SALTO",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_A.pdf",
+  "pagina": 13,
+  "legenda": "FERRO CARRIL (SAL)",
+  "sha256_png": "b1f273bf5d22b885be3b1dc5f52ea7602ab1598807b946f010eb151834183980"
+ },
+ "78820": {
+  "nome": "PEÑAROL - RIVERA",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_A.pdf",
+  "pagina": 13,
+  "legenda": "PEÑAROL (RIV)",
+  "sha256_png": "3b444eb4e2703b2ed78808ff10f368b2a260bfda012017fc038a1f61b73e8bd7"
+ },
+ "78804": {
+  "nome": "BELLA VISTA - PAYSANDU",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_A.pdf",
+  "pagina": 13,
+  "legenda": "AT. BELLA VISTA (PAY)",
+  "sha256_png": "a0d73ce943e0fed972cd0499d868507038fc31f62f661e5ec40a4a8e3b9fb020"
+ },
+ "78800": {
+  "nome": "ARSENAL - SALTO",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_A.pdf",
+  "pagina": 13,
+  "legenda": "AT. ARSENAL (SAL)",
+  "sha256_png": "23aa6e43649331ee49afe750c22a16d053d3a9c063537914faf4121dd57b9b4a"
+ },
+ "78809": {
+  "nome": "GLADIADOR - SALTO",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_A.pdf",
+  "pagina": 13,
+  "legenda": "GLADIADOR (SAL)",
+  "sha256_png": "49b264fb44db7f6b2316059a500b1d3ac3fa23b9b3b8ff89e1a721074c9ae990"
+ },
+ "78807": {
+  "nome": "ESTUDIANTES - TACUAREMBO",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_A.pdf",
+  "pagina": 13,
+  "legenda": "ESTUDIANTES (TBÓ)",
+  "sha256_png": "31ea5f44859c2334d81a3d285bc2a20c37ccca733c9f8ab2cfbe129e5328c081"
+ },
+ "78830": {
+  "nome": "URUGUAY - BELLA UNION",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_A.pdf",
+  "pagina": 13,
+  "legenda": "URUGUAY (BEU)",
+  "sha256_png": "25208b9859f2c58eb1a31fba991bf3cbc0916c8f565281739e53a7a8cabadd13"
+ },
+ "78829": {
+  "nome": "UNIVERSITARIO - SALTO",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_A.pdf",
+  "pagina": 13,
+  "legenda": "UNIVERSITARIO (SAL)",
+  "sha256_png": "0f2dbc7d6796e1352fa0c7becf9ea709c263f1182c7090ae8c7ef0eb91c7907b"
+ },
+ "78826": {
+  "nome": "SAN CARLOS - COLONIA",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_A.pdf",
+  "pagina": 14,
+  "legenda": "SAN CARLOS (COL)",
+  "sha256_png": "65e4eb236ed9a666846e73692c56a61023ddb03120576e73e87179b5847814c0"
+ },
+ "78813": {
+  "nome": "JUVENTUD - COLONIA",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_A.pdf",
+  "pagina": 14,
+  "legenda": "JUVENTUD (COL)",
+  "sha256_png": "fb6866755b449baa09e5e2802505314f9b68f8ff340d344fb71778f7612b6f14"
+ },
+ "78814": {
+  "nome": "LAURELES - F.BENTOS",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_A.pdf",
+  "pagina": 14,
+  "legenda": "LAURELES FC (FBE)",
+  "sha256_png": "fb6866755b449baa09e5e2802505314f9b68f8ff340d344fb71778f7612b6f14"
+ },
+ "78819": {
+  "nome": "NACIONAL - N.HELVECIA",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_A.pdf",
+  "pagina": 14,
+  "legenda": "CLUB NACIONAL (NHE)",
+  "sha256_png": "eb25d138edd73506d05edc8c34672558be48e2d7376f12ef77b4c705c0596a39"
+ },
+ "78821": {
+  "nome": "POLANCOS - N.PALMIRA",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_A.pdf",
+  "pagina": 14,
+  "legenda": "POLANCOS (NPA)",
+  "sha256_png": "b26c3db6c8c7335cbf35fd8115d162e3ba6a8e44347fee0d87fff340c29b5324"
+ },
+ "78828": {
+  "nome": "SPORTIVO BARRACAS - DOLORES",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_A.pdf",
+  "pagina": 14,
+  "legenda": "SP. BARRACAS (DOL)",
+  "sha256_png": "848933c0f89cc7e503cf21c8e28354144b006369839274a48fbf93aaa3ecdb11"
+ },
+ "78811": {
+  "nome": "INDEPENDIENTE - TRINIDAD",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_A.pdf",
+  "pagina": 14,
+  "legenda": "INDEPENDIENTE (FLR)",
+  "sha256_png": "bb0ca2c6f037c3fbc2413aea41167cf2ef5f2fbddbf4110a1ddecc389c0a306b"
+ },
+ "78822": {
+  "nome": "PORONGOS - TRINIDAD",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_A.pdf",
+  "pagina": 14,
+  "legenda": "PORONGOS FC (FLR)",
+  "sha256_png": "38193e552d41ef9b2a434ba96aaf75e055d7ec5787a5f939f49d78827e81f2a5"
+ },
+ "78823": {
+  "nome": "RACING - DURAZNO",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_A.pdf",
+  "pagina": 15,
+  "legenda": "RACING (DUR)",
+  "sha256_png": "fb6866755b449baa09e5e2802505314f9b68f8ff340d344fb71778f7612b6f14"
+ },
+ "78801": {
+  "nome": "ATENAS - TALA",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_A.pdf",
+  "pagina": 15,
+  "legenda": "ATENAS (TAL)",
+  "sha256_png": "dc8b4028cc49fc5ac01dcb5ef704a50760cfd340f96db708ac8b51498ff292a9"
+ },
+ "78818": {
+  "nome": "NACIONAL - FLORIDA",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_A.pdf",
+  "pagina": 15,
+  "legenda": "NACIONAL (FLO)",
+  "sha256_png": "fb6866755b449baa09e5e2802505314f9b68f8ff340d344fb71778f7612b6f14"
+ },
+ "78802": {
+  "nome": "ATLETICO FLORIDA - FLORIDA",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_A.pdf",
+  "pagina": 15,
+  "legenda": "AT. FLORIDA (FLO)",
+  "sha256_png": "fb6866755b449baa09e5e2802505314f9b68f8ff340d344fb71778f7612b6f14"
+ },
+ "78805": {
+  "nome": "CAMPANA DE LIBERTAD - SAN JOSE",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_A.pdf",
+  "pagina": 15,
+  "legenda": "CAMPANA (LIB)",
+  "sha256_png": "fb6866755b449baa09e5e2802505314f9b68f8ff340d344fb71778f7612b6f14"
+ },
+ "78831": {
+  "nome": "WANDERERS - DURAZNO",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_A.pdf",
+  "pagina": 15,
+  "legenda": "WANDERERS (DUR)",
+  "sha256_png": "658c4fd57ae313e9a7684d8c80a00e92bc8fea69708e88d8d5d4dce73ae5a664"
+ },
+ "78825": {
+  "nome": "SAN BAUTISTA VIDA NUEVA - TALA",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_A.pdf",
+  "pagina": 15,
+  "legenda": "SAN BAUTISTA VD (SBA)",
+  "sha256_png": "fb6866755b449baa09e5e2802505314f9b68f8ff340d344fb71778f7612b6f14"
+ },
+ "78824": {
+  "nome": "RIO NEGRO - SAN JOSE",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_A.pdf",
+  "pagina": 15,
+  "legenda": "I.A RÌO NEGRO (SJO)",
+  "sha256_png": "fb6866755b449baa09e5e2802505314f9b68f8ff340d344fb71778f7612b6f14"
+ },
+ "78803": {
+  "nome": "BARRIO OLIMPICO - MINAS",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_A.pdf",
+  "pagina": 16,
+  "legenda": "BARRIO OLÍMPICO (MIN)",
+  "sha256_png": "fb6866755b449baa09e5e2802505314f9b68f8ff340d344fb71778f7612b6f14"
+ },
+ "78816": {
+  "nome": "LAVALLEJA - ROCHA",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_A.pdf",
+  "pagina": 16,
+  "legenda": "C.A LAVALLEJA (ROC)",
+  "sha256_png": "18f364bfd9663daf75bb82460448fd9f650b07b42fd039844d0a3eea32cac851"
+ },
+ "78812": {
+  "nome": "ITUZAINGO - MALDONADO",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_A.pdf",
+  "pagina": 16,
+  "legenda": "ITUZAINGÓ (PDE)",
+  "sha256_png": "fb6866755b449baa09e5e2802505314f9b68f8ff340d344fb71778f7612b6f14"
+ },
+ "78817": {
+  "nome": "LIBERTAD DE S.CARLOS - MALDONADO",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_A.pdf",
+  "pagina": 16,
+  "legenda": "CLUB LIBERTAD (SCA)",
+  "sha256_png": "4118993db6dcf7cd62879c0cbe6e1c1ce022c08e8065f50891676367690870eb"
+ },
+ "78810": {
+  "nome": "HURACAN - T.TRES",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_A.pdf",
+  "pagina": 16,
+  "legenda": "HURACÁN (TYT)",
+  "sha256_png": "fb6866755b449baa09e5e2802505314f9b68f8ff340d344fb71778f7612b6f14"
+ },
+ "78806": {
+  "nome": "CERRO ARROZAL 33 - VERGARA",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_A.pdf",
+  "pagina": 16,
+  "legenda": "CERRO (VER)",
+  "sha256_png": "fb6866755b449baa09e5e2802505314f9b68f8ff340d344fb71778f7612b6f14"
+ },
+ "78815": {
+  "nome": "LAVALLEJA - MINAS",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_A.pdf",
+  "pagina": 16,
+  "legenda": "LAVALLEJA FC (MIN)",
+  "sha256_png": "fb6866755b449baa09e5e2802505314f9b68f8ff340d344fb71778f7612b6f14"
+ },
+ "78827": {
+  "nome": "SAN CARLOS - MALDONADO",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_A.pdf",
+  "pagina": 16,
+  "legenda": "C.A SAN CARLOS (SCA)",
+  "sha256_png": "fb6866755b449baa09e5e2802505314f9b68f8ff340d344fb71778f7612b6f14"
+ },
+ "78841": {
+  "nome": "CUAREIM - BELLA UNION",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 7,
+  "legenda": "CUAREIM (BEU)",
+  "sha256_png": "a22616c52454b5e52a87692c3c118604374664fd7d96380fdc66163a096a2c8e"
+ },
+ "78834": {
+  "nome": "BARRIO ALBISU - COL.AGRARIAS SALTO",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 7,
+  "legenda": "BARRIO ALBISU (SAL)",
+  "sha256_png": "fec7afd0a8a4a0689139204f0d7cf7bc2b5fdf4e9e2faa38b78fdff4d924b234"
+ },
+ "78873": {
+  "nome": "SAN LORENZO - YOUNG",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 7,
+  "legenda": "SAN LORENZO (YOU)",
+  "sha256_png": "ff82eec572b757881b4e028095a997ab19d663ce9380aa6d7d6e1b120064c9be"
+ },
+ "78877": {
+  "nome": "TULIPAN - F.BENTOS",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 7,
+  "legenda": "TULIPÁN (FBE)",
+  "sha256_png": "6f5a5a8bad9786e0e45b24f2b8aed676e0664f2411a1167da0a4cc512b21dcf0"
+ },
+ "78858": {
+  "nome": "LIBERTAD - DOLORES",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 7,
+  "legenda": "LIBERTAD (DOL)",
+  "sha256_png": "bc22eb047bdd19bdbf7c194169db3df68817d8480a06058d5a2cc305916c3fd2"
+ },
+ "78839": {
+  "nome": "COLON - CARDONA",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 7,
+  "legenda": "COLÓN (CAR)",
+  "sha256_png": "778caed9d372d4117ec620d5a9c91b54526b8c55b3b85408a4dcc358e3ff45f2"
+ },
+ "78837": {
+  "nome": "CENTRAL - SAN JOSE",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 7,
+  "legenda": "CENTRAL (SJO)",
+  "sha256_png": "cc880b1fe230fc98775607cff1df42b4bc08072e1645d3ab227ff725411012d1"
+ },
+ "78857": {
+  "nome": "LARRAÑAGA - CARDONA",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 7,
+  "legenda": "LARRAÑAGA (CAR)",
+  "sha256_png": "7527b3c6f039e97a523c0f7ea2b52ecc27b98878cee07133105ff653a8f227b5"
+ },
+ "78842": {
+  "nome": "EL GENERAL - COLONIA",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 7,
+  "legenda": "EL GENERAL (COL)",
+  "sha256_png": "821c8b1fe53627655e76ed6b0786c70f06b99414cdec4d46df0ce399078608b1"
+ },
+ "78848": {
+  "nome": "INDEPENDIENTE - J.LACAZE",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 7,
+  "legenda": "INDEPENDIENTE (JLA)",
+  "sha256_png": "d212db416b08fe0f5fcac980acbb1adbc35bf38d6def5570967fa86d86a27ef3"
+ },
+ "78847": {
+  "nome": "HURACAN - COLONIA",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 7,
+  "legenda": "HURACÁN RIACHUELO (COL)",
+  "sha256_png": "6b410344403c3d5f7a51529fac7bb0c979e1b1bcf51ca1c9bf7311558539b450"
+ },
+ "78861": {
+  "nome": "NACIONAL - CARDONA",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 7,
+  "legenda": "NACIONAL (CAR)",
+  "sha256_png": "c1365dcf3af324718f25a9baf3d0e6010c0b09246a47c92a143c342dda8f733c"
+ },
+ "78868": {
+  "nome": "ORIENTAL DE RODRIGUEZ - E.PAULLIER",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 7,
+  "legenda": "AT. ORIENTAL de V. RODRÍGUEZ (ECI)",
+  "sha256_png": "f26e85ac59f38d9e260babc1a18289c0fde5518451aefdc9ef1b170eac78bb7c"
+ },
+ "78865": {
+  "nome": "NACIONAL DE LA PAZ C.P. - HELVETICA",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 7,
+  "legenda": "NACIONAL LA PAZ (COL)",
+  "sha256_png": "de1f667d6887267ee0665e484a797e537831725437d84cebbd92b2efd7609dcb"
+ },
+ "78835": {
+  "nome": "CANDIL - FLORIDA",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 8,
+  "legenda": "CANDIL (FLO)",
+  "sha256_png": "6027d2ec1f3cba6d52d1083903b105d7733f84531bdf40afa7021c684bfb7aac"
+ },
+ "78882": {
+  "nome": "VIDA NUEVA SAN JACINTO - TALA",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 8,
+  "legenda": "VIDA NUEVA (SJA)",
+  "sha256_png": "71f9dee63a4c3ee2cb261e0604362f2c8830534ebbb49fde76c8c241906f193e"
+ },
+ "78883": {
+  "nome": "WANDERERS - STA.LUCIA CANELONES",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 8,
+  "legenda": "WANDERERS (SLU)",
+  "sha256_png": "c6f6333407cd1c48850294664cfdc670ccbdbfb24d4e17257a2dd9a7fbe89da4"
+ },
+ "78856": {
+  "nome": "LA KMORRA - SARANDI GRANDE",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 8,
+  "legenda": "LA KMORRA (SGR)",
+  "sha256_png": "c166464b90df0b3e916e448b7506facba28865169622b64f901c892579eefa8a"
+ },
+ "78867": {
+  "nome": "OLMOS - SOCA",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 8,
+  "legenda": "C.S Y DEPORTIVO OLMOS (VOL)",
+  "sha256_png": "1351df74ec6433c0da81308256480f22075323a9d04b0d10c4a34f3277a0457a"
+ },
+ "78840": {
+  "nome": "COLON DE SAN CARLOS - MALDONADO",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 8,
+  "legenda": "COLÓN (SCA)",
+  "sha256_png": "e5ccbdf821d62f190249a6bb1b0b049cbfea8c3c2e9a49116c322ff46b5388f2"
+ },
+ "78864": {
+  "nome": "NACIONAL - TALA",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 8,
+  "legenda": "NACIONAL (TAL)",
+  "sha256_png": "4c7f3c1d5ab6737d39e72eacc6e566aeff367f58952cf40538e27ce8ad7147b4"
+ },
+ "78860": {
+  "nome": "MENDOZA - FLORIDA",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 8,
+  "legenda": "MENDOZA (FLO)",
+  "sha256_png": "da74c40e4d8a3b20334bf1e6b0eeddfa9b34ade170e4b63a321488b1a00f5df6"
+ },
+ "78871": {
+  "nome": "PUNTA DEL ESTE - MALDONADO",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 8,
+  "legenda": "PUNTA DEL ESTE (PDE)",
+  "sha256_png": "d7f38a68aca315de15c7b9b8bb780e003438318f44ba082a8ad8576f6c5902e9"
+ },
+ "78855": {
+  "nome": "LA FLORESTA - SOCA",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 8,
+  "legenda": "LA FLORESTA (ELF)",
+  "sha256_png": "937ce300825cb0db230480ffaeb64167fa6c6eb514df6c8ebffc40d853c8334a"
+ },
+ "78854": {
+  "nome": "LA CUCHILLA - AIGUA",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 8,
+  "legenda": "LA CUCHILLA (AIG)",
+  "sha256_png": "ab4bba185e8138aea9cee33bad8c06b769b2fbf6e1acd7cab7f8c06f15fbbd25"
+ },
+ "78878": {
+  "nome": "UNION BARRIO COYA - VARELA",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 8,
+  "legenda": "UNIÓN BARRIO COYA (VAR)",
+  "sha256_png": "0f0d492de736cdc21d502da48a27dc43b6eb1c1bb0356620b88e61bbfd4f48b9"
+ },
+ "78875": {
+  "nome": "TABARE DEL NORTE - B.BRUM",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 12,
+  "legenda": "TABARÉ DEL NORTE (BBR)",
+  "sha256_png": "0a28737dbae24ee9a8223cacaa0f3729cb51b279bcadddb7a9fffb09e2485753"
+ },
+ "78863": {
+  "nome": "NACIONAL - SALTO",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 12,
+  "legenda": "NACIONAL FC (SAL)",
+  "sha256_png": "c358ce45336cdae19e220d868d41ac1b000cdb1431da0c863353fb1fdc63316b"
+ },
+ "78836": {
+  "nome": "CEIBAL - SALTO",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 12,
+  "legenda": "CEIBAL (SAL)",
+  "sha256_png": "671f0d19cb193885dc8909ec29c8d39693a67f35775796b98d3f7a354dc482b9"
+ },
+ "78849": {
+  "nome": "INDEPENDIENTE - MERCEDES",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 12,
+  "legenda": "INDEPENDIENTE (MER)",
+  "sha256_png": "074c0f7c939f06905d709281acd1ad39ac7ae80c73f5dfab141e20dd2758ae87"
+ },
+ "78866": {
+  "nome": "OBREROS UNIDOS - GUICHON",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 12,
+  "legenda": "OBREROS UNIDOS (GUI)",
+  "sha256_png": "5448b74ce2eae20f8e7a9ad42df173d8ff929ba475f829465ff097746289f07c"
+ },
+ "78832": {
+  "nome": "18 DE JULIO - F.BENTOS",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 12,
+  "legenda": "I.A 18 DE JULIO (FBE)",
+  "sha256_png": "c95ebfc02abd345f8165a1457fb1920777ad3c403e1ab93b3a427516c4647239"
+ },
+ "78844": {
+  "nome": "FRATERNIDAD - CENTRO SORIANO",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 13,
+  "legenda": "FRATERNIDAD (ROD)",
+  "sha256_png": "4f2f0083f0ea418422426ab2e311ded6a826f8ce9cc9a6f61e37d57f3b0865a0"
+ },
+ "78880": {
+  "nome": "URUGUAYO - CARMELO",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 13,
+  "legenda": "URUGUAYO (CLO)",
+  "sha256_png": "1ab4fbc55e93b39b0cbff84e7a43571dbed0607aa10fe57011fd4fd3eb79174e"
+ },
+ "78846": {
+  "nome": "HORQUETA WANDERERS - COLONIA",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 13,
+  "legenda": "HORQUETA WANDERES (COL)",
+  "sha256_png": "484570c40c0de994ffbd676683284238f8119a32b4f979a9572257a5749db06e"
+ },
+ "78881": {
+  "nome": "URUGUAYO - CENTRO COLONIA",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 13,
+  "legenda": "URUGUAYO (MIG)",
+  "sha256_png": "59779df2873efef0badecc690caa942bf5018050950b73b932dde063aa352ee7"
+ },
+ "78852": {
+  "nome": "JUVENTUD UNIDA - LIBERTAD",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 13,
+  "legenda": "JUVENTUD UNIDA (LIB)",
+  "sha256_png": "9480da6f41b65dc087311e9ec69e9f08b9ec4b3623e51b1f2c3cc7df89bfb0ee"
+ },
+ "78879": {
+  "nome": "UNIVERSAL - SAN JOSE",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 13,
+  "legenda": "UNIVERSAL (SJO)",
+  "sha256_png": "71ff1ccc8cb9d5362b05b6dab1e763b7a311169cc1b1b7a7cc15f1786f9633af"
+ },
+ "78869": {
+  "nome": "PEÑAROL DE OMBUES - CENTRO COLONIA",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 14,
+  "legenda": "C.A PEÑAROL (OMB)",
+  "sha256_png": "92be60613d4215e46e0a55e86b571cca2be57488055ffcd43fc11648402658c1"
+ },
+ "78850": {
+  "nome": "JUANICO - CANELONES",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 14,
+  "legenda": "JUANICÓ (CAN)",
+  "sha256_png": "353d0165b171caa6b2d3560adbde96ed1525473b7fbe3fea19d555d0a1fa39af"
+ },
+ "78874": {
+  "nome": "SPORTIVO YI - DURAZNO",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 14,
+  "legenda": "SPORTIVO YÍ (DUR)",
+  "sha256_png": "14b19d2b8dc048b06c9695bcfc624972e3c2a07f18db24d0cbd80ca9122ad180"
+ },
+ "78859": {
+  "nome": "LIBERTAD - P.TOROS",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 14,
+  "legenda": "LIBERTAD (PDT)",
+  "sha256_png": "b7837c89cdf38e67cbeee74638911a33f93def732340ef765d5140a8cae44f27"
+ },
+ "78838": {
+  "nome": "CHACARITA - TRINIDAD",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 14,
+  "legenda": "CHACARITA (FLR)",
+  "sha256_png": "f69f83091d9cacc7eafcb801b2e651c96f0a38ec977382296e17e187ebf3033e"
+ },
+ "78872": {
+  "nome": "QUILMES - FLORIDA",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 15,
+  "legenda": "QUILMES (FLO)",
+  "sha256_png": "b391305623db3e676f2b4594bd6e54174c01de98369b5b74f63422494b4380d8"
+ },
+ "78845": {
+  "nome": "FRATERNIDAD - SARANDI GRANDE",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 15,
+  "legenda": "FRATERNIDAD (SGR)",
+  "sha256_png": "cece4ab21e7784e0a291de594a1169144847e68d10984caf1c137b7f4ee85d15"
+ },
+ "78870": {
+  "nome": "PIRIAPOLIS - Z.OESTE MALDONADO",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 15,
+  "legenda": "PIRIÁPOLIS FC (PIR)",
+  "sha256_png": "92280a4be2a8e1847c6eb2cb4221649c32c1901af17724d3c82efb1349e05d6c"
+ },
+ "78851": {
+  "nome": "JUVENIL 16 - PANDO",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 15,
+  "legenda": "JUVENIL 16 (PAN)",
+  "sha256_png": "2c93613873e5b8c52ce01d26dc0238e812b9953710bb54515a835f5c353bf5b9"
+ },
+ "78833": {
+  "nome": "ATL. FERNANDINO - MALDONADO",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 16,
+  "legenda": "AT. FERNANDINO (MAL)",
+  "sha256_png": "a8cda8949ae8ad3e635dfc7e0aef2f45735e9c25d5504d71d07d83231638dcd9"
+ },
+ "78843": {
+  "nome": "FERROCARRILERO - EMP.OLMOS",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 16,
+  "legenda": "FERROCARRILERO (EMO)",
+  "sha256_png": "4d7aca71cb3165e2be3d918eda6278b8cab1ce0eb66c70460fa1a31f8342f6af"
+ },
+ "78853": {
+  "nome": "LA CORONILLA - CHUY",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 16,
+  "legenda": "LA CORONILLA (COR)",
+  "sha256_png": "9d2f7222588b96671fcb70d7f7384aadaa45c781b78881ab500f61a2cac1556d"
+ },
+ "78876": {
+  "nome": "TREINTA Y TRES - T.TRES",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 16,
+  "legenda": "TREINTA Y TRES FC (TYT)",
+  "sha256_png": "edfe17986086dfcf0b0cec96767ba475a71f1a973f0a9ff624a4c4d767f7e789"
+ },
+ "78862": {
+  "nome": "NACIONAL - MINAS",
+  "fonte": "https://ofi.org.uy/news/images/boletines/torneos/clubes/2026/2026_Fixture_Reglamento_particular_de_la_Competicion_Divisional_B.pdf",
+  "pagina": 16,
+  "legenda": "NACIONAL (MIN)",
+  "sha256_png": "e39ce04befb677b65ce4dfe0b12211b3bbdad5a09565a92d603c121e0121fbb3"
+ },
+ "78884": {
+  "nome": "BOLA OCHO - RIVERA",
+  "fonte": "https://delaplatea.com/details.php?id=2100",
+  "legenda": "Bola 8 FC",
+  "sha256_png": "b989ba44a3d28982fec2f004855ccd3b09af676f5705edac7b02a712688c6b66"
+ }
+}

@@ -1,0 +1,48 @@
+--- a/tools/native/fl26swiss.c
++++ b/tools/native/fl26swiss.c
+@@ -5667,6 +5667,16 @@
+   return 1;
+ }
+ static int lpre_year(void) { return (abs_day() + 183) / 365; }          /* the season, as ccup_fill_days */
++static int poko_due(const lpre_t* l, int d)
++{
++  return l->poko && d >= l->days[1] && d < (l->days[1] < 182 ? 182 : 365);
++}
++/* The calendar's July rollover takes place between the group stage and the modern
++   Sudamericana playoffs. Attribute the playoff to the sporting edition of its groups. */
++static int poko_year(const lpre_t* l)
++{
++  return lpre_year() - (l->days[1] >= 182 && today() >= 182);
++}
+ /* match records under the master and its ties; -1 when the match table cannot be read */
+ static int lpre_matches(const lpre_t* l)
+ {
+@@ -6510,7 +6520,7 @@
+     }
+     l->gwin[j] = w;
+   }
+-  l->gwin_year = lpre_year();
++  l->gwin_year = poko_year(l);
+   logf("fl26swiss: cup %u -- the 8 group winners kept for the round of 16 (A %08x ... H %08x)",
+        (unsigned)c->reg, l->gwin[0], l->gwin[7]);
+ }
+@@ -6678,8 +6688,8 @@
+ static void poko_ko(int i, void* started)
+ {
+   lpre_t* l = &g_lpre[i];
+-  int d = today(), year = lpre_year();
+-  if (!l->poko || d < l->days[1] || d >= 182) return;
++  int d = today(), year = poko_year(l);
++  if (!poko_due(l, d)) return;
+   const ccup_t* c = lpre_cup(l);
+   int k = c ? (int)(c - g_ccup) : -1;
+   unsigned char* ko = c ? get_rec(c->ko) : 0;
+@@ -8066,7 +8076,7 @@
+       int before = g_lpre[li].ko_year;
+       g_lpre[li].ko_year = -1;
+       poko_ko(li, started);
+-      if (g_lpre[li].ko_year == lpre_year() && before != lpre_year()) ok = 1;
++      if (g_lpre[li].ko_year == poko_year(&g_lpre[li]) && before != g_lpre[li].ko_year) ok = 1;
+       return ok;
+     }
+   }

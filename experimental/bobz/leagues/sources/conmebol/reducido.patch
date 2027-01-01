@@ -1,0 +1,172 @@
+--- /dev/null
++++ b/primera_b.h
+@@ -0,0 +1,86 @@
++/* AFA Boletin 6824, arts. 6-7; Reglamento General, art. 112. */
++#define METRO_LIGA 335
++#define METRO_REDUCIDO 1359
++#define METRO_CLUBES 22
++#define METRO_JOGOS (METRO_CLUBES * (METRO_CLUBES - 1))
++
++typedef struct { unsigned played, home, away; } metro_score_t;
++typedef struct { unsigned index; int points, difference, scored; } metro_rank_t;
++
++static int metro_cmp(const void* left, const void* right)
++{
++  const metro_rank_t *a=left, *b=right;
++  if (a->points != b->points) return b->points - a->points;
++  if (a->difference != b->difference) return b->difference - a->difference;
++  return b->scored - a->scored;
++}
++
++static int metro_group(metro_rank_t* rows, unsigned count, unsigned base, int first,
++                       const metro_score_t scores[METRO_CLUBES][METRO_CLUBES])
++{
++  for (unsigned i=0; i<count; i++) {
++    unsigned club=rows[i].index;
++    rows[i]=(metro_rank_t){.index=club};
++    for (unsigned j=0; j<count; j++) {
++      unsigned other=rows[j].index;
++      if (other==club) continue;
++      metro_score_t h=scores[club][other], a=scores[other][club];
++      if (h.played!=1 || a.played!=1) return 0;
++      rows[i].points+=(h.home>h.away ? 3 : h.home==h.away)+(a.away>a.home ? 3 : a.away==a.home);
++      rows[i].scored+=(int)h.home+(int)a.away;
++      rows[i].difference+=(int)h.home+(int)a.away-(int)h.away-(int)a.home;
++    }
++  }
++  qsort(rows,count,sizeof(*rows),metro_cmp);
++  /* Art. 111 requires a deciding match for a tie on points at the top. */
++  if (first && rows[0].points==rows[1].points) return 0;
++  for (unsigned i=0; i<count && base+i<9; ) {
++    unsigned j=i+1;
++    while (j<count && !metro_cmp(rows+i,rows+j)) j++;
++    if (j>i+1 && (j-i==count || !metro_group(rows+i,j-i,base+i,0,scores))) return 0;
++    i=j;
++  }
++  return 1;
++}
++
++static int metro_order(const unsigned char* matches, uint32_t capacity, unsigned year,
++                       const uint32_t* teams, br_row_t* order)
++{
++  metro_score_t scores[METRO_CLUBES][METRO_CLUBES]={0};
++  metro_rank_t rows[METRO_CLUBES];
++  for (unsigned i=0; i<METRO_CLUBES; i++) {
++    if (!(teams[i]>>14) || (teams[i]>>14)==0x3ffffu) return 0;
++    for (unsigned j=0; j<i; j++) if (same_club(teams[i],teams[j])) return 0;
++    rows[i]=(metro_rank_t){.index=i};
++  }
++  for (uint32_t i=0; matches && i<capacity; i++) {
++    const unsigned char* m=matches+(size_t)i*MATCH_STRIDE;
++    if (*(const uint16_t*)m==0xffff || *(const uint16_t*)(m+4)!=METRO_LIGA ||
++        *(const uint16_t*)(m+8)!=year) continue;
++    if (!(m[7]&0x40)) return 0;
++    uint32_t a=*(const uint32_t*)(m+0x14), b=*(const uint32_t*)(m+0x18);
++    unsigned x=0,y=0;
++    while (x<METRO_CLUBES && !same_club(a,teams[x])) x++;
++    while (y<METRO_CLUBES && !same_club(b,teams[y])) y++;
++    if (x==METRO_CLUBES || y==METRO_CLUBES || x==y || scores[x][y].played) return 0;
++    scores[x][y]=(metro_score_t){1,m[0x1c],m[0x1f]};
++  }
++  if (!metro_group(rows,METRO_CLUBES,0,1,scores)) return 0;
++  for (unsigned i=0; i<METRO_CLUBES; i++) order[i]=(br_row_t){.club=teams[rows[i].index],.pos=(int)i};
++  return 1;
++}
++
++static int metro_reseed(const br_row_t* ranks, uint32_t* survivors, unsigned count)
++{
++  uint32_t sorted[BRREG_TIES];
++  unsigned n=0;
++  for (unsigned r=1; r<=8; r++)
++    for (unsigned i=0; i<count; i++)
++      if (same_club(ranks[r].club,survivors[i])) {
++        if (n && same_club(sorted[n-1],survivors[i])) return 0;
++        sorted[n++]=survivors[i];
++      }
++  if (n!=count) return 0;
++  memcpy(survivors,sorted,n*sizeof(*sorted));
++  return 1;
++}
+--- a/brasil_regional.h
++++ b/brasil_regional.h
+@@ -561,19 +561,24 @@
+   return (src >> 8) < config->ngroups && index <= config->group_sizes[src >> 8];
+ }
+ 
++#include "primera_b.h"
++
+ /* league, cup, year, enabled, kickoff, group games, group count, phases;
+    each group: count and club IDs; each phase: first date, return date (or 0),
+    number of ties and two seed references per tie. */
+ __declspec(dllexport) int fl26_swiss_brregional(const uint32_t* v, int n)
+ {
++  const int metro = v && n >= 9 && v[0] == METRO_LIGA && v[1] == METRO_REDUCIDO &&
++                    v[3] == BRREG_STATE && v[5] == METRO_JOGOS && v[6] == 1 &&
++                    v[7] == 3 && v[8] == METRO_CLUBES;
+   if (!v || n < 8 ||
+-      !((v[0] >= 1 && v[0] <= 1022 && v[1] >= 1 && v[1] <= 1022) ||
++      !(metro || (v[0] >= 1 && v[0] <= 1022 && v[1] >= 1 && v[1] <= 1022) ||
+         (fl27_new_league(v[0]) && v[1] == v[0] + 1024u && v[3] == BRREG_STATE) ||
+         (v[0] == 538 && v[1] == 4096 && v[3] == BRREG_STATE && v[5] == 64 && v[6] == 4 && v[7] == 3)) ||
+       (v[0] == v[1]) != (v[3] == BRREG_TABLE) ||
+       v[2] < 2026 || v[2] > 2999 || v[3] > BRREG_TABLE ||
+       (v[3] < BRREG_STATE && v[4] < 4) || v[4] >= 365 ||
+-      (v[3] != BRREG_DIRECT && !v[5]) || v[5] > BRGRID_PAIRS ||
++      (v[3] != BRREG_DIRECT && !v[5]) || (!metro && v[5] > BRGRID_PAIRS) ||
+       !v[6] || v[6] > BRREG_GROUPS || (!v[7]) != (v[3] == BRREG_TABLE) ||
+       v[7] > BRREG_PHASES) return 0;
+   brreg_t config = {0};
+@@ -912,6 +917,14 @@
+ {
+   unsigned n = 0;
+   for (int g = 0; g < config->ngroups; g++) n += config->group_sizes[g];
++  if (config->league == METRO_LIGA && config->cup == METRO_REDUCIDO) {
++    unsigned char* rec=get_rec(config->league);
++    uint32_t cap=0;
++    const unsigned char* matches=br_matches(&cap);
++    if (!rec || rec_count(rec)!=METRO_CLUBES || !metro_order(matches,cap,year,rec_clubs(rec),overall)) return 0;
++    memcpy(groups[0],overall,METRO_CLUBES*sizeof(*overall));
++    return 1;
++  }
+   int linked_table = config->active == BRREG_STATE || config->active == BRREG_DROP ||
+                      config->active == BRREG_QUALIFIER || config->active == BRREG_TABLE;
+   unsigned char* rec = linked_table ? get_rec(config->league) : 0;
+@@ -1191,7 +1204,7 @@
+ 
+ __declspec(dllexport) int fl26_swiss_brregional_blocks_legacy(uint32_t reg, uint32_t year)
+ {
+-  return reg && (reg <= 1022 || fl27_new_cup(reg)) && reg != brreg_registering && year >= 2026 && year <= 2999 &&
++  return reg && (reg <= 1022 || fl27_new_cup(reg) || reg == METRO_REDUCIDO) && reg != brreg_registering && year >= 2026 && year <= 2999 &&
+          brreg_owns_bracket((uint16_t)reg, (int)year);
+ }
+ 
+@@ -1809,7 +1822,7 @@
+       config->year = (uint16_t)year;
+       config->opening = config->done = 0;
+     }
+-    if (fl27_new_cup(config->cup) && config->done &&
++    if ((fl27_new_cup(config->cup) || config->cup == METRO_REDUCIDO) && config->done &&
+         !brreg_results(config, config->nphases - 1, 0, 0)) config->done = 0;
+     if (!config->active || config->year != year || config->done || day < config->first - 3) continue;
+     int played = 0, games = config->active == BRREG_DIRECT ? 0 : br_reg_matches(config->league, year, &played);
+@@ -1883,7 +1896,9 @@
+           halves_needed |= group == BRREG_FIRST_HALF || group == BRREG_SECOND_HALF;
+         }
+       if (halves_needed && !brreg_half_tables(config, halves)) break;
+-      if (stage->flags & (BRREG_RESEED | BRREG_RESEED_FIRST)) {
++      if (r && config->cup == METRO_REDUCIDO && config->league == METRO_LIGA) {
++        if (!metro_reseed(overall,previous,config->phases[r-1].count)) break;
++      } else if (stage->flags & (BRREG_RESEED | BRREG_RESEED_FIRST)) {
+         br_row_t winners[BRREG_TIES];
+         unsigned n = config->phases[r - 1].count;
+         for (unsigned j = 0; j < n; j++) winners[j] = (br_row_t){.club = previous[j], .pos = (int)j};
+--- a/brasil_resultados.h
++++ b/brasil_resultados.h
+@@ -5,6 +5,7 @@
+ 
+ static int br_result_reg(uint16_t reg, int season)
+ {
++  if (reg == METRO_REDUCIDO) return brreg_owns_bracket(reg, season);
+   if ((!br_fixture_reg(reg) && !fl27_new_cup(reg)) || season < 1990 || season > 2200) return 0;
+   uint8_t regs[BR_STATS_REG_CAP] = {0};
+   for (int i = 0; i < g_br_catalog_count; i++) {
