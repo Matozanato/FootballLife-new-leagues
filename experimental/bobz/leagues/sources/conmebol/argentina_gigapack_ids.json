@@ -1,0 +1,408 @@
+{
+  "100009": [
+    {
+      "id": 73382,
+      "nome": "Real Pilar",
+      "rid_origem": 335
+    }
+  ],
+  "100031": [
+    {
+      "id": 73359,
+      "nome": "Ciudad de Bolívar",
+      "rid_origem": 333
+    }
+  ],
+  "104616": [
+    {
+      "id": 73341,
+      "nome": "Temperley",
+      "rid_origem": 334
+    }
+  ],
+  "104622": [
+    {
+      "id": 73349,
+      "nome": "Patronato",
+      "rid_origem": 334
+    }
+  ],
+  "104625": [
+    {
+      "id": 73366,
+      "nome": "Argentino de Quilmes",
+      "rid_origem": 335
+    }
+  ],
+  "104628": [
+    {
+      "id": 73367,
+      "nome": "Brown de Adrogué",
+      "rid_origem": 335
+    }
+  ],
+  "104629": [
+    {
+      "id": 73345,
+      "nome": "Defensores de Belgrano",
+      "rid_origem": 333
+    }
+  ],
+  "104630": [
+    {
+      "id": 73373,
+      "nome": "Dock Sud",
+      "rid_origem": 335
+    }
+  ],
+  "104631": [
+    {
+      "id": 73380,
+      "nome": "Flandria",
+      "rid_origem": 335
+    }
+  ],
+  "104634": [
+    {
+      "id": 73358,
+      "nome": "San Telmo",
+      "rid_origem": 333
+    }
+  ],
+  "104635": [
+    {
+      "id": 73369,
+      "nome": "Talleres de Escalada",
+      "rid_origem": 335
+    }
+  ],
+  "104636": [
+    {
+      "id": 73362,
+      "nome": "Tristán Suárez",
+      "rid_origem": 334
+    }
+  ],
+  "104637": [
+    {
+      "id": 73338,
+      "nome": "Racing de Córdoba",
+      "rid_origem": 333
+    }
+  ],
+  "109363": [
+    {
+      "id": 73343,
+      "nome": "Ferro",
+      "rid_origem": 333
+    }
+  ],
+  "109808": [
+    {
+      "id": 73378,
+      "nome": "Deportivo Merlo",
+      "rid_origem": 335
+    }
+  ],
+  "109822": [
+    {
+      "id": 73354,
+      "nome": "Colegiales",
+      "rid_origem": 334
+    }
+  ],
+  "109827": [
+    {
+      "id": 73368,
+      "nome": "Ituzaingó",
+      "rid_origem": 335
+    }
+  ],
+  "109828": [
+    {
+      "id": 73353,
+      "nome": "Acassuso",
+      "rid_origem": 333
+    }
+  ],
+  "109829": [
+    {
+      "id": 73365,
+      "nome": "Argentino de Merlo",
+      "rid_origem": 335
+    }
+  ],
+  "109831": [
+    {
+      "id": 73370,
+      "nome": "Comunicaciones",
+      "rid_origem": 335
+    }
+  ],
+  "109832": [
+    {
+      "id": 73377,
+      "nome": "Deportivo Laferrere",
+      "rid_origem": 335
+    }
+  ],
+  "109833": [
+    {
+      "id": 73379,
+      "nome": "Excursionistas",
+      "rid_origem": 335
+    }
+  ],
+  "109834": [
+    {
+      "id": 73361,
+      "nome": "Midland",
+      "rid_origem": 334
+    }
+  ],
+  "109836": [
+    {
+      "id": 73381,
+      "nome": "Liniers",
+      "rid_origem": 335
+    }
+  ],
+  "109838": [
+    {
+      "id": 73372,
+      "nome": "San Martín de Burzaco",
+      "rid_origem": 335
+    }
+  ],
+  "109839": [
+    {
+      "id": 73375,
+      "nome": "Villa Dálmine",
+      "rid_origem": 335
+    }
+  ],
+  "109844": [
+    {
+      "id": 73376,
+      "nome": "Defensores Unidos",
+      "rid_origem": 335
+    }
+  ],
+  "109845": [
+    {
+      "id": 73383,
+      "nome": "UAI Urquiza",
+      "rid_origem": 335
+    }
+  ],
+  "109853": [
+    {
+      "id": 73384,
+      "nome": "Villa San Carlos",
+      "rid_origem": 335
+    }
+  ],
+  "1924": [
+    {
+      "id": 71967,
+      "nome": "Godoy Cruz",
+      "rid_origem": 333
+    }
+  ],
+  "1925": [
+    {
+      "id": 71977,
+      "nome": "San Martín de San Juan",
+      "rid_origem": 334
+    }
+  ],
+  "98355": [
+    {
+      "id": 73344,
+      "nome": "Colón",
+      "rid_origem": 333
+    }
+  ],
+  "98356": [
+    {
+      "id": 73347,
+      "nome": "Gimnasia y Tiro",
+      "rid_origem": 334
+    }
+  ],
+  "98357": [
+    {
+      "id": 73339,
+      "nome": "San Martín de Tucumán",
+      "rid_origem": 334
+    }
+  ],
+  "98358": [
+    {
+      "id": 73332,
+      "nome": "Almirante Brown",
+      "rid_origem": 333
+    }
+  ],
+  "98359": [
+    {
+      "id": 73330,
+      "nome": "Atlético de Rafaela",
+      "rid_origem": 334
+    }
+  ],
+  "98360": [
+    {
+      "id": 73363,
+      "nome": "Arsenal de Sarandí",
+      "rid_origem": 335
+    }
+  ],
+  "98362": [
+    {
+      "id": 73374,
+      "nome": "Sportivo Italiano",
+      "rid_origem": 335
+    }
+  ],
+  "98363": [
+    {
+      "id": 73342,
+      "nome": "Deportivo Morón",
+      "rid_origem": 333
+    }
+  ],
+  "98365": [
+    {
+      "id": 73348,
+      "nome": "Nueva Chicago",
+      "rid_origem": 334
+    }
+  ],
+  "98366": [
+    {
+      "id": 73350,
+      "nome": "Quilmes",
+      "rid_origem": 334
+    }
+  ],
+  "98367": [
+    {
+      "id": 73333,
+      "nome": "All Boys",
+      "rid_origem": 333
+    }
+  ],
+  "98368": [
+    {
+      "id": 73331,
+      "nome": "Chacarita Juniors",
+      "rid_origem": 334
+    }
+  ],
+  "98369": [
+    {
+      "id": 73356,
+      "nome": "Los Andes",
+      "rid_origem": 333
+    }
+  ],
+  "98384": [
+    {
+      "id": 73337,
+      "nome": "Gimnasia de Jujuy",
+      "rid_origem": 334
+    }
+  ],
+  "98533": [
+    {
+      "id": 73352,
+      "nome": "Almagro",
+      "rid_origem": 334
+    }
+  ],
+  "98534": [
+    {
+      "id": 73334,
+      "nome": "Atlanta",
+      "rid_origem": 334
+    }
+  ],
+  "98536": [
+    {
+      "id": 73336,
+      "nome": "Estudiantes de Caseros",
+      "rid_origem": 333
+    }
+  ],
+  "98540": [
+    {
+      "id": 73340,
+      "nome": "San Miguel",
+      "rid_origem": 333
+    }
+  ],
+  "98544": [
+    {
+      "id": 73351,
+      "nome": "Chaco For Ever",
+      "rid_origem": 333
+    }
+  ],
+  "98546": [
+    {
+      "id": 73371,
+      "nome": "Deportivo Armenio",
+      "rid_origem": 335
+    }
+  ],
+  "99832": [
+    {
+      "id": 73335,
+      "nome": "Central Norte",
+      "rid_origem": 333
+    }
+  ],
+  "99838": [
+    {
+      "id": 73360,
+      "nome": "Deportivo Maipú",
+      "rid_origem": 334
+    }
+  ],
+  "99846": [
+    {
+      "id": 73364,
+      "nome": "Camioneros",
+      "rid_origem": 335
+    }
+  ],
+  "99871": [
+    {
+      "id": 73346,
+      "nome": "Deportivo Madryn",
+      "rid_origem": 333
+    }
+  ],
+  "99891": [
+    {
+      "id": 73357,
+      "nome": "Mitre de Santiago",
+      "rid_origem": 333
+    }
+  ],
+  "99906": [
+    {
+      "id": 73355,
+      "nome": "Güemes",
+      "rid_origem": 334
+    }
+  ],
+  "99941": [
+    {
+      "id": 73329,
+      "nome": "Agropecuario",
+      "rid_origem": 334
+    }
+  ]
+}

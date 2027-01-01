@@ -1,0 +1,86 @@
+{
+  "77800": {
+    "perfil": "https://www.auf.org.uy/academia-fc/",
+    "fonte": "https://www.auf.org.uy/imagenes/img_contenido/club_club/a/tasadvamefawjabnv.png",
+    "nome": "Academia Fútbol Club",
+    "sha256_png": "0fb67cfab47bf1de332949b9012a117866b8138584f7b76c03aacb714bdcc1fe",
+    "sha256_original": "331c833db7a852c7b53b2de571fcecfb010cd978dd2a74360ffc48a246b8a14d"
+  },
+  "77801": {
+    "perfil": "https://www.auf.org.uy/deportivo-cem/",
+    "fonte": "https://www.auf.org.uy/imagenes/img_contenido/club_club/a/llalcemmawuacawjba.png",
+    "nome": "Club Atlético Social y Deportivo Centro de Entrenamiento Mundial",
+    "sha256_png": "440a0d0c04c69724ee9dd0384afe51747a118a38569e1040715d17ec66f3b78e",
+    "sha256_original": "34d2dfceba9317299e8e7c516162078747e0ed997016ad4b4e97b381cbae2868"
+  },
+  "77802": {
+    "perfil": "https://www.auf.org.uy/club-atletico-dilio-sport/",
+    "fonte": "https://www.auf.org.uy/imagenes/img_contenido/club_club/a/cadsdivd2023.png",
+    "nome": "Club Atlético Dilio Sport",
+    "sha256_png": "8c513caa253cf0a8eaeeb4994cc6e81c0fe9adc23f8d32192d82572e993d478b",
+    "sha256_original": "178107ca8d8b586f86e0b0ea8142481c54d610263a797a72a3cbf1eb7dca5a17"
+  },
+  "77803": {
+    "perfil": "https://www.auf.org.uy/estudiantes-del-plata/",
+    "fonte": "https://www.auf.org.uy/imagenes/img_contenido/club_club/a/pawojabnvmata.png",
+    "nome": "Unión de Deportes de Estudiantes del Plata",
+    "sha256_png": "7f748337fda400ded2549ed75dca5067161b92fc8e4030990170c9651bbfce4a",
+    "sha256_original": "d28b8c46f3780afad2315f40d5a0894bc3f157ea56ac1ffcc75a0133042235af"
+  },
+  "77804": {
+    "perfil": "https://www.auf.org.uy/csd-keguay/",
+    "fonte": "https://www.auf.org.uy/imagenes/img_contenido/club_club/a/cankeguahwjabknvma.png",
+    "nome": "Club Social y Deportivo Keguay",
+    "sha256_png": "db4c5f4c62b6609068446a72335207548c8fabadf3d5838534d4e3dbffc4e7ae",
+    "sha256_original": "a5bc7c0aac27a15604847ea31dba3338df793366e79159b1732a75554f5f2d2d"
+  },
+  "77805": {
+    "perfil": "https://www.auf.org.uy/liffa-club/",
+    "fonte": "https://www.auf.org.uy/imagenes/img_contenido/club_club/a/liffaescudajwanmv-awm.jpeg",
+    "nome": "Liffa Club",
+    "sha256_png": "fabf9bd2230664d3e91b431d6919c72d910a7b15ff57b19a7907487be05aae99",
+    "sha256_original": "88b45fb842362b3f7dec755b5e888c17f5d021e8133142a4f270878635a4edcc"
+  },
+  "77806": {
+    "perfil": "https://www.auf.org.uy/deportivo-melilla-sad/",
+    "fonte": "https://www.auf.org.uy/imagenes/img_contenido/club_club/a/dmeldivd2023.jpg",
+    "nome": "Club Deportivo Melilla SAD",
+    "sha256_png": "25199c965a12efb9458c012a2599ee6b719ac73d1739924181afcfb087a25802",
+    "sha256_original": "15ed1510a58a7ccdbb0634060a72666352f411e886d2d702694c02579f6673c2"
+  },
+  "77807": {
+    "perfil": "https://www.auf.org.uy/club-montevideo-boca-juniors/",
+    "fonte": "https://www.auf.org.uy/imagenes/img_contenido/club_club/a/svbsevbkeeeeealkwhajn.png",
+    "nome": "Club Montevideo Boca Juniors",
+    "sha256_png": "35e65fdc0c75f784686e3d5bd1f74d0bb130747e03742bb939f30ff61988692e",
+    "sha256_original": "2b0f79366053c9056d1d60874ed4b4c2adb8354cbc6e02656d0da2794caac63b"
+  },
+  "77808": {
+    "perfil": "https://www.auf.org.uy/club-atletico-nuevo-casabo/",
+    "fonte": "https://www.auf.org.uy/imagenes/img_contenido/club_club/a/ncdivd2023.jpg",
+    "nome": "Club Atlético Nuevo Casabó",
+    "sha256_png": "b9cba1a0f937c8946368bece5fb1fc1f2f663fbd57e29a1c5661cf1d738cf031",
+    "sha256_original": "acaefc0da794ae3bd078ceb4a26609a4ff82772b73489be4536e5b5062e1667f"
+  },
+  "77809": {
+    "perfil": "https://www.auf.org.uy/csyd-paso-de-la-arena/",
+    "fonte": "https://www.auf.org.uy/imagenes/img_contenido/club_club/a/pdaescohohoawajhbcaw.png",
+    "nome": "Centro Social y Deportivo Paso de la Arena",
+    "sha256_png": "28e524f1a5221b1b956c8a19f9a140f9c5411a36d922530b4cbe8fd4d20c2dc6",
+    "sha256_original": "be58af9cbece086723243be3256e0e21a0e6bd2dcecd272c0729447d638c6def"
+  },
+  "77810": {
+    "perfil": "https://www.auf.org.uy/club-real-montevideo/",
+    "fonte": "https://www.auf.org.uy/imagenes/img_contenido/club_club/a/rmdivd2023.jpg",
+    "nome": "Club Real Montevideo",
+    "sha256_png": "8e995a5aeb45cf727660b7a2bf6c400916a9397b86af2cc6bd79824187ce1c84",
+    "sha256_original": "0dbd859dd6aeabb554a25d349ae2ca2d8739dcee356b64fc9b3d04622014137f"
+  },
+  "77811": {
+    "perfil": "https://www.auf.org.uy/rincon-de-carrasco/",
+    "fonte": "https://www.auf.org.uy/imagenes/img_contenido/club_club/a/rincescaiwhajnv.png",
+    "nome": "Institución Social y Deportiva Rincón de Carrasco",
+    "sha256_png": "a7caf6c566309dffcb140e547b5b1e88578e6fb276a7a5615bf227c015433f4d",
+    "sha256_original": "dba30db6ce37cfc3b7c32079aacddd7d59e2242a8bc89cc1bdfaaaa7e4c1376f"
+  }
+}

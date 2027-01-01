@@ -1,0 +1,81 @@
+{
+  "fontes": {"regulamento": "https://assets1.afa.com.ar/2025/Boletin-Especial-6811---Reglamento-de-la-Copa-Argentina-2026.pdf", "sorteio": "https://www.copaargentina.org/es/news/11741_Se-sorteo-la-Fase-Final-de-la-decimocuarta-edicion.html", "datas": "https://www.copaargentina.org/es/pwa/news/11744_Se-confirmaron-las-fechas-de-todos-los-partidos-de-32avos-de-Final", "placares": "https://es.wikipedia.org/wiki/Copa_Argentina_2026", "final": "https://www.copaargentina.org/es/news/12009_Venta-de-entradas-para-la-Final-entre-Boca-y-Platense.html", "regulamento_2027": "https://assets1.afa.com.ar/2025/Boletin-Especial-6812---Clasificacion-y-Sistema-de-Disputa-Copa-Argentina-2027.pdf", "federal_a_2027": "https://mail.ascensodelinterior.com.ar/noticias/36486/el-consejo-federal-confirm-cmo-se-definen-los-10-clasificados-del-federal-a-a-la-copa-argentina-2027"},
+  "clubes": {"73353": "Acassuso", "73329": "Agropecuario", "2717": "Aldosivi", "77920": "Argentino (MM)", "73365": "Argentino de Merlo", "1236": "Argentinos Juniors", "77921": "Atenas (RC)", "73334": "Atlanta", "2719": "Atlético Tucumán", "73330": "Atlético de Rafaela", "1927": "Banfield", "5657": "Barracas Central", "2536": "Belgrano", "139": "Boca Juniors", "4995": "Central Córdoba (SdE)", "73351": "Chaco For Ever", "73359": "Ciudad de Bolívar", "78317": "Claypole", "2722": "Defensa y Justicia", "73371": "Deportivo Armenio", "73364": "Deportivo Camioneros", "73346": "Deportivo Madryn", "73360": "Deportivo Maipú", "73342": "Deportivo Morón", "5366": "Deportivo Riestra", "77924": "Deportivo Rincón", "73336": "Estudiantes (BA)", "1238": "Estudiantes (LP)", "5659": "Estudiantes (RC)", "73361": "Ferrocarril Midland", "77906": "Gimnasia y Esgrima (C)", "73337": "Gimnasia y Esgrima (J)", "1239": "Gimnasia y Esgrima (LP)", "4997": "Gimnasia y Esgrima (M)", "73347": "Gimnasia y Tiro (S)", "71967": "Godoy Cruz", "1922": "Huracán", "1240": "Independiente", "2726": "Independiente Rivadavia", "2727": "Instituto", "73368": "Ituzaingó", "1929": "Lanús", "1241": "Newell's Old Boys", "2540": "Olimpo", "5454": "Platense", "1237": "Racing Club", "73382": "Real Pilar", "138": "River Plate", "1242": "Rosario Central", "1243": "San Lorenzo", "77900": "San Martín (F)", "71977": "San Martín (SJ)", "73339": "San Martín (T)", "73340": "San Miguel", "2730": "Sarmiento (J)", "77916": "Sarmiento (LB)", "78323": "Sportivo Barracas", "77909": "Sportivo Belgrano", "5046": "Talleres (C)", "73341": "Temperley", "1926": "Tigre", "73362": "Tristán Suárez", "2538": "Unión (SF)", "1244": "Vélez Sarsfield"},
+  "fases": [
+    [
+      ["2026-01-18", 2726, 73336, 2, 0, 0, 0, "Único La Pedrera"],
+      ["2026-01-18", 1929, 77916, 4, 1, 0, 0, "Ciudad de Caseros"],
+      ["2026-01-19", 1238, 73368, 4, 0, 0, 0, "Florencio Sola"],
+      ["2026-01-21", 1236, 73361, 1, 1, 5, 6, "Ciudad de Lanús"],
+      ["2026-02-04", 5046, 73365, 2, 0, 0, 0, "Marcelo Bielsa"],
+      ["2026-02-04", 5454, 77920, 1, 0, 0, 0, "Ciudad de Caseros"],
+      ["2026-02-05", 5366, 73360, 1, 0, 0, 0, "Ciudad de Caseros"],
+      ["2026-02-05", 5657, 73341, 2, 2, 4, 3, "Julio Humberto Grondona"],
+      ["2026-02-11", 1242, 77909, 2, 0, 0, 0, "15 de Abril"],
+      ["2026-02-11", 4995, 73337, 2, 2, 4, 5, "Padre Ernesto Martearena"],
+      ["2026-02-17", 2717, 73340, 3, 0, 0, 0, "Norberto Tomaghello"],
+      ["2026-02-17", 1926, 78317, 2, 0, 0, 0, "Nuevo Francisco Urbano"],
+      ["2026-02-17", 138, 73359, 1, 0, 0, 0, "Único La Pedrera"],
+      ["2026-02-24", 139, 77906, 2, 0, 0, 0, "Padre Ernesto Martearena"],
+      ["2026-02-25", 71977, 73346, 2, 0, 0, 0, "Ciudad de Caseros"],
+      ["2026-02-25", 71967, 73342, 0, 1, 0, 0, "José Dellagiovanna"],
+      ["2026-03-20", 1243, 77924, 5, 0, 0, 0, "Centenario Ciudad de Quilmes"],
+      ["2026-03-25", 2719, 78323, 2, 1, 0, 0, "Ciudad de Caseros"],
+      ["2026-03-25", 1927, 73382, 3, 0, 0, 0, "Alfredo Beranger"],
+      ["2026-03-27", 1240, 77921, 4, 2, 0, 0, "Norberto Tomaghello"],
+      ["2026-03-27", 2536, 73330, 3, 0, 0, 0, "Único La Pedrera"],
+      ["2026-03-28", 1237, 77900, 1, 0, 0, 0, "Florencio Sola"],
+      ["2026-03-29", 1922, 2540, 2, 1, 0, 0, "Ciudad de Caseros"],
+      ["2026-03-29", 1241, 73353, 0, 2, 0, 0, "Nuevo Monumental"],
+      ["2026-03-30", 2538, 73329, 2, 0, 0, 0, "Marcelo Bielsa"],
+      ["2026-04-01", 2722, 73351, 2, 1, 0, 0, "Florencio Sola"],
+      ["2026-04-01", 2727, 73334, 2, 0, 0, 0, "Nuevo Monumental"],
+      ["2026-04-07", 5659, 73339, 0, 0, 3, 4, "Julio César Villagra"],
+      ["2026-04-07", 1244, 73371, 4, 1, 0, 0, "Julio Humberto Grondona"],
+      ["2026-04-08", 2730, 73362, 1, 0, 0, 0, "Julio Humberto Grondona"],
+      ["2026-04-09", 1239, 73364, 4, 1, 0, 0, "Florencio Sola"],
+      ["2026-04-15", 4997, 73347, 0, 0, 3, 4, "Eduardo Gallardón"]
+    ],
+    [
+      ["2026-04-22", 73353, 1239, 0, 3, 0, 0, "Ciudad de Caseros"],
+      ["2026-04-22", 73342, 73361, 1, 2, 0, 0, "Alfredo Beranger"],
+      ["2026-04-30", 1244, 73347, 2, 0, 0, 0, "Ciudad de Caseros"],
+      ["2026-05-08", 1927, 73339, 1, 1, 5, 4, "Padre Ernesto Martearena"],
+      ["2026-05-13", 5454, 71977, 0, 0, 4, 3, "Alfredo Beranger"],
+      ["2026-05-20", 5046, 2719, 0, 3, 0, 0, "Marcelo Bielsa"],
+      ["2026-05-22", 2538, 1240, 0, 2, 0, 0, "Marcelo Bielsa"],
+      ["2026-05-30", 73337, 2536, 2, 2, 2, 4, "Único Madre de Ciudades"],
+      ["2026-05-30", 2727, 1929, 2, 1, 0, 0, "Marcelo Bielsa"],
+      ["2026-05-31", 1238, 1242, 3, 0, 0, 0, "Mario Alberto Kempes"],
+      ["2026-06-02", 5657, 1922, 1, 0, 0, 0, "Julio Humberto Grondona"],
+      ["2026-07-12", 2726, 1926, 1, 0, 0, 0, "Julio César Villagra"],
+      ["2026-07-16", 1237, 2722, 4, 1, 0, 0, "Centenario Ciudad de Quilmes"],
+      ["2026-07-16", 2730, 139, 0, 2, 0, 0, "Marcelo Bielsa"],
+      ["2026-07-17", 1243, 5366, 1, 1, 4, 5, "Nuevo Francisco Urbano"],
+      ["2026-07-17", 138, 2717, 1, 3, 0, 0, "Padre Ernesto Martearena"]
+    ],
+    [
+      ["2026-08-12", 2719, 1240, 4, 0, 0, 0, "Marcelo Bielsa"],
+      ["2026-08-18", 5366, 1239, 1, 1, 4, 2, "Norberto Tomaghello"],
+      ["2026-08-18", 1927, 73361, 2, 2, 4, 3, "Nuevo Francisco Urbano"],
+      ["2026-08-19", 1237, 2536, 1, 0, 0, 0, "Único La Pedrera"],
+      ["2026-08-26", 2717, 2726, 0, 2, 0, 0, "Florencio Sola"],
+      ["2026-08-27", 1238, 5657, 3, 1, 0, 0, "Norberto Tomaghello"],
+      ["2026-08-27", 5454, 2727, 1, 1, 3, 1, "Marcelo Bielsa"],
+      ["2026-09-02", 1244, 139, 0, 0, 3, 4, "Mario Alberto Kempes"]
+    ],
+    [
+      ["2026-09-09", 5366, 1927, 1, 1, 6, 7, "Alfredo Beranger"],
+      ["2026-09-16", 2726, 2719, 1, 1, 2, 3, "Eduardo Gallardón"],
+      ["2026-09-27", 1237, 139, 2, 3, 0, 0, "Gigante de Arroyito"],
+      ["2026-10-01", 5454, 1238, 1, 0, 0, 0, "Norberto Tomaghello"]
+    ],
+    [
+      ["2026-10-28", 2719, 5454, 1, 1, 4, 5, "Padre Ernesto Martearena"],
+      ["2026-11-14", 1927, 139, 0, 3, 0, 0, "Malvinas Argentinas"]
+    ],
+    [
+      ["2026-12-02", 139, 5454, null, null, 0, 0, "Único Madre de Ciudades"]
+    ]
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "edicao": "2026/27",
+  "vaga_intermedia": 2028,
+  "vagas_fase_seguinte": 18,
+  "fontes": {
+    "chave_ufi_republicada": "https://luquealdia.com/deportes/luquena-debuta-en-la-fase-interdepartamental-del-interligas-en-las-categorias-sub-16-y-mayores/",
+    "placares_e_voltas": "https://www.abc.com.py/deportes/futbol/ascenso/2026/11/26/duelos-dominicales-definitorios-por-el-nacional-interligas/",
+    "criterio_serie": "https://radioestacion.com.py/interligas-2026-2027-caazapa-ya-conoce-su-camino-en-la-fase-nacional/",
+    "repatriacion_interrupcao": "https://www.moopio.com/nacional-de-interligas-se-reanuda-el-partido-entre-repatriacion-y-mauricio-jose-troche-desde-caaguazu.html",
+    "repatriacion_placar_apos_interrupcao": "https://orcascore.com/ar/team/troche",
+    "bahianegrense_placar": "https://playsift.com/rs/competitions/7d29f9c5-9604-4a48-90ca-2501cedd8173/editions/8eff4069-2906-46ca-8292-fdd9290bc2ae",
+    "licenca": "https://sistema.apf.org.py/laravel-filemanager/files/69/63eb998e4e17b.pdf",
+    "precedente_apf": "https://www.apf.org.py/intermedia-"
+  },
+  "series": [
+    [1, "Aguaray", "Yby Yauense", "2026-11-22", "2026-11-29", 2, 1],
+    [2, "Caraguatay", "Campo Aceval", "2026-11-22", "2026-11-29", 2, 1],
+    [3, "Kanindeyú", "Liberación", "2026-11-22", "2026-11-29", 1, 6],
+    [4, "San Alberto", "Salto del Guairá", "2026-11-22", "2026-11-29", 3, 3],
+    [5, "Concepcionera", "Bellavisteña", "2026-11-22", "2026-11-29", 0, 0],
+    [6, "Bahianegrense", "Lomaplatense", "2026-11-22", "2026-11-29", 0, 0],
+    [7, "Misionera del Sur", "Oliveña", "2026-11-22", "2026-11-29", 1, 1],
+    [8, "Limpeña", "Caacupeña", "2026-11-22", "2026-11-29", 2, 0],
+    [9, "Yuteña", "Yaguarón", "2026-11-22", "2026-11-29", 2, 3],
+    [10, "Atyreña", "Villetana", "2026-11-22", "2026-11-29", 1, 1],
+    [11, "Repatriación", "Mauricio José Troche", "2026-11-23", "2026-11-29", 1, 1],
+    [12, "Luqueña", "Abaiense", "2026-11-22", "2026-11-29", 3, 3],
+    [13, "Eulogio A. Garay", "Caaguazú", "2026-11-22", "2026-11-29", 2, 3],
+    [14, "José Leandro Oviedo", "Santarriteña", "2026-11-22", "2026-11-29", 1, 3],
+    [15, "Roquegonzaleña", "Santa María de Fe", "2026-11-22", "2026-11-29", 1, 0],
+    [16, "Campo 9", "Artigueña", "2026-11-22", "2026-11-29", 3, 0]
+  ],
+  "divergencias": {
+    "6": "O boletim de resultados republicado pela ABC não inclui a série do Chaco. O 0–0 é de fonte secundária. A data usa a janela geral da publicação atribuída à UFI.",
+    "11": "O quadro da rodada registra 0–1 com suspensão. O placar secundário após a interrupção é 1–1. A data nominal da volta usa o quadro de mandos Troche–Repatriación.",
+    "12": "O sorteio preliminar de outubro indicava o vencedor da repescagem e Caazapá 1. A lista da UFI republicada em novembro e o resultado da ida registram Luqueña–Abaiense.",
+    "fase_seguinte": "A lista de 18 inclui os 16 vencedores. O critério exato das duas vagas restantes e o quadro posterior aguardam o boletim central."
+  }
+}

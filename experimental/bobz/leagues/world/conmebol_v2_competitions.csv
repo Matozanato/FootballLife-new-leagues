@@ -1,0 +1,202 @@
+﻿novo_v2;cid;pais;nome;tier;slot_atual;dono_v1_do_slot;regulamentos;clubes;clubes_ja_em_liga_com_slot;classe;destino_proposto
+sim;104;Bolívia;ATF Tarija · Primera A;3;291;544;1;16;6;regional/local;slot 123 + seletor Outros <país>
+sim;105;Bolívia;ATF Tarija · Primera B;4;291;544;1;12;0;regional/local;slot 123 + seletor Outros <país>
+sim;106;Peru;Copa Peru Provincial Pisco (fecho);4;206;233;1;14;0;regional/local;slot 123 + seletor Outros <país>
+sim;110;Peru;Copa Perú Distrital · Bagua;4;206;233;1;9;0;regional/local;slot 123 + seletor Outros <país>
+;205;Chile;Tercera División A;4;187;205;1;14;14;revisar;revisar
+;218;Argentina;Primera Nacional Zona A;2;195;218;1;18;18;revisar;revisar
+;219;Argentina;Primera Nacional Zona B;2;196;219;1;18;18;revisar;revisar
+;220;Argentina;Primera B Metropolitana;3;197;220;1;22;22;liga permanente;slot próprio
+;221;Bolívia;División Profesional;1;155;221;1;16;16;revisar;revisar
+;222;Brasil;Brasileirão Série C;3;198;222;1;24;24;revisar;revisar
+;223;Brasil;Brasileirão Série D;4;199;223;1;6;6;revisar;revisar
+;224;Chile;Primera B de Chile;2;200;224;1;16;16;liga permanente;slot próprio
+;225;Chile;Segunda División Profesional;3;201;225;1;14;14;liga permanente;slot próprio
+;226;Colômbia;Primera B de Colombia;2;202;226;1;16;16;liga permanente;slot próprio
+;227;Equador;LigaPro Serie A;1;154;227;1;16;16;revisar;revisar
+;228;Equador;LigaPro Serie B;2;203;228;1;12;12;liga permanente;slot próprio
+;229;Paraguai;Primera División de Paraguay;1;153;229;1;12;12;revisar;revisar
+;230;Paraguai;División Intermedia;2;204;230;1;16;16;liga permanente;slot próprio
+;231;Paraguai;Primera División B de Paraguay;3;205;231;1;18;18;revisar;revisar
+;232;Peru;Liga 1 Perú;1;152;232;1;18;18;revisar;revisar
+;233;Peru;Liga 2 Perú;2;206;233;1;18;18;liga permanente;slot próprio
+;234;Uruguai;Liga AUF Uruguaya;1;151;234;1;16;16;revisar;revisar
+;235;Uruguai;Segunda División Uruguay;2;207;235;1;14;14;liga permanente;slot próprio
+;236;Venezuela;Liga FUTVE;1;150;236;1;14;14;revisar;revisar
+;339;Venezuela;Liga FUTVE 2;2;208;339;1;17;17;revisar;revisar
+;542;Chile;Tercera División B;5;289;542;1;28;28;revisar;revisar
+;543;Colômbia;Primera C Especial;3;290;543;1;30;30;liga permanente;slot próprio
+;544;Bolívia;Copa Simón Bolívar;2;291;544;3;69;69;acesso nacional;um slot, grupos no fl26clubs (como a Série D)
+;703;Colômbia;Primera C;4;402;703;9;167;167;liga permanente;slot próprio
+;770;Brasil;Brasileirão Série D - Grupo A2;4;123;;1;6;0;revisar;revisar
+;771;Brasil;Brasileirão Série D - Grupo A3;4;123;;1;6;0;revisar;revisar
+;772;Brasil;Brasileirão Série D - Grupo A4;4;123;;1;6;0;revisar;revisar
+;773;Brasil;Brasileirão Série D - Grupo A5;4;123;;1;6;0;revisar;revisar
+;774;Brasil;Brasileirão Série D - Grupo A6;4;123;;1;6;0;revisar;revisar
+;775;Brasil;Brasileirão Série D - Grupo A7;4;123;;1;6;0;revisar;revisar
+;776;Brasil;Brasileirão Série D - Grupo A8;4;123;;1;6;0;revisar;revisar
+;777;Brasil;Brasileirão Série D - Grupo A9;4;123;;1;6;0;revisar;revisar
+;778;Brasil;Brasileirão Série D - Grupo A10;4;123;;1;6;0;revisar;revisar
+;779;Brasil;Brasileirão Série D - Grupo A11;4;123;;1;6;0;revisar;revisar
+;780;Brasil;Brasileirão Série D - Grupo A12;4;123;;1;6;0;revisar;revisar
+;781;Brasil;Brasileirão Série D - Grupo A13;4;123;;1;6;0;revisar;revisar
+;782;Brasil;Brasileirão Série D - Grupo A14;4;123;;1;6;0;revisar;revisar
+;783;Brasil;Brasileirão Série D - Grupo A15;4;123;;1;6;0;revisar;revisar
+;784;Brasil;Brasileirão Série D - Grupo A16;4;123;;1;6;0;revisar;revisar
+;785;Brasil;Série C - Grupo B;3;123;;1;7;0;revisar;revisar
+;786;Brasil;Série C - Quadrangular A;3;123;;1;4;4;revisar;revisar
+;787;Brasil;Série C - Quadrangular B;3;123;;1;4;4;revisar;revisar
+;793;Brasil;Carioca Série B1;3;123;;1;12;0;revisar;revisar
+;795;Brasil;Gauchão Série B;3;123;;1;10;1;revisar;revisar
+;797;Brasil;Catarinense Série C;3;123;;1;5;0;revisar;revisar
+;799;Brasil;Paulistão A3;3;123;;1;16;0;revisar;revisar
+;801;Brasil;Copa Espírito Santo;1;123;;1;9;0;revisar;revisar
+;803;Brasil;Copa FGF;1;123;;1;8;3;revisar;revisar
+;805;Brasil;Copa Santa Catarina;1;123;;1;9;2;revisar;revisar
+;807;Brasil;Copa Paulista;1;123;;1;16;0;revisar;revisar
+;809;Brasil;Copa Lotese;1;123;;1;6;0;revisar;revisar
+;814;Brasil;Paulistão A4;4;123;;1;16;0;revisar;revisar
+sim;817;Brasil;Paulista Segunda Divisão;5;123;;1;24;0;liga permanente;slot próprio
+sim;818;Uruguai;Primera Divisional C;3;207;235;2;28;0;liga permanente;slot próprio
+sim;819;Uruguai;Divisional D AUF;4;207;235;1;12;0;liga permanente;slot próprio
+sim;821;Argentina;Torneo Federal A - Zona 1;3;197;220;1;10;0;liga permanente;slot próprio
+sim;822;Argentina;Torneo Federal A - Zona 2;3;197;220;1;9;0;liga permanente;slot próprio
+sim;823;Argentina;Torneo Federal A - Zona 3;3;197;220;1;9;0;liga permanente;slot próprio
+sim;824;Argentina;Torneo Federal A - Zona 4;3;197;220;1;9;0;liga permanente;slot próprio
+sim;825;Argentina;Torneo Regional Federal Amateur;4;197;220;8;245;0;regional/local;slot 123 + seletor Outros <país>
+sim;826;Uruguai;Copa Nacional de Clubes A;5;207;235;1;32;0;acesso nacional;um slot, grupos no fl26clubs (como a Série D)
+sim;827;Uruguai;Copa Nacional de Clubes B;6;207;235;1;52;0;acesso nacional;um slot, grupos no fl26clubs (como a Série D)
+sim;830;Argentina;Primera C;4;197;220;1;28;0;liga permanente;slot próprio
+sim;831;Paraguai;Primera C de Paraguay;4;205;231;1;11;0;liga permanente;slot próprio
+sim;832;Peru;Liga3 Perú;3;206;233;1;37;0;liga permanente;slot próprio
+sim;833;Peru;Copa Perú;4;206;233;1;50;0;acesso nacional;um slot, grupos no fl26clubs (como a Série D)
+sim;840;Equador;Ascenso Nacional Ecuador;3;203;228;1;48;0;acesso nacional;um slot, grupos no fl26clubs (como a Série D)
+sim;841;Paraguai;Campeonato Nacional B;3;205;231;1;14;1;acesso nacional;um slot, grupos no fl26clubs (como a Série D)
+sim;842;Argentina;Torneo Promocional Amateur;5;197;220;2;16;0;liga permanente;slot próprio
+sim;844;Peru;Tradición Copera;4;206;233;1;23;0;revisar;revisar
+sim;845;Argentina;Torneo Argentino del Interior;4;197;220;4;64;0;acesso nacional;um slot, grupos no fl26clubs (como a Série D)
+sim;846;Peru;Copa Perú Departamental · Ayacucho;4;206;233;1;18;0;regional/local;slot 123 + seletor Outros <país>
+sim;847;Peru;Copa Perú Departamental · Tacna;4;206;233;1;6;0;regional/local;slot 123 + seletor Outros <país>
+sim;848;Peru;Copa Perú Departamental · Moquegua;4;206;233;1;4;0;regional/local;slot 123 + seletor Outros <país>
+sim;849;Peru;Copa Perú Departamental · Madre de Dios;4;206;233;1;4;0;regional/local;slot 123 + seletor Outros <país>
+sim;850;Peru;Copa Perú Departamental · Callao;4;206;233;1;16;0;regional/local;slot 123 + seletor Outros <país>
+sim;851;Peru;Copa Perú Distrital · La Perla;4;206;233;1;10;0;regional/local;slot 123 + seletor Outros <país>
+sim;852;Peru;Copa Perú Departamental · La Libertad;4;206;233;1;16;0;regional/local;slot 123 + seletor Outros <país>
+sim;853;Peru;Copa Perú Departamental · San Martín;4;206;233;1;18;0;regional/local;slot 123 + seletor Outros <país>
+sim;854;Peru;Copa Perú Departamental · Amazonas;4;206;233;1;12;0;regional/local;slot 123 + seletor Outros <país>
+sim;855;Peru;Copa Perú Departamental · Ica;4;206;233;1;12;0;regional/local;slot 123 + seletor Outros <país>
+sim;856;Peru;Copa Perú Departamental · Pasco;4;206;233;1;6;0;regional/local;slot 123 + seletor Outros <país>
+sim;857;Peru;Copa Perú Departamental · Ucayali;4;206;233;1;8;0;regional/local;slot 123 + seletor Outros <país>
+sim;858;Peru;Copa Perú Departamental · Arequipa;4;206;233;1;14;0;regional/local;slot 123 + seletor Outros <país>
+sim;859;Peru;Copa Perú Departamental · Apurímac;4;206;233;1;14;0;regional/local;slot 123 + seletor Outros <país>
+sim;860;Peru;Copa Perú Departamental · Áncash;4;206;233;1;32;0;regional/local;slot 123 + seletor Outros <país>
+sim;861;Peru;Copa Perú Departamental · Huancavelica;4;206;233;1;6;0;regional/local;slot 123 + seletor Outros <país>
+sim;862;Peru;Copa Perú Departamental · Tumbes;4;206;233;1;8;0;regional/local;slot 123 + seletor Outros <país>
+sim;863;Peru;Copa Perú Departamental · Cajamarca;4;206;233;1;28;0;regional/local;slot 123 + seletor Outros <país>
+sim;864;Peru;Copa Perú Departamental · Huánuco;4;206;233;1;24;0;regional/local;slot 123 + seletor Outros <país>
+sim;865;Peru;Copa Perú Provincial · Bongará;4;206;233;1;5;0;regional/local;slot 123 + seletor Outros <país>
+sim;866;Peru;Copa Perú Distrital · Chachapoyas;4;206;233;1;6;0;regional/local;slot 123 + seletor Outros <país>
+sim;867;Peru;Copa Perú Departamental · Cusco;4;206;233;1;22;0;regional/local;slot 123 + seletor Outros <país>
+sim;868;Peru;Copa Perú Departamental · Piura;4;206;233;1;24;0;regional/local;slot 123 + seletor Outros <país>
+sim;869;Peru;Copa Perú Departamental · Loreto;4;206;233;1;14;0;regional/local;slot 123 + seletor Outros <país>
+sim;870;Peru;Copa Perú Departamental · Lima;4;206;233;1;24;0;regional/local;slot 123 + seletor Outros <país>
+sim;871;Peru;Copa Perú Departamental · Junín;4;206;233;1;20;0;regional/local;slot 123 + seletor Outros <país>
+sim;872;Peru;Copa Perú Departamental · Puno;4;206;233;1;20;0;regional/local;slot 123 + seletor Outros <país>
+sim;873;Peru;Copa Perú Provincial · Bagua;4;206;233;1;6;0;regional/local;slot 123 + seletor Outros <país>
+sim;874;Peru;Copa Perú Provincial · Rodríguez de Mendoza;4;206;233;1;2;0;regional/local;slot 123 + seletor Outros <país>
+sim;875;Peru;Copa Perú Distrital · Jazán;4;206;233;1;6;0;regional/local;slot 123 + seletor Outros <país>
+sim;876;Peru;Copa Perú Distrital · San Nicolás;4;206;233;1;5;0;regional/local;slot 123 + seletor Outros <país>
+sim;877;Peru;Copa Perú Distrital · Copallín;4;206;233;1;8;0;regional/local;slot 123 + seletor Outros <país>
+sim;880;Peru;Copa Perú Distrital · Florida;4;206;233;1;4;0;regional/local;slot 123 + seletor Outros <país>
+sim;881;Peru;Copa Perú Provincial · Luya;4;206;233;1;2;0;regional/local;slot 123 + seletor Outros <país>
+sim;882;Peru;Copa Perú Departamental · Lambayeque;4;206;233;1;20;0;regional/local;slot 123 + seletor Outros <país>
+sim;883;Peru;Copa Perú Distrital · Huambo;4;206;233;1;4;0;regional/local;slot 123 + seletor Outros <país>
+sim;884;Peru;Copa Perú Provincial · Nasca;4;206;233;1;11;0;regional/local;slot 123 + seletor Outros <país>
+sim;885;Peru;Copa Perú Distrital · Nasca;4;206;233;1;11;0;regional/local;slot 123 + seletor Outros <país>
+sim;886;Peru;Copa Perú Distrital · Acarí;4;206;233;1;5;0;regional/local;slot 123 + seletor Outros <país>
+sim;887;Peru;Copa Perú Provincial · Utcubamba;4;206;233;1;4;0;regional/local;slot 123 + seletor Outros <país>
+sim;888;Peru;Copa Perú Provincial · Arequipa;4;206;233;1;40;0;regional/local;slot 123 + seletor Outros <país>
+sim;889;Peru;Copa Perú Distrital · Lámud;4;206;233;1;7;0;regional/local;slot 123 + seletor Outros <país>
+sim;890;Peru;Copa Perú Provincial · Huánuco;4;206;233;1;20;0;regional/local;slot 123 + seletor Outros <país>
+sim;891;Peru;Copa Perú Provincial · Pacasmayo;4;206;233;1;10;0;regional/local;slot 123 + seletor Outros <país>
+sim;893;Peru;Copa Perú Distrital · Arequipa Cercado;4;206;233;1;11;0;regional/local;slot 123 + seletor Outros <país>
+sim;894;Equador;Segunda Categoría de Pichincha;4;203;228;1;24;0;regional/local;slot 123 + seletor Outros <país>
+sim;895;Peru;Copa Perú Distrital · La Peca;4;206;233;1;5;0;regional/local;slot 123 + seletor Outros <país>
+sim;896;Peru;Copa Perú Distrital · Cajaruro;4;206;233;1;6;0;regional/local;slot 123 + seletor Outros <país>
+sim;897;Peru;Copa Perú Distrital · Lonya Grande;4;206;233;1;8;0;regional/local;slot 123 + seletor Outros <país>
+sim;898;Peru;Copa Perú Distrital · Yamón;4;206;233;1;5;0;regional/local;slot 123 + seletor Outros <país>
+sim;899;Peru;Copa Perú Provincial · Utcubamba;4;206;233;1;10;0;regional/local;slot 123 + seletor Outros <país>
+;900;Brasil;Mineiro Módulo I;1;123;;1;12;2;revisar;revisar
+;901;Brasil;Campeonato Paranaense;1;123;;1;12;1;revisar;revisar
+;902;Brasil;Campeonato Rondoniense;1;123;;1;8;0;revisar;revisar
+;903;Brasil;Gauchão Série A1;1;123;;1;12;7;revisar;revisar
+;904;Brasil;Catarinense Série A;1;123;;1;10;3;revisar;revisar
+;905;Brasil;Campeonato Baiano;1;123;;1;10;0;revisar;revisar
+;906;Brasil;Campeonato Cearense;1;123;;1;10;1;revisar;revisar
+;907;Brasil;Campeonato Goiano;1;123;;1;12;2;revisar;revisar
+;908;Brasil;Capixabão Série A;1;123;;1;10;0;revisar;revisar
+;909;Brasil;Campeonato Alagoano;1;123;;1;8;1;revisar;revisar
+;910;Brasil;Campeonato Mato-Grossense;1;123;;1;10;0;revisar;revisar
+;911;Brasil;Campeonato Paraense;1;123;;1;12;1;revisar;revisar
+;912;Brasil;Campeonato Candango;1;123;;1;10;1;revisar;revisar
+;913;Brasil;Pernambucano - Turno Frevo;1;123;;1;10;0;revisar;revisar
+;914;Brasil;Campeonato Acreano;1;123;;1;8;0;revisar;revisar
+;915;Brasil;Campeonato Amazonense;1;123;;1;8;2;revisar;revisar
+;916;Brasil;Campeonato Amapaense;1;123;;1;8;0;revisar;revisar
+;917;Brasil;Campeonato Maranhense;1;123;;1;8;1;revisar;revisar
+;918;Brasil;Sul-Mato-Grossense Série A;1;123;;1;10;0;revisar;revisar
+;919;Brasil;Campeonato Paraibano;1;123;;1;10;1;revisar;revisar
+;920;Brasil;Campeonato Piauiense;1;123;;1;8;0;revisar;revisar
+;921;Brasil;Carioca Série A;1;123;;1;12;1;revisar;revisar
+;922;Brasil;Campeonato Potiguar;1;123;;1;8;1;revisar;revisar
+;923;Brasil;Campeonato Roraimense;1;123;;1;8;0;revisar;revisar
+;924;Brasil;Campeonato Sergipano;1;123;;1;10;0;revisar;revisar
+;925;Brasil;Paulistão A1;1;123;;1;16;1;revisar;revisar
+;926;Brasil;Campeonato Tocantinense;1;123;;1;8;0;revisar;revisar
+sim;928;Peru;Copa Perú Distrital · Cumba;4;206;233;1;7;0;regional/local;slot 123 + seletor Outros <país>
+sim;929;Peru;Copa Perú Distrital · Bagua Grande;4;206;233;1;8;0;regional/local;slot 123 + seletor Outros <país>
+;937;Brasil;Potiguar Segunda Divisão;2;123;;1;5;0;liga permanente;slot próprio
+;969;Brasil;Amazonense Série B;2;123;;1;7;0;revisar;revisar
+;971;Brasil;Baiano Série B;2;123;;1;10;0;revisar;revisar
+;973;Brasil;Cearense Série B;2;123;;1;10;0;revisar;revisar
+;976;Brasil;Sul-Mato-Grossense Série B;2;123;;1;8;0;revisar;revisar
+;977;Brasil;Paraibano Segunda Divisão;2;123;;1;10;0;liga permanente;slot próprio
+;979;Brasil;Paranaense Segunda Divisão;2;123;;1;10;0;liga permanente;slot próprio
+;981;Brasil;Sergipano Série A2;2;123;;1;12;0;revisar;revisar
+;983;Brasil;Alagoano Segunda Divisão;2;123;;1;6;0;liga permanente;slot próprio
+;985;Brasil;Candango Segunda Divisão;2;123;;1;7;0;liga permanente;slot próprio
+;987;Brasil;Capixabão Série B;2;123;;1;10;0;revisar;revisar
+;989;Brasil;Goiano Divisão de Acesso;2;123;;1;10;0;revisar;revisar
+;990;Brasil;Mineiro Módulo II;2;123;;1;12;0;revisar;revisar
+;992;Brasil;Mato-Grossense Série B;2;123;;1;10;0;revisar;revisar
+;994;Brasil;Carioca Série A2;2;123;;1;12;0;revisar;revisar
+;996;Brasil;Gauchão Série A2;2;123;;1;16;0;revisar;revisar
+;998;Brasil;Amapaense Série B;2;123;;1;12;0;revisar;revisar
+;1000;Brasil;Catarinense Série B;2;123;;1;11;1;revisar;revisar
+;1001;Brasil;Paraense Série A2;2;123;;1;12;0;revisar;revisar
+;1003;Brasil;Piauiense Série B;2;123;;1;6;0;revisar;revisar
+;1005;Brasil;Tocantinense Segunda Divisão;2;123;;1;8;0;liga permanente;slot próprio
+;1007;Brasil;Acreano Série B;2;123;;1;4;0;revisar;revisar
+;1009;Brasil;Roraimense Série B;2;123;;1;4;0;revisar;revisar
+;1010;Brasil;Maranhense Série B;2;123;;1;12;0;revisar;revisar
+;1012;Brasil;Paulistão A2;2;123;;1;16;2;revisar;revisar
+;1015;Brasil;Cearense Série C;3;123;;1;7;0;revisar;revisar
+;1017;Brasil;Goiano Terceira Divisão;3;123;;1;7;0;revisar;revisar
+;1018;Brasil;Mineiro Segunda Divisão;3;123;;1;12;0;liga permanente;slot próprio
+;1020;Brasil;Paraense Série A3;3;123;;1;12;0;revisar;revisar
+;1022;Brasil;Paranaense Terceira Divisão;3;123;;1;11;0;revisar;revisar
+sim;25;Brasil;Carioca Série B2;4;123;;2;12;0;liga permanente;CARIOCA-B2C (RID 63261, chave 64285)
+sim;26;Brasil;Carioca Série C;5;123;;2;16;0;liga permanente;CARIOCA-B2C (RID 63262, chave 64286)
+sim;38;Brasil;Copa Alagoas;1;123;;2;11;11;copa estadual;PIRAMIDE-ESTADUAL lote 1: RID 63263/KO 64287 (aplicado 05/12, VERIFICADO)
+sim;50;Brasil;Taça Fares Lopes;1;123;;2;9;9;copa estadual;PIRAMIDE-ESTADUAL lote 1: RID 63264/KO 64288 (aplicado 05/12, VERIFICADO)
+sim;51;Brasil;Copa Paraíba;1;123;;2;6;6;copa estadual;PIRAMIDE-ESTADUAL lote 1: RID 63265/KO 64289 (aplicado 05/12, VERIFICADO)
+sim;52;Brasil;Copa FMF;1;123;;2;9;9;copa estadual;PIRAMIDE-ESTADUAL lote 1: RID 63266/KO 64290 (aplicado 05/12, VERIFICADO)
+sim;53;Brasil;Copa MS;1;123;;2;6;6;copa estadual;PIRAMIDE-ESTADUAL lote 1: RID 63267/KO 64291 (aplicado 05/12, VERIFICADO)
+sim;54;Brasil;Copa Paraná;1;123;;2;8;8;copa estadual;PIRAMIDE-ESTADUAL lote 1: RID 63268/KO 64292 (aplicado 05/12, VERIFICADO)
+sim;55;Brasil;Recopa Catarinense;1;123;;2;2;2;supercopa estadual;PIRAMIDE-ESTADUAL lote 2: RID 63272/KO 64296 (aplicado 05/12 20:48)
+sim;57;Brasil;Recopa Gaúcha;1;123;;2;2;2;supercopa estadual;PIRAMIDE-ESTADUAL lote 2: RID 63280/KO 64304 (aplicado 05/12 20:48)
+sim;1024;Brasil;Supercopa Grão-Pará;1;123;;2;2;2;supercopa estadual;PIRAMIDE-ESTADUAL lote 2b: RID 63271/KO 64295, 1º CID da faixa CID-WIDE2 (aplicado 05/12 21:01)
+sim;1025;Brasil;Sergipano Série A3;3;123;;2;11;0;liga estadual;PIRAMIDE-ESTADUAL lote 3: RID 63281/KO 64305, sobe 2 ao A2 795 (aplicado 05/12 21:26)
+sim;828;Seleções (UEFA);Liga das Nações da UEFA;1;;;5;0;0;selecoes internacionais;SEL1912-D4 (grupos tipo 4) + SEL2012-TELA (lpmenu); APLICADO 20/12, aguarda reteste; escudo UEFA sem fonte (SEL2012-ACHADOS) [UNL A–D (63274, 63275, 63242, 63243) + fase final 64264 (+64265–67 ocultos)]
+sim;829;Seleções (CONCACAF);Liga das Nações da CONCACAF;1;;;6;0;0;selecoes internacionais;SEL1912-D4 + fix fieldblock 64270 + SEL2012-TELA; APLICADO; nome das quartas ABERTO (SEL2012-NOME-QUARTAS); escudo CONCACAF aplicado [CNL A–C (63244–46) + quartas 64268, finais 64269, 64270 (4 cabeças do 41)]
+sim;1023;Seleções (CONCACAF);Copa Ouro da CONCACAF;1;;;1;0;0;selecoes internacionais;SEL1912-D4 + SEL2012-TELA; APLICADO; 16 sel., 2 grupos de 8; escudo CONCACAF aplicado [grupos 63249 + mata-mata (brregional)]

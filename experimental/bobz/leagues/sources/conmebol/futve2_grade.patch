@@ -1,0 +1,99 @@
+--- a/brasil_grid.h
++++ b/brasil_grid.h
+@@ -6,6 +6,8 @@
+ #define BRGRID_REPLACE 0x100u
+ #define BRGRID_RETURN 0x200u
+ #define BRGRID_TRAILING_BYE 0x400u
++#define BRGRID_FOUR 0x800u
++static int brgrid_edition;
+ typedef struct { uint16_t md; uint8_t leg, home, away; } brgrid_pair_t;
+ typedef struct {
+   uint16_t reg, clubs, rounds, count;
+@@ -30,8 +32,11 @@
+ __declspec(dllexport) int fl26_swiss_brgrid(const uint32_t* v, int n)
+ {
+   if (!v || n < 4 || !br_fixture_reg(v[0]) || (v[1] & 255) < 2 ||
+-      (v[1] & 255) > BRGRID_CLUBS || (v[1] & ~(255u | BRGRID_REPLACE | BRGRID_RETURN | BRGRID_TRAILING_BYE)) ||
++      (v[1] & 255) > BRGRID_CLUBS || (v[1] & ~(255u | BRGRID_REPLACE | BRGRID_RETURN | BRGRID_TRAILING_BYE | BRGRID_FOUR)) ||
+       !v[2] || v[2] > 58 || !v[3] || v[3] > BRGRID_PAIRS || n != 4 + 3 * v[3]) return 0;
++  const int four = (v[1] & BRGRID_FOUR) != 0;
++  if (four && (v[0] != 346 || v[1] != (17u | BRGRID_REPLACE | BRGRID_RETURN | BRGRID_TRAILING_BYE | BRGRID_FOUR) ||
++               v[2] != 36 || v[3] != 256)) return 0;
+   brgrid_t next = {0};
+   next.reg = v[0]; next.clubs = v[1] & 255; next.flags = v[1] & ~255u;
+   next.rounds = v[2]; next.count = v[3];
+@@ -54,6 +59,10 @@
+     brgrid_pair_t pair = {(uint16_t)(round - 1), 0, slots[0], slots[1]};
+     for (unsigned j = 0; j < i; j++) {
+       const brgrid_pair_t* p = &next.pairs[j];
++      if (four && ((p->home == pair.home && p->away == pair.away) || (p->home == pair.away && p->away == pair.home))) {
++        if (p->md >= pair.md || ++pair.leg > 3) return 0;
++        continue;
++      }
+       if (p->home == pair.home && p->away == pair.away) return 0;
+       if (p->home == pair.away && p->away == pair.home) {
+         if (!(next.flags & BRGRID_RETURN) || p->md >= pair.md) return 0;
+@@ -63,6 +72,11 @@
+     next.pairs[i] = pair;
+   }
+   if (found != next.clubs) return 0;
++  if (four) {
++    unsigned meetings[4]={0};
++    for (unsigned i=0;i<next.count;i++) meetings[next.pairs[i].leg]++;
++    for (unsigned i=0;i<4;i++) if (meetings[i]!=64) return 0;
++  }
+   for (unsigned day = 0; day < next.rounds; day++) if (!occupied[day]) return 0;
+   for (int i = 0; i < brgrid_count; i++) {
+     if (brgrid[i].reg != next.reg || brgrid[i].clubs != next.clubs) continue;
+@@ -125,12 +139,15 @@
+   unsigned slots[BRGRID_CLUBS];
+   if (!brgrid_slots(plan, (const uint32_t*)clubs->b, slots)) return 0;
+   if ((plan->flags & BRGRID_RETURN) && *(uint32_t*)((unsigned char*)ctx + OFF_LEGS) < 2) return 0;
++  if ((plan->flags & BRGRID_FOUR) && *(uint32_t*)((unsigned char*)ctx + OFF_LEGS) < 4) return 0;
+   br_managed_field(reg, (uint32_t*)clubs->b, (unsigned)n);
+   clubs->e = clubs->b + n * sizeof(uint32_t);
+   ((grid_fn)(uintptr_t)(g_base + GRID_RVA))(ctx);
+   for (unsigned i = 0; i < plan->count; i++) {
+     const brgrid_pair_t* pair = &plan->pairs[i];
+     unsigned home = slots[pair->home], away = slots[pair->away];
++    if ((plan->flags & BRGRID_FOUR) && brgrid_edition == 2026 && pair->leg >= 2 &&
++        ((((const uint32_t*)clubs->b)[home] >> 14) == 73623 || (((const uint32_t*)clubs->b)[away] >> 14) == 73623)) continue;
+     cell_t* h = cell_at(ctx, pair->leg, home, away);
+     cell_t* a = cell_at(ctx, pair->leg, away, home);
+     if (!a || !h) return 0;
+--- a/fl26swiss.c
++++ b/fl26swiss.c
+@@ -239,12 +239,14 @@
+ static void lb_clear_phase(uint16_t row);
+ static void br_managed_field(uint16_t reg, uint32_t* clubs, unsigned n);
+ static int brreg_defer_grid(uint16_t reg);
++static int orc_cal_year(void);
+ #include "brasil_grid.h"
+ char gen_handler(void* ctx, uint64_t reg, uint64_t flag)
+ {
+   g_stat[0]++;
+   uint16_t id = (uint16_t)reg;
+   if (ctx) {
++    if (id == 346) brgrid_edition = orc_cal_year();
+     int grid = brgrid_write(ctx, id);
+     if (grid >= 0) return (char)grid;
+   }
+@@ -16468,6 +16470,7 @@
+   }
+   if (brreg_count && brreg_owns_bracket((uint16_t)reg, orc_cal_year())) return 0;
+   if (ctx) {
++    if ((uint16_t)reg == 346) brgrid_edition = orc_cal_year();
+     int handled = brgrid_write(ctx, (uint16_t)reg);
+     if (handled >= 0) return (char)handled;
+   }
+--- a/copa_venezuela.h
++++ b/copa_venezuela.h
+@@ -138,7 +138,7 @@
+   for (unsigned i=8;i<14;i++) available[count++]=top[i].club>>14;
+   for (unsigned i=0;i<rec_count(low);i++) {
+     unsigned id=rec_clubs(low)[i]>>14;
+-    if (id==73615 || id==73625 || (year==2026 && id==73623)) continue;
++    if (id==73615 || id==73625 || id==77960 || (year==2026 && id==73623)) continue;
+     if (!id || id>=0x3ffffu || count==20 || brcup_has(available,count,id)) return 0;
+     for (int t=0;t<8;t++) if (top[t].club>>14==id) return 0;
+     available[count++]=id;

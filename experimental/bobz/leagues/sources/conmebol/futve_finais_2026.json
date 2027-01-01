@@ -1,0 +1,671 @@
+{
+  "apertura": {
+    "cuadrangulares": [
+      {
+        "partidas": [
+          [
+            1,
+            "2026-05-02",
+            73611,
+            73613,
+            1,
+            1,
+            "José Antonio Páez"
+          ],
+          [
+            1,
+            "2026-05-02",
+            73602,
+            73606,
+            1,
+            1,
+            "La Bomborenita"
+          ],
+          [
+            2,
+            "2026-05-09",
+            73606,
+            73611,
+            1,
+            1,
+            "Olímpico de la UCV"
+          ],
+          [
+            2,
+            "2026-05-09",
+            73613,
+            73602,
+            3,
+            1,
+            "Olímpico de la UCV"
+          ],
+          [
+            3,
+            "2026-05-12",
+            73613,
+            73606,
+            1,
+            1,
+            "Olímpico de la UCV"
+          ],
+          [
+            3,
+            "2026-05-13",
+            73602,
+            73611,
+            2,
+            1,
+            "La Bomborenita"
+          ],
+          [
+            4,
+            "2026-05-15",
+            73606,
+            73613,
+            0,
+            0,
+            "Olímpico de la UCV"
+          ],
+          [
+            4,
+            "2026-05-17",
+            73611,
+            73602,
+            1,
+            0,
+            "José Antonio Páez"
+          ],
+          [
+            5,
+            "2026-05-23",
+            73611,
+            73606,
+            0,
+            2,
+            "José Antonio Páez"
+          ],
+          [
+            5,
+            "2026-05-23",
+            73602,
+            73613,
+            2,
+            1,
+            "La Bomborenita"
+          ],
+          [
+            6,
+            "2026-05-30",
+            73613,
+            73611,
+            2,
+            3,
+            "Olímpico de la UCV"
+          ],
+          [
+            6,
+            "2026-05-30",
+            73606,
+            73602,
+            0,
+            2,
+            "Olímpico de la UCV"
+          ]
+        ],
+        "tabla": [
+          [
+            73602,
+            6,
+            3,
+            1,
+            2,
+            8,
+            7,
+            1,
+            10
+          ],
+          [
+            73611,
+            6,
+            2,
+            2,
+            2,
+            7,
+            8,
+            -1,
+            8
+          ],
+          [
+            73606,
+            6,
+            1,
+            4,
+            1,
+            5,
+            5,
+            0,
+            7
+          ],
+          [
+            73613,
+            6,
+            1,
+            3,
+            2,
+            8,
+            8,
+            0,
+            6
+          ]
+        ]
+      },
+      {
+        "partidas": [
+          [
+            1,
+            "2026-05-02",
+            73608,
+            71675,
+            2,
+            1,
+            "Metropolitano de Mérida"
+          ],
+          [
+            1,
+            "2026-05-03",
+            73604,
+            73609,
+            0,
+            0,
+            "Misael Delgado"
+          ],
+          [
+            2,
+            "2026-05-09",
+            71675,
+            73604,
+            3,
+            1,
+            "Polideportivo de Pueblo Nuevo"
+          ],
+          [
+            2,
+            "2026-05-10",
+            73609,
+            73608,
+            2,
+            0,
+            "Olímpico de la UCV"
+          ],
+          [
+            3,
+            "2026-05-12",
+            71675,
+            73609,
+            1,
+            1,
+            "Polideportivo de Pueblo Nuevo"
+          ],
+          [
+            3,
+            "2026-05-13",
+            73604,
+            73608,
+            1,
+            0,
+            "Misael Delgado"
+          ],
+          [
+            4,
+            "2026-05-17",
+            73608,
+            73604,
+            0,
+            2,
+            "Metropolitano de Mérida"
+          ],
+          [
+            4,
+            "2026-05-17",
+            73609,
+            71675,
+            0,
+            1,
+            "Olímpico de la UCV"
+          ],
+          [
+            5,
+            "2026-05-24",
+            73608,
+            73609,
+            0,
+            1,
+            "Metropolitano de Mérida"
+          ],
+          [
+            5,
+            "2026-05-24",
+            73604,
+            71675,
+            1,
+            1,
+            "Misael Delgado"
+          ],
+          [
+            6,
+            "2026-05-31",
+            73609,
+            73604,
+            1,
+            5,
+            "Olímpico de la UCV"
+          ],
+          [
+            6,
+            "2026-05-31",
+            71675,
+            73608,
+            1,
+            0,
+            "Polideportivo de Pueblo Nuevo"
+          ]
+        ],
+        "tabla": [
+          [
+            73604,
+            6,
+            3,
+            2,
+            1,
+            10,
+            5,
+            5,
+            11
+          ],
+          [
+            71675,
+            6,
+            3,
+            2,
+            1,
+            8,
+            5,
+            3,
+            11
+          ],
+          [
+            73609,
+            6,
+            2,
+            2,
+            2,
+            5,
+            7,
+            -2,
+            8
+          ],
+          [
+            73608,
+            6,
+            1,
+            0,
+            5,
+            2,
+            8,
+            -6,
+            3
+          ]
+        ]
+      }
+    ],
+    "final": [
+      "2026-06-07",
+      73604,
+      73602,
+      2,
+      1,
+      "Misael Delgado"
+    ]
+  },
+  "clausura": {
+    "cuadrangulares": [
+      {
+        "partidas": [
+          [
+            1,
+            "2026-10-25",
+            73611,
+            73604,
+            1,
+            3,
+            "José Antonio Páez"
+          ],
+          [
+            1,
+            "2026-10-25",
+            73606,
+            73609,
+            2,
+            2,
+            "Olímpico de la UCV"
+          ],
+          [
+            2,
+            "2026-10-28",
+            73604,
+            73606,
+            3,
+            1,
+            "Misael Delgado"
+          ],
+          [
+            2,
+            "2026-10-28",
+            73609,
+            73611,
+            0,
+            0,
+            "Olímpico de la UCV"
+          ],
+          [
+            3,
+            "2026-11-01",
+            73606,
+            73611,
+            2,
+            2,
+            "Olímpico de la UCV"
+          ],
+          [
+            3,
+            "2026-11-01",
+            73604,
+            73609,
+            1,
+            1,
+            "Misael Delgado"
+          ],
+          [
+            4,
+            "2026-11-04",
+            73611,
+            73606,
+            0,
+            3,
+            "José Antonio Páez"
+          ],
+          [
+            4,
+            "2026-11-04",
+            73609,
+            73604,
+            0,
+            2,
+            "Olímpico de la UCV"
+          ],
+          [
+            5,
+            "2026-11-08",
+            73611,
+            73609,
+            2,
+            2,
+            "José Antonio Páez"
+          ],
+          [
+            5,
+            "2026-11-08",
+            73606,
+            73604,
+            0,
+            0,
+            "Olímpico de la UCV"
+          ],
+          [
+            6,
+            "2026-11-21",
+            73604,
+            73611,
+            1,
+            1,
+            "Misael Delgado"
+          ],
+          [
+            6,
+            "2026-11-22",
+            73609,
+            73606,
+            1,
+            5,
+            "Olímpico de la UCV"
+          ]
+        ],
+        "tabla": [
+          [
+            73604,
+            6,
+            3,
+            3,
+            0,
+            10,
+            4,
+            6,
+            12
+          ],
+          [
+            73606,
+            6,
+            2,
+            3,
+            1,
+            13,
+            8,
+            5,
+            9
+          ],
+          [
+            73611,
+            6,
+            0,
+            4,
+            2,
+            6,
+            11,
+            -5,
+            4
+          ],
+          [
+            73609,
+            6,
+            0,
+            4,
+            2,
+            6,
+            12,
+            -6,
+            4
+          ]
+        ]
+      },
+      {
+        "partidas": [
+          [
+            1,
+            "2026-10-24",
+            73610,
+            73602,
+            1,
+            2,
+            "Monumental de Maturín"
+          ],
+          [
+            1,
+            "2026-10-24",
+            73605,
+            71675,
+            1,
+            2,
+            "Olímpico de la UCV"
+          ],
+          [
+            2,
+            "2026-10-27",
+            73602,
+            73605,
+            0,
+            1,
+            "La Bombonerita"
+          ],
+          [
+            2,
+            "2026-10-27",
+            71675,
+            73610,
+            2,
+            0,
+            "Polideportivo de Pueblo Nuevo"
+          ],
+          [
+            3,
+            "2026-10-31",
+            73602,
+            71675,
+            0,
+            1,
+            "La Bombonerita"
+          ],
+          [
+            3,
+            "2026-10-31",
+            73605,
+            73610,
+            2,
+            3,
+            "Olímpico de la UCV"
+          ],
+          [
+            4,
+            "2026-11-03",
+            73610,
+            73605,
+            0,
+            2,
+            "Monumental de Maturín"
+          ],
+          [
+            4,
+            "2026-11-03",
+            71675,
+            73602,
+            3,
+            2,
+            "Polideportivo de Pueblo Nuevo"
+          ],
+          [
+            5,
+            "2026-11-07",
+            73610,
+            71675,
+            0,
+            2,
+            "Monumental de Maturín"
+          ],
+          [
+            5,
+            "2026-11-07",
+            73605,
+            73602,
+            1,
+            2,
+            "Olímpico de la UCV"
+          ],
+          [
+            6,
+            "2026-11-12",
+            73602,
+            73610,
+            0,
+            1,
+            "La Bombonerita"
+          ],
+          [
+            6,
+            "2026-11-21",
+            71675,
+            73605,
+            2,
+            1,
+            "Polideportivo de Pueblo Nuevo"
+          ]
+        ],
+        "tabla": [
+          [
+            71675,
+            6,
+            6,
+            0,
+            0,
+            12,
+            4,
+            8,
+            18
+          ],
+          [
+            73605,
+            6,
+            2,
+            0,
+            4,
+            8,
+            9,
+            -1,
+            6
+          ],
+          [
+            73602,
+            6,
+            2,
+            0,
+            4,
+            6,
+            8,
+            -2,
+            6
+          ],
+          [
+            73610,
+            6,
+            2,
+            0,
+            4,
+            5,
+            10,
+            -5,
+            6
+          ]
+        ]
+      }
+    ],
+    "final": [
+      "2026-11-29",
+      71675,
+      73604,
+      null,
+      null,
+      "Polideportivo de Pueblo Nuevo"
+    ]
+  },
+  "fontes": {
+    "classificacao": "https://ligafutve.org/clasificacion-liga-futve/",
+    "sorteio_apertura": "https://ligafutve.org/la-fase-final-del-torneo-apertura-ya-definio-sus-enfrentamientos/",
+    "sorteio_clausura": "https://ligafutve.org/habra-clasico-en-la-fase-final-y-mucho-mas-asi-se-vivio-el-sorteo-del-g8-del-torneo-clausura/",
+    "final_apertura": "https://ligafutve.org/carabobo-se-quedo-con-el-derbi-valenciano-para-ser-el-nuevo-campeon-del-apertura/",
+    "final_clausura": "https://ligafutve.org/carabobo-se-mantuvo-firme-fuera-de-casa-para-llegar-a-la-gran-final/",
+    "regras_2026": "https://es.scribd.com/document/1008057423/Normas-Reguladoras-LIGA-FUTVE-2026-Primera-y-Segunda-Divisio-n-APROBADAS",
+    "tempo_efetivo_2026": "https://x.com/LigaFUTVE/status/2120154981189722512",
+    "regras_2027": "https://ligafutve.org/clubes-aprueban-el-formato-de-competicion-de-la-temporada-2027-de-la-liga-futve/",
+    "data_2027": "https://x.com/LigaFUTVE/status/2122780150982967716",
+    "transcricao_apertura": "https://es.wikipedia.org/wiki/Torneo_Apertura_2026_(Venezuela)",
+    "transcricao_clausura": "https://es.wikipedia.org/wiki/Torneo_Clausura_2026_(Venezuela)"
+  }
+}

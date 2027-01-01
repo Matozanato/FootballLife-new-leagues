@@ -1,0 +1,104 @@
+{
+  "clubes": {"1262": "Nacional", "1263": "Peñarol", "73574": "Albion", "73575": "Boston River", "73576": "Central Español", "73577": "Cerro Largo", "73578": "Cerro", "73579": "Progreso", "73580": "Deportivo Maldonado", "73581": "Danubio", "73582": "Defensor Sporting", "73583": "Juventud", "73584": "Liverpool", "73585": "Montevideo City Torque", "73586": "Racing", "73587": "Montevideo Wanderers", "73588": "Fénix", "73589": "Atenas", "73590": "Rentistas", "73591": "Plaza Colonia", "73592": "Cerrito", "73593": "Colón", "73597": "Oriental", "73599": "River Plate", "77815": "Bella Vista", "77819": "Deportivo Italiano", "77821": "Deutscher", "77822": "Durazno", "77825": "Lito", "77818": "Deportivo Colonia", "77832": "Rampla Juniors", "77838": "Terremoto", "77810": "Real Montevideo", "77811": "Rincón", "78808": "Ferro Carril", "78809": "Gladiador", "78817": "Libertad", "78818": "Nacional (Florida)", "78822": "Porongos", "78823": "Racing (Durazno)", "78824": "Río Negro", "78827": "San Carlos", "78828": "Sportivo Barracas", "78831": "Wanderers (Durazno)"},
+  "grupos": [
+    {"tabela": [[1263, 5, 4, 3], [73585, 4, 5, 4], [73581, 4, 4, 5], [73589, 2, 7, 8]], "jogos": [
+      [1, "2026-08-26", 1263, 73585, 1, 0, 0, 0, "Estadio Centenario , Montevideo"],
+      [1, "2026-08-26", 73581, 73589, 3, 2, 0, 0, "Estadio Jardines del Hipódromo , Montevideo"],
+      [2, "2026-09-01", 73585, 73581, 2, 0, 0, 0, "Estadio Charrúa , Montevideo"],
+      [2, "2026-09-02", 73589, 1263, 2, 2, 0, 0, "Estadio Domingo Burgueño , Maldonado"],
+      [3, "2026-09-24", 73581, 1263, 1, 1, 0, 0, "Estadio Jardines del Hipódromo , Montevideo"],
+      [3, "2026-09-24", 73585, 73589, 3, 3, 0, 0, "Estadio Charrúa , Montevideo"]
+    ]},
+    {"tabela": [[73591, 6, 4, 3], [73577, 4, 3, 3], [73590, 4, 2, 2], [73582, 2, 1, 2]], "jogos": [
+      [1, "2026-08-26", 73591, 73577, 2, 1, 0, 0, "Estadio Juan Gaspar Prandi , Colonia del Sacramento"],
+      [1, "2026-08-25", 73582, 73590, 0, 0, 0, 0, "Estadio Luis Franzini , Montevideo"],
+      [2, "2026-09-09", 73577, 73582, 1, 1, 0, 0, "Estadio Arq. Antonio Ubilla , Melo"],
+      [2, "2026-09-16", 73590, 73591, 2, 1, 0, 0, "Estadio Complejo Rentistas , Montevideo"],
+      [3, "2026-09-30", 73582, 73591, 0, 1, 0, 0, "Estadio Luis Franzini , Montevideo"],
+      [3, "2026-09-30", 73577, 73590, 1, 0, 0, 0, "Estadio Arq. Antonio Ubilla , Melo"]
+    ]},
+    {"tabela": [[73580, 6, 8, 2], [73592, 6, 5, 3], [73587, 4, 3, 8], [73578, 1, 2, 5]], "jogos": [
+      [1, "2026-09-09", 73580, 73587, 4, 1, 0, 0, "Estadio Domingo Burgueño , Maldonado"],
+      [1, "2026-09-10", 73578, 73592, 0, 2, 0, 0, "Estadio Luis Tróccoli , Montevideo"],
+      [2, "2026-09-01", 73587, 73578, 1, 1, 0, 0, "Estadio Alfredo Víctor Viera , Montevideo"],
+      [2, "2026-09-02", 73592, 73580, 0, 2, 0, 0, "Estadio Parque Maracaná , Montevideo"],
+      [3, "2026-09-23", 73578, 73580, 1, 2, 0, 0, "Estadio Luis Tróccoli , Montevideo"],
+      [3, "2026-09-23", 73587, 73592, 1, 3, 0, 0, "Estadio Alfredo Víctor Viera , Montevideo"]
+    ]},
+    {"tabela": [[73576, 7, 8, 3], [73583, 6, 4, 3], [73586, 3, 4, 8], [73597, 1, 2, 4]], "jogos": [
+      [1, "2026-09-09", 73586, 73576, 2, 4, 0, 0, "Estadio Parque Osvaldo Roberto , Montevideo"],
+      [1, "2026-08-26", 73583, 73597, 1, 0, 0, 0, "Estadio Parque Artigas , Las Piedras"],
+      [2, "2026-09-02", 73576, 73583, 3, 0, 0, 0, "Estadio Parque Palermo , Montevideo"],
+      [2, "2026-09-03", 73597, 73586, 1, 2, 0, 0, "Estadio Parque Palermo , Montevideo"],
+      [3, "2026-09-17", 73583, 73586, 3, 0, 0, 0, "Estadio Parque Artigas , Las Piedras"],
+      [3, "2026-09-17", 73576, 73597, 1, 1, 0, 0, "Estadio Parque Palermo , Montevideo"]
+    ]},
+    {"tabela": [[1262, 7, 4, 2], [73574, 5, 2, 1], [73599, 4, 4, 3], [73579, 0, 1, 5]], "jogos": [
+      [1, "2026-08-27", 1262, 73574, 0, 0, 0, 0, "Estadio Gran Parque Central , Montevideo"],
+      [1, "2026-08-26", 73579, 73599, 0, 2, 0, 0, "Estadio Abraham Paladino , Montevideo"],
+      [2, "2026-09-03", 73574, 73579, 2, 1, 0, 0, "Estadio Luis Franzini , Montevideo"],
+      [2, "2026-09-03", 73599, 1262, 2, 3, 0, 0, "Estadio Federico Omar Saroldi , Montevideo"],
+      [3, "2026-09-16", 73579, 1262, 0, 1, 0, 0, "Parque Saroldi , Montevideo"],
+      [3, "2026-09-16", 73574, 73599, 0, 0, 0, 0, "Parque Palermo , Montevideo"]
+    ]},
+    {"tabela": [[73575, 9, 6, 2], [73584, 6, 5, 1], [73588, 1, 5, 8], [73593, 1, 3, 8]], "jogos": [
+      [1, "2026-08-27", 73588, 73584, 0, 2, 0, 0, "Estadio Parque Capurro , Montevideo"],
+      [1, "2026-09-09", 73575, 73593, 2, 0, 0, 0, "Estadio Campeones Olímpicos , Florida"],
+      [2, "2026-09-02", 73584, 73575, 0, 1, 0, 0, "Estadio Alfredo Víctor Viera , Montevideo"],
+      [2, "2026-09-01", 73593, 73588, 3, 3, 0, 0, "Estadio Parque Palermo , Montevideo"],
+      [3, "2026-09-23", 73575, 73588, 3, 2, 0, 0, "Estadio Campeones Olímpicos , Florida"],
+      [3, "2026-09-23", 73584, 73593, 3, 0, 0, 0, "Estadio Alfredo Víctor Viera , Montevideo"]
+    ]}
+  ],
+  "chaves": {
+    "pre_c": [
+      ["2026-09-09", 77838, 77815, 0, 2, 0, 0, "Estadio Cr. José Pedro Damiani , Montevideo"],
+      ["2026-09-02", 77821, 77819, 0, 2, 0, 0, "Estadio Complejo Rentistas , Montevideo"],
+      ["2026-09-03", 77832, 77825, 1, 2, 0, 0, "Estadio Olímpico Pedro Arispe , Montevideo"],
+      ["2026-09-17", 77822, 77818, 2, 0, 0, 0, "Estadio Silvestre Octavio Landoni , Durazno"]
+    ],
+    "amador": [
+      ["2026-09-26", 78818, 77811, 2, 0, 0, 0, "Estadio Campeones Olímpicos , Florida"],
+      ["2026-09-30", 77825, 77822, 2, 0, 0, 0, "Estadio Parque ANCAP , Montevideo"],
+      ["2026-10-04", 78808, 77810, 2, 1, 0, 0, "Estadio Ernesto Dickinson , Salto"],
+      ["2026-10-04", 78824, 78831, 1, 4, 0, 0, "Estadio Casto Martínez Laguarda , San José de Mayo"],
+      ["2026-10-04", 78823, 78827, 0, 1, 0, 0, "Estadio Silvestre Octavio Landoni , Durazno"],
+      ["2026-10-04", 78809, 78828, 1, 1, 4, 1, "Estadio Ernesto Dickinson , Salto"],
+      ["2026-10-07", 78817, 77815, 3, 1, 0, 0, "Estadio Álvaro Pérez , San Carlos"],
+      ["2026-10-21", 78822, 77819, 1, 1, 4, 3, "Estadio Juan A. Lavalleja , Trinidad"]
+    ],
+    "profissional": [
+      ["2026-10-07", 73592, 73587, 2, 2, 3, 4, "Estadio Parque Maracaná , Montevideo"],
+      ["2026-10-07", 73591, 73583, 0, 1, 0, 0, "Estadio Juan Gaspar Prandi , Colonia del Sacramento"],
+      ["2026-10-14", 73575, 73599, 0, 0, 4, 3, "Estadio Campeones Olímpicos , Florida"],
+      ["2026-10-14", 73580, 73574, 4, 1, 0, 0, "Estadio Domingo Burgueño , Maldonado"],
+      ["2026-10-15", 73576, 73581, 0, 6, 0, 0, "Estadio Parque Palermo , Montevideo"],
+      ["2026-10-15", 1262, 73590, 3, 0, 0, 0, "Estadio Gran Parque Central , Montevideo"],
+      ["2026-10-21", 73584, 73577, 1, 0, 0, 0, "Estadio Alfredo Víctor Viera , Montevideo"],
+      ["2026-10-27", 1263, 73585, 0, 2, 0, 0, "Estadio Campeón del Siglo , Montevideo"]
+    ],
+    "oitavas": [
+      ["2026-10-28", 78818, 73583, 0, 2, 0, 0, "Estadio Campeones Olímpicos , Florida"],
+      ["2026-10-28", 78822, 73580, 0, 4, 0, 0, "Estadio Juan A. Lavalleja , Trinidad"],
+      ["2026-10-29", 78831, 73581, 0, 3, 0, 0, "Estadio Silvestre Octavio Landoni , Durazno"],
+      ["2026-11-04", 78827, 73575, 0, 2, 0, 0, "Estadio Atenas , San Carlos"],
+      ["2026-11-04", 78808, 1262, 1, 2, 0, 0, "Estadio Artigas , Paysandú"],
+      ["2026-11-05", 77825, 73587, 4, 0, 0, 0, "Estadio Parque Abraham Paladino , Montevideo"],
+      ["2026-11-05", 78809, 73584, 0, 2, 0, 0, "Estadio Raúl Goyenola , Tacuarembó"],
+      ["2026-11-05", 78817, 73585, 0, 6, 0, 0, "Estadio Domingo Burgueño , Maldonado"]
+    ],
+    "quartas": [
+      ["2026-11-09", 77825, 73581, 1, 1, 4, 5, "Estadio Abraham Paladino , Montevideo"],
+      ["2026-11-09", 73580, 1262, 1, 2, 0, 0, "Estadio Domingo Burgueño , Maldonado"],
+      ["2026-11-10", 73575, 73585, 1, 2, 0, 0, "Estadio Campeones Olímpicos , Florida"],
+      ["2026-11-10", 73584, 73583, 1, 1, 0, 3, "Estadio Alfredo Víctor Viera , Montevideo"]
+    ],
+    "semis": [
+      ["2026-11-26", 73585, 1262, 0, 1, 0, 0, "Estadio Silvestre Octavio Landoni , Durazno"],
+      ["2026-11-30", 73581, 73583, null, null, 0, 0, "Estadio Alfredo Víctor Viera , Montevideo"]
+    ]
+  },
+  "ajustes_pontos": {"73580": -3, "73587": 3},
+  "final_prevista": "2026-12-05",
+  "fontes": {"anuncio": "https://auf.org.uy/copa-auf-uruguay-2026/", "sorteio": "https://www.auf.org.uy/sorteo-copa-auf-uruguay-2026/", "resultados": "https://www.auf.org.uy/copaaufuruguay/", "jogos": "https://es.wikipedia.org/wiki/Copa_AUF_Uruguay_2026", "ajuste_maldonado": "https://www.elpais.com.uy/ovacion/futbol/deportivo-maldonado-perdio-los-puntos-ante-wanderers-por-copa-auf-uruguay-tras-incluir-jugadores-sin-contrato", "definicao_final": "https://diario.laprensa.com.uy/informaci%C3%B3n/deportes/copa-auf-uruguay-estan-los-dias-para-las-semifinales"}
+}

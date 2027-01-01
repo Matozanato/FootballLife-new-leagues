@@ -1,0 +1,155 @@
+{
+  "regra": "O formato ativo disputa as quatro séries. A retirada histórica tem vetor isolado de referência.",
+  "linhas_receita": [
+    "xline fl26_swiss_brgrid 63084 266 4 20 1 80463 80470 1 79887 79888 1 80466 80465 1 80468 80467 1 80469 80464 2 80470 80468 2 80464 79887 2 80467 80469 2 79888 80466 2 80465 80463 3 79887 80470 3 80468 80465 3 80463 80467 3 80466 80464 3 80469 79888 4 80465 80469 4 79888 80463 4 80464 80468 4 80467 79887 4 80470 80466",
+    "lphase 63084 64108 2",
+    "lpname 64108 Pacasmayo · Eliminatorias",
+    "xline fl26_swiss_brregional 63084 64108 2026 2 115 20 1 2 10 80463 80464 79887 80465 80466 80467 80468 79888 80469 80470 143 146 4 1 8 2 7 3 6 4 5 150 153 4098 32769 32771 32770 32772",
+    "league 63084 cid=891 region=96 country=151 conf=4 slot=206 tier=4 promote=0 demote=0 clubs=10 legs=1 cal=1 kickoff=115 name=Copa Perú Provincial · Pacasmayo",
+    "fieldblock 891 2026 63084 1 10 10",
+    "xline fl26_swiss_peru_etapa 2026 2 2 63084 64108 1 10 63021 4 0 115 3"
+  ],
+  "campo_fl26join": [
+    80463,
+    80464,
+    79887,
+    80465,
+    80466,
+    80467,
+    80468,
+    79888,
+    80469,
+    80470
+  ],
+  "calendario_a_acrescentar": [
+    63084,
+    4,
+    115,
+    121,
+    128,
+    136
+  ],
+  "mandos_com_data_propria_a_acrescentar": [
+    [
+      63084,
+      80464,
+      79887,
+      121,
+      122
+    ],
+    [
+      63084,
+      80467,
+      80469,
+      121,
+      122
+    ],
+    [
+      63084,
+      79888,
+      80466,
+      121,
+      122
+    ],
+    [
+      63084,
+      80465,
+      80463,
+      121,
+      122
+    ],
+    [
+      63084,
+      80466,
+      80464,
+      128,
+      129
+    ],
+    [
+      63084,
+      80469,
+      79888,
+      128,
+      129
+    ]
+  ],
+  "vetor_ato_2026": [
+    63084,
+    64108,
+    2026,
+    2,
+    115,
+    20,
+    1,
+    2,
+    10,
+    80463,
+    80464,
+    79887,
+    80465,
+    80466,
+    80467,
+    80468,
+    79888,
+    80469,
+    80470,
+    143,
+    146,
+    3,
+    2,
+    7,
+    3,
+    6,
+    4,
+    5,
+    150,
+    153,
+    4098,
+    8,
+    32770,
+    32769,
+    32771
+  ],
+  "novos": [
+    {
+      "id": 80463,
+      "nome": "Siete de Junio",
+      "cidade": "San Pedro de Lloc"
+    },
+    {
+      "id": 80464,
+      "nome": "Sport Dell Men",
+      "cidade": "San Pedro de Lloc"
+    },
+    {
+      "id": 80465,
+      "nome": "Unión Barrio Lata",
+      "cidade": "Jequetepeque"
+    },
+    {
+      "id": 80466,
+      "nome": "Defensor Juventus",
+      "cidade": "San José"
+    },
+    {
+      "id": 80467,
+      "nome": "Defensor Verdún",
+      "cidade": "San José"
+    },
+    {
+      "id": 80468,
+      "nome": "Simón Bolívar",
+      "cidade": "Guadalupe"
+    },
+    {
+      "id": 80469,
+      "nome": "FC Independiente",
+      "cidade": "Pacasmayo"
+    },
+    {
+      "id": 80470,
+      "nome": "Los Porteños",
+      "cidade": "Pacasmayo"
+    }
+  ]
+}

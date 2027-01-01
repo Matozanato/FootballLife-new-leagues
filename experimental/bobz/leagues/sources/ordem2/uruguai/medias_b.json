@@ -1,0 +1,252 @@
+{
+  "fontes": {
+    "tabela": "https://www.auf.org.uy/segunda-division-profesional/",
+    "anual_2025": "https://www.auf.org.uy/url.php?id=ajaxapp&tabla_anual=1&id1=7&id2=12",
+    "anual_2026": "https://www.auf.org.uy/url.php?id=ajaxapp&tabla_anual=1&id1=7&id2=13",
+    "descenso_2026": "https://www.auf.org.uy/url.php?id=ajaxapp&tabla_descenso=1&id1=7&id2=13",
+    "consolidado_2026": "https://www.rsssf.org/tablesu/uru2026.html",
+    "fallos_2026": "https://www.montevideo.com.uy/Deportes/Segunda-Division-Plaza-Colonia-se-consagro-campeon-y-ascendio-tras-fallos-en-AUF-uc981317"
+  },
+  "colunas": [
+    "id",
+    "clube",
+    "pontos_auf",
+    "jogos_auf",
+    "pontos_encerrados",
+    "jogos_encerrados"
+  ],
+  "edicoes": {
+    "2025": [
+      [
+        73574,
+        "Albion",
+        61,
+        32,
+        61,
+        32
+      ],
+      [
+        73576,
+        "Central Español",
+        58,
+        32,
+        58,
+        32
+      ],
+      [
+        73589,
+        "Atenas de San Carlos",
+        57,
+        32,
+        57,
+        32
+      ],
+      [
+        73593,
+        "Colón",
+        54,
+        32,
+        54,
+        32
+      ],
+      [
+        73580,
+        "D. Maldonado",
+        51,
+        32,
+        51,
+        32
+      ],
+      [
+        73600,
+        "Tacuarembó",
+        51,
+        32,
+        51,
+        32
+      ],
+      [
+        73597,
+        "Oriental de La Paz",
+        50,
+        32,
+        50,
+        32
+      ],
+      [
+        73590,
+        "Rentistas",
+        44,
+        32,
+        44,
+        32
+      ],
+      [
+        73588,
+        "Fénix",
+        43,
+        32,
+        43,
+        32
+      ],
+      [
+        73595,
+        "La Luz",
+        31,
+        32,
+        31,
+        32
+      ],
+      [
+        77832,
+        "Rampla Juniors",
+        28,
+        31,
+        28,
+        31
+      ],
+      [
+        77813,
+        "Artigas",
+        26,
+        31,
+        26,
+        31
+      ],
+      [
+        73592,
+        "Cerrito",
+        26,
+        32,
+        26,
+        32
+      ],
+      [
+        73601,
+        "Uruguay Montevideo",
+        26,
+        32,
+        26,
+        32
+      ]
+    ],
+    "2026": [
+      [
+        73590,
+        "Rentistas",
+        52,
+        32,
+        52,
+        32
+      ],
+      [
+        73589,
+        "Atenas de San Carlos",
+        51,
+        32,
+        51,
+        32
+      ],
+      [
+        73593,
+        "Colón",
+        51,
+        32,
+        51,
+        32
+      ],
+      [
+        73591,
+        "Plaza Colonia",
+        50,
+        31,
+        53,
+        32
+      ],
+      [
+        73588,
+        "Fénix",
+        45,
+        32,
+        42,
+        32
+      ],
+      [
+        73597,
+        "Oriental de La Paz",
+        44,
+        32,
+        44,
+        32
+      ],
+      [
+        73594,
+        "Huracán FC",
+        44,
+        32,
+        44,
+        32
+      ],
+      [
+        73592,
+        "Cerrito",
+        43,
+        31,
+        43,
+        32
+      ],
+      [
+        73595,
+        "La Luz",
+        41,
+        31,
+        44,
+        32
+      ],
+      [
+        73599,
+        "River Plate",
+        38,
+        31,
+        38,
+        32
+      ],
+      [
+        73598,
+        "Paysandú FC",
+        36,
+        31,
+        39,
+        32
+      ],
+      [
+        73596,
+        "Miramar Misiones",
+        35,
+        31,
+        38,
+        32
+      ],
+      [
+        73601,
+        "Uruguay Montevideo",
+        33,
+        31,
+        34,
+        32
+      ],
+      [
+        73600,
+        "Tacuarembó",
+        29,
+        31,
+        29,
+        32
+      ]
+    ]
+  },
+  "sha256_auf": {
+    "2025": "5e7fb854fc962a1a8a48906e4023483908d0a7f1e9be446c4d931500af930119",
+    "2026": "e1a9819cf740510604ddd9f0929ae00953d4ab052f1743e4be0bcd86c481e197"
+  }
+}

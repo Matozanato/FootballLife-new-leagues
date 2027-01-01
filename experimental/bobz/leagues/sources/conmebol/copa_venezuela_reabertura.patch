@@ -1,0 +1,54 @@
+--- a/brasil_regional.h
++++ b/brasil_regional.h
+@@ -354,14 +354,13 @@
+ /* The native season builder can request these grids before state merit has
+  * been applied. The regional tick opens the edition with the renewed field. */
+ #include "copa_venezuela.h"
++static int ven_registering, ven_attempt_year, ven_attempt_day=-1, ven_attempt_timeline;
+ 
+ static int brreg_defer_grid(uint16_t reg)
+ {
+   if (reg == VEN_GROUP) {
+-    int year=orc_cal_year();
+-    for (int i=0;i<brreg_count;i++)
+-      if (ven_config(brreg+i) && brreg[i].year==year && brreg[i].opening) return 0;
+-    for (int i=0;i<brreg_count;i++) if (ven_config(brreg+i)) return !br_reg_matches(reg,year,NULL);
++    for (int i=0;i<brreg_count;i++) if (ven_config(brreg+i))
++      return !ven_registering && !br_reg_matches(reg,orc_cal_year(),NULL);
+     return 0;
+   }
+   if (reg < 1020 || reg > 1022) return 0;
+@@ -1905,7 +1904,16 @@
+         !brreg_results(config, config->nphases - 1, 0, 0)) config->done = 0;
+     if (!config->active || config->year != year || config->done || day < config->first - 3) continue;
+     int played = 0, games = config->active == BRREG_DIRECT ? 0 : br_reg_matches(config->league, year, &played);
+-    if (ven_config(config) && games && (games!=config->games || played!=games)) continue;
++    if (ven_config(config)) {
++      if (games) {
++        ven_attempt_day=-1;
++        if (games!=config->games || played!=games) continue;
++      } else {
++        if (day>config->first) continue;
++        if (year!=ven_attempt_year || day!=ven_attempt_day || g_timeline!=ven_attempt_timeline)
++          config->opening=0;
++      }
++    }
+     if (config->active==1 && !brreg_eligible_field(config,year,games)) continue;
+     if (config->active < BRREG_STATE && !games && !config->opening && day <= config->first) {
+       uint32_t clubs[BRREG_GROUP_SIZE];
+@@ -1916,11 +1924,15 @@
+       for (unsigned k = 0; k < n; k++) if (!(clubs[k] >> 14)) ready = 0;
+       if (!ready || !get_rec(config->league)) continue;
+       config->opening = 1;
++      if (ven_config(config)) {
++        ven_registering=1;ven_attempt_year=year;ven_attempt_day=day;ven_attempt_timeline=g_timeline;
++      }
+       orc_list(config->league, clubs, n);
+       start_stage(0, config->league);
+       uint16_t id = config->league;
+       struct { uint16_t* b; uint16_t* e; uint16_t* c; } list = {&id, &id + 1, &id + 1};
+       ((regall_fn)(uintptr_t)(g_base + REGALL_RVA))(0, &list);
++      if (ven_config(config)) ven_registering=0;
+       run_flush();
+       continue;
+     }

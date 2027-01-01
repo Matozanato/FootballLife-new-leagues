@@ -1,0 +1,897 @@
+{
+ "78000": {
+  "nome": "Club Atlético Central Norte",
+  "cidade": "San Miguel de Tucumán",
+  "fonte": "/club/central-norte-tucuman/1267"
+ },
+ "78001": {
+  "nome": "Concepción Fútbol Club",
+  "cidade": "Concepción",
+  "fonte": "/club/concepcion-fc-tucuman/190"
+ },
+ "78002": {
+  "nome": "Club Atlético Trancas",
+  "cidade": "Trancas",
+  "fonte": "/club/deportivo-trancas/1288"
+ },
+ "78003": {
+  "nome": "Club Atlético San Antonio",
+  "cidade": "Ranchillos",
+  "fonte": "/club/san-antonio-de-ranchillos-tuc/587"
+ },
+ "78004": {
+  "nome": "Club Ateneo Parroquial Alderetes",
+  "cidade": "Alderetes",
+  "fonte": "/club/ateneo-parroquial-alderetes/1295"
+ },
+ "78006": {
+  "nome": "Club Atlético San Pablo",
+  "cidade": "San Pablo",
+  "fonte": "/club/san-pablo-tucuman/972"
+ },
+ "78007": {
+  "nome": "Club Deportivo Villa San Antonio",
+  "cidade": "Salta",
+  "fonte": "/club/villa-san-antonio-salta/609"
+ },
+ "78008": {
+  "nome": "Club Atlético Libertad",
+  "cidade": "Campo Santo",
+  "fonte": "/club/libertad-de-campo-santo-salta/485"
+ },
+ "78009": {
+  "nome": "Club General Pizarro",
+  "cidade": "Orán",
+  "fonte": "/club/general-pizarro-de-oran-salta/539"
+ },
+ "78010": {
+  "nome": "Club Sportivo Pocitos",
+  "cidade": "Salvador Mazza",
+  "fonte": "/club/sportivo-pocitos-salta/979"
+ },
+ "78011": {
+  "nome": "Club Los Cachorros",
+  "cidade": "Salta",
+  "fonte": "/club/los-cachorros-salta/632"
+ },
+ "78012": {
+  "nome": "Club Atlético Libertad",
+  "cidade": "San José de Metán",
+  "fonte": "/club/libertad-metan/1296"
+ },
+ "78013": {
+  "nome": "Club Deportivo El Galpón",
+  "cidade": "El Galpón",
+  "fonte": "/club/deportivo-el-galpon-salta/860"
+ },
+ "78014": {
+  "nome": "Club Atlético Vialidad",
+  "cidade": "Rosario de la Frontera",
+  "fonte": "/club/atletico-vialidad-ros-de-la-f/1297"
+ },
+ "78015": {
+  "nome": "Club Atlético Mitre",
+  "cidade": "Salta",
+  "fonte": "/club/mitre-salta/422"
+ },
+ "78016": {
+  "nome": "Ceferino Fútbol Club",
+  "cidade": "Salta",
+  "fonte": "/club/ceferino-futbol-club-salta/1298"
+ },
+ "78017": {
+  "nome": "Club Atlético La Florida",
+  "cidade": "Cafayate",
+  "fonte": "/club/la-florida-cafayate/1299"
+ },
+ "78018": {
+  "nome": "Club Atlético Redes de la Patria",
+  "cidade": "El Bordo",
+  "fonte": "/club/redes-de-la-patria-de-el-bordo-s/1274"
+ },
+ "78019": {
+  "nome": "Club Gimnasia y Tiro de Yavi",
+  "cidade": "La Quiaca",
+  "fonte": "/club/gimnasia-y-tiro-de-yavi/1300"
+ },
+ "78020": {
+  "nome": "Club Social, Cultural y Deportivo Los Perales",
+  "cidade": "San Salvador de Jujuy",
+  "fonte": "/club/los-perales-jujuy/686"
+ },
+ "78021": {
+  "nome": "Club Deportivo Luján",
+  "cidade": "San Salvador de Jujuy",
+  "fonte": "/club/deportivo-lujan-jujuy/560"
+ },
+ "78022": {
+  "nome": "Juventus Fútbol Club",
+  "cidade": "Humahuaca",
+  "fonte": "/club/juventus-humahuaca/1301"
+ },
+ "78023": {
+  "nome": "Asociación Atlética La Mona 44",
+  "cidade": "Perico",
+  "fonte": "/club/la-mona-44-jujuy/869"
+ },
+ "78024": {
+  "nome": "Club Atlético Talleres",
+  "cidade": "Perico",
+  "fonte": "/club/talleres-de-perico-jujuy/159"
+ },
+ "78025": {
+  "nome": "Asociación Cultural y Deportiva Altos Hornos Zapla",
+  "cidade": "Palpalá",
+  "fonte": "/club/altos-hornos-zapla/325"
+ },
+ "78026": {
+  "nome": "Club Defensores de Fraile Pintado",
+  "cidade": "Fraile Pintado",
+  "fonte": "/club/defensores-de-fraile-pintado/572"
+ },
+ "78027": {
+  "nome": "Club Sportivo Alberdi",
+  "cidade": "Libertador General San Martín",
+  "fonte": "/club/sportivo-alberdi-jujuy/694"
+ },
+ "78028": {
+  "nome": "Club Atlético Central Norte",
+  "cidade": "Libertador General San Martín",
+  "fonte": "/club/central-norte-ledesma/1302"
+ },
+ "78029": {
+  "nome": "Club Sociedad de Tiro y Gimnasia",
+  "cidade": "San Pedro de Jujuy",
+  "fonte": "/club/tiro-y-gimnasia-jujuy/465"
+ },
+ "78030": {
+  "nome": "Club Atlético San Pedro",
+  "cidade": "San Pedro de Jujuy",
+  "fonte": "/club/atletico-san-pedro-jujuy/799"
+ },
+ "78031": {
+  "nome": "Club Social y Deportivo Libertad",
+  "cidade": "Clorinda",
+  "fonte": "/club/libertad-clorinda/1312"
+ },
+ "78032": {
+  "nome": "Club Municipal de Laishí",
+  "cidade": "San Francisco de Laishí",
+  "fonte": "/club/municipal-mision-laishi/1311"
+ },
+ "78033": {
+  "nome": "Asociación Civil Club Atlético Estrellas de Laishi",
+  "cidade": "San Francisco de Laishí",
+  "fonte": "/club/estrellas-de-laishi/1313"
+ },
+ "78034": {
+  "nome": "Club Atlético Estudiantes",
+  "cidade": "Pirané",
+  "fonte": "/club/estudiantes-pirane/1303"
+ },
+ "78035": {
+  "nome": "Club Deportivo Municipal",
+  "cidade": "La Leonesa",
+  "fonte": "/club/dep-municipal-la-leonesa/937"
+ },
+ "78036": {
+  "nome": "Club Atlético Resistencia Central",
+  "cidade": "Resistencia",
+  "fonte": "/club/resistencia-central-chaco/368"
+ },
+ "78037": {
+  "nome": "Club Atlético Central Norte Argentino",
+  "cidade": "Resistencia",
+  "fonte": "/club/central-norte-argentino-rta/1314"
+ },
+ "78038": {
+  "nome": "Club Deportivo Luján",
+  "cidade": "Resistencia",
+  "fonte": "/club/deportivo-lujan-resistencia/1304"
+ },
+ "78039": {
+  "nome": "Avenida Fútbol Club",
+  "cidade": "Villa Ángela",
+  "fonte": "/club/avenida-fc-de-villa-angela-chaco/881"
+ },
+ "78040": {
+  "nome": "Club Deportivo Comercio",
+  "cidade": "Santa Sylvina",
+  "fonte": "/club/comercio-de-santa-sylvina-ch/531"
+ },
+ "78041": {
+  "nome": "Club Sportivo Cultural",
+  "cidade": "Juan José Castelli",
+  "fonte": "/club/sp-cultural-de-castelli-chaco/945"
+ },
+ "78042": {
+  "nome": "Club Atlético Union y Fuerza",
+  "cidade": "Corzuela",
+  "fonte": "/club/union-y-fuerza-corzuela/947"
+ },
+ "78043": {
+  "nome": "Club Deportivo Mandiyú",
+  "cidade": "Corrientes",
+  "fonte": "/club/deportivo-mandiyu-corrientes/216"
+ },
+ "78044": {
+  "nome": "Club Atlético Huracán Corrientes",
+  "cidade": "Corrientes",
+  "fonte": "/club/huracan-corrientes/684"
+ },
+ "78045": {
+  "nome": "Club Sportivo Unión",
+  "cidade": "Bella Vista",
+  "fonte": "/club/sportivo-union-bella-vista/1305"
+ },
+ "78046": {
+  "nome": "Huracán Football Club",
+  "cidade": "Goya",
+  "fonte": "/club/huracan-goya-corrientes/450"
+ },
+ "78047": {
+  "nome": "Club Social y Sportivo Surubí",
+  "cidade": "Goya",
+  "fonte": "/club/sportivo-surubi-goya/1306"
+ },
+ "78048": {
+  "nome": "Club Sportivo Santa Lucía",
+  "cidade": "Santa Lucía",
+  "fonte": "/club/sportivo-santa-lucia-corrientes/1175"
+ },
+ "78049": {
+  "nome": "Lipton Football Club",
+  "cidade": "Corrientes",
+  "fonte": "/club/lipton-corrientes/743"
+ },
+ "78050": {
+  "nome": "Club Atlético San Lorenzo",
+  "cidade": "Monte Caseros",
+  "fonte": "/club/san-lorenzo-monte-caseros/1067"
+ },
+ "78051": {
+  "nome": "Club Social y Deportivo Nacional",
+  "cidade": "Puerto Piray",
+  "fonte": "/club/nacional-puerto-piray-misiones/969"
+ },
+ "78052": {
+  "nome": "Club Atlético La Picada",
+  "cidade": "Posadas",
+  "fonte": "/club/la-picada-de-posadas-misiones/1056"
+ },
+ "78053": {
+  "nome": "Club Deportivo Jorge Gibson Brown",
+  "cidade": "Posadas",
+  "fonte": "/club/jorge-gibson-brown/1060"
+ },
+ "78054": {
+  "nome": "La Cantera Fútbol Club",
+  "cidade": "Posadas",
+  "fonte": "/club/la-cantera-misiones/1141"
+ },
+ "78055": {
+  "nome": "Club Deportivo Guaraní Antonio Franco",
+  "cidade": "Posadas",
+  "fonte": "/club/guarani-a-franco-posadas/204"
+ },
+ "78056": {
+  "nome": "Club Mutual Crucero del Norte",
+  "cidade": "Garupá",
+  "fonte": "/club/crucero-del-norte/191"
+ },
+ "78058": {
+  "nome": "Club Sanjustino",
+  "cidade": "San Justo",
+  "fonte": "/club/sanjustino-santa-fe/365"
+ },
+ "78059": {
+  "nome": "Club Colón",
+  "cidade": "San Justo",
+  "fonte": "/club/colon-san-justo/1022"
+ },
+ "78060": {
+  "nome": "San Lorenzo Foot-Ball Club",
+  "cidade": "Esperanza",
+  "fonte": "/club/san-lorenzo-de-esperanza-santa-fe/1249"
+ },
+ "78064": {
+  "nome": "Club Atlético San Jorge Mutual y Social",
+  "cidade": "San Jorge",
+  "fonte": "/club/atletico-san-jorge-sf/329"
+ },
+ "78067": {
+  "nome": "Los Andes Foot Ball Club",
+  "cidade": "Alcorta",
+  "fonte": "/club/los-andes-de-alcorta-santa-fe/1152"
+ },
+ "78069": {
+  "nome": "Club Studebaker Mutual Social y Biblioteca",
+  "cidade": "Villa Cañás",
+  "fonte": "/club/studebaker-de-villa-canas-sf/1039"
+ },
+ "78070": {
+  "nome": "Atlético Neuquén Club",
+  "cidade": "Paraná",
+  "fonte": "/club/atletico-neuquen-parana/1015"
+ },
+ "78071": {
+  "nome": "Club Atlético Paraná",
+  "cidade": "Paraná",
+  "fonte": "/club/atletico-parana/370"
+ },
+ "78074": {
+  "nome": "Club Atlético Libertad",
+  "cidade": "Concordia",
+  "fonte": "/club/libertad-concordia/544"
+ },
+ "78076": {
+  "nome": "Club Defensores de Pronunciamiento",
+  "cidade": "Pronunciamiento",
+  "fonte": "/club/defensores-de-pronunciamiento/386"
+ },
+ "78077": {
+  "nome": "Club Recreativo San Jorge",
+  "cidade": "Villa Elisa",
+  "fonte": "/club/san-jorge-de-villa-elisa-er/1157"
+ },
+ "78078": {
+  "nome": "Club Social y Deportivo Achirense",
+  "cidade": "Colonia Las Achiras",
+  "fonte": "/club/achirense-entre-rios/495"
+ },
+ "78080": {
+  "nome": "Club Parque Sur",
+  "cidade": "Concepción del Uruguay",
+  "fonte": "/club/parque-sur-cdu/676"
+ },
+ "78081": {
+  "nome": "Club Deportivo Juventud Unida",
+  "cidade": "Gualeguaychú",
+  "fonte": "/club/juventud-unida-gualeguaychu/207"
+ },
+ "78085": {
+  "nome": "La Ensenada Club",
+  "cidade": "Quimilí",
+  "fonte": "/club/la-ensenada-de-quimili-santiago/777"
+ },
+ "78087": {
+  "nome": "Club Atlético Unión Lugones",
+  "cidade": "Lugones",
+  "fonte": "/club/union-lugones-sgo-del-estero/1330"
+ },
+ "78089": {
+  "nome": "Club Atlético Central Argentino",
+  "cidade": "La Banda",
+  "fonte": "/club/central-argentino-la-banda/594"
+ },
+ "78094": {
+  "nome": "Escuela de Fútbol Infantil Diego Armando (FIDA)",
+  "cidade": "El Arenal",
+  "fonte": "/club/diego-armando-de-el-arenal-sde/1053"
+ },
+ "78097": {
+  "nome": "Club Atlético Unión Santiago",
+  "cidade": "Santiago del Estero",
+  "fonte": "/club/union-santiago-sde/487"
+ },
+ "78098": {
+  "nome": "Club Deportivo Américo Tesorieri",
+  "cidade": "San Fernando del Valle de Catamarca",
+  "fonte": "/club/americo-tesorieri-catamarca/614"
+ },
+ "78099": {
+  "nome": "Club Sportivo Villa Cubas",
+  "cidade": "San Fernando del Valle de Catamarca",
+  "fonte": "/club/villa-cubas-catamarca/389"
+ },
+ "78100": {
+  "nome": "Club Deportivo Defensores de Esquiú",
+  "cidade": "San José de Piedra Blanca",
+  "fonte": "/club/defensores-de-esquiu-catamarca/573"
+ },
+ "78103": {
+  "nome": "Club Social y Cultural San Lorenzo de Pomán",
+  "cidade": "Villa de Pomán",
+  "fonte": "/club/san-lorenzo-villa-poman/1315"
+ },
+ "78104": {
+  "nome": "Club Atlético San Luis",
+  "cidade": "La Puntilla",
+  "fonte": "/club/san-luis-de-la-puntilla-belen/1309"
+ },
+ "78105": {
+  "nome": "Club Atlético Defensores de La Boca",
+  "cidade": "La Rioja",
+  "fonte": "/club/defensores-de-la-boca-la-rioja/489"
+ },
+ "78106": {
+  "nome": "Club Atlético y Social Obras Sanitarias",
+  "cidade": "Mina Clavero",
+  "fonte": "/club/obras-sanitarias-mina-clavero/1093"
+ },
+ "78108": {
+  "nome": "Club Social y Deportivo Sarmiento",
+  "cidade": "Villa Dolores",
+  "fonte": "/club/sarmiento-de-villa-sarmiento-cba/1239"
+ },
+ "78110": {
+  "nome": "Club Atlético Alumni",
+  "cidade": "Villa María",
+  "fonte": "/club/alumni-villa-maria/162"
+ },
+ "78111": {
+  "nome": "Club Atlético y Biblioteca Silvio Pellico",
+  "cidade": "Silvio Pellico",
+  "fonte": "/club/silvio-pellico-villa-maria/1316"
+ },
+ "78112": {
+  "nome": "Club Atlético Camioneros",
+  "cidade": "Córdoba",
+  "fonte": "/club/camioneros-cordoba/1116"
+ },
+ "78115": {
+  "nome": "Club Atlético General Paz Juniors",
+  "cidade": "Córdoba",
+  "fonte": "/club/general-paz-juniors-cordoba/202"
+ },
+ "78117": {
+  "nome": "Club Atlético Quilmes",
+  "cidade": "Villa Allende",
+  "fonte": "/club/quilmes-de-villa-allende-cordoba/1084"
+ },
+ "78118": {
+  "nome": "Club Atlético Unión",
+  "cidade": "Oncativo",
+  "fonte": "/club/union-de-oncativo-cordoba/855"
+ },
+ "78119": {
+  "nome": "Sport Club Quiroga",
+  "cidade": "San Rafael",
+  "fonte": "/club/quiroga-de-san-rafael-mendoza/849"
+ },
+ "78120": {
+  "nome": "Club Huracán de San Rafael",
+  "cidade": "San Rafael",
+  "fonte": "/club/huracan-san-rafael-mendoza/445"
+ },
+ "78122": {
+  "nome": "Sport Club Pacífico",
+  "cidade": "General Alvear",
+  "fonte": "/club/pacifico-gral-alvear-mendoza/446"
+ },
+ "78124": {
+  "nome": "Sport Club San Carlos",
+  "cidade": "Villa San Carlos",
+  "fonte": "/club/san-carlos-mendoza/993"
+ },
+ "78125": {
+  "nome": "Club Social y Deportivo Vialidad Nacional",
+  "cidade": "Malargüe",
+  "fonte": "/club/vialidad-nacional-malarge/992"
+ },
+ "78126": {
+  "nome": "Club Deportivo Malargüe",
+  "cidade": "Malargüe",
+  "fonte": "/club/deportivo-malarge-mendoza/875"
+ },
+ "78129": {
+  "nome": "Club Social y Deportivo Montecaseros",
+  "cidade": "Montecaseros",
+  "fonte": "/club/montecaseros-mendoza/461"
+ },
+ "78131": {
+  "nome": "Club General San Martín",
+  "cidade": "Villa de Merlo",
+  "fonte": "/club/san-martin-de-merlo-san-luis/537"
+ },
+ "78132": {
+  "nome": "Club Deportivo Naschel Unidos",
+  "cidade": "Naschel",
+  "fonte": "/club/naschel-unidos-san-luis/733"
+ },
+ "78133": {
+  "nome": "Club Defensores de Belgrano",
+  "cidade": "Justo Daract",
+  "fonte": "/club/def-de-belgrano-j-daract-sl/1229"
+ },
+ "78135": {
+  "nome": "Club Social y Deportivo Estrella Roja",
+  "cidade": "Candelaria",
+  "fonte": "/club/estrella-roja-de-candelaria-sl/1264"
+ },
+ "78138": {
+  "nome": "Club Atlético Unión",
+  "cidade": "Villa Krause",
+  "fonte": "/club/union-villa-krause-san-juan/323"
+ },
+ "78139": {
+  "nome": "Club Sportivo Desamparados",
+  "cidade": "San Juan",
+  "fonte": "/club/sportivo-desamparados-san-juan/168"
+ },
+ "78140": {
+  "nome": "Club Atlético General Belgrano",
+  "cidade": "Media Agua",
+  "fonte": "/club/general-belgrano-media-agua/1310"
+ },
+ "78141": {
+  "nome": "Club Nápoli Argentino",
+  "cidade": "Chascomús",
+  "fonte": "/club/napoli-argentino-ranelagh/1166"
+ },
+ "78142": {
+  "nome": "Club Atlético Chascomús",
+  "cidade": "Chascomús",
+  "fonte": "/club/atletico-chascomus-bs-as/516"
+ },
+ "78145": {
+  "nome": "Club Atlético San Lorenzo de Villa Castells",
+  "cidade": "Gonnet",
+  "fonte": "/club/san-lorenzo-villa-castells/917"
+ },
+ "78149": {
+  "nome": "Centro de Formación y Aprendizaje 11 de Febrero",
+  "cidade": "Zárate",
+  "fonte": "/club/once-de-febrero-zarate/1318"
+ },
+ "78150": {
+  "nome": "Monte Grande Football Club",
+  "cidade": "Monte Grande",
+  "fonte": "/club/monte-grande-fc-bs-as/1286"
+ },
+ "78153": {
+  "nome": "Club Atlético Baradero",
+  "cidade": "Baradero",
+  "fonte": "/club/atletico-baradero/685"
+ },
+ "78154": {
+  "nome": "Club Atlético Mitre",
+  "cidade": "San Pedro",
+  "fonte": "/club/mitre-de-san-pedro-bs-as/1172"
+ },
+ "78155": {
+  "nome": "Paraná Fútbol Club",
+  "cidade": "San Pedro",
+  "fonte": "/club/parana-fc-de-san-pedro-bs-as/737"
+ },
+ "78156": {
+  "nome": "Club Recreativo Carmen de Areco",
+  "cidade": "Carmen de Areco",
+  "fonte": "/club/recreativo-carmen-de-areco/1319"
+ },
+ "78157": {
+  "nome": "Club Atlético Sportsman",
+  "cidade": "Carmen de Areco",
+  "fonte": "/club/sportsman-de-carmen-de-areco/558"
+ },
+ "78158": {
+  "nome": "Club Social y Deportivo El Frontón",
+  "cidade": "San Andrés de Giles",
+  "fonte": "/club/el-fronton-de-san-andres-de-giles/778"
+ },
+ "78160": {
+  "nome": "Club Compañía General",
+  "cidade": "Salto",
+  "fonte": "/club/compania-general-de-salto/540"
+ },
+ "78161": {
+  "nome": "Club Defensores de Salto",
+  "cidade": "Salto",
+  "fonte": "/club/defensores-de-salto/218"
+ },
+ "78162": {
+  "nome": "Club Atlético 9 de Julio",
+  "cidade": "Chacabuco",
+  "fonte": "/club/9-de-julio-chacabuco/838"
+ },
+ "78164": {
+  "nome": "Club Somisa",
+  "cidade": "San Nicolás de los Arroyos",
+  "fonte": "/club/somisa-san-nicolas/1320"
+ },
+ "78165": {
+  "nome": "Club Atlético Paraná",
+  "cidade": "San Nicolás de los Arroyos",
+  "fonte": "/club/atletico-parana-san-nicolas/893"
+ },
+ "78166": {
+  "nome": "Club Juventud",
+  "cidade": "Pergamino",
+  "fonte": "/club/juventud-pergamino/156"
+ },
+ "78167": {
+  "nome": "Club Racing",
+  "cidade": "Pergamino",
+  "fonte": "/club/racing-pergamino/1142"
+ },
+ "78168": {
+  "nome": "Club Atlético Independencia",
+  "cidade": "San Pedro",
+  "fonte": "/club/independencia-fc-san-pedro/1321"
+ },
+ "78169": {
+  "nome": "Club de Regatas San Nicolás",
+  "cidade": "San Nicolás de los Arroyos",
+  "fonte": "/club/regatas-de-san-nicolas-bs-as/861"
+ },
+ "78171": {
+  "nome": "Club Atlético Rivadavia",
+  "cidade": "Lincoln",
+  "fonte": "/club/rivadavia-de-lincoln/158"
+ },
+ "78172": {
+  "nome": "Academia Javier Mascherano",
+  "cidade": "Lincoln",
+  "fonte": "/club/academia-javier-mascherano/870"
+ },
+ "78174": {
+  "nome": "Viamonte Fútbol Club",
+  "cidade": "Los Toldos",
+  "fonte": "/club/viamonte-de-los-toldos-bs-as/688"
+ },
+ "78175": {
+  "nome": "Club Villa Belgrano",
+  "cidade": "Junín",
+  "fonte": "/club/villa-belgrano-junin/451"
+ },
+ "78176": {
+  "nome": "Club Atlético Carlos Casares",
+  "cidade": "Carlos Casares",
+  "fonte": "/club/atletico-carlos-casares/1171"
+ },
+ "78179": {
+  "nome": "Club Atlético Bajo San Isidro",
+  "cidade": "San Isidro",
+  "fonte": "/club/bajo-san-isidro/1244"
+ },
+ "78180": {
+  "nome": "Club Deportivo Malvinas",
+  "cidade": "Ingeniero Adolfo Sourdeaux",
+  "fonte": "/club/deportivo-malvinas/674"
+ },
+ "78181": {
+  "nome": "Club Atlético All Boys",
+  "cidade": "Santa Rosa",
+  "fonte": "/club/all-boys-sta-rosa/575"
+ },
+ "78182": {
+  "nome": "Club Atlético Santa Rosa",
+  "cidade": "Santa Rosa",
+  "fonte": "/club/atletico-santa-rosa-la-pampa/1155"
+ },
+ "78183": {
+  "nome": "Club Ferro Carril Oeste",
+  "cidade": "General Pico",
+  "fonte": "/club/ferro-carril-oeste-gral-pico/361"
+ },
+ "78184": {
+  "nome": "Club Atlético All Boys",
+  "cidade": "Trenel",
+  "fonte": "/club/all-boys-trenel/1101"
+ },
+ "78185": {
+  "nome": "Club Atlético Villegas",
+  "cidade": "General Villegas",
+  "fonte": "/club/atletico-villegas-bs-as/896"
+ },
+ "78186": {
+  "nome": "Club Santa Rita",
+  "cidade": "Piedritas",
+  "fonte": "/club/santa-rita-de-piedritas-bs-as/915"
+ },
+ "78188": {
+  "nome": "Club Atlético Huracán",
+  "cidade": "Ingeniero White",
+  "fonte": "/club/huracan-ingeniero-white/321"
+ },
+ "78190": {
+  "nome": "Ferro Carril Sud",
+  "cidade": "Olavarría",
+  "fonte": "/club/ferro-carril-sud-olavarria/322"
+ },
+ "78192": {
+  "nome": "Club Deportivo Norte",
+  "cidade": "Mar del Plata",
+  "fonte": "/club/deportivo-norte-mar-del-plata/1080"
+ },
+ "78196": {
+  "nome": "Club Atlético Villa Díaz Vélez",
+  "cidade": "Necochea",
+  "fonte": "/club/villa-diaz-velez-necochea/1104"
+ },
+ "78197": {
+  "nome": "Club Embajadores de Olavarría",
+  "cidade": "Olavarría",
+  "fonte": "/club/embajadores-olavarria/641"
+ },
+ "78198": {
+  "nome": "Racing Athletic Club",
+  "cidade": "Olavarría",
+  "fonte": "/club/racing-olavarria/211"
+ },
+ "78199": {
+  "nome": "Balonpié Fútbol Club",
+  "cidade": "Bolívar",
+  "fonte": "/club/balonpie-fc-de-bolivar-bs-as/745"
+ },
+ "78200": {
+  "nome": "Club Social y Deportivo Loma Negra",
+  "cidade": "Olavarría",
+  "fonte": "/club/loma-negra-de-olavarria/1255"
+ },
+ "78201": {
+  "nome": "Club Atlético Estudiantes",
+  "cidade": "Olavarría",
+  "fonte": "/club/estudiantes-olavarria/781"
+ },
+ "78203": {
+  "nome": "Club Atlético Argentinos",
+  "cidade": "25 de Mayo",
+  "fonte": "/club/argentinos-25-de-mayo/374"
+ },
+ "78204": {
+  "nome": "Club Deportivo y Cultural General San Martín",
+  "cidade": "Río Grande",
+  "fonte": "/club/san-martin-rio-grande/1323"
+ },
+ "78205": {
+  "nome": "Club Social Cultural y Deportivo Camioneros",
+  "cidade": "Río Grande",
+  "fonte": "/club/camioneros-rio-grande/578"
+ },
+ "78206": {
+  "nome": "Club Deportivo Estrella Austral",
+  "cidade": "Río Grande",
+  "fonte": "/club/estrella-austral-rio-grande/338"
+ },
+ "78208": {
+  "nome": "Club Atlético Social y Deportivo Camioneros de Ushuaia",
+  "cidade": "Ushuaia",
+  "fonte": "/club/camioneros-ushuaia/982"
+ },
+ "78210": {
+  "nome": "Santa Cruz Fútbol Club",
+  "cidade": "Río Turbio",
+  "fonte": "/club/santa-cruz-futbol-club/1324"
+ },
+ "78211": {
+  "nome": "Escorpión Fútbol Club",
+  "cidade": "Río Gallegos",
+  "fonte": "/club/escorpion-rio-gallegos/1082"
+ },
+ "78212": {
+  "nome": "Club Social y Deportivo Esperanza",
+  "cidade": "El Calafate",
+  "fonte": "/club/dep-esperanza-el-calafate/984"
+ },
+ "78213": {
+  "nome": "Club Social y Deportivo Bancruz",
+  "cidade": "Río Gallegos",
+  "fonte": "/club/bancruz-santa-cruz/1159"
+ },
+ "78214": {
+  "nome": "Asociación Atlético Boxing Club",
+  "cidade": "Río Gallegos",
+  "fonte": "/club/boxing-club-rio-gallegos/520"
+ },
+ "78215": {
+  "nome": "Club Atlético San Julián",
+  "cidade": "Puerto San Julián",
+  "fonte": "/club/atletico-san-julian-santa-cruz/1257"
+ },
+ "78218": {
+  "nome": "Club Atlético Huracán",
+  "cidade": "Comodoro Rivadavia",
+  "fonte": "/club/huracan-comodoro-rivadavia/234"
+ },
+ "78219": {
+  "nome": "Comisión de Actividades Infantiles",
+  "cidade": "Comodoro Rivadavia",
+  "fonte": "/club/cai-comodoro-rivadavia/255"
+ },
+ "78220": {
+  "nome": "Club Atlético Jorge Newbery",
+  "cidade": "Comodoro Rivadavia",
+  "fonte": "/club/newbery-comodoro-rivadavia/377"
+ },
+ "78221": {
+  "nome": "Club Social y Deportivo Juan José Moreno",
+  "cidade": "Puerto Madryn",
+  "fonte": "/club/j-j-moreno-puerto-madryn/604"
+ },
+ "78222": {
+  "nome": "Club Empleados de Comercio",
+  "cidade": "Trelew",
+  "fonte": "/club/empleados-de-comercio-trelew/1259"
+ },
+ "78224": {
+  "nome": "Club Social y Deportivo Coronel Fontana",
+  "cidade": "Trevelin",
+  "fonte": "/club/deportivo-fontana-trevelin/1322"
+ },
+ "78225": {
+  "nome": "Asociación Civil Club Deportivo Cruz del Sur",
+  "cidade": "San Carlos de Bariloche",
+  "fonte": "/club/cruz-del-sur-bariloche/192"
+ },
+ "78226": {
+  "nome": "Club Deportivo Estudiantes Unidos",
+  "cidade": "San Carlos de Bariloche",
+  "fonte": "/club/estudiantes-unidos-bariloche/507"
+ },
+ "78227": {
+  "nome": "Asociación Civil Cultural y Deportiva Puerto Moreno",
+  "cidade": "San Carlos de Bariloche",
+  "fonte": "/club/puerto-moreno-bariloche/862"
+ },
+ "78228": {
+  "nome": "Club Atlético Talleres",
+  "cidade": "San Antonio Oeste",
+  "fonte": "/club/talleres-de-san-antonio-oeste-rn/1285"
+ },
+ "78229": {
+  "nome": "Club Social y Deportivo Villalonga",
+  "cidade": "Villalonga",
+  "fonte": "/club/deportivo-villalonga-bs-as/712"
+ },
+ "78230": {
+  "nome": "Club Social y Atlético Jorge Newbery",
+  "cidade": "Carmen de Patagones",
+  "fonte": "/club/newbery-carmen-de-patagones/1100"
+ },
+ "78231": {
+  "nome": "Club Social y Deportivo Sportsman Club",
+  "cidade": "Choele Choel",
+  "fonte": "/club/sportsman-de-choele-choel-rn/1226"
+ },
+ "78234": {
+  "nome": "Club Atlético Social y Deportivo Darwin",
+  "cidade": "Darwin",
+  "fonte": "/club/deportivo-darwin/1325"
+ },
+ "78236": {
+  "nome": "Club Atlético Regina",
+  "cidade": "Villa Regina",
+  "fonte": "/club/atletico-regina-rn/506"
+ },
+ "78237": {
+  "nome": "Club Deportivo La Amistad",
+  "cidade": "Cipolletti",
+  "fonte": "/club/la-amistad-cipolletti/633"
+ },
+ "78238": {
+  "nome": "Club Unión Alem Progresista",
+  "cidade": "Allen",
+  "fonte": "/club/union-alem-progresista-allen-rn/621"
+ },
+ "78239": {
+  "nome": "Club Social y Deportivo General Roca",
+  "cidade": "General Roca",
+  "fonte": "/club/deportivo-roca/197"
+ },
+ "78240": {
+  "nome": "Club Atlético San Patricio",
+  "cidade": "San Patricio del Chañar",
+  "fonte": "/club/san-patricio-del-chanar-neuquen/986"
+ },
+ "78241": {
+  "nome": "Club Atlético Maronese",
+  "cidade": "Neuquén",
+  "fonte": "/club/maronese-neuquen/381"
+ },
+ "78242": {
+  "nome": "Club Atlético Independiente",
+  "cidade": "Neuquén",
+  "fonte": "/club/independiente-neuquen/206"
+ },
+ "78243": {
+  "nome": "Club Río Grande",
+  "cidade": "Neuquén",
+  "fonte": "/club/rio-grande-neuquen/1326"
+ },
+ "78244": {
+  "nome": "Club Social y Deportivo Alianza",
+  "cidade": "Cutral Có",
+  "fonte": "/club/alianza-de-cutral-co/455"
+ }
+}

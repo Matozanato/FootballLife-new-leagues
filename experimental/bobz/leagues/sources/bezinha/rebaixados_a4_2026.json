@@ -1,0 +1,405 @@
+{
+  "fonte": "https://conteudo.fpf.org.br/sumulas/2026/92207/{}.pdf",
+  "jogos": [
+    [
+      86,
+      11,
+      "2026-03-18",
+      "AEA - Araçatuba",
+      "Nacional",
+      "Estádio Municipal Dr. Adhemar de Barros / Araçatuba"
+    ]
+  ],
+  "placar_aos_90": {
+    "86": [
+      2,
+      3
+    ]
+  },
+  "atletas": {
+    "AEA - Araçatuba": {
+      "638214/26": [
+        "Rafael Mello de Carvalho",
+        1,
+        "T",
+        "P",
+        86,
+        1,
+        86
+      ],
+      "641853/26": [
+        "Gabriel Paz da Silva",
+        2,
+        "T",
+        "P",
+        86,
+        1,
+        0
+      ],
+      "638222/26": [
+        "Nicolas do Carmo Paiva",
+        3,
+        "T",
+        "P",
+        86,
+        1,
+        0
+      ],
+      "638220/26": [
+        "Felipe Henrique dos Santos Pinto",
+        4,
+        "T",
+        "P",
+        86,
+        1,
+        0
+      ],
+      "641026/26": [
+        "Gabriel de Araujo Vaz",
+        5,
+        "T",
+        "P",
+        86,
+        1,
+        0
+      ],
+      "641855/26": [
+        "Enzo Faria Chique Ali",
+        6,
+        "T",
+        "P",
+        86,
+        1,
+        0
+      ],
+      "638287/26": [
+        "Hugo Santos Cordeiro",
+        7,
+        "T",
+        "P",
+        86,
+        1,
+        0
+      ],
+      "638384/26": [
+        "Joao Vitor Mendonca Flori",
+        8,
+        "T",
+        "P",
+        86,
+        1,
+        0
+      ],
+      "639695/26": [
+        "Lucas da Silva Constantino Quares",
+        9,
+        "T",
+        "P",
+        86,
+        1,
+        0
+      ],
+      "638229/26": [
+        "Gabriel Henrique Bonet da Silva",
+        10,
+        "T",
+        "P",
+        86,
+        1,
+        0
+      ],
+      "638517/26": [
+        "Juliano de Melo Raphael",
+        11,
+        "T",
+        "A",
+        86,
+        1,
+        0
+      ],
+      "585330/25": [
+        "Miguel Augusto da Silva Ribeiro",
+        12,
+        "R",
+        "P",
+        86,
+        1,
+        0
+      ],
+      "638887/26": [
+        "Vitor Emanuel Bernardes Correia",
+        13,
+        "R",
+        "A",
+        86,
+        1,
+        0
+      ],
+      "638519/26": [
+        "Bruno Massaroto Rodrigues de Sous",
+        14,
+        "R",
+        "A",
+        86,
+        1,
+        0
+      ],
+      "639041/26": [
+        "João Pedro Duarte Martins",
+        15,
+        "R",
+        "P",
+        86,
+        1,
+        0
+      ],
+      "647879/26": [
+        "João Victor Moreira de Oliveira",
+        16,
+        "R",
+        "P",
+        86,
+        1,
+        0
+      ],
+      "641013/26": [
+        "Higor da Silveira Martins",
+        17,
+        "R",
+        "P",
+        86,
+        1,
+        0
+      ],
+      "638270/26": [
+        "Eduardo Cerdan Alves Franco",
+        18,
+        "R",
+        "P",
+        86,
+        1,
+        0
+      ],
+      "643899/26": [
+        "Lucas Agostinho Salvador",
+        19,
+        "R",
+        "P",
+        86,
+        1,
+        0
+      ],
+      "641662/26": [
+        "Matheus da Silva Monteiro",
+        20,
+        "R",
+        "P",
+        86,
+        1,
+        0
+      ],
+      "638272/26": [
+        "Yan Lucowicz Ribeiro Junqueira",
+        26,
+        "R",
+        "P",
+        86,
+        1,
+        0
+      ]
+    },
+    "Nacional": {
+      "638015/26": [
+        "Lucas Bergantin Bragança",
+        1,
+        "T",
+        "P",
+        86,
+        1,
+        86
+      ],
+      "637793/26": [
+        "Felipe Brian Nascimento Rocha",
+        2,
+        "T",
+        "P",
+        86,
+        1,
+        0
+      ],
+      "637992/26": [
+        "Alexsander de Araujo Lima",
+        3,
+        "T",
+        "P",
+        86,
+        1,
+        0
+      ],
+      "607179/25": [
+        "João Paulo Sales Dias Ramos",
+        4,
+        "T",
+        "A",
+        86,
+        1,
+        0
+      ],
+      "521644/23": [
+        "Diogo Mateus Rosa",
+        5,
+        "T",
+        "P",
+        86,
+        1,
+        0
+      ],
+      "637927/26": [
+        "Fabio Francisco de Lima",
+        6,
+        "T",
+        "P",
+        86,
+        1,
+        0
+      ],
+      "638020/26": [
+        "Rafael Alves da Silva",
+        7,
+        "T",
+        "P",
+        86,
+        1,
+        0
+      ],
+      "646355/26": [
+        "Gustavo Santiago Balbino",
+        8,
+        "T",
+        "P",
+        86,
+        1,
+        0
+      ],
+      "585672/25": [
+        "Alexandre Abreu Elias",
+        9,
+        "T",
+        "P",
+        86,
+        1,
+        0
+      ],
+      "643727/26": [
+        "Marllon dos Santos Pereira",
+        10,
+        "T",
+        "P",
+        86,
+        1,
+        0
+      ],
+      "637835/26": [
+        "Davi de Souza Lucas Menino",
+        11,
+        "T",
+        "P",
+        86,
+        1,
+        0
+      ],
+      "643725/26": [
+        "Luiz Carlos Ramires Barbosa Junio",
+        12,
+        "R",
+        "P",
+        86,
+        1,
+        0
+      ],
+      "611600/25": [
+        "Roger dos Santos Ferreira",
+        13,
+        "R",
+        "P",
+        86,
+        1,
+        0
+      ],
+      "613339/25": [
+        "Roger Ronye Ferreira de Almeida",
+        14,
+        "R",
+        "P",
+        86,
+        1,
+        0
+      ],
+      "625621/25": [
+        "Antonio Gabriel Pinheiro do Carmo",
+        15,
+        "R",
+        "P",
+        86,
+        1,
+        0
+      ],
+      "638016/26": [
+        "Caio Henrique Cristiani da Silva",
+        16,
+        "R",
+        "P",
+        86,
+        1,
+        0
+      ],
+      "578163/24": [
+        "Kleber Batista Silva Martins",
+        17,
+        "R",
+        "A",
+        86,
+        1,
+        0
+      ],
+      "628131/25": [
+        "Lincoln Matheus Nascimento Santos",
+        18,
+        "R",
+        "P",
+        86,
+        1,
+        0
+      ],
+      "642765/26": [
+        "Geovane Santana Souza",
+        19,
+        "R",
+        "P",
+        86,
+        1,
+        0
+      ],
+      "628013/25": [
+        "Mateus Barbalho Cruz",
+        20,
+        "R",
+        "A",
+        86,
+        1,
+        0
+      ]
+    }
+  },
+  "tecnicos": {
+    "AEA - Araçatuba": [
+      "Samarone Motta de Oliveira",
+      86
+    ],
+    "Nacional": [
+      "Antonio Carlos Guimarães",
+      86
+    ]
+  },
+  "conferencia": []
+}

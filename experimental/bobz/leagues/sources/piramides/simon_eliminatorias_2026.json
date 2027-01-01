@@ -1,0 +1,15 @@
+{
+  "fontes": {
+    "oitavas": "https://www.eldia.com.bo/2026-10-02/deportes/los-tres-crucenos-ya-conocen-a-sus-rivales-de-los-octavos-de-la-copa-simon-bolivar.html",
+    "quartas": "https://lapatria.bo/deportes/futbol/em-huanuni-inicia-cuartos-visita-frente-in-san-juan-fc/",
+    "semifinais": "https://www.vision360.bo/noticias/2026/11/08/76344-san-juan-fc-y-san-martin-dan-el-primer-golpe-en-sus-respectivos-partidos-de-las-semifinales-de-ida",
+    "final": "https://erbol.com.bo/node/49613",
+    "placares": "https://es.wikipedia.org/wiki/Copa_Sim%C3%B3n_Bol%C3%ADvar_2026_(Bolivia)"
+  },
+  "partidas": [
+    [[75088,75090,4,1,4,1,2,4],[75095,71978,1,0,3,0,0,0],[75085,75093,4,0,3,3,0,0],[78520,78521,1,0,1,0,4,3],[75084,78529,1,5,1,3,0,0],[75083,75092,0,4,3,2,0,0],[78541,78545,2,2,2,0,0,0],[71979,75082,0,0,0,3,0,0]],
+    [[75088,71978,1,0,1,1,0,0],[75085,78521,2,0,1,0,0,0],[75092,78529,6,0,2,2,0,0],[71979,78545,2,0,2,0,5,4]],
+    [[75085,75088,2,1,5,0,0,0],[75092,78545,2,0,2,3,0,0]],
+    [[75088,75092,null,null,null,null,null,null]]
+  ]
+}

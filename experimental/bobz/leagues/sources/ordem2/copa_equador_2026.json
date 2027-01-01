@@ -1,0 +1,770 @@
+{
+ "fontes": {
+  "formato": "https://www.fef.ec/se-viene-el-sorteo-de-la-copa-ecuador-2026/",
+  "oitavas": "https://www.fef.ec/la-copa-ecuador-banco-pichincha-ya-tiene-su-cuadro-completo-estos-son-los-ocho-duelos-de-octavos-de-final/",
+  "resultados_arquivo": "https://es.wikipedia.org/wiki/Copa_Ecuador_2026",
+  "resultados_dados": "https://atinagol.ec/competicion/copa-ecuador/resumen",
+  "santo_domingo_serie_b": "https://educacion.gob.ec/wp-content/uploads/downloads/2026/04/MINEDEC-VD-2026-0089-R.pdf",
+  "santo_domingo_segunda": "https://esacc.corteconstitucional.gob.ec/storage/api/v1/10_DWL_FL/eyJjYXJwZXRhIjoicm8iLCJ1dWlkIjoiMDEzODExN2YtZjhlMi00ODQ0LTlhMTMtZGQ2NWMxMjgyMTJkLnBkZiJ9"
+ },
+ "ids": {
+  "22 de Julio": 73490,
+  "9 de Octubre": 73491,
+  "Atlético Rojiblanco": 73501,
+  "Aucas": 5458,
+  "Barcelona": 2658,
+  "Cuenca Juniors": 73492,
+  "Cumbayá": 73493,
+  "Delfín": 73481,
+  "Deportivo Cuenca": 73478,
+  "El Nacional": 73495,
+  "Emelec": 73480,
+  "Gualaceo": 73496,
+  "Guayaquil City": 73482,
+  "Independiente Juniors": 73497,
+  "Independiente del Valle": 2659,
+  "Leones": 73483,
+  "Libertad": 73484,
+  "Liga de Portoviejo": 73498,
+  "Liga de Quito": 1907,
+  "Macará": 73485,
+  "Manta": 73486,
+  "Mushuc Runa": 73487,
+  "Orense": 73488,
+  "San Antonio": 73499,
+  "Santo Domingo": 73494,
+  "Técnico Universitario": 73489,
+  "Universidad Católica": 73479,
+  "Vinotinto Ecuador": 73500,
+  "7 de Febrero": 79500,
+  "Africando": 79501,
+  "Anaconda": 79502,
+  "Astillero": 79503,
+  "Baños Ciudad de Fuego": 79504,
+  "Bejucal Sport": 79505,
+  "Daquilema": 79506,
+  "Deportivo Ibarra": 79507,
+  "Deportivo Quito": 79508,
+  "Deportivo Santo Domingo": 79509,
+  "Dunamis 04": 79510,
+  "Guaranda": 79511,
+  "Huaquillas": 79512,
+  "Independiente Azogues": 79513,
+  "Insutec": 79514,
+  "Juventud Italiana": 79515,
+  "La Unión": 79516,
+  "Loja City": 79517,
+  "Nazareno": 79518,
+  "Primero de Mayo": 79519,
+  "Quito": 79520,
+  "Río Aguarico": 79521,
+  "UDJ de Quinindé": 79522
+ },
+ "cadastros": {
+  "79500": {
+   "nome": "7 de Febrero",
+   "cidade": "Babahoyo",
+   "sigla": "FEB"
+  },
+  "79501": {
+   "nome": "Africando",
+   "cidade": "Guayaquil",
+   "sigla": "AFR"
+  },
+  "79502": {
+   "nome": "Anaconda",
+   "cidade": "Archidona",
+   "sigla": "ANA"
+  },
+  "79503": {
+   "nome": "Astillero",
+   "cidade": "Guayaquil",
+   "sigla": "AST"
+  },
+  "79504": {
+   "nome": "Baños Ciudad de Fuego",
+   "cidade": "Baños de Agua Santa",
+   "sigla": "BCF"
+  },
+  "79505": {
+   "nome": "Bejucal Sport",
+   "cidade": "Baba",
+   "sigla": "BEJ"
+  },
+  "79506": {
+   "nome": "Daquilema",
+   "cidade": "Riobamba",
+   "sigla": "DAQ"
+  },
+  "79507": {
+   "nome": "Deportivo Ibarra",
+   "cidade": "Ibarra",
+   "sigla": "DIB"
+  },
+  "79508": {
+   "nome": "Deportivo Quito",
+   "cidade": "Quito",
+   "sigla": "DQU"
+  },
+  "79509": {
+   "nome": "Deportivo Santo Domingo",
+   "cidade": "Santo Domingo",
+   "sigla": "DSD"
+  },
+  "79510": {
+   "nome": "Dunamis 04",
+   "cidade": "Tulcán",
+   "sigla": "DUN"
+  },
+  "79511": {
+   "nome": "Guaranda",
+   "cidade": "Guaranda",
+   "sigla": "GUA"
+  },
+  "79512": {
+   "nome": "Huaquillas",
+   "cidade": "Huaquillas",
+   "sigla": "HUA"
+  },
+  "79513": {
+   "nome": "Independiente Azogues",
+   "cidade": "Azogues",
+   "sigla": "IAZ"
+  },
+  "79514": {
+   "nome": "Insutec",
+   "cidade": "Quevedo",
+   "sigla": "INS"
+  },
+  "79515": {
+   "nome": "Juventud Italiana",
+   "cidade": "Manta",
+   "sigla": "JIT"
+  },
+  "79516": {
+   "nome": "La Unión",
+   "cidade": "Pujilí",
+   "sigla": "LUO"
+  },
+  "79517": {
+   "nome": "Loja City",
+   "cidade": "Loja",
+   "sigla": "LCI"
+  },
+  "79518": {
+   "nome": "Nazareno",
+   "cidade": "Salinas",
+   "sigla": "NAZ"
+  },
+  "79519": {
+   "nome": "Primero de Mayo",
+   "cidade": "Yantzaza",
+   "sigla": "PDM"
+  },
+  "79520": {
+   "nome": "Quito FC",
+   "cidade": "Quito",
+   "sigla": "QFC"
+  },
+  "79521": {
+   "nome": "Río Aguarico",
+   "cidade": "Nueva Loja",
+   "sigla": "RAG"
+  },
+  "79522": {
+   "nome": "UDJ de Quinindé",
+   "cidade": "Quinindé",
+   "sigla": "UDJ"
+  }
+ },
+ "fases": [
+  [
+   [
+    "2026-03-28",
+    79505,
+    79519,
+    2,
+    3,
+    0,
+    0,
+    "Julio Salinas Rizzo",
+    "P1"
+   ],
+   [
+    "2026-03-28",
+    79500,
+    79517,
+    1,
+    0,
+    0,
+    0,
+    "Arena La Victoria",
+    "P2"
+   ]
+  ],
+  [
+   [
+    "2026-03-31",
+    79500,
+    79519,
+    0,
+    1,
+    0,
+    0,
+    "Arena La Victoria",
+    "S1"
+   ]
+  ],
+  [
+   [
+    "2026-04-07",
+    79511,
+    73499,
+    0,
+    0,
+    3,
+    4,
+    "Federativo de Guaranda",
+    "T4"
+   ],
+   [
+    "2026-04-08",
+    79522,
+    79506,
+    0,
+    2,
+    0,
+    0,
+    "Folke Anderson",
+    "T2"
+   ],
+   [
+    "2026-04-11",
+    79514,
+    79507,
+    3,
+    3,
+    8,
+    7,
+    "Arena La Victoria",
+    "T5"
+   ],
+   [
+    "2026-04-11",
+    79512,
+    79521,
+    1,
+    0,
+    0,
+    0,
+    "Humberto Arteta Mayesa",
+    "T16"
+   ],
+   [
+    "2026-04-12",
+    79520,
+    73492,
+    2,
+    3,
+    0,
+    0,
+    "Liga Cantonal de Tabacundo",
+    "T13"
+   ],
+   [
+    "2026-04-12",
+    79515,
+    73501,
+    2,
+    1,
+    0,
+    0,
+    "Jocay",
+    "T3"
+   ],
+   [
+    "2026-04-12",
+    79516,
+    73493,
+    0,
+    0,
+    5,
+    3,
+    "«El Horno»",
+    "T14"
+   ],
+   [
+    "2026-04-13",
+    79519,
+    73494,
+    0,
+    2,
+    0,
+    0,
+    "Municipal de Yantzaza",
+    "T15"
+   ],
+   [
+    "2026-04-14",
+    79518,
+    73491,
+    0,
+    4,
+    0,
+    0,
+    "Víctor Hugo Georgis",
+    "T1"
+   ],
+   [
+    "2026-04-19",
+    79501,
+    73497,
+    1,
+    2,
+    0,
+    0,
+    "Alejandro Ponce Noboa",
+    "T8"
+   ],
+   [
+    "2026-04-20",
+    79503,
+    73490,
+    2,
+    1,
+    0,
+    0,
+    "Alejandro Ponce Noboa",
+    "T7"
+   ],
+   [
+    "2026-04-21",
+    79510,
+    73495,
+    1,
+    5,
+    0,
+    0,
+    "Olímpico de Tulcán",
+    "T10"
+   ],
+   [
+    "2026-04-22",
+    79509,
+    73500,
+    1,
+    2,
+    0,
+    0,
+    "Etho Vega Baquero",
+    "T12"
+   ],
+   [
+    "2026-04-22",
+    79504,
+    79502,
+    2,
+    1,
+    0,
+    0,
+    "Crnl. José Silva Romo",
+    "T9"
+   ],
+   [
+    "2026-04-23",
+    79508,
+    73496,
+    0,
+    1,
+    0,
+    0,
+    "Olímpico Atahualpa",
+    "T11"
+   ],
+   [
+    "2026-04-24",
+    79513,
+    73498,
+    0,
+    5,
+    0,
+    0,
+    "Jorge Andrade Cantos",
+    "T6"
+   ]
+  ],
+  [
+   [
+    "2026-05-12",
+    79514,
+    2658,
+    2,
+    4,
+    0,
+    0,
+    "7 de Octubre",
+    "D3"
+   ],
+   [
+    "2026-05-12",
+    79504,
+    73481,
+    0,
+    2,
+    0,
+    0,
+    "Crnl. José Silva Romo",
+    "D6"
+   ],
+   [
+    "2026-05-14",
+    79503,
+    73482,
+    2,
+    1,
+    0,
+    0,
+    "Alejandro Ponce Noboa",
+    "D13"
+   ],
+   [
+    "2026-05-19",
+    73498,
+    73484,
+    1,
+    1,
+    4,
+    2,
+    "Reales Tamarindos",
+    "D14"
+   ],
+   [
+    "2026-05-20",
+    79506,
+    73480,
+    0,
+    0,
+    10,
+    9,
+    "Olímpico Fernando Guerrero",
+    "D4"
+   ],
+   [
+    "2026-05-21",
+    73499,
+    5458,
+    0,
+    3,
+    0,
+    0,
+    "Olímpico de Ibarra",
+    "D8"
+   ],
+   [
+    "2026-05-22",
+    73491,
+    73486,
+    0,
+    0,
+    3,
+    5,
+    "Municipal de La Troncal",
+    "D15"
+   ],
+   [
+    "2026-05-27",
+    73500,
+    73488,
+    2,
+    1,
+    0,
+    0,
+    "AFNA San Carlos",
+    "D12"
+   ],
+   [
+    "2026-05-28",
+    73495,
+    73479,
+    1,
+    4,
+    0,
+    0,
+    "Gonzalo Pozo Ripalda",
+    "D5"
+   ],
+   [
+    "2026-05-29",
+    79515,
+    73489,
+    2,
+    0,
+    0,
+    0,
+    "Jocay",
+    "D11"
+   ],
+   [
+    "2026-05-29",
+    79512,
+    73483,
+    0,
+    1,
+    0,
+    0,
+    "Humberto Arteta Mayesa",
+    "D16"
+   ],
+   [
+    "2026-06-02",
+    79516,
+    73478,
+    0,
+    0,
+    8,
+    7,
+    "«El Horno»",
+    "D9"
+   ],
+   [
+    "2026-06-03",
+    73496,
+    73487,
+    1,
+    0,
+    0,
+    0,
+    "Gerardo León Pozo",
+    "D7"
+   ],
+   [
+    "2026-06-04",
+    73492,
+    73485,
+    0,
+    1,
+    0,
+    0,
+    "Alejandro Serrano Aguilar",
+    "D10"
+   ],
+   [
+    "2026-07-08",
+    73494,
+    2659,
+    0,
+    2,
+    0,
+    0,
+    "Etho Vega Baquero",
+    "D2"
+   ],
+   [
+    "2026-07-08",
+    73497,
+    1907,
+    1,
+    1,
+    3,
+    4,
+    "Banco Guayaquil",
+    "D1"
+   ]
+  ],
+  [
+   [
+    "2026-07-29",
+    73496,
+    73485,
+    1,
+    1,
+    4,
+    3,
+    "Gerardo León Pozo",
+    "O6"
+   ],
+   [
+    "2026-07-29",
+    2659,
+    73486,
+    1,
+    0,
+    0,
+    0,
+    "Banco Guayaquil",
+    "O5"
+   ],
+   [
+    "2026-07-30",
+    1907,
+    73483,
+    6,
+    0,
+    0,
+    0,
+    "Rodrigo Paz Delgado",
+    "O1"
+   ],
+   [
+    "2026-08-05",
+    73500,
+    73479,
+    2,
+    3,
+    0,
+    0,
+    "AFNA San Carlos",
+    "O4"
+   ],
+   [
+    "2026-08-05",
+    73498,
+    2658,
+    3,
+    0,
+    0,
+    0,
+    "Reales Tamarindos",
+    "O7"
+   ],
+   [
+    "2026-08-12",
+    79516,
+    5458,
+    1,
+    1,
+    3,
+    4,
+    "«El Horno»",
+    "O2"
+   ],
+   [
+    "2026-08-13",
+    79503,
+    79506,
+    2,
+    0,
+    0,
+    0,
+    "Alejandro Ponce Noboa",
+    "O3"
+   ],
+   [
+    "2026-08-20",
+    79515,
+    73481,
+    0,
+    1,
+    0,
+    0,
+    "Jocay",
+    "O8"
+   ]
+  ],
+  [
+   [
+    "2026-08-26",
+    1907,
+    5458,
+    1,
+    0,
+    0,
+    0,
+    "Rodrigo Paz Delgado",
+    "C1"
+   ],
+   [
+    "2026-09-10",
+    79503,
+    73479,
+    0,
+    1,
+    0,
+    0,
+    "Alejandro Ponce Noboa",
+    "C2"
+   ],
+   [
+    "2026-09-16",
+    73498,
+    73481,
+    0,
+    2,
+    0,
+    0,
+    "Reales Tamarindos",
+    "C4"
+   ],
+   [
+    "2026-09-24",
+    73496,
+    2659,
+    0,
+    2,
+    0,
+    0,
+    "Jorge Andrade Cantos",
+    "C3"
+   ]
+  ],
+  [
+   [
+    "2026-10-29",
+    73479,
+    1907,
+    2,
+    2,
+    0,
+    0,
+    "Olímpico Atahualpa",
+    "S1"
+   ],
+   [
+    "2026-11-04",
+    1907,
+    73479,
+    1,
+    2,
+    0,
+    0,
+    "Rodrigo Paz Delgado",
+    "S1"
+   ],
+   [
+    "2026-10-28",
+    73481,
+    2659,
+    0,
+    3,
+    0,
+    0,
+    "Jocay",
+    "S2"
+   ],
+   [
+    "2026-11-05",
+    2659,
+    73481,
+    2,
+    0,
+    0,
+    0,
+    "Banco Guayaquil",
+    "S2"
+   ]
+  ],
+  [
+   [
+    "2026-12-10",
+    2659,
+    73479,
+    null,
+    null,
+    0,
+    0,
+    "Alejandro Serrano Aguilar",
+    "F"
+   ]
+  ]
+ ]
+}

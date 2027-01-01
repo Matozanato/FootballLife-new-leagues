@@ -1,0 +1,165 @@
+{
+ "fonte": "https://www.promiedos.com.ar/team/san-martin-formosa/cijea",
+ "jogadores": {
+  "Kevin Humeler": {
+   "nascimento": "1997-04-02",
+   "posicao": "GK",
+   "altura": 186
+  },
+  "Facundo Tavoliere": {
+   "nascimento": "1993-04-28",
+   "posicao": "GK",
+   "altura": null
+  },
+  "Oscar Maidana": {
+   "nascimento": "2000-10-12",
+   "posicao": "GK",
+   "altura": 187
+  },
+  "Marcos Cordero": {
+   "nascimento": "1995-07-02",
+   "posicao": "GK",
+   "altura": null
+  },
+  "Maximiliano Denis": {
+   "nascimento": "1999-09-13",
+   "posicao": "LB",
+   "altura": 187
+  },
+  "Oscar Piris": {
+   "nascimento": "1989-06-06",
+   "posicao": "CB",
+   "altura": 181
+  },
+  "Agustin Griego": {
+   "nascimento": "1995-02-12",
+   "posicao": "CB",
+   "altura": 177
+  },
+  "Blas Finardi": {
+   "nascimento": "2003-03-18",
+   "posicao": "CB",
+   "altura": 185
+  },
+  "Rolando Serrano": {
+   "nascimento": "1989-10-21",
+   "posicao": "RB",
+   "altura": 179
+  },
+  "Iván Suárez": {
+   "nascimento": "1996-11-11",
+   "posicao": "RB",
+   "altura": 176
+  },
+  "Dylan Leiva": {
+   "nascimento": "1996-12-31",
+   "posicao": "CB",
+   "altura": 193
+  },
+  "Gervasio Nuñez": {
+   "nascimento": "1988-01-29",
+   "posicao": "LMF",
+   "altura": 180
+  },
+  "Pablo Lucero": {
+   "nascimento": "1999-04-16",
+   "posicao": "CMF",
+   "altura": 170
+  },
+  "Braian Aquino": {
+   "nascimento": "1993-03-16",
+   "posicao": "CMF",
+   "altura": 170
+  },
+  "Gonzalo Casazza": {
+   "nascimento": "1999-02-23",
+   "posicao": "CMF",
+   "altura": 182
+  },
+  "Fabricio Illanes": {
+   "nascimento": "1996-07-13",
+   "posicao": "CMF",
+   "altura": 174
+  },
+  "Ivan Navarro": {
+   "nascimento": "2000-01-19",
+   "posicao": "CMF",
+   "altura": null
+  },
+  "Alejandro Aquino": {
+   "nascimento": "2001-10-25",
+   "posicao": "CMF",
+   "altura": 170
+  },
+  "Marcelo Bobadilla": {
+   "nascimento": "1995-06-09",
+   "posicao": "CMF",
+   "altura": 167
+  },
+  "Oscar Chiquichano": {
+   "nascimento": "1994-12-20",
+   "posicao": "CMF",
+   "altura": 176
+  },
+  "Edwin Santilli": {
+   "nascimento": "2003-11-01",
+   "posicao": "CMF",
+   "altura": null
+  },
+  "Ramiro Alderete": {
+   "nascimento": "1997-12-16",
+   "posicao": "CMF",
+   "altura": null
+  },
+  "Ricardo Tapia": {
+   "nascimento": "1988-05-28",
+   "posicao": "RMF",
+   "altura": 177
+  },
+  "Alejando Benitez": {
+   "nascimento": "1986-10-24",
+   "posicao": "CMF",
+   "altura": 177
+  },
+  "Nelson Assat": {
+   "nascimento": "1988-06-04",
+   "posicao": "CMF",
+   "altura": 178
+  },
+  "Ariel Vega": {
+   "nascimento": "1997-08-05",
+   "posicao": "RMF",
+   "altura": 174
+  },
+  "Brian Peralta": {
+   "nascimento": "1996-01-25",
+   "posicao": "LWF",
+   "altura": 184
+  },
+  "Favio Durán": {
+   "nascimento": "1995-11-24",
+   "posicao": "CF",
+   "altura": 178
+  },
+  "Facundo Monin": {
+   "nascimento": "1998-08-02",
+   "posicao": "CF",
+   "altura": 182
+  },
+  "Lautaro Ceratto": {
+   "nascimento": "1992-03-01",
+   "posicao": "CF",
+   "altura": 180
+  },
+  "Federico Pérez": {
+   "nascimento": "1994-04-01",
+   "posicao": "RWF",
+   "altura": 178
+  },
+  "Mauro Siergiejuk": {
+   "nascimento": "1997-04-18",
+   "posicao": "CF",
+   "altura": 186
+  }
+ }
+}

@@ -1,0 +1,601 @@
+{
+  "mundo": "_FL26Brasil",
+  "receita_sha256": "dd4947b2293361d783e8ffd17ef1a4d5c2140cc362c537ddb7b1c1fc42c6ddea",
+  "rids_principais_disponiveis": [],
+  "clubes_por_rid": {
+    "30": [
+      2717,
+      1236,
+      2719,
+      1927,
+      5657,
+      2536,
+      139,
+      4995,
+      2722,
+      5366,
+      5659,
+      1238,
+      1239,
+      4997,
+      1922,
+      1240,
+      2726,
+      2727,
+      1929,
+      1241,
+      5454,
+      1237,
+      138,
+      1242,
+      1243,
+      2730,
+      5046,
+      1926,
+      2538,
+      1244
+    ],
+    "333": [
+      73353,
+      73333,
+      73332,
+      73335,
+      73351,
+      73359,
+      73344,
+      73345,
+      73346,
+      73342,
+      73336,
+      73343,
+      71967,
+      73356,
+      73357,
+      73338,
+      73340,
+      73358
+    ],
+    "334": [
+      73329,
+      73352,
+      73334,
+      73330,
+      73331,
+      73354,
+      73360,
+      73337,
+      73347,
+      73355,
+      73361,
+      73348,
+      73349,
+      73350,
+      71977,
+      73339,
+      73341,
+      73362
+    ],
+    "335": [
+      73365,
+      73366,
+      73363,
+      73367,
+      73364,
+      73370,
+      73376,
+      73371,
+      73377,
+      73378,
+      73373,
+      73379,
+      73380,
+      73368,
+      73381,
+      73382,
+      73372,
+      73374,
+      73369,
+      73383,
+      73375,
+      73384
+    ],
+    "119": [
+      5207,
+      1257,
+      5208,
+      2193,
+      2195,
+      2194,
+      2361,
+      2650,
+      2651,
+      5370,
+      5371,
+      2210,
+      2657,
+      5210,
+      2285,
+      2654,
+      5373,
+      1258,
+      2284,
+      2653
+    ],
+    "168": [
+      5207,
+      1257,
+      5208,
+      2193,
+      2195,
+      2194,
+      2361,
+      2650,
+      2651,
+      5370,
+      5371,
+      2210,
+      2657,
+      5210,
+      2285,
+      2654,
+      5373,
+      1258,
+      2284,
+      2653
+    ],
+    "169": [
+      5207,
+      1257,
+      5208,
+      2193,
+      2195,
+      2194,
+      2361,
+      2650,
+      2651,
+      5370,
+      5371,
+      2210,
+      2657,
+      5210,
+      2285,
+      2654,
+      5373,
+      1258,
+      2284,
+      2653
+    ],
+    "340": [
+      73464,
+      73465,
+      73466,
+      73467,
+      73468,
+      71673,
+      73469,
+      73470,
+      73471,
+      73472,
+      73473,
+      73474,
+      73475,
+      73476,
+      73477,
+      71674
+    ],
+    "428": [
+      75057,
+      75058,
+      71922,
+      75060,
+      71912,
+      75061,
+      71916,
+      71918,
+      75068,
+      75072,
+      71923,
+      71907,
+      75075,
+      71911,
+      71665,
+      71920,
+      75067,
+      71914,
+      71664,
+      71632,
+      71909,
+      71915,
+      71919,
+      71908,
+      71913,
+      75081,
+      71631,
+      71921,
+      71917,
+      71910
+    ],
+    "960": [
+      71924,
+      71925,
+      75059,
+      75062,
+      75063,
+      75064,
+      75069,
+      75070,
+      75073,
+      75065,
+      75076,
+      75066,
+      75077,
+      75078,
+      75079,
+      75080,
+      75074,
+      75071,
+      71926
+    ],
+    "228": [
+      73602,
+      73603,
+      73604,
+      73605,
+      73606,
+      73607,
+      71675,
+      73608,
+      73609,
+      73610,
+      73611,
+      73612,
+      73613,
+      899
+    ],
+    "346": [
+      73615,
+      73616,
+      73614,
+      73617,
+      73629,
+      73618,
+      73619,
+      73620,
+      73621,
+      73622,
+      73623,
+      73624,
+      73625,
+      73626,
+      73627,
+      73628
+    ]
+  },
+  "ligas_adicionadas": {
+    "228": {
+      "cid": 236,
+      "region": 98,
+      "country": 153,
+      "conf": 4,
+      "slot": 150,
+      "tier": 1,
+      "promote": 0,
+      "demote": 1,
+      "clubs": 14,
+      "legs": 2,
+      "cup": 546,
+      "kickoff": 402,
+      "cupall": 1,
+      "cuptop": 228,
+      "cuplow": 346,
+      "cupn": 30,
+      "name": "Liga FUTVE"
+    },
+    "333": {
+      "cid": 218,
+      "region": 17,
+      "country": 144,
+      "conf": 4,
+      "slot": 195,
+      "tier": 2,
+      "above": 30,
+      "promote": 1,
+      "demote": 0,
+      "clubs": 18,
+      "legs": 2,
+      "cup": 59,
+      "scup": 92,
+      "kickoff": 14,
+      "group": 1,
+      "name": "Primera Nacional Zona A"
+    },
+    "334": {
+      "cid": 219,
+      "region": 17,
+      "country": 144,
+      "conf": 4,
+      "slot": 196,
+      "tier": 2,
+      "above": 30,
+      "promote": 1,
+      "demote": 2,
+      "clubs": 18,
+      "legs": 2,
+      "kickoff": 195,
+      "group": 1,
+      "name": "Primera Nacional Zona B"
+    },
+    "335": {
+      "cid": 220,
+      "region": 17,
+      "country": 144,
+      "conf": 4,
+      "slot": 197,
+      "tier": 3,
+      "above": 334,
+      "promote": 2,
+      "demote": 0,
+      "clubs": 22,
+      "legs": 2,
+      "kickoff": 196,
+      "name": "Primera B Metropolitana"
+    },
+    "340": {
+      "cid": 226,
+      "region": 19,
+      "country": 148,
+      "conf": 4,
+      "slot": 202,
+      "tier": 2,
+      "above": 168,
+      "promote": 2,
+      "demote": 0,
+      "clubs": 16,
+      "legs": 2,
+      "cup": 126,
+      "scup": 131,
+      "kickoff": 99,
+      "name": "Primera B de Colombia"
+    },
+    "346": {
+      "cid": 339,
+      "region": 98,
+      "country": 153,
+      "conf": 4,
+      "slot": 208,
+      "tier": 2,
+      "above": 228,
+      "promote": 1,
+      "demote": 0,
+      "clubs": 16,
+      "legs": 2,
+      "kickoff": 150,
+      "name": "Liga FUTVE 2"
+    },
+    "428": {
+      "cid": 543,
+      "region": 19,
+      "country": 148,
+      "conf": 4,
+      "slot": 290,
+      "tier": 3,
+      "above": 340,
+      "promote": 0,
+      "demote": 2,
+      "clubs": 30,
+      "legs": 1,
+      "kickoff": 202,
+      "name": "Primera C Especial"
+    },
+    "960": {
+      "cid": 703,
+      "region": 19,
+      "country": 148,
+      "conf": 4,
+      "slot": 402,
+      "tier": 4,
+      "above": 428,
+      "promote": 2,
+      "demote": 0,
+      "clubs": 19,
+      "legs": 1,
+      "kickoff": 290,
+      "name": "Primera C"
+    }
+  },
+  "linhas_removidas_pelo_filtro_original_171": {
+    "uefa": 26,
+    "lphase": 93,
+    "jline": 81,
+    "lpname": 96
+  },
+  "colisoes_ids_mundo_referencia_155": {
+    "cup:Liga FUTVE": {
+      "cid": [
+        131,
+        "FL_049_LEAGUE"
+      ],
+      "reg": [
+        255,
+        "Lebanese Premier League Regular Season"
+      ]
+    },
+    "super:Liga FUTVE": {
+      "cid": [
+        132,
+        "FL_060_LEAGUE"
+      ],
+      "reg": [
+        256,
+        "UEFA Champions League"
+      ]
+    },
+    "ccup:FL_SUDAM": {
+      "cid": [
+        133,
+        "FL_061_LEAGUE"
+      ],
+      "reg": [
+        257,
+        "UEFA Champions League"
+      ],
+      "ko": [
+        258,
+        "UEFA Champions League"
+      ]
+    },
+    "ccup:FL_011_APO": {
+      "cid": [
+        134,
+        "FL_251_LEAGUE"
+      ],
+      "reg": [
+        259,
+        "UEFA Europa League"
+      ],
+      "ko": [
+        261,
+        "UEFA Europa League"
+      ]
+    },
+    "ccup:FL_011_CPO": {
+      "cid": [
+        135,
+        "FL_076_LEAGUE"
+      ],
+      "reg": [
+        260,
+        "UEFA Europa League"
+      ],
+      "ko": [
+        262,
+        "UEFA Europa League"
+      ]
+    },
+    "final:FL_011_AFI": {
+      "cid": [
+        142,
+        "FL_096_LEAGUE"
+      ]
+    },
+    "final:FL_011_CFI": {
+      "cid": [
+        129,
+        "DENMARK_CUP"
+      ]
+    },
+    "ccup:FL_011_GFI": {
+      "cid": [
+        175,
+        "FL_098_LEAGUE"
+      ],
+      "reg": [
+        263,
+        "UEFA Conference League"
+      ],
+      "ko": [
+        263,
+        "UEFA Conference League"
+      ]
+    },
+    "conmebol:FL_SUDA1": {
+      "cid": [
+        136,
+        "FL_094_LEAGUE"
+      ],
+      "reg": [
+        264,
+        "UEFA Conference League"
+      ]
+    },
+    "ccup:FL_SAMRC": {
+      "cid": [
+        143,
+        "FL_252_LEAGUE"
+      ],
+      "reg": [
+        265,
+        "UEFA Conference League"
+      ],
+      "ko": [
+        265,
+        "UEFA Conference League"
+      ]
+    },
+    "conmebol:FL_SUDAPO": {
+      "cid": [
+        144,
+        "FL_100_LEAGUE"
+      ],
+      "reg": [
+        266,
+        "Hun Sen Cup"
+      ]
+    },
+    "conmebol:FL_LIBQ": {
+      "cid": [
+        145,
+        "FL_253_LEAGUE"
+      ],
+      "reg": [
+        267,
+        "Hong Kong FA Cup"
+      ],
+      "reg2": [
+        268,
+        "AIFF Super Cup"
+      ]
+    }
+  },
+  "fontes_continentais_ativas": [
+    "uefa 119 1 3 0",
+    "uefa 119 2 3 0",
+    "ccup 621 ko=622 groups=8 entry=29:7,29:8,29:9,29:10,29:11,29:12,30:6,30:7,30:8,30:9,30:10,30:11,8:255,8:255,8:255,8:255,1638:0,2662:0,3686:0,4710:0,5734:0,6758:0,7782:0,8806:0,9830:0,10854:0,11878:0,12902:0,13926:0,14950:0,15974:0,16998:0 fill=49 national=0 days= cal=1 comp=9 name=Copa Sudamericana",
+    "ccup 628 ko=628 groups=0 entry=10:0,622:0 fill=42 national=1 days=49,50,51,52,53,54,55 cal=1 name=Recopa Sudamericana",
+    "lpre 614 cup=622 fill=36 days=40,40 entry=67:7,67:4,67:6,67:5,119:7,119:4,119:6,119:5,223:8,223:5,223:7,223:6,224:8,224:5,224:7,224:6,225:8,225:5,225:7,225:6,226:8,226:5,226:7,226:6,227:8,227:5,227:7,227:6,228:8,228:5,228:7,228:6 single=1",
+    "lpre 630 cup=622 fill=140 days=146,153 entry=8201:3,1645:2,7177:3,2669:2,6153:3,3693:2,5129:3,4717:2,4105:3,5741:2,3081:3,6765:2,2057:3,7789:2,1033:3,8813:2 poko=1",
+    "lpre 632 cup=0 fill=2 days=6,13 entry=223:4,224:4,225:4,226:4,227:4,228:4 po=1",
+    "lpre 634 cup=0 fill=14 days=18,25 entry=3704:0,223:3,2680:0,224:3,1656:0,225:3,68:0,226:3,67:3,227:3,30:5,228:3,29:6,119:3,29:5,126:0 po=1 feed=8 alt=7:67:1,16:119:1",
+    "seasonsum 119 parts=168,169"
+  ],
+  "inscricoes_argentina": {
+    "primera_nacional": 36,
+    "primera_c": 28,
+    "federal_a": 37,
+    "promocional": 17,
+    "primera_b": 22,
+    "regional": 245
+  },
+  "vinculos_candidatos_por_quantidade": {
+    "1": 63,
+    "0": 322
+  },
+  "replay_carriere_anterior": {
+    "data_simulada": "2026-12-28",
+    "inscritos_unicos_libertadores": 47,
+    "inscritos_unicos_sudamericana_diretos_ou_preliminar": 44,
+    "grupos_reproduzidos": {
+      "libertadores": 32,
+      "sudamericana": 32
+    }
+  },
+  "testes_originais": {
+    "171": [
+      "test_country_rules",
+      "test_league_size (23)"
+    ],
+    "155": [
+      "test_futve_playoff",
+      "test_grand_final",
+      "test_grand_final_build",
+      "test_state_keep",
+      "test_conmebol_days",
+      "test_liga_futve",
+      "test_palmares (mesmas asserções, -include process.h -Dgetpid=_getpid no Windows)"
+    ],
+    "164": [
+      "test_season_places (15)",
+      "test_season_sum"
+    ]
+  }
+}

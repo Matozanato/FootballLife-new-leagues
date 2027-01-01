@@ -1,0 +1,8 @@
+--- a/brasil_grid.h
++++ b/brasil_grid.h
+@@ -4,4 +4,4 @@
+-#define BRGRID_PAIRS 256
++#define BRGRID_PAIRS 512
+ #define BRGRID_CLUBS 32
+ #define BRGRID_REPLACE 0x100u
+ #define BRGRID_RETURN 0x200u

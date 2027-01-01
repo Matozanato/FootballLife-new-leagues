@@ -1,0 +1,23 @@
+{
+  "referencia": "Inscritos por mérito de 2026. Admissão e calendário da edição 2027 sujeitos à APF.",
+  "clubes": [
+    {"id":77724,"nome":"15 de Mayo de Itapé","sigla":"QIT","cidade":"Itapé","tecnico":"César Castro",
+     "sumula":"15-de-mayo-de-itape-sera-parte-de-la-division-intermedia-2027",
+     "titulares":["César Giménez","Matías Céspedes","Lucien Galtier","Leandro Báez","Cristóbal Ramírez","Benicio Duarte","Kevin Armoa","Édgar Armoa","Víctor Palacios","Mathías González","Carlos Monges"],
+     "reservas":["Junior Quiñónez","Matías Cabral","Ángel Vázquez","Cristhian Gaona","Willian Santander"],
+     "outra_sumula":"todo-queda-para-la-revancha",
+     "outros":["Rigoberto Valenzuela","Éver Fernández","Osmar Leguizamón","Osvaldo Gamarra","Esteban Méndez"]},
+    {"id":77725,"nome":"Pilcomayo FBC","sigla":"PIL","cidade":"Mariano Roque Alonso","tecnico":"Jorge Ferreira",
+     "sumula":"pilcomayo-se-corona-campeon-de-la-primera-c-2026",
+     "titulares":["Julio César López","Francisco Sosa","Elías Cabañas","Jonathan Silguero","Ángel Ojeda","Elías Saavedra","Zacarías Agüero","Joel Garay","Jesús Martínez","Neri Barreto","José Villagra"],
+     "reservas":["Lucas Acosta","Nelson Meza","Gustavo Torales"],
+     "outra_sumula":"tres-triunfos-y-un-empate-en-la-jornada-dominical",
+     "outros":["Ronald González","Jesús Ríos","Tiago González","Marcos Juliadoza","Luis Chiuzano"]},
+    {"id":77726,"nome":"Fulgencio Yegros","sigla":"FYE","cidade":"Ñemby","tecnico":"Adán Amarilla",
+     "sumula":"pilcomayo-se-corona-campeon-de-la-primera-c-2026",
+     "titulares":["Enzo Mendoza","Michael Pereira","Víctor Barrientos","Fabián González","Mauricio Cantero","Rodrigo Saenger","Alan Gaona","Juan Martínez","Fernando Páez","Martín Amorin","Fabricio Romero"],
+     "reservas":["Enzo García","Elías Peña","Christopher Amarilla","Axel Acosta"],
+     "outra_sumula":"fulgencio-yegros-se-queda-con-el-triunfo",
+     "outros":["Júnior Aguilar","Diego Vallejo","Arturo Benítez","José Ferreira","Guillermo Vázquez","Jovani Pereira","César Gamarra","Elías Benítez","José Gauna"]}
+  ]
+}

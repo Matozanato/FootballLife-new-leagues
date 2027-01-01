@@ -1,0 +1,236 @@
+--- a/brasil_regional.h
++++ b/brasil_regional.h
+@@ -581,10 +581,13 @@
+   const int metro = v && n >= 9 && v[0] == METRO_LIGA && v[1] == METRO_REDUCIDO &&
+                     v[3] == BRREG_STATE && v[5] == METRO_JOGOS && v[6] == 1 &&
+                     v[7] == 3 && v[8] == METRO_CLUBES;
++  const int ven2 = v && n>=19 && v[0]==346 && v[1]==1370 && v[3]==BRREG_STATE && v[6]==2 &&
++                   v[8]==9 && v[18]==8 && ((v[2]==2026 && v[5]==242 && v[7]==4) ||
++                   (v[2]>=2027 && v[5]==256 && v[7]==3));
+   const int ven = v && n>=9 && v[0]==VEN_GROUP && v[1]==VEN_CUP && v[3]==1 && v[6]==1 && v[7]==4 &&
+                   ((v[2]==2026 && v[5]==54 && v[8]==19) || (v[2]>=2027 && v[5]==60 && v[8]==20));
+   if (!v || n < 8 ||
+-      !((v[0]==CH_COPA_GRUPO && v[1]==CH_COPA_FINAL && v[3]==1 && v[5]==48 && v[6]==4 && v[7]==2) || ven || metro || (v[0] >= 1 && v[0] <= 1022 && v[1] >= 1 && v[1] <= 1022) ||
++      !((v[0]==CH_COPA_GRUPO && v[1]==CH_COPA_FINAL && v[3]==1 && v[5]==48 && v[6]==4 && v[7]==2) || ven || ven2 || metro || (v[0] >= 1 && v[0] <= 1022 && v[1] >= 1 && v[1] <= 1022) ||
+         (fl27_new_league(v[0]) && v[1] == v[0] + 1024u && v[3] == BRREG_STATE) ||
+         (v[0] == 538 && v[1] == 4096 && v[3] == BRREG_STATE && v[5] == 64 && v[6] == 4 && v[7] == 3)) ||
+       (v[0] == v[1]) != (v[3] == BRREG_TABLE) ||
+@@ -962,6 +965,8 @@
+   return 1;
+ }
+ 
++#include "futve2.h"
++
+ static int brreg_tables(const brreg_t* config, int year, br_row_t groups[BRREG_GROUPS][BRREG_GROUP_SIZE],
+                         br_row_t* overall)
+ {
+@@ -972,6 +977,7 @@
+     for(unsigned i=0;i<4;i++)groups[0][i]=(br_row_t){.club=best[i]};
+     return 1;
+   }
++  if (ven2_config(config)) return ven2_rank(config,VEN_LOW,year,groups);
+   if (ven_config(config)) return ven_seeds(config,year,groups[0]);
+   if (config->league == METRO_LIGA && config->cup == METRO_REDUCIDO) {
+     unsigned char* rec=get_rec(config->league);
+@@ -1268,11 +1274,43 @@
+   return 0;
+ }
+ 
++/* Return a complete table for the January mover. The first entry in the
++   lower table is the winner. Article 27 leaves a reserve victory to FVF. */
++__declspec(dllexport) int fl26_swiss_ven_table(uint16_t reg,int year,uint32_t* out,uint8_t* played,int capacity)
++{
++  if(reg!=VEN_TOP && reg!=VEN_LOW)return -1;
++  for(int i=0;i<brreg_count;i++){
++    brreg_t c=brreg[i];
++    if(!ven2_config(&c) || !brreg_in_year(&c,year))continue;
++    if(!out || !played || capacity<(reg==VEN_TOP?14:17))return 0;
++    br_row_t rows[BRREG_GROUPS][BRREG_GROUP_SIZE];
++    c.year=year;int n=ven2_rank(&c,reg,year,rows);
++    if(!n)return 0;
++    if(reg==VEN_TOP){
++      for(int j=0;j<n;j++){out[j]=rows[0][j].club;played[j]=(uint8_t)rows[0][j].played;}
++      return n;
++    }
++    uint32_t winner=0;
++    if(!brreg_results(&c,c.nphases-1,&winner,NULL))return 0;
++    if(ven2_reserve(winner>>14))return -2;
++    int used=0;
++    for(int pass=0;pass<2;pass++)for(int g=0;g<2;g++)for(int j=0;j<c.group_sizes[g];j++){
++      const br_row_t* r=&rows[g][j];int champ=same_club(winner,r->club);
++      if(pass==0 ? !champ : champ)continue;
++      if(pass && !used)return 0;
++      out[used]=r->club;played[used++]=(uint8_t)r->played;
++    }
++    return used==17?used:0;
++  }
++  return -1;
++}
++
+ static uint16_t pacena_final(uint16_t reg)
+ {
+   if (reg == AUF_DIV_D) for (int i=0; i<brreg_count; i++)
+     if (brreg[i].league == reg && brreg[i].cup == AUF_PLAYOFF_D) return AUF_PLAYOFF_D;
+   if(reg==CH_COPA_GRUPO)for(int i=0;i<brreg_count;i++)if(ch_config(brreg+i))return CH_COPA_FINAL;
++  if (reg==VEN_LOW) for (int i=0;i<brreg_count;i++) if (ven2_config(brreg+i)) return VEN2_FINAL;
+   if (reg==VEN_GROUP) for (int i=0;i<brreg_count;i++) if (ven_config(brreg+i)) return VEN_CUP;
+   if (reg == 538) for (int i=0; i<brreg_count; i++)
+     if (brreg[i].league == reg && brreg[i].cup == 4096) return 4096;
+@@ -1291,7 +1329,7 @@
+ 
+ __declspec(dllexport) int fl26_swiss_brregional_blocks_legacy(uint32_t reg, uint32_t year)
+ {
+-  return reg && (reg <= 1022 || fl27_new_cup(reg) || reg == METRO_REDUCIDO) && reg != brreg_registering && year >= 2026 && year <= 2999 &&
++  return reg && (reg <= 1022 || fl27_new_cup(reg) || reg == METRO_REDUCIDO || reg == VEN2_FINAL) && reg != brreg_registering && year >= 2026 && year <= 2999 &&
+          brreg_owns_bracket((uint16_t)reg, (int)year);
+ }
+ 
+@@ -1966,7 +2004,7 @@
+       config->year = (uint16_t)year;
+       config->opening = config->done = 0;
+     }
+-    if ((fl27_new_cup(config->cup) || config->cup == METRO_REDUCIDO) && config->done &&
++    if ((fl27_new_cup(config->cup) || config->cup == METRO_REDUCIDO || config->cup == VEN2_FINAL) && config->done &&
+         !brreg_results(config, config->nphases - 1, 0, 0)) config->done = 0;
+     if (!config->active || config->year != year || config->done || day < config->first - 3) continue;
+     int played = 0, games = config->active == BRREG_DIRECT ? 0 : br_reg_matches(config->league, year, &played);
+--- /dev/null
++++ b/futve2.h
+@@ -0,0 +1,101 @@
++/* Season-end rankings from the registered field and played scores. The 2026
++   withdrawal awards three goals to each of Maritimo's fourteen opponents. */
++#define VEN2_FINAL 1370u
++#define VEN2_TEAMS 17u
++typedef struct {
++    int pts, gf, ga, away;
++} ven2_direct_t;
++
++static int ven2_config(const brreg_t* cfg) {return cfg->league==VEN_LOW && cfg->cup==VEN2_FINAL;}
++static int ven2_reserve(unsigned id) {return id==73615 || id==73625 || id==77960;}
++
++static void ven2_score(br_row_t* rows,ven2_direct_t direct[17][17],int awaywins[17],
++                       unsigned h,unsigned a,int x,int y)
++{
++    unsigned clubs[2]={h,a};int goals[2]={x,y};
++    for(unsigned side=0;side<2;side++){
++        unsigned t=clubs[side],other=clubs[1-side];int gf=goals[side],ga=goals[1-side];
++        int pts=gf>ga?3:gf==ga;
++        rows[t].played++;rows[t].pts+=pts;rows[t].w+=gf>ga;rows[t].gd+=gf-ga;rows[t].gf+=gf;
++        ven2_direct_t* d=&direct[t][other];d->pts+=pts;d->gf+=gf;d->ga+=ga;
++        if(side){d->away+=gf;awaywins[t]+=gf>ga;}
++    }
++}
++
++static int ven2_order(br_row_t* rows,unsigned n,unsigned needed_from,unsigned needed_to,
++                      const ven2_direct_t direct[17][17],const int awaywins[17])
++{
++    qsort(rows,n,sizeof(*rows),ven_cmp);
++    for(unsigned start=0;start<n;){
++        unsigned end=start+1;
++        while(end<n && !ven_cmp(rows+start,rows+end))end++;
++        if(end>start+1 && end>needed_from && start<needed_to){
++            ven_rank_t ranks[17]={0};
++            for(unsigned i=start;i<end;i++){
++                ven_rank_t* r=&ranks[i-start];r->row=rows[i];unsigned a=rows[i].pos;
++                for(unsigned j=start;j<end;j++){
++                    const ven2_direct_t* d=&direct[a][rows[j].pos];
++                    r->tie[0]+=d->pts;r->tie[1]+=d->gf-d->ga;r->tie[2]+=d->gf;r->tie[3]+=d->away;
++                }
++                r->tie[4]=r->row.w;r->tie[5]=awaywins[a];
++            }
++            qsort(ranks,end-start,sizeof(*ranks),ven_ties);
++            for(unsigned i=start;i<end;i++){
++                if(i+1>=needed_from && i<needed_to && i+1<end && !ven_ties(ranks+i-start,ranks+i-start+1))return 0;
++                rows[i]=ranks[i-start].row;
++            }
++        }
++        start=end;
++    }
++    return 1;
++}
++
++static int ven2_rank(const brreg_t* config,unsigned reg,int year,br_row_t groups[BRREG_GROUPS][BRREG_GROUP_SIZE])
++{
++    const unsigned n=reg==VEN_LOW?17:14;
++    const brgrid_t* plan=brreg_grid(reg,n);
++    unsigned char* rec=get_rec(reg);
++    unsigned slots[32];
++    if(!plan || !rec || rec_count(rec)!=n || !brgrid_slots(plan,rec_clubs(rec),slots))return 0;
++    if(reg==VEN_LOW && !(plan->flags&BRGRID_FOUR))return 0;
++    br_row_t rows[17]={0};
++    ven2_direct_t direct[17][17]={0};
++    unsigned char needed[17][17]={0};
++    int awaywins[17]={0};
++    for(unsigned i=0;i<n;i++)rows[i]=(br_row_t){.club=rec_clubs(rec)[i],.pos=(int)i};
++    unsigned missing=0;
++    for(unsigned i=0;i<plan->count;i++){
++        const brgrid_pair_t* p=&plan->pairs[i];unsigned h=slots[p->home],a=slots[p->away];
++        if(reg==VEN_LOW && year==2026 && p->leg>=2 && (rows[h].club>>14==73623 || rows[a].club>>14==73623)){
++            int lost=rows[h].club>>14==73623;ven2_score(rows,direct,awaywins,h,a,lost?0:3,lost?3:0);
++        } else {needed[h][a]++;missing++;}
++    }
++    uint32_t cap=0;const unsigned char* ms=br_matches(&cap);uint16_t seen[256];unsigned count=0;
++    for(uint32_t i=0;ms && i<cap;i++){
++        const unsigned char* m=ms+(size_t)i*MATCH_STRIDE;
++        unsigned id=*(const uint16_t*)m;
++        if(id==0xffff || *(const uint16_t*)(m+4)!=reg || *(const uint16_t*)(m+8)!=year)continue;
++        if(!(m[7]&0x40) || count>=256)return 0;
++        for(unsigned j=0;j<count;j++)if(seen[j]==id)return 0;
++        seen[count++]=(uint16_t)id;
++        unsigned h=0,a=0;while(h<n && !same_club(rows[h].club,*(const uint32_t*)(m+0x14)))h++;
++        while(a<n && !same_club(rows[a].club,*(const uint32_t*)(m+0x18)))a++;
++        if(h==n || a==n || !needed[h][a])return 0;
++        needed[h][a]--;missing--;ven2_score(rows,direct,awaywins,h,a,m[0x1c],m[0x1f]);
++    }
++    if(missing || count!=(reg==VEN_TOP?182u:year==2026?242u:256u))return 0;
++    if(reg==VEN_TOP){
++        if(!ven2_order(rows,n,n-1,n,direct,awaywins))return 0;
++        memcpy(groups[0],rows,n*sizeof(*rows));return n;
++    }
++    for(unsigned g=0;g<2;g++){
++        unsigned nt=config->group_sizes[g];
++        for(unsigned i=0;i<nt;i++){
++            unsigned p=0;while(p<n && plan->ids[p]!=config->ids[g][i])p++;
++            if(p==n || rows[slots[p]].played!=4*(int)(nt-1))return 0;
++            groups[g][i]=rows[slots[p]];
++        }
++        if(!ven2_order(groups[g],nt,0,g==0 && year==2026?5:4,direct,awaywins))return 0;
++    }
++    return n;
++}
+--- a/fl26swiss.c
++++ b/fl26swiss.c
+@@ -1945,13 +1945,14 @@
+ 
+ static int auf_d_promoted(uint16_t year, uint32_t* winner);
+ static uint16_t pacena_final(uint16_t reg);
++static int ven2_playoff(uint16_t reg) { return reg==1370 && pacena_final(346)==1370; }
+ static uint32_t closing_playoff_winner(uint16_t reg, int max_age);
+ __declspec(dllexport) uint32_t fl26_swiss_kept_winner(uint32_t reg, int max_age)
+ {
+   if (!g_base || !reg || reg > UINT16_MAX || max_age < 0) return 0;
+   reg = pacena_final((uint16_t)reg);
+   uint32_t live = closing_playoff_winner((uint16_t)reg, max_age);
+-  if (live || fl27_new_cup(reg)) return live;
++  if (live || fl27_new_cup(reg) || ven2_playoff((uint16_t)reg)) return live;
+   cupwin_t* w = cupwin_of((uint16_t)reg);
+   return w && retained_recent(abs_day(), w->day, max_age) ? w->club : 0;
+ }
+@@ -2104,7 +2105,7 @@
+ static uint32_t cup_winner_within(uint16_t reg, int maxage)
+ {
+   reg = pacena_final(reg);
+-  if (fl27_new_cup(reg)) return closing_playoff_winner(reg, maxage);
++  if (fl27_new_cup(reg) || ven2_playoff(reg)) return closing_playoff_winner(reg, maxage);
+   if (g_kcup_reg && reg == g_kcup_reg && maxage < 330) maxage = 330;   /* the final is in March, the access in July */
+   cupwin_t* w = cupwin_of(reg);
+   int d = abs_day();
+@@ -8110,7 +8111,7 @@
+       if (!brreg_score_winner(slot, &winner) || !same_club(promoted,winner)) continue;
+       return canon_club(promoted);
+     }
+-    if (fl27_new_cup(reg)) {
++    if (fl27_new_cup(reg) || ven2_playoff(reg)) {
+       if (!orc_fresh(reg, round, match_year) || !brreg_score_winner(slot, &winner)) continue;
+     } else winner = orc_tie_winner((uint32_t*)slot);
+     if (winner >> 14) return canon_club(winner);
