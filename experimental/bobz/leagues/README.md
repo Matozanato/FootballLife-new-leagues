@@ -92,6 +92,34 @@ Each folder's `STATUS.md` or `README.md` says what was built and what was checke
   left out of `sources` for the same reason.
 - **Ids.** Competition and regulation ids above 1023 need the capacity work of #190.
 
+## The limits of stock Mod Studio this world goes past
+
+This is why the leagues come as data and not as a `tools/brasil` rule. Each limit below is one we had to
+break or work around for the MegaPack to run. The code that does it is in pull request #190 (the BobZ
+competition engine); the folder named in the last column is under `experimental/bobz/` there.
+
+| Limit in `main` | Where it is | What this world has | Broken or worked around in #190 |
+|---|---|---|---|
+| A recipe puts a club in one league; a second competition for it is a `tcup` | `leaguebuilder.plan()` as far as we read it; `andeskit.Kit.add_cups` | 821 clubs entered in more than one league table, up to 12 tables for one club: a state championship and a Série, a zone and its phases | `host/` (`fl26brasil`: the `brpick*`, `brseriedgroup`, `brdivision` lines), `native/BRAZIL.md` |
+| A `tcup` has 8 rounds and 160 ties at most, 256 cups in a world | `fl26swiss.c`: `TC_MAXR`, `TC_MAXT`, `TC_MAX` | State championships played as a table: 12 clubs once round are 11 rounds, the Paulistão's 16 are 15 | `host/`, `native/`: they are leagues of their own, not cups |
+| A league has 8 clubs or more in FL 2027 (10 in FL 2026); 2 only for the zones of a regional pyramid | `leaguebuilder.py`: `CLUBS_MIN_FL27`, `CLUBS_MIN_ZONE` | 56 leagues under 8 clubs, 36 of them in Brazil (state second and third divisions, two-club super cups) | `capacity/`, `join/` |
+| Competition ids below 1024 | `mkleague.py`: `CID_LIMIT`, `CID_WIDE` off | Competition ids up to 1025 | `capacity/` (patch 1), `runtime/fl26match.patch` (patch 8) |
+| Regulation ids: a country's cups take 300 to 1999 | `andeskit.Kit` | Regulation ids up to 63281 | `capacity/`, `host/slots.json` |
+| 750 teams in the game, raised by Mod Studio's own set | `patches/`, `sider/fl26caps.lua` | Our set: 16,000 teams, 16,384 coaches, 2,000 regulations, 300,017 players, PK32 | `capacity/`, `pk32/` |
+| Player ids at or below 262143 | `lbplayers.py`: `PID_MAX` | Players above that range | `capacity/`, `regen/` |
+| The Série C and Série D engine (`sdko`, `cquad`) | not in `main`: it is in the open pull request #161 | Our world file calls both (`xline fl26_swiss_sdko`, `xline fl26_swiss_cquad`) | our fork of the host carries them |
+
+What that means for a port to `tools/brasil`:
+
+- The state lower divisions whose clubs play nowhere else could be plain recipe leagues today, where they have
+  8 clubs.
+- A state's top division cannot: its clubs are in Séries A to D, and a table of 11 to 15 rounds does not fit a
+  `tcup`. It needs either the multi-competition membership of #190 or a longer `tcup` in `fl26swiss`.
+- The Séries C and D need #161.
+
+We did not write or build that port. We did build a stock test recipe with `leaguebuilder.py build` on the
+unpacked FL 2027 tables, to read these limits against a working build.
+
 ## Checked, and not checked
 
 - `world/export.py` ran on the installed world: 511 leagues, 10,473 entries, every entry with a team row.
