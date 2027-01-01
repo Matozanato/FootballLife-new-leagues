@@ -84,10 +84,12 @@ Each folder's `STATUS.md` or `README.md` says what was built and what was checke
   `brdivision`, `fieldblock`, `cupdays`, `poff`, `ghome`, `rgroup`, `ftier`, `gset`, `gborder`, `lpoculta`,
   `lpordem`, `lpmenu`, `fdiv`, `cupdraw`, `ftitulo`, `cwc32`), and the `xline` and `jline` lines call exports
   that only our DLLs have. The engine behind them is in pull request #190.
-- **The database is not here.** The BINs (`Team.bin`, `Competition*.bin`, players) are part of the MegaPack
-  download. The CSVs are their league and club content.
-- **Images are not here.** Crests and logos that sat in the source folders were left out, because most are
-  not ours to license.
+- **The CSVs are the database's league and club content**, not the BINs themselves (`Team.bin`,
+  `Competition*.bin`, players).
+- **Logos, kits and the database are not in this repository.** As with #171 and #178, the files too big or
+  not fit for the repository are shared as zips on the Mod Studio Discord: the competition logos and club
+  crests, the kits, and the rest a build needs. The crests and logos that sat in the source folders were
+  left out of `sources` for the same reason.
 - **Ids.** Competition and regulation ids above 1023 need the capacity work of #190.
 
 ## Checked, and not checked
